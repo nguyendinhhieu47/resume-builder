@@ -1,0 +1,13 @@
+/**
+ * @file workbench-layout.module.css
+ * @description Scoped styles for the (workbench) route group.
+ * Configured with density="compact" and height 100dvh for tool-density layouts.
+ */
+
+.workbenchWrapper {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}

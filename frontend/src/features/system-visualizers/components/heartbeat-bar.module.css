@@ -1,0 +1,58 @@
+/**
+ * @file heartbeat-bar.module.css
+ * @description Scoped styling for the Bare-Metal Heartbeat Bar sticky status component.
+ */
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--primitive-space-2) var(--primitive-space-6);
+  background-color: var(--color-surface-secondary);
+  border-top: 1px solid var(--color-border-subtle);
+  font-family: var(--font-family-code);
+  font-size: var(--primitive-font-size-xs);
+  color: var(--color-text-secondary);
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: var(--primitive-z-sticky);
+  backdrop-filter: var(--glass-backdrop-blur);
+}
+
+.serviceList {
+  display: flex;
+  align-items: center;
+  gap: var(--primitive-space-4);
+}
+
+.serviceItem {
+  display: flex;
+  align-items: center;
+  gap: var(--primitive-space-2);
+}
+
+.pulseDot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--primitive-radius-full);
+  background-color: var(--color-status-success);
+  box-shadow: 0 0 6px var(--color-status-success);
+  animation: pulse 2s infinite ease-in-out;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+}
+
+.timestamp {
+  color: var(--color-text-tertiary);
+}

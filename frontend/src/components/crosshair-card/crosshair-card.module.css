@@ -1,0 +1,97 @@
+/**
+ * @file crosshair-card.module.css
+ * @description Scoped styles for the CrosshairCard component,
+ * refactored to modern dark-violet glassmorphic recruitment cards.
+ */
+
+.cardContainer {
+  position: relative;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius-lg);
+  padding: var(--p-sp-24);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-fast) var(--p-ease-out);
+  box-sizing: border-box;
+}
+
+.cardContainer:hover {
+  border-color: var(--border-hover);
+  box-shadow: 0 12px 32px var(--p-signal-dim);
+  transform: translateY(-2px);
+}
+
+.variantAccent {
+  border-color: var(--signal-accent);
+  background-color: var(--bg-tertiary);
+}
+
+.variantAccent:hover {
+  border-color: var(--p-violet-400);
+  box-shadow: 0 12px 36px var(--p-signal-glow);
+}
+
+.variantSunken {
+  background-color: var(--bg-sunken);
+  border-color: var(--border-secondary);
+}
+
+/* Corner markers hidden in modern recruitment theme */
+.cornerTopLeft,
+.cornerTopRight,
+.cornerBottomLeft,
+.cornerBottomRight {
+  display: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-sp-16);
+  margin-bottom: var(--p-sp-16);
+  padding-bottom: var(--p-sp-12);
+  border-bottom: 1px solid var(--border-secondary);
+}
+
+.headerLeft {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-sp-4);
+}
+
+.title {
+  font-family: var(--p-font-display);
+  font-size: var(--p-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--p-violet-400);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--signal-accent);
+  box-shadow: 0 0 8px var(--signal-glow);
+}
+
+.subtitle {
+  font-family: var(--p-font-display);
+  font-size: var(--p-fs-xs);
+  color: var(--text-tertiary);
+  margin: 0;
+}
+
+.content {
+  color: var(--text-secondary);
+  font-size: var(--p-fs-base);
+  line-height: var(--p-lh-normal);
+}

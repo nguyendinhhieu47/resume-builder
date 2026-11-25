@@ -1,0 +1,65 @@
+.tablist {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px;
+  border-radius: var(--p-radius-full);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-secondary);
+}
+
+.indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--p-radius-full);
+  background-color: var(--interactive-bg);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width, height;
+}
+
+.indicatorAnimated {
+  transition:
+    transform 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 300ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 150ms ease;
+}
+
+.tab {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 16px;
+  border-radius: var(--p-radius-full);
+  font-family: var(--p-font-display);
+  font-size: var(--p-fs-xs);
+  font-weight: var(--p-fw-medium);
+  color: var(--text-secondary);
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+  transition: color 200ms var(--p-ease-out);
+}
+
+.tab:hover {
+  color: var(--text-primary);
+}
+
+.tab:focus-visible {
+  outline: 2px solid var(--border-hover);
+  outline-offset: 2px;
+}
+
+.tabActive,
+.tabActive:hover {
+  color: var(--interactive-text);
+}

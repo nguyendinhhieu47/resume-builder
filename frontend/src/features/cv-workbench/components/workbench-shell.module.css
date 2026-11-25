@@ -1,0 +1,148 @@
+/**
+ * @file workbench-shell.module.css
+ * @description Layout and draggable split-pane styling for the CV Workbench.
+ */
+
+.workbenchRoot {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background-color: var(--bg-primary);
+  overflow: hidden;
+}
+
+.stage {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  height: calc(100% - 53px);
+  overflow: hidden;
+  position: relative;
+}
+
+.pane {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.paneLeft {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 320px;
+}
+
+.paneRight {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 360px;
+}
+
+.previewOnlyPane {
+  flex: 1;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* Draggable Splitter Divider */
+.splitter {
+  width: 14px;
+  margin-left: -7px;
+  margin-right: -7px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: col-resize;
+  position: relative;
+  z-index: 20;
+  user-select: none;
+  touch-action: none;
+  background: transparent;
+  transition: background-color 0.15s ease;
+}
+
+.splitterLine {
+  width: 1px;
+  height: 100%;
+  background-color: var(--border-primary);
+  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  pointer-events: none;
+}
+
+.splitterPill {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 12px;
+  height: 36px;
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius-full);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
+  pointer-events: none;
+}
+
+.splitterDots {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.splitterDot {
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background-color: var(--text-tertiary);
+  transition: background-color 0.15s ease;
+}
+
+.splitter:hover .splitterLine {
+  background-color: var(--border-hover);
+  box-shadow: 0 0 8px var(--signal-glow);
+}
+
+.splitter:hover .splitterPill {
+  border-color: var(--border-hover);
+  background-color: var(--bg-tertiary);
+}
+
+.splitter:hover .splitterDot {
+  background-color: var(--text-primary);
+}
+
+.splitterDragging {
+  background-color: var(--signal-accent-dim);
+}
+
+.splitterDragging .splitterLine {
+  background-color: var(--signal-accent);
+  box-shadow: 0 0 12px var(--signal-glow);
+}
+
+.splitterDragging .splitterPill {
+  border-color: var(--signal-accent);
+  background-color: var(--bg-tertiary);
+  transform: translate(-50%, -50%) scale(1.05);
+}
+
+.splitterDragging .splitterDot {
+  background-color: var(--text-primary);
+}

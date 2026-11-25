@@ -1,0 +1,43 @@
+{
+  "nav": {
+    "portfolio": "Portfolio",
+    "createCv": "Create CV",
+    "templates": "Templates",
+    "blog": "Blog",
+    "login": "Login",
+    "cta": "Create CV"
+  },
+  "footer": {
+    "brandDesc": "The open-source CV builder for engineers and job seekers. Build, review, and score your resume for modern ATS.",
+    "platform": "Platform",
+    "createCv": "Create CV",
+    "templatesCatalog": "CV Templates Catalog",
+    "jdMatcher": "JD Matcher & Scorer",
+    "skillGap": "Skill Gap Detector",
+    "blogLink": "ATS & Career Blog",
+    "resources": "Resources",
+    "documentation": "Documentation",
+    "engineeringGuides": "ATS Engineering Guides",
+    "connect": "Connect",
+    "email": "Email",
+    "copyright": "© 2026 EzCV by Kassa. All rights reserved.",
+    "meta": "Open Source · 100% Privacy · Harvard ATS Standard"
+  },
+  "auth": {
+    "signIn": "Sign In",
+    "createAccount": "Create Account",
+    "noAccount": "Don't have an account?",
+    "hasAccount": "Already have an account?"
+  },
+  "general": {
+    "savedLocally": "Saved locally",
+    "saving": "Saving...",
+    "history": "History",
+    "exportPdf": "Export PDF",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "back": "Back",
+    "loading": "Loading...",
+    "atsScore": "ATS Score"
+  }
+}

@@ -1,0 +1,39 @@
+/**
+ * @file language-switcher.module.css
+ * @description Modern rounded pill styling for the Language Switcher toggle.
+ */
+
+.switcherBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  background-color: var(--interactive-bg-alt);
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--p-radius-full);
+  color: var(--text-secondary);
+  font-family: var(--p-font-display);
+  font-size: var(--p-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--p-dur-fast) var(--p-ease-out);
+  user-select: none;
+}
+
+.switcherBtn:hover {
+  background-color: var(--signal-accent-dim);
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+}
+
+.switcherBtn:focus-visible {
+  outline: 2px solid var(--signal-accent);
+  outline-offset: 2px;
+}
+
+.localeText {
+  color: var(--text-primary);
+  font-weight: 700;
+}

@@ -1,0 +1,56 @@
+{
+  "services": [
+    {
+      "service": "Edge Router",
+      "status": "healthy",
+      "latencyMs": 14,
+      "uptime": 99.99,
+      "lastChecked": "2026-03-10T14:40:00Z"
+    },
+    {
+      "service": "BFF Service Layer",
+      "status": "healthy",
+      "latencyMs": 28,
+      "uptime": 99.98,
+      "lastChecked": "2026-03-10T14:40:00Z"
+    },
+    {
+      "service": "ATS Scoring Kernel",
+      "status": "healthy",
+      "latencyMs": 85,
+      "uptime": 99.95,
+      "lastChecked": "2026-03-10T14:40:00Z"
+    },
+    {
+      "service": "PDF Engine Sandbox",
+      "status": "healthy",
+      "latencyMs": 112,
+      "uptime": 99.92,
+      "lastChecked": "2026-03-10T14:40:00Z"
+    }
+  ],
+  "metrics": {
+    "requestsPerSec": [
+      { "timestamp": "2026-03-10T14:35:00Z", "value": 1420, "unit": "rps" },
+      { "timestamp": "2026-03-10T14:36:00Z", "value": 1580, "unit": "rps" },
+      { "timestamp": "2026-03-10T14:37:00Z", "value": 1510, "unit": "rps" },
+      { "timestamp": "2026-03-10T14:38:00Z", "value": 1640, "unit": "rps" }
+    ],
+    "memoryUsagePercent": [
+      { "timestamp": "2026-03-10T14:35:00Z", "value": 41.2, "unit": "%" },
+      { "timestamp": "2026-03-10T14:36:00Z", "value": 42.1, "unit": "%" },
+      { "timestamp": "2026-03-10T14:37:00Z", "value": 41.9, "unit": "%" },
+      { "timestamp": "2026-03-10T14:38:00Z", "value": 43.0, "unit": "%" }
+    ]
+  },
+  "builds": [
+    {
+      "buildId": "bld_89a02fc1",
+      "status": "success",
+      "durationMs": 4820,
+      "bundleSize": 148200,
+      "timestamp": "2026-03-10T14:00:00Z"
+    }
+  ],
+  "lastUpdated": "2026-03-10T14:40:00Z"
+}

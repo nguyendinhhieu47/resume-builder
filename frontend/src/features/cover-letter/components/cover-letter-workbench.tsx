@@ -1,0 +1,744 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import {
+  ArrowLeft,
+  Download,
+  ChevronDown,
+  Sparkles,
+  RefreshCw,
+  Plus,
+  Trash2,
+} from 'lucide-react';
+import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
+import type { CvDetail } from '@/contracts/cv.contract';
+import { PdfLiveCanvas } from '@/components/pdf-live-canvas';
+import { generateCoverLetterPdfBlob } from '@/lib/pdf-engine/cover-letter-pdf-document';
+import {
+  createDefaultCoverLetterContent,
+  fetchWorkspaceDocumentById,
+  toCoverLetterDetail,
+  updateWorkspaceDocument,
+  createWorkspaceDocument,
+} from '@/lib/workspace-store';
+import {
+  downloadCoverLetterPdf,
+  exportCoverLetterJson,
+  exportCoverLetterMarkdown,
+  exportCoverLetterWord,
+} from '../lib/export-cover-letter';
+import styles from './cover-letter-workbench.module.css';
+
+interface CoverLetterWorkbenchProps {
+  documentId?: string;
+}
+
+const LOCAL_LETTER_DRAFT_KEY = 'ezcv_active_cover_letter_v1';
+
+export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) {
+  const [letter, setLetter] = useState<CoverLetterDetail>(() => ({
+    id: documentId || '00000000-0000-0000-0000-000000000099',
+    docType: 'cover_letter',
+    title: 'Software Engineer Cover Letter',
+    slug: 'software-engineer-cover-letter',
+    templateId: 'harvard-ats-clean',
+    designConfig: {
+      paperSize: 'a4',
+      fontFamily: 'serif',
+      fontSize: 10.5,
+      lineHeight: 0.65,
+      primaryColor: '#1e293b',
+      marginMm: 20,
+      sidebarPosition: 'left',
+    },
+    content: createDefaultCoverLetterContent(),
+    isPublic: false,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }));
+
+  const [hydrated, setHydrated] = useState(false);
+  const [saveState, setSaveState] = useState<'saved' | 'saving'>('saved');
+  const [zoom, setZoom] = useState(0.88);
+  const [jdContext, setJdContext] = useState('');
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
+  const [renderingPdf, setRenderingPdf] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const notify = (msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3500);
+  };
+
+  useEffect(() => {
+    const id = window.requestAnimationFrame(() => {
+      void (async () => {
+        if (documentId) {
+          const found = await fetchWorkspaceDocumentById(documentId);
+          if (found) {
+            setLetter(toCoverLetterDetail(found));
+            setHydrated(true);
+            return;
+          }
+        }
+        try {
+          const raw = window.localStorage.getItem(LOCAL_LETTER_DRAFT_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as CoverLetterDetail;
+            if (parsed?.content?.sender) {
+              setLetter(parsed);
+            }
+          }
+        } catch {
+          // ignore
+        }
+        setHydrated(true);
+      })();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [documentId]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(LOCAL_LETTER_DRAFT_KEY, JSON.stringify(letter));
+      } catch {
+        // ignore
+      }
+      if (documentId) {
+        void updateWorkspaceDocument(documentId, {
+          title: letter.title,
+          slug: letter.slug,
+          templateId: letter.templateId,
+          designConfig: letter.designConfig,
+          content: letter.content,
+        });
+      }
+      setSaveState('saved');
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [letter, hydrated, documentId]);
+
+  const mutateLetter = (updater: (prev: CoverLetterDetail) => CoverLetterDetail) => {
+    setSaveState('saving');
+    setLetter((prev) => ({
+      ...updater(prev),
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
+  const handleSyncFromActiveCv = () => {
+    try {
+      const rawCv = window.localStorage.getItem('ezcv_active_draft_v1');
+      if (!rawCv) {
+        notify('No active CV draft found in browser yet');
+        return;
+      }
+      const cv = JSON.parse(rawCv) as CvDetail;
+      const pi = cv.content?.personalInfo;
+      if (!pi) return;
+      mutateLetter((prev) => ({
+        ...prev,
+        designConfig: cv.designConfig ?? prev.designConfig,
+        content: {
+          ...prev.content,
+          sender: {
+            fullName: pi.fullName || prev.content.sender.fullName,
+            title: pi.title || prev.content.sender.title,
+            email: pi.email || prev.content.sender.email,
+            phone: pi.phone || prev.content.sender.phone,
+            location: pi.location || prev.content.sender.location,
+            website: pi.website || pi.linkedin || prev.content.sender.website,
+          },
+        },
+      }));
+      notify('Synced sender profile & design tokens from Active CV!');
+    } catch {
+      notify('Could not read active CV draft');
+    }
+  };
+
+  const handleAiDraft = async () => {
+    setAiGenerating(true);
+    try {
+      let provider = 'builtin';
+      let apiKey = '';
+      try {
+        const cfg = JSON.parse(window.localStorage.getItem('ezcv_ai_settings_v1') || '{}');
+        if (cfg.provider) provider = cfg.provider;
+        if (cfg.apiKey) apiKey = cfg.apiKey;
+      } catch {
+        // ignore
+      }
+
+      const res = await fetch('/api/proxy/ai/assist', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'draft_cover_letter',
+          candidateName: letter.content.sender.fullName,
+          roleTitle: letter.content.subject || letter.content.sender.title,
+          company: letter.content.recipient.company,
+          jobDescription: jdContext,
+          text: letter.content.paragraphs.join(' '),
+          provider,
+          apiKey,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { result: string };
+        const paras = data.result
+          .split(/\n\s*\n/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        if (paras.length > 0) {
+          mutateLetter((prev) => ({
+            ...prev,
+            content: { ...prev.content, paragraphs: paras },
+          }));
+          notify('Drafted tailored cover letter paragraphs!');
+          setAiGenerating(false);
+          return;
+        }
+      }
+      // Client fallback if backend offline
+      const company = letter.content.recipient.company || 'your organization';
+      const role = letter.content.sender.title || 'Software Engineer';
+      mutateLetter((prev) => ({
+        ...prev,
+        content: {
+          ...prev.content,
+          paragraphs: [
+            `I am writing to apply for the ${role} role at ${company}. With hands-on experience designing resilient systems and delivering user-facing features at scale, I am eager to bring disciplined execution to your team.`,
+            `Throughout my recent projects, I focused on performance optimization, clean API contracts, and reliable CI/CD delivery${jdContext ? ' directly aligned with the priorities outlined in your job description' : ''}.`,
+            `Thank you for considering my application. I look forward to discussing how my engineering background can support ${company}'s goals.`,
+          ],
+        },
+      }));
+      notify('Generated cover letter draft!');
+    } finally {
+      setAiGenerating(false);
+    }
+  };
+
+  const handleSaveToDashboard = async () => {
+    if (documentId) {
+      await updateWorkspaceDocument(documentId, {
+        title: letter.title,
+        designConfig: letter.designConfig,
+        content: letter.content,
+      });
+      notify('Saved to Workspace Dashboard!');
+      return;
+    }
+    await createWorkspaceDocument({
+      docType: 'cover_letter',
+      title: letter.title,
+      templateId: letter.templateId,
+      designConfig: letter.designConfig,
+      content: letter.content,
+    });
+    notify('Added Cover Letter to Workspace Dashboard!');
+  };
+
+  const handleExportPdf = async () => {
+    setExportOpen(false);
+    setExportingPdf(true);
+    try {
+      await downloadCoverLetterPdf(letter);
+      notify('Cover Letter PDF downloaded!');
+    } catch {
+      notify('PDF export error — opening print fallback...');
+      window.setTimeout(() => window.print(), 350);
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      setRenderingPdf(true);
+      generateCoverLetterPdfBlob(letter)
+        .then((blob) => {
+          if (!cancelled) setPdfBlob(blob);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          if (!cancelled) setRenderingPdf(false);
+        });
+    }, 160);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [letter]);
+
+  return (
+    <div className={styles.root}>
+      <header className={styles.toolbar}>
+        <div className={styles.leftGroup}>
+          <Link href="/dashboard" className={styles.backBtn} title="Back to Dashboard">
+            <ArrowLeft size={15} />
+          </Link>
+          <input
+            type="text"
+            className={styles.titleInput}
+            value={letter.title}
+            onChange={(e) =>
+              mutateLetter((prev) => ({ ...prev, title: e.target.value }))
+            }
+            aria-label="Cover letter title"
+          />
+          <span className={styles.statusText}>
+            {saveState === 'saving' ? 'Saving...' : 'Saved'}
+          </span>
+        </div>
+
+        <div className={styles.rightGroup}>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            style={{ fontSize: '11px', padding: '6px 12px' }}
+            onClick={handleSyncFromActiveCv}
+          >
+            <RefreshCw size={12} />
+            <span>Sync from CV</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn--secondary"
+            style={{ fontSize: '11px', padding: '6px 12px' }}
+            onClick={handleSaveToDashboard}
+          >
+            <span>Save to Dashboard</span>
+          </button>
+
+          <div className={styles.exportWrap}>
+            <div style={{ display: 'inline-flex' }}>
+              <button
+                type="button"
+                className="btn btn--primary"
+                style={{
+                  fontSize: '11px',
+                  padding: '6px 14px',
+                  borderTopRightRadius: 0,
+                  borderBottomRightRadius: 0,
+                }}
+                onClick={handleExportPdf}
+                disabled={exportingPdf}
+              >
+                <Download size={13} />
+                <span>{exportingPdf ? 'Compiling...' : 'Export PDF'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                style={{
+                  fontSize: '11px',
+                  padding: '6px 9px',
+                  borderTopLeftRadius: 0,
+                  borderBottomLeftRadius: 0,
+                  borderLeft: '1px solid rgba(0,0,0,0.18)',
+                }}
+                onClick={() => setExportOpen((o) => !o)}
+                aria-label="Export options"
+              >
+                <ChevronDown size={13} />
+              </button>
+            </div>
+
+            {exportOpen && (
+              <div className={styles.exportMenu}>
+                <button type="button" className={styles.exportItem} onClick={handleExportPdf}>
+                  PDF via Typst Engine
+                </button>
+                <button
+                  type="button"
+                  className={styles.exportItem}
+                  onClick={() => {
+                    setExportOpen(false);
+                    exportCoverLetterWord(letter);
+                  }}
+                >
+                  Word Document (.doc)
+                </button>
+                <button
+                  type="button"
+                  className={styles.exportItem}
+                  onClick={() => {
+                    setExportOpen(false);
+                    exportCoverLetterMarkdown(letter);
+                  }}
+                >
+                  Markdown (.md)
+                </button>
+                <button
+                  type="button"
+                  className={styles.exportItem}
+                  onClick={() => {
+                    setExportOpen(false);
+                    exportCoverLetterJson(letter);
+                  }}
+                >
+                  JSON Backup (.json)
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <div className={styles.workspace}>
+        <aside className={styles.editorPane}>
+          {/* AI Tailor Card */}
+          <section className={styles.sectionCard}>
+            <h2 className={styles.sectionTitle}>
+              <span>AI Cover Letter Generator</span>
+              <button
+                type="button"
+                className="btn btn--primary"
+                style={{ fontSize: '11px', padding: '5px 12px' }}
+                onClick={handleAiDraft}
+                disabled={aiGenerating}
+              >
+                <Sparkles size={12} />
+                <span>{aiGenerating ? 'Drafting...' : 'Draft from JD'}</span>
+              </button>
+            </h2>
+            <textarea
+              className={styles.textarea}
+              placeholder="Paste target Job Description (optional) to tailor your cover letter..."
+              value={jdContext}
+              onChange={(e) => setJdContext(e.target.value)}
+            />
+          </section>
+
+          {/* Sender */}
+          <section className={styles.sectionCard}>
+            <h2 className={styles.sectionTitle}>Sender Details</h2>
+            <div className={styles.grid2}>
+              <div className={styles.field}>
+                <label className={styles.label}>Full Name</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.sender.fullName}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, sender: { ...p.content.sender, fullName: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Headline / Role</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.sender.title}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, sender: { ...p.content.sender, title: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Email</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.sender.email}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, sender: { ...p.content.sender, email: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Phone</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.sender.phone}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, sender: { ...p.content.sender, phone: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Location</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.sender.location}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, sender: { ...p.content.sender, location: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Website / LinkedIn</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.sender.website}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, sender: { ...p.content.sender, website: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Recipient & Meta */}
+          <section className={styles.sectionCard}>
+            <h2 className={styles.sectionTitle}>Recipient & Subject</h2>
+            <div className={styles.grid2}>
+              <div className={styles.field}>
+                <label className={styles.label}>Recipient Name</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.recipient.name}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, recipient: { ...p.content.recipient, name: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Company</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.recipient.company}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, recipient: { ...p.content.recipient, company: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Recipient Title</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.recipient.title}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, recipient: { ...p.content.recipient, title: e.target.value } },
+                    }))
+                  }
+                />
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Date</label>
+                <input
+                  className={styles.input}
+                  value={letter.content.date}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: { ...p.content, date: e.target.value },
+                    }))
+                  }
+                />
+              </div>
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label}>Subject Line</label>
+              <input
+                className={styles.input}
+                value={letter.content.subject}
+                onChange={(e) =>
+                  mutateLetter((p) => ({
+                    ...p,
+                    content: { ...p.content, subject: e.target.value },
+                  }))
+                }
+              />
+            </div>
+          </section>
+
+          {/* Body Paragraphs */}
+          <section className={styles.sectionCard}>
+            <h2 className={styles.sectionTitle}>
+              <span>Letter Body</span>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                style={{ fontSize: '11px', padding: '4px 10px' }}
+                onClick={() =>
+                  mutateLetter((p) => ({
+                    ...p,
+                    content: {
+                      ...p.content,
+                      paragraphs: [...p.content.paragraphs, ''],
+                    },
+                  }))
+                }
+              >
+                <Plus size={12} />
+                <span>Add Paragraph</span>
+              </button>
+            </h2>
+
+            <div className={styles.field}>
+              <label className={styles.label}>Greeting</label>
+              <input
+                className={styles.input}
+                value={letter.content.greeting}
+                onChange={(e) =>
+                  mutateLetter((p) => ({
+                    ...p,
+                    content: { ...p.content, greeting: e.target.value },
+                  }))
+                }
+              />
+            </div>
+
+            {letter.content.paragraphs.map((para, idx) => (
+              <div key={idx} className={styles.field}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label className={styles.label}>Paragraph {idx + 1}</label>
+                  {letter.content.paragraphs.length > 1 && (
+                    <button
+                      type="button"
+                      style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer' }}
+                      onClick={() =>
+                        mutateLetter((p) => ({
+                          ...p,
+                          content: {
+                            ...p.content,
+                            paragraphs: p.content.paragraphs.filter((_, i) => i !== idx),
+                          },
+                        }))
+                      }
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  )}
+                </div>
+                <textarea
+                  className={styles.textarea}
+                  value={para}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      content: {
+                        ...p.content,
+                        paragraphs: p.content.paragraphs.map((old, i) =>
+                          i === idx ? e.target.value : old
+                        ),
+                      },
+                    }))
+                  }
+                />
+              </div>
+            ))}
+
+            <div className={styles.field}>
+              <label className={styles.label}>Sign-Off</label>
+              <input
+                className={styles.input}
+                value={letter.content.signOff}
+                onChange={(e) =>
+                  mutateLetter((p) => ({
+                    ...p,
+                    content: { ...p.content, signOff: e.target.value },
+                  }))
+                }
+              />
+            </div>
+          </section>
+
+          {/* Typography & Accent */}
+          <section className={styles.sectionCard}>
+            <h2 className={styles.sectionTitle}>Typography & Paper</h2>
+            <div className={styles.grid2}>
+              <div className={styles.field}>
+                <label className={styles.label}>Font Family</label>
+                <select
+                  className={styles.input}
+                  value={letter.designConfig?.fontFamily || 'serif'}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      designConfig: {
+                        paperSize: 'a4',
+                        fontSize: 10.5,
+                        lineHeight: 0.65,
+                        primaryColor: '#1e293b',
+                        marginMm: 20,
+                        sidebarPosition: 'left',
+                        ...p.designConfig,
+                        fontFamily: e.target.value as 'serif' | 'sans' | 'mono',
+                      },
+                    }))
+                  }
+                >
+                  <option value="serif">Serif (Executive)</option>
+                  <option value="sans">Sans-Serif (Modern)</option>
+                  <option value="mono">Monospace (Technical)</option>
+                </select>
+              </div>
+              <div className={styles.field}>
+                <label className={styles.label}>Paper Size</label>
+                <select
+                  className={styles.input}
+                  value={letter.designConfig?.paperSize || 'a4'}
+                  onChange={(e) =>
+                    mutateLetter((p) => ({
+                      ...p,
+                      designConfig: {
+                        paperSize: e.target.value as 'a4' | 'letter',
+                        fontSize: 10.5,
+                        lineHeight: 0.65,
+                        primaryColor: '#1e293b',
+                        marginMm: 20,
+                        sidebarPosition: 'left',
+                        ...p.designConfig,
+                      },
+                    }))
+                  }
+                >
+                  <option value="a4">A4 (210 × 297 mm)</option>
+                  <option value="letter">US Letter</option>
+                </select>
+              </div>
+            </div>
+          </section>
+        </aside>
+
+        {/* Live PDF.js Cover Letter Preview (100% Identical to Exported PDF) */}
+        <section style={{ height: '100%', overflow: 'hidden' }}>
+          <PdfLiveCanvas
+            blob={pdfBlob}
+            rendering={renderingPdf}
+            zoom={zoom}
+            onZoomChange={setZoom}
+          />
+        </section>
+      </div>
+
+      {toast && <div className={styles.toast}>{toast}</div>}
+    </div>
+  );
+}

@@ -1,0 +1,114 @@
+package domain
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"net/mail"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+var nonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)
+
+// User is the Aggregate Root of the Identity bounded context.
+type User struct {
+	ID           uuid.UUID
+	Email        string
+	Username     string
+	PasswordHash string
+	Name         string
+	Role         string
+	AvatarURL    *string
+	TotpEnabled  bool
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
+// NormalizeEmail canonicalizes an email address and validates its RFC 5322 syntax.
+func NormalizeEmail(raw string) (string, error) {
+	clean := strings.TrimSpace(strings.ToLower(raw))
+	addr, err := mail.ParseAddress(clean)
+	if err != nil || addr.Address != clean || !strings.Contains(clean, "@") {
+		return "", errs.Validation("VALIDATION_ERROR", "Valid email address is required")
+	}
+	return clean, nil
+}
+
+// NewCandidateUser enforces registration domain invariants before persistence.
+func NewCandidateUser(name, rawEmail, rawPassword string, hasher PasswordHasher) (User, error) {
+	cleanName := strings.TrimSpace(name)
+	if len(cleanName) < 2 || len(cleanName) > 120 {
+		return User{}, errs.Validation("VALIDATION_ERROR", "Valid name (2-120 chars), email, and password (min 8 chars) required")
+	}
+	email, err := NormalizeEmail(rawEmail)
+	if err != nil {
+		return User{}, err
+	}
+	if len(rawPassword) < 8 || len(rawPassword) > 72 {
+		return User{}, errs.Validation("VALIDATION_ERROR", "Password must be between 8 and 72 characters")
+	}
+
+	pwHash, err := hasher.Hash(rawPassword)
+	if err != nil {
+		return User{}, errs.Internal("HASH_ERROR", "Could not secure password", err)
+	}
+
+	return User{
+		Email:        email,
+		Username:     generateUsername(email, cleanName),
+		PasswordHash: pwHash,
+		Name:         cleanName,
+		Role:         "user",
+	}, nil
+}
+
+// Authenticate verifies a candidate password against the aggregate's stored hash.
+func (u User) Authenticate(rawPassword string, hasher PasswordHasher) error {
+	if rawPassword == "" || !hasher.Compare(u.PasswordHash, rawPassword) {
+		return errs.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password")
+	}
+	return nil
+}
+
+func generateUsername(email, name string) string {
+	base := strings.Split(email, "@")[0]
+	if base == "" {
+		base = strings.ToLower(name)
+	}
+	slug := strings.Trim(nonAlnumRe.ReplaceAllString(base, "-"), "-")
+	if slug == "" {
+		slug = "user"
+	}
+	suffix := make([]byte, 2)
+	_, _ = rand.Read(suffix)
+	return slug + "-" + hex.EncodeToString(suffix)
+}
+
+// ── Domain Ports (Interfaces owned by the Domain layer) ─────────────────────
+
+type PasswordHasher interface {
+	Hash(raw string) (string, error)
+	Compare(hashed, raw string) bool
+}
+
+type TokenIssuer interface {
+	IssueAccessToken(userID uuid.UUID, now time.Time) (string, error)
+	GenerateRefreshToken() (rawToken string, tokenHash string, err error)
+	HashRefreshToken(rawToken string) string
+}
+
+type UserRepository interface {
+	Create(ctx context.Context, user User) (User, error)
+	GetByEmail(ctx context.Context, email string) (User, error)
+	GetByID(ctx context.Context, id uuid.UUID) (User, error)
+}
+
+type RefreshTokenRepository interface {
+	Save(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
+	Consume(ctx context.Context, tokenHash string) (uuid.UUID, error)
+}

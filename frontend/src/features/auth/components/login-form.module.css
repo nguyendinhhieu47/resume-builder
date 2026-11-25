@@ -1,0 +1,92 @@
+/**
+ * @file login-form.module.css
+ * @description Scoped styling for the LoginForm feature component using Tactile Schematic tokens.
+ */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-sp-16);
+  width: 100%;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-sp-8);
+}
+
+.label {
+  font-family: var(--p-font-mono);
+  font-size: var(--p-fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+}
+
+.input {
+  width: 100%;
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+  padding: 10px 14px;
+  color: var(--text-primary);
+  font-family: var(--p-font-display);
+  font-size: var(--p-fs-base);
+  line-height: var(--p-lh-normal);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              background-color var(--p-dur-fast) var(--p-ease-out);
+  box-sizing: border-box;
+}
+
+.input::placeholder {
+  color: var(--text-tertiary);
+  opacity: 0.65;
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--signal-accent);
+  box-shadow: 0 0 0 1px var(--signal-accent);
+  background-color: var(--bg-primary);
+}
+
+.errorMessage {
+  font-family: var(--p-font-mono);
+  font-size: var(--p-fs-xs);
+  color: var(--p-status-gap);
+  background-color: rgba(255, 79, 0, 0.08);
+  padding: 8px 12px;
+  border-radius: var(--p-radius);
+  border: 1px solid var(--p-status-gap);
+}
+
+.submitButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  font-weight: 600;
+  font-family: var(--p-font-display);
+  font-size: var(--p-fs-sm);
+  padding: 12px 24px;
+  border: 1px solid var(--interactive-bg);
+  border-radius: var(--p-radius-full);
+  cursor: pointer;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-fast) var(--p-ease-out);
+  margin-top: var(--p-sp-8);
+  width: 100%;
+}
+
+.submitButton:hover:not(:disabled) {
+  opacity: 0.88;
+}
+
+.submitButton:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

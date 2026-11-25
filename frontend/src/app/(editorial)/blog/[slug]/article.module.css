@@ -1,0 +1,43 @@
+/**
+ * @file article.module.css
+ * @description Scoped styles for blog article pages.
+ */
+
+.article {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitive-space-6);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitive-space-3);
+  margin-bottom: var(--primitive-space-6);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: var(--primitive-space-4);
+  font-family: var(--font-family-code);
+  font-size: var(--primitive-font-size-xs);
+  color: var(--color-text-tertiary);
+}
+
+.title {
+  font-size: var(--primitive-font-size-3xl);
+  font-weight: var(--primitive-font-weight-bold);
+  line-height: var(--primitive-line-height-tight);
+  color: var(--color-text-primary);
+}
+
+.body {
+  font-size: var(--primitive-font-size-base);
+  line-height: var(--primitive-line-height-relaxed);
+  color: var(--color-text-secondary);
+}
+
+.body p {
+  margin-bottom: var(--primitive-space-4);
+}

@@ -1,0 +1,141 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  overflow-y: auto;
+  border-right: 1px solid var(--border-primary);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+}
+
+.title {
+  font-size: var(--p-fs-sm);
+  font-weight: var(--p-fw-bold);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.body {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.card {
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+  background-color: var(--bg-secondary);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cardTitle {
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--p-ls-caps);
+  color: var(--text-primary);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.providerRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pillBtn {
+  padding: 5px 12px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-sunken);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pillBtnActive {
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  border-color: var(--interactive-bg);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--p-radius-sm);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-sunken);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-family: var(--p-font-display);
+  outline: none;
+}
+
+.textarea {
+  min-height: 76px;
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.bulletBlock {
+  padding: 10px 12px;
+  border-radius: var(--p-radius-sm);
+  border: 1px solid var(--border-secondary);
+  background-color: var(--bg-primary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bulletMeta {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.bulletOriginal {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.diffBox {
+  padding: 10px;
+  border-radius: var(--p-radius-sm);
+  border: 1px dashed var(--border-hover);
+  background-color: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.diffCandidate {
+  font-size: 12px;
+  color: var(--text-primary);
+  line-height: 1.45;
+}

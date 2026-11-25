@@ -1,0 +1,78 @@
+.wrapper {
+  min-height: calc(100vh - var(--p-header-h));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--p-sp-24) var(--p-sp-16) var(--p-sp-80);
+  gap: var(--p-sp-20);
+  position: relative;
+  z-index: 1;
+}
+
+.topBar {
+  width: 100%;
+  max-width: 920px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 20px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+}
+
+.metaGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.docTitle {
+  font-size: var(--p-fs-sm);
+  font-weight: var(--p-fw-bold);
+  color: var(--text-primary);
+  margin: 0;
+}
+
+.telemetry {
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.gateCard {
+  margin-top: var(--p-sp-64);
+  width: 400px;
+  max-width: 92vw;
+  padding: var(--p-sp-24);
+  border-radius: var(--p-radius-lg);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+
+.input {
+  width: 100%;
+  padding: 10px 16px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-size: 13px;
+  outline: none;
+}
+
+.previewFrame {
+  width: 100%;
+  max-width: 920px;
+  height: 1180px;
+  border-radius: var(--p-radius-lg);
+  border: 1px solid var(--border-primary);
+  overflow: hidden;
+  background-color: var(--bg-sunken);
+}

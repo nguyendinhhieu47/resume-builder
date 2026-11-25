@@ -1,0 +1,121 @@
+/**
+ * @file cover-letter-pdf-document.tsx
+ * @description Single Source of Truth Cover Letter PDF Document rendered 100% on the Frontend
+ * via `@formepdf/react` + `@formepdf/core` WASM.
+ */
+
+import React from 'react';
+import { Document, Page, View, Text } from '@formepdf/react';
+import type { FontRegistration } from '@formepdf/react';
+import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
+import { getFormeFontPack, renderElementToPdfBlob, type PdfFontCategory } from './forme-client';
+
+interface CoverLetterTreeProps {
+  letter: CoverLetterDetail;
+  fontFamily: string;
+  fonts: FontRegistration[];
+}
+
+function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
+  const c = letter.content;
+  const design = letter.designConfig;
+  const paperSize = design?.paperSize === 'letter' ? 'Letter' : 'A4';
+  const marginPt = Math.round((design?.marginMm ?? 20) * 2.83465);
+  const baseFs = design?.fontSize ?? 10.5;
+  const accent =
+    design?.primaryColor && /^#[0-9a-fA-F]{6}$/.test(design.primaryColor)
+      ? design.primaryColor
+      : '#1e293b';
+
+  const senderContacts = [
+    c.sender.email,
+    c.sender.phone,
+    c.sender.location,
+    c.sender.website,
+  ].filter(Boolean);
+
+  return (
+    <Document
+      title={letter.title || 'Cover Letter'}
+      author={c.sender.fullName || 'Candidate'}
+      creator="EzCV by Kassa"
+      tagged
+      fonts={fonts}
+      style={{
+        fontFamily,
+        fontSize: baseFs,
+        color: '#111827',
+        lineHeight: 1.5,
+      }}
+    >
+      <Page size={paperSize} margin={marginPt} style={{ backgroundColor: '#ffffff' }}>
+        <View
+          style={{
+            borderBottomWidth: 1.5,
+            borderColor: accent,
+            paddingBottom: 12,
+            marginBottom: 16,
+          }}
+        >
+          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#111827' }}>
+            {c.sender.fullName || 'YOUR NAME'}
+          </Text>
+          {c.sender.title ? (
+            <Text style={{ fontSize: 11, fontWeight: 'bold', color: accent, marginTop: 2 }}>
+              {c.sender.title}
+            </Text>
+          ) : null}
+          {senderContacts.length > 0 ? (
+            <Text style={{ fontSize: 9.5, color: '#4b5563', marginTop: 4 }}>
+              {senderContacts.join('  ·  ')}
+            </Text>
+          ) : null}
+        </View>
+
+        {c.date ? (
+          <Text style={{ fontSize: 9.5, color: '#6b7280', marginBottom: 12 }}>{c.date}</Text>
+        ) : null}
+
+        <View style={{ marginBottom: 14 }}>
+          {c.recipient.name ? (
+            <Text style={{ fontWeight: 'bold' }}>{c.recipient.name}</Text>
+          ) : null}
+          {c.recipient.title ? <Text>{c.recipient.title}</Text> : null}
+          {c.recipient.company ? <Text>{c.recipient.company}</Text> : null}
+          {c.recipient.address ? (
+            <Text style={{ color: '#4b5563' }}>{c.recipient.address}</Text>
+          ) : null}
+        </View>
+
+        {c.subject ? (
+          <Text style={{ fontWeight: 'bold', color: accent, marginBottom: 12 }}>
+            RE: {c.subject}
+          </Text>
+        ) : null}
+
+        {c.greeting ? <Text style={{ marginBottom: 10 }}>{c.greeting}</Text> : null}
+
+        {c.paragraphs.map((p, idx) =>
+          p.trim() ? (
+            <Text key={idx} style={{ marginBottom: 10, textAlign: 'justify' }}>
+              {p}
+            </Text>
+          ) : null
+        )}
+
+        <View style={{ marginTop: 10 }}>
+          <Text>{c.signOff || 'Sincerely,'}</Text>
+          <Text style={{ fontWeight: 'bold', marginTop: 18 }}>{c.sender.fullName}</Text>
+        </View>
+      </Page>
+    </Document>
+  );
+}
+
+export async function generateCoverLetterPdfBlob(letter: CoverLetterDetail): Promise<Blob> {
+  const fontCat: PdfFontCategory = letter.designConfig?.fontFamily || 'serif';
+  const { family, fonts } = await getFormeFontPack(fontCat);
+  return renderElementToPdfBlob(
+    <CoverLetterTree letter={letter} fontFamily={family} fonts={fonts} />
+  );
+}

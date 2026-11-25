@@ -1,0 +1,13 @@
+{
+  "accessToken": "mock.jwt.access-token-payload",
+  "refreshToken": "mock.jwt.refresh-token-payload",
+  "user": {
+    "id": "e3a8934e-c40b-4688-9d29-c709e9791442",
+    "username": "alex-mercer",
+    "name": "Alex Mercer",
+    "email": "alex.mercer@example.com",
+    "role": "user",
+    "avatarUrl": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150",
+    "createdAt": "2026-01-15T08:30:00Z"
+  }
+}

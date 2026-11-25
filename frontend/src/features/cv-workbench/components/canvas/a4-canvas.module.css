@@ -1,0 +1,508 @@
+/**
+ * @file a4-canvas.module.css
+ * @description Standard Harvard ATS A4 Sheet styling with responsive zoom, print rules, and OCR token bounding boxes.
+ */
+
+.canvasViewport {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  background-color: var(--bg-sunken);
+  overflow-y: auto;
+  overflow-x: auto;
+  padding: 24px 16px 140px 16px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) var(--bg-primary);
+}
+
+.canvasViewport::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.canvasViewport::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+.canvasViewport::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: 4px;
+}
+
+.canvasViewport::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+}
+
+.floatingControls {
+  position: sticky;
+  top: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 999px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  margin-bottom: 24px;
+}
+
+.pageIndicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0 4px;
+}
+
+.pageCountBadge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  border: 1px solid var(--border-secondary);
+}
+
+.zoomBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border-secondary);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--p-dur-fast) var(--p-ease-out);
+}
+
+.zoomBtn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+}
+
+.zoomValue {
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-primary);
+  min-width: 44px;
+  text-align: center;
+}
+
+.pagesContainer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: top center;
+  transition: transform 0.15s ease-out;
+}
+
+/* A4 Sheet Dimensions: 210mm x 297mm (approx 794px x 1123px at 96 DPI) */
+.a4Page {
+  width: 794px;
+  height: 1123px;
+  min-height: 1123px;
+  max-height: 1123px;
+  background-color: #ffffff;
+  color: #111827;
+  padding: 48px 48px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  border-radius: 2px;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  line-height: 1.35;
+  font-size: 10.5pt;
+  box-sizing: border-box;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+/* X-Ray Mode Overlay */
+.xrayPage {
+  background-color: #0b0f17 !important;
+  color: #00ff88 !important;
+  font-family: var(--p-font-mono) !important;
+  border: 1px solid #00ff88 !important;
+  box-shadow: 0 0 40px rgba(0, 255, 136, 0.2) !important;
+}
+
+.xrayPage * {
+  color: #00ff88 !important;
+  border-color: rgba(0, 255, 136, 0.4) !important;
+}
+
+.xrayBoundingBox {
+  position: relative;
+  outline: 1px dashed rgba(0, 255, 136, 0.5);
+  margin-bottom: 2px;
+}
+
+.xrayCoordinateTag {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  font-size: 8px;
+  background: rgba(0, 255, 136, 0.15);
+  padding: 1px 4px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+/* Harvard ATS Header */
+.cvHeader {
+  text-align: center;
+  margin-bottom: 16px;
+  border-bottom: 1.5px solid #111827;
+  padding-bottom: 10px;
+}
+
+.cvFullName {
+  font-size: 20pt;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin: 0 0 4px 0;
+}
+
+.cvRoleTitle {
+  font-size: 11pt;
+  font-weight: 600;
+  margin: 0 0 6px 0;
+}
+
+.cvContactRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 9pt;
+  color: #374151;
+}
+
+.cvContactItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.cvContactSeparator {
+  color: #9ca3af;
+}
+
+/* Sections */
+.cvSection {
+  margin-bottom: 14px;
+}
+
+.cvSectionHeader {
+  font-size: 11pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid #111827;
+  padding-bottom: 2px;
+  margin-bottom: 6px;
+}
+
+.cvSectionContent {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cvSummaryText {
+  font-size: 10pt;
+  text-align: justify;
+  margin: 0;
+  line-height: 1.4;
+}
+
+/* Entries */
+.cvEntry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cvEntryTopRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 700;
+  font-size: 10.5pt;
+}
+
+.cvEntrySubRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-style: italic;
+  font-size: 9.5pt;
+  color: #4b5563;
+}
+
+.cvBulletList {
+  margin: 3px 0 0 0;
+  padding-left: 18px;
+  list-style-type: disc;
+}
+
+.cvBulletList li {
+  margin-bottom: 2px;
+  font-size: 9.5pt;
+  line-height: 1.35;
+  text-align: justify;
+}
+
+/* Skills Line */
+.cvSkillRow {
+  font-size: 9.5pt;
+  line-height: 1.4;
+}
+
+.cvSkillCategory {
+  font-weight: 700;
+}
+
+.runningHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 8.5pt;
+  color: #6b7280;
+  font-style: italic;
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: 6px;
+  margin-bottom: 14px;
+}
+
+.pageContent {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.twoColGrid {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 16pt;
+  align-items: start;
+}
+
+.twoColGridRight {
+  display: grid;
+  grid-template-columns: 1fr 32%;
+  gap: 16pt;
+  align-items: start;
+}
+
+.customAccentActive .cvFullName {
+  color: var(--cv-accent) !important;
+}
+
+.customAccentActive .cvHeader {
+  border-bottom-color: var(--cv-accent) !important;
+}
+
+.customAccentActive .cvSectionHeader {
+  color: var(--cv-accent) !important;
+  border-bottom-color: var(--cv-accent) !important;
+}
+
+.cvPageNumberFooter {
+  margin-top: auto;
+  padding-top: 8px;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  justify-content: space-between;
+  font-size: 8.5pt;
+  color: #6b7280;
+  font-style: italic;
+}
+
+/* Template-specific styling variants */
+.template_harvard_ats_clean {
+  /* Default single-column Harvard ATS Standard */
+}
+
+.template_tech_minimal .cvHeader {
+  text-align: left;
+  border-bottom: 2px solid #0284c7;
+  padding-bottom: 12px;
+}
+
+.template_tech_minimal .cvContactRow {
+  justify-content: flex-start;
+}
+
+.template_tech_minimal .cvSectionHeader {
+  color: #0369a1;
+  border-bottom: 1.5px solid #bae6fd;
+}
+
+.template_terminal_noir {
+  color: #10b981 !important;
+  background-color: #0a0f18 !important;
+}
+
+.template_terminal_noir * {
+  color: #10b981 !important;
+  border-color: rgba(16, 185, 129, 0.4) !important;
+}
+
+.template_terminal_noir .cvHeader {
+  text-align: left;
+  border-bottom: 1.5px solid #10b981;
+}
+
+.template_terminal_noir .cvContactRow {
+  justify-content: flex-start;
+}
+
+.template_terminal_noir .cvSectionHeader {
+  border-bottom: 1px dashed #10b981;
+}
+
+.template_terminal_noir .cvPageNumberFooter {
+  border-top: 1px dashed #10b981;
+  color: #34d399 !important;
+}
+
+.template_executive_serif .cvHeader {
+  text-align: center;
+  border-bottom: 2.5px double #4c1d95;
+  padding-bottom: 14px;
+}
+
+.template_executive_serif .cvFullName {
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  color: #3b0764;
+}
+
+.template_executive_serif .cvSectionHeader {
+  text-align: center;
+  color: #4c1d95;
+  border-bottom: 1px solid #e9d5ff;
+}
+
+.template_compact_dense {
+  padding: 34px 38px;
+  line-height: 1.25;
+}
+
+.template_compact_dense .cvSection {
+  margin-bottom: 10px;
+}
+
+.template_compact_dense .cvSectionHeader {
+  color: #9a3412;
+  border-bottom: 1px solid #fed7aa;
+  margin-bottom: 4px;
+}
+
+.template_modern_split .cvHeader {
+  border-bottom: 2px solid #4f46e5;
+  text-align: left;
+}
+
+.template_modern_split .cvContactRow {
+  justify-content: flex-start;
+}
+
+.template_modern_split .cvSectionHeader {
+  color: #4338ca;
+  border-bottom: 1.5px solid #c7d2fe;
+}
+
+.template_corporate_clean .cvHeader {
+  border-bottom: 2px solid #059669;
+  text-align: left;
+}
+
+.template_corporate_clean .cvContactRow {
+  justify-content: flex-start;
+}
+
+.template_corporate_clean .cvSectionHeader {
+  color: #047857;
+  border-bottom: 1.5px solid #a7f3d0;
+}
+
+.template_editorial_kicker .cvHeader {
+  border-bottom: 1.5px solid #d97706;
+  text-align: center;
+}
+
+.template_editorial_kicker .cvFullName {
+  font-family: var(--p-font-serif), 'Georgia', serif;
+  font-style: italic;
+  font-size: 24pt;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.template_editorial_kicker .cvSectionHeader {
+  color: #b45309;
+  border-bottom: 1px solid #fde68a;
+}
+
+/* Print CSS */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  :global(body) {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Hide app navigation, toolbars, editor panels */
+  :global(header),
+  :global(footer),
+  :global(nav),
+  :global(button),
+  .floatingControls {
+    display: none !important;
+  }
+
+  .canvasViewport {
+    background: transparent !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .pagesContainer {
+    transform: none !important;
+  }
+
+  .a4Page {
+    box-shadow: none !important;
+    transform: none !important;
+    margin: 0 !important;
+    width: 100% !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    page-break-after: always;
+    break-after: page;
+    padding: 12mm 15mm !important;
+  }
+}
+

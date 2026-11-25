@@ -1,0 +1,43 @@
+{
+  "nav": {
+    "portfolio": "Dự án",
+    "createCv": "Tạo CV",
+    "templates": "Mẫu CV",
+    "blog": "Bài viết",
+    "login": "Đăng nhập",
+    "cta": "Tạo CV"
+  },
+  "footer": {
+    "brandDesc": "Nền tảng tạo CV mã nguồn mở dành cho kỹ sư và người tìm việc. Soạn thảo, đánh giá và tối ưu CV chuẩn ATS hiện đại.",
+    "platform": "Nền tảng",
+    "createCv": "Tạo CV",
+    "templatesCatalog": "Kho Mẫu CV",
+    "jdMatcher": "So khớp & Chấm điểm JD",
+    "skillGap": "Phát hiện Lỗ hổng Kỹ năng",
+    "blogLink": "Blog Tuyển dụng & ATS",
+    "resources": "Tài nguyên",
+    "documentation": "Tài liệu",
+    "engineeringGuides": "Cẩm nang Kỹ thuật ATS",
+    "connect": "Kết nối",
+    "email": "Email",
+    "copyright": "© 2026 EzCV by Kassa. Toàn bộ bản quyền được bảo lưu.",
+    "meta": "Mã nguồn mở · Bảo mật 100% · Chuẩn Harvard ATS"
+  },
+  "auth": {
+    "signIn": "Đăng nhập",
+    "createAccount": "Tạo tài khoản",
+    "noAccount": "Chưa có tài khoản?",
+    "hasAccount": "Đã có tài khoản?"
+  },
+  "general": {
+    "savedLocally": "Đã lưu nội bộ",
+    "saving": "Đang lưu...",
+    "history": "Lịch sử",
+    "exportPdf": "Xuất PDF",
+    "cancel": "Hủy",
+    "confirm": "Xác nhận",
+    "back": "Quay lại",
+    "loading": "Đang tải...",
+    "atsScore": "Điểm ATS"
+  }
+}

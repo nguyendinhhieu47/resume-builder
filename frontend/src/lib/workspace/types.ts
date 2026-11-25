@@ -1,0 +1,76 @@
+import type { CvContent, DesignConfig } from '@/contracts/cv.contract';
+import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
+
+export type StoredDocumentRecord = {
+  id: string;
+  docType: 'resume' | 'cover_letter';
+  ownerUsername?: string;
+  linkedResumeId?: string | null;
+  title: string;
+  slug: string;
+  templateId: string;
+  status: 'draft' | 'published' | 'archived';
+  atsScore: number | null;
+  designConfig?: DesignConfig;
+  content: CvContent | CoverLetterContent;
+  isPublic: boolean;
+  hasSharePassword: boolean;
+  sharePasswordPlain?: string;
+  viewCount: number;
+  downloadCount: number;
+  deletedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export interface ClientUserCookie {
+  id: string;
+  username?: string;
+  name: string;
+  email: string;
+}
+
+export function makeSlug(title: string): string {
+  const base =
+    title
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'document';
+  const suffix = Math.random().toString(16).slice(2, 6);
+  return `${base}-${suffix}`;
+}
+
+export function readClientUserCookie(): ClientUserCookie | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie.split('; ').find((row) => row.startsWith('ezcv_user='));
+  if (!match) return null;
+  try {
+    return JSON.parse(decodeURIComponent(match.split('=').slice(1).join('='))) as ClientUserCookie;
+  } catch {
+    return null;
+  }
+}
+
+export function hasActiveClientSession(): boolean {
+  return readClientUserCookie() !== null;
+}
+
+export function readLocalJson<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    if (!raw) return fallback;
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeLocalJson<T>(key: string, value: T): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore browser storage quota errors
+  }
+}

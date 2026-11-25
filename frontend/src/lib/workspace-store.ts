@@ -1,0 +1,9 @@
+/**
+ * @file workspace-store.ts
+ * @description Public barrel re-exporting modularized Workspace Document & Application repositories.
+ */
+
+export * from './workspace/types';
+export * from './workspace/seed-data';
+export * from './workspace/documents-repo';
+export * from './workspace/applications-repo';

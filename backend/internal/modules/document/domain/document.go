@@ -1,0 +1,293 @@
+package domain
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+type DocType string
+
+const (
+	DocTypeResume      DocType = "resume"
+	DocTypeCoverLetter DocType = "cover_letter"
+)
+
+func ParseDocType(raw string) (DocType, error) {
+	if strings.TrimSpace(raw) == "" {
+		return DocTypeResume, nil
+	}
+	switch DocType(strings.TrimSpace(raw)) {
+	case DocTypeResume, DocTypeCoverLetter:
+		return DocType(strings.TrimSpace(raw)), nil
+	default:
+		return "", errs.Validation("INVALID_DOC_TYPE", "docType must be 'resume' or 'cover_letter'")
+	}
+}
+
+type DocumentStatus string
+
+const (
+	StatusDraft     DocumentStatus = "draft"
+	StatusPublished DocumentStatus = "published"
+	StatusArchived  DocumentStatus = "archived"
+)
+
+func ParseStatus(raw string) (DocumentStatus, error) {
+	switch DocumentStatus(strings.TrimSpace(raw)) {
+	case StatusDraft, StatusPublished, StatusArchived:
+		return DocumentStatus(strings.TrimSpace(raw)), nil
+	default:
+		return "", errs.Validation("INVALID_STATUS", "status must be 'draft', 'published', or 'archived'")
+	}
+}
+
+var slugNonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)
+
+func GenerateSlug(title string) string {
+	s := strings.Trim(slugNonAlnumRe.ReplaceAllString(strings.ToLower(title), "-"), "-")
+	if s == "" {
+		s = "resume"
+	}
+	b := make([]byte, 2)
+	_, _ = rand.Read(b)
+	return s + "-" + hex.EncodeToString(b)
+}
+
+// Document is the Aggregate Root for Resumes and Cover Letters.
+type Document struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	OwnerUsername     string
+	DocType           DocType
+	LinkedResumeID    *uuid.UUID
+	Title             string
+	Slug              string
+	TemplateID        string
+	Status            DocumentStatus
+	AtsScore          *int
+	DesignConfig      json.RawMessage
+	Content           json.RawMessage
+	IsPublic          bool
+	SharePasswordHash *string
+	ViewCount         int
+	DownloadCount     int
+	DeletedAt         *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type NewDocumentParams struct {
+	UserID         uuid.UUID
+	DocType        string
+	LinkedResumeID *uuid.UUID
+	Title          string
+	Slug           string
+	TemplateID     string
+	DesignConfig   json.RawMessage
+	Content        json.RawMessage
+}
+
+func NewDocument(p NewDocumentParams) (Document, error) {
+	dt, err := ParseDocType(p.DocType)
+	if err != nil {
+		return Document{}, err
+	}
+	title := strings.TrimSpace(p.Title)
+	if title == "" {
+		if dt == DocTypeCoverLetter {
+			title = "Untitled Cover Letter"
+		} else {
+			title = "Untitled Resume"
+		}
+	}
+	slug := strings.TrimSpace(p.Slug)
+	if slug == "" {
+		slug = GenerateSlug(title)
+	}
+	tpl := strings.TrimSpace(p.TemplateID)
+	if tpl == "" {
+		tpl = "harvard-ats-clean"
+	}
+	return Document{
+		UserID:         p.UserID,
+		DocType:        dt,
+		LinkedResumeID: p.LinkedResumeID,
+		Title:          title,
+		Slug:           slug,
+		TemplateID:     tpl,
+		Status:         StatusDraft,
+		DesignConfig:   ensureJSONObject(p.DesignConfig),
+		Content:        ensureJSONObject(p.Content),
+	}, nil
+}
+
+type DocumentPatch struct {
+	Title             *string
+	Slug              *string
+	TemplateID        *string
+	Status            *string
+	AtsScore          *int
+	DesignConfig      json.RawMessage
+	Content           json.RawMessage
+	IsPublic          *bool
+	ClearSharePass    bool
+	SharePasswordHash *string
+}
+
+func (d *Document) ApplyPatch(p DocumentPatch) error {
+	if p.Title != nil {
+		clean := strings.TrimSpace(*p.Title)
+		if clean == "" {
+			return errs.Validation("INVALID_TITLE", "Document title cannot be empty")
+		}
+		d.Title = clean
+	}
+	if p.Slug != nil {
+		clean := strings.Trim(slugNonAlnumRe.ReplaceAllString(strings.ToLower(*p.Slug), "-"), "-")
+		if clean == "" {
+			return errs.Validation("INVALID_SLUG", "Document slug cannot be empty")
+		}
+		d.Slug = clean
+	}
+	if p.TemplateID != nil && strings.TrimSpace(*p.TemplateID) != "" {
+		d.TemplateID = strings.TrimSpace(*p.TemplateID)
+	}
+	if p.Status != nil {
+		st, err := ParseStatus(*p.Status)
+		if err != nil {
+			return err
+		}
+		d.Status = st
+	}
+	if p.AtsScore != nil {
+		if *p.AtsScore < 0 || *p.AtsScore > 100 {
+			return errs.Validation("INVALID_ATS_SCORE", "atsScore must be between 0 and 100")
+		}
+		d.AtsScore = p.AtsScore
+	}
+	if len(p.DesignConfig) > 0 {
+		d.DesignConfig = p.DesignConfig
+	}
+	if len(p.Content) > 0 {
+		d.Content = p.Content
+	}
+	if p.IsPublic != nil {
+		d.IsPublic = *p.IsPublic
+	}
+	if p.ClearSharePass {
+		d.SharePasswordHash = nil
+	} else if p.SharePasswordHash != nil {
+		d.SharePasswordHash = p.SharePasswordHash
+	}
+	return nil
+}
+
+func (d Document) CloneForDuplicate() Document {
+	copyTitle := d.Title + " (Copy)"
+	return Document{
+		UserID:         d.UserID,
+		DocType:        d.DocType,
+		LinkedResumeID: d.LinkedResumeID,
+		Title:          copyTitle,
+		Slug:           GenerateSlug(copyTitle),
+		TemplateID:     d.TemplateID,
+		Status:         StatusDraft,
+		AtsScore:       d.AtsScore,
+		DesignConfig:   ensureJSONObject(d.DesignConfig),
+		Content:        ensureJSONObject(d.Content),
+		IsPublic:       false,
+	}
+}
+
+func (d *Document) ApplyVersion(v DocumentVersion) {
+	d.TemplateID = v.TemplateID
+	d.DesignConfig = ensureJSONObject(v.DesignConfig)
+	d.Content = ensureJSONObject(v.Content)
+}
+
+func (d Document) HasSharePassword() bool {
+	return d.SharePasswordHash != nil && *d.SharePasswordHash != ""
+}
+
+func (d Document) AuthorizePublicAccess(password string, verifier SharePasswordHasher) error {
+	if !d.IsPublic || d.DeletedAt != nil {
+		return errs.NotFound("NOT_FOUND", "Public document not found")
+	}
+	if d.HasSharePassword() {
+		if password == "" || !verifier.Compare(*d.SharePasswordHash, password) {
+			return errs.Forbidden("PASSWORD_REQUIRED", "Password required to view this document", map[string]any{
+				"title": d.Title,
+			})
+		}
+	}
+	return nil
+}
+
+// DocumentVersion is an immutable snapshot entity belonging to a Document aggregate.
+type DocumentVersion struct {
+	ID           uuid.UUID
+	DocumentID   uuid.UUID
+	Label        *string
+	TemplateID   string
+	DesignConfig json.RawMessage
+	Content      json.RawMessage
+	CreatedAt    time.Time
+}
+
+func NewSnapshot(doc Document, label *string) DocumentVersion {
+	var cleanLabel *string
+	if label != nil {
+		trimmed := strings.TrimSpace(*label)
+		if trimmed != "" {
+			cleanLabel = &trimmed
+		}
+	}
+	return DocumentVersion{
+		DocumentID:   doc.ID,
+		Label:        cleanLabel,
+		TemplateID:   doc.TemplateID,
+		DesignConfig: ensureJSONObject(doc.DesignConfig),
+		Content:      ensureJSONObject(doc.Content),
+	}
+}
+
+func ensureJSONObject(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return json.RawMessage(`{}`)
+	}
+	return raw
+}
+
+// ── Domain Ports ────────────────────────────────────────────────────────────
+
+type SharePasswordHasher interface {
+	Hash(raw string) (string, error)
+	Compare(hashed, raw string) bool
+}
+
+type DocumentRepository interface {
+	ListByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]Document, error)
+	GetLatestActiveResume(ctx context.Context, userID uuid.UUID) (Document, error)
+	GetByID(ctx context.Context, userID, docID uuid.UUID) (Document, error)
+	GetByIDForUpdate(ctx context.Context, userID, docID uuid.UUID) (Document, error)
+	Create(ctx context.Context, doc Document) (Document, error)
+	Save(ctx context.Context, doc Document) (Document, error)
+	SoftDelete(ctx context.Context, userID, docID uuid.UUID) error
+	Restore(ctx context.Context, userID, docID uuid.UUID) (Document, error)
+	GetPublicBySlug(ctx context.Context, username, slug string) (Document, error)
+	IncrementViewCount(ctx context.Context, docID uuid.UUID) error
+}
+
+type VersionRepository interface {
+	Create(ctx context.Context, version DocumentVersion) (DocumentVersion, error)
+	ListByDocument(ctx context.Context, docID uuid.UUID) ([]DocumentVersion, error)
+	GetByID(ctx context.Context, docID, versionID uuid.UUID) (DocumentVersion, error)
+}

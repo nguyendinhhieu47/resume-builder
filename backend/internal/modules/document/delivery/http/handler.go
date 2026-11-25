@@ -1,0 +1,342 @@
+package httpdelivery
+
+import (
+	"encoding/json"
+	"net/http"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+type CreateDocumentRequest struct {
+	DocType        string          `json:"docType"`
+	LinkedResumeID *uuid.UUID      `json:"linkedResumeId"`
+	Title          string          `json:"title"`
+	Slug           string          `json:"slug"`
+	TemplateID     string          `json:"templateId"`
+	DesignConfig   json.RawMessage `json:"designConfig"`
+	Content        json.RawMessage `json:"content"`
+}
+
+type UpdateDocumentRequest struct {
+	Title         *string         `json:"title"`
+	Slug          *string         `json:"slug"`
+	TemplateID    *string         `json:"templateId"`
+	Status        *string         `json:"status"`
+	AtsScore      *int            `json:"atsScore"`
+	DesignConfig  json.RawMessage `json:"designConfig"`
+	Content       json.RawMessage `json:"content"`
+	IsPublic      *bool           `json:"isPublic"`
+	SharePassword *string         `json:"sharePassword"`
+}
+
+type CreateVersionRequest struct {
+	Label *string `json:"label"`
+}
+
+type DocumentDTO struct {
+	ID               uuid.UUID       `json:"id"`
+	UserID           uuid.UUID       `json:"userId"`
+	OwnerUsername    string          `json:"ownerUsername,omitempty"`
+	DocType          string          `json:"docType"`
+	LinkedResumeID   *uuid.UUID      `json:"linkedResumeId,omitempty"`
+	Title            string          `json:"title"`
+	Slug             string          `json:"slug"`
+	TemplateID       string          `json:"templateId"`
+	Status           string          `json:"status"`
+	AtsScore         *int            `json:"atsScore"`
+	DesignConfig     json.RawMessage `json:"designConfig"`
+	Content          json.RawMessage `json:"content"`
+	IsPublic         bool            `json:"isPublic"`
+	HasSharePassword bool            `json:"hasSharePassword"`
+	ViewCount        int             `json:"viewCount"`
+	DownloadCount    int             `json:"downloadCount"`
+	DeletedAt        *time.Time      `json:"deletedAt,omitempty"`
+	CreatedAt        time.Time       `json:"createdAt"`
+	UpdatedAt        time.Time       `json:"updatedAt"`
+}
+
+type VersionDTO struct {
+	ID           uuid.UUID       `json:"id"`
+	DocumentID   uuid.UUID       `json:"documentId"`
+	Label        *string         `json:"label"`
+	TemplateID   string          `json:"templateId"`
+	DesignConfig json.RawMessage `json:"designConfig"`
+	Content      json.RawMessage `json:"content"`
+	CreatedAt    time.Time       `json:"createdAt"`
+}
+
+func toDocumentDTO(d domain.Document) DocumentDTO {
+	return DocumentDTO{
+		ID:               d.ID,
+		UserID:           d.UserID,
+		OwnerUsername:    d.OwnerUsername,
+		DocType:          string(d.DocType),
+		LinkedResumeID:   d.LinkedResumeID,
+		Title:            d.Title,
+		Slug:             d.Slug,
+		TemplateID:       d.TemplateID,
+		Status:           string(d.Status),
+		AtsScore:         d.AtsScore,
+		DesignConfig:     d.DesignConfig,
+		Content:          d.Content,
+		IsPublic:         d.IsPublic,
+		HasSharePassword: d.HasSharePassword(),
+		ViewCount:        d.ViewCount,
+		DownloadCount:    d.DownloadCount,
+		DeletedAt:        d.DeletedAt,
+		CreatedAt:        d.CreatedAt,
+		UpdatedAt:        d.UpdatedAt,
+	}
+}
+
+func toVersionDTO(v domain.DocumentVersion) VersionDTO {
+	return VersionDTO{
+		ID:           v.ID,
+		DocumentID:   v.DocumentID,
+		Label:        v.Label,
+		TemplateID:   v.TemplateID,
+		DesignConfig: v.DesignConfig,
+		Content:      v.Content,
+		CreatedAt:    v.CreatedAt,
+	}
+}
+
+type Handler struct {
+	service *app.Service
+}
+
+func NewHandler(service *app.Service) *Handler {
+	return &Handler{service: service}
+}
+
+func (h *Handler) ActiveResume(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	doc, err := h.service.GetActiveResume(r.Context(), uid)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toDocumentDTO(doc))
+}
+
+func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	trash := r.URL.Query().Get("trash") == "true"
+	docs, err := h.service.List(r.Context(), uid, trash)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	items := make([]DocumentDTO, len(docs))
+	for i, d := range docs {
+		items[i] = toDocumentDTO(d)
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{
+		"items":    items,
+		"total":    len(items),
+		"page":     1,
+		"pageSize": len(items),
+	})
+}
+
+func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	var req CreateDocumentRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	doc, err := h.service.Create(r.Context(), domain.NewDocumentParams{
+		UserID:         uid,
+		DocType:        req.DocType,
+		LinkedResumeID: req.LinkedResumeID,
+		Title:          req.Title,
+		Slug:           req.Slug,
+		TemplateID:     req.TemplateID,
+		DesignConfig:   req.DesignConfig,
+		Content:        req.Content,
+	})
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, toDocumentDTO(doc))
+}
+
+func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	doc, err := h.service.Get(r.Context(), uid, docID)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toDocumentDTO(doc))
+}
+
+func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	var req UpdateDocumentRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	doc, err := h.service.Update(r.Context(), uid, docID, app.UpdateCommand{
+		Title:         req.Title,
+		Slug:          req.Slug,
+		TemplateID:    req.TemplateID,
+		Status:        req.Status,
+		AtsScore:      req.AtsScore,
+		DesignConfig:  req.DesignConfig,
+		Content:       req.Content,
+		IsPublic:      req.IsPublic,
+		SharePassword: req.SharePassword,
+	})
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toDocumentDTO(doc))
+}
+
+func (h *Handler) Delete(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	if err := h.service.SoftDelete(r.Context(), uid, docID); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"success": true})
+}
+
+func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	doc, err := h.service.Restore(r.Context(), uid, docID)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toDocumentDTO(doc))
+}
+
+func (h *Handler) Duplicate(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	doc, err := h.service.Duplicate(r.Context(), uid, docID)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, toDocumentDTO(doc))
+}
+
+func (h *Handler) ListVersions(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	versions, err := h.service.ListVersions(r.Context(), uid, docID)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	items := make([]VersionDTO, len(versions))
+	for i, v := range versions {
+		items[i] = toVersionDTO(v)
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *Handler) CreateVersion(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	var req CreateVersionRequest
+	if err := httpx.DecodeOptionalJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	ver, err := h.service.CreateVersion(r.Context(), uid, docID, req.Label)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, toVersionDTO(ver))
+}
+
+func (h *Handler) RestoreVersion(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err1 := parseUUIDParam(r, "id")
+	verID, err2 := parseUUIDParam(r, "versionId")
+	if err1 != nil {
+		httpx.WriteError(w, r, err1)
+		return
+	}
+	if err2 != nil {
+		httpx.WriteError(w, r, err2)
+		return
+	}
+	doc, err := h.service.RestoreVersion(r.Context(), uid, docID, verID)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toDocumentDTO(doc))
+}
+
+func (h *Handler) GetPublic(w http.ResponseWriter, r *http.Request) {
+	username := chi.URLParam(r, "username")
+	slug := chi.URLParam(r, "slug")
+	password := r.Header.Get("X-Share-Password")
+	if password == "" {
+		password = r.URL.Query().Get("password")
+	}
+	doc, err := h.service.GetPublic(r.Context(), username, slug, password)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toDocumentDTO(doc))
+}
+
+func parseUUIDParam(r *http.Request, key string) (uuid.UUID, error) {
+	id, err := uuid.Parse(chi.URLParam(r, key))
+	if err != nil || id == uuid.Nil {
+		return uuid.Nil, errs.Validation("INVALID_ID", "Invalid UUID identifier")
+	}
+	return id, nil
+}

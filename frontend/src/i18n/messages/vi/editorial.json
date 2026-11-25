@@ -1,0 +1,149 @@
+{
+  "hero": {
+    "brandTitle": "EzCV",
+    "tagline": "Công cụ tạo CV thông minh dành cho",
+    "taglineAccent": "kỹ sư.",
+    "subtitle": "Soạn thảo CV chuẩn Harvard ATS, đánh giá độ tương thích với mô tả công việc thực tế, khắc phục lỗ hổng kỹ năng bằng thuật toán ngữ nghĩa. Hoàn toàn miễn phí, mã nguồn mở và bảo mật trên trình duyệt.",
+    "ctaPrimary": "Tạo CV Ngay",
+    "ctaSecondary": "Đọc Blog Hệ thống & ATS"
+  },
+  "ctaSection": {
+    "label": "Mã nguồn mở · Không thu phí",
+    "title": "Tạo CV chuyên nghiệp giúp",
+    "titleAccent": "chinh phục phỏng vấn.",
+    "desc": "Soạn thảo CV 1 cột chuẩn Harvard, so khớp kinh nghiệm với tin tuyển dụng mục tiêu và bổ sung các từ khóa còn thiếu. Hoàn toàn miễn phí và bảo mật nội bộ.",
+    "ctaPrimary": "Tạo CV Ngay",
+    "ctaSecondary": "Xem trên GitHub"
+  },
+  "ownership": {
+    "sectionNumber": "02",
+    "sectionTitle": "Triết Lý",
+    "sectionBadge": "Bảo mật Dữ liệu & Quyền Sở hữu Sự nghiệp",
+    "heading": "Dữ liệu sự nghiệp thuộc về",
+    "headingAccent": "chính bạn.",
+    "desc": "Hầu hết các trang tạo CV trực tuyến đều khóa file PDF của bạn sau các gói cước đắt đỏ, bán thông tin ứng viên cho bên tuyển dụng thứ ba, hoặc nạp lịch sử công tác vào các mô hình đám mây mờ ám. EzCV 100% mã nguồn mở, ưu tiên quyền riêng tư và hoàn toàn miễn phí.",
+    "card1Title": "SPEC_01 // TỰ DO",
+    "card1Sub": "MÃ NGUỒN CỘNG ĐỒNG",
+    "card1Badge": "GIẤY_PHÉP_MIT",
+    "card1Heading": "Mã nguồn mở & miễn phí",
+    "card1Desc": "Không bẫy gói cước thuê bao, không giới hạn lượt xuất, không gắn hình mờ. Bạn có thể tự do kiểm tra code, fork về máy và chạy nội bộ.",
+    "card1Action": "Xem trên GitHub",
+    "card2Title": "SPEC_02 // CÔ LẬP",
+    "card2Sub": "KHÔNG LƯU TRỮ TỪ XA",
+    "card2Badge": "KHÔNG_THEO_DÕI",
+    "card2Heading": "Bảo mật 100% trên trình duyệt",
+    "card2Desc": "CV và thông tin cá nhân của bạn được xử lý trực tiếp trên trình duyệt của bạn. Không theo dõi, không lưu trữ trên máy chủ từ xa, không chia sẻ với bên thứ ba.",
+    "card3Title": "SPEC_03 // CHÍNH XÁC",
+    "card3Sub": "ĐỊNH LƯỢNG TOÁN HỌC",
+    "card3Badge": "CHUẨN_ATS",
+    "card3Heading": "Thiết kế hướng đến kết quả",
+    "card3Desc": "Được tạo ra để giúp bạn vượt qua vòng hồ sơ và nhận lời mời phỏng vấn. Dựa trên khả năng phân tích cú pháp chuẩn xác của ATS thay vì các mẫu hào nhoáng bên ngoài."
+  },
+  "deepDives": {
+    "sectionNumber": "03",
+    "sectionTitle": "Phân Tích Chuyên Sâu",
+    "sectionBadge": "Blog Kiến Trúc Hệ Thống",
+    "postLabel": "Bài viết",
+    "read": "Đọc ngay"
+  },
+  "features": {
+    "sectionNumber": "01",
+    "sectionTitle": "Bộ Công Cụ CV & Sự Nghiệp",
+    "sectionBadge": "Tính Năng Cốt Lõi",
+    "introLabel": "Thiết kế vì sự thành công của ứng viên",
+    "introHeading": "Bộ công cụ toàn diện giúp",
+    "introHeadingAccent": "soạn thảo & chấm điểm",
+    "introHeadingSuffix": "CV của bạn.",
+    "introDesc": "Từ soạn thảo bố cục 1 cột chuẩn ATS đến so khớp ngữ nghĩa sâu sắc với yêu cầu công việc thực tế — tất cả những gì bạn cần để vượt qua các bộ lọc tự động và gây ấn tượng với nhà tuyển dụng kỹ thuật.",
+    "f1Label": "Tạo CV Chuẩn ATS",
+    "f1Title": "Trình Tạo CV Chuẩn Harvard ATS",
+    "f1Desc": "Mẫu 1 cột Harvard chuẩn giúp ngăn chặn nguy cơ bị loại hồ sơ. Loại bỏ hoàn toàn định dạng bảng biểu, bẫy đa cột và các khối văn bản ẩn làm hỏng các bộ phân tích tự động (Workday, Greenhouse, Taleo).",
+    "f2Label": "Đánh Giá & Chấm Điểm CV",
+    "f2Title": "Đánh Giá & Chấm Điểm CV Thời Gian Thực",
+    "f2Desc": "Phản hồi tức thì về các gạch đầu dòng theo công thức XYZ của Google (Đạt được [X], đo lường bằng [Y], bằng cách làm [Z]). Phát hiện câu văn bị động, thiếu số liệu và động từ yếu trước khi nhà tuyển dụng nhìn thấy.",
+    "f3Label": "So Khớp JD Tuyển Dụng",
+    "f3Title": "So Khớp Ngữ Nghĩa JD Tuyển Dụng",
+    "f3Desc": "Dán bất kỳ mô tả công việc (JD) nào để tự động trích xuất các năng lực và yêu cầu then chốt. Thuật toán so khớp vector đối chiếu từng gạch đầu dòng kinh nghiệm để chỉ ra mức độ tương thích của hồ sơ.",
+    "f4Label": "Phát Hiện Lỗ Hổng Kỹ Năng",
+    "f4Title": "Phát Hiện Từ Khóa & Lỗ Hổng Kỹ Năng",
+    "f4Desc": "Không bao giờ bị từ chối chỉ vì thiếu sót các từ khóa chuyên ngành. Hệ thống chỉ ra từng tiêu chuẩn trong JD còn thiếu trong CV và đưa ra gợi ý cách lồng ghép tự nhiên.",
+    "f5Label": "Chế Độ X-Ray Máy Quét ATS",
+    "f5Title": "Kiểm Tra X-Ray Bằng Mắt Thần Máy Tuyển Dụng",
+    "f5Desc": "Trực quan hóa cách các robot quét hồ sơ đọc tài liệu của bạn. Xem tọa độ bounding box, thứ tự đọc tuần tự và ánh xạ ký tự để đảm bảo nội dung không bị xáo trộn.",
+    "f6Label": "Xuất PDF Typst Tốc Độ Cao",
+    "f6Title": "Xuất PDF Typst Vector Siêu Tốc",
+    "f6Desc": "Tạo file PDF vector chất lượng in ấn chỉ trong chưa đầy 100 mili-giây. Không cần Chromium nặng nề, font chữ sắc nét và tài liệu chuẩn xác 100% để ứng tuyển ngay."
+  },
+  "templates": {
+    "sectionBar": "KHO MẪU CV CHUẨN ATS",
+    "sectionBadge": "KIỂM ĐỊNH BỞI FORTUNE 500 · TRÍCH XUẤT 100%",
+    "badge": "[HỆ THỐNG: TEMPLATE_CATALOG_V2] · TUÂN THỦ ATS CHUẨN FORTUNE 500",
+    "heroTitle": "Chọn Mẫu",
+    "heroTitleAccent": "Thiết Kế CV.",
+    "heroDesc": "Sáu định dạng 1 cột chuẩn và 2 cột lai được kiểm thử nghiêm ngặt trên các bộ máy Workday, Greenhouse, Taleo và Lever. Không dùng bảng phức tạp, không ký tự ẩn, ngắt trang A4 tự động.",
+    "searchPlaceholder": "Tìm kiếm theo chức danh hoặc từ khóa...",
+    "useTemplate": "Dùng mẫu này",
+    "inspect": "Xem chi tiết",
+    "targetRoles": "Vị trí kỹ thuật đề xuất",
+    "useTemplateAndCreate": "Sử dụng Mẫu & Tạo CV"
+  },
+  "blog": {
+    "sectionBar": "BÀI VIẾT KỸ THUẬT & RFCS",
+    "sectionBadge": "HỆ THỐNG PHÂN TÁN & TỐI ƯU ATS",
+    "heroTitle": "Kiến Trúc Hệ Thống &",
+    "heroTitleAccent": "Nghiên Cứu Kỹ Thuật.",
+    "heroDesc": "Phân tích chuyên sâu về hệ thống phân tán, bộ phân tích ATS, tối ưu hiệu năng và thiết kế kiến trúc."
+  },
+  "blogPage": {
+    "hero": {
+      "sectionNumber": "01",
+      "sectionBarLeft": "BÀI VIẾT & THIẾT KẾ HỆ THỐNG",
+      "sectionBarRight": "GHI CHÚ KỸ THUẬT & HƯỚNG DẪN THỰC CHIẾN",
+      "watermark": "BÀI VIẾT",
+      "title": "Bài viết",
+      "titleAccent": "kỹ thuật.",
+      "desc": "Phân tích chuyên sâu về hệ thống phân tán, bộ phân tích cú pháp CV chuẩn ATS và kiến trúc backend. Những bài học thực chiến được kiểm thử trên phần cứng thực tế.",
+      "ctaExplore": "Khám Phá Bài Viết"
+    },
+    "filterBar": {
+      "all": "Tất Cả Bài Viết",
+      "sysDesign": "Hệ Thống Phân Tán",
+      "atsCore": "Bóc Tách ATS & Vector",
+      "bareMetal": "Bare-Metal & Hạ Tầng",
+      "showingCount": "HIỂN THỊ {count} BÀI VIẾT"
+    },
+    "grid": {
+      "sectionNumber": "02",
+      "sectionBarLeft": "BÀI VIẾT NỔI BẬT",
+      "sectionBarRight": "BÀI TOÁN KỸ THUẬT & KIẾN TRÚC",
+      "readTimeSuffix": "ĐỌC",
+      "readFullArticle": "Đọc Toàn Bộ Bài Viết"
+    },
+    "detail": {
+      "backToArticles": "← Trở về Danh sách Bài viết",
+      "backNav": "Trở về Bài viết",
+      "articleBadge": "BÀI VIẾT",
+      "figureCaption": "SƠ ĐỒ {index}: KIẾN TRÚC HỆ THỐNG",
+      "articleNumber": "BÀI VIẾT #{id}",
+      "benchmarkTitle": "Mô Phỏng Hiệu Năng Tương Tác: Kafka vs Redpanda",
+      "benchmarkDesc": "Kéo thanh trượt thông lượng bên dưới để mô phỏng mức sử dụng RAM và độ trễ thời gian thực trên phần cứng bare-metal:",
+      "prevArticle": "← Bài viết trước [{index}]",
+      "nextArticle": "Bài viết tiếp theo [{index}] →"
+    },
+    "rfcs": {
+      "sectionNumber": "04",
+      "sectionBarLeft": "RFCS THIẾT KẾ HỆ THỐNG & ĐẶC TẢ MÃ NGUỒN",
+      "sectionBarRight": "KHO MÃ NGUỒN CÔNG KHAI · TẢI SƠ ĐỒ KỸ THUẬT",
+      "cardTitle": "RFC_REGISTRY // ĐẶC_TẢ_KỸ_THUẬT",
+      "cardSubtitle": "KIẾN TRÚC HỆ THỐNG CÔNG KHAI & ĐẶC TẢ GIAO THỨC",
+      "artifactsBadge": "{count} ĐẶC TẢ",
+      "thId": "MÃ RFC",
+      "thTitle": "Tiêu Đề & Đặc Tả",
+      "thDomain": "Lĩnh Vực",
+      "thFormat": "Định Dạng",
+      "thSize": "Dung Lượng",
+      "thAction": "Thao Tác",
+      "download": "Tải Về"
+    }
+  }
+}

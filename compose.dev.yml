@@ -1,0 +1,39 @@
+# Dev infrastructure stack (run Postgres + Go/Typst Backend in Docker while running `npm run dev` on host)
+name: resume-builder-dev
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: kcv-dev-postgres
+    environment:
+      POSTGRES_USER: kcv
+      POSTGRES_PASSWORD: kcv_secret
+      POSTGRES_DB: kcv
+    ports:
+      - "5432:5432"
+    volumes:
+      - kcv_dev_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kcv -d kcv"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kcv-dev-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      DATABASE_URL: postgres://kcv:kcv_secret@postgres:5432/kcv?sslmode=disable
+      JWT_SECRET: dev-jwt-secret-32-bytes-minimum-key
+      FRONTEND_ORIGIN: http://localhost:3000
+    ports:
+      - "8080:8080"
+
+volumes:
+  kcv_dev_pgdata:

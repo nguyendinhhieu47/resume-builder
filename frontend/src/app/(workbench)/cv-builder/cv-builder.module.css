@@ -1,0 +1,13 @@
+/**
+ * @file cv-builder.module.css
+ * @description Scoped styles for the CV Builder workspace page.
+ */
+
+.workspace {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  width: 100%;
+  background-color: var(--bg-primary);
+  overflow: hidden;
+}

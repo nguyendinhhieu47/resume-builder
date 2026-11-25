@@ -1,0 +1,54 @@
+{
+  "id": "2d0a7bf4-7f8f-47a2-872d-d22a9e83b6f4",
+  "cvId": "3a5780a7-437b-46a6-8515-da3177338ee4",
+  "overallScore": 94,
+  "categoryScores": {
+    "keywords": 96,
+    "formatting": 92,
+    "structure": 95,
+    "readability": 93
+  },
+  "keywordMatches": [
+    {
+      "keyword": "Distributed Systems",
+      "found": true,
+      "frequency": 6,
+      "importance": "critical"
+    },
+    {
+      "keyword": "Kubernetes",
+      "found": true,
+      "frequency": 3,
+      "importance": "high"
+    },
+    {
+      "keyword": "Rust",
+      "found": true,
+      "frequency": 4,
+      "importance": "high"
+    },
+    {
+      "keyword": "Zero-Trust Architecture",
+      "found": false,
+      "frequency": 0,
+      "importance": "medium"
+    }
+  ],
+  "suggestions": [
+    {
+      "id": "64e87cc5-ffaa-49e0-9ea4-1f09c453bd20",
+      "section": "skills",
+      "severity": "info",
+      "message": "Missing secondary cloud provider keywords (e.g., AWS IAM, Azure AD).",
+      "suggestion": "Include cloud security credentials or IAM policies in your infrastructure highlight."
+    },
+    {
+      "id": "3735a71d-17c2-4165-b232-0a61d1707290",
+      "section": "experience",
+      "severity": "info",
+      "message": "Impact metrics are strong; add more business KPIs if targeting Director positions.",
+      "suggestion": "Quantify cost reductions or headcount mentoring numbers where applicable."
+    }
+  ],
+  "analyzedAt": "2026-03-10T14:30:00Z"
+}
