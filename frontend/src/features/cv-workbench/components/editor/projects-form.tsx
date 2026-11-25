@@ -1,13 +1,15 @@
 /**
  * @file projects-form.tsx
- * @description Form editor for technical projects with tech stack pills, bullet points, Google XYZ hints, and visibility toggles.
+ * @description Multi-industry form editor for Projects, Campaigns, Case Studies, or Publications
+ * with preset-aware labels, tag pills, quantifiable outcome bullets, and visibility toggles.
  */
 
 'use client';
 
 import React, { useState } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Eye, EyeOff, Trash2, Plus, Sparkles, CheckCircle2, X } from 'lucide-react';
+import { getIndustryCopy } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { auditBulletPoint } from '../../lib/ats-evaluator';
 import styles from './editor.module.css';
@@ -18,16 +20,12 @@ interface ProjectsFormProps {
 }
 
 export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
-  const {
-    cv,
-    addProject,
-    updateProject,
-    removeProject,
-    toggleProjectVisibility,
-  } = builder;
+  const { cv, addProject, updateProject, removeProject, toggleProjectVisibility } = builder;
 
+  const locale = useLocale();
   const t = useTranslations('workbench.projects');
   const tExp = useTranslations('workbench.experience');
+  const industryCopy = getIndustryCopy(cv.designConfig?.industry, locale);
 
   const projects = cv.content.projects;
   const [techInputs, setTechInputs] = useState<Record<string, string>>({});
@@ -50,7 +48,7 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
     const project = projects.find((p) => p.id === id);
     if (!project) return;
     updateProject(id, {
-      technologies: (project.technologies || []).filter((t) => t !== tech),
+      technologies: (project.technologies || []).filter((item) => item !== tech),
     });
   };
 
@@ -82,7 +80,7 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
       {!embedded && (
         <div className={styles.sectionHeader}>
           <div>
-            <h3 className={styles.sectionTitle}>{t('sectionTitle')}</h3>
+            <h3 className={styles.sectionTitle}>{industryCopy.projectSectionTitle}</h3>
             <p className={styles.sectionDesc}>{t('sectionDesc')}</p>
           </div>
           <button type="button" className="btn btn--secondary" onClick={addProject}>
@@ -142,12 +140,12 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
 
             <div className={styles.formGrid}>
               <div className={styles.fieldGroup}>
-                <label className={styles.label}>{t('name')}</label>
+                <label className={styles.label}>{industryCopy.projectNameLabel}</label>
                 <input
                   type="text"
                   className={styles.input}
                   value={proj.name}
-                  placeholder={t('namePlaceholder')}
+                  placeholder={industryCopy.projectNamePlaceholder}
                   onChange={(e) => updateProject(proj.id, { name: e.target.value })}
                 />
               </div>
@@ -170,20 +168,18 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
                   className={styles.input}
                   value={proj.description || ''}
                   placeholder={t('descriptionPlaceholder')}
-                  onChange={(e) =>
-                    updateProject(proj.id, { description: e.target.value })
-                  }
+                  onChange={(e) => updateProject(proj.id, { description: e.target.value })}
                 />
               </div>
 
               <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
-                <label className={styles.label}>{t('technologies')}</label>
+                <label className={styles.label}>{industryCopy.projectTagsLabel}</label>
                 <div style={{ display: 'flex', gap: '8px' }}>
                   <input
                     type="text"
                     className={styles.input}
                     value={currentTechInput}
-                    placeholder={t('technologiesPlaceholder')}
+                    placeholder={industryCopy.projectTagsPlaceholder}
                     onChange={(e) => handleTechChange(proj.id, e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
@@ -228,9 +224,7 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
                     marginTop: '8px',
                   }}
                 >
-                  <label className={styles.label}>
-                    {t('contributions')}
-                  </label>
+                  <label className={styles.label}>{t('contributions')}</label>
                   <button
                     type="button"
                     className="btn btn--secondary"
@@ -261,7 +255,7 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
                             type="text"
                             className={`${styles.input} ${styles.bulletInput}`}
                             value={bullet}
-                            placeholder={t('bulletPlaceholder')}
+                            placeholder={industryCopy.projectBulletPlaceholder}
                             onChange={(e) =>
                               handleHighlightChange(proj.id, bIdx, e.target.value)
                             }
@@ -290,8 +284,8 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
                                 isOptimal
                                   ? 'badge--pass'
                                   : audit.hasActionVerb || audit.hasMetric
-                                  ? 'badge--review'
-                                  : 'badge--neutral'
+                                    ? 'badge--review'
+                                    : 'badge--neutral'
                               }`}
                               style={{
                                 fontSize: '10px',
@@ -300,19 +294,10 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
                                 gap: '4px',
                               }}
                             >
-                              {isOptimal ? (
-                                <CheckCircle2 size={11} />
-                              ) : (
-                                <Sparkles size={11} />
-                              )}
+                              {isOptimal ? <CheckCircle2 size={11} /> : <Sparkles size={11} />}
                               {t('xyzFormula', { score: audit.score })}
                             </span>
-                            <span
-                              style={{
-                                fontSize: '11px',
-                                color: 'var(--text-tertiary)',
-                              }}
-                            >
+                            <span style={{ fontSize: '11px', color: 'var(--text-tertiary)' }}>
                               {audit.feedback}
                             </span>
                           </div>
@@ -327,7 +312,12 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
         );
       })}
 
-      <button type="button" className={styles.addBtn} onClick={addProject} style={{ marginTop: 'var(--p-sp-8)' }}>
+      <button
+        type="button"
+        className={styles.addBtn}
+        onClick={addProject}
+        style={{ marginTop: 'var(--p-sp-8)' }}
+      >
         <Plus size={14} /> {t('addAnotherProject')}
       </button>
     </>
@@ -337,10 +327,5 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
     return content;
   }
 
-  return (
-    <div className={styles.editorContainer}>
-      {content}
-    </div>
-  );
+  return <div className={styles.editorContainer}>{content}</div>;
 }
-

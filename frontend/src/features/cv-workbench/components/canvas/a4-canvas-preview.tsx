@@ -1,16 +1,16 @@
 /**
  * @file a4-canvas-preview.tsx
- * @description Live Resume Preview orchestrator:
- * - Standard mode: renders the exact `@formepdf` WASM PDF `Blob` onto `<PdfLiveCanvas>` with zero DOM layout overhead.
- * - X-Ray mode (`Alt+X`): mounts `<XrayDomCanvas>` on demand for interactive ATS OCR token bounding boxes.
+ * @description Live Resume Preview orchestrator resolving Industry Preset + custom section titles
+ * for 100% pixel-identical `@formepdf` WASM `<PdfLiveCanvas>` and on-demand `<XrayDomCanvas>`.
  */
 
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { PdfLiveCanvas } from '@/components/pdf-live-canvas';
 import { generateResumePdfBlob } from '@/lib/pdf-engine/resume-pdf-document';
+import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { getTemplateById } from '../../lib/templates';
 import { XrayDomCanvas } from './xray-dom-canvas';
@@ -28,6 +28,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     [baseCv, hoveredTemplateId]
   );
 
+  const locale = useLocale();
   const tCanvas = useTranslations('workbench.canvas');
   const tSections = useTranslations('workbench.sections');
   const tExperience = useTranslations('workbench.experience');
@@ -36,26 +37,33 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [isRenderingPdf, setIsRenderingPdf] = useState<boolean>(false);
 
-  const pdfLabels = useMemo(
-    () => ({
+  const pdfLabels = useMemo(() => {
+    const design = cv.designConfig;
+    const industryCopy = getIndustryCopy(design?.industry, locale);
+    return {
       templateName: currentTemplate.name,
-      summary: tSections('basics'),
-      experience: tSections('experience'),
-      education: tSections('education'),
-      skills: tSections('skills'),
-      projects: tSections('projects'),
-      certifications: tSections('certifications'),
-      awards: tSections('awards'),
-      volunteer: tSections('volunteer'),
-      interests: tSections('interests'),
-      references: tSections('references'),
+      summary: resolveSectionHeading('summary', design, tSections('basics'), locale),
+      experience: resolveSectionHeading('experience', design, tSections('experience'), locale),
+      education: resolveSectionHeading('education', design, tSections('education'), locale),
+      skills: resolveSectionHeading('skills', design, tSections('skills'), locale),
+      projects: resolveSectionHeading('projects', design, tSections('projects'), locale),
+      languages: resolveSectionHeading('languages', design, tSections('languages'), locale),
+      certifications: resolveSectionHeading(
+        'certifications',
+        design,
+        tSections('certifications'),
+        locale
+      ),
+      awards: resolveSectionHeading('awards', design, tSections('awards'), locale),
+      volunteer: resolveSectionHeading('volunteer', design, tSections('volunteer'), locale),
+      interests: resolveSectionHeading('interests', design, tSections('interests'), locale),
+      references: resolveSectionHeading('references', design, tSections('references'), locale),
       present: tExperience('present'),
-      technologies: tCanvas('technologies'),
+      technologies: `${industryCopy.projectTagsLabel}:`,
       confidentialResume: tCanvas('confidentialResume'),
       curriculumVitae: tCanvas('curriculumVitae'),
-    }),
-    [currentTemplate.name, tSections, tExperience, tCanvas]
-  );
+    };
+  }, [cv.designConfig, currentTemplate.name, locale, tSections, tExperience, tCanvas]);
 
   useEffect(() => {
     if (xrayMode) return;

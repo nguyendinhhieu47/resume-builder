@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text } from '@formepdf/react';
-import type { CvContent } from '@/contracts/cv.contract';
+import type { CvContent, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import type { PdfPalette, ResumePdfLabels } from './pdf-theme';
 import { BulletRows, SectionHeading } from './pdf-primitives';
 
@@ -17,6 +17,14 @@ export interface BuildPdfSectionsInput {
   labels: ResumePdfLabels;
 }
 
+const FLUENCY_DISPLAY: Record<string, string> = {
+  native: 'Native',
+  fluent: 'Fluent',
+  professional: 'Professional Working',
+  intermediate: 'Intermediate',
+  elementary: 'Elementary',
+};
+
 export function buildResumePdfSections({
   content,
   tpl,
@@ -28,10 +36,10 @@ export function buildResumePdfSections({
   lineH,
   palette,
   labels,
-}: BuildPdfSectionsInput) {
+}: BuildPdfSectionsInput): Record<ResumeSectionOrderKey, React.ReactNode> {
   const { personalInfo } = content;
   const presentLabel = labels.present || 'Present';
-  const techPrefix = labels.technologies || 'Technologies:';
+  const techPrefix = labels.technologies || 'Tools & Tags:';
 
   const visibleExp = (content.experience || []).filter((e) => !e.hidden);
   const visibleEdu = (content.education || []).filter((e) => !e.hidden);
@@ -39,6 +47,9 @@ export function buildResumePdfSections({
     (s) => !s.hidden && (s.keywords?.length || s.name)
   );
   const visibleProjects = (content.projects || []).filter((p) => !p.hidden);
+  const visibleLangs = (content.languages || []).filter(
+    (l) => !l.hidden && l.language?.trim()
+  );
   const visibleCerts = (content.certifications || []).filter((c) => !c.hidden);
   const visibleAwards = (content.awards || []).filter((a) => !a.hidden && a.title);
   const visibleVolunteer = (content.volunteer || []).filter(
@@ -59,7 +70,7 @@ export function buildResumePdfSections({
     secTitleInk: palette.secTitleInk,
   };
 
-  const SummarySection = personalInfo.summary ? (
+  const summary = personalInfo.summary ? (
     <View>
       <SectionHeading title={labels.summary || 'Summary'} {...headingShared} />
       <Text
@@ -75,7 +86,7 @@ export function buildResumePdfSections({
     </View>
   ) : null;
 
-  const ExperienceSection =
+  const experience =
     visibleExp.length > 0 ? (
       <View>
         <SectionHeading title={labels.experience || 'Work Experience'} {...headingShared} />
@@ -105,7 +116,7 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const EducationSection =
+  const education =
     visibleEdu.length > 0 ? (
       <View>
         <SectionHeading title={labels.education || 'Education'} {...headingShared} />
@@ -136,7 +147,7 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const SkillsSection =
+  const skills =
     visibleSkills.length > 0 ? (
       <View>
         <SectionHeading title={labels.skills || 'Skills & Competencies'} {...headingShared} />
@@ -159,7 +170,7 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const ProjectsSection =
+  const projects =
     visibleProjects.length > 0 ? (
       <View>
         <SectionHeading title={labels.projects || 'Key Projects'} {...headingShared} />
@@ -199,7 +210,30 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const CertsSection =
+  const languages =
+    visibleLangs.length > 0 ? (
+      <View>
+        <SectionHeading title={labels.languages || 'Languages'} {...headingShared} />
+        <View style={{ flexDirection: isTwoCol ? 'column' : 'row', flexWrap: 'wrap', gap: isTwoCol ? 2.5 : 12 }}>
+          {visibleLangs.map((lg, idx) => {
+            const fluencyText = FLUENCY_DISPLAY[lg.fluency] || lg.fluency;
+            const detail = lg.certification?.trim()
+              ? `${fluencyText} (${lg.certification.trim()})`
+              : fluencyText;
+            return (
+              <Text key={lg.id || idx} style={{ fontSize: subFs, lineHeight: lineH }}>
+                <Text style={{ fontWeight: 'bold', color: palette.bodyInk }}>
+                  {lg.language}:{' '}
+                </Text>
+                <Text style={{ color: palette.bodyInk }}>{detail}</Text>
+              </Text>
+            );
+          })}
+        </View>
+      </View>
+    ) : null;
+
+  const certifications =
     visibleCerts.length > 0 ? (
       <View>
         <SectionHeading title={labels.certifications || 'Certifications'} {...headingShared} />
@@ -232,7 +266,7 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const AwardsSection =
+  const awards =
     visibleAwards.length > 0 ? (
       <View>
         <SectionHeading title={labels.awards || 'Awards & Honors'} {...headingShared} />
@@ -270,7 +304,7 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const VolunteerSection =
+  const volunteer =
     visibleVolunteer.length > 0 ? (
       <View>
         <SectionHeading title={labels.volunteer || 'Volunteer Experience'} {...headingShared} />
@@ -300,7 +334,7 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const InterestsSection =
+  const interests =
     visibleInterests.length > 0 ? (
       <View>
         <SectionHeading title={labels.interests || 'Interests'} {...headingShared} />
@@ -317,7 +351,7 @@ export function buildResumePdfSections({
       </View>
     ) : null;
 
-  const ReferencesSection =
+  const references =
     visibleRefs.length > 0 ? (
       <View>
         <SectionHeading title={labels.references || 'References'} {...headingShared} />
@@ -347,15 +381,16 @@ export function buildResumePdfSections({
     ) : null;
 
   return {
-    SummarySection,
-    ExperienceSection,
-    EducationSection,
-    SkillsSection,
-    ProjectsSection,
-    CertsSection,
-    AwardsSection,
-    VolunteerSection,
-    InterestsSection,
-    ReferencesSection,
+    summary,
+    experience,
+    projects,
+    education,
+    skills,
+    languages,
+    certifications,
+    awards,
+    volunteer,
+    interests,
+    references,
   };
 }

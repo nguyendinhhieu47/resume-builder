@@ -36,10 +36,10 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     category: 'ats-standard',
     categoryLabel: '100% ATS Standard',
     industry: 'finance',
-    industryLabel: 'Finance & Tech',
+    industryLabel: 'All Industries',
     description:
       'Classic single-column serif template modeled after Harvard University guidelines. Proven to achieve 100% parseability rates across Workday, Greenhouse, Taleo, and Lever without multi-column parsing traps.',
-    bestFor: 'Software Engineers, Architects, Researchers, Finance & Quant Professionals',
+    bestFor: 'Finance, Consulting, Operations, Healthcare, Academia, Legal & Engineering',
     fontFamily: 'serif',
     fontName: 'Times New Roman & Georgia',
     columns: 1,

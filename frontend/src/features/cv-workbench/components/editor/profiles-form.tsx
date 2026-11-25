@@ -1,13 +1,15 @@
 /**
  * @file profiles-form.tsx
- * @description Form editor for online/social profiles (LinkedIn, GitHub, Portfolio, Twitter, etc.) with i18n support.
+ * @description Multi-industry Social & Professional Profiles editor (LinkedIn, Behance, Dribbble,
+ * Google Scholar, ORCID, Substack, Portfolio, GitHub, etc.) with preset-prioritized quick-add chips.
  */
 
 'use client';
 
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Plus, Trash2, Eye, EyeOff, Globe } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { getIndustryPreset } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import styles from './editor.module.css';
 
@@ -16,17 +18,26 @@ interface ProfilesFormProps {
   embedded?: boolean;
 }
 
-const COMMON_NETWORKS = [
+const ALL_MULTI_INDUSTRY_NETWORKS = [
   'LinkedIn',
-  'GitHub',
   'Portfolio',
-  'Twitter / X',
-  'GitLab',
-  'LeetCode',
-  'Medium',
-  'Stack Overflow',
-  'Kaggle',
+  'Behance',
+  'Dribbble',
+  'Google Scholar',
+  'ORCID',
+  'ResearchGate',
   'Substack',
+  'Medium',
+  'GitHub',
+  'GitLab',
+  'Figma',
+  'YouTube',
+  'X / Twitter',
+  'Instagram',
+  'TikTok',
+  'Kaggle',
+  'Stack Overflow',
+  'ArtStation',
 ];
 
 export function ProfilesForm({ builder, embedded = false }: ProfilesFormProps) {
@@ -34,26 +45,71 @@ export function ProfilesForm({ builder, embedded = false }: ProfilesFormProps) {
   const t = useTranslations('workbench.profiles');
   const profiles = cv.content.profiles || [];
 
+  const preset = getIndustryPreset(cv.designConfig?.industry);
+  const orderedNetworks = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const n of [...preset.suggestedNetworks, ...ALL_MULTI_INDUSTRY_NETWORKS]) {
+      if (!seen.has(n)) {
+        seen.add(n);
+        list.push(n);
+      }
+    }
+    return list;
+  }, [preset.suggestedNetworks]);
+
+  const existingNetworkNames = new Set(profiles.map((p) => p.network.toLowerCase()));
+  const quickSuggestions = preset.suggestedNetworks
+    .filter((n) => !existingNetworkNames.has(n.toLowerCase()))
+    .slice(0, 5);
+
   const content = (
     <>
       {!embedded && (
         <div className={styles.sectionHeader}>
           <div>
             <h3 className={styles.sectionTitle}>{t('sectionTitle')}</h3>
-            <p className={styles.sectionDesc}>
-              {t('sectionDesc')}
-            </p>
+            <p className={styles.sectionDesc}>{t('sectionDesc')}</p>
           </div>
-          <button type="button" className="btn btn--secondary" onClick={addProfile}>
+          <button type="button" className="btn btn--secondary" onClick={() => addProfile()}>
             <Plus size={14} /> {t('addProfile')}
           </button>
         </div>
       )}
 
+      {quickSuggestions.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: '6px',
+            marginBottom: '12px',
+          }}
+        >
+          {quickSuggestions.map((net) => (
+            <button
+              key={net}
+              type="button"
+              className="btn btn--secondary"
+              style={{
+                fontSize: '11px',
+                padding: '3px 10px',
+                height: '26px',
+                borderRadius: '9999px',
+              }}
+              onClick={() => addProfile(net)}
+            >
+              <Plus size={11} /> {net}
+            </button>
+          ))}
+        </div>
+      )}
+
       {profiles.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-tertiary)' }}>
+        <div style={{ textAlign: 'center', padding: '24px 0', color: 'var(--text-tertiary)' }}>
           <p>{t('emptyProfiles')}</p>
-          <button type="button" className="btn btn--primary" onClick={addProfile}>
+          <button type="button" className="btn btn--primary" onClick={() => addProfile()}>
             <Plus size={14} /> {t('addFirstProfile')}
           </button>
         </div>
@@ -117,7 +173,7 @@ export function ProfilesForm({ builder, embedded = false }: ProfilesFormProps) {
                   placeholder={t('networkPlaceholder')}
                 />
                 <datalist id={`networks-list-${prof.id}`}>
-                  {COMMON_NETWORKS.map((n) => (
+                  {orderedNetworks.map((n) => (
                     <option key={n} value={n} />
                   ))}
                 </datalist>
@@ -153,7 +209,7 @@ export function ProfilesForm({ builder, embedded = false }: ProfilesFormProps) {
         <button
           type="button"
           className="btn btn--secondary"
-          onClick={addProfile}
+          onClick={() => addProfile()}
           style={{ width: '100%', marginTop: '12px' }}
         >
           <Plus size={14} /> {t('addAnotherProfile')}

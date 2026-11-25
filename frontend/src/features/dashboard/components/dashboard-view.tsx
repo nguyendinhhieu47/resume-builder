@@ -21,7 +21,8 @@ import {
   Pencil,
 } from 'lucide-react';
 import { PillTabs } from '@/components/pill-tabs';
-import { SAMPLE_CV_DATA } from '@/features/cv-workbench';
+import type { IndustryPresetId } from '@/contracts/cv.contract';
+import { createStarterCvForIndustry, getIndustryCopy } from '@/lib/resume-presets';
 import {
   type StoredDocumentRecord,
   fetchWorkspaceDocuments,
@@ -52,19 +53,23 @@ export function DashboardView() {
   const [renameDoc, setRenameDoc] = useState<StoredDocumentRecord | null>(null);
   const [renameTitle, setRenameTitle] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [newResumeModalOpen, setNewResumeModalOpen] = useState(false);
+  const [selectedIndustry, setSelectedIndustry] = useState<IndustryPresetId>('general');
 
   const reloadAll = useCallback(async () => {
     setLoading(true);
     let active = await fetchWorkspaceDocuments(false);
     const trash = await fetchWorkspaceDocuments(true);
 
-    // Seed initial sample CV in workspace if empty on first visit
+    // Seed initial multi-industry starter CV in workspace if empty on first visit
     if (active.length === 0 && trash.length === 0) {
+      const starter = createStarterCvForIndustry('general');
       const seeded = await createWorkspaceDocument({
         docType: 'resume',
-        title: SAMPLE_CV_DATA.title,
-        templateId: SAMPLE_CV_DATA.templateId,
-        content: SAMPLE_CV_DATA.content,
+        title: starter.title,
+        templateId: starter.templateId,
+        designConfig: starter.designConfig,
+        content: starter.content,
       });
       active = [seeded];
     }
@@ -82,12 +87,20 @@ export function DashboardView() {
     return () => window.cancelAnimationFrame(id);
   }, [reloadAll]);
 
-  const handleCreateResume = async () => {
+  const handleCreateResume = () => {
+    setNewResumeModalOpen(true);
+  };
+
+  const handleConfirmCreateResume = async (industry: IndustryPresetId) => {
+    setNewResumeModalOpen(false);
+    const starter = createStarterCvForIndustry(industry);
+    const resumeCount = docs.filter((d) => d.docType === 'resume').length + 1;
     const created = await createWorkspaceDocument({
       docType: 'resume',
-      title: `Software Engineer CV (${docs.filter((d) => d.docType === 'resume').length + 1})`,
-      templateId: 'harvard-ats-clean',
-      content: SAMPLE_CV_DATA.content,
+      title: `${starter.title} (${resumeCount})`,
+      templateId: starter.templateId,
+      designConfig: starter.designConfig,
+      content: starter.content,
     });
     router.push(`/cv-builder?id=${created.id}`);
   };
@@ -415,6 +428,76 @@ export function DashboardView() {
               </article>
             );
           })}
+        </div>
+      )}
+
+      {/* New Resume Industry Selector Modal */}
+      {newResumeModalOpen && (
+        <div
+          className={styles.modalBackdrop}
+          onClick={() => setNewResumeModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div
+            className={styles.modalCard}
+            style={{ maxWidth: '520px' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 style={{ margin: 0 }}>Create New Resume — Choose Your Field</h3>
+            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
+              EzCV tailors section order, headings, social links, and starter examples to your industry. You can switch anytime inside the editor.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+              {(['general', 'business', 'creative', 'tech', 'academic'] as IndustryPresetId[]).map(
+                (ind) => {
+                  const copy = getIndustryCopy(ind, 'en');
+                  const active = selectedIndustry === ind;
+                  return (
+                    <button
+                      key={ind}
+                      type="button"
+                      onClick={() => setSelectedIndustry(ind)}
+                      style={{
+                        textAlign: 'left',
+                        padding: '10px 14px',
+                        borderRadius: '12px',
+                        border: active
+                          ? '1.5px solid var(--signal-accent)'
+                          : '1px solid var(--border-secondary)',
+                        background: active ? 'var(--bg-elevated)' : 'var(--bg-sunken)',
+                        color: 'var(--text-primary)',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      <div style={{ fontWeight: 700, fontSize: '13px' }}>{copy.label}</div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                        {copy.description}
+                      </div>
+                    </button>
+                  );
+                }
+              )}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() => setNewResumeModalOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                onClick={() => void handleConfirmCreateResume(selectedIndustry)}
+              >
+                Create Resume
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

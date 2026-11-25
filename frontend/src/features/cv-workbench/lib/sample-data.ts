@@ -23,8 +23,6 @@ export const SAMPLE_CV_DATA: CvDetail = {
       phone: '+1 (555) 019-2834',
       location: 'San Francisco, CA',
       website: 'https://alexmercer.dev',
-      linkedin: 'https://linkedin.com/in/alexmercer',
-      github: 'https://github.com/alexmercer',
       summary:
         'Principal Systems Architect with 9+ years designing high-throughput distributed engines, kernel-bypass networking, and low-latency storage systems. Proven track record leading multi-disciplinary engineering teams across 150+ microservices, reducing cloud infrastructure spend by $1.4M annually while achieving 99.999% SLA across multi-region production clusters.',
     },

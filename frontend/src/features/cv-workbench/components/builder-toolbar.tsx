@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   ArrowLeft,
   Columns,
@@ -32,6 +32,7 @@ import {
   parseImportedJsonToCv,
 } from '../lib/export-utils';
 import { getTemplateById } from '../lib/templates';
+import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
 import { LanguageSwitcher } from '@/components';
 import styles from './builder-toolbar.module.css';
 
@@ -56,6 +57,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     importCvData,
   } = builder;
 
+  const locale = useLocale();
   const tWorkbench = useTranslations('workbench');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -75,20 +77,23 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     setIsExportingPdf(true);
     try {
       const tplMeta = getTemplateById(cv.templateId);
+      const design = cv.designConfig;
+      const industryCopy = getIndustryCopy(design?.industry, locale);
       await downloadTypstPdf(cv, {
         templateName: tplMeta.name,
-        summary: tWorkbench('sections.basics'),
-        experience: tWorkbench('sections.experience'),
-        education: tWorkbench('sections.education'),
-        skills: tWorkbench('sections.skills'),
-        projects: tWorkbench('sections.projects'),
-        certifications: tWorkbench('sections.certifications'),
-        awards: tWorkbench('sections.awards'),
-        volunteer: tWorkbench('sections.volunteer'),
-        interests: tWorkbench('sections.interests'),
-        references: tWorkbench('sections.references'),
+        summary: resolveSectionHeading('summary', design, tWorkbench('sections.basics'), locale),
+        experience: resolveSectionHeading('experience', design, tWorkbench('sections.experience'), locale),
+        education: resolveSectionHeading('education', design, tWorkbench('sections.education'), locale),
+        skills: resolveSectionHeading('skills', design, tWorkbench('sections.skills'), locale),
+        projects: resolveSectionHeading('projects', design, tWorkbench('sections.projects'), locale),
+        languages: resolveSectionHeading('languages', design, tWorkbench('sections.languages'), locale),
+        certifications: resolveSectionHeading('certifications', design, tWorkbench('sections.certifications'), locale),
+        awards: resolveSectionHeading('awards', design, tWorkbench('sections.awards'), locale),
+        volunteer: resolveSectionHeading('volunteer', design, tWorkbench('sections.volunteer'), locale),
+        interests: resolveSectionHeading('interests', design, tWorkbench('sections.interests'), locale),
+        references: resolveSectionHeading('references', design, tWorkbench('sections.references'), locale),
         present: tWorkbench('experience.present'),
-        technologies: tWorkbench('canvas.technologies'),
+        technologies: `${industryCopy.projectTagsLabel}:`,
         confidentialResume: tWorkbench('canvas.confidentialResume'),
         curriculumVitae: tWorkbench('canvas.curriculumVitae'),
       });

@@ -7,6 +7,7 @@ export interface ResumePdfLabels {
   education?: string;
   skills?: string;
   projects?: string;
+  languages?: string;
   certifications?: string;
   awards?: string;
   volunteer?: string;

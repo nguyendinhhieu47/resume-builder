@@ -1,21 +1,21 @@
 /**
  * @file editor-panel.tsx
- * @description Unified single-column CV editor merging Document Sections outline and details
- * into a cohesive, collapsible Accordion layout with sticky quick-jump navigation.
- * Full 11-section support matching Reactive Resume Unified Schema.
+ * @description Multi-industry CV editor with Industry Preset switcher, 12-section Accordion,
+ * section reordering (Up/Down), and inline custom section heading overrides.
  */
 
 'use client';
 
 import React, { useState, useRef } from 'react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import {
   User,
   Link2,
   Briefcase,
   GraduationCap,
   Zap,
-  FolderGit2,
+  FolderKanban,
+  Languages,
   Trophy,
   Award,
   Bookmark,
@@ -24,8 +24,19 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronsUpDown,
+  ArrowUp,
+  ArrowDown,
+  Pencil,
+  Check,
   Plus,
 } from 'lucide-react';
+import type { IndustryPresetId, ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import {
+  INDUSTRY_PRESETS,
+  getIndustryCopy,
+  resolveEffectiveSectionOrder,
+  resolveSectionHeading,
+} from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { BasicsForm } from './basics-form';
 import { ProfilesForm } from './profiles-form';
@@ -33,6 +44,7 @@ import { ExperienceForm } from './experience-form';
 import { EducationForm } from './education-form';
 import { SkillsForm } from './skills-form';
 import { ProjectsForm } from './projects-form';
+import { LanguagesForm } from './languages-form';
 import { AwardsForm } from './awards-form';
 import { CertificationsForm } from './certifications-form';
 import { InterestsForm } from './interests-form';
@@ -51,20 +63,27 @@ type SectionKey =
   | 'education'
   | 'skills'
   | 'projects'
+  | 'languages'
   | 'awards'
   | 'certifications'
   | 'interests'
   | 'volunteer'
   | 'references';
 
+const PRESET_IDS: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
+
 export function EditorPanel({ builder }: EditorPanelProps) {
   const {
     cv,
+    setIndustryPreset,
+    moveSectionOrder,
+    updateCustomSectionTitle,
     addProfile,
     addExperience,
     addEducation,
     addSkill,
     addProject,
+    addLanguage,
     addAward,
     addCertification,
     addInterest,
@@ -72,19 +91,20 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     addReference,
   } = builder;
 
+  const locale = useLocale();
   const t = useTranslations('workbench.sections');
 
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   const pillsListRef = useRef<HTMLDivElement>(null);
 
-  // Track expanded state for each section
   const [expandedSections, setExpandedSections] = useState<Record<SectionKey, boolean>>({
     basics: true,
-    profiles: false,
+    profiles: true,
     experience: true,
     education: true,
     skills: true,
     projects: true,
+    languages: false,
     awards: false,
     certifications: false,
     interests: false,
@@ -93,6 +113,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   });
 
   const [activePill, setActivePill] = useState<SectionKey>('basics');
+  const [editingTitleKey, setEditingTitleKey] = useState<ResumeSectionOrderKey | null>(null);
 
   const toggleSection = (key: SectionKey) => {
     setExpandedSections((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -109,6 +130,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
       education: nextState,
       skills: nextState,
       projects: nextState,
+      languages: nextState,
       awards: nextState,
       certifications: nextState,
       interests: nextState,
@@ -125,24 +147,27 @@ export function EditorPanel({ builder }: EditorPanelProps) {
 
   const scrollToSection = (key: SectionKey) => {
     setActivePill(key);
-    // Ensure section is expanded
     setExpandedSections((prev) => ({ ...prev, [key]: true }));
 
-    // Scroll pill into view horizontally
     const pillBtn = document.getElementById(`pill-${key}`);
     if (pillBtn) {
       pillBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     }
 
-    // Scroll to section in main scroll area
     const el = document.getElementById(`section-${key}`);
     if (el && scrollAreaRef.current) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const sectionsConfig: Array<{
+  const activeIndustry: IndustryPresetId = cv.designConfig?.industry || 'general';
+  const effectiveBodyOrder = resolveEffectiveSectionOrder(cv.designConfig).filter(
+    (k): k is Exclude<ResumeSectionOrderKey, 'summary'> => k !== 'summary'
+  );
+
+  type SectionMeta = {
     key: SectionKey;
+    orderKey?: ResumeSectionOrderKey;
     label: string;
     icon: React.ReactNode;
     count?: number;
@@ -150,7 +175,122 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     onAdd?: () => void;
     addLabel?: string;
     component: React.ReactNode;
-  }> = [
+  };
+
+  const bodySectionMap: Record<Exclude<ResumeSectionOrderKey, 'summary'>, SectionMeta> = {
+    experience: {
+      key: 'experience',
+      orderKey: 'experience',
+      label: resolveSectionHeading('experience', cv.designConfig, t('experience'), locale),
+      icon: <Briefcase size={15} />,
+      count: cv.content.experience.length,
+      description: t('experienceDesc'),
+      onAdd: addExperience,
+      addLabel: t('addRole'),
+      component: <ExperienceForm builder={builder} embedded />,
+    },
+    projects: {
+      key: 'projects',
+      orderKey: 'projects',
+      label: resolveSectionHeading('projects', cv.designConfig, t('projects'), locale),
+      icon: <FolderKanban size={15} />,
+      count: cv.content.projects.length,
+      description: t('projectsDesc'),
+      onAdd: addProject,
+      addLabel: t('addProject'),
+      component: <ProjectsForm builder={builder} embedded />,
+    },
+    education: {
+      key: 'education',
+      orderKey: 'education',
+      label: resolveSectionHeading('education', cv.designConfig, t('education'), locale),
+      icon: <GraduationCap size={15} />,
+      count: cv.content.education.length,
+      description: t('educationDesc'),
+      onAdd: addEducation,
+      addLabel: t('addDegree'),
+      component: <EducationForm builder={builder} embedded />,
+    },
+    skills: {
+      key: 'skills',
+      orderKey: 'skills',
+      label: resolveSectionHeading('skills', cv.designConfig, t('skills'), locale),
+      icon: <Zap size={15} />,
+      count: cv.content.skills.length,
+      description: t('skillsDesc'),
+      onAdd: addSkill,
+      addLabel: t('addGroup'),
+      component: <SkillsForm builder={builder} embedded />,
+    },
+    languages: {
+      key: 'languages',
+      orderKey: 'languages',
+      label: resolveSectionHeading('languages', cv.designConfig, t('languages'), locale),
+      icon: <Languages size={15} />,
+      count: (cv.content.languages || []).length,
+      description: t('languagesDesc'),
+      onAdd: addLanguage,
+      addLabel: t('addLanguage'),
+      component: <LanguagesForm builder={builder} embedded />,
+    },
+    certifications: {
+      key: 'certifications',
+      orderKey: 'certifications',
+      label: resolveSectionHeading('certifications', cv.designConfig, t('certifications'), locale),
+      icon: <Award size={15} />,
+      count: (cv.content.certifications || []).length,
+      description: t('certificationsDesc'),
+      onAdd: addCertification,
+      addLabel: t('addCertification'),
+      component: <CertificationsForm builder={builder} embedded />,
+    },
+    awards: {
+      key: 'awards',
+      orderKey: 'awards',
+      label: resolveSectionHeading('awards', cv.designConfig, t('awards'), locale),
+      icon: <Trophy size={15} />,
+      count: (cv.content.awards || []).length,
+      description: t('awardsDesc'),
+      onAdd: addAward,
+      addLabel: t('addAward'),
+      component: <AwardsForm builder={builder} embedded />,
+    },
+    volunteer: {
+      key: 'volunteer',
+      orderKey: 'volunteer',
+      label: resolveSectionHeading('volunteer', cv.designConfig, t('volunteer'), locale),
+      icon: <HeartHandshake size={15} />,
+      count: (cv.content.volunteer || []).length,
+      description: t('volunteerDesc'),
+      onAdd: addVolunteer,
+      addLabel: t('addVolunteer'),
+      component: <VolunteerForm builder={builder} embedded />,
+    },
+    interests: {
+      key: 'interests',
+      orderKey: 'interests',
+      label: resolveSectionHeading('interests', cv.designConfig, t('interests'), locale),
+      icon: <Bookmark size={15} />,
+      count: (cv.content.interests || []).length,
+      description: t('interestsDesc'),
+      onAdd: addInterest,
+      addLabel: t('addInterest'),
+      component: <InterestsForm builder={builder} embedded />,
+    },
+    references: {
+      key: 'references',
+      orderKey: 'references',
+      label: resolveSectionHeading('references', cv.designConfig, t('references'), locale),
+      icon: <PhoneCall size={15} />,
+      count: (cv.content.references || []).length,
+      description: t('referencesDesc'),
+      onAdd: addReference,
+      addLabel: t('addReference'),
+      component: <ReferencesForm builder={builder} embedded />,
+    },
+  };
+
+  const sectionsConfig: SectionMeta[] = [
     {
       key: 'basics',
       label: t('basics'),
@@ -164,112 +304,61 @@ export function EditorPanel({ builder }: EditorPanelProps) {
       icon: <Link2 size={15} />,
       count: (cv.content.profiles || []).length,
       description: t('profilesDesc'),
-      onAdd: addProfile,
+      onAdd: () => addProfile(),
       addLabel: t('addProfile'),
       component: <ProfilesForm builder={builder} embedded />,
     },
-    {
-      key: 'experience',
-      label: t('experience'),
-      icon: <Briefcase size={15} />,
-      count: cv.content.experience.length,
-      description: t('experienceDesc'),
-      onAdd: addExperience,
-      addLabel: t('addRole'),
-      component: <ExperienceForm builder={builder} embedded />,
-    },
-    {
-      key: 'education',
-      label: t('education'),
-      icon: <GraduationCap size={15} />,
-      count: cv.content.education.length,
-      description: t('educationDesc'),
-      onAdd: addEducation,
-      addLabel: t('addDegree'),
-      component: <EducationForm builder={builder} embedded />,
-    },
-    {
-      key: 'skills',
-      label: t('skills'),
-      icon: <Zap size={15} />,
-      count: cv.content.skills.length,
-      description: t('skillsDesc'),
-      onAdd: addSkill,
-      addLabel: t('addGroup'),
-      component: <SkillsForm builder={builder} embedded />,
-    },
-    {
-      key: 'projects',
-      label: t('projects'),
-      icon: <FolderGit2 size={15} />,
-      count: cv.content.projects.length,
-      description: t('projectsDesc'),
-      onAdd: addProject,
-      addLabel: t('addProject'),
-      component: <ProjectsForm builder={builder} embedded />,
-    },
-    {
-      key: 'awards',
-      label: t('awards'),
-      icon: <Trophy size={15} />,
-      count: (cv.content.awards || []).length,
-      description: t('awardsDesc'),
-      onAdd: addAward,
-      addLabel: t('addAward'),
-      component: <AwardsForm builder={builder} embedded />,
-    },
-    {
-      key: 'certifications',
-      label: t('certifications'),
-      icon: <Award size={15} />,
-      count: (cv.content.certifications || []).length,
-      description: t('certificationsDesc'),
-      onAdd: addCertification,
-      addLabel: t('addCertification'),
-      component: <CertificationsForm builder={builder} embedded />,
-    },
-    {
-      key: 'interests',
-      label: t('interests'),
-      icon: <Bookmark size={15} />,
-      count: (cv.content.interests || []).length,
-      description: t('interestsDesc'),
-      onAdd: addInterest,
-      addLabel: t('addInterest'),
-      component: <InterestsForm builder={builder} embedded />,
-    },
-    {
-      key: 'volunteer',
-      label: t('volunteer'),
-      icon: <HeartHandshake size={15} />,
-      count: (cv.content.volunteer || []).length,
-      description: t('volunteerDesc'),
-      onAdd: addVolunteer,
-      addLabel: t('addVolunteer'),
-      component: <VolunteerForm builder={builder} embedded />,
-    },
-    {
-      key: 'references',
-      label: t('references'),
-      icon: <PhoneCall size={15} />,
-      count: (cv.content.references || []).length,
-      description: t('referencesDesc'),
-      onAdd: addReference,
-      addLabel: t('addReference'),
-      component: <ReferencesForm builder={builder} embedded />,
-    },
+    ...effectiveBodyOrder.map((k) => bodySectionMap[k]),
   ];
 
   return (
     <div className={styles.unifiedContainer}>
-      {/* Sticky Top Section Navigation & Jump Bar */}
+      {/* Sticky Top Industry Preset + Section Navigation Bar */}
       <div className={styles.stickyHeader}>
-        <div className={styles.navPillsRow}>
-          <div
-            ref={pillsListRef}
-            className={styles.pillsScrollList}
-            onWheel={handlePillsWheel}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            flexWrap: 'wrap',
+            paddingBottom: '8px',
+            marginBottom: '8px',
+            borderBottom: '1px solid var(--border-secondary)',
+          }}
+        >
+          <span
+            style={{
+              fontFamily: 'var(--p-font-mono)',
+              fontSize: '10px',
+              fontWeight: 700,
+              textTransform: 'uppercase',
+              letterSpacing: '0.06em',
+              color: 'var(--text-tertiary)',
+              marginRight: '4px',
+            }}
           >
+            {t('industryLabel')}:
+          </span>
+          {PRESET_IDS.map((pid) => {
+            const copy = getIndustryCopy(pid, locale);
+            const isSelected = activeIndustry === pid;
+            return (
+              <button
+                key={pid}
+                type="button"
+                className={`${styles.navPill} ${isSelected ? styles.navPillActive : ''}`}
+                style={{ fontSize: '11px', padding: '3px 10px', height: '25px' }}
+                onClick={() => setIndustryPreset(pid)}
+                title={INDUSTRY_PRESETS[pid] ? copy.description : ''}
+              >
+                {copy.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className={styles.navPillsRow}>
+          <div ref={pillsListRef} className={styles.pillsScrollList} onWheel={handlePillsWheel}>
             {sectionsConfig.map((sec) => (
               <button
                 key={sec.key}
@@ -304,6 +393,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
       <div ref={scrollAreaRef} className={styles.sectionsScrollArea}>
         {sectionsConfig.map((sec) => {
           const isExpanded = Boolean(expandedSections[sec.key]);
+          const isEditingHeading = sec.orderKey && editingTitleKey === sec.orderKey;
 
           return (
             <div
@@ -311,7 +401,6 @@ export function EditorPanel({ builder }: EditorPanelProps) {
               id={`section-${sec.key}`}
               className={`${styles.accordionSection} ${isExpanded ? styles.accordionSectionExpanded : ''}`}
             >
-              {/* Accordion Header */}
               <div
                 className={styles.accordionHeader}
                 onClick={() => toggleSection(sec.key)}
@@ -327,8 +416,54 @@ export function EditorPanel({ builder }: EditorPanelProps) {
                 <div className={styles.accordionTitleGroup}>
                   <span className={styles.sectionIcon}>{sec.icon}</span>
                   <div>
-                    <div className={styles.accordionTitleRow}>
-                      <span className={styles.accordionTitle}>{sec.label}</span>
+                    <div className={styles.accordionTitleRow} onClick={(e) => isEditingHeading && e.stopPropagation()}>
+                      {isEditingHeading && sec.orderKey ? (
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <input
+                            type="text"
+                            className={styles.input}
+                            style={{ height: '26px', fontSize: '12px', padding: '2px 8px', width: '210px' }}
+                            value={cv.designConfig?.sectionTitles?.[sec.orderKey] ?? sec.label}
+                            onChange={(e) => updateCustomSectionTitle(sec.orderKey!, e.target.value)}
+                            onKeyDown={(e) => {
+                              e.stopPropagation();
+                              if (e.key === 'Enter' || e.key === 'Escape') {
+                                setEditingTitleKey(null);
+                              }
+                            }}
+                            autoFocus
+                          />
+                          <button
+                            type="button"
+                            className={styles.iconBtn}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditingTitleKey(null);
+                            }}
+                            title="Done"
+                          >
+                            <Check size={13} />
+                          </button>
+                        </div>
+                      ) : (
+                        <>
+                          <span className={styles.accordionTitle}>{sec.label}</span>
+                          {sec.orderKey && (
+                            <button
+                              type="button"
+                              className={styles.iconBtn}
+                              style={{ width: '22px', height: '22px', opacity: 0.7 }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setEditingTitleKey(sec.orderKey!);
+                              }}
+                              title={t('renameSection')}
+                            >
+                              <Pencil size={11} />
+                            </button>
+                          )}
+                        </>
+                      )}
                       {typeof sec.count === 'number' && (
                         <span className={styles.sectionCardBadge}>{sec.count}</span>
                       )}
@@ -338,6 +473,28 @@ export function EditorPanel({ builder }: EditorPanelProps) {
                 </div>
 
                 <div className={styles.accordionActions} onClick={(e) => e.stopPropagation()}>
+                  {sec.orderKey && (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        style={{ width: '24px', height: '24px' }}
+                        onClick={() => moveSectionOrder(sec.orderKey!, 'up')}
+                        title={t('moveUp')}
+                      >
+                        <ArrowUp size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        style={{ width: '24px', height: '24px' }}
+                        onClick={() => moveSectionOrder(sec.orderKey!, 'down')}
+                        title={t('moveDown')}
+                      >
+                        <ArrowDown size={12} />
+                      </button>
+                    </>
+                  )}
                   {sec.onAdd && sec.addLabel && (
                     <button
                       type="button"
@@ -360,12 +517,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
                 </div>
               </div>
 
-              {/* Accordion Body Content */}
-              {isExpanded && (
-                <div className={styles.accordionContent}>
-                  {sec.component}
-                </div>
-              )}
+              {isExpanded && <div className={styles.accordionContent}>{sec.component}</div>}
             </div>
           );
         })}

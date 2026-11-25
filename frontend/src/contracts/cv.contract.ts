@@ -160,6 +160,42 @@ export const ReferenceEntrySchema = z.object({
   hidden: z.boolean().default(false),
 });
 
+/**
+ * Schema for a spoken/written language entry (IELTS, JLPT, CEFR, native fluency, etc.).
+ */
+export const LanguageEntrySchema = z.object({
+  id: z.string().uuid(),
+  language: z.string(),
+  fluency: z
+    .enum(['native', 'fluent', 'professional', 'intermediate', 'elementary'])
+    .default('professional'),
+  certification: z.string().optional(),
+  /** Visibility flag to show/hide this item */
+  hidden: z.boolean().default(false),
+});
+
+export const IndustryPresetIdSchema = z.enum([
+  'general',
+  'tech',
+  'business',
+  'creative',
+  'academic',
+]);
+
+export const ResumeSectionOrderKeySchema = z.enum([
+  'summary',
+  'experience',
+  'projects',
+  'education',
+  'skills',
+  'languages',
+  'certifications',
+  'awards',
+  'volunteer',
+  'interests',
+  'references',
+]);
+
 /* =========================================================================
  * COMPOSITE CV SCHEMAS
  * ========================================================================= */
@@ -176,7 +212,9 @@ export const CvContentSchema = z.object({
     phone: z.string().optional(),
     location: z.string().optional(),
     website: z.string().optional(),
+    /** @deprecated Legacy field auto-migrated into `profiles[]` */
     linkedin: z.string().optional(),
+    /** @deprecated Legacy field auto-migrated into `profiles[]` */
     github: z.string().optional(),
     summary: z.string().optional(),
   }),
@@ -185,6 +223,7 @@ export const CvContentSchema = z.object({
   education: z.array(EducationEntrySchema),
   skills: z.array(SkillSchema),
   projects: z.array(ProjectEntrySchema),
+  languages: z.array(LanguageEntrySchema).optional(),
   certifications: z.array(CertificationEntrySchema).optional().default([]),
   awards: z.array(AwardEntrySchema).optional().default([]),
   interests: z.array(InterestEntrySchema).optional().default([]),
@@ -225,6 +264,9 @@ export const DesignConfigSchema = z.object({
   primaryColor: z.string().optional(),
   marginMm: z.number().min(8).max(30).default(16),
   sidebarPosition: z.enum(['left', 'right']).default('left'),
+  industry: IndustryPresetIdSchema.optional(),
+  sectionOrder: z.array(ResumeSectionOrderKeySchema).optional(),
+  sectionTitles: z.record(z.string(), z.string()).optional(),
   customCss: z.string().optional(),
 });
 
@@ -291,6 +333,15 @@ export type VolunteerEntry = z.infer<typeof VolunteerEntrySchema>;
 
 /** Single reference entry type. */
 export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
+
+/** Single language entry type. */
+export type LanguageEntry = z.infer<typeof LanguageEntrySchema>;
+
+/** Supported multi-industry preset identifier. */
+export type IndustryPresetId = z.infer<typeof IndustryPresetIdSchema>;
+
+/** Reorderable resume section key. */
+export type ResumeSectionOrderKey = z.infer<typeof ResumeSectionOrderKeySchema>;
 
 /** Complete CV content type. */
 export type CvContent = z.infer<typeof CvContentSchema>;

@@ -1,7 +1,7 @@
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 
 type ArraySectionKey = {
-  [K in keyof CvContent]: NonNullable<CvContent[K]> extends unknown[] ? K : never;
+  [K in keyof CvContent]-?: NonNullable<CvContent[K]> extends unknown[] ? K : never;
 }[keyof CvContent];
 
 type SectionElement<K extends ArraySectionKey> = NonNullable<CvContent[K]>[number];

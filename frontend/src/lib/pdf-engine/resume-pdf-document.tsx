@@ -1,13 +1,18 @@
 /**
  * @file resume-pdf-document.tsx
  * @description Single Source of Truth Resume PDF Document rendered 100% on the Frontend
- * via `@formepdf/react` + `@formepdf/core` WASM.
+ * via `@formepdf/react` + `@formepdf/core` WASM, honoring deduplicated contacts,
+ * Industry Preset / custom section ordering, and custom section headings.
  */
 
 import React from 'react';
 import { Document, Page, View, Text, Fixed } from '@formepdf/react';
 import type { FontRegistration } from '@formepdf/react';
-import type { CvDetail } from '@/contracts/cv.contract';
+import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import {
+  buildUniqueHeaderContacts,
+  resolveEffectiveSectionOrder,
+} from '@/lib/resume-presets';
 import { getFormeFontPack, renderElementToPdfBlob, type PdfFontCategory } from './forme-client';
 import {
   defaultFontCategoryForTemplate,
@@ -17,6 +22,14 @@ import {
 import { buildResumePdfSections } from './pdf-sections';
 
 export type { ResumePdfLabels } from './pdf-theme';
+
+const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
+  'skills',
+  'languages',
+  'certifications',
+  'awards',
+  'interests',
+]);
 
 interface ResumeFormeTreeProps {
   cv: CvDetail;
@@ -47,20 +60,8 @@ function ResumeFormeTree({ cv, fontFamily, fonts, labels }: ResumeFormeTreeProps
   const { personalInfo } = cv.content;
   const tplDisplayName = labels.templateName || tpl;
 
-  const visibleProfiles = (cv.content.profiles || []).filter(
-    (p) => !p.hidden && (p.url || p.username || p.network)
-  );
-  const contacts = [
-    personalInfo.email,
-    personalInfo.phone,
-    personalInfo.location,
-    personalInfo.linkedin,
-    personalInfo.github,
-    personalInfo.website,
-    ...visibleProfiles.map((p) =>
-      p.username && p.network ? `${p.network}: @${p.username}` : p.url || p.network
-    ),
-  ].filter(Boolean) as string[];
+  const contacts = buildUniqueHeaderContacts(cv.content);
+  const orderedKeys = resolveEffectiveSectionOrder(design);
 
   const sections = buildResumePdfSections({
     content: cv.content,
@@ -85,21 +86,21 @@ function ResumeFormeTree({ cv, fontFamily, fonts, labels }: ResumeFormeTreeProps
 
   const mainColumn = (
     <View style={{ width: '67%' }}>
-      {sections.SummarySection}
-      {sections.ExperienceSection}
-      {sections.EducationSection}
-      {sections.ProjectsSection}
-      {sections.VolunteerSection}
-      {sections.ReferencesSection}
+      {orderedKeys
+        .filter((k) => !TWO_COL_SIDEBAR_KEYS.has(k))
+        .map((k) => (
+          <React.Fragment key={k}>{sections[k]}</React.Fragment>
+        ))}
     </View>
   );
 
   const sideColumn = (
     <View style={{ width: '33%' }}>
-      {sections.SkillsSection}
-      {sections.CertsSection}
-      {sections.AwardsSection}
-      {sections.InterestsSection}
+      {orderedKeys
+        .filter((k) => TWO_COL_SIDEBAR_KEYS.has(k))
+        .map((k) => (
+          <React.Fragment key={k}>{sections[k]}</React.Fragment>
+        ))}
     </View>
   );
 
@@ -195,16 +196,9 @@ function ResumeFormeTree({ cv, fontFamily, fonts, labels }: ResumeFormeTreeProps
           </View>
         ) : (
           <View>
-            {sections.SummarySection}
-            {sections.ExperienceSection}
-            {sections.EducationSection}
-            {sections.SkillsSection}
-            {sections.ProjectsSection}
-            {sections.CertsSection}
-            {sections.AwardsSection}
-            {sections.VolunteerSection}
-            {sections.InterestsSection}
-            {sections.ReferencesSection}
+            {orderedKeys.map((k) => (
+              <React.Fragment key={k}>{sections[k]}</React.Fragment>
+            ))}
           </View>
         )}
 

@@ -1,8 +1,12 @@
-import type { CvDetail } from '@/contracts/cv.contract';
+import type { CvDetail, LanguageEntry } from '@/contracts/cv.contract';
 import {
   generateResumePdfBlob,
   type ResumePdfLabels,
 } from '@/lib/pdf-engine/resume-pdf-document';
+import {
+  buildUniqueHeaderContacts,
+  normalizeLegacyPersonalLinks,
+} from '@/lib/resume-presets';
 
 function safeSlug(cv: CvDetail): string {
   const raw = cv.content.personalInfo.fullName || cv.title || 'resume';
@@ -26,10 +30,6 @@ function triggerBlobDownload(blob: Blob, filename: string): void {
 
 export type PdfCompileLabels = ResumePdfLabels;
 
-/**
- * Generates (or reuses the live-preview cached) vector PDF Blob 100% on the Frontend
- * via `@formepdf/core` WASM and triggers instant download — 100% identical to the Preview!
- */
 export async function downloadTypstPdf(
   cv: CvDetail,
   labels?: PdfCompileLabels
@@ -44,20 +44,14 @@ export function exportCvJson(cv: CvDetail): void {
 }
 
 export function exportCvMarkdown(cv: CvDetail): void {
-  const { personalInfo, experience, education, skills, projects, certifications } = cv.content;
+  const { personalInfo, experience, education, skills, projects, languages, certifications } =
+    cv.content;
   const lines: string[] = [];
 
   lines.push(`# ${personalInfo.fullName || 'Untitled Candidate'}`);
   if (personalInfo.title) lines.push(`**${personalInfo.title}**`);
 
-  const contacts = [
-    personalInfo.email,
-    personalInfo.phone,
-    personalInfo.location,
-    personalInfo.website,
-    personalInfo.linkedin,
-    personalInfo.github,
-  ].filter(Boolean);
+  const contacts = buildUniqueHeaderContacts(cv.content);
   if (contacts.length > 0) lines.push(contacts.join(' · '));
   lines.push('');
 
@@ -80,7 +74,7 @@ export function exportCvMarkdown(cv: CvDetail): void {
 
   const visProj = (projects || []).filter((p) => !p.hidden);
   if (visProj.length > 0) {
-    lines.push('## Projects');
+    lines.push('## Key Projects & Initiatives');
     for (const prj of visProj) {
       lines.push(`### ${prj.name}`);
       if (prj.description) lines.push(prj.description);
@@ -103,9 +97,20 @@ export function exportCvMarkdown(cv: CvDetail): void {
 
   const visSkills = (skills || []).filter((s) => !s.hidden);
   if (visSkills.length > 0) {
-    lines.push('## Skills');
+    lines.push('## Skills & Competencies');
     for (const sk of visSkills) {
       lines.push(`- **${sk.name}**: ${(sk.keywords || []).join(', ')}`);
+    }
+    lines.push('');
+  }
+
+  const visLangs = (languages || []).filter((l) => !l.hidden && l.language.trim());
+  if (visLangs.length > 0) {
+    lines.push('## Languages');
+    for (const lg of visLangs) {
+      lines.push(
+        `- **${lg.language}**: ${lg.fluency}${lg.certification ? ` (${lg.certification})` : ''}`
+      );
     }
     lines.push('');
   }
@@ -123,16 +128,19 @@ export function exportCvMarkdown(cv: CvDetail): void {
 }
 
 export function exportCvWordDoc(cv: CvDetail): void {
-  const { personalInfo, experience, education, skills, projects } = cv.content;
+  const { personalInfo, experience, education, skills, projects, languages } = cv.content;
   const esc = (s?: string | null) =>
     (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  const contacts = buildUniqueHeaderContacts(cv.content).map(esc).join(' | ');
+  const visLangs = (languages || []).filter((l) => !l.hidden && l.language.trim());
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(personalInfo.fullName)}</title>
   <style>body{font-family:Calibri,Arial,sans-serif;font-size:11pt;color:#111;line-height:1.4}h1{margin:0;font-size:20pt}h2{font-size:12pt;border-bottom:1px solid #333;padding-bottom:2px;margin-top:14px;text-transform:uppercase}ul{margin:4px 0 10px 18px}</style>
   </head><body>
   <h1>${esc(personalInfo.fullName)}</h1>
   <div><strong>${esc(personalInfo.title)}</strong></div>
-  <div>${[personalInfo.email, personalInfo.phone, personalInfo.location].filter(Boolean).map(esc).join(' | ')}</div>
+  <div>${contacts}</div>
   ${personalInfo.summary ? `<h2>Summary</h2><p>${esc(personalInfo.summary)}</p>` : ''}
   ${
     experience?.filter((e) => !e.hidden).length
@@ -150,7 +158,7 @@ export function exportCvWordDoc(cv: CvDetail): void {
   }
   ${
     projects?.filter((p) => !p.hidden).length
-      ? `<h2>Projects</h2>` +
+      ? `<h2>Projects & Initiatives</h2>` +
         projects
           .filter((p) => !p.hidden)
           .map(
@@ -181,32 +189,52 @@ export function exportCvWordDoc(cv: CvDetail): void {
         `</ul>`
       : ''
   }
+  ${
+    visLangs.length
+      ? `<h2>Languages</h2><ul>` +
+        visLangs
+          .map(
+            (l) =>
+              `<li><strong>${esc(l.language)}:</strong> ${esc(l.fluency)}${
+                l.certification ? ` (${esc(l.certification)})` : ''
+              }</li>`
+          )
+          .join('') +
+        `</ul>`
+      : ''
+  }
   </body></html>`;
 
   const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
   triggerBlobDownload(blob, `${safeSlug(cv)}.doc`);
 }
 
-/**
- * Parses either native EzCV JSON or JSON Resume format into a CvDetail object.
- */
+function mapJsonResumeFluency(raw: unknown): LanguageEntry['fluency'] {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('native')) return 'native';
+  if (s.includes('fluent') || s.includes('c2') || s.includes('c1')) return 'fluent';
+  if (s.includes('elementary') || s.includes('basic') || s.includes('a1') || s.includes('a2')) {
+    return 'elementary';
+  }
+  if (s.includes('intermediate') || s.includes('b1')) return 'intermediate';
+  return 'professional';
+}
+
 export function parseImportedJsonToCv(rawText: string, currentCv: CvDetail): CvDetail {
   const parsed = JSON.parse(rawText);
 
-  // Native EzCV format
   if (parsed && typeof parsed === 'object' && parsed.content && parsed.content.personalInfo) {
-    return {
+    return normalizeLegacyPersonalLinks({
       ...currentCv,
       ...parsed,
       id: parsed.id || currentCv.id,
       updatedAt: new Date().toISOString(),
-    };
+    });
   }
 
-  // Standard JSON Resume format (basics, work, education, skills, projects)
   if (parsed && typeof parsed === 'object' && parsed.basics) {
     const b = parsed.basics;
-    return {
+    return normalizeLegacyPersonalLinks({
       ...currentCv,
       title: b.name ? `${b.name} Resume` : currentCv.title,
       updatedAt: new Date().toISOString(),
@@ -219,10 +247,17 @@ export function parseImportedJsonToCv(rawText: string, currentCv: CvDetail): CvD
           phone: b.phone || '',
           location: b.location?.city || b.location?.region || '',
           website: b.url || '',
-          linkedin: '',
-          github: '',
           summary: b.summary || '',
         },
+        profiles: Array.isArray(b.profiles)
+          ? b.profiles.map((p: Record<string, unknown>) => ({
+              id: crypto.randomUUID(),
+              network: String(p.network || 'Profile'),
+              username: p.username ? String(p.username) : '',
+              url: String(p.url || ''),
+              hidden: false,
+            }))
+          : [],
         experience: Array.isArray(parsed.work)
           ? parsed.work.map((w: Record<string, unknown>) => ({
               id: crypto.randomUUID(),
@@ -264,13 +299,22 @@ export function parseImportedJsonToCv(rawText: string, currentCv: CvDetail): CvD
               name: String(p.name || ''),
               description: String(p.description || ''),
               url: p.url ? String(p.url) : undefined,
-              technologies: [],
+              technologies: Array.isArray(p.keywords) ? p.keywords.map(String) : [],
               highlights: Array.isArray(p.highlights) ? p.highlights.map(String) : [],
               hidden: false,
             }))
           : [],
+        languages: Array.isArray(parsed.languages)
+          ? parsed.languages.map((l: Record<string, unknown>) => ({
+              id: crypto.randomUUID(),
+              language: String(l.language || ''),
+              fluency: mapJsonResumeFluency(l.fluency),
+              certification: '',
+              hidden: false,
+            }))
+          : [],
       },
-    };
+    });
   }
 
   throw new Error('Unrecognized JSON resume format');

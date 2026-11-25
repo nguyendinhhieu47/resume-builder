@@ -1,39 +1,36 @@
 /**
  * @file ats-evaluator.ts
- * @description Real-time ATS Parser & Google XYZ Formula Evaluator.
+ * @description Multi-industry Real-time ATS Parser & Google XYZ Formula Evaluator.
  *
- * Implements the scoring architecture defined in 02-ATS-Engine-And-Hybrid-Vector-Pipeline.md:
- * - 40% Parseability (Single-column layout, standard headers, clean tokens)
- * - 35% Action Verbs + Google XYZ formula (Accomplished [X], measured by [Y], by doing [Z])
- * - 25% Keyword & Skill density
+ * Evaluates resumes across Tech, Business, Finance, Marketing, Design, Operations,
+ * Healthcare, Legal, and Academic roles:
+ * - 35% Parseability (Layout safety, contact & header completeness)
+ * - 40% Action Verbs + Quantifiable Impact (Google XYZ / STAR metrics)
+ * - 25% Domain Keyword & JD Semantic Alignment (Dynamic JD keyword extractor)
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
 
 export const POWER_ACTION_VERBS = new Set([
-  'architected',
-  'engineered',
-  'designed',
-  'developed',
-  'implemented',
-  'scaled',
-  'optimized',
-  'reduced',
-  'increased',
-  'spearheaded',
-  'led',
-  'built',
-  'deployed',
-  'automated',
-  'integrated',
-  'streamlined',
-  'accelerated',
-  'refactored',
-  'orchestrated',
-  'authored',
-  'eliminated',
-  'benchmarked',
-  'standardized',
+  // Leadership, Strategy & Management
+  'spearheaded', 'led', 'directed', 'orchestrated', 'championed', 'founded', 'established',
+  'mentored', 'supervised', 'coached', 'mobilized', 'aligned', 'governed', 'chaired',
+  // Business, Sales, Marketing & Finance
+  'generated', 'grew', 'increased', 'expanded', 'accelerated', 'launched', 'negotiated',
+  'secured', 'closed', 'converted', 'retained', 'forecasted', 'audited', 'advised',
+  'monetized', 'positioned', 'campaigned', 'cultivated', 'outperformed', 'exceeded',
+  // Operations & Cost Efficiency
+  'optimized', 'streamlined', 'reduced', 'eliminated', 'consolidated', 'standardized',
+  'restructured', 'transformed', 'revamped', 'automated', 'simplified', 'saved',
+  // Design, Product & Creative
+  'designed', 'crafted', 'conceptualized', 'prototyped', 'redesigned', 'curated',
+  'shaped', 'storyboarded', 'visualized', 'pioneered',
+  // Engineering, Data & Systems
+  'architected', 'engineered', 'developed', 'implemented', 'scaled', 'built', 'deployed',
+  'integrated', 'refactored', 'benchmarked', 'migrated', 'instrumented',
+  // Healthcare, Research, Education & Legal
+  'authored', 'published', 'researched', 'diagnosed', 'treated', 'rehabilitated',
+  'instructed', 'lectured', 'facilitated', 'adjudicated', 'drafted', 'synthesized', 'validated',
 ]);
 
 export interface BulletAuditResult {
@@ -42,7 +39,7 @@ export interface BulletAuditResult {
   hasMetric: boolean;
   matchedVerb?: string;
   matchedMetric?: string;
-  score: number; // 0 to 100
+  score: number;
   feedback?: string;
 }
 
@@ -73,11 +70,9 @@ export interface AtsEvaluationResult {
   missingKeywords: string[];
 }
 
-const METRIC_REGEX = /(\d+(\.\d+)?\s*(%|ms|s|m|x|k|m|b|gbps|mbps|rps|tps|mb|gb|fps|\$)|(\$|€|£)\s*\d+(\.\d+)?|\b\d+\s+(engineers|nodes|servers|teams|users|clients|microservices|services)\b)/i;
+const METRIC_REGEX =
+  /(\d+(\.\d+)?\s*(%|ms|s|m|x|k|b|bps|gbps|mbps|rps|tps|mb|gb|tb|fps|roi|yoy|qoq|nps|arr|mrr|roas|vnd|₫|\$|€|£|¥)|(\$|€|£|¥|₫)\s*\d+(\.\d+)?|\b\d+([.,]\d+)?\+?\s+(engineers|nodes|servers|teams|users|clients|customers|patients|students|campaigns|accounts|leads|deals|projects|publications|citations|branches|stores|markets|stakeholders|members|microservices|services|hours|days|weeks|months)\b)/i;
 
-/**
- * Evaluates a single CV bullet point for Google XYZ formula compliance.
- */
 export function auditBulletPoint(bullet: string): BulletAuditResult {
   const trimmed = bullet.trim();
   if (!trimmed) {
@@ -109,13 +104,13 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
   if (matchedVerb) score += 30;
   if (hasMetric) score += 30;
 
-  let feedback = 'Formula missing. Use: Accomplished [X], measured by [Y], by doing [Z].';
+  let feedback = 'Add impact structure: Accomplished [X], measured by [Y], by doing [Z].';
   if (matchedVerb && hasMetric) {
-    feedback = 'Perfect Google XYZ structure: Strong action verb + quantifiable metric.';
+    feedback = 'Strong impact structure: Action verb + quantifiable outcome.';
   } else if (matchedVerb && !hasMetric) {
-    feedback = 'Action verb identified. Add a metric (%, ms, RPS, $, count) for high ATS score.';
+    feedback = 'Action verb detected. Add a measurable result (%, $, ROI, headcount, or volume).';
   } else if (!matchedVerb && hasMetric) {
-    feedback = 'Metric found. Start line with a strong past-tense action verb (e.g. Engineered, Scaled).';
+    feedback = 'Metric found. Lead with a strong action verb (e.g. Led, Generated, Designed, Engineered).';
   }
 
   return {
@@ -129,34 +124,119 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
   };
 }
 
+const JD_STOPWORDS = new Set([
+  'about', 'above', 'across', 'after', 'again', 'against', 'along', 'also', 'among', 'around',
+  'because', 'before', 'being', 'below', 'between', 'both', 'build', 'building', 'candidate',
+  'company', 'closely', 'collaborate', 'communication', 'degree', 'deliver', 'drive', 'driving',
+  'duties', 'ensure', 'environment', 'equal', 'every', 'experience', 'fast-paced', 'field',
+  'first', 'focus', 'global', 'great', 'group', 'growth', 'hands-on', 'having', 'helping',
+  'ideal', 'impact', 'including', 'industry', 'join', 'joining', 'knowledge', 'large', 'least',
+  'level', 'looking', 'manage', 'managing', 'minimum', 'modern', 'multiple', 'must', 'needs',
+  'office', 'opportunity', 'other', 'partner', 'passion', 'people', 'please', 'plus', 'position',
+  'preferred', 'proven', 'qualifications', 'related', 'remote', 'required', 'requirements',
+  'responsibilities', 'results', 'role', 'seeking', 'senior', 'skills', 'solve', 'solving',
+  'strong', 'success', 'support', 'teams', 'their', 'there', 'these', 'those', 'through',
+  'timely', 'together', 'tools', 'track', 'understanding', 'using', 'various', 'within',
+  'working', 'world', 'years', 'anh', 'các', 'cho', 'chúng', 'công', 'của', 'cùng', 'được',
+  'hoặc', 'khả', 'kinh', 'làm', 'liên', 'mới', 'một', 'năm', 'năng', 'nghiệm', 'người',
+  'nhóm', 'những', 'phát', 'phối', 'quản', 'tham', 'theo', 'thực', 'tiếp', 'trên', 'triển',
+  'trong', 'tuyển', 'ứng', 'việc', 'viên', 'với', 'yêu', 'cầu',
+]);
+
+const CURATED_MULTI_INDUSTRY_TERMS = [
+  // Business, Finance, Marketing, Sales & Operations
+  'p&l', 'financial modeling', 'ifrs', 'gaap', 'cfa', 'acca', 'cpa', 'audit', 'fp&a',
+  'valuation', 'mergers', 'risk management', 'bloomberg', 'sap', 'erp', 'crm', 'salesforce',
+  'hubspot', 'google ads', 'meta ads', 'seo', 'sem', 'roas', 'cac', 'ltv', 'b2b', 'b2c',
+  'go-to-market', 'gtm', 'product marketing', 'brand strategy', 'content strategy',
+  'supply chain', 'procurement', 'six sigma', 'lean', 'agile', 'scrum', 'okr', 'kpi',
+  'power bi', 'tableau', 'excel', 'stakeholder management', 'project management', 'pmp',
+  // Design, Product & Media
+  'figma', 'design systems', 'wireframing', 'prototyping', 'usability testing', 'user research',
+  'ui/ux', 'interaction design', 'information architecture', 'wcag', 'accessibility',
+  'adobe creative suite', 'photoshop', 'illustrator', 'after effects', 'autocad', 'revit',
+  'product roadmap', 'a/b testing', 'product strategy',
+  // Healthcare, Academic, Education & Legal
+  'clinical trials', 'patient care', 'biostatistics', 'epidemiology', 'spss', 'hipaa', 'gcp',
+  'electronic health records', 'ehr', 'diagnostics', 'curriculum design', 'pedagogy',
+  'contract law', 'due diligence', 'regulatory compliance', 'intellectual property', 'litigation',
+  // Software, Data & Cloud
+  'python', 'sql', 'r', 'go', 'golang', 'rust', 'c++', 'java', 'typescript', 'javascript',
+  'react', 'next.js', 'node.js', 'postgresql', 'mysql', 'mongodb', 'redis', 'kafka',
+  'docker', 'kubernetes', 'aws', 'gcp', 'azure', 'ci/cd', 'terraform', 'microservices',
+  'graphql', 'rest api', 'machine learning', 'deep learning', 'pytorch', 'spark', 'dbt',
+];
+
 /**
- * Runs full ATS evaluation on the provided CV document.
- *
- * @param cv - Current CvDetail
- * @param targetJd - Optional job description text for keyword match comparison
- * @returns AtsEvaluationResult
+ * Dynamically extracts multi-industry keywords & skill tokens from ANY Job Description.
  */
+export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const jdLower = jd.toLowerCase();
+
+  const addCandidate = (term: string) => {
+    const clean = term.trim().toLowerCase();
+    if (clean.length < 2 || JD_STOPWORDS.has(clean) || seen.has(clean)) return;
+    seen.add(clean);
+    found.push(clean);
+  };
+
+  // 1. Exact curated multi-industry phrases & acronyms present in JD
+  for (const term of CURATED_MULTI_INDUSTRY_TERMS) {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, 'i');
+    if (re.test(jdLower)) {
+      addCandidate(term);
+      if (found.length >= limit) return found;
+    }
+  }
+
+  // 2. Capitalized domain terms / acronyms (e.g., IELTS, JLPT, GDPR, MedTech, FinOps, HubSpot)
+  const capMatches = jd.match(/\b([A-Z][A-Za-z0-9+&/.-]{2,18}|[A-Z]{2,8})\b/g) || [];
+  for (const raw of capMatches) {
+    const clean = raw.replace(/[.,;:()]+$/g, '');
+    if (clean.length >= 3 && !JD_STOPWORDS.has(clean.toLowerCase())) {
+      addCandidate(clean);
+      if (found.length >= limit) return found;
+    }
+  }
+
+  // 3. Frequent domain nouns/skills (5+ chars) when JD uses plain lowercase text
+  const freq = new Map<string, number>();
+  const tokens = jdLower.match(/[a-z0-9+#.-]{5,20}/g) || [];
+  for (const tok of tokens) {
+    if (JD_STOPWORDS.has(tok) || /^\d+$/.test(tok)) continue;
+    freq.set(tok, (freq.get(tok) ?? 0) + 1);
+  }
+  const ranked = [...freq.entries()]
+    .filter(([, count]) => count >= 2)
+    .sort((a, b) => b[1] - a[1]);
+  for (const [tok] of ranked) {
+    addCandidate(tok);
+    if (found.length >= limit) break;
+  }
+
+  return found;
+}
+
 export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvaluationResult {
   const suggestions: string[] = [];
   const warnings: string[] = [];
   const content = cv.content;
 
-  // 1. Gather all active (non-hidden) bullet points
   const activeBullets: string[] = [];
-
   content.experience.forEach((exp) => {
-    if (!exp.hidden) {
-      activeBullets.push(...exp.highlights);
-    }
+    if (!exp.hidden) activeBullets.push(...exp.highlights);
   });
-
   content.projects.forEach((proj) => {
-    if (!proj.hidden) {
-      activeBullets.push(...proj.highlights);
-    }
+    if (!proj.hidden) activeBullets.push(...proj.highlights);
+  });
+  (content.volunteer || []).forEach((vol) => {
+    if (!vol.hidden) activeBullets.push(...(vol.highlights || []));
   });
 
-  const bulletAudits = activeBullets.map(auditBulletPoint);
+  const bulletAudits = activeBullets.filter((b) => b.trim().length > 0).map(auditBulletPoint);
   const totalBullets = bulletAudits.length;
 
   const bulletsWithVerbs = bulletAudits.filter((b) => b.hasActionVerb).length;
@@ -166,8 +246,6 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   const actionVerbRatio = totalBullets > 0 ? Math.round((bulletsWithVerbs / totalBullets) * 100) : 0;
   const metricsRatio = totalBullets > 0 ? Math.round((bulletsWithMetrics / totalBullets) * 100) : 0;
 
-  // 2. Score Components
-  // A. Parseability (Single Column Harvard layout check, personal info completeness)
   let parseabilityScore = 80;
   if (content.personalInfo.fullName.trim()) parseabilityScore += 5;
   if (content.personalInfo.email.trim()) parseabilityScore += 5;
@@ -176,78 +254,64 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   parseabilityScore = Math.min(100, parseabilityScore);
 
   if (!content.personalInfo.fullName.trim()) {
-    warnings.push('Candidate name is empty. ATS parser requires candidate name in header.');
+    warnings.push('Candidate name is empty. ATS parsers require your full name in the header.');
   }
   if (!content.personalInfo.email.trim()) {
-    warnings.push('Email address is missing. Workday and Greenhouse flag missing contact info.');
+    warnings.push('Email address is missing. Applicant tracking systems flag missing contact info.');
   }
 
-  // B. XYZ Formula Score
   let xyzScore = 50;
   if (totalBullets > 0) {
-    xyzScore = Math.round((actionVerbRatio * 0.45) + (metricsRatio * 0.55));
+    xyzScore = Math.round(actionVerbRatio * 0.45 + metricsRatio * 0.55);
   }
 
-  // C. Keywords & Skills Score
   const activeSkills = content.skills.filter((s) => !s.hidden);
-  const totalSkillsCount = activeSkills.reduce(
-    (acc, s) => acc + 1 + (s.keywords ? s.keywords.length : 0),
-    0
-  );
+  const activeLangs = (content.languages || []).filter((l) => !l.hidden && l.language.trim());
+  const totalSkillsCount =
+    activeSkills.reduce((acc, s) => acc + 1 + (s.keywords ? s.keywords.length : 0), 0) +
+    activeLangs.length;
   let keywordsScore = Math.min(100, Math.round(Math.min(totalSkillsCount, 15) * 6.6));
 
-  // D. Readability & Summary
   let readabilityScore = 85;
   if (content.personalInfo.summary && content.personalInfo.summary.length > 80) {
     readabilityScore = 95;
   }
 
-  // Generate actionable tips
   if (actionVerbRatio < 80) {
     suggestions.push(
-      `Start every experience bullet with a strong action verb (e.g. "Architected", "Engineered", "Reduced"). Currently ${actionVerbRatio}% compliant.`
+      `Start every bullet with a strong action verb (e.g. "Led", "Generated", "Designed", "Streamlined", "Engineered"). Currently ${actionVerbRatio}% compliant.`
     );
   }
   if (metricsRatio < 60) {
     suggestions.push(
-      `Add quantifiable metrics (e.g. "reduced latency by 40%", "handled 1.2M RPS") using Google's XYZ formula. Currently ${metricsRatio}% compliant.`
+      `Quantify outcomes with concrete numbers (%, revenue, ROI, clients, patients, or time saved). Currently ${metricsRatio}% compliant.`
     );
   }
   if (totalSkillsCount < 8) {
-    suggestions.push('Add more specific technical skills and keywords in the Skills section.');
+    suggestions.push('Add more domain-specific competencies, tools, or languages to strengthen ATS keyword coverage.');
   }
   if (!content.personalInfo.summary) {
-    suggestions.push('Add a concise 2-3 sentence Professional Summary to anchor your profile narrative.');
+    suggestions.push('Add a concise 2–3 sentence Summary to anchor your domain expertise and career level.');
   }
 
-  // 3. JD Keyword Matching (if provided)
   const matchedKeywords: string[] = [];
   const missingKeywords: string[] = [];
 
   if (targetJd && targetJd.trim().length > 20) {
-    const jdLower = targetJd.toLowerCase();
-    const commonTechTerms = [
-      'c++', 'rust', 'go', 'golang', 'python', 'typescript', 'react', 'next.js',
-      'kafka', 'redpanda', 'docker', 'kubernetes', 'k8s', 'aws', 'gcp', 'linux',
-      'ebpf', 'io_uring', 'postgresql', 'redis', 'distributed systems', 'microservices',
-      'ci/cd', 'rest', 'grpc', 'graphql', 'sql', 'nosql', 'performance',
-      'terraform', 'helm', 'prometheus', 'opentelemetry', 'grafana',
-    ];
+    const extractedTerms = extractDomainKeywordsFromJd(targetJd, 18);
+    const fullCvText = JSON.stringify(content).toLowerCase();
 
-    commonTechTerms.forEach((term) => {
-      if (jdLower.includes(term)) {
-        const fullCvText = JSON.stringify(content).toLowerCase();
-        if (fullCvText.includes(term)) {
-          matchedKeywords.push(term);
-        } else {
-          missingKeywords.push(term);
-        }
+    extractedTerms.forEach((term) => {
+      if (fullCvText.includes(term.toLowerCase())) {
+        matchedKeywords.push(term);
+      } else {
+        missingKeywords.push(term);
       }
     });
 
     if (missingKeywords.length > 0) {
       suggestions.push(
-        `Target JD requires: ${missingKeywords.slice(0, 4).join(', ')}. Consider adding these to your Skills or Experience.`
+        `Target JD highlights: ${missingKeywords.slice(0, 5).join(', ')}. Consider weaving relevant ones into Skills or Experience.`
       );
     }
 
@@ -259,7 +323,6 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     }
   }
 
-  // Overall Weighted Score: 40% Parseability + 35% XYZ Formula + 25% Keywords
   const overallScore = Math.round(
     parseabilityScore * 0.35 + xyzScore * 0.40 + keywordsScore * 0.25
   );

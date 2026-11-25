@@ -11,6 +11,16 @@ import {
   removeSectionItemById,
   toggleSectionItemHiddenById,
 } from '../cv-collection-mutators.ts';
+import {
+  auditBulletPoint,
+  extractDomainKeywordsFromJd,
+} from '../ats-evaluator.ts';
+import {
+  buildUniqueHeaderContacts,
+  normalizeLegacyPersonalLinks,
+  resolveEffectiveSectionOrder,
+  resolveSectionHeading,
+} from '../../../../lib/resume-presets.ts';
 import { resolvePdfPalette } from '../../../../lib/pdf-engine/pdf-theme.ts';
 
 test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', () => {
@@ -21,9 +31,9 @@ test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', ()
 
   state = cvHistoryReducer(state, (prev) => ({
     ...prev,
-    title: 'Senior Go Engineer CV',
+    title: 'Senior Growth Marketing CV',
   }));
-  assert.equal(state.current.title, 'Senior Go Engineer CV');
+  assert.equal(state.current.title, 'Senior Growth Marketing CV');
   assert.equal(state.past.length, 1);
   assert.equal(state.dirty, true);
 
@@ -32,7 +42,7 @@ test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', ()
   assert.equal(state.future.length, 1);
 
   state = cvHistoryReducer(state, { __op: 'redo' });
-  assert.equal(state.current.title, 'Senior Go Engineer CV');
+  assert.equal(state.current.title, 'Senior Growth Marketing CV');
 
   state = cvHistoryReducer(state, { __op: 'markSaved' });
   assert.equal(state.dirty, false);
@@ -63,6 +73,111 @@ test('collection mutators prepend, patch, toggle visibility, and remove immutabl
 
   const removed = removeSectionItemById(hidden, 'experience', 'exp-1');
   assert.equal(removed.content.experience.length, 0);
+});
+
+test('normalizeLegacyPersonalLinks migrates linkedin/github into profiles without duplicates', () => {
+  const legacyCv = {
+    ...BLANK_CV,
+    content: {
+      ...BLANK_CV.content,
+      personalInfo: {
+        ...BLANK_CV.content.personalInfo,
+        email: 'minh@example.com',
+        website: 'https://minh.design',
+        linkedin: 'https://www.linkedin.com/in/minh-design/',
+        github: 'https://github.com/minh',
+      },
+      profiles: [
+        {
+          id: 'p-1',
+          network: 'LinkedIn',
+          username: 'minh-design',
+          url: 'https://linkedin.com/in/minh-design',
+          hidden: false,
+        },
+      ],
+    },
+  };
+
+  const migrated = normalizeLegacyPersonalLinks(legacyCv);
+  assert.equal(migrated.content.personalInfo.linkedin, '');
+  assert.equal(migrated.content.personalInfo.github, '');
+  // LinkedIn already existed -> not duplicated; GitHub migrated -> total 2 profiles
+  assert.equal(migrated.content.profiles.length, 2);
+
+  const contacts = buildUniqueHeaderContacts(migrated.content);
+  assert.deepEqual(contacts, [
+    'minh@example.com',
+    'https://minh.design',
+    'LinkedIn: @minh-design',
+    'GitHub: @minh',
+  ]);
+});
+
+test('industry presets adapt section order and custom headings across industries', () => {
+  const academicOrder = resolveEffectiveSectionOrder({
+    paperSize: 'a4',
+    fontSize: 10.5,
+    lineHeight: 0.62,
+    marginMm: 16,
+    sidebarPosition: 'left',
+    industry: 'academic',
+  });
+  assert.equal(academicOrder[0], 'summary');
+  assert.equal(academicOrder[1], 'education');
+
+  const businessHeadingVi = resolveSectionHeading(
+    'projects',
+    {
+      paperSize: 'a4',
+      fontSize: 10.5,
+      lineHeight: 0.62,
+      marginMm: 16,
+      sidebarPosition: 'left',
+      industry: 'business',
+    },
+    'Dự án',
+    'vi'
+  );
+  assert.equal(businessHeadingVi, 'Chiến dịch & Dự án trọng điểm');
+
+  const customOverride = resolveSectionHeading(
+    'projects',
+    {
+      paperSize: 'a4',
+      fontSize: 10.5,
+      lineHeight: 0.62,
+      marginMm: 16,
+      sidebarPosition: 'left',
+      industry: 'business',
+      sectionTitles: { projects: 'Thương vụ M&A tiêu biểu' },
+    },
+    'Dự án',
+    'vi'
+  );
+  assert.equal(customOverride, 'Thương vụ M&A tiêu biểu');
+});
+
+test('multi-industry ATS evaluator scores Marketing, Finance, and Healthcare bullets & JDs', () => {
+  const mktBullet = auditBulletPoint(
+    'Generated $2.4M qualified B2B pipeline at 4.2x ROAS across 14 omnichannel campaigns.'
+  );
+  assert.equal(mktBullet.score, 100);
+  assert.equal(mktBullet.hasActionVerb, true);
+  assert.equal(mktBullet.hasMetric, true);
+
+  const clinicalBullet = auditBulletPoint(
+    'Diagnosed and treated 1,200+ cardiology patients annually with 98% care-pathway adherence.'
+  );
+  assert.equal(clinicalBullet.score, 100);
+
+  const mktJdKeywords = extractDomainKeywordsFromJd(
+    'Seeking a Senior Growth Marketing Manager experienced in HubSpot, Google Ads, SEO, ROAS optimization, P&L forecasting, and B2B Stakeholder Management.'
+  );
+  assert.ok(mktJdKeywords.includes('hubspot'));
+  assert.ok(mktJdKeywords.includes('google ads'));
+  assert.ok(mktJdKeywords.includes('roas'));
+  assert.ok(mktJdKeywords.includes('p&l'));
 });
 
 test('resolvePdfPalette applies custom hex override and preserves terminal-noir dark surface', () => {

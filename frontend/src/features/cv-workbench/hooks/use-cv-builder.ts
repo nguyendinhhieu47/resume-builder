@@ -1,7 +1,8 @@
 /**
  * @file use-cv-builder.ts
- * @description Centralized React state management hook for the Reactive Resume Builder.
- * Composes pure history reducer (`cv-history-reducer.ts`) + generic collection mutators (`cv-collection-mutators.ts`).
+ * @description Centralized React state management hook for EzCV Multi-Industry Resume Builder.
+ * Composes pure history reducer (`cv-history-reducer.ts`), generic collection mutators,
+ * and multi-industry preset / section-order / legacy-link normalization (`@/lib/resume-presets`).
  */
 
 'use client';
@@ -15,13 +16,21 @@ import type {
   EducationEntry,
   ProjectEntry,
   Skill,
+  LanguageEntry,
   CertificationEntry,
   ProfileEntry,
   AwardEntry,
   InterestEntry,
   VolunteerEntry,
   ReferenceEntry,
+  IndustryPresetId,
+  ResumeSectionOrderKey,
 } from '@/contracts/cv.contract';
+import {
+  getIndustryPreset,
+  normalizeLegacyPersonalLinks,
+  resolveEffectiveSectionOrder,
+} from '@/lib/resume-presets';
 import {
   fetchWorkspaceDocumentById,
   toCvDetail,
@@ -50,6 +59,7 @@ export type BuilderSectionTab =
   | 'education'
   | 'skills'
   | 'projects'
+  | 'languages'
   | 'awards'
   | 'certifications'
   | 'interests'
@@ -87,12 +97,15 @@ export interface UseCvBuilderReturn {
 
   updateDesignConfig: (updates: Partial<DesignConfig>) => void;
   resetDesignConfig: () => void;
+  setIndustryPreset: (industry: IndustryPresetId) => void;
+  moveSectionOrder: (key: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
+  updateCustomSectionTitle: (key: ResumeSectionOrderKey, title: string) => void;
   importCvData: (nextCv: CvDetail) => void;
 
   updatePersonalInfo: (field: string, value: string) => void;
   updateSummary: (summary: string) => void;
 
-  addProfile: () => void;
+  addProfile: (network?: string) => void;
   updateProfile: (id: string, updates: Partial<ProfileEntry>) => void;
   removeProfile: (id: string) => void;
   toggleProfileVisibility: (id: string) => void;
@@ -118,6 +131,11 @@ export interface UseCvBuilderReturn {
   toggleSkillVisibility: (nameOrId: string) => void;
   addSkillKeyword: (nameOrId: string, keyword: string) => void;
   removeSkillKeyword: (nameOrId: string, keyword: string) => void;
+
+  addLanguage: () => void;
+  updateLanguage: (id: string, updates: Partial<LanguageEntry>) => void;
+  removeLanguage: (id: string) => void;
+  toggleLanguageVisibility: (id: string) => void;
 
   addCertification: () => void;
   updateCertification: (id: string, updates: Partial<CertificationEntry>) => void;
@@ -154,10 +172,18 @@ export interface UseCvBuilderReturn {
 const DRAFT_STORAGE_KEY = 'ezcv_active_draft_v1';
 const VERSIONS_STORAGE_KEY = 'ezcv_versions_v1';
 
+const DEFAULT_DESIGN_BASE: DesignConfig = {
+  paperSize: 'a4',
+  fontSize: 10.5,
+  lineHeight: 0.62,
+  marginMm: 16,
+  sidebarPosition: 'left',
+};
+
 export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBuilderReturn {
   const [historyState, setCv] = useReducer(
     cvHistoryReducer,
-    initialCv ?? SAMPLE_CV_DATA,
+    normalizeLegacyPersonalLinks(initialCv ?? SAMPLE_CV_DATA),
     createInitialHistoryState
   );
   const { current: cv, past, future, hydrated, dirty } = historyState;
@@ -171,7 +197,6 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   const [zoom, setZoom] = useState<number>(1.0);
   const [targetJd, setTargetJd] = useState<string>('');
 
-  // Hydrate saved document from Cloud/Workspace or localStorage draft
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       void (async () => {
@@ -180,17 +205,20 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
           if (documentId) {
             const doc = await fetchWorkspaceDocumentById(documentId);
             if (doc) {
-              hydratedCv = toCvDetail(doc, initialCv ?? SAMPLE_CV_DATA);
+              hydratedCv = normalizeLegacyPersonalLinks(
+                toCvDetail(doc, initialCv ?? SAMPLE_CV_DATA)
+              );
             }
           } else {
             const savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
             if (savedDraft) {
               const parsed = JSON.parse(savedDraft) as CvDetail;
               if (parsed?.content?.personalInfo) {
-                hydratedCv =
+                const withTpl =
                   initialCv?.templateId && initialCv.templateId !== SAMPLE_CV_DATA.templateId
                     ? { ...parsed, templateId: initialCv.templateId }
                     : parsed;
+                hydratedCv = normalizeLegacyPersonalLinks(withTpl);
               }
             }
           }
@@ -212,7 +240,6 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
 
   const atsResult = useMemo(() => evaluateAtsCompliance(cv, targetJd), [cv, targetJd]);
 
-  // Debounced autosave to localStorage + Workspace Cloud
   useEffect(() => {
     if (!hydrated || !dirty) return;
     const timer = window.setTimeout(() => {
@@ -280,11 +307,7 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     setCv((prev) => ({
       ...prev,
       designConfig: {
-        paperSize: 'a4',
-        fontSize: 10.5,
-        lineHeight: 0.62,
-        marginMm: 16,
-        sidebarPosition: 'left',
+        ...DEFAULT_DESIGN_BASE,
         ...(prev.designConfig ?? {}),
         ...updates,
       },
@@ -295,7 +318,64 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     setCv((prev) => ({ ...prev, designConfig: undefined }));
   }, []);
 
-  const importCvData = useCallback((nextCv: CvDetail) => setCv(nextCv), []);
+  const setIndustryPreset = useCallback((industry: IndustryPresetId) => {
+    const preset = getIndustryPreset(industry);
+    setCv((prev) => ({
+      ...prev,
+      designConfig: {
+        ...DEFAULT_DESIGN_BASE,
+        ...(prev.designConfig ?? {}),
+        industry,
+        sectionOrder: [...preset.sectionOrder],
+      },
+    }));
+  }, []);
+
+  const moveSectionOrder = useCallback(
+    (key: ResumeSectionOrderKey, direction: 'up' | 'down') => {
+      setCv((prev) => {
+        const order = [...resolveEffectiveSectionOrder(prev.designConfig)];
+        const idx = order.indexOf(key);
+        if (idx < 0) return prev;
+        const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (swapIdx < 0 || swapIdx >= order.length) return prev;
+        [order[idx], order[swapIdx]] = [order[swapIdx], order[idx]];
+        return {
+          ...prev,
+          designConfig: {
+            ...DEFAULT_DESIGN_BASE,
+            ...(prev.designConfig ?? {}),
+            sectionOrder: order,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const updateCustomSectionTitle = useCallback((key: ResumeSectionOrderKey, title: string) => {
+    setCv((prev) => {
+      const nextTitles = { ...(prev.designConfig?.sectionTitles ?? {}) };
+      if (!title.trim()) {
+        delete nextTitles[key];
+      } else {
+        nextTitles[key] = title;
+      }
+      return {
+        ...prev,
+        designConfig: {
+          ...DEFAULT_DESIGN_BASE,
+          ...(prev.designConfig ?? {}),
+          sectionTitles: nextTitles,
+        },
+      };
+    });
+  }, []);
+
+  const importCvData = useCallback(
+    (nextCv: CvDetail) => setCv(normalizeLegacyPersonalLinks(nextCv)),
+    []
+  );
 
   const updatePersonalInfo = useCallback((field: string, value: string) => {
     setCv((prev) => ({
@@ -317,20 +397,18 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     }));
   }, []);
 
-  // ── Collection Mutators (Experience, Education, Projects, Certs, Profiles, Awards, Interests, Volunteer, Refs) ──
-
   const addExperience = useCallback(() => {
     setCv((prev) =>
       prependSectionItem(prev, 'experience', {
         id: crypto.randomUUID(),
-        company: 'New Company',
+        company: 'Organization Name',
         position: 'Role Title',
         location: '',
         startDate: '2023-01',
         endDate: null,
         isCurrentRole: true,
         hidden: false,
-        highlights: ['Engineered scalable features using modern design patterns.'],
+        highlights: ['Led key initiatives delivering measurable impact across operations.'],
       })
     );
   }, []);
@@ -353,8 +431,8 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
       prependSectionItem(prev, 'education', {
         id: crypto.randomUUID(),
         institution: 'University / Institute',
-        degree: 'B.S. in Computer Science',
-        field: 'Engineering',
+        degree: 'Bachelor / Master Degree',
+        field: 'Major / Specialization',
         startDate: '2018-09',
         endDate: '2022-05',
         gpa: '',
@@ -381,12 +459,12 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     setCv((prev) =>
       prependSectionItem(prev, 'projects', {
         id: crypto.randomUUID(),
-        name: 'New Project',
-        description: 'High-impact engineering initiative.',
+        name: 'New Project / Initiative',
+        description: 'Key initiative or case study summary.',
         url: '',
-        technologies: ['TypeScript', 'Rust'],
+        technologies: [],
         hidden: false,
-        highlights: ['Accomplished performance increase of 35% by implementing zero-copy parsing.'],
+        highlights: ['Delivered 30% improvement in target outcome through structured execution.'],
       })
     );
   }, []);
@@ -404,16 +482,15 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     []
   );
 
-  // Skills match by either `id` or `name` for legacy JSON Resume compatibility
   const addSkill = useCallback(() => {
     setCv((prev) =>
       appendSectionItem(prev, 'skills', {
         id: crypto.randomUUID(),
-        name: 'New Skill Group',
-        category: 'Technical',
+        name: 'Core Competencies',
+        category: 'General',
         proficiency: 'advanced',
         level: 4,
-        keywords: ['Tool 1', 'Tool 2'],
+        keywords: [],
         hidden: false,
       })
     );
@@ -480,13 +557,38 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     }));
   }, []);
 
+  const addLanguage = useCallback(() => {
+    setCv((prev) =>
+      appendSectionItem(prev, 'languages', {
+        id: crypto.randomUUID(),
+        language: 'English',
+        fluency: 'fluent',
+        certification: '',
+        hidden: false,
+      })
+    );
+  }, []);
+  const updateLanguage = useCallback(
+    (id: string, updates: Partial<LanguageEntry>) =>
+      setCv((prev) => patchSectionItemById(prev, 'languages', id, updates)),
+    []
+  );
+  const removeLanguage = useCallback(
+    (id: string) => setCv((prev) => removeSectionItemById(prev, 'languages', id)),
+    []
+  );
+  const toggleLanguageVisibility = useCallback(
+    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'languages', id)),
+    []
+  );
+
   const addCertification = useCallback(() => {
     setCv((prev) =>
       appendSectionItem(prev, 'certifications', {
         id: crypto.randomUUID(),
-        title: 'New Certification / Award',
+        title: 'Professional Certification / License',
         issuer: 'Issuing Organization',
-        date: '2024',
+        date: new Date().getFullYear().toString(),
         url: '',
         description: '',
         hidden: false,
@@ -507,11 +609,11 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     []
   );
 
-  const addProfile = useCallback(() => {
+  const addProfile = useCallback((network = 'LinkedIn') => {
     setCv((prev) =>
       appendSectionItem(prev, 'profiles', {
         id: crypto.randomUUID(),
-        network: 'LinkedIn',
+        network,
         username: '',
         url: '',
         hidden: false,
@@ -672,7 +774,10 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   const setTemplate = useCallback((templateId: string) => {
     setCv((prev) => ({ ...prev, templateId }));
   }, []);
-  const loadSampleCv = useCallback(() => setCv(SAMPLE_CV_DATA), []);
+  const loadSampleCv = useCallback(
+    () => setCv(normalizeLegacyPersonalLinks(SAMPLE_CV_DATA)),
+    []
+  );
   const resetToBlankCv = useCallback(
     () => setCv({ ...BLANK_CV, id: crypto.randomUUID() }),
     []
@@ -704,6 +809,9 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     restoreVersionSnapshot,
     updateDesignConfig,
     resetDesignConfig,
+    setIndustryPreset,
+    moveSectionOrder,
+    updateCustomSectionTitle,
     importCvData,
     updatePersonalInfo,
     updateSummary,
@@ -729,6 +837,10 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     toggleSkillVisibility,
     addSkillKeyword,
     removeSkillKeyword,
+    addLanguage,
+    updateLanguage,
+    removeLanguage,
+    toggleLanguageVisibility,
     addCertification,
     updateCertification,
     removeCertification,

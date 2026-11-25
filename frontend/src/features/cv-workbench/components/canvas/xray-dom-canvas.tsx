@@ -10,6 +10,7 @@ import React, { useRef, useState, useLayoutEffect, useId } from 'react';
 import { ZoomIn, ZoomOut, Maximize2, FileText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { CvDetail } from '@/contracts/cv.contract';
+import { buildUniqueHeaderContacts } from '@/lib/resume-presets';
 import { getTemplateById } from '../../lib/templates';
 import styles from './a4-canvas.module.css';
 
@@ -56,7 +57,6 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
   const [measuredHeights, setMeasuredHeights] = useState<Record<string, number>>({});
   const measureKey = useId();
 
-  const visibleProfiles = (cv.content.profiles || []).filter((p) => !p.hidden && (p.url || p.username));
   const visibleExperiences = (experience || []).filter((e) => !e.hidden);
   const visibleEducation = (education || []).filter((e) => !e.hidden);
   const visibleSkills = (skills || []).filter((s) => !s.hidden && (s.keywords?.length || s.name));
@@ -85,24 +85,12 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
         <h1 className={styles.cvFullName}>{personalInfo.fullName || 'YOUR FULL NAME'}</h1>
         {personalInfo.title ? <div className={styles.cvRoleTitle}>{personalInfo.title}</div> : null}
         <div className={styles.cvContactRow}>
-          {[
-            personalInfo.email,
-            personalInfo.phone,
-            personalInfo.location,
-            personalInfo.linkedin,
-            personalInfo.github,
-            personalInfo.website,
-            ...visibleProfiles.map((prof) =>
-              prof.username ? `${prof.network}: @${prof.username}` : prof.network
-            ),
-          ]
-            .filter(Boolean)
-            .map((item, idx) => (
-              <React.Fragment key={idx}>
-                {idx > 0 && <span className={styles.cvContactSeparator}>•</span>}
-                <span className={styles.cvContactItem}>{item}</span>
-              </React.Fragment>
-            ))}
+          {buildUniqueHeaderContacts(cv.content).map((item, idx) => (
+            <React.Fragment key={idx}>
+              {idx > 0 && <span className={styles.cvContactSeparator}>•</span>}
+              <span className={styles.cvContactItem}>{item}</span>
+            </React.Fragment>
+          ))}
         </div>
       </header>
     ),
