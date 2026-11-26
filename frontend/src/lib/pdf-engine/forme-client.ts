@@ -10,6 +10,12 @@
 
 import type { ReactElement } from 'react';
 import type { FontRegistration } from '@formepdf/react';
+import {
+  collectFormeSourceMap,
+  extractPageMap,
+  type FormeSourceLocation,
+  type PageMap,
+} from './page-map';
 
 export type PdfFontCategory = 'serif' | 'sans' | 'mono';
 
@@ -110,4 +116,35 @@ export async function renderElementToPdfBlob(element: ReactElement): Promise<Blo
   const forme = await getFormeEngine();
   const pdfBytes = await forme.renderDocument(element);
   return new Blob([pdfBytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
+}
+
+interface FormeSourceMapGlobal {
+  __formeSourceMap?: WeakMap<object, FormeSourceLocation>;
+}
+
+export async function renderElementToPdfWithPageMap(
+  element: ReactElement
+): Promise<{ blob: Blob; pageMap: PageMap }> {
+  const [{ serialize }, forme] = await Promise.all([
+    import('@formepdf/react'),
+    getFormeEngine(),
+  ]);
+
+  const sourceMap = collectFormeSourceMap(element);
+  const g = globalThis as FormeSourceMapGlobal;
+  const prevSourceMap = g.__formeSourceMap;
+
+  let doc: unknown;
+  try {
+    g.__formeSourceMap = sourceMap;
+    doc = serialize(element);
+  } finally {
+    g.__formeSourceMap = prevSourceMap;
+  }
+
+  const result = await forme.renderSerializedDocWithLayout(doc as Record<string, unknown>);
+  return {
+    blob: new Blob([result.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
+    pageMap: extractPageMap(result.layout),
+  };
 }

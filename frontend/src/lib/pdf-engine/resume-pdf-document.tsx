@@ -2,7 +2,7 @@
  * @file resume-pdf-document.tsx
  * @description Single Source of Truth Resume PDF Document rendered 100% on the Frontend
  * via `@formepdf/react` + `@formepdf/core` WASM, honoring deduplicated contacts,
- * Industry Preset / custom section ordering, and custom section headings.
+ * Industry Preset / custom section ordering, custom section headings, and semantic page-map tagging.
  */
 
 import React from 'react';
@@ -13,7 +13,12 @@ import {
   buildUniqueHeaderContacts,
   resolveEffectiveSectionOrder,
 } from '@/lib/resume-presets';
-import { getFormeFontPack, renderElementToPdfBlob, type PdfFontCategory } from './forme-client';
+import {
+  getFormeFontPack,
+  renderElementToPdfWithPageMap,
+  type PdfFontCategory,
+} from './forme-client';
+import { pdfNodeKeys, tagPdfNode, type PageMap } from './page-map';
 import {
   defaultFontCategoryForTemplate,
   resolvePdfPalette,
@@ -22,6 +27,7 @@ import {
 import { buildResumePdfSections } from './pdf-sections';
 
 export type { ResumePdfLabels } from './pdf-theme';
+export type { PageMap, PageMapNode, PageMapTarget } from './page-map';
 
 const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
   'skills',
@@ -38,7 +44,16 @@ interface ResumeFormeTreeProps {
   labels: ResumePdfLabels;
 }
 
-function ResumeFormeTree({ cv, fontFamily, fonts, labels }: ResumeFormeTreeProps) {
+/**
+ * Plain function returning concrete `<Document>` React elements directly (not a JSX wrapper
+ * component) so `collectFormeSourceMap` walks the exact element references seen by `serialize()`.
+ */
+function buildResumeFormeDocument({
+  cv,
+  fontFamily,
+  fonts,
+  labels,
+}: ResumeFormeTreeProps): React.ReactElement {
   const tpl = cv.templateId || 'harvard-ats-clean';
   const design = cv.designConfig;
   const palette = resolvePdfPalette(tpl, design?.primaryColor);
@@ -129,55 +144,61 @@ function ResumeFormeTree({ cv, fontFamily, fonts, labels }: ResumeFormeTreeProps
         style={{ backgroundColor: palette.pageBg }}
       >
         {/* Header */}
-        <View
-          style={{
-            paddingBottom: 9,
-            marginBottom: 8,
-            borderBottomWidth: tpl === 'executive-serif' ? 1.8 : 1.3,
-            borderColor: palette.hdrRule,
-            alignItems: centerHeader ? 'center' : 'flex-start',
-          }}
-        >
-          <Text
+        {tagPdfNode(
+          pdfNodeKeys.header(),
+          <View
             style={{
-              fontSize: tpl === 'editorial-kicker' ? 23 : 19,
-              fontWeight: 'bold',
-              fontStyle: tpl === 'editorial-kicker' ? 'italic' : 'normal',
-              letterSpacing: tpl === 'executive-serif' ? 1.2 : 0.3,
-              color: palette.nameInk,
-              textAlign: centerHeader ? 'center' : 'left',
+              paddingBottom: 9,
+              marginBottom: 8,
+              borderBottomWidth: tpl === 'executive-serif' ? 1.8 : 1.3,
+              borderColor: palette.hdrRule,
+              alignItems: centerHeader ? 'center' : 'flex-start',
             }}
           >
-            {displayName}
-          </Text>
-
-          {personalInfo.title ? (
             <Text
               style={{
-                fontSize: baseFs + 0.5,
+                fontSize: tpl === 'editorial-kicker' ? 23 : 19,
                 fontWeight: 'bold',
-                color: palette.bodyInk,
-                marginTop: 3,
+                fontStyle: tpl === 'editorial-kicker' ? 'italic' : 'normal',
+                letterSpacing: tpl === 'executive-serif' ? 1.2 : 0.3,
+                color: palette.nameInk,
                 textAlign: centerHeader ? 'center' : 'left',
               }}
             >
-              {personalInfo.title}
+              {displayName}
             </Text>
-          ) : null}
 
-          {contacts.length > 0 ? (
-            <Text
-              style={{
-                fontSize: 9,
-                color: palette.contactInk,
-                marginTop: 4,
-                textAlign: centerHeader ? 'center' : 'left',
-              }}
-            >
-              {contacts.join('  •  ')}
-            </Text>
-          ) : null}
-        </View>
+            {personalInfo.title ? (
+              <Text
+                style={{
+                  fontSize: baseFs + 0.5,
+                  fontWeight: 'bold',
+                  color: palette.bodyInk,
+                  marginTop: 3,
+                  textAlign: centerHeader ? 'center' : 'left',
+                }}
+              >
+                {personalInfo.title}
+              </Text>
+            ) : null}
+
+            {contacts.length > 0
+              ? tagPdfNode(
+                  pdfNodeKeys.section('profiles'),
+                  <Text
+                    style={{
+                      fontSize: 9,
+                      color: palette.contactInk,
+                      marginTop: 4,
+                      textAlign: centerHeader ? 'center' : 'left',
+                    }}
+                  >
+                    {contacts.join('  •  ')}
+                  </Text>
+                )
+              : null}
+          </View>
+        )}
 
         {/* Body */}
         {isTwoCol ? (
@@ -226,30 +247,38 @@ function ResumeFormeTree({ cv, fontFamily, fonts, labels }: ResumeFormeTreeProps
 }
 
 let lastCacheKey = '';
-let lastCachedBlob: Blob | null = null;
+let lastCachedResult: { blob: Blob; pageMap: PageMap } | null = null;
 
-export async function generateResumePdfBlob(
+export async function generateResumePdfWithPageMap(
   cv: CvDetail,
   labels: ResumePdfLabels = {}
-): Promise<Blob> {
+): Promise<{ blob: Blob; pageMap: PageMap }> {
   const key = JSON.stringify({
     templateId: cv.templateId,
     designConfig: cv.designConfig,
     content: cv.content,
     labels,
   });
-  if (key === lastCacheKey && lastCachedBlob) {
-    return lastCachedBlob;
+  if (key === lastCacheKey && lastCachedResult) {
+    return lastCachedResult;
   }
 
   const fontCat: PdfFontCategory =
     cv.designConfig?.fontFamily || defaultFontCategoryForTemplate(cv.templateId);
   const { family, fonts } = await getFormeFontPack(fontCat);
 
-  const blob = await renderElementToPdfBlob(
-    <ResumeFormeTree cv={cv} fontFamily={family} fonts={fonts} labels={labels} />
+  const result = await renderElementToPdfWithPageMap(
+    buildResumeFormeDocument({ cv, fontFamily: family, fonts, labels })
   );
   lastCacheKey = key;
-  lastCachedBlob = blob;
+  lastCachedResult = result;
+  return result;
+}
+
+export async function generateResumePdfBlob(
+  cv: CvDetail,
+  labels: ResumePdfLabels = {}
+): Promise<Blob> {
+  const { blob } = await generateResumePdfWithPageMap(cv, labels);
   return blob;
 }

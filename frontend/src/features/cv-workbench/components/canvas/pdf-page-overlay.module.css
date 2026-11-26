@@ -1,0 +1,81 @@
+.overlayRoot {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  --focus-ink: #09090b;
+  --focus-ink-fg: #ffffff;
+  --focus-tint: rgba(9, 9, 11, 0.045);
+  --focus-hover: rgba(9, 9, 11, 0.34);
+  --focus-hover-tint: rgba(9, 9, 11, 0.02);
+}
+
+.darkPaper {
+  --focus-ink: #ffffff;
+  --focus-ink-fg: #09090b;
+  --focus-tint: rgba(255, 255, 255, 0.07);
+  --focus-hover: rgba(255, 255, 255, 0.36);
+  --focus-hover-tint: rgba(255, 255, 255, 0.03);
+}
+
+.blockHit {
+  position: absolute;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 5px;
+  outline: 1.5px solid transparent;
+  outline-offset: 0;
+  transition:
+    outline-color 140ms var(--p-ease-out),
+    background-color 140ms var(--p-ease-out);
+}
+
+.blockHit:hover {
+  outline: 1.5px dashed var(--focus-hover);
+  background-color: var(--focus-hover-tint);
+}
+
+.blockSelected {
+  outline: 2px solid var(--focus-ink) !important;
+  background-color: var(--focus-tint) !important;
+  box-shadow: 0 0 0 3px var(--focus-tint);
+}
+
+.sectionBox {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 6px;
+  outline: 2px solid var(--focus-ink);
+  background-color: var(--focus-tint);
+  box-shadow: 0 0 0 3px var(--focus-tint);
+}
+
+.tagAnchor {
+  position: absolute;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.focusTag {
+  position: absolute;
+  top: -21px;
+  right: -2px;
+  max-width: 240px;
+  padding: 2px 8px;
+  border-radius: 4px;
+  background-color: var(--focus-ink);
+  color: var(--focus-ink-fg);
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+}
+
+.focusTagBottom {
+  top: auto;
+  bottom: -21px;
+}

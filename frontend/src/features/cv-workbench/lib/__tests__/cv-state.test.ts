@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import React from 'react';
+import type { ElementInfo, LayoutInfo } from '@formepdf/core';
 import {
   BLANK_CV,
   createInitialHistoryState,
@@ -23,6 +25,13 @@ import {
 } from '../../../../lib/resume-presets.ts';
 import { getEntrySummaries, isSameSelection } from '../editor-selection.ts';
 import { resolvePdfPalette } from '../../../../lib/pdf-engine/pdf-theme.ts';
+import {
+  collectFormeSourceMap,
+  extractPageMap,
+  parseResumeNodeKey,
+  pdfNodeKeys,
+  tagPdfNode,
+} from '../../../../lib/pdf-engine/page-map.ts';
 
 test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', () => {
   let state = createInitialHistoryState(BLANK_CV);
@@ -228,3 +237,120 @@ test('editor selection compares by kind/ids and summarises entries', () => {
   const skills = getEntrySummaries(content, 'skills');
   assert.deepEqual(skills.map((s) => s.id), ['skill-0', 'skill-1']);
 });
+
+test('page-map parses semantic keys, collects nested source locations, and extracts split boxes', () => {
+  assert.deepEqual(parseResumeNodeKey(pdfNodeKeys.header()), { kind: 'header' });
+  assert.deepEqual(parseResumeNodeKey(pdfNodeKeys.summary()), { kind: 'header' });
+  assert.deepEqual(parseResumeNodeKey(pdfNodeKeys.section('experience')), {
+    kind: 'section',
+    sectionId: 'experience',
+  });
+  assert.deepEqual(
+    parseResumeNodeKey(pdfNodeKeys.item('experience', 'a/b c')),
+    {
+      kind: 'item',
+      sectionId: 'experience',
+      itemId: 'a/b c',
+    }
+  );
+  assert.equal(parseResumeNodeKey('section/experience/extra'), undefined);
+  assert.equal(parseResumeNodeKey(''), undefined);
+
+  const innerText = React.createElement('span', null, 'Engineer');
+  const taggedItem = tagPdfNode(
+    pdfNodeKeys.item('experience', 'exp-1'),
+    React.createElement('div', null, innerText)
+  );
+  const taggedSection = tagPdfNode(
+    pdfNodeKeys.section('experience'),
+    React.createElement('div', null, taggedItem)
+  );
+  const tree = React.createElement(
+    React.Fragment,
+    null,
+    React.createElement('div', null, 'untagged'),
+    taggedSection
+  );
+
+  const sourceMap = collectFormeSourceMap(tree);
+  assert.equal(sourceMap.get(taggedSection)?.file, 'ez-node:section/experience');
+  assert.equal(
+    sourceMap.get(taggedItem)?.file,
+    'ez-node:section/experience/item/exp-1'
+  );
+  assert.equal(
+    sourceMap.get(innerText)?.file,
+    'ez-in:section/experience/item/exp-1'
+  );
+
+  const makeEl = (
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    file?: string,
+    children: ElementInfo[] = []
+  ): ElementInfo => ({
+    x,
+    y,
+    width,
+    height,
+    kind: 'Rect',
+    nodeType: 'View',
+    style: {} as ElementInfo['style'],
+    children,
+    ...(file ? { sourceLocation: { file, line: 1, column: 1 } } : {}),
+  });
+
+  // Simulates a section spanning two pages: Forme omits `ez-node:section/experience` on page 2,
+  // so `extractPageMap` unions its visible items on page 2 and ignores `Number.MAX_VALUE` boxes.
+  const layout: LayoutInfo = {
+    pages: [
+      {
+        width: 595.28,
+        height: 841.89,
+        contentX: 40,
+        contentY: 40,
+        contentWidth: 515.28,
+        contentHeight: 760,
+        elements: [
+          makeEl(40, 40, 515, 70, 'ez-node:header'),
+          makeEl(40, 120, 515, 300, 'ez-node:section/experience', [
+            makeEl(40, 150, 515, 80, 'ez-node:section/experience/item/exp-1'),
+          ]),
+          makeEl(Number.MAX_VALUE, Number.MAX_VALUE, 100, 20, 'ez-node:section/skills'),
+        ],
+      },
+      {
+        width: 595.28,
+        height: 841.89,
+        contentX: 40,
+        contentY: 40,
+        contentWidth: 515.28,
+        contentHeight: 760,
+        elements: [
+          makeEl(40, 50, 515, 90, 'ez-node:section/experience/item/exp-2'),
+          makeEl(40, 150, 515, 60, 'ez-in:section/experience/item/exp-3'),
+        ],
+      },
+    ],
+  };
+
+  const pageMap = extractPageMap(layout);
+  assert.equal(pageMap.pages.length, 2);
+  assert.equal(
+    pageMap.nodes.some((n) => n.kind === 'section' && n.sectionId === 'skills'),
+    false
+  );
+
+  const page2Exp = pageMap.nodes.find(
+    (n) => n.page === 1 && n.kind === 'section' && n.sectionId === 'experience'
+  );
+  assert.deepEqual(page2Exp && { x: page2Exp.x, y: page2Exp.y, width: page2Exp.width, height: page2Exp.height }, {
+    x: 40,
+    y: 50,
+    width: 515,
+    height: 160,
+  });
+});
+

@@ -16,6 +16,12 @@ interface PdfLiveCanvasProps {
   zoom: number;
   onZoomChange: (next: number) => void;
   pageLabelFormatter?: (current: number, total: number) => string;
+  renderPageOverlay?: (args: {
+    pageIndex: number;
+    width: number;
+    height: number;
+  }) => React.ReactNode;
+  viewportRef?: React.RefObject<HTMLDivElement | null>;
 }
 
 interface PageBitmap {
@@ -63,6 +69,8 @@ export function PdfLiveCanvas({
   zoom,
   onZoomChange,
   pageLabelFormatter,
+  renderPageOverlay,
+  viewportRef,
 }: PdfLiveCanvasProps) {
   const [pages, setPages] = useState<PageBitmap[]>([]);
   const activeBitmapsRef = useRef<PageBitmap[]>([]);
@@ -143,7 +151,7 @@ export function PdfLiveCanvas({
   const total = Math.max(pages.length, 1);
 
   return (
-    <div className={styles.viewport}>
+    <div ref={viewportRef} className={styles.viewport}>
       <div className={styles.controls}>
         <div className={styles.pageInfo}>
           <FileText size={13} />
@@ -186,7 +194,7 @@ export function PdfLiveCanvas({
       <div id="cv-print-sheet" className={styles.pagesStack}>
         {pages.length === 0 ? (
           <div
-            className={styles.canvasSheet}
+            className={styles.pageFrame}
             style={{
               width: Math.round(794 * zoom),
               height: Math.round(1123 * zoom),
@@ -201,15 +209,28 @@ export function PdfLiveCanvas({
           </div>
         ) : (
           pages.map((pg) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <div
               key={pg.pageNumber}
-              src={pg.objectUrl}
-              alt={`PDF Page ${pg.pageNumber}`}
-              width={pg.width}
-              height={pg.height}
-              className={styles.canvasSheet}
-            />
+              className={styles.pageFrame}
+              data-pdf-page-index={pg.pageNumber - 1}
+              style={{ width: pg.width, height: pg.height }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={pg.objectUrl}
+                alt={`PDF Page ${pg.pageNumber}`}
+                width={pg.width}
+                height={pg.height}
+                className={styles.canvasSheet}
+              />
+              {renderPageOverlay
+                ? renderPageOverlay({
+                    pageIndex: pg.pageNumber - 1,
+                    width: pg.width,
+                    height: pg.height,
+                  })
+                : null}
+            </div>
           ))
         )}
       </div>

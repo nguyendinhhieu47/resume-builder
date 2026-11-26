@@ -760,6 +760,10 @@
   opacity: 0.55;
 }
 
+.drillRowActive {
+  border-color: var(--text-primary);
+}
+
 .drillRowMain {
   display: flex;
   align-items: center;

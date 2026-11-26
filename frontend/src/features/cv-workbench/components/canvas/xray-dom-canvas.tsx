@@ -11,6 +11,11 @@ import { ZoomIn, ZoomOut, Maximize2, FileText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { buildUniqueHeaderContacts } from '@/lib/resume-presets';
+import {
+  isSameSelection,
+  skillEntryId,
+  type EditorSelection,
+} from '../../lib/editor-selection';
 import { getTemplateById } from '../../lib/templates';
 import styles from './a4-canvas.module.css';
 
@@ -18,6 +23,8 @@ interface XrayDomCanvasProps {
   cv: CvDetail;
   zoom: number;
   setZoom: (zoom: number) => void;
+  selection?: EditorSelection | null;
+  onSelect?: (selection: EditorSelection) => void;
 }
 
 interface CvBlock {
@@ -25,10 +32,17 @@ interface CvBlock {
   type: string;
   isSectionHeader?: boolean;
   estimatedHeight: number;
+  selectionTarget?: EditorSelection;
   render: () => React.ReactNode;
 }
 
-export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
+export function XrayDomCanvas({
+  cv,
+  zoom,
+  setZoom,
+  selection = null,
+  onSelect,
+}: XrayDomCanvasProps) {
   const { personalInfo, experience, education, skills, projects, certifications } = cv.content;
   const tCanvas = useTranslations('workbench.canvas');
   const tSections = useTranslations('workbench.sections');
@@ -59,7 +73,9 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
 
   const visibleExperiences = (experience || []).filter((e) => !e.hidden);
   const visibleEducation = (education || []).filter((e) => !e.hidden);
-  const visibleSkills = (skills || []).filter((s) => !s.hidden && (s.keywords?.length || s.name));
+  const visibleSkills = (skills || [])
+    .map((s, origIdx) => ({ skill: s, entryId: skillEntryId(s, origIdx) }))
+    .filter(({ skill: s }) => !s.hidden && (s.keywords?.length || s.name));
   const visibleProjects = (projects || []).filter((p) => !p.hidden);
   const visibleCertifications = (certifications || []).filter((c) => !c.hidden);
   const visibleAwards = (cv.content.awards || []).filter((a) => !a.hidden && a.title);
@@ -79,6 +95,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
     id: 'block_header',
     type: 'header',
     estimatedHeight: 110,
+    selectionTarget: { kind: 'header' },
     render: () => (
       <header className={`${styles.cvHeader} ${styles.xrayBoundingBox}`}>
         <span className={styles.xrayCoordinateTag}>[TOKEN: HEADER_BLOCK]</span>
@@ -101,6 +118,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
       id: 'block_summary',
       type: 'summary',
       estimatedHeight: 75,
+      selectionTarget: { kind: 'header' },
       render: () => (
         <section className={`${styles.cvSection} ${styles.xrayBoundingBox}`}>
           <span className={styles.xrayCoordinateTag}>[TOKEN: SUMMARY]</span>
@@ -129,6 +147,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
         id: `exp_entry_${exp.id || idx}`,
         type: 'experience_entry',
         estimatedHeight: 130,
+        selectionTarget: { kind: 'item', sectionId: 'experience', itemId: exp.id },
         render: () => (
           <div className={styles.cvSectionContent}>
             <div className={styles.cvEntry}>
@@ -173,6 +192,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
         id: `edu_entry_${edu.id || idx}`,
         type: 'education_entry',
         estimatedHeight: 90,
+        selectionTarget: { kind: 'item', sectionId: 'education', itemId: edu.id },
         render: () => (
           <div className={styles.cvSectionContent}>
             <div className={styles.cvEntry}>
@@ -201,14 +221,15 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
       id: 'skills_section',
       type: 'skills',
       estimatedHeight: 160,
+      selectionTarget: { kind: 'section', sectionId: 'skills' },
       render: () => (
         <section className={`${styles.cvSection} ${styles.xrayBoundingBox}`}>
           <span className={styles.xrayCoordinateTag}>[TOKEN: SKILLS]</span>
           <div className={styles.cvSectionHeader}>{tSections('skills')}</div>
           <div className={styles.cvSectionContent}>
             <div className={styles.cvSkillsList}>
-              {visibleSkills.map((s, idx) => (
-                <div key={idx} className={styles.cvSkillRow}>
+              {visibleSkills.map(({ skill: s, entryId }) => (
+                <div key={entryId} className={styles.cvSkillRow}>
                   <strong className={styles.cvSkillLabel}>{s.name}: </strong>
                   <span className={styles.cvSkillKeywords}>
                     {s.keywords?.length ? s.keywords.join(', ') : s.category || 'Competency'}
@@ -240,6 +261,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
         id: `proj_entry_${p.id || idx}`,
         type: 'projects_entry',
         estimatedHeight: 130,
+        selectionTarget: { kind: 'item', sectionId: 'projects', itemId: p.id },
         render: () => (
           <div className={styles.cvSectionContent}>
             <div className={styles.cvEntry}>
@@ -289,6 +311,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
         id: `cert_entry_${c.id || idx}`,
         type: 'certifications_entry',
         estimatedHeight: 70,
+        selectionTarget: { kind: 'item', sectionId: 'certifications', itemId: c.id },
         render: () => (
           <div className={styles.cvSectionContent}>
             <div className={styles.cvEntry}>
@@ -325,6 +348,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
         id: `award_entry_${a.id || idx}`,
         type: 'awards_entry',
         estimatedHeight: 65,
+        selectionTarget: { kind: 'item', sectionId: 'awards', itemId: a.id },
         render: () => (
           <div className={styles.cvSectionContent}>
             <div className={styles.cvEntry}>
@@ -361,6 +385,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
         id: `volunteer_entry_${v.id || idx}`,
         type: 'volunteer_entry',
         estimatedHeight: 85,
+        selectionTarget: { kind: 'item', sectionId: 'volunteer', itemId: v.id },
         render: () => (
           <div className={styles.cvSectionContent}>
             <div className={styles.cvEntry}>
@@ -387,6 +412,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
       id: 'interests_section',
       type: 'interests',
       estimatedHeight: 90,
+      selectionTarget: { kind: 'section', sectionId: 'interests' },
       render: () => (
         <section className={`${styles.cvSection} ${styles.xrayBoundingBox}`}>
           <span className={styles.xrayCoordinateTag}>[TOKEN: INTERESTS]</span>
@@ -413,6 +439,7 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
       id: 'references_section',
       type: 'references',
       estimatedHeight: 85,
+      selectionTarget: { kind: 'section', sectionId: 'references' },
       render: () => (
         <section className={`${styles.cvSection} ${styles.xrayBoundingBox}`}>
           <span className={styles.xrayCoordinateTag}>[TOKEN: REFERENCES]</span>
@@ -469,6 +496,36 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
       currentPageH += blockH;
     }
   }
+
+  const renderInteractiveBlock = (block: CvBlock) => {
+    const target = block.selectionTarget;
+    if (!target || !onSelect) {
+      return <React.Fragment key={block.id}>{block.render()}</React.Fragment>;
+    }
+    const isFocused =
+      isSameSelection(selection, target) ||
+      (target.kind === 'section' &&
+        selection?.kind === 'item' &&
+        selection.sectionId === target.sectionId) ||
+      (selection?.kind === 'section' &&
+        target.kind === 'item' &&
+        selection.sectionId === target.sectionId);
+    return (
+      <div
+        key={block.id}
+        onClick={() => onSelect(target)}
+        style={{
+          cursor: 'pointer',
+          borderRadius: '4px',
+          outline: isFocused ? '2px solid #09090b' : '1px solid transparent',
+          outlineOffset: '2px',
+          backgroundColor: isFocused ? 'rgba(9, 9, 11, 0.04)' : undefined,
+        }}
+      >
+        {block.render()}
+      </div>
+    );
+  };
 
   return (
     <div className={styles.canvasViewport}>
@@ -569,41 +626,31 @@ export function XrayDomCanvas({ cv, zoom, setZoom }: XrayDomCanvasProps) {
               <div className={styles.pageContent}>
                 {isTwoCol ? (
                   <>
-                    {headerBlocks.map((b) => (
-                      <React.Fragment key={b.id}>{b.render()}</React.Fragment>
-                    ))}
+                    {headerBlocks.map((b) => renderInteractiveBlock(b))}
                     <div className={sidebarRight ? styles.twoColGridRight : styles.twoColGrid}>
                       {sidebarRight ? (
                         <>
                           <div>
-                            {mainBlocks.map((b) => (
-                              <React.Fragment key={b.id}>{b.render()}</React.Fragment>
-                            ))}
+                            {mainBlocks.map((b) => renderInteractiveBlock(b))}
                           </div>
                           <div>
-                            {sidebarBlocks.map((b) => (
-                              <React.Fragment key={b.id}>{b.render()}</React.Fragment>
-                            ))}
+                            {sidebarBlocks.map((b) => renderInteractiveBlock(b))}
                           </div>
                         </>
                       ) : (
                         <>
                           <div>
-                            {sidebarBlocks.map((b) => (
-                              <React.Fragment key={b.id}>{b.render()}</React.Fragment>
-                            ))}
+                            {sidebarBlocks.map((b) => renderInteractiveBlock(b))}
                           </div>
                           <div>
-                            {mainBlocks.map((b) => (
-                              <React.Fragment key={b.id}>{b.render()}</React.Fragment>
-                            ))}
+                            {mainBlocks.map((b) => renderInteractiveBlock(b))}
                           </div>
                         </>
                       )}
                     </div>
                   </>
                 ) : (
-                  pageBlocks.map((block) => <React.Fragment key={block.id}>{block.render()}</React.Fragment>)
+                  pageBlocks.map((block) => renderInteractiveBlock(block))
                 )}
               </div>
 

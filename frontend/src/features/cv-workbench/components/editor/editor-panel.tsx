@@ -8,7 +8,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   User,
@@ -38,7 +38,12 @@ import {
   resolveSectionHeading,
 } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { getEntrySummaries, type ListSectionId } from '../../lib/editor-selection';
+import {
+  getEntrySummaries,
+  isSameSelection,
+  type EditorSelection,
+  type ListSectionId,
+} from '../../lib/editor-selection';
 import { BasicsForm } from './basics-form';
 import { ProfilesForm } from './profiles-form';
 import { ExperienceForm } from './experience-form';
@@ -108,8 +113,34 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const locale = useLocale();
   const t = useTranslations('workbench.sections');
   const [editingTitleKey, setEditingTitleKey] = useState<ResumeSectionOrderKey | null>(null);
-  // Several entries can be open at once; selection tracks the one opened last.
+  // Several entries can be open at once; selection tracks the one opened/focused last.
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
+  const scrollAreaRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (selection?.kind !== 'item') return;
+    const container = scrollAreaRef.current;
+    if (!container) return;
+
+    const rafId = window.requestAnimationFrame(() => {
+      const rows = container.querySelectorAll<HTMLElement>('[data-entry-id]');
+      let target: HTMLElement | null = null;
+      for (const row of rows) {
+        if (row.getAttribute('data-entry-id') === selection.itemId) {
+          target = row;
+          break;
+        }
+      }
+      if (!target) return;
+      const containerRect = container.getBoundingClientRect();
+      const targetRect = target.getBoundingClientRect();
+      if (targetRect.top < containerRect.top || targetRect.bottom > containerRect.bottom) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    });
+
+    return () => window.cancelAnimationFrame(rafId);
+  }, [selection]);
 
   const effectiveBodyOrder = resolveEffectiveSectionOrder(cv.designConfig).filter(
     (k): k is Exclude<ResumeSectionOrderKey, 'summary'> => k !== 'summary'
@@ -318,7 +349,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
             </button>
           ) : undefined
         )}
-        <div className={styles.sectionsScrollArea}>
+        <div ref={scrollAreaRef} className={styles.sectionsScrollArea}>
           {entries.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-tertiary)' }}>
               <p>{t('drillEmpty')}</p>
@@ -326,22 +357,33 @@ export function EditorPanel({ builder }: EditorPanelProps) {
           ) : (
             entries.map((entry, idx) => {
               const entryKey = `${resolvedSelection.sectionId}:${entry.id}`;
-              const isOpen = expandedKeys.has(entryKey);
+              const isSelectedEntry =
+                resolvedSelection.kind === 'item' && resolvedSelection.itemId === entry.id;
+              const isOpen = expandedKeys.has(entryKey) || isSelectedEntry;
               return (
-                <div key={entry.id} style={{ marginBottom: '8px' }}>
+                <div key={entry.id} data-entry-id={entry.id} style={{ marginBottom: '8px' }}>
                   <button
                     type="button"
                     aria-expanded={isOpen}
-                    className={`${styles.drillRow} ${entry.hidden ? styles.drillRowHidden : ''}`}
+                    className={`${styles.drillRow} ${entry.hidden ? styles.drillRowHidden : ''} ${isSelectedEntry ? styles.drillRowActive : ''}`}
                     style={{
                       marginBottom: 0,
                       ...(isOpen
-                        ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderColor: 'var(--border-secondary)' }
+                        ? {
+                            borderBottomLeftRadius: 0,
+                            borderBottomRightRadius: 0,
+                            borderColor: isSelectedEntry
+                              ? 'var(--text-primary)'
+                              : 'var(--border-secondary)',
+                          }
                         : {}),
                     }}
                     onClick={() => {
                       setExpandedKeys((prev) => {
                         const next = new Set(prev);
+                        if (resolvedSelection.kind === 'item') {
+                          next.add(`${resolvedSelection.sectionId}:${resolvedSelection.itemId}`);
+                        }
                         if (isOpen) next.delete(entryKey);
                         else next.add(entryKey);
                         return next;
@@ -370,7 +412,24 @@ export function EditorPanel({ builder }: EditorPanelProps) {
                     </div>
                   </button>
                   {isOpen ? (
-                    <div className={`${styles.accordionContent} ${styles.entryMode}`} style={{ border: '1px solid var(--border-secondary)', borderTop: 0, borderRadius: '0 0 var(--p-radius) var(--p-radius)' }}>
+                    <div
+                      className={`${styles.accordionContent} ${styles.entryMode}`}
+                      style={{
+                        border: `1px solid ${isSelectedEntry ? 'var(--text-primary)' : 'var(--border-secondary)'}`,
+                        borderTop: 0,
+                        borderRadius: '0 0 var(--p-radius) var(--p-radius)',
+                      }}
+                      onFocusCapture={() => {
+                        const next: EditorSelection = {
+                          kind: 'item',
+                          sectionId: resolvedSelection.sectionId,
+                          itemId: entry.id,
+                        };
+                        if (!isSameSelection(selection, next)) {
+                          setSelection(next);
+                        }
+                      }}
+                    >
                       {LIST_FORMS[resolvedSelection.sectionId]({ builder, embedded: true, entryId: entry.id })}
                     </div>
                   ) : null}

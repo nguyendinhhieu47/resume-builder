@@ -75,9 +75,14 @@
   gap: 24px;
 }
 
-.canvasSheet {
+.pageFrame {
+  position: relative;
   background-color: #ffffff;
   box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+  border-radius: 2px;
+}
+
+.canvasSheet {
   border-radius: 2px;
   display: block;
 }

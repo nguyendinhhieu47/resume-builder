@@ -221,7 +221,8 @@
     "fullscreen": "Fullscreen",
     "technologies": "Technologies:",
     "confidentialResume": "Confidential Resume",
-    "curriculumVitae": "Curriculum Vitae"
+    "curriculumVitae": "Curriculum Vitae",
+    "clickToEditHint": "Click to edit in panel"
   },
   "check": {
     "title": "ATS Compliance & JD Match",

@@ -221,7 +221,8 @@
     "fullscreen": "Toàn màn hình",
     "technologies": "Công nghệ:",
     "confidentialResume": "Hồ sơ bảo mật",
-    "curriculumVitae": "Sơ yếu lý lịch"
+    "curriculumVitae": "Sơ yếu lý lịch",
+    "clickToEditHint": "Bấm để chỉnh sửa"
   },
   "check": {
     "title": "Kiểm Tra Tiêu Chuẩn ATS",
