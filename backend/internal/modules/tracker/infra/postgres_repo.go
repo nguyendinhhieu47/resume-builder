@@ -73,6 +73,29 @@ func (r *PostgresApplicationRepo) ListByUser(ctx context.Context, userID uuid.UU
 	return out, nil
 }
 
+func (r *PostgresApplicationRepo) CountByUser(ctx context.Context, userID uuid.UUID) (int, error) {
+	var count int
+	err := postgres.Executor(ctx, r.pool).QueryRow(ctx,
+		`SELECT COUNT(*) FROM job_applications WHERE user_id = $1`,
+		userID,
+	).Scan(&count)
+	if err != nil {
+		return 0, errs.Internal("DB_COUNT_APPLICATIONS", "Failed to count applications", err)
+	}
+	return count, nil
+}
+
+func (r *PostgresApplicationRepo) TransferOwnership(ctx context.Context, fromUserID, toUserID uuid.UUID) error {
+	_, err := postgres.Executor(ctx, r.pool).Exec(ctx,
+		`UPDATE job_applications SET user_id = $2, updated_at = NOW() WHERE user_id = $1`,
+		fromUserID, toUserID,
+	)
+	if err != nil {
+		return errs.Internal("DB_TRANSFER_APPLICATIONS", "Failed to transfer job applications", err)
+	}
+	return nil
+}
+
 func (r *PostgresApplicationRepo) GetByIDForUpdate(ctx context.Context, userID, appID uuid.UUID) (domain.JobApplication, error) {
 	row := postgres.Executor(ctx, r.pool).QueryRow(ctx,
 		`SELECT `+appColumns+` FROM job_applications WHERE id = $1 AND user_id = $2 FOR UPDATE`,

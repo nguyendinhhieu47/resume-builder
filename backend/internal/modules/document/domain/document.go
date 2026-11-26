@@ -275,6 +275,7 @@ type SharePasswordHasher interface {
 
 type DocumentRepository interface {
 	ListByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]Document, error)
+	CountActiveByUser(ctx context.Context, userID uuid.UUID) (int, error)
 	GetLatestActiveResume(ctx context.Context, userID uuid.UUID) (Document, error)
 	GetByID(ctx context.Context, userID, docID uuid.UUID) (Document, error)
 	GetByIDForUpdate(ctx context.Context, userID, docID uuid.UUID) (Document, error)
@@ -282,6 +283,7 @@ type DocumentRepository interface {
 	Save(ctx context.Context, doc Document) (Document, error)
 	SoftDelete(ctx context.Context, userID, docID uuid.UUID) error
 	Restore(ctx context.Context, userID, docID uuid.UUID) (Document, error)
+	TransferOwnership(ctx context.Context, fromUserID, toUserID uuid.UUID) error
 	GetPublicBySlug(ctx context.Context, username, slug string) (Document, error)
 	IncrementViewCount(ctx context.Context, docID uuid.UUID) error
 }

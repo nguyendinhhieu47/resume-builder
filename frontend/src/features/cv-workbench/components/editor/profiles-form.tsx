@@ -16,6 +16,8 @@ import styles from './editor.module.css';
 interface ProfilesFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
 const ALL_MULTI_INDUSTRY_NETWORKS = [
@@ -40,7 +42,7 @@ const ALL_MULTI_INDUSTRY_NETWORKS = [
   'ArtStation',
 ];
 
-export function ProfilesForm({ builder, embedded = false }: ProfilesFormProps) {
+export function ProfilesForm({ builder, embedded = false, entryId }: ProfilesFormProps) {
   const { cv, addProfile, updateProfile, removeProfile, toggleProfileVisibility } = builder;
   const t = useTranslations('workbench.profiles');
   const profiles = cv.content.profiles || [];
@@ -77,7 +79,7 @@ export function ProfilesForm({ builder, embedded = false }: ProfilesFormProps) {
         </div>
       )}
 
-      {quickSuggestions.length > 0 && (
+      {!entryId && quickSuggestions.length > 0 && (
         <div
           style={{
             display: 'flex',
@@ -116,6 +118,7 @@ export function ProfilesForm({ builder, embedded = false }: ProfilesFormProps) {
       ) : null}
 
       {profiles.map((prof, idx) => {
+        if (entryId && prof.id !== entryId) return null;
         const isHidden = Boolean(prof.hidden);
 
         return (

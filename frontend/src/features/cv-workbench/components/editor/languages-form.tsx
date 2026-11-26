@@ -15,6 +15,8 @@ import styles from './editor.module.css';
 interface LanguagesFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
 const COMMON_LANGUAGES = [
@@ -28,7 +30,7 @@ const COMMON_LANGUAGES = [
   'Spanish',
 ];
 
-export function LanguagesForm({ builder, embedded = false }: LanguagesFormProps) {
+export function LanguagesForm({ builder, embedded = false, entryId }: LanguagesFormProps) {
   const { cv, addLanguage, updateLanguage, removeLanguage, toggleLanguageVisibility } = builder;
   const t = useTranslations('workbench.languages');
   const tExp = useTranslations('workbench.experience');
@@ -66,6 +68,7 @@ export function LanguagesForm({ builder, embedded = false }: LanguagesFormProps)
       ) : null}
 
       {languages.map((item, idx) => {
+        if (entryId && item.id !== entryId) return null;
         const isHidden = Boolean(item.hidden);
 
         return (

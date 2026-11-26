@@ -14,9 +14,11 @@ import styles from './editor.module.css';
 interface InterestsFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function InterestsForm({ builder, embedded = false }: InterestsFormProps) {
+export function InterestsForm({ builder, embedded = false, entryId }: InterestsFormProps) {
   const {
     cv,
     addInterest,
@@ -73,6 +75,7 @@ export function InterestsForm({ builder, embedded = false }: InterestsFormProps)
       ) : null}
 
       {interests.map((item, idx) => {
+        if (entryId && item.id !== entryId) return null;
         const isHidden = Boolean(item.hidden);
         const keywords = item.keywords || [];
 

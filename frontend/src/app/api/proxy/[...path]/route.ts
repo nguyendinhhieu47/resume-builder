@@ -15,6 +15,9 @@ const ALLOWED_TOP_SEGMENTS = new Set([
   'cv',
   'documents',
   'applications',
+  'agent',
+  'events',
+  'me',
 ]);
 
 function validateProxySegments(segments: string[]): string | null {
@@ -50,6 +53,8 @@ async function proxyHandler(
   const headers = new Headers();
   const contentType = request.headers.get('content-type');
   if (contentType) headers.set('Content-Type', contentType);
+  const accept = request.headers.get('accept');
+  if (accept) headers.set('Accept', accept);
   const sharePassword = request.headers.get('x-share-password');
   if (sharePassword) headers.set('X-Share-Password', sharePassword);
   if (token) {
@@ -66,6 +71,18 @@ async function proxyHandler(
       body,
       cache: 'no-store',
     });
+
+    if (path[0] === 'events' && backendResponse.ok && backendResponse.body) {
+      return new NextResponse(backendResponse.body, {
+        status: backendResponse.status,
+        headers: {
+          'Content-Type': 'text/event-stream; charset=utf-8',
+          'Cache-Control': 'no-cache, no-transform',
+          Connection: 'keep-alive',
+          'X-Accel-Buffering': 'no',
+        },
+      });
+    }
 
     const responseData = await backendResponse.arrayBuffer();
     const responseHeaders = new Headers();

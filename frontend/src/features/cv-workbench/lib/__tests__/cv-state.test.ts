@@ -21,6 +21,7 @@ import {
   resolveEffectiveSectionOrder,
   resolveSectionHeading,
 } from '../../../../lib/resume-presets.ts';
+import { getEntrySummaries, isSameSelection } from '../editor-selection.ts';
 import { resolvePdfPalette } from '../../../../lib/pdf-engine/pdf-theme.ts';
 
 test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', () => {
@@ -187,4 +188,43 @@ test('resolvePdfPalette applies custom hex override and preserves terminal-noir 
 
   const invalidHex = resolvePdfPalette('harvard-ats-clean', 'javascript:alert(1)');
   assert.equal(invalidHex.nameInk, '#111827');
+});
+
+test('editor selection compares by kind/ids and summarises entries', () => {
+  assert.equal(isSameSelection(null, null), true);
+  assert.equal(isSameSelection({ kind: 'header' }, null), false);
+  assert.equal(
+    isSameSelection(
+      { kind: 'item', sectionId: 'experience', itemId: 'a' },
+      { kind: 'item', sectionId: 'experience', itemId: 'a' }
+    ),
+    true
+  );
+  assert.equal(
+    isSameSelection(
+      { kind: 'item', sectionId: 'experience', itemId: 'a' },
+      { kind: 'section', sectionId: 'experience' }
+    ),
+    false
+  );
+
+  const content = {
+    ...BLANK_CV.content,
+    experience: [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        company: 'Acme',
+        position: 'Analyst',
+        startDate: '2022-01',
+        highlights: [],
+      },
+    ],
+    skills: [{ name: 'Excel', keywords: ['Pivot'] }, { name: 'SQL', keywords: [] }],
+  } as unknown as typeof BLANK_CV.content;
+
+  const exp = getEntrySummaries(content, 'experience');
+  assert.equal(exp[0]?.title, 'Analyst');
+  assert.equal(exp[0]?.subtitle, 'Acme · 2022-01');
+  const skills = getEntrySummaries(content, 'skills');
+  assert.deepEqual(skills.map((s) => s.id), ['skill-0', 'skill-1']);
 });

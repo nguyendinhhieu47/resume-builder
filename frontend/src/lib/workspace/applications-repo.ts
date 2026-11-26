@@ -1,5 +1,6 @@
 import type { JobApplication } from '@/contracts/job-tracker.contract';
-import { apiClient } from '@/lib/api-client';
+import { ApiError, apiClient } from '@/lib/api-client';
+import { ensureSession } from '@/lib/auth/ensure-session';
 import { SEED_APPLICATIONS } from './seed-data';
 import { hasActiveClientSession, readLocalJson, writeLocalJson } from './types';
 
@@ -40,6 +41,7 @@ export async function fetchJobApplications(): Promise<JobApplication[]> {
 export async function createJobApplication(
   input: Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt' | 'contacts'>
 ): Promise<JobApplication> {
+  await ensureSession();
   if (hasActiveClientSession()) {
     try {
       const created = await apiClient<JobApplication>('/applications', {
@@ -48,7 +50,10 @@ export async function createJobApplication(
       });
       saveLocalApplications([created, ...getLocalApplications().filter((a) => a.id !== created.id)]);
       return created;
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        throw err;
+      }
       // Fall through to local mirror
     }
   }
@@ -69,6 +74,7 @@ export async function updateJobApplicationItem(
   id: string,
   patch: Partial<JobApplication>
 ): Promise<JobApplication | null> {
+  await ensureSession();
   if (hasActiveClientSession()) {
     try {
       const updated = await apiClient<JobApplication>(

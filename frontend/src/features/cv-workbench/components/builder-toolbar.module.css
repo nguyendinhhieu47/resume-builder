@@ -333,3 +333,28 @@
     justify-content: center;
   }
 }
+
+.industrySelectWrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--text-secondary);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+}
+
+.industrySelect {
+  max-width: 170px;
+  height: 100%;
+  padding: 0 2px;
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  color: var(--text-primary);
+  background: transparent;
+  border: none;
+  outline: none;
+  cursor: pointer;
+}

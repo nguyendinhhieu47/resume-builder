@@ -14,9 +14,11 @@ import styles from './editor.module.css';
 interface CertificationsFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function CertificationsForm({ builder, embedded = false }: CertificationsFormProps) {
+export function CertificationsForm({ builder, embedded = false, entryId }: CertificationsFormProps) {
   const {
     cv,
     addCertification,
@@ -53,6 +55,7 @@ export function CertificationsForm({ builder, embedded = false }: Certifications
       ) : null}
 
       {certifications.map((cert, idx) => {
+        if (entryId && cert.id !== entryId) return null;
         const isHidden = Boolean(cert.hidden);
 
         return (

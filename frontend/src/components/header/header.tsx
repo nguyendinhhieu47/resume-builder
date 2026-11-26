@@ -5,11 +5,16 @@
 
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTheme } from '@/lib/theme';
+import {
+  getClientSessionSnapshot,
+  getServerSessionSnapshot,
+  subscribeClientSession,
+} from '@/lib/auth/client-session';
 import { LanguageSwitcher } from '../language-switcher';
 
 export function Header() {
@@ -18,6 +23,11 @@ export function Header() {
   const pathname = usePathname();
   const { theme, toggleTheme, mounted } = useTheme();
   const t = useTranslations('common');
+  const sessionUser = useSyncExternalStore(
+    subscribeClientSession,
+    getClientSessionSnapshot,
+    getServerSessionSnapshot
+  );
 
   useEffect(() => {
     const handleScroll = () => {
@@ -180,29 +190,51 @@ export function Header() {
               </svg>
             </button>
 
-            <Link
-              href="/login"
-              className="header__login-btn"
-              id="header-login-btn"
-              title="Operator & Account Login"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden="true"
+            {sessionUser?.isAnonymous ? (
+              <Link
+                href="/register"
+                className="header__login-btn"
+                id="header-guest-save-btn"
+                title={t('nav.guestBadge')}
+                onClick={() => setMobileMenuOpen(false)}
               >
-                <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
-                <circle cx="12" cy="7" r="4"></circle>
-              </svg>
-              <span>{t('nav.login')}</span>
-            </Link>
+                <span>{t('nav.guestBadge')} · {t('nav.saveAccount')}</span>
+              </Link>
+            ) : sessionUser ? (
+              <Link
+                href="/settings/integrations"
+                className="header__login-btn"
+                id="header-agents-btn"
+                title={t('nav.agents')}
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <span>{t('nav.agents')}</span>
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                className="header__login-btn"
+                id="header-login-btn"
+                title="Operator & Account Login"
+                onClick={() => setMobileMenuOpen(false)}
+              >
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                  <circle cx="12" cy="7" r="4"></circle>
+                </svg>
+                <span>{t('nav.login')}</span>
+              </Link>
+            )}
 
             <Link href="/cv-builder" className="header__cta">
               {t('nav.cta')}

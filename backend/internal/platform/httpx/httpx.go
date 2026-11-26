@@ -76,6 +76,8 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		status = http.StatusNotFound
 	case errs.KindConflict:
 		status = http.StatusConflict
+	case errs.KindTooManyRequests:
+		status = http.StatusTooManyRequests
 	case errs.KindInternal:
 		status = http.StatusInternalServerError
 		slog.ErrorContext(r.Context(), "application internal error",

@@ -15,6 +15,7 @@ const (
 	KindForbidden
 	KindNotFound
 	KindConflict
+	KindTooManyRequests
 )
 
 // Error is a structured domain/application error with a machine-readable Code and optional metadata.
@@ -55,6 +56,10 @@ func NotFound(code, message string) *Error {
 
 func Conflict(code, message string) *Error {
 	return &Error{Kind: KindConflict, Code: code, Message: message}
+}
+
+func TooManyRequests(code, message string) *Error {
+	return &Error{Kind: KindTooManyRequests, Code: code, Message: message}
 }
 
 func Internal(code, message string, cause error) *Error {

@@ -15,9 +15,11 @@ import styles from './editor.module.css';
 interface ExperienceFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function ExperienceForm({ builder, embedded = false }: ExperienceFormProps) {
+export function ExperienceForm({ builder, embedded = false, entryId }: ExperienceFormProps) {
   const {
     cv,
     addExperience,
@@ -55,6 +57,7 @@ export function ExperienceForm({ builder, embedded = false }: ExperienceFormProp
       ) : null}
 
       {experiences.map((exp, idx) => {
+        if (entryId && exp.id !== entryId) return null;
         const isHidden = Boolean(exp.hidden);
 
         return (

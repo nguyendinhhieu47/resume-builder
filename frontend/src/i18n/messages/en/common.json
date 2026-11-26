@@ -5,7 +5,10 @@
     "templates": "Templates",
     "blog": "Blog",
     "login": "Login",
-    "cta": "Create CV"
+    "cta": "Create CV",
+    "guestBadge": "Guest",
+    "saveAccount": "Save Account",
+    "agents": "Agents / MCP"
   },
   "footer": {
     "brandDesc": "The open-source CV builder for engineers and job seekers. Build, review, and score your resume for modern ATS.",
@@ -27,7 +30,10 @@
     "signIn": "Sign In",
     "createAccount": "Create Account",
     "noAccount": "Don't have an account?",
-    "hasAccount": "Already have an account?"
+    "hasAccount": "Already have an account?",
+    "mergeTitle": "Guest Session Detected ({docs} CV, {apps} Tracker)",
+    "mergeOption": "Merge my current guest resumes and applications into this account",
+    "guestUpgradeNotice": "Your current guest resumes and connected AI agents will automatically stay linked to this new account."
   },
   "general": {
     "savedLocally": "Saved locally",

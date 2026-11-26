@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/features/cv-workbench/lib/__tests__/cv-state.test.ts"
+    "test": "node --experimental-strip-types --test src/features/cv-workbench/lib/__tests__/cv-state.test.ts src/features/agent-integrations/lib/__tests__/config-snippets.test.ts"
   },
   "dependencies": {
     "@formepdf/core": "^0.28.0",

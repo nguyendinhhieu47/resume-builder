@@ -1,0 +1,169 @@
+package app
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
+)
+
+type CreatePairingCommand struct {
+	Name       string
+	DocumentID *uuid.UUID
+	Scopes     []string
+}
+
+type CreatePATCommand struct {
+	Name          string
+	Scopes        []string
+	ExpiresInDays *int
+}
+
+type IssuedToken struct {
+	Token    domain.AgentToken
+	RawToken string
+}
+
+type Service struct {
+	uow    uow.UnitOfWork
+	tokens domain.TokenRepository
+	audits domain.AuditRepository
+	nowFn  func() time.Time
+}
+
+func NewService(uow uow.UnitOfWork, tokens domain.TokenRepository, audits domain.AuditRepository) *Service {
+	return &Service{
+		uow:    uow,
+		tokens: tokens,
+		audits: audits,
+		nowFn:  func() time.Time { return time.Now().UTC() },
+	}
+}
+
+func (s *Service) CreatePairing(ctx context.Context, userID uuid.UUID, isGuest bool, cmd CreatePairingCommand) (IssuedToken, error) {
+	now := s.nowFn()
+	tok, raw, err := domain.NewPairToken(userID, cmd.Name, cmd.Scopes, cmd.DocumentID, now)
+	if err != nil {
+		return IssuedToken{}, err
+	}
+
+	var saved domain.AgentToken
+	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		if isGuest {
+			active, countErr := s.tokens.CountActiveByKind(txCtx, userID, domain.KindPair)
+			if countErr != nil {
+				return countErr
+			}
+			if active >= domain.GuestMaxActivePairings {
+				return errs.Forbidden("GUEST_PAIRING_LIMIT", "Guest sessions allow up to 2 active agent pairings at once. Disconnect an old pairing or create an account.", map[string]any{
+					"limit": domain.GuestMaxActivePairings,
+				})
+			}
+		}
+		created, createErr := s.tokens.Create(txCtx, tok)
+		if createErr != nil {
+			return createErr
+		}
+		saved = created
+		return nil
+	})
+	if err != nil {
+		return IssuedToken{}, err
+	}
+	return IssuedToken{Token: saved, RawToken: raw}, nil
+}
+
+func (s *Service) ListPairings(ctx context.Context, userID uuid.UUID) ([]domain.AgentToken, error) {
+	return s.tokens.ListByUserAndKind(ctx, userID, domain.KindPair)
+}
+
+func (s *Service) CreatePAT(ctx context.Context, userID uuid.UUID, isGuest bool, cmd CreatePATCommand) (IssuedToken, error) {
+	if isGuest {
+		return IssuedToken{}, errs.Forbidden("GUEST_PAT_FORBIDDEN", "Create an account to generate long-lived Personal Access Tokens", nil)
+	}
+	now := s.nowFn()
+	tok, raw, err := domain.NewPAT(userID, cmd.Name, cmd.Scopes, cmd.ExpiresInDays, now)
+	if err != nil {
+		return IssuedToken{}, err
+	}
+	saved, err := s.tokens.Create(ctx, tok)
+	if err != nil {
+		return IssuedToken{}, err
+	}
+	return IssuedToken{Token: saved, RawToken: raw}, nil
+}
+
+func (s *Service) ListPATs(ctx context.Context, userID uuid.UUID) ([]domain.AgentToken, error) {
+	return s.tokens.ListByUserAndKind(ctx, userID, domain.KindPAT)
+}
+
+func (s *Service) RevokeToken(ctx context.Context, userID, tokenID uuid.UUID) error {
+	return s.tokens.Revoke(ctx, userID, tokenID)
+}
+
+// AuthenticateToken implements middleware.AgentTokenAuthenticator for ezcv_pair_* and ezcv_pat_* bearer tokens.
+func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (middleware.AuthPrincipal, error) {
+	clean := strings.TrimSpace(rawToken)
+	if clean == "" {
+		return middleware.AuthPrincipal{}, errs.Unauthorized("UNAUTHORIZED", "Missing agent token")
+	}
+	tok, owner, err := s.tokens.GetByHashWithOwner(ctx, domain.HashToken(clean))
+	if err != nil {
+		return middleware.AuthPrincipal{}, errs.Unauthorized("UNAUTHORIZED", "Invalid agent token")
+	}
+	now := s.nowFn()
+	if !tok.IsActive(now) {
+		return middleware.AuthPrincipal{}, errs.Unauthorized("TOKEN_EXPIRED", "Agent token is expired or revoked")
+	}
+	nextExp := tok.NextSlidingExpiry(now)
+	_ = s.tokens.TouchUsage(ctx, tok.ID, now, nextExp)
+
+	clientName := ""
+	if tok.ClientName != nil {
+		clientName = *tok.ClientName
+	}
+	tid := tok.ID
+	return middleware.AuthPrincipal{
+		UserID:      tok.UserID,
+		Role:        owner.Role,
+		IsAnonymous: owner.IsAnonymous,
+		AuthType:    string(tok.Kind),
+		TokenID:     &tid,
+		ClientName:  clientName,
+		Scopes:      tok.Scopes,
+		DocumentID:  tok.DocumentID,
+	}, nil
+}
+
+func (s *Service) RecordClientName(ctx context.Context, tokenID uuid.UUID, clientName string) {
+	clean := strings.TrimSpace(clientName)
+	if clean == "" || tokenID == uuid.Nil {
+		return
+	}
+	if len(clean) > 120 {
+		clean = clean[:120]
+	}
+	_ = s.tokens.SetClientNameIfEmpty(ctx, tokenID, clean)
+}
+
+func (s *Service) RecordAudit(ctx context.Context, entry domain.AuditLog) {
+	if s.audits == nil || entry.UserID == uuid.Nil {
+		return
+	}
+	if entry.Status == "" {
+		entry.Status = "ok"
+	}
+	_, _ = s.audits.Create(ctx, entry)
+}
+
+func (s *Service) ListAuditLogs(ctx context.Context, userID uuid.UUID, limit int) ([]domain.AuditLog, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	return s.audits.ListByUser(ctx, userID, limit)
+}

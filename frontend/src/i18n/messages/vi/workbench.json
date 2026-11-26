@@ -7,7 +7,14 @@
     "history": "Lịch sử",
     "exportPdf": "Xuất PDF",
     "savedLocally": "Đã lưu nội bộ",
-    "backTitle": "Về trang chủ"
+    "backTitle": "Về trang chủ",
+    "connectAgent": "Kết nối Agent"
+  },
+  "agent": {
+    "updatedToast": "{client} vừa cập nhật CV của bạn",
+    "conflictMessage": "{client} vừa cập nhật CV này khi bạn đang có thay đổi chưa lưu.",
+    "applyAgentVersion": "Áp dụng bản của Agent",
+    "keepMine": "Giữ bản của tôi"
   },
   "sections": {
     "basics": "Thông tin cá nhân & Giới thiệu",
@@ -36,6 +43,11 @@
     "referencesDesc": "Quản lý, giảng viên hoặc đối tác xác nhận năng lực",
     "industryLabel": "Ngành nghề",
     "renameSection": "Đổi tiêu đề mục này trên PDF",
+    "drillBack": "Quay lại",
+    "drillAllSections": "Tất cả mục",
+    "drillUntitled": "Chưa đặt tên",
+    "drillEmpty": "Chưa có nội dung. Hãy thêm mục đầu tiên.",
+    "drillHidden": "Đã ẩn",
     "moveUp": "Đẩy mục này lên trên",
     "moveDown": "Đưa mục này xuống dưới",
     "addSection": "Thêm mục mới",

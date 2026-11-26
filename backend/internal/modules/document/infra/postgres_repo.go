@@ -83,6 +83,18 @@ func (r *PostgresDocumentRepo) ListByUser(ctx context.Context, userID uuid.UUID,
 	return out, nil
 }
 
+func (r *PostgresDocumentRepo) CountActiveByUser(ctx context.Context, userID uuid.UUID) (int, error) {
+	var count int
+	err := postgres.Executor(ctx, r.pool).QueryRow(ctx,
+		`SELECT COUNT(*) FROM documents WHERE user_id = $1 AND deleted_at IS NULL`,
+		userID,
+	).Scan(&count)
+	if err != nil {
+		return 0, errs.Internal("DB_COUNT_DOCUMENTS", "Failed to count documents", err)
+	}
+	return count, nil
+}
+
 func (r *PostgresDocumentRepo) GetLatestActiveResume(ctx context.Context, userID uuid.UUID) (domain.Document, error) {
 	q := fmt.Sprintf(`SELECT %s FROM documents WHERE user_id = $1 AND doc_type = 'resume' AND deleted_at IS NULL ORDER BY updated_at DESC LIMIT 1`, docColumns)
 	return scanDocument(postgres.Executor(ctx, r.pool).QueryRow(ctx, q, userID))
@@ -146,6 +158,54 @@ func (r *PostgresDocumentRepo) Restore(ctx context.Context, userID, docID uuid.U
 		RETURNING %s
 	`, docColumns)
 	return scanDocument(postgres.Executor(ctx, r.pool).QueryRow(ctx, q, docID, userID))
+}
+
+func (r *PostgresDocumentRepo) TransferOwnership(ctx context.Context, fromUserID, toUserID uuid.UUID) error {
+	exec := postgres.Executor(ctx, r.pool)
+	rows, err := exec.Query(ctx, `SELECT id, title, slug FROM documents WHERE user_id = $1 FOR UPDATE`, fromUserID)
+	if err != nil {
+		return errs.Internal("DB_TRANSFER_DOCS", "Failed to read guest documents for transfer", err)
+	}
+	type docSlug struct {
+		id    uuid.UUID
+		title string
+		slug  string
+	}
+	var pending []docSlug
+	for rows.Next() {
+		var item docSlug
+		if scanErr := rows.Scan(&item.id, &item.title, &item.slug); scanErr != nil {
+			rows.Close()
+			return errs.Internal("DB_TRANSFER_DOCS", "Failed to scan guest document", scanErr)
+		}
+		pending = append(pending, item)
+	}
+	if rowsErr := rows.Err(); rowsErr != nil {
+		rows.Close()
+		return errs.Internal("DB_TRANSFER_DOCS", "Failed iterating guest documents", rowsErr)
+	}
+	rows.Close()
+
+	for _, item := range pending {
+		targetSlug := item.slug
+		var exists bool
+		if err := exec.QueryRow(ctx,
+			`SELECT EXISTS(SELECT 1 FROM documents WHERE user_id = $1 AND slug = $2)`,
+			toUserID, targetSlug,
+		).Scan(&exists); err != nil {
+			return errs.Internal("DB_TRANSFER_DOCS", "Failed checking slug collision", err)
+		}
+		if exists {
+			targetSlug = domain.GenerateSlug(item.title)
+		}
+		if _, err := exec.Exec(ctx,
+			`UPDATE documents SET user_id = $2, slug = $3, updated_at = NOW() WHERE id = $1`,
+			item.id, toUserID, targetSlug,
+		); err != nil {
+			return errs.Internal("DB_TRANSFER_DOCS", "Failed transferring document ownership", err)
+		}
+	}
+	return nil
 }
 
 func (r *PostgresDocumentRepo) GetPublicBySlug(ctx context.Context, username, slug string) (domain.Document, error) {

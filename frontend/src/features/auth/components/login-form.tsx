@@ -1,44 +1,83 @@
 /**
  * @file login-form.tsx
- * @description Clean, minimalist Client Component for user authentication.
+ * @description Clean, minimalist Client Component for user authentication with optional guest data merge.
  */
 
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 
+import { GuestSummarySchema, type GuestSummary } from '@/contracts/auth.contract';
+import { apiClient } from '@/lib/api-client';
+import {
+  getClientSessionSnapshot,
+  getServerSessionSnapshot,
+  subscribeClientSession,
+} from '@/lib/auth/client-session';
+import { clearGuestMarker } from '@/lib/auth/ensure-session';
 import { loginAction } from '../actions/auth.action';
 
 import styles from './login-form.module.css';
 
-/**
- * Properties for LoginForm component.
- */
 export interface LoginFormProps {
-  /** Optional callback triggered on successful authentication */
   onSuccess?: () => void;
-  /** Optional redirect URL after login */
   redirectTo?: string;
 }
 
-/**
- * LoginForm provides the clean interactive UI for entering credentials.
- *
- * @param props - LoginFormProps
- * @returns React Client Component
- */
 export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormProps) {
+  const t = useTranslations('common.auth');
+  const sessionUser = useSyncExternalStore(
+    subscribeClientSession,
+    getClientSessionSnapshot,
+    getServerSessionSnapshot
+  );
+  const isGuest = Boolean(sessionUser?.isAnonymous);
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [guestSummary, setGuestSummary] = useState<GuestSummary | null>(null);
+  const [mergeGuest, setMergeGuest] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    if (!isGuest) return;
+    let active = true;
+    apiClient<GuestSummary>('/auth/guest/summary', {
+      schema: GuestSummarySchema,
+      cache: 'no-store',
+    })
+      .then((data) => {
+        if (active) setGuestSummary(data);
+      })
+      .catch(() => {
+        // Ignore if offline or guest has no server session yet
+      });
+    return () => {
+      active = false;
+    };
+  }, [isGuest]);
+
+  const hasGuestData =
+    isGuest &&
+    guestSummary !== null &&
+    guestSummary.documentsCount + guestSummary.applicationsCount > 0;
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErrorMessage(null);
 
     startTransition(async () => {
-      const result = await loginAction({ email, password, redirectTo });
+      if (isGuest) {
+        clearGuestMarker();
+      }
+      const result = await loginAction({
+        email,
+        password,
+        mergeGuest: hasGuestData ? mergeGuest : false,
+        redirectTo,
+      });
       if (!result.success) {
         setErrorMessage(result.error ?? 'Invalid email or password');
       } else {
@@ -49,6 +88,26 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
+      {hasGuestData && guestSummary ? (
+        <div className={styles.mergeCard}>
+          <div className={styles.mergeTitle}>
+            {t('mergeTitle', {
+              docs: guestSummary.documentsCount,
+              apps: guestSummary.applicationsCount,
+            })}
+          </div>
+          <label className={styles.mergeOption}>
+            <input
+              type="checkbox"
+              checked={mergeGuest}
+              onChange={(e) => setMergeGuest(e.target.checked)}
+              disabled={isPending}
+            />
+            <span>{t('mergeOption')}</span>
+          </label>
+        </div>
+      ) : null}
+
       <div className={styles.fieldGroup}>
         <label htmlFor="login-email" className={styles.label}>
           Email

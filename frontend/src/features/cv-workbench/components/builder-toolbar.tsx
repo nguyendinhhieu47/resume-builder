@@ -22,7 +22,11 @@ import {
   X,
   Plus,
   Sparkles,
+  Briefcase,
+  Plug,
 } from 'lucide-react';
+import type { IndustryPresetId } from '@/contracts/cv.contract';
+import { ConnectAgentDialog } from '@/features/agent-integrations';
 import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
 import {
   downloadTypstPdf,
@@ -35,6 +39,8 @@ import { getTemplateById } from '../lib/templates';
 import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
 import { LanguageSwitcher } from '@/components';
 import styles from './builder-toolbar.module.css';
+
+const INDUSTRY_OPTIONS: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
 
 interface BuilderToolbarProps {
   builder: UseCvBuilderReturn;
@@ -55,6 +61,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     createVersionSnapshot,
     restoreVersionSnapshot,
     importCvData,
+    setIndustryPreset,
   } = builder;
 
   const locale = useLocale();
@@ -64,6 +71,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [connectDialogOpen, setConnectDialogOpen] = useState(false);
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -237,6 +245,23 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
 
         {/* Right: Score, Import, History & Export Dropdown */}
         <div className={styles.rightGroup}>
+          <label className={styles.industrySelectWrap} title={tWorkbench('sections.industryLabel')}>
+            <Briefcase size={12} />
+            <select
+              className={styles.industrySelect}
+              value={cv.designConfig?.industry || 'general'}
+              onChange={(e) => setIndustryPreset(e.target.value as IndustryPresetId)}
+              aria-label={tWorkbench('sections.industryLabel')}
+              id="toolbar-industry-select"
+            >
+              {INDUSTRY_OPTIONS.map((pid) => (
+                <option key={pid} value={pid}>
+                  {getIndustryCopy(pid, locale).shortLabel}
+                </option>
+              ))}
+            </select>
+          </label>
+
           <button
             type="button"
             className={styles.scorePill}
@@ -270,6 +295,18 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
           >
             <Upload size={12} />
             <span>Import</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn--secondary"
+            style={{ fontSize: '11px', padding: '6px 12px', gap: '5px' }}
+            onClick={() => setConnectDialogOpen(true)}
+            title={tWorkbench('toolbar.connectAgent')}
+            id="toolbar-connect-agent-btn"
+          >
+            <Plug size={12} />
+            <span>{tWorkbench('toolbar.connectAgent')}</span>
           </button>
 
           <button
@@ -377,11 +414,33 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
         </div>
       </header>
 
-      {toastMsg && (
-        <div className={styles.toast} role="status">
-          {toastMsg}
+      {(toastMsg || builder.remoteNotice) && (
+        <div className={styles.toast} role="status" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <span>
+            {toastMsg ||
+              tWorkbench('agent.updatedToast', {
+                client: builder.remoteNotice?.clientName || 'MCP Agent',
+              })}
+          </span>
+          {builder.remoteNotice && !toastMsg ? (
+            <button
+              type="button"
+              onClick={builder.clearRemoteNotice}
+              style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', padding: 0 }}
+              aria-label="Dismiss"
+            >
+              <X size={12} />
+            </button>
+          ) : null}
         </div>
       )}
+
+      <ConnectAgentDialog
+        open={connectDialogOpen}
+        onClose={() => setConnectDialogOpen(false)}
+        documentId={builder.documentId}
+        ensureDocumentId={builder.ensurePersistedDocument}
+      />
 
       {historyModalOpen && (
         <div className={styles.modalBackdrop} onClick={() => setHistoryModalOpen(false)}>

@@ -1,33 +1,37 @@
 /**
  * @file register-form.tsx
- * @description Clean, minimalist Client Component for user registration.
+ * @description Clean, minimalist Client Component for user registration (supports in-place guest upgrade).
  */
 
 'use client';
 
-import React, { useState, useTransition } from 'react';
+import React, { useState, useSyncExternalStore, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 
+import {
+  getClientSessionSnapshot,
+  getServerSessionSnapshot,
+  subscribeClientSession,
+} from '@/lib/auth/client-session';
+import { clearGuestMarker } from '@/lib/auth/ensure-session';
 import { registerAction } from '../actions/auth.action';
 
 import styles from './login-form.module.css';
 
-/**
- * Properties for RegisterForm component.
- */
 export interface RegisterFormProps {
-  /** Optional callback triggered on successful registration */
   onSuccess?: () => void;
-  /** Optional redirect URL after registration */
   redirectTo?: string;
 }
 
-/**
- * RegisterForm provides the clean interactive UI for creating an account.
- *
- * @param props - RegisterFormProps
- * @returns React Client Component
- */
 export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterFormProps) {
+  const t = useTranslations('common.auth');
+  const sessionUser = useSyncExternalStore(
+    subscribeClientSession,
+    getClientSessionSnapshot,
+    getServerSessionSnapshot
+  );
+  const isGuest = Boolean(sessionUser?.isAnonymous);
+
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -50,6 +54,9 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
     }
 
     startTransition(async () => {
+      if (isGuest) {
+        clearGuestMarker();
+      }
       const result = await registerAction({ name, email, password, redirectTo });
       if (!result.success) {
         setErrorMessage(result.error ?? 'Registration failed');
@@ -67,6 +74,8 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
+      {isGuest ? <div className={styles.guestNotice}>{t('guestUpgradeNotice')}</div> : null}
+
       <div className={styles.fieldGroup}>
         <label htmlFor="register-name" className={styles.label}>
           Full Name

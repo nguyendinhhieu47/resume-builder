@@ -14,9 +14,11 @@ import styles from './editor.module.css';
 interface SkillsFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function SkillsForm({ builder, embedded = false }: SkillsFormProps) {
+export function SkillsForm({ builder, embedded = false, entryId }: SkillsFormProps) {
   const {
     cv,
     addSkill,
@@ -75,6 +77,7 @@ export function SkillsForm({ builder, embedded = false }: SkillsFormProps) {
       ) : null}
 
       {skills.map((group, idx) => {
+        if (entryId && (group.id ?? `skill-${idx}`) !== entryId) return null;
         const isHidden = Boolean(group.hidden);
         const currentInput = keywordInputs[group.id || group.name] || '';
 

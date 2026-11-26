@@ -1,0 +1,85 @@
+.wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tabBtn {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all var(--p-dur-fast) var(--p-ease-out);
+}
+
+.tabBtn:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.tabBtnActive {
+  background: var(--interactive-bg);
+  color: var(--interactive-text);
+  border-color: var(--interactive-bg);
+  font-weight: 600;
+}
+
+.codeCard {
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+  background: var(--bg-sunken);
+  overflow: hidden;
+}
+
+.codeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-secondary);
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  color: var(--text-tertiary);
+}
+
+.copyBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.copyBtn:hover {
+  border-color: var(--border-hover);
+}
+
+.pre {
+  margin: 0;
+  padding: 12px;
+  font-family: var(--p-font-mono);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary);
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+}

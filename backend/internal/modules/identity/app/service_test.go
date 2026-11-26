@@ -13,8 +13,8 @@ import (
 
 // recordingUoW simulates transactional commit vs rollback behavior in unit tests.
 type recordingUoW struct {
-	commits   int
-	rollbacks int
+	commits    int
+	rollbacks  int
 	onRollback func()
 }
 
@@ -43,18 +43,22 @@ func newMemUserRepo() *memUserRepo {
 }
 
 func (r *memUserRepo) Create(_ context.Context, u domain.User) (domain.User, error) {
-	if _, exists := r.byEmail[u.Email]; exists {
-		return domain.User{}, errs.Conflict("EMAIL_TAKEN", "Email already registered")
+	if u.Email != "" {
+		if _, exists := r.byEmail[u.Email]; exists {
+			return domain.User{}, errs.Conflict("EMAIL_TAKEN", "Email already registered")
+		}
 	}
 	u.ID = uuid.New()
-	r.byEmail[u.Email] = u
+	if u.Email != "" {
+		r.byEmail[u.Email] = u
+	}
 	r.byID[u.ID] = u
 	return u, nil
 }
 
 func (r *memUserRepo) GetByEmail(_ context.Context, email string) (domain.User, error) {
 	u, ok := r.byEmail[email]
-	if !ok {
+	if !ok || u.IsAnonymous {
 		return domain.User{}, errs.NotFound("USER_NOT_FOUND", "not found")
 	}
 	return u, nil
@@ -66,6 +70,40 @@ func (r *memUserRepo) GetByID(_ context.Context, id uuid.UUID) (domain.User, err
 		return domain.User{}, errs.NotFound("USER_NOT_FOUND", "not found")
 	}
 	return u, nil
+}
+
+func (r *memUserRepo) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domain.User, error) {
+	return r.GetByID(ctx, id)
+}
+
+func (r *memUserRepo) Upgrade(_ context.Context, u domain.User) (domain.User, error) {
+	if existing, exists := r.byEmail[u.Email]; exists && existing.ID != u.ID {
+		return domain.User{}, errs.Conflict("EMAIL_TAKEN", "Email already registered")
+	}
+	r.byEmail[u.Email] = u
+	r.byID[u.ID] = u
+	return u, nil
+}
+
+func (r *memUserRepo) DeleteByID(_ context.Context, id uuid.UUID) error {
+	if u, ok := r.byID[id]; ok {
+		delete(r.byEmail, u.Email)
+		delete(r.byID, id)
+	}
+	return nil
+}
+
+func (r *memUserRepo) Touch(_ context.Context, _ uuid.UUID) error { return nil }
+
+func (r *memUserRepo) DeleteAnonymousInactive(_ context.Context, before time.Time) (int64, error) {
+	var count int64
+	for id, u := range r.byID {
+		if u.IsAnonymous && u.LastSeenAt.Before(before) {
+			delete(r.byID, id)
+			count++
+		}
+	}
+	return count, nil
 }
 
 type memTokenRepo struct {
@@ -90,15 +128,41 @@ func (r *memTokenRepo) Consume(_ context.Context, hash string) (uuid.UUID, error
 	return uid, nil
 }
 
+func (r *memTokenRepo) RevokeAllByUser(_ context.Context, userID uuid.UUID) error {
+	for h, uid := range r.tokens {
+		if uid == userID {
+			delete(r.tokens, h)
+		}
+	}
+	return nil
+}
+
+type stubTransfer struct {
+	transfers [][2]uuid.UUID
+}
+
+func (s *stubTransfer) Summarize(_ context.Context, _ uuid.UUID) (domain.GuestDataSummary, error) {
+	return domain.GuestDataSummary{DocumentsCount: 2, ApplicationsCount: 1}, nil
+}
+
+func (s *stubTransfer) TransferOwnership(_ context.Context, from, to uuid.UUID) error {
+	s.transfers = append(s.transfers, [2]uuid.UUID{from, to})
+	return nil
+}
+
 type stubHasher struct{}
 
-func (stubHasher) Hash(raw string) (string, error)   { return "hashed:" + raw, nil }
-func (stubHasher) Compare(hashed, raw string) bool   { return hashed == "hashed:"+raw }
+func (stubHasher) Hash(raw string) (string, error) { return "hashed:" + raw, nil }
+func (stubHasher) Compare(hashed, raw string) bool { return hashed == "hashed:"+raw }
 
 type stubIssuer struct{ seq int }
 
-func (i *stubIssuer) IssueAccessToken(uid uuid.UUID, _ time.Time) (string, error) {
-	return "jwt:" + uid.String(), nil
+func (i *stubIssuer) IssueAccessToken(uid uuid.UUID, role string, isAnon bool, _ time.Time) (string, error) {
+	flag := "user"
+	if isAnon {
+		flag = "anon"
+	}
+	return "jwt:" + uid.String() + ":" + role + ":" + flag, nil
 }
 func (i *stubIssuer) GenerateRefreshToken() (string, string, error) {
 	i.seq++
@@ -146,5 +210,93 @@ func TestRegisterAndRefreshAtomicRollback(t *testing.T) {
 	}
 	if len(tokens.tokens) != 1 {
 		t.Fatalf("expected original refresh token to remain intact after rollback, got %d tokens", len(tokens.tokens))
+	}
+}
+
+func TestGuestStartAndInPlaceUpgrade(t *testing.T) {
+	users := newMemUserRepo()
+	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+	uow := &recordingUoW{}
+	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+
+	guestSess, err := svc.StartGuest(context.Background())
+	if err != nil {
+		t.Fatalf("start guest failed: %v", err)
+	}
+	if !guestSess.User.IsAnonymous || guestSess.User.Role != "guest" {
+		t.Fatalf("expected anonymous guest user, got %+v", guestSess.User)
+	}
+
+	upgradedSess, err := svc.Register(context.Background(), RegisterCommand{
+		Name:          "Jane Doe",
+		Email:         "jane@example.com",
+		Password:      "password-123",
+		CurrentUserID: &guestSess.User.ID,
+	})
+	if err != nil {
+		t.Fatalf("upgrade failed: %v", err)
+	}
+	if upgradedSess.User.ID != guestSess.User.ID {
+		t.Fatalf("expected upgrade to preserve guest user_id %s, got %s", guestSess.User.ID, upgradedSess.User.ID)
+	}
+	if upgradedSess.User.IsAnonymous || upgradedSess.User.Role != "user" {
+		t.Fatalf("expected upgraded registered user, got %+v", upgradedSess.User)
+	}
+	// Old guest refresh token must have been revoked and replaced by the new one.
+	if _, err := svc.Refresh(context.Background(), guestSess.RefreshToken); err == nil {
+		t.Fatal("expected old guest refresh token to be revoked after upgrade")
+	}
+}
+
+func TestLoginMergeAndDiscardGuest(t *testing.T) {
+	users := newMemUserRepo()
+	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+	uow := &recordingUoW{}
+	transfer := &stubTransfer{}
+	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{}, transfer)
+
+	realSess, err := svc.Register(context.Background(), RegisterCommand{
+		Name:     "Real User",
+		Email:    "real@example.com",
+		Password: "password-123",
+	})
+	if err != nil {
+		t.Fatalf("register real user failed: %v", err)
+	}
+
+	guest1, _ := svc.StartGuest(context.Background())
+	loggedIn, err := svc.Login(context.Background(), LoginCommand{
+		Email:         "real@example.com",
+		Password:      "password-123",
+		CurrentUserID: &guest1.User.ID,
+		MergeGuest:    true,
+	})
+	if err != nil {
+		t.Fatalf("login with merge failed: %v", err)
+	}
+	if loggedIn.User.ID != realSess.User.ID {
+		t.Fatalf("expected real user ID, got %s", loggedIn.User.ID)
+	}
+	if len(transfer.transfers) != 1 || transfer.transfers[0] != [2]uuid.UUID{guest1.User.ID, realSess.User.ID} {
+		t.Fatalf("expected guest data transfer from %s to %s, got %+v", guest1.User.ID, realSess.User.ID, transfer.transfers)
+	}
+	if _, err := users.GetByID(context.Background(), guest1.User.ID); err == nil {
+		t.Fatal("expected guest user to be deleted after merge")
+	}
+
+	guest2, _ := svc.StartGuest(context.Background())
+	if _, err := svc.Login(context.Background(), LoginCommand{
+		Email:         "real@example.com",
+		Password:      "password-123",
+		CurrentUserID: &guest2.User.ID,
+		MergeGuest:    false,
+	}); err != nil {
+		t.Fatalf("login with discard failed: %v", err)
+	}
+	if len(transfer.transfers) != 1 {
+		t.Fatalf("expected no transfer when MergeGuest=false, got %d", len(transfer.transfers))
+	}
+	if _, err := users.GetByID(context.Background(), guest2.User.ID); err == nil {
+		t.Fatal("expected guest2 user to be deleted after discard")
 	}
 }

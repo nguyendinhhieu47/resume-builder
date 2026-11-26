@@ -34,6 +34,12 @@ func (h *BcryptHasher) Compare(hashed, raw string) bool {
 	return bcrypt.CompareHashAndPassword([]byte(hashed), []byte(raw)) == nil
 }
 
+type accessClaims struct {
+	Role        string `json:"role,omitempty"`
+	IsAnonymous bool   `json:"anon,omitempty"`
+	jwt.RegisteredClaims
+}
+
 type JWTTokenIssuer struct {
 	secret []byte
 	ttl    time.Duration
@@ -48,11 +54,15 @@ func NewJWTTokenIssuer(secret string) *JWTTokenIssuer {
 	}
 }
 
-func (i *JWTTokenIssuer) IssueAccessToken(userID uuid.UUID, now time.Time) (string, error) {
-	claims := jwt.RegisteredClaims{
-		Subject:   userID.String(),
-		IssuedAt:  jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(i.ttl)),
+func (i *JWTTokenIssuer) IssueAccessToken(userID uuid.UUID, role string, isAnonymous bool, now time.Time) (string, error) {
+	claims := accessClaims{
+		Role:        role,
+		IsAnonymous: isAnonymous,
+		RegisteredClaims: jwt.RegisteredClaims{
+			Subject:   userID.String(),
+			IssuedAt:  jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(i.ttl)),
+		},
 	}
 	tok := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	return tok.SignedString(i.secret)

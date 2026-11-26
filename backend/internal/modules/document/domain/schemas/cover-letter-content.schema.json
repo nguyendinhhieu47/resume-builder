@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "sender": {
+      "type": "object",
+      "properties": {
+        "fullName": {
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "type": "string"
+        },
+        "email": {
+          "default": "",
+          "type": "string"
+        },
+        "phone": {
+          "default": "",
+          "type": "string"
+        },
+        "location": {
+          "default": "",
+          "type": "string"
+        },
+        "website": {
+          "default": "",
+          "type": "string"
+        }
+      },
+      "required": [
+        "fullName"
+      ]
+    },
+    "recipient": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "default": "Hiring Manager",
+          "type": "string"
+        },
+        "title": {
+          "default": "",
+          "type": "string"
+        },
+        "company": {
+          "default": "",
+          "type": "string"
+        },
+        "address": {
+          "default": "",
+          "type": "string"
+        }
+      }
+    },
+    "date": {
+      "default": "",
+      "type": "string"
+    },
+    "subject": {
+      "default": "",
+      "type": "string"
+    },
+    "greeting": {
+      "default": "Dear Hiring Manager,",
+      "type": "string"
+    },
+    "paragraphs": {
+      "default": [],
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "signOff": {
+      "default": "Sincerely,",
+      "type": "string"
+    }
+  },
+  "required": [
+    "sender",
+    "recipient"
+  ]
+}

@@ -127,7 +127,7 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		Notes:          req.Notes,
 		AppliedAt:      req.AppliedAt,
 		FollowUpAt:     req.FollowUpAt,
-	})
+	}, middleware.IsAnonymousFromContext(r.Context()))
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return

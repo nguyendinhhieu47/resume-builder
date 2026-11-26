@@ -67,10 +67,16 @@ export const AuthUserSchema = z.object({
   id: z.string().uuid(),
   username: z.string().optional(),
   name: z.string(),
-  email: z.string().email(),
-  role: z.enum(['user', 'admin']).default('user'),
+  email: z.string().nullable().optional().default(''),
+  role: z.enum(['guest', 'user', 'admin']).default('user'),
+  isAnonymous: z.boolean().default(false),
   avatarUrl: z.string().nullable().optional(),
   createdAt: z.string(),
+});
+
+export const GuestSummarySchema = z.object({
+  documentsCount: z.number(),
+  applicationsCount: z.number(),
 });
 
 /**
@@ -97,3 +103,5 @@ export type AuthUser = z.infer<typeof AuthUserSchema>;
 
 /** Authentication response type (tokens + user). */
 export type AuthResponse = z.infer<typeof AuthResponseSchema>;
+
+export type GuestSummary = z.infer<typeof GuestSummarySchema>;

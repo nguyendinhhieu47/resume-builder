@@ -14,9 +14,11 @@ import styles from './editor.module.css';
 interface AwardsFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function AwardsForm({ builder, embedded = false }: AwardsFormProps) {
+export function AwardsForm({ builder, embedded = false, entryId }: AwardsFormProps) {
   const { cv, addAward, updateAward, removeAward, toggleAwardVisibility } = builder;
   const t = useTranslations('workbench.awards');
   const tExp = useTranslations('workbench.experience');
@@ -46,6 +48,7 @@ export function AwardsForm({ builder, embedded = false }: AwardsFormProps) {
       ) : null}
 
       {awards.map((award, idx) => {
+        if (entryId && award.id !== entryId) return null;
         const isHidden = Boolean(award.hidden);
 
         return (

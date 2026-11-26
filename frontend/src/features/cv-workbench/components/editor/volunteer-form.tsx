@@ -14,9 +14,11 @@ import styles from './editor.module.css';
 interface VolunteerFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function VolunteerForm({ builder, embedded = false }: VolunteerFormProps) {
+export function VolunteerForm({ builder, embedded = false, entryId }: VolunteerFormProps) {
   const { cv, addVolunteer, updateVolunteer, removeVolunteer, toggleVolunteerVisibility } = builder;
   const t = useTranslations('workbench.volunteer');
   const tExp = useTranslations('workbench.experience');
@@ -67,6 +69,7 @@ export function VolunteerForm({ builder, embedded = false }: VolunteerFormProps)
       ) : null}
 
       {volunteer.map((vol, idx) => {
+        if (entryId && vol.id !== entryId) return null;
         const isHidden = Boolean(vol.hidden);
 
         return (

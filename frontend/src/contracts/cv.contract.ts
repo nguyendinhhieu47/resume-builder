@@ -208,7 +208,7 @@ export const CvContentSchema = z.object({
   personalInfo: z.object({
     fullName: z.string(),
     title: z.string(),
-    email: z.string().email(),
+    email: z.union([z.string().email(), z.literal('')]),
     phone: z.string().optional(),
     location: z.string().optional(),
     website: z.string().optional(),

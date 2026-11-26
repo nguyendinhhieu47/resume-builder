@@ -169,8 +169,10 @@ func (a *JobApplication) ApplyPatch(p ApplicationPatch) error {
 
 type ApplicationRepository interface {
 	ListByUser(ctx context.Context, userID uuid.UUID) ([]JobApplication, error)
+	CountByUser(ctx context.Context, userID uuid.UUID) (int, error)
 	GetByIDForUpdate(ctx context.Context, userID, appID uuid.UUID) (JobApplication, error)
 	Create(ctx context.Context, app JobApplication) (JobApplication, error)
 	Save(ctx context.Context, app JobApplication) (JobApplication, error)
 	Delete(ctx context.Context, userID, appID uuid.UUID) error
+	TransferOwnership(ctx context.Context, fromUserID, toUserID uuid.UUID) error
 }

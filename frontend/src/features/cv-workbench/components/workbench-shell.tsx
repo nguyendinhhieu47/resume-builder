@@ -8,6 +8,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useTranslations } from 'next-intl';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { useCvBuilder } from '../hooks/use-cv-builder';
 import { BuilderToolbar } from './builder-toolbar';
@@ -30,6 +31,7 @@ const MIN_RATIO = 25;
 const MAX_RATIO = 75;
 
 export function WorkbenchShell({ cv, documentId }: WorkbenchShellProps) {
+  const tWorkbench = useTranslations('workbench');
   const builder = useCvBuilder(cv, documentId);
   const { viewMode, toggleXray, undo, redo } = builder;
 
@@ -133,6 +135,32 @@ export function WorkbenchShell({ cv, documentId }: WorkbenchShellProps) {
     <div className={styles.workbenchRoot}>
       {/* Top Application Toolbar */}
       <BuilderToolbar builder={builder} />
+
+      {builder.pendingRemoteUpdate ? (
+        <div className={styles.agentConflictBanner} role="alert">
+          <span>
+            {tWorkbench('agent.conflictMessage', {
+              client: builder.pendingRemoteUpdate.clientName,
+            })}
+          </span>
+          <div className={styles.agentConflictActions}>
+            <button
+              type="button"
+              className={styles.agentConflictBtnPrimary}
+              onClick={builder.acceptRemoteUpdate}
+            >
+              {tWorkbench('agent.applyAgentVersion')}
+            </button>
+            <button
+              type="button"
+              className={styles.agentConflictBtnSecondary}
+              onClick={builder.dismissRemoteUpdate}
+            >
+              {tWorkbench('agent.keepMine')}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Main Interactive Stage */}
       <div ref={stageRef} className={styles.stage}>

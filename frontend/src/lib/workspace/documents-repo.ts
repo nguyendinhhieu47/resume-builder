@@ -1,6 +1,7 @@
-import type { CvContent, DesignConfig } from '@/contracts/cv.contract';
+import type { CvContent, CvVersionSnapshot, DesignConfig } from '@/contracts/cv.contract';
 import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
-import { apiClient } from '@/lib/api-client';
+import { ApiError, apiClient } from '@/lib/api-client';
+import { ensureSession } from '@/lib/auth/ensure-session';
 import {
   hasActiveClientSession,
   makeSlug,
@@ -74,6 +75,7 @@ export async function createWorkspaceDocument(params: {
   content: CvContent | CoverLetterContent;
 }): Promise<StoredDocumentRecord> {
   const slug = makeSlug(params.title);
+  await ensureSession();
 
   if (hasActiveClientSession()) {
     try {
@@ -90,7 +92,10 @@ export async function createWorkspaceDocument(params: {
         },
       });
       return upsertLocalDocument(created);
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        throw err;
+      }
       // Fall through to local mirror when offline
     }
   }
@@ -134,6 +139,7 @@ export async function updateWorkspaceDocument(
     sharePassword: string;
   }>
 ): Promise<StoredDocumentRecord | null> {
+  await ensureSession();
   if (hasActiveClientSession()) {
     try {
       const updated = await apiClient<StoredDocumentRecord>(
@@ -144,7 +150,10 @@ export async function updateWorkspaceDocument(
         }
       );
       return upsertLocalDocument(updated);
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        throw err;
+      }
       // Fall through to local mirror when offline
     }
   }
@@ -174,6 +183,7 @@ export async function updateWorkspaceDocument(
 }
 
 export async function softDeleteWorkspaceDocument(id: string): Promise<void> {
+  await ensureSession();
   if (hasActiveClientSession()) {
     try {
       await apiClient(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
@@ -188,10 +198,14 @@ export async function softDeleteWorkspaceDocument(id: string): Promise<void> {
 }
 
 export async function restoreWorkspaceDocument(id: string): Promise<void> {
+  await ensureSession();
   if (hasActiveClientSession()) {
     try {
       await apiClient(`/documents/${encodeURIComponent(id)}/restore`, { method: 'POST' });
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        throw err;
+      }
       // Mirror restore locally even if offline
     }
   }
@@ -202,6 +216,7 @@ export async function restoreWorkspaceDocument(id: string): Promise<void> {
 }
 
 export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocumentRecord | null> {
+  await ensureSession();
   if (hasActiveClientSession()) {
     try {
       const dup = await apiClient<StoredDocumentRecord>(
@@ -209,7 +224,10 @@ export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocu
         { method: 'POST' }
       );
       return upsertLocalDocument(dup);
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        throw err;
+      }
       // Fall through to local mirror
     }
   }
@@ -229,4 +247,23 @@ export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocu
     createdAt: now,
     updatedAt: now,
   });
+}
+
+export async function restoreDocumentVersionRemote(
+  docId: string,
+  versionId: string
+): Promise<StoredDocumentRecord> {
+  const restored = await apiClient<StoredDocumentRecord>(
+    `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(versionId)}/restore`,
+    { method: 'POST' }
+  );
+  return upsertLocalDocument(restored);
+}
+
+export async function fetchDocumentVersionsRemote(docId: string): Promise<CvVersionSnapshot[]> {
+  const data = await apiClient<{ items: CvVersionSnapshot[] }>(
+    `/documents/${encodeURIComponent(docId)}/versions`,
+    { cache: 'no-store' }
+  );
+  return Array.isArray(data.items) ? data.items : [];
 }

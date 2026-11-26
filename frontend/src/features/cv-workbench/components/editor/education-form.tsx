@@ -14,9 +14,11 @@ import styles from './editor.module.css';
 interface EducationFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function EducationForm({ builder, embedded = false }: EducationFormProps) {
+export function EducationForm({ builder, embedded = false, entryId }: EducationFormProps) {
   const {
     cv,
     addEducation,
@@ -54,6 +56,7 @@ export function EducationForm({ builder, embedded = false }: EducationFormProps)
       ) : null}
 
       {educations.map((edu, idx) => {
+        if (entryId && edu.id !== entryId) return null;
         const isHidden = Boolean(edu.hidden);
 
         return (

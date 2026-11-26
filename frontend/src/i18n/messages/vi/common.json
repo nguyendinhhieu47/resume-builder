@@ -5,7 +5,10 @@
     "templates": "Mẫu CV",
     "blog": "Bài viết",
     "login": "Đăng nhập",
-    "cta": "Tạo CV"
+    "cta": "Tạo CV",
+    "guestBadge": "Khách",
+    "saveAccount": "Lưu tài khoản",
+    "agents": "Agents / MCP"
   },
   "footer": {
     "brandDesc": "Nền tảng tạo CV mã nguồn mở dành cho kỹ sư và người tìm việc. Soạn thảo, đánh giá và tối ưu CV chuẩn ATS hiện đại.",
@@ -27,7 +30,10 @@
     "signIn": "Đăng nhập",
     "createAccount": "Tạo tài khoản",
     "noAccount": "Chưa có tài khoản?",
-    "hasAccount": "Đã có tài khoản?"
+    "hasAccount": "Đã có tài khoản?",
+    "mergeTitle": "Phát hiện phiên khách ({docs} CV, {apps} ứng tuyển)",
+    "mergeOption": "Gộp CV và hồ sơ ứng tuyển từ phiên khách vào tài khoản này",
+    "guestUpgradeNotice": "Các CV và kết nối AI agent ở phiên khách hiện tại sẽ được giữ nguyên và liên kết vào tài khoản mới."
   },
   "general": {
     "savedLocally": "Đã lưu nội bộ",

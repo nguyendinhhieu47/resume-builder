@@ -17,9 +17,11 @@ import styles from './editor.module.css';
 interface ProjectsFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
+export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFormProps) {
   const { cv, addProject, updateProject, removeProject, toggleProjectVisibility } = builder;
 
   const locale = useLocale();
@@ -99,6 +101,7 @@ export function ProjectsForm({ builder, embedded = false }: ProjectsFormProps) {
       ) : null}
 
       {projects.map((proj, idx) => {
+        if (entryId && proj.id !== entryId) return null;
         const isHidden = Boolean(proj.hidden);
         const currentTechInput = techInputs[proj.id] || '';
 

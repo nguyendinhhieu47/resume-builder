@@ -1,10 +1,12 @@
 /**
  * @file auth.action.ts
- * @description Server Actions for authentication lifecycle (Login, Register, Logout).
+ * @description Server Actions for authentication lifecycle (Login, Register, Logout)
+ * including server-side forwarding of active guest tokens for upgrade or ownership merge.
  */
 
 'use server';
 
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import {
@@ -23,6 +25,7 @@ import { loadMockAuth } from '@/mocks';
 export interface LoginActionParams {
   email: string;
   password: string;
+  mergeGuest?: boolean;
   redirectTo?: string;
 }
 
@@ -40,12 +43,19 @@ export interface AuthActionResult {
 
 async function callBackendAuth(
   path: '/auth/login' | '/auth/register',
-  payload: Record<string, string>
+  payload: Record<string, unknown>
 ) {
   try {
+    const cookieStore = await cookies();
+    const currentToken = cookieStore.get('access_token')?.value;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (currentToken) {
+      headers.Authorization = `Bearer ${currentToken}`;
+    }
+
     const res = await fetch(`${BACKEND_API_URL}${path}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify(payload),
       cache: 'no-store',
     });
@@ -68,7 +78,9 @@ async function callBackendAuth(
       return { ok: false as const, error: 'Authentication service is currently unavailable' };
     }
     const mock = await loadMockAuth();
-    const slug = (payload.email || 'guest')
+    const emailStr = typeof payload.email === 'string' ? payload.email : 'guest';
+    const nameStr = typeof payload.name === 'string' ? payload.name : mock.user.name;
+    const slug = emailStr
       .split('@')[0]
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-');
@@ -78,9 +90,10 @@ async function callBackendAuth(
         ...mock,
         user: {
           ...mock.user,
-          name: payload.name || mock.user.name,
-          email: payload.email || mock.user.email,
+          name: nameStr,
+          email: emailStr || mock.user.email,
           username: slug || 'alex-mercer',
+          isAnonymous: false,
         },
       },
     };
@@ -101,6 +114,7 @@ export async function loginAction(params: LoginActionParams): Promise<AuthAction
   const res = await callBackendAuth('/auth/login', {
     email: validation.data.email,
     password: validation.data.password,
+    ...(typeof params.mergeGuest === 'boolean' ? { mergeGuest: params.mergeGuest } : {}),
   });
 
   if (!res.ok) {
@@ -111,7 +125,8 @@ export async function loginAction(params: LoginActionParams): Promise<AuthAction
     id: res.data.user.id,
     username: res.data.user.username,
     name: res.data.user.name,
-    email: res.data.user.email,
+    email: res.data.user.email ?? '',
+    isAnonymous: false,
   });
 
   redirect(sanitizeInternalRedirect(params.redirectTo, '/dashboard'));
@@ -143,7 +158,8 @@ export async function registerAction(params: RegisterActionParams): Promise<Auth
     id: res.data.user.id,
     username: res.data.user.username,
     name: res.data.user.name,
-    email: res.data.user.email,
+    email: res.data.user.email ?? '',
+    isAnonymous: false,
   });
 
   redirect(sanitizeInternalRedirect(params.redirectTo, '/dashboard'));

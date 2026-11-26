@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
@@ -20,8 +21,23 @@ type memDocRepo struct {
 	lockedReads int
 }
 
-func (r *memDocRepo) ListByUser(context.Context, uuid.UUID, bool) ([]domain.Document, error) {
-	return nil, nil
+func (r *memDocRepo) ListByUser(_ context.Context, userID uuid.UUID, _ bool) ([]domain.Document, error) {
+	var out []domain.Document
+	for _, d := range r.docs {
+		if d.UserID == userID && d.DeletedAt == nil {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+func (r *memDocRepo) CountActiveByUser(_ context.Context, userID uuid.UUID) (int, error) {
+	c := 0
+	for _, d := range r.docs {
+		if d.UserID == userID && d.DeletedAt == nil {
+			c++
+		}
+	}
+	return c, nil
 }
 func (r *memDocRepo) GetLatestActiveResume(context.Context, uuid.UUID) (domain.Document, error) {
 	return domain.Document{}, errs.NotFound("NOT_FOUND", "none")
@@ -39,16 +55,27 @@ func (r *memDocRepo) GetByIDForUpdate(ctx context.Context, userID, docID uuid.UU
 }
 func (r *memDocRepo) Create(_ context.Context, doc domain.Document) (domain.Document, error) {
 	doc.ID = uuid.New()
+	doc.UpdatedAt = time.Now().UTC()
 	r.docs[doc.ID] = doc
 	return doc, nil
 }
 func (r *memDocRepo) Save(_ context.Context, doc domain.Document) (domain.Document, error) {
+	doc.UpdatedAt = time.Now().UTC()
 	r.docs[doc.ID] = doc
 	return doc, nil
 }
 func (r *memDocRepo) SoftDelete(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 func (r *memDocRepo) Restore(context.Context, uuid.UUID, uuid.UUID) (domain.Document, error) {
 	return domain.Document{}, nil
+}
+func (r *memDocRepo) TransferOwnership(_ context.Context, fromUserID, toUserID uuid.UUID) error {
+	for id, d := range r.docs {
+		if d.UserID == fromUserID {
+			d.UserID = toUserID
+			r.docs[id] = d
+		}
+	}
+	return nil
 }
 func (r *memDocRepo) GetPublicBySlug(_ context.Context, _, slug string) (domain.Document, error) {
 	for _, d := range r.docs {
@@ -65,21 +92,25 @@ func (r *memDocRepo) IncrementViewCount(_ context.Context, docID uuid.UUID) erro
 	return nil
 }
 
-type noopVerRepo struct{}
+type memVerRepo struct {
+	created []domain.DocumentVersion
+}
 
-func (noopVerRepo) Create(context.Context, domain.DocumentVersion) (domain.DocumentVersion, error) {
-	return domain.DocumentVersion{}, nil
+func (r *memVerRepo) Create(_ context.Context, v domain.DocumentVersion) (domain.DocumentVersion, error) {
+	v.ID = uuid.New()
+	r.created = append(r.created, v)
+	return v, nil
 }
-func (noopVerRepo) ListByDocument(context.Context, uuid.UUID) ([]domain.DocumentVersion, error) {
-	return nil, nil
+func (r *memVerRepo) ListByDocument(context.Context, uuid.UUID) ([]domain.DocumentVersion, error) {
+	return r.created, nil
 }
-func (noopVerRepo) GetByID(context.Context, uuid.UUID, uuid.UUID) (domain.DocumentVersion, error) {
+func (r *memVerRepo) GetByID(context.Context, uuid.UUID, uuid.UUID) (domain.DocumentVersion, error) {
 	return domain.DocumentVersion{}, nil
 }
 
 func TestDocumentUpdateAndProtectedPublicShare(t *testing.T) {
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
-	svc := NewService(uow.Noop{}, repo, noopVerRepo{}, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, &memVerRepo{}, stubHasher{})
 	uid := uuid.New()
 
 	created, err := svc.Create(context.Background(), domain.NewDocumentParams{
@@ -126,5 +157,66 @@ func TestDocumentUpdateAndProtectedPublicShare(t *testing.T) {
 	}
 	if unlocked.ViewCount != 1 {
 		t.Fatalf("expected viewCount=1, got %d", unlocked.ViewCount)
+	}
+}
+
+func TestGuestQuotaPublicForbiddenAndOptimisticSnapshot(t *testing.T) {
+	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
+	vers := &memVerRepo{}
+	svc := NewService(uow.Noop{}, repo, vers, stubHasher{})
+	guestID := uuid.New()
+
+	var firstDoc domain.Document
+	for i := 0; i < GuestMaxDocuments; i++ {
+		d, err := svc.Create(context.Background(), domain.NewDocumentParams{
+			UserID: guestID,
+			Title:  "Guest Resume",
+		}, true)
+		if err != nil {
+			t.Fatalf("guest create #%d failed: %v", i, err)
+		}
+		if i == 0 {
+			firstDoc = d
+		}
+	}
+
+	if _, err := svc.Create(context.Background(), domain.NewDocumentParams{
+		UserID: guestID,
+		Title:  "Over Quota",
+	}, true); !errs.IsKind(err, errs.KindForbidden) {
+		t.Fatalf("expected KindForbidden for guest quota exceeded, got %v", err)
+	}
+
+	pub := true
+	if _, err := svc.Update(context.Background(), guestID, firstDoc.ID, UpdateCommand{
+		IsPublic: &pub,
+		IsGuest:  true,
+	}); !errs.IsKind(err, errs.KindForbidden) {
+		t.Fatalf("expected KindForbidden for guest public share, got %v", err)
+	}
+
+	stale := firstDoc.UpdatedAt.Add(-time.Minute)
+	newTitle := "Updated Title"
+	if _, _, err := svc.UpdateWithSnapshot(context.Background(), guestID, firstDoc.ID, UpdateCommand{
+		Title:             &newTitle,
+		ExpectedUpdatedAt: &stale,
+	}); !errs.IsKind(err, errs.KindConflict) {
+		t.Fatalf("expected KindConflict for stale expectedUpdatedAt, got %v", err)
+	}
+
+	label := "Before MCP: claude-code"
+	updated, snapID, err := svc.UpdateWithSnapshot(context.Background(), guestID, firstDoc.ID, UpdateCommand{
+		Title:             &newTitle,
+		ExpectedUpdatedAt: &firstDoc.UpdatedAt,
+		AutoSnapshotLabel: &label,
+	})
+	if err != nil {
+		t.Fatalf("expected UpdateWithSnapshot to succeed, got %v", err)
+	}
+	if snapID == nil || len(vers.created) != 1 {
+		t.Fatalf("expected 1 snapshot created, got snapID=%v len=%d", snapID, len(vers.created))
+	}
+	if updated.Title != newTitle {
+		t.Fatalf("expected updated title %q, got %q", newTitle, updated.Title)
 	}
 }

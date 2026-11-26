@@ -23,10 +23,18 @@ type User struct {
 	PasswordHash string
 	Name         string
 	Role         string
+	IsAnonymous  bool
 	AvatarURL    *string
 	TotpEnabled  bool
+	LastSeenAt   time.Time
+	UpgradedAt   *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+}
+
+type GuestDataSummary struct {
+	DocumentsCount    int
+	ApplicationsCount int
 }
 
 // NormalizeEmail canonicalizes an email address and validates its RFC 5322 syntax.
@@ -39,18 +47,23 @@ func NormalizeEmail(raw string) (string, error) {
 	return clean, nil
 }
 
+// NewAnonymousUser creates a server-backed guest identity with no email or password credentials.
+func NewAnonymousUser() User {
+	suffix := make([]byte, 4)
+	_, _ = rand.Read(suffix)
+	return User{
+		Username:    "guest-" + hex.EncodeToString(suffix),
+		Name:        "Guest",
+		Role:        "guest",
+		IsAnonymous: true,
+	}
+}
+
 // NewCandidateUser enforces registration domain invariants before persistence.
 func NewCandidateUser(name, rawEmail, rawPassword string, hasher PasswordHasher) (User, error) {
-	cleanName := strings.TrimSpace(name)
-	if len(cleanName) < 2 || len(cleanName) > 120 {
-		return User{}, errs.Validation("VALIDATION_ERROR", "Valid name (2-120 chars), email, and password (min 8 chars) required")
-	}
-	email, err := NormalizeEmail(rawEmail)
+	cleanName, email, err := validateRegistrationFields(name, rawEmail, rawPassword)
 	if err != nil {
 		return User{}, err
-	}
-	if len(rawPassword) < 8 || len(rawPassword) > 72 {
-		return User{}, errs.Validation("VALIDATION_ERROR", "Password must be between 8 and 72 characters")
 	}
 
 	pwHash, err := hasher.Hash(rawPassword)
@@ -64,11 +77,65 @@ func NewCandidateUser(name, rawEmail, rawPassword string, hasher PasswordHasher)
 		PasswordHash: pwHash,
 		Name:         cleanName,
 		Role:         "user",
+		IsAnonymous:  false,
 	}, nil
+}
+
+// Upgrade converts an anonymous guest aggregate in-place into a registered user, preserving its ID.
+func (u *User) Upgrade(name, rawEmail, pwHash string, now time.Time) error {
+	if !u.IsAnonymous {
+		return errs.Conflict("ALREADY_REGISTERED", "This session is already linked to a registered account")
+	}
+	cleanName := strings.TrimSpace(name)
+	if len(cleanName) < 2 || len(cleanName) > 120 {
+		return errs.Validation("VALIDATION_ERROR", "Valid name (2-120 chars), email, and password (min 8 chars) required")
+	}
+	email, err := NormalizeEmail(rawEmail)
+	if err != nil {
+		return err
+	}
+	if pwHash == "" {
+		return errs.Internal("HASH_ERROR", "Password hash is required", nil)
+	}
+
+	u.Name = cleanName
+	u.Email = email
+	u.PasswordHash = pwHash
+	u.Role = "user"
+	u.IsAnonymous = false
+	u.UpgradedAt = &now
+	if strings.HasPrefix(u.Username, "guest-") || u.Username == "" {
+		u.Username = generateUsername(email, cleanName)
+	}
+	return nil
+}
+
+func validateRegistrationFields(name, rawEmail, rawPassword string) (string, string, error) {
+	cleanName := strings.TrimSpace(name)
+	if len(cleanName) < 2 || len(cleanName) > 120 {
+		return "", "", errs.Validation("VALIDATION_ERROR", "Valid name (2-120 chars), email, and password (min 8 chars) required")
+	}
+	email, err := NormalizeEmail(rawEmail)
+	if err != nil {
+		return "", "", err
+	}
+	if len(rawPassword) < 8 || len(rawPassword) > 72 {
+		return "", "", errs.Validation("VALIDATION_ERROR", "Password must be between 8 and 72 characters")
+	}
+	return cleanName, email, nil
+}
+
+// ValidatePasswordInput validates raw password bounds before CPU-bound hashing.
+func ValidatePasswordInput(name, rawEmail, rawPassword string) error {
+	_, _, err := validateRegistrationFields(name, rawEmail, rawPassword)
+	return err
 }
 
 // Authenticate verifies a candidate password against the aggregate's stored hash.
 func (u User) Authenticate(rawPassword string, hasher PasswordHasher) error {
+	if u.IsAnonymous || u.PasswordHash == "" {
+		return errs.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password")
+	}
 	if rawPassword == "" || !hasher.Compare(u.PasswordHash, rawPassword) {
 		return errs.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password")
 	}
@@ -97,7 +164,7 @@ type PasswordHasher interface {
 }
 
 type TokenIssuer interface {
-	IssueAccessToken(userID uuid.UUID, now time.Time) (string, error)
+	IssueAccessToken(userID uuid.UUID, role string, isAnonymous bool, now time.Time) (string, error)
 	GenerateRefreshToken() (rawToken string, tokenHash string, err error)
 	HashRefreshToken(rawToken string) string
 }
@@ -106,9 +173,21 @@ type UserRepository interface {
 	Create(ctx context.Context, user User) (User, error)
 	GetByEmail(ctx context.Context, email string) (User, error)
 	GetByID(ctx context.Context, id uuid.UUID) (User, error)
+	GetByIDForUpdate(ctx context.Context, id uuid.UUID) (User, error)
+	Upgrade(ctx context.Context, user User) (User, error)
+	DeleteByID(ctx context.Context, id uuid.UUID) error
+	Touch(ctx context.Context, id uuid.UUID) error
+	DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error)
 }
 
 type RefreshTokenRepository interface {
 	Save(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
 	Consume(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	RevokeAllByUser(ctx context.Context, userID uuid.UUID) error
+}
+
+// GuestDataTransfer abstracts cross-context ownership migration when a guest logs into an existing account.
+type GuestDataTransfer interface {
+	Summarize(ctx context.Context, userID uuid.UUID) (GuestDataSummary, error)
+	TransferOwnership(ctx context.Context, fromUserID, toUserID uuid.UUID) error
 }

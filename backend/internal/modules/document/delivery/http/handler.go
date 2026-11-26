@@ -162,12 +162,48 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 		TemplateID:     req.TemplateID,
 		DesignConfig:   req.DesignConfig,
 		Content:        req.Content,
-	})
+	}, middleware.IsAnonymousFromContext(r.Context()))
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusCreated, toDocumentDTO(doc))
+}
+
+type BulkImportRequest struct {
+	Items []CreateDocumentRequest `json:"items"`
+}
+
+func (h *Handler) Import(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	var req BulkImportRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	params := make([]domain.NewDocumentParams, 0, len(req.Items))
+	for _, item := range req.Items {
+		params = append(params, domain.NewDocumentParams{
+			UserID:         uid,
+			DocType:        item.DocType,
+			LinkedResumeID: item.LinkedResumeID,
+			Title:          item.Title,
+			Slug:           item.Slug,
+			TemplateID:     item.TemplateID,
+			DesignConfig:   item.DesignConfig,
+			Content:        item.Content,
+		})
+	}
+	docs, err := h.service.BulkImport(r.Context(), uid, middleware.IsAnonymousFromContext(r.Context()), params)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	items := make([]DocumentDTO, len(docs))
+	for i, d := range docs {
+		items[i] = toDocumentDTO(d)
+	}
+	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"items": items})
 }
 
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
@@ -207,6 +243,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		Content:       req.Content,
 		IsPublic:      req.IsPublic,
 		SharePassword: req.SharePassword,
+		IsGuest:       middleware.IsAnonymousFromContext(r.Context()),
 	})
 	if err != nil {
 		httpx.WriteError(w, r, err)
@@ -236,7 +273,7 @@ func (h *Handler) Restore(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	doc, err := h.service.Restore(r.Context(), uid, docID)
+	doc, err := h.service.Restore(r.Context(), uid, docID, middleware.IsAnonymousFromContext(r.Context()))
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -251,7 +288,7 @@ func (h *Handler) Duplicate(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	doc, err := h.service.Duplicate(r.Context(), uid, docID)
+	doc, err := h.service.Duplicate(r.Context(), uid, docID, middleware.IsAnonymousFromContext(r.Context()))
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -310,7 +347,7 @@ func (h *Handler) RestoreVersion(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err2)
 		return
 	}
-	doc, err := h.service.RestoreVersion(r.Context(), uid, docID, verID)
+	doc, _, err := h.service.RestoreVersion(r.Context(), uid, docID, verID)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return

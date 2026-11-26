@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useState, useReducer, useMemo, useCallback, useEffect } from 'react';
+import { useState, useReducer, useMemo, useCallback, useEffect, useRef } from 'react';
 import type {
   CvDetail,
   DesignConfig,
@@ -31,12 +31,16 @@ import {
   normalizeLegacyPersonalLinks,
   resolveEffectiveSectionOrder,
 } from '@/lib/resume-presets';
+import { ensureSession } from '@/lib/auth/ensure-session';
+import { useAgentEvents } from '@/lib/agent-events';
 import {
+  createWorkspaceDocument,
   fetchWorkspaceDocumentById,
   toCvDetail,
   updateWorkspaceDocument,
 } from '@/lib/workspace-store';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
+import type { EditorSelection } from '../lib/editor-selection';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
 import {
   BLANK_CV,
@@ -69,11 +73,30 @@ export type BuilderSectionTab =
 
 export type BuilderViewMode = 'split' | 'templates' | 'design' | 'ai' | 'preview' | 'ats';
 
+export interface RemoteAgentNotice {
+  clientName: string;
+  toolName: string;
+  versionId?: string;
+}
+
+export interface PendingRemoteUpdate extends RemoteAgentNotice {
+  cv: CvDetail;
+}
+
 export interface UseCvBuilderReturn {
   documentId?: string;
+  ensurePersistedDocument: () => Promise<string>;
+  remoteNotice: RemoteAgentNotice | null;
+  clearRemoteNotice: () => void;
+  pendingRemoteUpdate: PendingRemoteUpdate | null;
+  acceptRemoteUpdate: () => void;
+  dismissRemoteUpdate: () => void;
   cv: CvDetail;
   activeTab: BuilderSectionTab;
   setActiveTab: (tab: BuilderSectionTab) => void;
+  /** What is currently open in the editor panel; null shows the section overview. */
+  selection: EditorSelection | null;
+  setSelection: (selection: EditorSelection | null) => void;
   viewMode: BuilderViewMode;
   setViewMode: (mode: BuilderViewMode) => void;
   hoveredTemplateId: string | null;
@@ -189,13 +212,81 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   const { current: cv, past, future, hydrated, dirty } = historyState;
   const saveStatus: 'saved' | 'saving' = dirty ? 'saving' : 'saved';
 
+  const [activeDocumentId, setActiveDocumentId] = useState<string | undefined>(documentId);
+  const [remoteNotice, setRemoteNotice] = useState<RemoteAgentNotice | null>(null);
+  const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
   const [versions, setVersions] = useState<CvVersionSnapshot[]>([]);
   const [activeTab, setActiveTab] = useState<BuilderSectionTab>('basics');
+  const [selection, setSelection] = useState<EditorSelection | null>(null);
   const [viewMode, setViewMode] = useState<BuilderViewMode>('split');
   const [hoveredTemplateId, setHoveredTemplateId] = useState<string | null>(null);
   const [xrayMode, setXrayMode] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1.0);
   const [targetJd, setTargetJd] = useState<string>('');
+
+  const dirtyRef = useRef(dirty);
+  const cvRef = useRef(cv);
+  useEffect(() => {
+    dirtyRef.current = dirty;
+    cvRef.current = cv;
+  }, [dirty, cv]);
+
+  useAgentEvents({
+    enabled: Boolean(activeDocumentId),
+    onEvent: useCallback(
+      (event) => {
+        if (event.type !== 'document.updated' || !activeDocumentId || event.documentId !== activeDocumentId) {
+          return;
+        }
+        void fetchWorkspaceDocumentById(activeDocumentId).then((doc) => {
+          if (!doc) return;
+          const nextCv = normalizeLegacyPersonalLinks(toCvDetail(doc, cvRef.current));
+          const info: RemoteAgentNotice = {
+            clientName: event.clientName || 'MCP Agent',
+            toolName: event.toolName || 'update',
+            versionId: event.versionId,
+          };
+          if (dirtyRef.current) {
+            setPendingRemoteUpdate({ ...info, cv: nextCv });
+          } else {
+            setCv({ __op: 'remoteSync', cv: nextCv });
+            setRemoteNotice(info);
+          }
+        });
+      },
+      [activeDocumentId]
+    ),
+  });
+
+  const ensurePersistedDocument = useCallback(async (): Promise<string> => {
+    await ensureSession();
+    if (activeDocumentId) {
+      return activeDocumentId;
+    }
+    const currentCv = cvRef.current;
+    const created = await createWorkspaceDocument({
+      docType: 'resume',
+      title: currentCv.title || currentCv.content.personalInfo.fullName || 'Untitled Resume',
+      templateId: currentCv.templateId,
+      designConfig: currentCv.designConfig,
+      content: currentCv.content,
+    });
+    setActiveDocumentId(created.id);
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href);
+      url.searchParams.set('id', created.id);
+      window.history.replaceState({}, '', url.toString());
+    }
+    return created.id;
+  }, [activeDocumentId]);
+
+  const clearRemoteNotice = useCallback(() => setRemoteNotice(null), []);
+  const acceptRemoteUpdate = useCallback(() => {
+    if (!pendingRemoteUpdate) return;
+    setCv({ __op: 'remoteSync', cv: pendingRemoteUpdate.cv });
+    setPendingRemoteUpdate(null);
+  }, [pendingRemoteUpdate]);
+  const dismissRemoteUpdate = useCallback(() => setPendingRemoteUpdate(null), []);
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
@@ -248,8 +339,8 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
       } catch {
         // Ignore storage quota errors
       }
-      if (documentId) {
-        void updateWorkspaceDocument(documentId, {
+      if (activeDocumentId) {
+        void updateWorkspaceDocument(activeDocumentId, {
           title: cv.title,
           templateId: cv.templateId,
           atsScore: atsResult.score,
@@ -260,7 +351,7 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
       setCv({ __op: 'markSaved' });
     }, 450);
     return () => window.clearTimeout(timer);
-  }, [cv, hydrated, dirty, documentId, atsResult.score]);
+  }, [cv, hydrated, dirty, activeDocumentId, atsResult.score]);
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
@@ -784,10 +875,18 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   );
 
   return {
-    documentId,
+    documentId: activeDocumentId,
+    ensurePersistedDocument,
+    remoteNotice,
+    clearRemoteNotice,
+    pendingRemoteUpdate,
+    acceptRemoteUpdate,
+    dismissRemoteUpdate,
     cv,
     activeTab,
     setActiveTab,
+    selection,
+    setSelection,
     viewMode,
     setViewMode,
     hoveredTemplateId,

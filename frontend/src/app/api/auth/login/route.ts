@@ -3,6 +3,7 @@
  * @description BFF Route Handler for User Authentication Login (POST /api/auth/login).
  */
 
+import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 import { AuthResponseSchema, LoginRequestSchema } from '@/contracts/auth.contract';
@@ -26,12 +27,22 @@ export async function POST(request: Request) {
       );
     }
 
+    const cookieStore = await cookies();
+    const currentAccessToken = cookieStore.get('access_token')?.value;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (currentAccessToken) {
+      headers.Authorization = `Bearer ${currentAccessToken}`;
+    }
+
     let authData;
     try {
       const upstream = await fetch(`${BACKEND_API_URL}/auth/login`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(validation.data),
+        headers,
+        body: JSON.stringify({
+          ...validation.data,
+          ...(typeof rawBody?.mergeGuest === 'boolean' ? { mergeGuest: rawBody.mergeGuest } : {}),
+        }),
         cache: 'no-store',
       });
       const json = await upstream.json().catch(() => ({}));
@@ -59,7 +70,8 @@ export async function POST(request: Request) {
       id: authData.user.id,
       username: authData.user.username,
       name: authData.user.name,
-      email: authData.user.email,
+      email: authData.user.email ?? '',
+      isAnonymous: authData.user.isAnonymous,
     });
 
     return NextResponse.json({

@@ -53,7 +53,8 @@ export async function POST() {
       id: newAuth.user.id,
       username: newAuth.user.username,
       name: newAuth.user.name,
-      email: newAuth.user.email,
+      email: newAuth.user.email ?? '',
+      isAnonymous: newAuth.user.isAnonymous,
     });
 
     return NextResponse.json({ success: true });

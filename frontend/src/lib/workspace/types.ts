@@ -28,6 +28,7 @@ export interface ClientUserCookie {
   username?: string;
   name: string;
   email: string;
+  isAnonymous?: boolean;
 }
 
 export function makeSlug(title: string): string {
@@ -53,6 +54,16 @@ export function readClientUserCookie(): ClientUserCookie | null {
 
 export function hasActiveClientSession(): boolean {
   return readClientUserCookie() !== null;
+}
+
+export function isGuestSession(): boolean {
+  const user = readClientUserCookie();
+  return user !== null && Boolean(user.isAnonymous);
+}
+
+export function hasRegisteredSession(): boolean {
+  const user = readClientUserCookie();
+  return user !== null && !user.isAnonymous;
 }
 
 export function readLocalJson<T>(key: string, fallback: T): T {

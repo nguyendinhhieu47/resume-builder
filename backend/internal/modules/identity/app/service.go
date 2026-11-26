@@ -11,17 +11,23 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
 
-const refreshTokenTTL = 30 * 24 * time.Hour
+const (
+	refreshTokenTTL      = 30 * 24 * time.Hour
+	guestRefreshTokenTTL = 90 * 24 * time.Hour
+)
 
 type RegisterCommand struct {
-	Name     string
-	Email    string
-	Password string
+	Name          string
+	Email         string
+	Password      string
+	CurrentUserID *uuid.UUID
 }
 
 type LoginCommand struct {
-	Email    string
-	Password string
+	Email         string
+	Password      string
+	CurrentUserID *uuid.UUID
+	MergeGuest    bool
 }
 
 type AuthSession struct {
@@ -32,11 +38,12 @@ type AuthSession struct {
 
 // Service implements application use cases for the Identity bounded context.
 type Service struct {
-	uow    uow.UnitOfWork
-	users  domain.UserRepository
-	tokens domain.RefreshTokenRepository
-	hasher domain.PasswordHasher
-	issuer domain.TokenIssuer
+	uow      uow.UnitOfWork
+	users    domain.UserRepository
+	tokens   domain.RefreshTokenRepository
+	hasher   domain.PasswordHasher
+	issuer   domain.TokenIssuer
+	transfer domain.GuestDataTransfer
 }
 
 func NewService(
@@ -45,25 +52,94 @@ func NewService(
 	tokens domain.RefreshTokenRepository,
 	hasher domain.PasswordHasher,
 	issuer domain.TokenIssuer,
+	transfer ...domain.GuestDataTransfer,
 ) *Service {
-	return &Service{
-		uow:    uow,
-		users:  users,
-		tokens: tokens,
-		hasher: hasher,
-		issuer: issuer,
+	var tr domain.GuestDataTransfer
+	if len(transfer) > 0 {
+		tr = transfer[0]
 	}
+	return &Service{
+		uow:      uow,
+		users:    users,
+		tokens:   tokens,
+		hasher:   hasher,
+		issuer:   issuer,
+		transfer: tr,
+	}
+}
+
+// StartGuest lazily creates a server-backed anonymous user session.
+func (s *Service) StartGuest(ctx context.Context) (AuthSession, error) {
+	guest := domain.NewAnonymousUser()
+	var session AuthSession
+	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		created, createErr := s.users.Create(txCtx, guest)
+		if createErr != nil {
+			return createErr
+		}
+		issued, tokenErr := s.issueSessionInTx(txCtx, created)
+		if tokenErr != nil {
+			return tokenErr
+		}
+		session = issued
+		return nil
+	})
+	return session, err
+}
+
+func (s *Service) GuestSummary(ctx context.Context, userID uuid.UUID) (domain.GuestDataSummary, error) {
+	if s.transfer == nil {
+		return domain.GuestDataSummary{}, nil
+	}
+	return s.transfer.Summarize(ctx, userID)
 }
 
 func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSession, error) {
 	// CPU-bound bcrypt hashing runs outside the DB transaction so locks are held minimally.
-	candidate, err := domain.NewCandidateUser(cmd.Name, cmd.Email, cmd.Password, s.hasher)
+	if err := domain.ValidatePasswordInput(cmd.Name, cmd.Email, cmd.Password); err != nil {
+		return AuthSession{}, err
+	}
+	pwHash, err := s.hasher.Hash(cmd.Password)
+	if err != nil {
+		return AuthSession{}, errs.Internal("HASH_ERROR", "Could not secure password", err)
+	}
+	email, err := domain.NormalizeEmail(cmd.Email)
 	if err != nil {
 		return AuthSession{}, err
 	}
+	cleanName := strings.TrimSpace(cmd.Name)
 
 	var session AuthSession
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		if cmd.CurrentUserID != nil && *cmd.CurrentUserID != uuid.Nil {
+			existing, getErr := s.users.GetByIDForUpdate(txCtx, *cmd.CurrentUserID)
+			if getErr == nil && existing.IsAnonymous {
+				if upErr := existing.Upgrade(cleanName, email, pwHash, time.Now().UTC()); upErr != nil {
+					return upErr
+				}
+				upgraded, saveErr := s.users.Upgrade(txCtx, existing)
+				if saveErr != nil {
+					return saveErr
+				}
+				if revErr := s.tokens.RevokeAllByUser(txCtx, upgraded.ID); revErr != nil {
+					return revErr
+				}
+				issued, tokenErr := s.issueSessionInTx(txCtx, upgraded)
+				if tokenErr != nil {
+					return tokenErr
+				}
+				session = issued
+				return nil
+			}
+			if getErr != nil && !errs.IsKind(getErr, errs.KindNotFound) {
+				return getErr
+			}
+		}
+
+		candidate, candErr := domain.NewCandidateUser(cleanName, email, cmd.Password, prehashedPassword{hash: pwHash})
+		if candErr != nil {
+			return candErr
+		}
 		created, createErr := s.users.Create(txCtx, candidate)
 		if createErr != nil {
 			return createErr
@@ -96,7 +172,37 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 		return AuthSession{}, authErr
 	}
 
-	return s.issueSessionInTx(ctx, user)
+	var session AuthSession
+	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		if cmd.CurrentUserID != nil && *cmd.CurrentUserID != uuid.Nil && *cmd.CurrentUserID != user.ID {
+			guest, getErr := s.users.GetByIDForUpdate(txCtx, *cmd.CurrentUserID)
+			if getErr != nil && !errs.IsKind(getErr, errs.KindNotFound) {
+				return getErr
+			}
+			if getErr == nil && guest.IsAnonymous {
+				if cmd.MergeGuest && s.transfer != nil {
+					if trErr := s.transfer.TransferOwnership(txCtx, guest.ID, user.ID); trErr != nil {
+						return trErr
+					}
+				}
+				if revErr := s.tokens.RevokeAllByUser(txCtx, guest.ID); revErr != nil {
+					return revErr
+				}
+				if delErr := s.users.DeleteByID(txCtx, guest.ID); delErr != nil {
+					return delErr
+				}
+			}
+		}
+
+		_ = s.users.Touch(txCtx, user.ID)
+		issued, tokenErr := s.issueSessionInTx(txCtx, user)
+		if tokenErr != nil {
+			return tokenErr
+		}
+		session = issued
+		return nil
+	})
+	return session, err
 }
 
 // Refresh rotates a refresh token atomically inside a UnitOfWork:
@@ -125,6 +231,7 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 			return userErr
 		}
 
+		_ = s.users.Touch(txCtx, user.ID)
 		issued, issueErr := s.issueSessionInTx(txCtx, user)
 		if issueErr != nil {
 			return issueErr
@@ -139,9 +246,22 @@ func (s *Service) GetProfile(ctx context.Context, userID uuid.UUID) (domain.User
 	return s.users.GetByID(ctx, userID)
 }
 
+func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Duration) (int64, error) {
+	cutoff := time.Now().UTC().Add(-olderThan)
+	return s.users.DeleteAnonymousInactive(ctx, cutoff)
+}
+
 func (s *Service) issueSessionInTx(ctx context.Context, user domain.User) (AuthSession, error) {
 	now := time.Now().UTC()
-	access, err := s.issuer.IssueAccessToken(user.ID, now)
+	role := user.Role
+	if role == "" {
+		if user.IsAnonymous {
+			role = "guest"
+		} else {
+			role = "user"
+		}
+	}
+	access, err := s.issuer.IssueAccessToken(user.ID, role, user.IsAnonymous, now)
 	if err != nil {
 		return AuthSession{}, errs.Internal("TOKEN_ERROR", "Could not issue access token", err)
 	}
@@ -149,7 +269,11 @@ func (s *Service) issueSessionInTx(ctx context.Context, user domain.User) (AuthS
 	if err != nil {
 		return AuthSession{}, errs.Internal("TOKEN_ERROR", "Could not generate refresh token", err)
 	}
-	if err := s.tokens.Save(ctx, user.ID, refreshHash, now.Add(refreshTokenTTL)); err != nil {
+	ttl := refreshTokenTTL
+	if user.IsAnonymous {
+		ttl = guestRefreshTokenTTL
+	}
+	if err := s.tokens.Save(ctx, user.ID, refreshHash, now.Add(ttl)); err != nil {
 		return AuthSession{}, err
 	}
 	return AuthSession{
@@ -158,3 +282,10 @@ func (s *Service) issueSessionInTx(ctx context.Context, user domain.User) (AuthS
 		User:         user,
 	}, nil
 }
+
+type prehashedPassword struct {
+	hash string
+}
+
+func (p prehashedPassword) Hash(_ string) (string, error) { return p.hash, nil }
+func (p prehashedPassword) Compare(_, _ string) bool      { return false }

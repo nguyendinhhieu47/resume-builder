@@ -12,6 +12,45 @@
   overflow: hidden;
 }
 
+.agentConflictBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 16px;
+  background-color: var(--bg-sunken);
+  border-bottom: 1px solid var(--border-primary);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.agentConflictActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.agentConflictBtnPrimary {
+  padding: 4px 12px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--interactive-bg);
+  background: var(--interactive-bg);
+  color: var(--interactive-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.agentConflictBtnSecondary {
+  padding: 4px 12px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
 .stage {
   display: flex;
   flex: 1;

@@ -50,6 +50,7 @@ export type CvHistoryAction =
   | { __op: 'undo' }
   | { __op: 'redo' }
   | { __op: 'hydrate'; cv?: CvDetail }
+  | { __op: 'remoteSync'; cv: CvDetail }
   | { __op: 'markSaved' };
 
 function isSpecialAction(a: CvHistoryAction): a is Extract<CvHistoryAction, { __op: string }> {
@@ -73,6 +74,15 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
         return {
           ...state,
           current: action.cv ?? state.current,
+          hydrated: true,
+          dirty: false,
+        };
+      case 'remoteSync':
+        return {
+          ...state,
+          current: action.cv,
+          past: [...state.past, state.current].slice(-MAX_HISTORY_STEPS),
+          future: [],
           hydrated: true,
           dirty: false,
         };

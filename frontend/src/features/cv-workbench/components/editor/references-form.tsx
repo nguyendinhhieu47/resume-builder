@@ -14,9 +14,11 @@ import styles from './editor.module.css';
 interface ReferencesFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  /** When set, render only this entry (drill-down detail view). */
+  entryId?: string;
 }
 
-export function ReferencesForm({ builder, embedded = false }: ReferencesFormProps) {
+export function ReferencesForm({ builder, embedded = false, entryId }: ReferencesFormProps) {
   const { cv, addReference, updateReference, removeReference, toggleReferenceVisibility } = builder;
   const t = useTranslations('workbench.references');
   const tExp = useTranslations('workbench.experience');
@@ -46,6 +48,7 @@ export function ReferencesForm({ builder, embedded = false }: ReferencesFormProp
       ) : null}
 
       {references.map((ref, idx) => {
+        if (entryId && ref.id !== entryId) return null;
         const isHidden = Boolean(ref.hidden);
 
         return (

@@ -1,48 +1,25 @@
 /**
  * @file session.ts
  * @description HTTP-Only cookie management for authentication tokens.
- *
- * This module handles the secure storage and removal of authentication tokens
- * using HTTP-Only cookies. It is the ONLY place where auth tokens are written
- * to cookies in the entire application.
- *
- * Security Measures:
- * - `httpOnly: true` → Prevents XSS attacks from accessing tokens via `document.cookie`
- * - `secure: true` (production) → Ensures cookies are only transmitted over HTTPS
- * - `sameSite: 'lax'` (access) → Protects against CSRF while allowing navigation
- * - `sameSite: 'strict'` (refresh) → Maximum CSRF protection for refresh endpoint
- * - `path: '/api/auth/refresh'` (refresh) → Browser only sends refresh token to the refresh endpoint
- *
- * IMPORTANT: This file is protected by the `server-only` package.
- * Importing it into a `'use client'` component will cause a build-time error,
- * preventing accidental exposure of server-side secrets to the browser.
- *
- * @see src/lib/auth/dal.ts for session verification (Data Access Layer)
- * @see src/app/api/auth/ for authentication Route Handlers
  */
 
 import 'server-only';
 import { cookies } from 'next/headers';
 
-/** Whether the application is running in production mode. */
 const IS_PROD = process.env.NODE_ENV === 'production';
 
-/**
- * Cookie expiration durations.
- * - Access token: 15 minutes (short-lived for security)
- * - Refresh token: 7 days (long-lived for user convenience)
- */
-const ACCESS_TOKEN_MAX_AGE = 60 * 60 * 24;      // 24 hours (aligned with Golang JWT)
-const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30; // 30 days
+const ACCESS_TOKEN_MAX_AGE = 60 * 60 * 24;          // 24 hours (aligned with Golang JWT)
+const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30;    // 30 days for registered accounts
+const GUEST_REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 90; // 90 days sliding for guest sessions
 
-/** The restricted path where the refresh token cookie is valid. */
 const REFRESH_TOKEN_PATH = '/api/auth/refresh';
 
 export interface SessionUserSummary {
   id: string;
   username?: string;
   name: string;
-  email: string;
+  email?: string | null;
+  isAnonymous?: boolean;
 }
 
 export async function setAuthCookies(
@@ -51,6 +28,7 @@ export async function setAuthCookies(
   user?: SessionUserSummary
 ): Promise<void> {
   const cookieStore = await cookies();
+  const refreshMaxAge = user?.isAnonymous ? GUEST_REFRESH_TOKEN_MAX_AGE : REFRESH_TOKEN_MAX_AGE;
 
   cookieStore.set('access_token', accessToken, {
     httpOnly: true,
@@ -65,17 +43,27 @@ export async function setAuthCookies(
     secure: IS_PROD,
     sameSite: 'strict',
     path: REFRESH_TOKEN_PATH,
-    maxAge: REFRESH_TOKEN_MAX_AGE,
+    maxAge: refreshMaxAge,
   });
 
   if (user) {
-    cookieStore.set('ezcv_user', JSON.stringify(user), {
-      httpOnly: false,
-      secure: IS_PROD,
-      sameSite: 'lax',
-      path: '/',
-      maxAge: ACCESS_TOKEN_MAX_AGE,
-    });
+    cookieStore.set(
+      'ezcv_user',
+      JSON.stringify({
+        id: user.id,
+        username: user.username,
+        name: user.name,
+        email: user.email ?? '',
+        isAnonymous: Boolean(user.isAnonymous),
+      }),
+      {
+        httpOnly: false,
+        secure: IS_PROD,
+        sameSite: 'lax',
+        path: '/',
+        maxAge: user.isAnonymous ? GUEST_REFRESH_TOKEN_MAX_AGE : ACCESS_TOKEN_MAX_AGE,
+      }
+    );
   }
 }
 

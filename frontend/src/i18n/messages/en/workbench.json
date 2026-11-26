@@ -7,7 +7,14 @@
     "history": "History",
     "exportPdf": "Export PDF",
     "savedLocally": "Saved locally",
-    "backTitle": "Back to Home"
+    "backTitle": "Back to Home",
+    "connectAgent": "Connect Agent"
+  },
+  "agent": {
+    "updatedToast": "{client} updated your CV",
+    "conflictMessage": "{client} updated this CV while you have unsaved edits.",
+    "applyAgentVersion": "Apply Agent Version",
+    "keepMine": "Keep Mine"
   },
   "sections": {
     "basics": "Personal Details & Summary",
@@ -36,6 +43,11 @@
     "referencesDesc": "Supervisors, clients, professors & mentor recommendations",
     "industryLabel": "Industry Preset",
     "renameSection": "Rename section heading on PDF",
+    "drillBack": "Back",
+    "drillAllSections": "All sections",
+    "drillUntitled": "Untitled",
+    "drillEmpty": "Nothing here yet. Add your first entry to get started.",
+    "drillHidden": "Hidden",
     "moveUp": "Move section up on PDF",
     "moveDown": "Move section down on PDF",
     "addSection": "Add Section",
