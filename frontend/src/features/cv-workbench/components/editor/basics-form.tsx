@@ -8,6 +8,7 @@
 
 import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { InfoTooltip } from '@/components';
 import { getIndustryCopy } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import styles from './editor.module.css';
@@ -27,6 +28,8 @@ export function BasicsForm({ builder, embedded = false }: BasicsFormProps) {
   const info = cv.content.personalInfo;
   const summary = info.summary ?? '';
   const wordCount = summary.trim() ? summary.trim().split(/\s+/).length : 0;
+  const objective = info.objective ?? '';
+  const objectiveWordCount = objective.trim() ? objective.trim().split(/\s+/).length : 0;
 
   const content = (
     <div className={styles.formGrid}>
@@ -129,22 +132,36 @@ export function BasicsForm({ builder, embedded = false }: BasicsFormProps) {
         />
       </div>
 
-      <div
-        className={styles.fullWidth}
-        style={{
-          padding: 'var(--p-sp-12)',
-          backgroundColor: 'var(--bg-sunken)',
-          border: '1px solid var(--border-secondary)',
-          borderRadius: 'var(--p-radius)',
-          fontSize: 'var(--p-fs-xs)',
-          lineHeight: 'var(--p-lh-normal)',
-          color: 'var(--text-secondary)',
-        }}
-      >
-        <div style={{ color: 'var(--signal-accent)', fontWeight: 700, marginBottom: '4px' }}>
-          {t('atsTipTitle')}
+      {/* Career Objective Field */}
+      <div className={`${styles.fieldGroup} ${styles.fullWidth}`} style={{ marginTop: 'var(--p-sp-4)' }}>
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            marginBottom: '2px',
+          }}
+        >
+          <label className={styles.label}>{t('objective')}</label>
+          {objectiveWordCount > 0 ? (
+            <span
+              style={{
+                fontFamily: 'var(--p-font-mono)',
+                fontSize: '11px',
+                color: 'var(--text-tertiary)',
+              }}
+            >
+              {t('wordCount', { count: objectiveWordCount })}
+            </span>
+          ) : null}
         </div>
-        {industryCopy.atsTipBody}
+        <textarea
+          className={styles.textarea}
+          rows={3}
+          value={objective}
+          onChange={(e) => updatePersonalInfo('objective', e.target.value)}
+          placeholder={t('objectivePlaceholder')}
+        />
       </div>
     </div>
   );
@@ -160,6 +177,12 @@ export function BasicsForm({ builder, embedded = false }: BasicsFormProps) {
           <h3 className={styles.sectionTitle}>{tSections('basics')}</h3>
           <p className={styles.sectionDesc}>{tSections('basicsDesc')}</p>
         </div>
+        <InfoTooltip
+          icon="lightbulb"
+          title={t('atsTipTitle')}
+          content={industryCopy.atsTipBody}
+          align="right"
+        />
       </div>
       {content}
     </div>

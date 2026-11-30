@@ -144,7 +144,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
             {errorMsg || 'This shared link may have been disabled by its owner.'}
           </p>
-          <Link href="/cv-builder" className="btn btn--primary">
+          <Link href="/dashboard?create=1" className="btn btn--primary">
             Create Your Own CV
           </Link>
         </div>
@@ -164,7 +164,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Link href="/cv-builder" className="btn btn--secondary">
+          <Link href="/dashboard?create=1" className="btn btn--secondary">
             Build with EzCV
           </Link>
           <button

@@ -55,8 +55,11 @@ export function exportCvMarkdown(cv: CvDetail): void {
   if (contacts.length > 0) lines.push(contacts.join(' · '));
   lines.push('');
 
-  if (personalInfo.summary) {
+  if (personalInfo.summary?.trim()) {
     lines.push('## Summary', personalInfo.summary, '');
+  }
+  if (personalInfo.objective?.trim()) {
+    lines.push('## Objective', personalInfo.objective, '');
   }
 
   const visExp = (experience || []).filter((e) => !e.hidden);
@@ -141,7 +144,8 @@ export function exportCvWordDoc(cv: CvDetail): void {
   <h1>${esc(personalInfo.fullName)}</h1>
   <div><strong>${esc(personalInfo.title)}</strong></div>
   <div>${contacts}</div>
-  ${personalInfo.summary ? `<h2>Summary</h2><p>${esc(personalInfo.summary)}</p>` : ''}
+  ${personalInfo.summary?.trim() ? `<h2>Summary</h2><p>${esc(personalInfo.summary)}</p>` : ''}
+  ${personalInfo.objective?.trim() ? `<h2>Objective</h2><p>${esc(personalInfo.objective)}</p>` : ''}
   ${
     experience?.filter((e) => !e.hidden).length
       ? `<h2>Experience</h2>` +

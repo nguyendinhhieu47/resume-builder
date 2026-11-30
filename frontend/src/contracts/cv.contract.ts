@@ -217,6 +217,7 @@ export const CvContentSchema = z.object({
     /** @deprecated Legacy field auto-migrated into `profiles[]` */
     github: z.string().optional(),
     summary: z.string().optional(),
+    objective: z.string().optional(),
   }),
   profiles: z.array(ProfileEntrySchema).optional().default([]),
   experience: z.array(ExperienceEntrySchema),
@@ -263,7 +264,7 @@ export const DesignConfigSchema = z.object({
   lineHeight: z.number().min(0.4).max(1.6).default(0.62),
   primaryColor: z.string().optional(),
   marginMm: z.number().min(8).max(30).default(16),
-  sidebarPosition: z.enum(['left', 'right']).default('left'),
+  sidebarPosition: z.enum(['left', 'right']).optional(),
   industry: IndustryPresetIdSchema.optional(),
   sectionOrder: z.array(ResumeSectionOrderKeySchema).optional(),
   sectionTitles: z.record(z.string(), z.string()).optional(),

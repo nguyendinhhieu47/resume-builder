@@ -46,6 +46,7 @@ export function XrayDomCanvas({
   const { personalInfo, experience, education, skills, projects, certifications } = cv.content;
   const tCanvas = useTranslations('workbench.canvas');
   const tSections = useTranslations('workbench.sections');
+  const tBasics = useTranslations('workbench.basics');
   const tExperience = useTranslations('workbench.experience');
 
   const currentTemplate = getTemplateById(cv.templateId);
@@ -113,7 +114,7 @@ export function XrayDomCanvas({
     ),
   });
 
-  if (personalInfo.summary) {
+  if (personalInfo.summary?.trim()) {
     allBlocks.push({
       id: 'block_summary',
       type: 'summary',
@@ -124,6 +125,22 @@ export function XrayDomCanvas({
           <span className={styles.xrayCoordinateTag}>[TOKEN: SUMMARY]</span>
           <div className={styles.cvSectionHeader}>{tSections('basics')}</div>
           <p className={styles.cvSummaryText}>{personalInfo.summary}</p>
+        </section>
+      ),
+    });
+  }
+
+  if (personalInfo.objective?.trim()) {
+    allBlocks.push({
+      id: 'block_objective',
+      type: 'objective',
+      estimatedHeight: 65,
+      selectionTarget: { kind: 'header' },
+      render: () => (
+        <section className={`${styles.cvSection} ${styles.xrayBoundingBox}`}>
+          <span className={styles.xrayCoordinateTag}>[TOKEN: OBJECTIVE]</span>
+          <div className={styles.cvSectionHeader}>{tBasics('objectiveLabel')}</div>
+          <p className={styles.cvSummaryText}>{personalInfo.objective}</p>
         </section>
       ),
     });

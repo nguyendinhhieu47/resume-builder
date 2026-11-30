@@ -7,6 +7,7 @@
 
 import React from 'react';
 import { useTranslations } from 'next-intl';
+import { InfoTooltip } from '@/components';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import styles from './editor.module.css';
 
@@ -15,11 +16,12 @@ interface SummaryFormProps {
 }
 
 export function SummaryForm({ builder }: SummaryFormProps) {
-  const { cv, updateSummary } = builder;
+  const { cv, updateSummary, updatePersonalInfo } = builder;
   const t = useTranslations('workbench.basics');
   const tSections = useTranslations('workbench.sections');
   const summary = cv.content.personalInfo.summary ?? '';
   const wordCount = summary.trim() ? summary.trim().split(/\s+/).length : 0;
+  const objective = cv.content.personalInfo.objective ?? '';
 
   return (
     <div className={styles.editorContainer}>
@@ -30,15 +32,23 @@ export function SummaryForm({ builder }: SummaryFormProps) {
             {tSections('basicsDesc')}
           </p>
         </div>
-        <span
-          style={{
-            fontFamily: 'var(--p-font-mono)',
-            fontSize: '11px',
-            color: wordCount >= 30 && wordCount <= 75 ? 'var(--p-status-nominal)' : 'var(--text-tertiary)',
-          }}
-        >
-          {t('wordCount', { count: wordCount })}
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <span
+            style={{
+              fontFamily: 'var(--p-font-mono)',
+              fontSize: '11px',
+              color: wordCount >= 30 && wordCount <= 75 ? 'var(--p-status-nominal)' : 'var(--text-tertiary)',
+            }}
+          >
+            {t('wordCount', { count: wordCount })}
+          </span>
+          <InfoTooltip
+            icon="lightbulb"
+            title={t('atsTipTitle')}
+            content={t('atsTipBody')}
+            align="right"
+          />
+        </div>
       </div>
 
       <div className={styles.fieldGroup}>
@@ -52,22 +62,15 @@ export function SummaryForm({ builder }: SummaryFormProps) {
         />
       </div>
 
-      <div
-        style={{
-          marginTop: 'var(--p-sp-16)',
-          padding: 'var(--p-sp-12)',
-          backgroundColor: 'var(--bg-sunken)',
-          border: '1px solid var(--border-secondary)',
-          borderRadius: 'var(--p-radius)',
-          fontSize: 'var(--p-fs-xs)',
-          lineHeight: 'var(--p-lh-normal)',
-          color: 'var(--text-secondary)',
-        }}
-      >
-        <div style={{ color: 'var(--signal-accent)', fontWeight: 700, marginBottom: '4px' }}>
-          {t('atsTipTitle')}
-        </div>
-        {t('atsTipBody')}
+      <div className={styles.fieldGroup} style={{ marginTop: 'var(--p-sp-12)' }}>
+        <label className={styles.label}>{t('objective')}</label>
+        <textarea
+          className={styles.textarea}
+          rows={4}
+          value={objective}
+          onChange={(e) => updatePersonalInfo('objective', e.target.value)}
+          placeholder={t('objectivePlaceholder')}
+        />
       </div>
     </div>
   );

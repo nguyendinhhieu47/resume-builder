@@ -22,6 +22,7 @@ export const BLANK_CV: CvDetail = {
       linkedin: '',
       github: '',
       summary: '',
+      objective: '',
     },
     profiles: [],
     experience: [],

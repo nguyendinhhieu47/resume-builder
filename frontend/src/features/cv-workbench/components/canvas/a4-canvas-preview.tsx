@@ -14,6 +14,7 @@ import {
   generateResumePdfWithPageMap,
   type PageMap,
 } from '@/lib/pdf-engine/resume-pdf-document';
+import { isDarkPaperTemplate } from '@/lib/pdf-engine/pdf-theme';
 import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
 import type { BuilderViewMode, UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import type { EditorSelection } from '../../lib/editor-selection';
@@ -50,6 +51,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
   const locale = useLocale();
   const tCanvas = useTranslations('workbench.canvas');
   const tSections = useTranslations('workbench.sections');
+  const tBasics = useTranslations('workbench.basics');
   const tExperience = useTranslations('workbench.experience');
 
   const currentTemplate = getTemplateById(cv.templateId);
@@ -64,6 +66,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     return {
       templateName: currentTemplate.name,
       summary: resolveSectionHeading('summary', design, tSections('basics'), locale),
+      objective: tBasics('objectiveLabel'),
       experience: resolveSectionHeading('experience', design, tSections('experience'), locale),
       education: resolveSectionHeading('education', design, tSections('education'), locale),
       skills: resolveSectionHeading('skills', design, tSections('skills'), locale),
@@ -84,7 +87,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
       confidentialResume: tCanvas('confidentialResume'),
       curriculumVitae: tCanvas('curriculumVitae'),
     };
-  }, [cv.designConfig, currentTemplate.name, locale, tSections, tExperience, tCanvas]);
+  }, [cv.designConfig, currentTemplate.name, locale, tSections, tBasics, tExperience, tCanvas]);
 
   const sectionLabels = useMemo(
     () => ({
@@ -180,7 +183,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
                 sectionLabels={sectionLabels}
                 clickToEditHint={tCanvas('clickToEditHint')}
                 showTag={viewMode === undefined || viewMode === 'split'}
-                darkPaper={cv.templateId === 'terminal-noir'}
+                darkPaper={isDarkPaperTemplate(cv.templateId)}
               />
             )
           : undefined

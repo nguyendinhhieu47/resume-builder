@@ -41,6 +41,9 @@
         },
         "summary": {
           "type": "string"
+        },
+        "objective": {
+          "type": "string"
         }
       },
       "required": [
