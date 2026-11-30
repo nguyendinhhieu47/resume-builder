@@ -99,7 +99,7 @@ async function renderFirstPageDataUrl(
       page.cleanup();
 
       const dataUrl = canvas.toDataURL('image/png');
-      if (thumbnailCache.size > 48) {
+      if (thumbnailCache.size > 96) {
         const oldestKey = thumbnailCache.keys().next().value;
         if (oldestKey) thumbnailCache.delete(oldestKey);
       }
@@ -119,14 +119,16 @@ async function renderFirstPageDataUrl(
 export function useLiveTemplateThumbnail(
   cv: CvDetail,
   templateId: string,
-  labels?: ResumePdfLabels
+  labels?: ResumePdfLabels,
+  enabled: boolean = true
 ): { dataUrl: string | null; loading: boolean } {
   const hash = computeFingerprint(cv, labels);
   const cacheKey = `${templateId}:${hash}`;
   const [dataUrl, setDataUrl] = useState<string | null>(() => thumbnailCache.get(cacheKey) ?? null);
-  const [loading, setLoading] = useState<boolean>(() => !thumbnailCache.has(cacheKey));
+  const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     const cached = thumbnailCache.get(cacheKey);
     if (cached) {
@@ -160,7 +162,7 @@ export function useLiveTemplateThumbnail(
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [cacheKey, cv, templateId, labels]);
+  }, [cacheKey, cv, templateId, labels, enabled]);
 
   return { dataUrl, loading };
 }

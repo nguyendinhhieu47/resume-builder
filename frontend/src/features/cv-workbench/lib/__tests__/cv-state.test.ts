@@ -24,7 +24,14 @@ import {
   resolveSectionHeading,
 } from '../../../../lib/resume-presets.ts';
 import { getEntrySummaries, isSameSelection } from '../editor-selection.ts';
-import { resolvePdfPalette } from '../../../../lib/pdf-engine/pdf-theme.ts';
+import { resolvePdfPalette, isDarkPaperTemplate } from '../../../../lib/pdf-engine/pdf-theme.ts';
+import {
+  ALL_TEMPLATE_SPEC_IDS,
+  TEMPLATE_SPECS,
+  isLightHex,
+  mixHex,
+} from '../../../../lib/pdf-engine/template-specs.ts';
+import { RESUME_TEMPLATES } from '../templates.ts';
 import {
   collectFormeSourceMap,
   extractPageMap,
@@ -353,4 +360,36 @@ test('page-map parses semantic keys, collects nested source locations, and extra
     height: 160,
   });
 });
+
+test('all 32 templates have valid specs, palettes, dark-paper flags, and color helpers', () => {
+  assert.equal(RESUME_TEMPLATES.length, 32);
+  assert.equal(ALL_TEMPLATE_SPEC_IDS.length, 32);
+
+  const hexRe = /^#[0-9a-fA-F]{6}$/;
+  for (const tpl of RESUME_TEMPLATES) {
+    const spec = TEMPLATE_SPECS[tpl.id];
+    assert.ok(spec, `Missing TEMPLATE_SPECS entry for ${tpl.id}`);
+    assert.equal(spec.columns, tpl.columns, `Column mismatch on ${tpl.id}`);
+
+    const defaultPal = resolvePdfPalette(tpl.id);
+    assert.match(defaultPal.pageBg, hexRe);
+    assert.match(defaultPal.bodyInk, hexRe);
+    assert.match(defaultPal.secTitleInk, hexRe);
+    assert.match(defaultPal.pillBg, hexRe);
+
+    const customPal = resolvePdfPalette(tpl.id, '#e11d48');
+    assert.equal(customPal.secTitleInk, '#e11d48');
+  }
+
+  assert.equal(isDarkPaperTemplate('terminal-noir'), true);
+  assert.equal(isDarkPaperTemplate('monolith-dark'), true);
+  assert.equal(isDarkPaperTemplate('harvard-ats-clean'), false);
+  assert.equal(isDarkPaperTemplate('azurill'), false);
+  assert.equal(isDarkPaperTemplate('swiss-grid'), false);
+
+  assert.equal(isLightHex('#ffffff'), true);
+  assert.equal(isLightHex('#09090b'), false);
+  assert.match(mixHex('#e11d48', '#ffffff', 0.2), hexRe);
+});
+
 

@@ -1,8 +1,16 @@
+/**
+ * @file pdf-theme.ts
+ * @description Palette and font resolution over `TEMPLATE_SPECS`, honoring user custom accent colors
+ * and preserving dark-paper contrast for dark templates.
+ */
+
 import type { PdfFontCategory } from './forme-client';
+import { getTemplateSpec, isLightHex, mixHex } from './template-specs.ts';
 
 export interface ResumePdfLabels {
   templateName?: string;
   summary?: string;
+  objective?: string;
   experience?: string;
   education?: string;
   skills?: string;
@@ -30,106 +38,95 @@ export interface PdfPalette {
   hdrRule: string;
   secTitleInk: string;
   secRule: string;
+  accentSoft: string;
+  headerBg?: string;
+  headerInk?: string;
+  sidebarBg?: string;
+  sidebarInk?: string;
+  sidebarSubInk?: string;
+  pillBg: string;
+  pillInk: string;
 }
 
 export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette {
-  const isNoir = tpl === 'terminal-noir';
+  const spec = getTemplateSpec(tpl);
+  const base = spec.colors;
   const hasCustom = Boolean(customColor && /^#[0-9a-fA-F]{6}$/.test(customColor));
 
-  const pageBg = isNoir ? '#0a0f18' : '#ffffff';
-  const bodyInk = isNoir ? '#10b981' : '#111827';
-  const subInk = isNoir ? '#34d399' : '#4b5563';
-  const contactInk = isNoir ? '#6ee7b7' : '#374151';
-  const chromeInk = isNoir ? '#34d399' : '#6b7280';
-  const chromeRule = isNoir ? '#059669' : '#e5e7eb';
+  const accent = hasCustom && customColor ? customColor : base.accent;
+  const accentSoft = spec.isDarkPaper
+    ? mixHex(accent, base.pageBg, 0.22)
+    : hasCustom && customColor
+      ? mixHex(customColor, '#ffffff', 0.14)
+      : base.accentSoft;
 
+  let headerBg = base.headerBg;
+  let headerInk = base.headerInk;
   if (hasCustom && customColor) {
-    return {
-      pageBg,
-      bodyInk,
-      subInk,
-      contactInk,
-      chromeInk,
-      chromeRule,
-      nameInk: customColor,
-      hdrRule: customColor,
-      secTitleInk: customColor,
-      secRule: customColor,
-    };
+    if (spec.headerStyle === 'solid-band') {
+      headerBg = customColor;
+      headerInk = isLightHex(customColor) ? '#09090b' : '#ffffff';
+    } else if (spec.headerStyle === 'tinted-band') {
+      headerBg = mixHex(customColor, '#ffffff', 0.14);
+      headerInk = mixHex(customColor, '#09090b', 0.7);
+    } else if (spec.headerStyle === 'boxed-grid') {
+      headerBg = customColor;
+      headerInk = isLightHex(customColor) ? '#09090b' : '#ffffff';
+    }
   }
 
-  switch (tpl) {
-    case 'tech-minimal':
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#0f172a',
-        hdrRule: '#0284c7',
-        secTitleInk: '#0369a1',
-        secRule: '#bae6fd',
-      };
-    case 'terminal-noir':
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#10b981',
-        hdrRule: '#10b981',
-        secTitleInk: '#10b981',
-        secRule: '#059669',
-      };
-    case 'executive-serif':
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#3b0764',
-        hdrRule: '#4c1d95',
-        secTitleInk: '#4c1d95',
-        secRule: '#d8b4fe',
-      };
-    case 'compact-dense':
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#111827',
-        hdrRule: '#111827',
-        secTitleInk: '#9a3412',
-        secRule: '#fdba74',
-      };
-    case 'modern-split':
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#1e1b4b',
-        hdrRule: '#4f46e5',
-        secTitleInk: '#4338ca',
-        secRule: '#c7d2fe',
-      };
-    case 'corporate-clean':
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#064e3b',
-        hdrRule: '#059669',
-        secTitleInk: '#047857',
-        secRule: '#a7f3d0',
-      };
-    case 'editorial-kicker':
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#111827',
-        hdrRule: '#d97706',
-        secTitleInk: '#b45309',
-        secRule: '#fde68a',
-      };
-    default:
-      return {
-        pageBg, bodyInk, subInk, contactInk, chromeInk, chromeRule,
-        nameInk: '#111827',
-        hdrRule: '#111827',
-        secTitleInk: '#111827',
-        secRule: '#111827',
-      };
+  let sidebarBg = base.sidebarBg;
+  let sidebarInk = base.sidebarInk;
+  let sidebarSubInk = base.sidebarSubInk;
+  if (hasCustom && customColor && spec.columns === 2) {
+    if (spec.sidebarStyle === 'solid-primary') {
+      sidebarBg = customColor;
+      sidebarInk = isLightHex(customColor) ? '#09090b' : '#ffffff';
+      sidebarSubInk = isLightHex(customColor)
+        ? '#3f3f46'
+        : mixHex(customColor, '#ffffff', 0.25);
+    } else if (spec.sidebarStyle === 'tinted') {
+      sidebarBg = mixHex(customColor, '#ffffff', 0.12);
+      sidebarInk = mixHex(customColor, '#09090b', 0.5);
+      sidebarSubInk = customColor;
+    } else if (spec.sidebarStyle === 'solid-dark') {
+      sidebarSubInk = customColor;
+    }
   }
+
+  const nameInk =
+    spec.headerStyle === 'solid-band'
+      ? headerInk || '#ffffff'
+      : hasCustom && customColor
+        ? customColor
+        : base.nameInk;
+
+  return {
+    pageBg: base.pageBg,
+    bodyInk: base.bodyInk,
+    subInk: base.subInk,
+    contactInk: base.contactInk,
+    chromeInk: base.chromeInk,
+    chromeRule: base.chromeRule,
+    nameInk,
+    hdrRule: accent,
+    secTitleInk: accent,
+    secRule: hasCustom && customColor ? (spec.isDarkPaper ? customColor : mixHex(customColor, '#ffffff', 0.38)) : base.rule,
+    accentSoft,
+    headerBg,
+    headerInk,
+    sidebarBg,
+    sidebarInk,
+    sidebarSubInk,
+    pillBg: accentSoft,
+    pillInk: spec.isDarkPaper ? base.bodyInk : mixHex(accent, '#09090b', 0.8),
+  };
+}
+
+export function isDarkPaperTemplate(tpl: string): boolean {
+  return getTemplateSpec(tpl).isDarkPaper;
 }
 
 export function defaultFontCategoryForTemplate(tpl: string): PdfFontCategory {
-  if (tpl === 'terminal-noir') return 'mono';
-  if (tpl === 'harvard-ats-clean' || tpl === 'executive-serif' || tpl === 'editorial-kicker') {
-    return 'serif';
-  }
-  return 'sans';
+  return getTemplateSpec(tpl).defaultFont;
 }

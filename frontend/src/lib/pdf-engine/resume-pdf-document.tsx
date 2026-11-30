@@ -1,8 +1,9 @@
 /**
  * @file resume-pdf-document.tsx
  * @description Single Source of Truth Resume PDF Document rendered 100% on the Frontend
- * via `@formepdf/react` + `@formepdf/core` WASM, honoring deduplicated contacts,
- * Industry Preset / custom section ordering, custom section headings, and semantic page-map tagging.
+ * via `@formepdf/react` + `@formepdf/core` WASM across all 32 template specs, supporting
+ * 1-col, 2-col (left/right sidebar), labeled-rows, ruled-grid, 3 header placements,
+ * colored sidebars, custom section ordering & headings, and semantic `PageMap` focus sync.
  */
 
 import React from 'react';
@@ -18,13 +19,15 @@ import {
   renderElementToPdfWithPageMap,
   type PdfFontCategory,
 } from './forme-client';
-import { pdfNodeKeys, tagPdfNode, type PageMap } from './page-map';
+import { type PageMap } from './page-map';
+import { buildResumeHeader } from './pdf-headers';
+import { buildResumePdfSections } from './pdf-sections';
 import {
   defaultFontCategoryForTemplate,
   resolvePdfPalette,
   type ResumePdfLabels,
 } from './pdf-theme';
-import { buildResumePdfSections } from './pdf-sections';
+import { getTemplateSpec } from './template-specs';
 
 export type { ResumePdfLabels } from './pdf-theme';
 export type { PageMap, PageMapNode, PageMapTarget } from './page-map';
@@ -56,21 +59,23 @@ function buildResumeFormeDocument({
 }: ResumeFormeTreeProps): React.ReactElement {
   const tpl = cv.templateId || 'harvard-ats-clean';
   const design = cv.designConfig;
+  const spec = getTemplateSpec(tpl);
   const palette = resolvePdfPalette(tpl, design?.primaryColor);
-  const isTwoCol = tpl === 'modern-split' || tpl === 'corporate-clean';
-  const sidebarRight = design?.sidebarPosition === 'right';
-  const centerHeader =
-    tpl === 'harvard-ats-clean' || tpl === 'executive-serif' || tpl === 'editorial-kicker';
+
+  const isTwoCol = spec.columns === 2;
+  const sidebarRight = design?.sidebarPosition
+    ? design.sidebarPosition === 'right'
+    : spec.defaultSidebarSide === 'right';
 
   const paperSize = design?.paperSize === 'letter' ? 'Letter' : 'A4';
-  const marginMm = design?.marginMm ?? (tpl === 'compact-dense' ? 12 : 16);
+  const marginMm = design?.marginMm ?? spec.defaultMarginMm;
   const marginPt = Math.round(marginMm * 2.83465);
 
-  const baseFs = design?.fontSize ?? (tpl === 'compact-dense' ? 9.5 : 10.5);
+  const baseFs = design?.fontSize ?? spec.defaultBaseFontSize;
   const subFs = baseFs - 1;
   const sumFs = baseFs - 0.5;
   const secFs = baseFs + 0.5;
-  const lineH = tpl === 'compact-dense' ? 1.28 : 1.38;
+  const lineH = spec.defaultLineHeight;
 
   const { personalInfo } = cv.content;
   const tplDisplayName = labels.templateName || tpl;
@@ -78,10 +83,15 @@ function buildResumeFormeDocument({
   const contacts = buildUniqueHeaderContacts(cv.content);
   const orderedKeys = resolveEffectiveSectionOrder(design);
 
+  const sectionIndexMap = new Map<ResumeSectionOrderKey, number>();
+  orderedKeys.forEach((k, idx) => sectionIndexMap.set(k, idx + 1));
+
   const sections = buildResumePdfSections({
     content: cv.content,
-    tpl,
+    spec,
     isTwoCol,
+    sidebarKeys: TWO_COL_SIDEBAR_KEYS,
+    sectionIndexMap,
     baseFs,
     subFs,
     sumFs,
@@ -91,31 +101,60 @@ function buildResumeFormeDocument({
     labels,
   });
 
-  const rawName = personalInfo.fullName || 'YOUR FULL NAME';
-  const displayName =
-    tpl === 'editorial-kicker'
-      ? rawName
-      : tpl === 'terminal-noir'
-        ? `> ${rawName.toUpperCase()}`
-        : rawName.toUpperCase();
+  const mainChildren = orderedKeys
+    .filter((k) => !TWO_COL_SIDEBAR_KEYS.has(k))
+    .map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>);
+
+  const sideChildren = orderedKeys
+    .filter((k) => TWO_COL_SIDEBAR_KEYS.has(k))
+    .map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>);
+
+  const renderMainHeader = spec.headerPlacement === 'main-only' && isTwoCol;
+  const renderSidebarHeader = spec.headerPlacement === 'sidebar-only' && isTwoCol;
+  const renderFullWidthHeader = !isTwoCol || spec.headerPlacement === 'full-width';
+
+  const sideWidthPct = `${spec.sidebarWidthPct}%`;
+  const mainWidthPct = `${100 - spec.sidebarWidthPct}%`;
+
+  const hasSidebarBox =
+    spec.sidebarStyle === 'tinted' ||
+    spec.sidebarStyle === 'solid-primary' ||
+    spec.sidebarStyle === 'solid-dark';
+
+  const sidebarBorderStyle =
+    spec.sidebarStyle === 'bordered'
+      ? sidebarRight
+        ? { borderLeftWidth: 1, borderColor: palette.secRule, paddingLeft: 12 }
+        : { borderRightWidth: 1, borderColor: palette.secRule, paddingRight: 12 }
+      : {};
 
   const mainColumn = (
-    <View style={{ width: '67%' }}>
-      {orderedKeys
-        .filter((k) => !TWO_COL_SIDEBAR_KEYS.has(k))
-        .map((k) => (
-          <React.Fragment key={k}>{sections[k]}</React.Fragment>
-        ))}
+    <View style={{ width: mainWidthPct }}>
+      {renderMainHeader
+        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, isSidebar: false })
+        : null}
+      {mainChildren}
     </View>
   );
 
   const sideColumn = (
-    <View style={{ width: '33%' }}>
-      {orderedKeys
-        .filter((k) => TWO_COL_SIDEBAR_KEYS.has(k))
-        .map((k) => (
-          <React.Fragment key={k}>{sections[k]}</React.Fragment>
-        ))}
+    <View
+      style={{
+        width: sideWidthPct,
+        ...(hasSidebarBox
+          ? {
+              backgroundColor: palette.sidebarBg,
+              padding: 11,
+              borderRadius: spec.id === 'brutalist-mono' ? 0 : 4,
+            }
+          : {}),
+        ...sidebarBorderStyle,
+      }}
+    >
+      {renderSidebarHeader
+        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, isSidebar: true })
+        : null}
+      {sideChildren}
     </View>
   );
 
@@ -136,73 +175,32 @@ function buildResumeFormeDocument({
       <Page
         size={paperSize}
         margin={{
-          top: marginPt,
+          top: spec.pageTopBarWidth ? Math.max(marginPt, 32) : marginPt,
           right: marginPt,
           bottom: marginPt + 14,
           left: marginPt,
         }}
         style={{ backgroundColor: palette.pageBg }}
       >
-        {/* Header */}
-        {tagPdfNode(
-          pdfNodeKeys.header(),
-          <View
+        {spec.pageTopBarWidth ? (
+          <Fixed
+            position="header"
             style={{
-              paddingBottom: 9,
+              height: spec.pageTopBarWidth,
+              backgroundColor: palette.hdrRule,
               marginBottom: 8,
-              borderBottomWidth: tpl === 'executive-serif' ? 1.8 : 1.3,
-              borderColor: palette.hdrRule,
-              alignItems: centerHeader ? 'center' : 'flex-start',
             }}
           >
-            <Text
-              style={{
-                fontSize: tpl === 'editorial-kicker' ? 23 : 19,
-                fontWeight: 'bold',
-                fontStyle: tpl === 'editorial-kicker' ? 'italic' : 'normal',
-                letterSpacing: tpl === 'executive-serif' ? 1.2 : 0.3,
-                color: palette.nameInk,
-                textAlign: centerHeader ? 'center' : 'left',
-              }}
-            >
-              {displayName}
-            </Text>
+            <Text style={{ fontSize: 1, color: palette.hdrRule }}> </Text>
+          </Fixed>
+        ) : null}
 
-            {personalInfo.title ? (
-              <Text
-                style={{
-                  fontSize: baseFs + 0.5,
-                  fontWeight: 'bold',
-                  color: palette.bodyInk,
-                  marginTop: 3,
-                  textAlign: centerHeader ? 'center' : 'left',
-                }}
-              >
-                {personalInfo.title}
-              </Text>
-            ) : null}
+        {renderFullWidthHeader
+          ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, isSidebar: false })
+          : null}
 
-            {contacts.length > 0
-              ? tagPdfNode(
-                  pdfNodeKeys.section('profiles'),
-                  <Text
-                    style={{
-                      fontSize: 9,
-                      color: palette.contactInk,
-                      marginTop: 4,
-                      textAlign: centerHeader ? 'center' : 'left',
-                    }}
-                  >
-                    {contacts.join('  •  ')}
-                  </Text>
-                )
-              : null}
-          </View>
-        )}
-
-        {/* Body */}
         {isTwoCol ? (
-          <View style={{ flexDirection: 'row', gap: 16 }}>
+          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
             {sidebarRight ? (
               <>
                 {mainColumn}
@@ -223,7 +221,6 @@ function buildResumeFormeDocument({
           </View>
         )}
 
-        {/* Fixed Running Footer */}
         <Fixed
           position="footer"
           style={{
@@ -235,7 +232,8 @@ function buildResumeFormeDocument({
           }}
         >
           <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>
-            {personalInfo.fullName || 'Candidate'} — {labels.confidentialResume || 'Confidential Resume'}
+            {personalInfo.fullName || 'Candidate'} —{' '}
+            {labels.confidentialResume || 'Confidential Resume'}
           </Text>
           <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>
             {tplDisplayName} · Page {'{{pageNumber}}'} of {'{{totalPages}}'}

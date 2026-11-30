@@ -14,6 +14,38 @@
   width: 100%;
 }
 
+.galleryPageWorkspace {
+  min-height: auto;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--p-sp-32) var(--p-sp-32) var(--p-sp-64);
+}
+
+.workspaceHeader {
+  margin-bottom: var(--p-sp-24);
+}
+
+.workspaceTitle {
+  font-size: clamp(2rem, 4vw, 2.75rem);
+  font-weight: var(--p-fw-bold);
+  letter-spacing: -0.03em;
+  margin: 0 0 6px 0;
+  color: var(--text-primary);
+}
+
+.workspaceDesc {
+  font-size: var(--p-fs-sm);
+  color: var(--text-secondary);
+  margin: 0;
+}
+
+.galleryPageWorkspace .toolbarWrap,
+.galleryPageWorkspace .templatesGrid {
+  max-width: 100%;
+  padding-left: 0;
+  padding-right: 0;
+}
+
 /* ── Hero Section ────────────────────────────────────────────── */
 .heroSection {
   position: relative;
@@ -181,7 +213,8 @@
 
 .cardMedia {
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 4 / 5;
+  padding: 18px;
   border-radius: 16px;
   border: 1px solid var(--border-secondary);
   background-color: var(--bg-sunken);
@@ -202,6 +235,7 @@
 
 .schematicCanvas {
   position: relative;
+  width: 82%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -443,6 +477,9 @@
 }
 
 @media (max-width: 680px) {
+  .galleryPageWorkspace {
+    padding: 20px 16px 88px;
+  }
   .heroSection {
     padding: var(--p-sp-32) var(--p-sp-16) var(--p-sp-16);
   }

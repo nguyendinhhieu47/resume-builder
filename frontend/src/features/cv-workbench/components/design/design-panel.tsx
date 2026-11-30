@@ -26,7 +26,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
     fontSize: 10.5,
     lineHeight: 0.62,
     marginMm: 16,
-    sidebarPosition: 'left' as const,
+    sidebarPosition: undefined,
   };
 
   return (
@@ -158,17 +158,23 @@ export function DesignPanel({ builder }: DesignPanelProps) {
         <div className={styles.group}>
           <div className={styles.labelRow}>
             <span>2-Column Sidebar Side</span>
-            <span className={styles.valueTag}>{design.sidebarPosition || 'left'}</span>
+            <span className={styles.valueTag}>{design.sidebarPosition || 'Auto (Template)'}</span>
           </div>
           <div className={styles.pillRow}>
-            {(['left', 'right'] as const).map((pos) => (
+            {(
+              [
+                { id: undefined, label: 'Auto (Template)' },
+                { id: 'left', label: 'Left Sidebar' },
+                { id: 'right', label: 'Right Sidebar' },
+              ] as const
+            ).map((pos) => (
               <button
-                key={pos}
+                key={pos.label}
                 type="button"
-                className={`${styles.pillBtn} ${design.sidebarPosition === pos ? styles.pillBtnActive : ''}`}
-                onClick={() => updateDesignConfig({ sidebarPosition: pos })}
+                className={`${styles.pillBtn} ${design.sidebarPosition === pos.id ? styles.pillBtnActive : ''}`}
+                onClick={() => updateDesignConfig({ sidebarPosition: pos.id })}
               >
-                {pos === 'left' ? 'Left Sidebar' : 'Right Sidebar'}
+                {pos.label}
               </button>
             ))}
           </div>
