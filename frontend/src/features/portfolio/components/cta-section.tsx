@@ -18,12 +18,12 @@ export function CTASection() {
         <p className="cta-section__desc">{t('desc')}</p>
 
         <div className="cta-section__actions">
-          <Link href="/cv-builder" className="btn btn--primary">
+          <Link href="/dashboard?create=1" className="btn btn--primary">
             <span>{t('ctaPrimary')}</span>
             <ArrowRight size={16} />
           </Link>
           <a
-            href="https://github.com/"
+            href="https://github.com/nguyendinhhieu47/resume-builder"
             target="_blank"
             rel="noopener noreferrer"
             className="btn btn--secondary"

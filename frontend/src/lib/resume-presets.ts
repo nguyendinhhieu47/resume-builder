@@ -91,7 +91,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
       en: {
         label: 'General / Corporate & Operations',
         shortLabel: 'General',
-        description: 'Balanced Harvard ATS structure suited for operations, HR, consulting, and cross-functional roles.',
+        description: 'Balanced layout suited for operations, HR, consulting, and cross-functional roles.',
         headlinePlaceholder: 'e.g. Senior Operations Manager | Process Optimization',
         summaryPlaceholder: 'e.g. Operations leader with 6+ years streamlining cross-functional workflows, reducing vendor costs by 22%, and leading 30-person regional teams...',
         atsTipBody: 'Keep your summary focused (35–60 words). Highlight years of experience, core domain expertise, and 1–2 measurable outcomes (%, $, headcount, or turnaround time).',
@@ -111,7 +111,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
       vi: {
         label: 'Đa ngành / Doanh nghiệp & Vận hành',
         shortLabel: 'Đa ngành',
-        description: 'Bố cục chuẩn Harvard ATS cân bằng cho Quản trị, Nhân sự, Vận hành, Logistics và Tư vấn.',
+        description: 'Bố cục cân đối, rõ ràng cho Quản trị, Nhân sự, Vận hành, Logistics và Tư vấn.',
         headlinePlaceholder: 'Ví dụ: Trưởng phòng Vận hành | Tối ưu Quy trình Chuỗi cung ứng',
         summaryPlaceholder: 'Ví dụ: Chuyên gia Quản trị Vận hành với hơn 6 năm kinh nghiệm chuẩn hóa quy trình liên phòng ban, tiết kiệm 22% chi phí nhà cung cấp...',
         atsTipBody: 'Giữ phần tóm tắt súc tích (35–60 từ). Nêu rõ số năm kinh nghiệm, chuyên môn cốt lõi và 1–2 kết quả định lượng nổi bật (%, doanh thu, quy mô nhân sự, thời gian xử lý).',
@@ -310,7 +310,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         description: 'Optimized for software engineers, data scientists, DevOps/SRE, and technical leads.',
         headlinePlaceholder: 'e.g. Senior Backend Engineer | Go, PostgreSQL & Cloud',
         summaryPlaceholder: 'e.g. Backend Engineer with 7+ years building resilient microservices, optimizing high-volume PostgreSQL workloads, and reducing P99 latency by 45%...',
-        atsTipBody: 'Place core languages/cloud stack clearly in Skills and quantify throughput, latency, reliability (SLA), or cost savings using Google XYZ bullets.',
+        atsTipBody: 'List your main languages and tools clearly in Skills, and describe your work with concrete numbers (traffic, speed, uptime, or cost savings).',
         projectSectionTitle: 'Technical Projects & Open Source',
         projectNameLabel: 'Project / Repository Name *',
         projectNamePlaceholder: 'e.g. High-Throughput Event Router',
@@ -330,7 +330,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         description: 'Tối ưu cho Lập trình viên, Kỹ sư dữ liệu, AI/ML, DevOps/SRE và Kiến trúc sư phần mềm.',
         headlinePlaceholder: 'Ví dụ: Senior Backend Engineer | Golang, PostgreSQL & Microservices',
         summaryPlaceholder: 'Ví dụ: Kỹ sư Backend với hơn 7 năm phát triển hệ thống phân tán chịu tải cao, tối ưu truy vấn cơ sở dữ liệu và giảm 45% độ trễ P99...',
-        atsTipBody: 'Đặt rõ ngôn ngữ lập trình và hạ tầng chủ lực ở mục Kỹ năng, đồng thời định lượng hiệu năng (RPS, độ trễ, SLA, chi phí hạ tầng) theo chuẩn Google XYZ.',
+        atsTipBody: 'Đặt rõ ngôn ngữ và công cụ chủ lực ở mục Kỹ năng, đồng thời nêu kết quả công việc kèm số liệu cụ thể (tải hệ thống, tốc độ, độ ổn định hoặc chi phí tiết kiệm được).',
         projectSectionTitle: 'Dự án kỹ thuật & Mã nguồn mở',
         projectNameLabel: 'Tên dự án / Repository *',
         projectNamePlaceholder: 'Ví dụ: Hệ thống định tuyến sự kiện thời gian thực',
@@ -610,7 +610,6 @@ export function createStarterCvForIndustry(industry: IndustryPresetId): {
     fontSize: 10.5,
     lineHeight: 0.62,
     marginMm: 16,
-    sidebarPosition: 'left',
     industry,
     sectionOrder: [...preset.sectionOrder],
   };

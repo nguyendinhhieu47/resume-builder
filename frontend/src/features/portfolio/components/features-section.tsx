@@ -220,20 +220,20 @@ export function FeaturesSection() {
               
               {/* Bounding box 1 */}
               <rect x="48" y="30" width="304" height="28" fill="var(--bg-secondary)" stroke="var(--border-primary)" strokeWidth="1" />
-              <text x="60" y="48" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="9">TOKEN [01]: "LEAD BACKEND ARCHITECT"</text>
+              <text x="60" y="48" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="9">LINE [01]: "PRODUCT &amp; OPERATIONS LEAD"</text>
               <text x="340" y="48" fill="var(--text-tertiary)" fontFamily="var(--p-font-mono)" fontSize="8" textAnchor="end">(x:54, y:720)</text>
               
               {/* Bounding box 2 */}
               <rect x="48" y="66" width="304" height="44" fill="var(--bg-primary)" stroke="var(--signal-accent)" strokeWidth="1.5" />
-              <text x="60" y="85" fill="var(--signal-accent)" fontFamily="var(--p-font-mono)" fontSize="9">READ ORDER FLOW: LINE 02 → LINE 03</text>
-              <text x="60" y="100" fill="var(--text-secondary)" fontFamily="var(--p-font-mono)" fontSize="8">"Standardized /ToUnicode CMap: 100% Machine Legible"</text>
+              <text x="60" y="85" fill="var(--signal-accent)" fontFamily="var(--p-font-mono)" fontSize="9">READING ORDER: TOP TO BOTTOM</text>
+              <text x="60" y="100" fill="var(--text-secondary)" fontFamily="var(--p-font-mono)" fontSize="8">Clean selectable text for easy review</text>
               
               {/* Bounding box 3 */}
               <rect x="48" y="118" width="304" height="28" fill="var(--bg-secondary)" stroke="var(--border-primary)" strokeWidth="1" />
-              <text x="60" y="136" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="9">TOKEN [04]: "C++20 · TYPST · DOCKER"</text>
+              <text x="60" y="136" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="9">LINE [04]: "SKILLS · PROJECTS · RESULTS"</text>
               <text x="340" y="136" fill="var(--text-tertiary)" fontFamily="var(--p-font-mono)" fontSize="8" textAnchor="end">(x:54, y:640)</text>
               
-              <text x="200" y="185" fill="var(--text-tertiary)" fontFamily="var(--p-font-mono)" fontSize="8.5" textAnchor="middle">COORDINATE MAPPING VERIFIED · NO TEXT COLLISION DETECTED</text>
+              <text x="200" y="185" fill="var(--text-tertiary)" fontFamily="var(--p-font-mono)" fontSize="8.5" textAnchor="middle">SINGLE-COLUMN FLOW · NO OVERLAPPING TEXT</text>
             </svg>
           </div>
           <div className="feature-card__body">
@@ -244,7 +244,7 @@ export function FeaturesSection() {
           </div>
         </div>
 
-        {/* Feature 06: Fast Typst Export */}
+        {/* Feature 06: Instant Browser Export */}
         <div className="feature-card">
           <div className="feature-card__header">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
@@ -256,22 +256,22 @@ export function FeaturesSection() {
           <div className="feature-card__media">
             <svg viewBox="0 0 400 240" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ width: '100%', height: '100%' }}>
               <rect width="400" height="240" fill="var(--bg-sunken)" />
-              <text x="30" y="38" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="10" fontWeight="bold">PDF COMPILE ENGINE SPEED BENCHMARK</text>
+              <text x="30" y="38" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="10" fontWeight="bold">LOCAL PDF EXPORT IN YOUR BROWSER</text>
               
-              {/* Chromium bar */}
-              <text x="30" y="66" fill="var(--text-secondary)" fontFamily="var(--p-font-mono)" fontSize="8">Headless Chromium (1,250 ms · 450 MB RAM)</text>
+              {/* Traditional server bar */}
+              <text x="30" y="66" fill="var(--text-secondary)" fontFamily="var(--p-font-mono)" fontSize="8">Server queue &amp; upload wait</text>
               <rect x="30" y="74" width="340" height="20" fill="var(--bg-secondary)" stroke="var(--border-primary)" strokeWidth="1" />
-              <rect x="30" y="74" width="310" height="20" fill="var(--text-tertiary)" />
+              <rect x="30" y="74" width="240" height="20" fill="var(--text-tertiary)" />
               
-              {/* Typst bar */}
-              <text x="30" y="114" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="8">Native Typst Rust Engine (85 ms · 30 MB RAM)</text>
+              {/* Browser export bar */}
+              <text x="30" y="114" fill="var(--text-primary)" fontFamily="var(--p-font-mono)" fontSize="8">EzCV client-side PDF export (private)</text>
               <rect x="30" y="122" width="340" height="20" fill="var(--bg-secondary)" stroke="var(--border-primary)" strokeWidth="1" />
-              <rect x="30" y="122" width="24" height="20" fill="var(--signal-accent)" />
-              <text x="62" y="136" fill="var(--signal-accent)" fontFamily="var(--p-font-mono)" fontSize="10" fontWeight="bold">93.2% FASTER · INSTANT EXPORT</text>
+              <rect x="30" y="122" width="36" height="20" fill="var(--signal-accent)" />
+              <text x="74" y="136" fill="var(--signal-accent)" fontFamily="var(--p-font-mono)" fontSize="9.5" fontWeight="bold">FAST PREVIEW &amp; DOWNLOAD</text>
               
               {/* Export CTA button */}
               <rect x="30" y="165" width="340" height="38" fill="var(--interactive-bg)" stroke="var(--border-primary)" />
-              <text x="200" y="189" fill="var(--interactive-text)" fontFamily="var(--p-font-mono)" fontSize="10" fontWeight="bold" textAnchor="middle">DOWNLOAD ATS-VERIFIED PDF</text>
+              <text x="200" y="189" fill="var(--interactive-text)" fontFamily="var(--p-font-mono)" fontSize="10" fontWeight="bold" textAnchor="middle">DOWNLOAD CLEAN PDF</text>
             </svg>
           </div>
           <div className="feature-card__body">

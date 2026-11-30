@@ -32,10 +32,10 @@ import { AmbientBackground } from '@/components/ghost-fibers';
 export const metadata: Metadata = {
   title: {
     template: '%s | EzCV',
-    default: 'EzCV — Free ATS CV Builder & Resume Optimizer by Kassa',
+    default: 'EzCV — Free Resume Builder & Job Match Tool by Kassa',
   },
   description:
-    'Craft Harvard-standard ATS resumes, score your profile against real job descriptions, and fix missing skills with semantic matching. Free, open-source, and client-side private.',
+    'Build clean, easy-to-read resumes and cover letters, compare them with job descriptions, and download print-ready PDFs. Free, open-source, and private.',
   robots: {
     index: true,
     follow: true,

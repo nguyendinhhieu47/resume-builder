@@ -54,7 +54,7 @@ export function HeroSection({}: HeroSectionProps) {
         <p className="hero__subtitle">{t('subtitle')}</p>
 
         <div className="hero__actions">
-          <Link href="/cv-builder" className="btn btn--primary">
+          <Link href="/dashboard?create=1" className="btn btn--primary">
             <span>{t('ctaPrimary')}</span>
           </Link>
           <Link href="/templates" className="btn btn--secondary">

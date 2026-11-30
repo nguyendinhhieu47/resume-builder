@@ -1,8 +1,10 @@
 {
   "nav": {
+    "home": "Home",
     "portfolio": "Portfolio",
     "createCv": "Create CV",
     "templates": "Templates",
+    "dashboard": "Dashboard",
     "blog": "Blog",
     "login": "Login",
     "cta": "Create CV",
@@ -10,30 +12,46 @@
     "saveAccount": "Save Account",
     "agents": "Agents / MCP"
   },
+  "workspace": {
+    "label": "Workspace",
+    "documents": "Documents",
+    "coverLetters": "Cover Letters",
+    "jobTracker": "Job Tracker",
+    "templates": "Templates",
+    "trash": "Trash (30d)",
+    "integrations": "AI Agents / MCP",
+    "backToHome": "Back to Home",
+    "guestMode": "Guest Mode",
+    "signInToSync": "Sign in to sync",
+    "saveGuestAccount": "Save guest account",
+    "signOut": "Sign out"
+  },
   "footer": {
-    "brandDesc": "The open-source CV builder for engineers and job seekers. Build, review, and score your resume for modern ATS.",
+    "brandDesc": "An open-source resume and cover letter builder focused on clear writing, helpful job matching, and reliable PDF export.",
     "platform": "Platform",
     "createCv": "Create CV",
-    "templatesCatalog": "CV Templates Catalog",
-    "jdMatcher": "JD Matcher & Scorer",
-    "skillGap": "Skill Gap Detector",
-    "blogLink": "ATS & Career Blog",
+    "templatesCatalog": "Resume Templates",
+    "jdMatcher": "Job Match Check",
+    "skillGap": "Skill Gap Hints",
+    "blogLink": "Career & Resume Guides",
     "resources": "Resources",
     "documentation": "Documentation",
-    "engineeringGuides": "ATS Engineering Guides",
+    "engineeringGuides": "Resume Writing Guides",
     "connect": "Connect",
     "email": "Email",
     "copyright": "© 2026 EzCV by Kassa. All rights reserved.",
-    "meta": "Open Source · 100% Privacy · Harvard ATS Standard"
+    "meta": "Open Source · Free to Use · Privacy-First"
   },
   "auth": {
     "signIn": "Sign In",
     "createAccount": "Create Account",
     "noAccount": "Don't have an account?",
     "hasAccount": "Already have an account?",
-    "mergeTitle": "Guest Session Detected ({docs} CV, {apps} Tracker)",
-    "mergeOption": "Merge my current guest resumes and applications into this account",
-    "guestUpgradeNotice": "Your current guest resumes and connected AI agents will automatically stay linked to this new account."
+    "mergeTitle": "Guest drafts found ({docs} CV, {apps} applications)",
+    "mergeOption": "Keep my current guest drafts and applications in this account",
+    "mergeHint": "Your unsaved guest resumes and job tracker entries will be moved into your account after signing in.",
+    "guestUpgradeTitle": "Guest drafts included",
+    "guestUpgradeNotice": "Your current guest resumes and connected tools stay linked to this new account automatically."
   },
   "general": {
     "savedLocally": "Saved locally",

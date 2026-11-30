@@ -11,23 +11,23 @@ const FEATURED_ARTICLES = [
   {
     id: '1',
     num: '01',
-    category: 'ATS Engineering',
-    title: 'Cách các hệ thống ATS (Workday, Greenhouse) phân tích CV của kỹ sư',
-    desc: 'Tìm hiểu lý do CV 2 cột hay bị lỗi đọc thứ tự và cách bố cục 1 cột chuẩn Harvard tối ưu tỷ lệ qua vòng lọc.',
+    category: 'ATS Basics',
+    title: 'Cách hệ thống lọc hồ sơ (ATS) đọc hiểu CV của bạn',
+    desc: 'Tìm hiểu vì sao bố cục 2 cột dễ bị rối thứ tự chữ và cách trình bày 1 cột giúp nhà tuyển dụng lẫn hệ thống đọc chính xác hơn.',
   },
   {
     id: '2',
     num: '02',
     category: 'Resume Writing',
-    title: 'Công thức Google XYZ: Viết bullet kinh nghiệm thuyết phục Tech Lead',
-    desc: 'Chuyển hóa mô tả công việc thụ động thành thành tích có số liệu cụ thể để tăng 3x cơ hội nhận phỏng vấn.',
+    title: 'Cách viết mô tả kinh nghiệm rõ ràng bằng kết quả thực tế',
+    desc: 'Chuyển các gạch đầu dòng chung chung thành thành tích cụ thể, dễ hiểu để người đọc nhanh chóng nắm được đóng góp của bạn.',
   },
   {
     id: '3',
     num: '03',
     category: 'JD Matching',
-    title: 'So khớp ngữ nghĩa JD & CV: Khắc phục lỗ hổng từ khóa trước khi nộp hồ sơ',
-    desc: 'Cách đọc đúng yêu cầu cốt lõi trong tin tuyển dụng IT và lồng ghép kỹ năng tự nhiên không nhồi nhét.',
+    title: 'Đối chiếu CV với mô tả công việc trước khi ứng tuyển',
+    desc: 'Cách nhận ra các kỹ năng quan trọng trong tin tuyển dụng và bổ sung tự nhiên vào CV mà không cần nhồi nhét từ khóa.',
   },
 ];
 

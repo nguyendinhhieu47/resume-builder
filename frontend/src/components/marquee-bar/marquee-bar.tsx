@@ -6,16 +6,16 @@
 import React from 'react';
 
 const MARQUEE_ITEMS = [
-  'ATS-Compliant CV Builder',
-  'Real-Time CV Scoring',
-  'Google XYZ Formula',
-  'Job Description Matcher',
-  'Skill Gap Detector',
-  'PDF Machine X-Ray',
-  'Typst PDF Engine (85ms)',
-  '100% Client-Side Privacy',
-  'Harvard Single-Column Layout',
-  'Zero Subscription Fees',
+  'Clean Resume Templates',
+  'Live PDF Preview',
+  'Job Match Check',
+  'Missing Keyword Hints',
+  'Cover Letter Builder',
+  'Application Tracker',
+  'Instant PDF Export',
+  'Free & Open Source',
+  'Privacy-First',
+  'No Watermarks',
 ];
 
 export function MarqueeBar() {

@@ -3,8 +3,8 @@ import React from 'react';
 import { CoverLetterWorkbench } from '@/features/cover-letter';
 
 export const metadata: Metadata = {
-  title: 'Cover Letter Builder — Live Preview & Typst PDF',
-  description: 'Draft ATS-ready cover letters synced with your resume and export vector PDFs via Typst.',
+  title: 'Cover Letter Builder',
+  description: 'Write clean cover letters paired with your resume and export them directly to PDF.',
 };
 
 interface CoverLetterPageProps {

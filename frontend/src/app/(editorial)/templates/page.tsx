@@ -11,11 +11,11 @@ import React from 'react';
 import { TemplateGallery } from '@/features/cv-workbench';
 
 export const metadata: Metadata = {
-  title: 'CV Templates Catalog — ATS-Optimized Formats',
+  title: 'Resume Templates',
   description:
-    'Browse Fortune 500 ATS-vetted resume templates. Single-column Harvard standard, modern Silicon Valley engineering, and developer monospace designs.',
+    'Browse clean single-column and two-column resume templates ready for clear reading and instant PDF export.',
 };
 
 export default function TemplatesPage() {
-  return <TemplateGallery />;
+  return <TemplateGallery variant="public" />;
 }
