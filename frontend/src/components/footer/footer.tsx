@@ -10,8 +10,14 @@ export function Footer() {
   const router = useRouter();
   const { theme } = useTheme();
 
-  // Hide footer in full-height interactive workbenches
-  if (pathname.startsWith('/cv-builder') || pathname.startsWith('/cover-letter-builder')) {
+  // Hide footer on dedicated workspace and interactive workbench shells
+  if (
+    pathname.startsWith('/dashboard') ||
+    pathname.startsWith('/applications') ||
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/cv-builder') ||
+    pathname.startsWith('/cover-letter-builder')
+  ) {
     return null;
   }
 
@@ -29,7 +35,7 @@ export function Footer() {
       signupLabel="Get ATS resume tips & product updates"
       placeholder="Email address"
       socials={[
-        { label: 'Create CV', href: '/cv-builder' },
+        { label: 'Create CV', href: '/dashboard?create=1' },
         { label: 'Templates', href: '/templates' },
         { label: 'Blog', href: '/blog' },
       ]}

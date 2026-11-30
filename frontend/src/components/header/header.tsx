@@ -38,16 +38,19 @@ export function Header() {
   }, []);
 
   const isBlog = pathname.startsWith('/blog');
-  const isPortfolio = pathname === '/' || pathname.startsWith('/#');
-  const isDashboard = pathname.startsWith('/dashboard');
-  const isApplications = pathname.startsWith('/applications');
+  const isHome = pathname === '/';
+  const isTemplates = pathname.startsWith('/templates');
 
-  // Dedicated builder header is used on full-screen workbench routes
-  if (pathname.startsWith('/cv-builder') || pathname.startsWith('/cover-letter-builder')) {
+  // Dedicated shells are used on Workspace (/dashboard, /applications, /settings) and Workbench routes
+  if (
+    pathname.startsWith('/dashboard') ||
+    pathname.startsWith('/applications') ||
+    pathname.startsWith('/settings') ||
+    pathname.startsWith('/cv-builder') ||
+    pathname.startsWith('/cover-letter-builder')
+  ) {
     return null;
   }
-
-  const isTemplates = pathname.startsWith('/templates');
 
   return (
     <>
@@ -68,11 +71,11 @@ export function Header() {
 
           <nav className={`header__nav ${mobileMenuOpen ? 'is-open' : ''}`} id="header-nav">
             <Link
-              href="/#features"
-              className={`header__nav-link ${isPortfolio ? 'is-active' : ''}`}
+              href="/"
+              className={`header__nav-link ${isHome ? 'is-active' : ''}`}
               onClick={() => setMobileMenuOpen(false)}
             >
-              {t('nav.portfolio')}
+              {t('nav.home')}
             </Link>
             <Link
               href="/templates"
@@ -80,20 +83,6 @@ export function Header() {
               onClick={() => setMobileMenuOpen(false)}
             >
               {t('nav.templates')}
-            </Link>
-            <Link
-              href="/dashboard"
-              className={`header__nav-link ${isDashboard ? 'is-active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Dashboard
-            </Link>
-            <Link
-              href="/applications"
-              className={`header__nav-link ${isApplications ? 'is-active' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              Tracker
             </Link>
             <Link
               href="/blog"
@@ -202,13 +191,13 @@ export function Header() {
               </Link>
             ) : sessionUser ? (
               <Link
-                href="/settings/integrations"
+                href="/dashboard"
                 className="header__login-btn"
-                id="header-agents-btn"
-                title={t('nav.agents')}
+                id="header-dashboard-btn"
+                title={t('nav.dashboard')}
                 onClick={() => setMobileMenuOpen(false)}
               >
-                <span>{t('nav.agents')}</span>
+                <span>{t('nav.dashboard')}</span>
               </Link>
             ) : (
               <Link
@@ -236,7 +225,7 @@ export function Header() {
               </Link>
             )}
 
-            <Link href="/cv-builder" className="header__cta">
+            <Link href="/dashboard?create=1" className="header__cta">
               {t('nav.cta')}
             </Link>
           </div>

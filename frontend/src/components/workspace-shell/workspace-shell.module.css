@@ -1,0 +1,335 @@
+.shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100svh;
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  position: relative;
+  z-index: 1;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-right: 1px solid var(--border-primary);
+  background-color: var(--bg-primary);
+  padding: 16px 12px 12px;
+  overflow-y: auto;
+}
+
+.brandRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+  padding: 0 4px;
+}
+
+.brandLink {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  text-decoration: none;
+  color: var(--text-primary);
+}
+
+.brandMark {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.brandTextCol {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.brandName {
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+
+.brandTag {
+  font-family: var(--p-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+}
+
+.iconActionBtn {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-secondary);
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all var(--p-dur-fast) var(--p-ease-out);
+}
+
+.iconActionBtn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  background-color: var(--bg-card-hover);
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.navRow {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 38px;
+  padding: 0 12px;
+  border-radius: var(--p-radius-full);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  text-decoration: none;
+  border: 1px solid transparent;
+  transition: all var(--p-dur-fast) var(--p-ease-out);
+}
+
+.navRow:hover {
+  color: var(--text-primary);
+  background-color: var(--bg-card-hover);
+}
+
+.navRowActive {
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  font-weight: 600;
+}
+
+.navRowActive:hover {
+  background-color: var(--interactive-hover);
+  color: var(--interactive-text);
+}
+
+.navLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+  min-height: 16px;
+}
+
+.divider {
+  height: 1px;
+  background-color: var(--border-secondary);
+  margin: 8px 4px;
+}
+
+.prefsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 6px;
+}
+
+.accountBox {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--p-radius);
+  border: 1px solid var(--border-secondary);
+  background-color: var(--bg-secondary);
+  text-decoration: none;
+  color: var(--text-primary);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.accountBox:hover {
+  border-color: var(--border-hover);
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--p-radius-full);
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.accountMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.accountName {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.accountSub {
+  font-size: 11px;
+  color: var(--text-tertiary);
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.mobileTopBar {
+  display: none;
+}
+
+.mobileTabBar {
+  display: none;
+}
+
+@media (max-width: 1023px) and (min-width: 640px) {
+  .shell {
+    grid-template-columns: 68px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    align-items: center;
+    padding: 14px 8px;
+  }
+
+  .brandRow {
+    flex-direction: column;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .brandTextCol,
+  .navLabel,
+  .extIcon,
+  .accountMeta,
+  .prefsLangWrap {
+    display: none;
+  }
+
+  .navRow {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .prefsRow {
+    justify-content: center;
+    padding: 4px 0;
+  }
+
+  .accountBox {
+    padding: 6px;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 639px) {
+  .shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .sidebar {
+    display: none;
+  }
+
+  .mobileTopBar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 52px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border-primary);
+    background-color: var(--bg-primary);
+  }
+
+  .mobileTopActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .mobileTabBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    height: 62px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--border-primary);
+    background-color: var(--bg-primary);
+  }
+
+  .mobileTab {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-tertiary);
+    text-decoration: none;
+  }
+
+  .mobileTabActive {
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+}

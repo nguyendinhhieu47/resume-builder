@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Plus,
   FileText,
@@ -15,7 +15,6 @@ import {
   RotateCcw,
   Share2,
   ExternalLink,
-  Briefcase,
   Lock,
   Globe,
   Pencil,
@@ -40,7 +39,25 @@ type DocFilter = 'all' | 'resume' | 'cover_letter' | 'trash';
 
 export function DashboardView() {
   const router = useRouter();
-  const [filter, setFilter] = useState<DocFilter>('all');
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get('tab');
+  const createParam = searchParams.get('create');
+  const templateParam = searchParams.get('template');
+
+  const filter: DocFilter =
+    tabParam === 'resume' || tabParam === 'cover_letter' || tabParam === 'trash'
+      ? tabParam
+      : 'all';
+
+  const handleFilterChange = useCallback(
+    (next: DocFilter) => {
+      router.replace(next === 'all' ? '/dashboard' : `/dashboard?tab=${next}`, {
+        scroll: false,
+      });
+    },
+    [router]
+  );
+
   const [search, setSearch] = useState('');
   const [layout, setLayout] = useState<'grid' | 'list'>('grid');
   const [docs, setDocs] = useState<StoredDocumentRecord[]>([]);
@@ -55,6 +72,7 @@ export function DashboardView() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [newResumeModalOpen, setNewResumeModalOpen] = useState(false);
   const [selectedIndustry, setSelectedIndustry] = useState<IndustryPresetId>('general');
+  const [preselectedTemplateId, setPreselectedTemplateId] = useState<string | null>(null);
 
   const reloadAll = useCallback(async () => {
     setLoading(true);
@@ -87,18 +105,38 @@ export function DashboardView() {
     return () => window.cancelAnimationFrame(id);
   }, [reloadAll]);
 
+  useEffect(() => {
+    if (createParam !== '1' && !templateParam) return;
+    const id = window.requestAnimationFrame(() => {
+      setPreselectedTemplateId(templateParam || null);
+      setNewResumeModalOpen(true);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [createParam, templateParam]);
+
+  const handleCloseNewResumeModal = useCallback(() => {
+    setNewResumeModalOpen(false);
+    setPreselectedTemplateId(null);
+    if (createParam || templateParam) {
+      router.replace('/dashboard', { scroll: false });
+    }
+  }, [createParam, templateParam, router]);
+
   const handleCreateResume = () => {
+    setPreselectedTemplateId(null);
     setNewResumeModalOpen(true);
   };
 
   const handleConfirmCreateResume = async (industry: IndustryPresetId) => {
+    const chosenTemplateId = preselectedTemplateId;
     setNewResumeModalOpen(false);
+    setPreselectedTemplateId(null);
     const starter = createStarterCvForIndustry(industry);
     const resumeCount = docs.filter((d) => d.docType === 'resume').length + 1;
     const created = await createWorkspaceDocument({
       docType: 'resume',
       title: `${starter.title} (${resumeCount})`,
-      templateId: starter.templateId,
+      templateId: chosenTemplateId || starter.templateId,
       designConfig: starter.designConfig,
       content: starter.content,
     });
@@ -167,22 +205,6 @@ export function DashboardView() {
     });
   }, [docs, trashedDocs, filter, search]);
 
-  const stats = useMemo(() => {
-    const resumes = docs.filter((d) => d.docType === 'resume');
-    const letters = docs.filter((d) => d.docType === 'cover_letter');
-    const totalViews = docs.reduce((acc, d) => acc + (d.viewCount || 0), 0);
-    const scored = resumes.filter((r) => typeof r.atsScore === 'number' && r.atsScore > 0);
-    const avgAts = scored.length
-      ? Math.round(scored.reduce((a, r) => a + (r.atsScore || 0), 0) / scored.length)
-      : 92;
-    return {
-      resumes: resumes.length,
-      letters: letters.length,
-      avgAts,
-      totalViews,
-    };
-  }, [docs]);
-
   const tabItems = useMemo(
     () => [
       { id: 'all' as DocFilter, label: `All (${docs.length})` },
@@ -205,19 +227,13 @@ export function DashboardView() {
     <div className={styles.page}>
       <header className={styles.hero}>
         <div>
-          <h1 className={styles.heroTitle}>Document Workspace</h1>
+          <h1 className={styles.heroTitle}>Documents</h1>
           <p className={styles.heroSub}>
-            {userSummary
-              ? `Signed in as ${userSummary.name} (@${username}) — synced with PostgreSQL & local mirror.`
-              : 'Local-first workspace active — sign in anytime to sync across devices and publish shareable links.'}
+            Create, organize, and share your resumes and cover letters.
           </p>
         </div>
 
         <div className={styles.heroActions}>
-          <Link href="/applications" className="btn btn--secondary">
-            <Briefcase size={14} />
-            <span>Job Tracker</span>
-          </Link>
           <button type="button" className="btn btn--secondary" onClick={handleCreateCoverLetter}>
             <Mail size={14} />
             <span>New Cover Letter</span>
@@ -229,30 +245,11 @@ export function DashboardView() {
         </div>
       </header>
 
-      <section className={styles.statsRow}>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>Active Resumes</span>
-          <span className={styles.statValue}>{stats.resumes}</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>Cover Letters</span>
-          <span className={styles.statValue}>{stats.letters}</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>Avg ATS Score</span>
-          <span className={styles.statValue}>{stats.avgAts}%</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>Public Link Views</span>
-          <span className={styles.statValue}>{stats.totalViews}</span>
-        </div>
-      </section>
-
       <div className={styles.toolbar}>
         <PillTabs
           items={tabItems}
           value={filter}
-          onChange={setFilter}
+          onChange={handleFilterChange}
           ariaLabel="Document categories"
         />
 
@@ -299,7 +296,7 @@ export function DashboardView() {
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
             {filter === 'trash'
               ? 'Deleted resumes and cover letters stay recoverable here for 30 days.'
-              : 'Create a new ATS Resume or Cover Letter to get started.'}
+              : 'Create a new resume or cover letter to get started.'}
           </span>
         </div>
       ) : (
@@ -435,7 +432,7 @@ export function DashboardView() {
       {newResumeModalOpen && (
         <div
           className={styles.modalBackdrop}
-          onClick={() => setNewResumeModalOpen(false)}
+          onClick={handleCloseNewResumeModal}
           role="dialog"
           aria-modal="true"
         >
@@ -448,6 +445,13 @@ export function DashboardView() {
             <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
               EzCV tailors section order, headings, social links, and starter examples to your industry. You can switch anytime inside the editor.
             </p>
+            {preselectedTemplateId ? (
+              <div>
+                <span className={styles.pillBadge}>
+                  Selected Template: {preselectedTemplateId}
+                </span>
+              </div>
+            ) : null}
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
               {(['general', 'business', 'creative', 'tech', 'academic'] as IndustryPresetId[]).map(
@@ -485,7 +489,7 @@ export function DashboardView() {
               <button
                 type="button"
                 className="btn btn--secondary"
-                onClick={() => setNewResumeModalOpen(false)}
+                onClick={handleCloseNewResumeModal}
               >
                 Cancel
               </button>
@@ -549,7 +553,7 @@ export function DashboardView() {
           <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
             <h3 style={{ margin: 0 }}>Share “{shareDoc.title}”</h3>
             <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-              Publish a read-only link with live Typst PDF download and optional password protection.
+              Publish a read-only link with PDF download and optional password protection.
             </p>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>

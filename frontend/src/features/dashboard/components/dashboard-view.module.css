@@ -1,8 +1,8 @@
 .page {
-  max-width: var(--p-max-width);
+  max-width: 1200px;
   width: 100%;
   margin: 0 auto;
-  padding: var(--p-sp-40) var(--p-sp-24) var(--p-sp-80);
+  padding: var(--p-sp-32) var(--p-sp-32) var(--p-sp-64);
   display: flex;
   flex-direction: column;
   gap: var(--p-sp-24);
@@ -37,36 +37,6 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-}
-
-.statsRow {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--p-sp-16);
-}
-
-.statCard {
-  padding: var(--p-sp-16) var(--p-sp-20);
-  border-radius: var(--p-radius);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.statLabel {
-  font-family: var(--p-font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: var(--p-ls-caps);
-  color: var(--text-tertiary);
-}
-
-.statValue {
-  font-size: var(--p-fs-2xl);
-  font-weight: var(--p-fw-bold);
-  color: var(--text-primary);
 }
 
 .toolbar {
@@ -302,15 +272,15 @@
 }
 
 @media (max-width: 960px) {
-  .statsRow {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 640px) {
+  .page {
+    padding: 20px 16px 88px;
+  }
   .grid {
     grid-template-columns: 1fr;
   }
