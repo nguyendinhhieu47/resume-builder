@@ -8,6 +8,7 @@
 import React, { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 
+import { InfoTooltip } from '@/components';
 import { GuestSummarySchema, type GuestSummary } from '@/contracts/auth.contract';
 import { apiClient } from '@/lib/api-client';
 import {
@@ -89,13 +90,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
       {hasGuestData && guestSummary ? (
-        <div className={styles.mergeCard}>
-          <div className={styles.mergeTitle}>
-            {t('mergeTitle', {
-              docs: guestSummary.documentsCount,
-              apps: guestSummary.applicationsCount,
-            })}
-          </div>
+        <div className={styles.mergeRow}>
           <label className={styles.mergeOption}>
             <input
               type="checkbox"
@@ -105,6 +100,15 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
             />
             <span>{t('mergeOption')}</span>
           </label>
+          <InfoTooltip
+            icon="info"
+            title={t('mergeTitle', {
+              docs: guestSummary.documentsCount,
+              apps: guestSummary.applicationsCount,
+            })}
+            content={t('mergeHint')}
+            align="right"
+          />
         </div>
       ) : null}
 

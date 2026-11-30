@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 export default function LoginPage() {
   return (
     <div style={{ width: '100%', maxWidth: '380px', margin: '0 auto' }}>
-      <CrosshairCard title="SIGN IN">
+      <CrosshairCard title="Sign In">
         <LoginForm />
 
         <div
@@ -48,11 +48,11 @@ export default function LoginPage() {
           </div>
 
           <Link
-            href="/cv-builder"
+            href="/dashboard"
             className="btn btn--ghost"
             style={{ width: '100%', justifyContent: 'center', fontSize: 'var(--p-fs-xs)' }}
           >
-            ← Back to CV Workbench
+            ← Back to Dashboard
           </Link>
         </div>
       </CrosshairCard>

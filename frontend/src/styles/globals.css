@@ -74,6 +74,11 @@ button {
   outline: none;
 }
 
+select option {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
 ::selection {
   background-color: var(--signal-accent);
   color: var(--text-inverse);

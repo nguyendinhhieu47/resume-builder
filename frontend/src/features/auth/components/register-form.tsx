@@ -6,7 +6,6 @@
 'use client';
 
 import React, { useState, useSyncExternalStore, useTransition } from 'react';
-import { useTranslations } from 'next-intl';
 
 import {
   getClientSessionSnapshot,
@@ -24,7 +23,6 @@ export interface RegisterFormProps {
 }
 
 export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterFormProps) {
-  const t = useTranslations('common.auth');
   const sessionUser = useSyncExternalStore(
     subscribeClientSession,
     getClientSessionSnapshot,
@@ -74,8 +72,6 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
-      {isGuest ? <div className={styles.guestNotice}>{t('guestUpgradeNotice')}</div> : null}
-
       <div className={styles.fieldGroup}>
         <label htmlFor="register-name" className={styles.label}>
           Full Name

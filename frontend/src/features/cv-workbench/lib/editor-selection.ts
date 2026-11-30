@@ -72,7 +72,7 @@ export function getEntrySummaries(content: CvContent, sectionId: ListSectionId):
       return content.education.map((e) => ({
         id: e.id,
         title: e.institution,
-        subtitle: '',
+        subtitle: join(e.degree, e.field),
         hidden: Boolean(e.hidden),
       }));
     case 'skills':
@@ -114,7 +114,7 @@ export function getEntrySummaries(content: CvContent, sectionId: ListSectionId):
       return (content.interests ?? []).map((i) => ({
         id: i.id,
         title: i.name,
-        subtitle: '',
+        subtitle: (i.keywords ?? []).slice(0, 4).join(', '),
         hidden: Boolean(i.hidden),
       }));
     case 'volunteer':

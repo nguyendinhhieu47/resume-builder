@@ -115,6 +115,7 @@
    ============================================================ */
 :root,
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg-primary:     #08080A;
   --bg-secondary:   rgba(18, 18, 21, 0.88);
   --bg-tertiary:    rgba(28, 28, 32, 0.94);
@@ -147,6 +148,7 @@
    SEMANTIC TOKENS — Light Mode (Clean Monochrome Paper)
    ============================================================ */
 [data-theme="light"] {
+  color-scheme: light;
   --p-violet-400:    #09090B;
   --bg-primary:     #FAFAFA;
   --bg-secondary:   #FFFFFF;

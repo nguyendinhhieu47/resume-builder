@@ -12,17 +12,17 @@ import React from 'react';
 import Link from 'next/link';
 
 import { CrosshairCard } from '@/components';
-import { RegisterForm } from '@/features/auth';
+import { RegisterForm, RegisterGuestHint } from '@/features/auth';
 
 export const metadata: Metadata = {
   title: 'Create Account',
-  description: 'Create an account to save your CV profiles, track revisions, and sync across devices.',
+  description: 'Create an account to save your CVs, track applications, and access them from any device.',
 };
 
 export default function RegisterPage() {
   return (
     <div style={{ width: '100%', maxWidth: '380px', margin: '0 auto' }}>
-      <CrosshairCard title="CREATE ACCOUNT">
+      <CrosshairCard title="Create Account" headerAction={<RegisterGuestHint />}>
         <RegisterForm />
 
         <div
@@ -52,11 +52,11 @@ export default function RegisterPage() {
           </div>
 
           <Link
-            href="/cv-builder"
+            href="/dashboard"
             className="btn btn--ghost"
             style={{ width: '100%', justifyContent: 'center', fontSize: 'var(--p-fs-xs)' }}
           >
-            ← Back to CV Workbench
+            ← Back to Dashboard
           </Link>
         </div>
       </CrosshairCard>

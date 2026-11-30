@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -24,6 +24,9 @@ import {
   Sparkles,
   Briefcase,
   Plug,
+  Menu,
+  Globe,
+  Check,
 } from 'lucide-react';
 import type { IndustryPresetId } from '@/contracts/cv.contract';
 import { ConnectAgentDialog } from '@/features/agent-integrations';
@@ -37,10 +40,12 @@ import {
 } from '../lib/export-utils';
 import { getTemplateById } from '../lib/templates';
 import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
-import { LanguageSwitcher } from '@/components';
+import { LanguageSwitcher, PillTabs, type PillTabItem } from '@/components';
 import styles from './builder-toolbar.module.css';
 
 const INDUSTRY_OPTIONS: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
+
+type ToolbarModeId = 'split' | 'templates' | 'design' | 'ai' | 'ats';
 
 interface BuilderToolbarProps {
   builder: UseCvBuilderReturn;
@@ -51,7 +56,6 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     cv,
     viewMode,
     setViewMode,
-    atsResult,
     saveStatus,
     canUndo,
     canRedo,
@@ -67,13 +71,61 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
   const locale = useLocale();
   const tWorkbench = useTranslations('workbench');
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [industrySubmenuOpen, setIndustrySubmenuOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [connectDialogOpen, setConnectDialogOpen] = useState(false);
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!moreMenuOpen && !exportMenuOpen) return;
+
+    const handlePointerDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (moreMenuOpen && moreMenuRef.current && !moreMenuRef.current.contains(target)) {
+        setMoreMenuOpen(false);
+        setIndustrySubmenuOpen(false);
+      }
+      if (exportMenuOpen && exportMenuRef.current && !exportMenuRef.current.contains(target)) {
+        setExportMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setMoreMenuOpen(false);
+        setIndustrySubmenuOpen(false);
+        setExportMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [moreMenuOpen, exportMenuOpen]);
+
+  const modeTabs = useMemo<PillTabItem<ToolbarModeId>[]>(
+    () => [
+      { id: 'split', label: tWorkbench('toolbar.editorPreview'), icon: <Columns size={13} /> },
+      { id: 'templates', label: tWorkbench('toolbar.templates'), icon: <LayoutTemplate size={13} /> },
+      { id: 'design', label: tWorkbench('toolbar.design'), icon: <Palette size={13} /> },
+      { id: 'ai', label: tWorkbench('toolbar.aiTailor'), icon: <Sparkles size={13} /> },
+      { id: 'ats', label: tWorkbench('toolbar.check'), icon: <ShieldCheck size={13} /> },
+    ],
+    [tWorkbench]
+  );
+
+  const activeModeTab: ToolbarModeId = viewMode === 'preview' ? 'split' : viewMode;
+  const currentIndustry: IndustryPresetId = cv.designConfig?.industry || 'general';
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -129,23 +181,17 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     }
   };
 
-  const getScoreColor = (val: number) => {
-    if (val >= 85) return 'var(--p-status-nominal)';
-    if (val >= 65) return 'var(--p-status-partial)';
-    return 'var(--p-status-gap)';
-  };
-
   return (
     <>
       <header className={styles.toolbar} role="toolbar" aria-label="Resume Builder Toolbar">
         {/* Left: Back button, Title & Undo/Redo */}
         <div className={styles.leftGroup}>
           <Link
-            href={builder.documentId ? '/dashboard' : '/'}
+            href="/dashboard"
             className={styles.backBtn}
-            title={builder.documentId ? 'Back to Dashboard' : tWorkbench('toolbar.backTitle')}
+            title="Back to Dashboard"
             id="toolbar-back-btn"
-            aria-label={tWorkbench('toolbar.backTitle')}
+            aria-label="Back to Dashboard"
           >
             <ArrowLeft size={15} />
           </Link>
@@ -190,95 +236,19 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
           </div>
         </div>
 
-        {/* Center: 4 Mode Switcher Tabs (Write, Templates, Design, Check) */}
-        <div className={styles.centerGroup}>
-          <button
-            type="button"
-            className={`${styles.modeTab} ${viewMode === 'split' ? styles.modeTabActive : ''}`}
-            onClick={() => setViewMode('split')}
-            id="toolbar-tab-editor"
-          >
-            <Columns size={13} />
-            <span>{tWorkbench('toolbar.editorPreview')}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`${styles.modeTab} ${viewMode === 'templates' ? styles.modeTabActive : ''}`}
-            onClick={() => setViewMode('templates')}
-            id="toolbar-tab-templates"
-          >
-            <LayoutTemplate size={13} />
-            <span>{tWorkbench('toolbar.templates')}</span>
-          </button>
-
-          <button
-            type="button"
-            className={`${styles.modeTab} ${viewMode === 'design' ? styles.modeTabActive : ''}`}
-            onClick={() => setViewMode('design')}
-            id="toolbar-tab-design"
-          >
-            <Palette size={13} />
-            <span>Design</span>
-          </button>
-
-          <button
-            type="button"
-            className={`${styles.modeTab} ${viewMode === 'ai' ? styles.modeTabActive : ''}`}
-            onClick={() => setViewMode('ai')}
-            id="toolbar-tab-ai"
-          >
-            <Sparkles size={13} />
-            <span>AI Tailor</span>
-          </button>
-
-          <button
-            type="button"
-            className={`${styles.modeTab} ${viewMode === 'ats' ? styles.modeTabActive : ''}`}
-            onClick={() => setViewMode('ats')}
-            id="toolbar-tab-check"
-          >
-            <ShieldCheck size={13} />
-            <span>{tWorkbench('toolbar.check')}</span>
-          </button>
+        {/* Center: Mode Switcher Tabs via shared PillTabs */}
+        <div className={styles.centerWrap}>
+          <PillTabs
+            items={modeTabs}
+            value={activeModeTab}
+            onChange={setViewMode}
+            size="compact"
+            ariaLabel="Workspace views"
+          />
         </div>
 
-        {/* Right: Score, Import, History & Export Dropdown */}
+        {/* Right: History icon, Export split button & Hamburger menu */}
         <div className={styles.rightGroup}>
-          <label className={styles.industrySelectWrap} title={tWorkbench('sections.industryLabel')}>
-            <Briefcase size={12} />
-            <select
-              className={styles.industrySelect}
-              value={cv.designConfig?.industry || 'general'}
-              onChange={(e) => setIndustryPreset(e.target.value as IndustryPresetId)}
-              aria-label={tWorkbench('sections.industryLabel')}
-              id="toolbar-industry-select"
-            >
-              {INDUSTRY_OPTIONS.map((pid) => (
-                <option key={pid} value={pid}>
-                  {getIndustryCopy(pid, locale).shortLabel}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <button
-            type="button"
-            className={styles.scorePill}
-            onClick={() => setViewMode(viewMode === 'ats' ? 'split' : 'ats')}
-            title={tWorkbench('check.title')}
-          >
-            <span style={{ color: 'var(--text-tertiary)' }}>{tWorkbench('toolbar.atsScore')}:</span>
-            <span
-              className={styles.scorePillValue}
-              style={{ color: getScoreColor(atsResult.score) }}
-            >
-              {atsResult.score}/100
-            </span>
-          </button>
-
-          <LanguageSwitcher style={{ height: '28px', padding: '0 10px', fontSize: '11px' }} />
-
           <input
             ref={fileInputRef}
             type="file"
@@ -286,44 +256,19 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
             style={{ display: 'none' }}
             onChange={handleImportFile}
           />
-          <button
-            type="button"
-            className="btn btn--secondary"
-            style={{ fontSize: '11px', padding: '6px 12px', gap: '5px' }}
-            onClick={() => fileInputRef.current?.click()}
-            title="Import EzCV JSON or JSON Resume"
-          >
-            <Upload size={12} />
-            <span>Import</span>
-          </button>
 
           <button
             type="button"
-            className="btn btn--secondary"
-            style={{ fontSize: '11px', padding: '6px 12px', gap: '5px' }}
-            onClick={() => setConnectDialogOpen(true)}
-            title={tWorkbench('toolbar.connectAgent')}
-            id="toolbar-connect-agent-btn"
-          >
-            <Plug size={12} />
-            <span>{tWorkbench('toolbar.connectAgent')}</span>
-          </button>
-
-          <button
-            type="button"
-            className="btn btn--secondary"
-            style={{ fontSize: '11px', padding: '6px 12px', gap: '5px' }}
+            className={styles.iconPillBtn}
             onClick={() => setHistoryModalOpen(true)}
-            title={tWorkbench('toolbar.history')}
+            title={`${tWorkbench('toolbar.history')} (${versions.length})`}
+            aria-label={tWorkbench('toolbar.history')}
             id="toolbar-history-btn"
           >
-            <History size={12} />
-            <span>
-              {tWorkbench('toolbar.history')} ({versions.length})
-            </span>
+            <History size={14} />
           </button>
 
-          <div className={styles.exportDropdownWrap}>
+          <div className={styles.exportDropdownWrap} ref={exportMenuRef}>
             <div className={styles.splitBtnGroup}>
               <button
                 type="button"
@@ -351,8 +296,13 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                   borderBottomLeftRadius: 0,
                   borderLeft: '1px solid rgba(0,0,0,0.18)',
                 }}
-                onClick={() => setExportMenuOpen((o) => !o)}
+                onClick={() => {
+                  setMoreMenuOpen(false);
+                  setIndustrySubmenuOpen(false);
+                  setExportMenuOpen((o) => !o);
+                }}
                 aria-label="More export formats"
+                aria-expanded={exportMenuOpen}
               >
                 <ChevronDown size={13} />
               </button>
@@ -407,6 +357,118 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                 >
                   <Printer size={13} />
                   <span>Browser Print</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className={styles.moreMenuWrap} ref={moreMenuRef}>
+            <button
+              type="button"
+              className={styles.iconPillBtn}
+              onClick={() => {
+                setExportMenuOpen(false);
+                setMoreMenuOpen((o) => {
+                  if (o) setIndustrySubmenuOpen(false);
+                  return !o;
+                });
+              }}
+              aria-label={tWorkbench('toolbar.moreOptions')}
+              aria-expanded={moreMenuOpen}
+              aria-haspopup="menu"
+              title={tWorkbench('toolbar.moreOptions')}
+              id="toolbar-more-btn"
+            >
+              <Menu size={15} />
+            </button>
+
+            {moreMenuOpen && (
+              <div className={styles.moreMenu} role="menu">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.moreMenuSubTrigger}
+                  onClick={() => setIndustrySubmenuOpen((open) => !open)}
+                  aria-expanded={industrySubmenuOpen}
+                  id="toolbar-industry-menu-btn"
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <Briefcase size={14} />
+                    <span>{tWorkbench('sections.industryLabel')}</span>
+                  </span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <span className={styles.moreMenuCurrentTag}>
+                      {getIndustryCopy(currentIndustry, locale).shortLabel}
+                    </span>
+                    <ChevronDown
+                      size={13}
+                      className={industrySubmenuOpen ? styles.moreMenuChevronOpen : ''}
+                    />
+                  </span>
+                </button>
+
+                {industrySubmenuOpen && (
+                  <div className={styles.moreMenuSubList}>
+                    {INDUSTRY_OPTIONS.map((pid) => {
+                      const isSelected = currentIndustry === pid;
+                      return (
+                        <button
+                          key={pid}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={isSelected}
+                          className={`${styles.moreMenuSubItem} ${isSelected ? styles.moreMenuSubItemActive : ''}`}
+                          onClick={() => {
+                            setIndustryPreset(pid);
+                            setIndustrySubmenuOpen(false);
+                          }}
+                        >
+                          <span>{getIndustryCopy(pid, locale).shortLabel}</span>
+                          {isSelected ? <Check size={13} /> : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className={styles.moreMenuDivider} />
+
+                <div className={styles.moreMenuRow}>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <Globe size={14} />
+                    <span>{tWorkbench('toolbar.language')}</span>
+                  </span>
+                  <LanguageSwitcher style={{ height: '24px', padding: '0 8px', fontSize: '11px' }} />
+                </div>
+
+                <div className={styles.moreMenuDivider} />
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.exportMenuItem}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    fileInputRef.current?.click();
+                  }}
+                  title="Import EzCV JSON or JSON Resume"
+                >
+                  <Upload size={14} />
+                  <span>{tWorkbench('toolbar.import')}</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={styles.exportMenuItem}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setConnectDialogOpen(true);
+                  }}
+                  id="toolbar-connect-agent-btn"
+                >
+                  <Plug size={14} />
+                  <span>{tWorkbench('toolbar.connectAgent')}</span>
                 </button>
               </div>
             )}

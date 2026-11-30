@@ -6,6 +6,7 @@ import styles from './pill-tabs.module.css';
 export interface PillTabItem<T extends string = string> {
   id: T;
   label: string;
+  icon?: React.ReactNode;
 }
 
 export interface PillTabsProps<T extends string = string> {
@@ -13,6 +14,7 @@ export interface PillTabsProps<T extends string = string> {
   value: T;
   onChange: (value: T) => void;
   ariaLabel?: string;
+  size?: 'default' | 'compact';
   className?: string;
 }
 
@@ -35,6 +37,7 @@ export function PillTabs<T extends string = string>({
   value,
   onChange,
   ariaLabel = 'Filter categories',
+  size = 'default',
   className = '',
 }: PillTabsProps<T>) {
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -93,10 +96,12 @@ export function PillTabs<T extends string = string>({
     return () => observer.disconnect();
   }, [measure]);
 
+  const isCompact = size === 'compact';
+
   return (
     <div
       ref={listRef}
-      className={`${styles.tablist}${className ? ` ${className}` : ''}`}
+      className={`${styles.tablist}${isCompact ? ` ${styles.tablistCompact}` : ''}${className ? ` ${className}` : ''}`}
       role="tablist"
       aria-label={ariaLabel}
     >
@@ -122,10 +127,11 @@ export function PillTabs<T extends string = string>({
             type="button"
             role="tab"
             aria-selected={isActive}
-            className={`${styles.tab} ${isActive ? styles.tabActive : ''}`}
+            className={`${styles.tab}${isCompact ? ` ${styles.tabCompact}` : ''} ${isActive ? styles.tabActive : ''}`}
             onClick={() => onChange(item.id)}
           >
-            {item.label}
+            {item.icon}
+            <span>{item.label}</span>
           </button>
         );
       })}

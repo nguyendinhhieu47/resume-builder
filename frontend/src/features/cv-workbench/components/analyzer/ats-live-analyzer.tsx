@@ -12,11 +12,11 @@ import {
   CheckCircle2,
   AlertTriangle,
   Lightbulb,
-  FileCheck2,
   Zap,
   Target,
   Radio,
 } from 'lucide-react';
+import { InfoTooltip } from '@/components';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { JdMatcherForm } from '../editor/jd-matcher-form';
 import styles from './ats-live-analyzer.module.css';
@@ -88,6 +88,13 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
             <div className="badge badge--neutral" style={{ fontSize: '11px' }}>
               {t('harvardFormat')}
             </div>
+
+            <InfoTooltip
+              icon="lightbulb"
+              title={t('complianceGuarantee')}
+              content={t('complianceDesc')}
+              align="right"
+            />
           </div>
           <span style={{ fontFamily: 'var(--p-font-mono)', fontSize: '11px', color: 'var(--text-tertiary)' }}>
             {t('keywordMatch')} <strong style={{ color: getScoreColor(breakdown.keywordMatch) }}>{breakdown.keywordMatch}%</strong>
@@ -233,35 +240,6 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
           </div>
         </>
       )}
-
-      {/* ATS Pipeline Note */}
-      <div
-        style={{
-          marginTop: 'auto',
-          padding: '12px',
-          backgroundColor: 'var(--bg-sunken)',
-          border: '1px dashed var(--border-secondary)',
-          borderRadius: 'var(--p-radius)',
-          fontSize: '11px',
-          color: 'var(--text-tertiary)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '6px',
-            fontFamily: 'var(--p-font-mono)',
-            fontWeight: 700,
-            marginBottom: '4px',
-            color: 'var(--text-secondary)',
-          }}
-        >
-          <FileCheck2 size={13} />
-          {t('complianceGuarantee')}
-        </div>
-        {t('complianceDesc')}
-      </div>
     </div>
   );
 }

@@ -1,0 +1,106 @@
+.triggerWrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.triggerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-secondary);
+  background-color: var(--bg-secondary);
+  color: var(--text-tertiary);
+  cursor: pointer;
+  transition: color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              background-color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.triggerBtn:hover,
+.triggerBtn:focus-visible {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  background-color: var(--bg-elevated, var(--bg-sunken));
+  outline: none;
+}
+
+.popover {
+  position: absolute;
+  z-index: 80;
+  width: 270px;
+  max-width: min(290px, 82vw);
+  padding: 10px 12px;
+  border-radius: var(--p-radius);
+  background-color: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+  color: var(--text-secondary);
+  font-family: var(--p-font-display);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 400;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 140ms ease,
+              transform 140ms ease,
+              visibility 140ms ease;
+}
+
+.sideBottom {
+  top: calc(100% + 8px);
+  transform: translateY(-4px);
+}
+
+.sideTop {
+  bottom: calc(100% + 8px);
+  transform: translateY(4px);
+}
+
+.alignRight {
+  right: 0;
+}
+
+.alignLeft {
+  left: 0;
+}
+
+.alignCenter {
+  left: 50%;
+}
+
+.sideBottom.alignCenter {
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.sideTop.alignCenter {
+  transform: translateX(-50%) translateY(4px);
+}
+
+.triggerWrap:hover .popover,
+.triggerWrap:focus-within .popover {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.triggerWrap:hover .alignCenter,
+.triggerWrap:focus-within .alignCenter {
+  transform: translateX(-50%) translateY(0);
+}
+
+.popoverTitle {
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}

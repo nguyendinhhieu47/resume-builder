@@ -164,6 +164,46 @@ export function EducationForm({ builder, embedded = false, entryId }: EducationF
                 />
               </div>
             </div>
+
+            <div className={styles.bulletListWrap}>
+              <label className={styles.label}>{t('highlightsLabel')}</label>
+              {(edu.highlights ?? []).map((item, bIdx) => (
+                <div key={bIdx} className={styles.bulletItem}>
+                  <input
+                    type="text"
+                    className={`${styles.input} ${styles.bulletInput}`}
+                    value={item}
+                    onChange={(e) => {
+                      const updated = [...(edu.highlights ?? [])];
+                      updated[bIdx] = e.target.value;
+                      updateEducation(edu.id, { highlights: updated });
+                    }}
+                    placeholder={t('highlightPlaceholder')}
+                  />
+                  <button
+                    type="button"
+                    className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                    onClick={() => {
+                      const updated = (edu.highlights ?? []).filter((_, i) => i !== bIdx);
+                      updateEducation(edu.id, { highlights: updated });
+                    }}
+                    title={t('removeHighlight')}
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </div>
+              ))}
+              <button
+                type="button"
+                className="btn btn--secondary"
+                onClick={() =>
+                  updateEducation(edu.id, { highlights: [...(edu.highlights ?? []), ''] })
+                }
+                style={{ alignSelf: 'flex-start' }}
+              >
+                <Plus size={13} /> {t('addHighlight')}
+              </button>
+            </div>
           </div>
         );
       })}

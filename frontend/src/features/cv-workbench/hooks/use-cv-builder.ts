@@ -8,6 +8,7 @@
 'use client';
 
 import { useState, useReducer, useMemo, useCallback, useEffect, useRef } from 'react';
+import { ApiError } from '@/lib/api-client';
 import type {
   CvDetail,
   DesignConfig,
@@ -81,6 +82,7 @@ export interface RemoteAgentNotice {
 
 export interface PendingRemoteUpdate extends RemoteAgentNotice {
   cv: CvDetail;
+  serverUpdatedAt?: string;
 }
 
 export interface UseCvBuilderReturn {
@@ -200,7 +202,6 @@ const DEFAULT_DESIGN_BASE: DesignConfig = {
   fontSize: 10.5,
   lineHeight: 0.62,
   marginMm: 16,
-  sidebarPosition: 'left',
 };
 
 export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBuilderReturn {
@@ -210,7 +211,8 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     createInitialHistoryState
   );
   const { current: cv, past, future, hydrated, dirty } = historyState;
-  const saveStatus: 'saved' | 'saving' = dirty ? 'saving' : 'saved';
+  const [isSavingToServer, setIsSavingToServer] = useState(false);
+  const saveStatus: 'saved' | 'saving' = dirty || isSavingToServer ? 'saving' : 'saved';
 
   const [activeDocumentId, setActiveDocumentId] = useState<string | undefined>(documentId);
   const [remoteNotice, setRemoteNotice] = useState<RemoteAgentNotice | null>(null);
@@ -224,12 +226,79 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   const [zoom, setZoom] = useState<number>(1.0);
   const [targetJd, setTargetJd] = useState<string>('');
 
+  const atsResult = useMemo(() => evaluateAtsCompliance(cv, targetJd), [cv, targetJd]);
+
   const dirtyRef = useRef(dirty);
   const cvRef = useRef(cv);
+  const atsScoreRef = useRef(atsResult.score);
+  const serverUpdatedAtRef = useRef<string | null>(null);
+  const inFlightSaveRef = useRef(false);
+  const saveSeqRef = useRef(0);
+  const saveTimerRef = useRef<number | null>(null);
+
   useEffect(() => {
     dirtyRef.current = dirty;
     cvRef.current = cv;
-  }, [dirty, cv]);
+    atsScoreRef.current = atsResult.score;
+  }, [dirty, cv, atsResult.score]);
+
+  const flushSaveToServer = useCallback(
+    async (snapshotCv: CvDetail, score: number, opts?: { keepalive?: boolean }) => {
+      try {
+        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(snapshotCv));
+      } catch {
+        // Ignore storage quota errors
+      }
+
+      if (!activeDocumentId) {
+        setCv({ __op: 'markSaved' });
+        return;
+      }
+
+      const seq = ++saveSeqRef.current;
+      inFlightSaveRef.current = true;
+      setIsSavingToServer(true);
+
+      try {
+        const saved = await updateWorkspaceDocument(
+          activeDocumentId,
+          {
+            title: snapshotCv.title,
+            templateId: snapshotCv.templateId,
+            atsScore: score,
+            designConfig: snapshotCv.designConfig,
+            content: snapshotCv.content,
+            expectedUpdatedAt: serverUpdatedAtRef.current ?? undefined,
+          },
+          { keepalive: opts?.keepalive }
+        );
+        if (saved?.updatedAt) {
+          serverUpdatedAtRef.current = saved.updatedAt;
+        }
+        if (seq === saveSeqRef.current) {
+          setCv({ __op: 'markSaved' });
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 409) {
+          const latest = await fetchWorkspaceDocumentById(activeDocumentId);
+          if (latest) {
+            setPendingRemoteUpdate({
+              clientName: 'MCP Agent',
+              toolName: 'update',
+              cv: normalizeLegacyPersonalLinks(toCvDetail(latest, snapshotCv)),
+              serverUpdatedAt: latest.updatedAt,
+            });
+          }
+        }
+      } finally {
+        if (seq === saveSeqRef.current) {
+          inFlightSaveRef.current = false;
+          setIsSavingToServer(false);
+        }
+      }
+    },
+    [activeDocumentId]
+  );
 
   useAgentEvents({
     enabled: Boolean(activeDocumentId),
@@ -246,9 +315,10 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
             toolName: event.toolName || 'update',
             versionId: event.versionId,
           };
-          if (dirtyRef.current) {
-            setPendingRemoteUpdate({ ...info, cv: nextCv });
+          if (dirtyRef.current || inFlightSaveRef.current) {
+            setPendingRemoteUpdate({ ...info, cv: nextCv, serverUpdatedAt: doc.updatedAt });
           } else {
+            serverUpdatedAtRef.current = doc.updatedAt;
             setCv({ __op: 'remoteSync', cv: nextCv });
             setRemoteNotice(info);
           }
@@ -271,6 +341,7 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
       designConfig: currentCv.designConfig,
       content: currentCv.content,
     });
+    serverUpdatedAtRef.current = created.updatedAt;
     setActiveDocumentId(created.id);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -283,10 +354,19 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   const clearRemoteNotice = useCallback(() => setRemoteNotice(null), []);
   const acceptRemoteUpdate = useCallback(() => {
     if (!pendingRemoteUpdate) return;
+    if (pendingRemoteUpdate.serverUpdatedAt) {
+      serverUpdatedAtRef.current = pendingRemoteUpdate.serverUpdatedAt;
+    }
     setCv({ __op: 'remoteSync', cv: pendingRemoteUpdate.cv });
     setPendingRemoteUpdate(null);
   }, [pendingRemoteUpdate]);
-  const dismissRemoteUpdate = useCallback(() => setPendingRemoteUpdate(null), []);
+  const dismissRemoteUpdate = useCallback(() => {
+    if (pendingRemoteUpdate?.serverUpdatedAt) {
+      serverUpdatedAtRef.current = pendingRemoteUpdate.serverUpdatedAt;
+    }
+    setPendingRemoteUpdate(null);
+    void flushSaveToServer(cvRef.current, atsScoreRef.current);
+  }, [pendingRemoteUpdate, flushSaveToServer]);
 
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
@@ -296,6 +376,7 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
           if (documentId) {
             const doc = await fetchWorkspaceDocumentById(documentId);
             if (doc) {
+              serverUpdatedAtRef.current = doc.updatedAt;
               hydratedCv = normalizeLegacyPersonalLinks(
                 toCvDetail(doc, initialCv ?? SAMPLE_CV_DATA)
               );
@@ -329,29 +410,45 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     return () => cancelAnimationFrame(raf);
   }, [documentId, initialCv]);
 
-  const atsResult = useMemo(() => evaluateAtsCompliance(cv, targetJd), [cv, targetJd]);
-
   useEffect(() => {
     if (!hydrated || !dirty) return;
-    const timer = window.setTimeout(() => {
-      try {
-        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(cv));
-      } catch {
-        // Ignore storage quota errors
-      }
-      if (activeDocumentId) {
-        void updateWorkspaceDocument(activeDocumentId, {
-          title: cv.title,
-          templateId: cv.templateId,
-          atsScore: atsResult.score,
-          designConfig: cv.designConfig,
-          content: cv.content,
-        });
-      }
-      setCv({ __op: 'markSaved' });
+    if (saveTimerRef.current !== null) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+    saveTimerRef.current = window.setTimeout(() => {
+      saveTimerRef.current = null;
+      void flushSaveToServer(cv, atsResult.score);
     }, 450);
-    return () => window.clearTimeout(timer);
-  }, [cv, hydrated, dirty, activeDocumentId, atsResult.score]);
+    return () => {
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+    };
+  }, [cv, hydrated, dirty, atsResult.score, flushSaveToServer]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const flushNow = () => {
+      if (!dirtyRef.current || !activeDocumentId) return;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      void flushSaveToServer(cvRef.current, atsScoreRef.current, { keepalive: true });
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        flushNow();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pagehide', flushNow);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pagehide', flushNow);
+    };
+  }, [activeDocumentId, flushSaveToServer]);
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
@@ -603,7 +700,7 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
       content: {
         ...prev.content,
         skills: prev.content.skills.filter(
-          (item) => item.id !== nameOrId && item.name !== nameOrId
+          (item, idx) => item.id !== nameOrId && item.name !== nameOrId && `skill-${idx}` !== nameOrId
         ),
       },
     }));
@@ -613,8 +710,10 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
       ...prev,
       content: {
         ...prev.content,
-        skills: prev.content.skills.map((item) =>
-          item.id === nameOrId || item.name === nameOrId ? { ...item, hidden: !item.hidden } : item
+        skills: prev.content.skills.map((item, idx) =>
+          item.id === nameOrId || item.name === nameOrId || `skill-${idx}` === nameOrId
+            ? { ...item, hidden: !item.hidden }
+            : item
         ),
       },
     }));

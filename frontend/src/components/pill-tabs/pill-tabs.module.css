@@ -63,3 +63,17 @@
 .tabActive:hover {
   color: var(--interactive-text);
 }
+
+.tablistCompact {
+  flex-wrap: nowrap;
+  padding: 3px;
+  gap: 2px;
+  background-color: var(--bg-sunken);
+  border-color: var(--border-primary);
+}
+
+.tabCompact {
+  padding: 5px 12px;
+  font-size: 11px;
+  gap: 5px;
+}

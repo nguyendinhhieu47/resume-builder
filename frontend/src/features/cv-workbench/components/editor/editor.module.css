@@ -709,6 +709,8 @@
 
 /* Drill-down panel (overview -> entry list -> entry form) */
 .drillBar {
+  position: relative;
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -799,7 +801,76 @@
   color: var(--text-tertiary);
 }
 
-/* Entry detail mode: hide the trailing "add another" button of the wrapped list form */
+/* Single outer accordion card for collapsible list entries */
+.entryAccordionCard {
+  margin-bottom: 10px;
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+  background-color: var(--bg-secondary);
+  overflow: hidden;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.entryAccordionCard:hover {
+  border-color: var(--border-hover);
+}
+
+.entryAccordionCardOpen {
+  border-color: var(--border-secondary);
+}
+
+.entryAccordionCardActive {
+  border-color: var(--text-primary);
+}
+
+.entryAccordionCardHidden {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.entryAccordionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+  user-select: none;
+  color: var(--text-primary);
+  background-color: var(--bg-secondary);
+  border-bottom: 1px solid transparent;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.entryAccordionHeader:hover {
+  background-color: var(--bg-sunken);
+}
+
+.entryAccordionCardOpen .entryAccordionHeader {
+  border-bottom-color: var(--border-secondary);
+}
+
+.entryAccordionBody {
+  padding: 16px;
+  background-color: var(--bg-primary);
+}
+
+/* Entry detail mode: flatten the wrapped form card & hide duplicate top/bottom chrome */
+.entryMode .entryCard {
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 0;
+  opacity: 1;
+}
+
+.entryMode .entryTopBar {
+  display: none;
+}
+
 .entryMode > button:last-child,
 .entryMode > div > button:last-child {
   display: none;

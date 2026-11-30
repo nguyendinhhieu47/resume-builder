@@ -17,3 +17,5 @@ export * from './ghost-fibers';
 export * from './pill-tabs';
 export * from './editorial-skeleton';
 export * from './pdf-live-canvas';
+export * from './workspace-shell';
+export * from './info-tooltip';

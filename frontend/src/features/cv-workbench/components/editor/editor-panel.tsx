@@ -31,9 +31,14 @@ import {
   Pencil,
   Check,
   Plus,
+  Eye,
+  EyeOff,
+  Trash2,
 } from 'lucide-react';
 import type { ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import { InfoTooltip } from '@/components';
 import {
+  getIndustryCopy,
   resolveEffectiveSectionOrder,
   resolveSectionHeading,
 } from '@/lib/resume-presets';
@@ -98,20 +103,44 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     moveSectionOrder,
     updateCustomSectionTitle,
     addProfile,
+    removeProfile,
+    toggleProfileVisibility,
     addExperience,
+    removeExperience,
+    toggleExperienceVisibility,
     addEducation,
+    removeEducation,
+    toggleEducationVisibility,
     addSkill,
+    removeSkill,
+    toggleSkillVisibility,
     addProject,
+    removeProject,
+    toggleProjectVisibility,
     addLanguage,
+    removeLanguage,
+    toggleLanguageVisibility,
     addAward,
+    removeAward,
+    toggleAwardVisibility,
     addCertification,
+    removeCertification,
+    toggleCertificationVisibility,
     addInterest,
+    removeInterest,
+    toggleInterestVisibility,
     addVolunteer,
+    removeVolunteer,
+    toggleVolunteerVisibility,
     addReference,
+    removeReference,
+    toggleReferenceVisibility,
   } = builder;
 
   const locale = useLocale();
   const t = useTranslations('workbench.sections');
+  const tBasics = useTranslations('workbench.basics');
+  const tExp = useTranslations('workbench.experience');
   const [editingTitleKey, setEditingTitleKey] = useState<ResumeSectionOrderKey | null>(null);
   // Several entries can be open at once; selection tracks the one opened/focused last.
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
@@ -320,9 +349,18 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   );
 
   if (resolvedSelection?.kind === 'header') {
+    const industryTip = getIndustryCopy(cv.designConfig?.industry, locale).atsTipBody;
     return (
       <div className={styles.unifiedContainer}>
-        {renderBar([basicsMeta.label])}
+        {renderBar(
+          [basicsMeta.label],
+          <InfoTooltip
+            icon="lightbulb"
+            title={tBasics('atsTipTitle')}
+            content={industryTip}
+            align="right"
+          />
+        )}
         <div className={styles.sectionsScrollArea}>
           <BasicsForm builder={builder} embedded />
         </div>
@@ -330,9 +368,27 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     );
   }
 
+  const entryActionsBySection: Record<
+    ListSectionId,
+    { toggleVisibility: (id: string) => void; remove: (id: string) => void }
+  > = {
+    profiles: { toggleVisibility: toggleProfileVisibility, remove: removeProfile },
+    experience: { toggleVisibility: toggleExperienceVisibility, remove: removeExperience },
+    education: { toggleVisibility: toggleEducationVisibility, remove: removeEducation },
+    skills: { toggleVisibility: toggleSkillVisibility, remove: removeSkill },
+    projects: { toggleVisibility: toggleProjectVisibility, remove: removeProject },
+    languages: { toggleVisibility: toggleLanguageVisibility, remove: removeLanguage },
+    awards: { toggleVisibility: toggleAwardVisibility, remove: removeAward },
+    certifications: { toggleVisibility: toggleCertificationVisibility, remove: removeCertification },
+    interests: { toggleVisibility: toggleInterestVisibility, remove: removeInterest },
+    volunteer: { toggleVisibility: toggleVolunteerVisibility, remove: removeVolunteer },
+    references: { toggleVisibility: toggleReferenceVisibility, remove: removeReference },
+  };
+
   if (resolvedSelection?.kind === 'section' || resolvedSelection?.kind === 'item') {
     const meta = findMeta(resolvedSelection.sectionId);
     const entries = getEntrySummaries(cv.content, resolvedSelection.sectionId);
+    const sectionActions = entryActionsBySection[resolvedSelection.sectionId];
     return (
       <div className={styles.unifiedContainer}>
         {renderBar(
@@ -360,39 +416,41 @@ export function EditorPanel({ builder }: EditorPanelProps) {
               const isSelectedEntry =
                 resolvedSelection.kind === 'item' && resolvedSelection.itemId === entry.id;
               const isOpen = expandedKeys.has(entryKey) || isSelectedEntry;
+              const toggleEntry = () => {
+                setExpandedKeys((prev) => {
+                  const next = new Set(prev);
+                  if (resolvedSelection.kind === 'item') {
+                    next.add(`${resolvedSelection.sectionId}:${resolvedSelection.itemId}`);
+                  }
+                  if (isOpen) next.delete(entryKey);
+                  else next.add(entryKey);
+                  return next;
+                });
+                setSelection(
+                  isOpen
+                    ? { kind: 'section', sectionId: resolvedSelection.sectionId }
+                    : { kind: 'item', sectionId: resolvedSelection.sectionId, itemId: entry.id }
+                );
+              };
+
               return (
-                <div key={entry.id} data-entry-id={entry.id} style={{ marginBottom: '8px' }}>
-                  <button
-                    type="button"
+                <div
+                  key={entry.id}
+                  data-entry-id={entry.id}
+                  className={`${styles.entryAccordionCard} ${isOpen ? styles.entryAccordionCardOpen : ''} ${isSelectedEntry ? styles.entryAccordionCardActive : ''} ${entry.hidden ? styles.entryAccordionCardHidden : ''}`}
+                >
+                  <div
+                    role="button"
+                    tabIndex={0}
                     aria-expanded={isOpen}
-                    className={`${styles.drillRow} ${entry.hidden ? styles.drillRowHidden : ''} ${isSelectedEntry ? styles.drillRowActive : ''}`}
-                    style={{
-                      marginBottom: 0,
-                      ...(isOpen
-                        ? {
-                            borderBottomLeftRadius: 0,
-                            borderBottomRightRadius: 0,
-                            borderColor: isSelectedEntry
-                              ? 'var(--text-primary)'
-                              : 'var(--border-secondary)',
-                          }
-                        : {}),
-                    }}
-                    onClick={() => {
-                      setExpandedKeys((prev) => {
-                        const next = new Set(prev);
-                        if (resolvedSelection.kind === 'item') {
-                          next.add(`${resolvedSelection.sectionId}:${resolvedSelection.itemId}`);
-                        }
-                        if (isOpen) next.delete(entryKey);
-                        else next.add(entryKey);
-                        return next;
-                      });
-                      setSelection(
-                        isOpen
-                          ? { kind: 'section', sectionId: resolvedSelection.sectionId }
-                          : { kind: 'item', sectionId: resolvedSelection.sectionId, itemId: entry.id }
-                      );
+                    className={styles.entryAccordionHeader}
+                    onClick={toggleEntry}
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        toggleEntry();
+                      }
                     }}
                   >
                     <div className={styles.drillRowMain}>
@@ -408,17 +466,41 @@ export function EditorPanel({ builder }: EditorPanelProps) {
                           {t('drillHidden')}
                         </span>
                       ) : null}
+                      <button
+                        type="button"
+                        className={styles.iconBtn}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          sectionActions.toggleVisibility(entry.id);
+                        }}
+                        title={entry.hidden ? tExp('includePdf') : tExp('hidePdf')}
+                        aria-label={entry.hidden ? tExp('includePdf') : tExp('hidePdf')}
+                      >
+                        {entry.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
+                      </button>
+                      <button
+                        type="button"
+                        className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setExpandedKeys((prev) => {
+                            const next = new Set(prev);
+                            next.delete(entryKey);
+                            return next;
+                          });
+                          sectionActions.remove(entry.id);
+                        }}
+                        title={tExp('deleteEntry')}
+                        aria-label={tExp('deleteEntry')}
+                      >
+                        <Trash2 size={14} />
+                      </button>
                       {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
                     </div>
-                  </button>
+                  </div>
                   {isOpen ? (
                     <div
-                      className={`${styles.accordionContent} ${styles.entryMode}`}
-                      style={{
-                        border: `1px solid ${isSelectedEntry ? 'var(--text-primary)' : 'var(--border-secondary)'}`,
-                        borderTop: 0,
-                        borderRadius: '0 0 var(--p-radius) var(--p-radius)',
-                      }}
+                      className={`${styles.entryAccordionBody} ${styles.entryMode}`}
                       onFocusCapture={() => {
                         const next: EditorSelection = {
                           kind: 'item',
