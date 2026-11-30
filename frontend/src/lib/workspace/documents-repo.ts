@@ -137,7 +137,9 @@ export async function updateWorkspaceDocument(
     content: CvContent | CoverLetterContent;
     isPublic: boolean;
     sharePassword: string;
-  }>
+    expectedUpdatedAt: string;
+  }>,
+  options?: { keepalive?: boolean }
 ): Promise<StoredDocumentRecord | null> {
   await ensureSession();
   if (hasActiveClientSession()) {
@@ -147,11 +149,12 @@ export async function updateWorkspaceDocument(
         {
           method: 'PATCH',
           body: patch,
+          keepalive: options?.keepalive,
         }
       );
       return upsertLocalDocument(updated);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
+      if (err instanceof ApiError && (err.status === 403 || err.status === 409)) {
         throw err;
       }
       // Fall through to local mirror when offline

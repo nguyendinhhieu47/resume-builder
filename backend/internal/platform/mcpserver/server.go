@@ -53,7 +53,9 @@ func NewHandler(deps Dependencies) http.Handler {
 		Logger: deps.Logger,
 		Instructions: "EzCV MCP server. Authenticated tokens can read/update resumes, cover letters, version history, and job applications. " +
 			"Unauthenticated requests may use stateless tools (get_content_schema, validate_cv_content, list_templates, analyze_ats, rewrite_bullet). " +
-			"Always call get_content_schema or validate_cv_content before update_document_content.",
+			"IMPORTANT: Users can edit documents manually in the web editor between MCP calls. " +
+			"Always call get_document immediately before modifying a document to read the user's latest manual edits and current updatedAt. " +
+			"Prefer patch_document_content for section or personalInfo field updates; both patch_document_content and update_document_content require expectedUpdatedAt and reject stale writes with CONFLICT_STALE_DOCUMENT.",
 	})
 
 	docmcp.Register(server, docmcp.Dependencies{

@@ -311,9 +311,9 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 
 	type updateContentIn struct {
 		DocumentID        string         `json:"documentId" jsonschema:"UUID of the document to update"`
+		ExpectedUpdatedAt string         `json:"expectedUpdatedAt" jsonschema:"Required RFC3339 updatedAt timestamp from the latest get_document response (prevents overwriting user manual edits)"`
 		Content           map[string]any `json:"content" jsonschema:"Complete validated content JSON object"`
 		Title             *string        `json:"title,omitempty" jsonschema:"Optional updated title"`
-		ExpectedUpdatedAt *string        `json:"expectedUpdatedAt,omitempty" jsonschema:"Optional RFC3339 timestamp for optimistic concurrency check"`
 	}
 	type writeOut struct {
 		Document  DocumentDTO `json:"document"`
@@ -321,7 +321,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "update_document_content",
-		Description: "Update a document's content JSON. Automatically creates a pre-edit version snapshot, validates against the schema, and emits a live workbench update.",
+		Description: "Replace a document's complete content JSON. Always call get_document first and pass expectedUpdatedAt to avoid overwriting user manual edits; prefer patch_document_content for section-level edits. Automatically creates a pre-edit snapshot and emits a live workbench update.",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in updateContentIn) (*mcp.CallToolResult, writeOut, error) {
 		docID, err := uuid.Parse(strings.TrimSpace(in.DocumentID))
@@ -344,7 +344,13 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			recordAudit(ctx, deps.Agents, p, req, "update_document_content", &docID, nil, "error")
 			return nil, writeOut{}, err
 		}
-		expectedTime, err := parseOptionalTime(in.ExpectedUpdatedAt)
+		if strings.TrimSpace(in.ExpectedUpdatedAt) == "" {
+			return nil, writeOut{}, errs.Validation(
+				"EXPECTED_UPDATED_AT_REQUIRED",
+				"expectedUpdatedAt is required to prevent overwriting manual edits. Call get_document first to read the latest content and updatedAt, merge your changes, then retry.",
+			)
+		}
+		expectedTime, err := parseOptionalTime(&in.ExpectedUpdatedAt)
 		if err != nil {
 			return nil, writeOut{}, err
 		}
@@ -354,6 +360,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		updated, snapID, err := deps.Docs.UpdateWithSnapshot(ctx, p.UserID, docID, docapp.UpdateCommand{
 			Title:             in.Title,
 			Content:           contentRaw,
+			ValidateContent:   true,
 			IsGuest:           p.IsAnonymous,
 			ExpectedUpdatedAt: expectedTime,
 			AutoSnapshotLabel: &snapLabel,
@@ -364,6 +371,60 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		}
 		recordAudit(ctx, deps.Agents, p, req, "update_document_content", &docID, snapID, "ok")
 		publishDocEvent(deps.Broker, p.UserID, updated, snapID, client, "update_document_content")
+		return nil, writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}, nil
+	})
+
+	type patchContentIn struct {
+		DocumentID        string         `json:"documentId" jsonschema:"UUID of the document to patch"`
+		ExpectedUpdatedAt string         `json:"expectedUpdatedAt" jsonschema:"Required RFC3339 updatedAt timestamp from the latest get_document response"`
+		Patch             map[string]any `json:"patch" jsonschema:"Partial content JSON object containing only the sections or personalInfo fields to update (e.g. {\"skills\": [...]} or {\"personalInfo\": {\"phone\": \"...\"}})"`
+		Title             *string        `json:"title,omitempty" jsonschema:"Optional updated title"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "patch_document_content",
+		Description: "Safely merge partial section or personalInfo edits onto the latest server document content without overwriting untouched sections. Requires expectedUpdatedAt from the latest get_document response, validates the merged document against schema, creates a pre-edit snapshot, and notifies the live web editor.",
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in patchContentIn) (*mcp.CallToolResult, writeOut, error) {
+		docID, err := uuid.Parse(strings.TrimSpace(in.DocumentID))
+		if err != nil || docID == uuid.Nil {
+			return nil, writeOut{}, errs.Validation("INVALID_ID", "documentId must be a valid UUID")
+		}
+		p, err := requireScope(ctx, agentdomain.ScopeDocsWrite, &docID)
+		if err != nil {
+			return nil, writeOut{}, err
+		}
+		if len(in.Patch) == 0 {
+			return nil, writeOut{}, errs.Validation("INVALID_PATCH", "patch must be a non-empty JSON object")
+		}
+		if strings.TrimSpace(in.ExpectedUpdatedAt) == "" {
+			return nil, writeOut{}, errs.Validation(
+				"EXPECTED_UPDATED_AT_REQUIRED",
+				"expectedUpdatedAt is required to prevent overwriting manual edits. Call get_document first to read the latest content and updatedAt, then retry.",
+			)
+		}
+		expectedTime, err := parseOptionalTime(&in.ExpectedUpdatedAt)
+		if err != nil {
+			return nil, writeOut{}, err
+		}
+		patchRaw, err := json.Marshal(in.Patch)
+		if err != nil {
+			return nil, writeOut{}, errs.Validation("INVALID_JSON", "Invalid patch object")
+		}
+
+		client := resolveClientName(p, req)
+		snapLabel := fmt.Sprintf("Before MCP: %s – patch_document_content", client)
+		updated, snapID, err := deps.Docs.UpdateWithSnapshot(ctx, p.UserID, docID, docapp.UpdateCommand{
+			Title:             in.Title,
+			ContentPatch:      patchRaw,
+			IsGuest:           p.IsAnonymous,
+			ExpectedUpdatedAt: expectedTime,
+			AutoSnapshotLabel: &snapLabel,
+		})
+		if err != nil {
+			recordAudit(ctx, deps.Agents, p, req, "patch_document_content", &docID, nil, "error")
+			return nil, writeOut{}, err
+		}
+		recordAudit(ctx, deps.Agents, p, req, "patch_document_content", &docID, snapID, "ok")
+		publishDocEvent(deps.Broker, p.UserID, updated, snapID, client, "patch_document_content")
 		return nil, writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}, nil
 	})
 
@@ -491,7 +552,7 @@ func registerPrompts(s *mcp.Server) {
 		docID := req.Params.Arguments["documentId"]
 		jd := req.Params.Arguments["jobDescription"]
 		msg := fmt.Sprintf(
-			"1. Call get_document with id=%q.\n2. Call get_content_schema if needed.\n3. Rewrite summary and experience/project highlights using Google's XYZ formula ('Accomplished [X] as measured by [Y], by doing [Z]') aligned with this JD without fabricating experience:\n\n%s\n\n4. Call validate_cv_content then update_document_content passing expectedUpdatedAt.",
+			"1. Call get_document with id=%q.\n2. Call get_content_schema if needed.\n3. Rewrite summary and experience/project highlights using Google's XYZ formula ('Accomplished [X] as measured by [Y], by doing [Z]') aligned with this JD without fabricating experience:\n\n%s\n\n4. Prefer patch_document_content (for edited sections only) or validate_cv_content + update_document_content passing expectedUpdatedAt from step 1.",
 			docID, jd,
 		)
 		return &mcp.GetPromptResult{

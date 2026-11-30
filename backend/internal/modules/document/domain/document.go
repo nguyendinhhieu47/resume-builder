@@ -266,6 +266,45 @@ func ensureJSONObject(raw json.RawMessage) json.RawMessage {
 	return raw
 }
 
+// MergeContentPatch merges a partial JSON content patch onto existing document content.
+// Nested JSON objects (such as personalInfo) are merged field-by-field; top-level arrays or scalars replace that section.
+func MergeContentPatch(existing, patch json.RawMessage) (json.RawMessage, error) {
+	base := make(map[string]any)
+	if len(existing) > 0 {
+		if err := json.Unmarshal(existing, &base); err != nil {
+			return nil, errs.Internal("INVALID_EXISTING_CONTENT", "Existing document content is corrupted", err)
+		}
+	}
+
+	var patchMap map[string]any
+	if err := json.Unmarshal(patch, &patchMap); err != nil || patchMap == nil {
+		return nil, errs.Validation("INVALID_PATCH", "patch must be a JSON object")
+	}
+
+	for k, v := range patchMap {
+		if patchSub, ok := v.(map[string]any); ok {
+			if baseSub, okBase := base[k].(map[string]any); okBase && baseSub != nil {
+				mergedSub := make(map[string]any, len(baseSub)+len(patchSub))
+				for subK, subV := range baseSub {
+					mergedSub[subK] = subV
+				}
+				for subK, subV := range patchSub {
+					mergedSub[subK] = subV
+				}
+				base[k] = mergedSub
+				continue
+			}
+		}
+		base[k] = v
+	}
+
+	out, err := json.Marshal(base)
+	if err != nil {
+		return nil, errs.Validation("INVALID_PATCH", "Failed to serialize merged content")
+	}
+	return out, nil
+}
+
 // ── Domain Ports ────────────────────────────────────────────────────────────
 
 type SharePasswordHasher interface {

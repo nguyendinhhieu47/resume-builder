@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AgentEventSchema, type AgentEventPayload } from '@/contracts/agent.contract';
 import { hasActiveClientSession } from '@/lib/workspace/types';
 
@@ -11,9 +11,18 @@ export interface UseAgentEventsOptions {
 
 export function useAgentEvents({ enabled = true, onEvent }: UseAgentEventsOptions): void {
   const onEventRef = useRef(onEvent);
+  const [sessionTick, setSessionTick] = useState(0);
+
   useEffect(() => {
     onEventRef.current = onEvent;
   }, [onEvent]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleSessionChange = () => setSessionTick((n) => n + 1);
+    window.addEventListener('ezcv:session-changed', handleSessionChange);
+    return () => window.removeEventListener('ezcv:session-changed', handleSessionChange);
+  }, []);
 
   useEffect(() => {
     if (!enabled || typeof window === 'undefined' || !hasActiveClientSession()) {
@@ -41,5 +50,5 @@ export function useAgentEvents({ enabled = true, onEvent }: UseAgentEventsOption
       source.removeEventListener('agent.connected', handleMessage);
       source.close();
     };
-  }, [enabled]);
+  }, [enabled, sessionTick]);
 }

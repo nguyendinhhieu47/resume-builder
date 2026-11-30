@@ -70,7 +70,11 @@ func (r *stubDocRepo) Create(_ context.Context, d docdomain.Document) (docdomain
 	return d, nil
 }
 func (r *stubDocRepo) Save(_ context.Context, d docdomain.Document) (docdomain.Document, error) {
-	d.UpdatedAt = time.Now().UTC()
+	now := time.Now().UTC()
+	if prev, ok := r.docs[d.ID]; ok && !now.Truncate(time.Millisecond).After(prev.UpdatedAt.Truncate(time.Millisecond)) {
+		now = prev.UpdatedAt.Add(2 * time.Millisecond)
+	}
+	d.UpdatedAt = now
 	r.docs[d.ID] = d
 	return d, nil
 }
@@ -338,6 +342,24 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 		t.Fatal("expected schema validation error on invalid content")
 	}
 
+	// update_document_content rejects missing expectedUpdatedAt
+	missingTsUpdate, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "update_document_content",
+		Arguments: map[string]any{
+			"documentId": doc1.ID.String(),
+			"content": map[string]any{
+				"personalInfo": map[string]any{"fullName": "Alex Mercer", "title": "Staff", "email": "alex@example.com"},
+				"experience":   []any{},
+				"education":    []any{},
+				"skills":       []any{},
+				"projects":     []any{},
+			},
+		},
+	})
+	if err == nil && !missingTsUpdate.IsError {
+		t.Fatal("expected error when expectedUpdatedAt is omitted")
+	}
+
 	// update_document_content rejects stale expectedUpdatedAt
 	staleUpdate, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{
 		Name: "update_document_content",
@@ -380,6 +402,90 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	}
 	if !strings.Contains(*verRepo.versions[0].Label, "claude-code") {
 		t.Fatalf("expected snapshot label to mention claude-code, got %v", verRepo.versions[0].Label)
+	}
+
+	// Simulate manual user edit in the browser after MCP edit:
+	// stale timestamp held by agent must be rejected, and fresh patch_document_content preserves manual edits.
+	var mcpResult struct {
+		Document struct {
+			UpdatedAt string `json:"updatedAt"`
+		} `json:"document"`
+	}
+	if unmErr := json.Unmarshal([]byte(okUpdate.Content[0].(*mcp.TextContent).Text), &mcpResult); unmErr != nil {
+		t.Fatalf("unmarshal okUpdate response: %v", unmErr)
+	}
+	manualContent := json.RawMessage(`{
+		"personalInfo": {"fullName": "Alex Mercer", "title": "Principal Engineer", "email": "alex@example.com", "phone": "+84 999 888 777"},
+		"experience": [{"id": "00000000-0000-4000-8000-000000000099", "company": "Manual Edit Co", "position": "Architect", "startDate": "2025-01-01", "endDate": null, "highlights": ["Edited manually in UI"]}],
+		"education": [],
+		"skills": [],
+		"projects": []
+	}`)
+	manualSaved, manualErr := docSvc.Update(context.Background(), guestID, doc1.ID, docapp.UpdateCommand{
+		Content: manualContent,
+	})
+	if manualErr != nil {
+		t.Fatalf("manual web update failed: %v", manualErr)
+	}
+
+	// Agent tries update_document_content with pre-manual-edit timestamp -> rejected!
+	staleAfterManual, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "update_document_content",
+		Arguments: map[string]any{
+			"documentId":        doc1.ID.String(),
+			"expectedUpdatedAt": mcpResult.Document.UpdatedAt,
+			"content": map[string]any{
+				"personalInfo": map[string]any{"fullName": "Alex Mercer", "title": "Overwritten", "email": "alex@example.com"},
+				"experience":   []any{},
+				"education":    []any{},
+				"skills":       []any{},
+				"projects":     []any{},
+			},
+		},
+	})
+	if err == nil && !staleAfterManual.IsError {
+		t.Fatal("expected stale MCP update after manual browser edit to fail with conflict")
+	}
+
+	// Agent calls get_document to observe manual edit and fresh updatedAt, then patches only skills.
+	freshRes, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "get_document",
+		Arguments: map[string]any{"id": doc1.ID.String()},
+	})
+	if err != nil || freshRes.IsError {
+		t.Fatalf("get_document failed: err=%v res=%+v", err, freshRes)
+	}
+	var freshDTO struct {
+		UpdatedAt string `json:"updatedAt"`
+	}
+	_ = json.Unmarshal([]byte(freshRes.Content[0].(*mcp.TextContent).Text), &freshDTO)
+
+	patchRes, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{
+		Name: "patch_document_content",
+		Arguments: map[string]any{
+			"documentId":        doc1.ID.String(),
+			"expectedUpdatedAt": freshDTO.UpdatedAt,
+			"patch": map[string]any{
+				"skills": []any{map[string]any{"name": "Backend", "keywords": []string{"Golang", "Kafka"}}},
+			},
+		},
+	})
+	if err != nil || patchRes.IsError {
+		t.Fatalf("patch_document_content failed: err=%v res=%+v", err, patchRes)
+	}
+
+	latestDoc, _ := docSvc.Get(context.Background(), guestID, doc1.ID)
+	var verified struct {
+		PersonalInfo map[string]any   `json:"personalInfo"`
+		Experience   []map[string]any `json:"experience"`
+		Skills       []map[string]any `json:"skills"`
+	}
+	_ = json.Unmarshal(latestDoc.Content, &verified)
+	if verified.PersonalInfo["phone"] != "+84 999 888 777" || len(verified.Experience) != 1 || verified.Experience[0]["company"] != "Manual Edit Co" {
+		t.Fatalf("expected manual edits preserved after patch_document_content (manual ts=%v), got %+v", manualSaved.UpdatedAt, verified)
+	}
+	if len(verified.Skills) != 1 || verified.Skills[0]["name"] != "Backend" {
+		t.Fatalf("expected patched skills applied, got %+v", verified.Skills)
 	}
 
 	// Verify realtime events received (agent.connected + document.updated)

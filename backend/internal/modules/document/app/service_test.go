@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -218,5 +220,91 @@ func TestGuestQuotaPublicForbiddenAndOptimisticSnapshot(t *testing.T) {
 	}
 	if updated.Title != newTitle {
 		t.Fatalf("expected updated title %q, got %q", newTitle, updated.Title)
+	}
+}
+
+func TestDocumentContentPatchMergesWithoutOverwritingManualEdits(t *testing.T) {
+	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
+	vers := &memVerRepo{}
+	svc := NewService(uow.Noop{}, repo, vers, stubHasher{})
+	uid := uuid.New()
+
+	initialContent := json.RawMessage(`{
+		"personalInfo": {
+			"fullName": "Nguyen Dinh Hieu",
+			"title": "Backend Developer",
+			"email": "hieu@example.com",
+			"phone": "0819530009"
+		},
+		"experience": [
+			{
+				"id": "00000000-0000-4000-8000-000000000001",
+				"company": "FPT Software",
+				"position": "Backend Developer",
+				"startDate": "2025-06-01",
+				"endDate": null,
+				"highlights": ["Built manual edit bullet"]
+			}
+		],
+		"education": [],
+		"skills": [{"name": "Languages", "keywords": ["PHP"]}],
+		"projects": []
+	}`)
+
+	created, err := svc.Create(context.Background(), domain.NewDocumentParams{
+		UserID:  uid,
+		Title:   "Hieu CV",
+		Content: initialContent,
+	})
+	if err != nil {
+		t.Fatalf("create failed: %v", err)
+	}
+
+	// Patch only skills and personalInfo.phone — manual experience & email must remain intact.
+	patched, _, err := svc.UpdateWithSnapshot(context.Background(), uid, created.ID, UpdateCommand{
+		ContentPatch:      json.RawMessage(`{"personalInfo":{"phone":"+84 819 530 009"},"skills":[{"name":"Languages","keywords":["Golang","Java"]}]}`),
+		ExpectedUpdatedAt: &created.UpdatedAt,
+	})
+	if err != nil {
+		t.Fatalf("content patch failed: %v", err)
+	}
+
+	var parsed struct {
+		PersonalInfo map[string]any   `json:"personalInfo"`
+		Experience   []map[string]any `json:"experience"`
+		Skills       []map[string]any `json:"skills"`
+	}
+	if unmarshalErr := json.Unmarshal(patched.Content, &parsed); unmarshalErr != nil {
+		t.Fatalf("unmarshal patched content: %v", unmarshalErr)
+	}
+	if parsed.PersonalInfo["email"] != "hieu@example.com" || parsed.PersonalInfo["phone"] != "+84 819 530 009" {
+		t.Fatalf("expected merged personalInfo preserving email and updating phone, got %+v", parsed.PersonalInfo)
+	}
+	if len(parsed.Experience) != 1 || parsed.Experience[0]["company"] != "FPT Software" {
+		t.Fatalf("expected untouched experience preserved, got %+v", parsed.Experience)
+	}
+	if len(parsed.Skills) != 1 || parsed.Skills[0]["name"] != "Languages" {
+		t.Fatalf("expected patched skills, got %+v", parsed.Skills)
+	}
+
+	// Schema validation rejects invalid email in ContentPatch.
+	if _, _, badErr := svc.UpdateWithSnapshot(context.Background(), uid, created.ID, UpdateCommand{
+		ContentPatch:      json.RawMessage(`{"personalInfo":{"email":"not-an-email"}}`),
+		ExpectedUpdatedAt: &patched.UpdatedAt,
+	}); !errs.IsKind(badErr, errs.KindValidation) {
+		t.Fatalf("expected KindValidation for invalid patched email, got %v", badErr)
+	}
+
+	// Stale ExpectedUpdatedAt returns KindConflict containing server timestamp hint.
+	stale := patched.UpdatedAt.Add(-time.Second)
+	_, _, conflictErr := svc.UpdateWithSnapshot(context.Background(), uid, created.ID, UpdateCommand{
+		ContentPatch:      json.RawMessage(`{"skills":[]}`),
+		ExpectedUpdatedAt: &stale,
+	})
+	if !errs.IsKind(conflictErr, errs.KindConflict) {
+		t.Fatalf("expected KindConflict for stale patch, got %v", conflictErr)
+	}
+	if !strings.Contains(conflictErr.Error(), "get_document") {
+		t.Fatalf("expected conflict message to mention get_document, got %v", conflictErr)
 	}
 }

@@ -25,15 +25,16 @@ type CreateDocumentRequest struct {
 }
 
 type UpdateDocumentRequest struct {
-	Title         *string         `json:"title"`
-	Slug          *string         `json:"slug"`
-	TemplateID    *string         `json:"templateId"`
-	Status        *string         `json:"status"`
-	AtsScore      *int            `json:"atsScore"`
-	DesignConfig  json.RawMessage `json:"designConfig"`
-	Content       json.RawMessage `json:"content"`
-	IsPublic      *bool           `json:"isPublic"`
-	SharePassword *string         `json:"sharePassword"`
+	Title             *string         `json:"title"`
+	Slug              *string         `json:"slug"`
+	TemplateID        *string         `json:"templateId"`
+	Status            *string         `json:"status"`
+	AtsScore          *int            `json:"atsScore"`
+	DesignConfig      json.RawMessage `json:"designConfig"`
+	Content           json.RawMessage `json:"content"`
+	IsPublic          *bool           `json:"isPublic"`
+	SharePassword     *string         `json:"sharePassword"`
+	ExpectedUpdatedAt *string         `json:"expectedUpdatedAt,omitempty"`
 }
 
 type CreateVersionRequest struct {
@@ -233,17 +234,30 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	var expectedUpdatedAt *time.Time
+	if req.ExpectedUpdatedAt != nil && *req.ExpectedUpdatedAt != "" {
+		parsed, parseErr := time.Parse(time.RFC3339Nano, *req.ExpectedUpdatedAt)
+		if parseErr != nil {
+			parsed, parseErr = time.Parse(time.RFC3339, *req.ExpectedUpdatedAt)
+			if parseErr != nil {
+				httpx.WriteError(w, r, errs.Validation("INVALID_TIMESTAMP", "expectedUpdatedAt must be an RFC3339 timestamp"))
+				return
+			}
+		}
+		expectedUpdatedAt = &parsed
+	}
 	doc, err := h.service.Update(r.Context(), uid, docID, app.UpdateCommand{
-		Title:         req.Title,
-		Slug:          req.Slug,
-		TemplateID:    req.TemplateID,
-		Status:        req.Status,
-		AtsScore:      req.AtsScore,
-		DesignConfig:  req.DesignConfig,
-		Content:       req.Content,
-		IsPublic:      req.IsPublic,
-		SharePassword: req.SharePassword,
-		IsGuest:       middleware.IsAnonymousFromContext(r.Context()),
+		Title:             req.Title,
+		Slug:              req.Slug,
+		TemplateID:        req.TemplateID,
+		Status:            req.Status,
+		AtsScore:          req.AtsScore,
+		DesignConfig:      req.DesignConfig,
+		Content:           req.Content,
+		IsPublic:          req.IsPublic,
+		SharePassword:     req.SharePassword,
+		ExpectedUpdatedAt: expectedUpdatedAt,
+		IsGuest:           middleware.IsAnonymousFromContext(r.Context()),
 	})
 	if err != nil {
 		httpx.WriteError(w, r, err)

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,6 +22,8 @@ type UpdateCommand struct {
 	AtsScore          *int
 	DesignConfig      json.RawMessage
 	Content           json.RawMessage
+	ContentPatch      json.RawMessage
+	ValidateContent   bool
 	IsPublic          *bool
 	SharePassword     *string
 	IsGuest           bool
@@ -190,7 +193,27 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 		}
 		if cmd.ExpectedUpdatedAt != nil {
 			if !doc.UpdatedAt.UTC().Truncate(time.Millisecond).Equal(cmd.ExpectedUpdatedAt.UTC().Truncate(time.Millisecond)) {
-				return errs.Conflict("CONFLICT_STALE_DOCUMENT", "Document was modified elsewhere; reload and retry")
+				return errs.Conflict(
+					"CONFLICT_STALE_DOCUMENT",
+					fmt.Sprintf(
+						"Document was modified elsewhere (current updatedAt: %s). Call get_document to read the latest content and updatedAt, merge changes, then retry.",
+						doc.UpdatedAt.UTC().Format(time.RFC3339Nano),
+					),
+				)
+			}
+		}
+		if len(cmd.ContentPatch) > 0 {
+			merged, mergeErr := domain.MergeContentPatch(doc.Content, cmd.ContentPatch)
+			if mergeErr != nil {
+				return mergeErr
+			}
+			if valErr := domain.ValidateContent(doc.DocType, merged); valErr != nil {
+				return valErr
+			}
+			patch.Content = merged
+		} else if cmd.ValidateContent && len(cmd.Content) > 0 {
+			if valErr := domain.ValidateContent(doc.DocType, cmd.Content); valErr != nil {
+				return valErr
 			}
 		}
 		if cmd.AutoSnapshotLabel != nil {
