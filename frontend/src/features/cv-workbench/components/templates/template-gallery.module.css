@@ -144,11 +144,13 @@
   border-radius: var(--p-radius-full);
   border: 1px solid var(--border-primary);
   background-color: var(--bg-secondary);
-  transition: border-color var(--p-dur-fast) var(--p-ease-out);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
 }
 
 .searchWrap:focus-within {
   border-color: var(--border-hover);
+  box-shadow: var(--focus-ring);
 }
 
 .searchIcon {
@@ -190,11 +192,11 @@
   font-weight: var(--p-fw-semibold);
 }
 
-/* ── 3-Column Clean Editorial Grid ────────────────────────────── */
+/* ── 5-Column Clean Editorial Grid ────────────────────────────── */
 .templatesGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--p-sp-32) var(--p-sp-24);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--p-sp-24) var(--p-sp-16);
   max-width: var(--p-max-width);
   width: 100%;
   margin: 0 auto var(--p-sp-80);
@@ -213,29 +215,29 @@
 
 .cardMedia {
   width: 100%;
-  aspect-ratio: 4 / 5;
-  padding: 18px;
-  border-radius: 16px;
+  aspect-ratio: 1 / 1.414;
+  padding: 0;
+  border-radius: 12px;
   border: 1px solid var(--border-secondary);
-  background-color: var(--bg-sunken);
-  margin-bottom: var(--p-sp-16);
+  background-color: #ffffff;
+  margin-bottom: var(--p-sp-10);
   position: relative;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   transition: border-color var(--p-dur-normal) var(--p-ease-out),
-              transform var(--p-dur-normal) var(--p-ease-out);
+              box-shadow var(--p-dur-normal) var(--p-ease-out);
 }
 
 .templateCard:hover .cardMedia {
-  border-color: var(--border-hover);
-  transform: translateY(-2px);
+  border-color: transparent;
 }
 
 .schematicCanvas {
   position: relative;
-  width: 82%;
+  width: 100%;
+  height: 100%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -243,7 +245,7 @@
 }
 
 .templateCard:hover .schematicCanvas {
-  transform: scale(1.04);
+  transform: scale(1.025);
 }
 
 .schematicSheet {
@@ -272,27 +274,16 @@
 
 .cardTitle {
   font-family: var(--p-font-display);
-  font-size: var(--p-fs-md);
+  font-size: var(--p-fs-sm);
   font-weight: var(--p-fw-bold);
   line-height: 1.35;
   letter-spacing: -0.015em;
   color: var(--text-primary);
-  margin: 0 0 var(--p-sp-8) 0;
+  margin: 0 0 4px 0;
 }
 
 .templateCard:hover .cardTitle {
   opacity: 0.85;
-}
-
-.cardDesc {
-  font-size: var(--p-fs-sm);
-  color: var(--text-secondary);
-  line-height: 1.55;
-  margin: 0 0 var(--p-sp-12) 0;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .cardMeta {
@@ -305,11 +296,6 @@
   margin-top: auto;
 }
 
-.cardMetaCat {
-  color: var(--text-primary);
-  font-weight: var(--p-fw-semibold);
-}
-
 .cardMetaDivider {
   opacity: 0.5;
 }
@@ -319,11 +305,14 @@
   position: fixed;
   inset: 0;
   background-color: rgba(5, 4, 10, 0.85);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   z-index: 1000;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: var(--p-sp-24);
+  animation: ez-modal-backdrop-in 200ms var(--p-ease-out);
 }
 
 .modalFrame {
@@ -338,6 +327,7 @@
   flex-direction: column;
   overflow: hidden;
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.7);
+  animation: ez-modal-card-in 240ms var(--p-ease-spring);
 }
 
 .modalHeaderBar {
@@ -375,6 +365,12 @@
   color: var(--text-primary);
   border-color: var(--border-hover);
   background-color: var(--signal-accent-dim);
+  box-shadow: var(--border-glow);
+}
+
+.modalCloseBtn:active,
+.categoryTab:active {
+  transform: scale(0.985);
 }
 
 .modalBody {
@@ -470,9 +466,15 @@
 }
 
 /* Responsive Rules */
-@media (max-width: 1024px) {
+@media (max-width: 1180px) {
   .templatesGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 920px) {
+  .templatesGrid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
@@ -490,7 +492,7 @@
     width: 100%;
   }
   .templatesGrid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: 0 var(--p-sp-16);
   }
   .modalBody {
@@ -499,5 +501,11 @@
   .modalPreviewSide {
     border-right: none;
     border-bottom: 1px solid var(--border-secondary);
+  }
+}
+
+@media (max-width: 440px) {
+  .templatesGrid {
+    grid-template-columns: 1fr;
   }
 }

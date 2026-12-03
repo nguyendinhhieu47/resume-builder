@@ -69,15 +69,27 @@ const CATEGORY_TABS: CategoryTabItem[] = [
 function StaticTemplatePreview({ template, large = false }: { template: CvTemplate; large?: boolean }) {
   return (
     <div
-      style={{
-        width: large ? '320px' : '100%',
-        maxWidth: large ? '320px' : '240px',
-        aspectRatio: '1 / 1.414',
-        borderRadius: '6px',
-        overflow: 'hidden',
-        boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
-        backgroundColor: '#ffffff',
-      }}
+      style={
+        large
+          ? {
+              width: '320px',
+              maxWidth: '320px',
+              aspectRatio: '1 / 1.414',
+              borderRadius: '6px',
+              overflow: 'hidden',
+              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
+              backgroundColor: '#ffffff',
+            }
+          : {
+              width: '100%',
+              height: '100%',
+              maxWidth: 'none',
+              borderRadius: 0,
+              overflow: 'hidden',
+              boxShadow: 'none',
+              backgroundColor: '#ffffff',
+            }
+      }
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -191,7 +203,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
         {filteredTemplates.map((tpl) => (
           <article
             key={tpl.id}
-            className={styles.templateCard}
+            className={`${styles.templateCard} prism-group`}
             onClick={() => setInspectingTemplate(tpl)}
             role="button"
             tabIndex={0}
@@ -202,7 +214,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
               }
             }}
           >
-            <div className={styles.cardMedia}>
+            <div className={`${styles.cardMedia} prism-rim prism-rim--inset`}>
               <div className={styles.schematicCanvas}>
                 <StaticTemplatePreview template={tpl} />
               </div>
@@ -210,10 +222,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
 
             <div className={styles.cardBody}>
               <h2 className={styles.cardTitle}>{tpl.name}</h2>
-              <p className={styles.cardDesc}>{tpl.description}</p>
               <div className={styles.cardMeta}>
-                <span className={styles.cardMetaCat}>{tpl.badge}</span>
-                <span className={styles.cardMetaDivider}>·</span>
                 <span>{tpl.columns === 1 ? '1-Column' : '2-Column'}</span>
                 <span className={styles.cardMetaDivider}>·</span>
                 <span>{tpl.atsScore}% ATS</span>
