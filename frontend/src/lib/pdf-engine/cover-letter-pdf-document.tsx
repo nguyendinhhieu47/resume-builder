@@ -34,6 +34,11 @@ function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
     c.sender.website,
   ].filter(Boolean);
 
+  const nonEmptyParagraphs = c.paragraphs.filter((p) => p.trim());
+  const firstParagraph = nonEmptyParagraphs[0];
+  const restParagraphs = nonEmptyParagraphs.slice(1);
+  const glueFirstParagraph = Boolean(firstParagraph && firstParagraph.length <= 450);
+
   return (
     <Document
       title={letter.title || 'Cover Letter'}
@@ -46,10 +51,13 @@ function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
         fontSize: baseFs,
         color: '#111827',
         lineHeight: 1.5,
+        minOrphanLines: 2,
+        minWidowLines: 2,
       }}
     >
       <Page size={paperSize} margin={marginPt} style={{ backgroundColor: '#ffffff' }}>
         <View
+          wrap={false}
           style={{
             borderBottomWidth: 1.5,
             borderColor: accent,
@@ -76,7 +84,7 @@ function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
           <Text style={{ fontSize: 9.5, color: '#6b7280', marginBottom: 12 }}>{c.date}</Text>
         ) : null}
 
-        <View style={{ marginBottom: 14 }}>
+        <View wrap={false} style={{ marginBottom: 14 }}>
           {c.recipient.name ? (
             <Text style={{ fontWeight: 'bold' }}>{c.recipient.name}</Text>
           ) : null}
@@ -87,23 +95,35 @@ function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
           ) : null}
         </View>
 
-        {c.subject ? (
-          <Text style={{ fontWeight: 'bold', color: accent, marginBottom: 12 }}>
-            RE: {c.subject}
-          </Text>
+        {(c.subject || c.greeting || (glueFirstParagraph && firstParagraph)) ? (
+          <View wrap={false}>
+            {c.subject ? (
+              <Text style={{ fontWeight: 'bold', color: accent, marginBottom: 12 }}>
+                RE: {c.subject}
+              </Text>
+            ) : null}
+
+            {c.greeting ? <Text style={{ marginBottom: 10 }}>{c.greeting}</Text> : null}
+
+            {glueFirstParagraph && firstParagraph ? (
+              <Text style={{ marginBottom: 10, textAlign: 'justify' }}>
+                {firstParagraph}
+              </Text>
+            ) : null}
+          </View>
         ) : null}
 
-        {c.greeting ? <Text style={{ marginBottom: 10 }}>{c.greeting}</Text> : null}
+        {!glueFirstParagraph && firstParagraph ? (
+          <Text style={{ marginBottom: 10, textAlign: 'justify' }}>{firstParagraph}</Text>
+        ) : null}
 
-        {c.paragraphs.map((p, idx) =>
-          p.trim() ? (
-            <Text key={idx} style={{ marginBottom: 10, textAlign: 'justify' }}>
-              {p}
-            </Text>
-          ) : null
-        )}
+        {restParagraphs.map((p, idx) => (
+          <Text key={idx} style={{ marginBottom: 10, textAlign: 'justify' }}>
+            {p}
+          </Text>
+        ))}
 
-        <View style={{ marginTop: 10 }}>
+        <View wrap={false} style={{ marginTop: 10 }}>
           <Text>{c.signOff || 'Sincerely,'}</Text>
           <Text style={{ fontWeight: 'bold', marginTop: 18 }}>{c.sender.fullName}</Text>
         </View>

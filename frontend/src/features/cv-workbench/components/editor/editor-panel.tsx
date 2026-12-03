@@ -35,7 +35,7 @@ import {
   EyeOff,
   Trash2,
 } from 'lucide-react';
-import type { ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import type { ResumeSectionOrderKey, SkillDisplayStyle } from '@/contracts/cv.contract';
 import { InfoTooltip } from '@/components';
 import {
   getIndustryCopy,
@@ -83,6 +83,17 @@ const LIST_FORMS: Record<ListSectionId, (props: FormProps) => React.ReactElement
   references: (p) => <ReferencesForm {...p} />,
 };
 
+const SKILL_DISPLAY_PILLS: ReadonlyArray<{
+  id: SkillDisplayStyle | undefined;
+  label: string;
+}> = [
+  { id: undefined, label: 'Auto' },
+  { id: 'inline', label: 'Inline' },
+  { id: 'pills', label: 'Pills' },
+  { id: 'bars', label: 'Progress Bars' },
+  { id: 'dots', label: 'Rating Dots' },
+];
+
 type SectionMeta = {
   /** `undefined` for the single-form header (Basics) section. */
   sectionId?: ListSectionId;
@@ -100,6 +111,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     cv,
     selection,
     setSelection,
+    updateDesignConfig,
     moveSectionOrder,
     updateCustomSectionTitle,
     addProfile,
@@ -406,6 +418,31 @@ export function EditorPanel({ builder }: EditorPanelProps) {
           ) : undefined
         )}
         <div ref={scrollAreaRef} className={styles.sectionsScrollArea}>
+          {resolvedSelection.sectionId === 'skills' ? (
+            <div className={styles.skillStyleBar}>
+              <div className={styles.skillStyleBarHeader}>
+                <span className={styles.skillStyleLabel}>Skill Display</span>
+                <InfoTooltip
+                  icon="lightbulb"
+                  align="left"
+                  title="Visual vs. ATS Skills"
+                  content="Progress Bars and Rating Dots help SME recruiters scan proficiency quickly while keeping all skill keywords ATS-readable. Use Inline Text for strict enterprise ATS portals."
+                />
+              </div>
+              <div className={styles.skillStylePills}>
+                {SKILL_DISPLAY_PILLS.map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    className={`${styles.skillStylePill} ${cv.designConfig?.skillStyle === opt.id ? styles.skillStylePillActive : ''}`}
+                    onClick={() => updateDesignConfig({ skillStyle: opt.id })}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
           {entries.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-tertiary)' }}>
               <p>{t('drillEmpty')}</p>

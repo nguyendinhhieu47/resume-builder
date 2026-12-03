@@ -89,6 +89,7 @@ function buildResumeFormeDocument({
   const sections = buildResumePdfSections({
     content: cv.content,
     spec,
+    skillStyleOverride: design?.skillStyle,
     isTwoCol,
     sidebarKeys: TWO_COL_SIDEBAR_KEYS,
     sectionIndexMap,
@@ -170,6 +171,8 @@ function buildResumeFormeDocument({
         fontSize: baseFs,
         color: palette.bodyInk,
         lineHeight: lineH,
+        minOrphanLines: 2,
+        minWidowLines: 2,
       }}
     >
       <Page

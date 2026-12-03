@@ -86,11 +86,59 @@ function MiniTemplateSchematic({ template }: { template: CvTemplate }) {
       >
         SKILLS
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5px' }}>
-        <span style={{ height: '3px', width: '42%', backgroundColor: palette.sidebarInk || mutedInk, opacity: 0.45, borderRadius: '2px' }} />
-        <span style={{ height: '3px', width: '48%', backgroundColor: palette.sidebarInk || mutedInk, opacity: 0.35, borderRadius: '2px' }} />
-        <span style={{ height: '3px', width: '60%', backgroundColor: palette.sidebarInk || mutedInk, opacity: 0.4, borderRadius: '2px' }} />
-      </div>
+      {spec.skillStyle === 'bars' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          {[0.88, 0.72, 0.6].map((ratio, idx) => (
+            <div
+              key={idx}
+              style={{
+                height: '2px',
+                width: '100%',
+                backgroundColor: palette.sidebarInk || mutedInk,
+                opacity: 0.25,
+                borderRadius: '1px',
+                overflow: 'hidden',
+              }}
+            >
+              <div
+                style={{
+                  height: '100%',
+                  width: `${Math.round(ratio * 100)}%`,
+                  backgroundColor: accent,
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      ) : spec.skillStyle === 'dots' ? (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+          {[5, 4, 3].map((lvl, idx) => (
+            <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ height: '1.5px', width: '48%', backgroundColor: palette.sidebarInk || mutedInk, opacity: 0.55 }} />
+              <span style={{ display: 'flex', gap: '1px' }}>
+                {[0, 1, 2, 3, 4].map((d) => (
+                  <span
+                    key={d}
+                    style={{
+                      width: '2px',
+                      height: '2px',
+                      borderRadius: '99px',
+                      backgroundColor: d < lvl ? accent : palette.sidebarInk || mutedInk,
+                      opacity: d < lvl ? 1 : 0.25,
+                    }}
+                  />
+                ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5px' }}>
+          <span style={{ height: '3px', width: '42%', backgroundColor: palette.sidebarInk || mutedInk, opacity: 0.45, borderRadius: '2px' }} />
+          <span style={{ height: '3px', width: '48%', backgroundColor: palette.sidebarInk || mutedInk, opacity: 0.35, borderRadius: '2px' }} />
+          <span style={{ height: '3px', width: '60%', backgroundColor: palette.sidebarInk || mutedInk, opacity: 0.4, borderRadius: '2px' }} />
+        </div>
+      )}
       <div
         style={{
           fontSize: '3.5px',

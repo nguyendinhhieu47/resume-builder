@@ -29,7 +29,10 @@ import {
   ALL_TEMPLATE_SPEC_IDS,
   TEMPLATE_SPECS,
   isLightHex,
+  levelToProficiency,
   mixHex,
+  proficiencyToLevel,
+  resolveSkillLevel,
 } from '../../../../lib/pdf-engine/template-specs.ts';
 import { RESUME_TEMPLATES } from '../templates.ts';
 import {
@@ -338,6 +341,8 @@ test('page-map parses semantic keys, collects nested source locations, and extra
         elements: [
           makeEl(40, 50, 515, 90, 'ez-node:section/experience/item/exp-2'),
           makeEl(40, 150, 515, 60, 'ez-in:section/experience/item/exp-3'),
+          makeEl(40, 220, 515, 45, 'ez-node:section/experience/item/exp-4'),
+          makeEl(40, 270, 515, 55, 'ez-node:section/experience/item/exp-4'),
         ],
       },
     ],
@@ -357,8 +362,16 @@ test('page-map parses semantic keys, collects nested source locations, and extra
     x: 40,
     y: 50,
     width: 515,
-    height: 160,
+    height: 275,
   });
+
+  const splitItem = pageMap.nodes.find(
+    (n) => n.page === 1 && n.kind === 'item' && n.itemId === 'exp-4'
+  );
+  assert.deepEqual(
+    splitItem && { x: splitItem.x, y: splitItem.y, width: splitItem.width, height: splitItem.height },
+    { x: 40, y: 220, width: 515, height: 105 }
+  );
 });
 
 test('all 32 templates have valid specs, palettes, dark-paper flags, and color helpers', () => {
@@ -390,6 +403,53 @@ test('all 32 templates have valid specs, palettes, dark-paper flags, and color h
   assert.equal(isLightHex('#ffffff'), true);
   assert.equal(isLightHex('#09090b'), false);
   assert.match(mixHex('#e11d48', '#ffffff', 0.2), hexRe);
+});
+
+test('skill level helpers normalize levels and visual template defaults cleanly', () => {
+  assert.equal(proficiencyToLevel('beginner'), 2);
+  assert.equal(proficiencyToLevel('intermediate'), 3);
+  assert.equal(proficiencyToLevel('advanced'), 4);
+  assert.equal(proficiencyToLevel('expert'), 5);
+  assert.equal(proficiencyToLevel(undefined), 4);
+
+  assert.equal(levelToProficiency(1), 'beginner');
+  assert.equal(levelToProficiency(2), 'beginner');
+  assert.equal(levelToProficiency(3), 'intermediate');
+  assert.equal(levelToProficiency(4), 'advanced');
+  assert.equal(levelToProficiency(5), 'expert');
+
+  assert.deepEqual(resolveSkillLevel({ level: 5, proficiency: 'beginner' }), {
+    level: 5,
+    percent: 100,
+    label: 'Expert',
+  });
+  assert.deepEqual(resolveSkillLevel({ proficiency: 'intermediate' }), {
+    level: 3,
+    percent: 60,
+    label: 'Intermediate',
+  });
+  assert.deepEqual(resolveSkillLevel({ level: 9 }), {
+    level: 5,
+    percent: 100,
+    label: 'Expert',
+  });
+  assert.deepEqual(resolveSkillLevel({ level: 0, proficiency: 'beginner' }), {
+    level: 2,
+    percent: 40,
+    label: 'Beginner',
+  });
+  assert.deepEqual(resolveSkillLevel({}), {
+    level: 4,
+    percent: 80,
+    label: 'Advanced',
+  });
+
+  assert.equal(TEMPLATE_SPECS['modern-split']?.skillStyle, 'bars');
+  assert.equal(TEMPLATE_SPECS['chikorita']?.skillStyle, 'bars');
+  assert.equal(TEMPLATE_SPECS['ribbon-creative']?.skillStyle, 'bars');
+  assert.equal(TEMPLATE_SPECS['azurill']?.skillStyle, 'dots');
+  assert.equal(TEMPLATE_SPECS['nordic-pastel']?.skillStyle, 'dots');
+  assert.equal(TEMPLATE_SPECS['monolith-dark']?.skillStyle, 'dots');
 });
 
 

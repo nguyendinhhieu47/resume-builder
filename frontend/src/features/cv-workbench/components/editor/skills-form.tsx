@@ -8,6 +8,10 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, Eye, EyeOff, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import {
+  levelToProficiency,
+  resolveSkillLevel,
+} from '@/lib/pdf-engine/template-specs';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import styles from './editor.module.css';
 
@@ -133,20 +137,44 @@ export function SkillsForm({ builder, embedded = false, entryId }: SkillsFormPro
 
               <div className={styles.fieldGroup}>
                 <label className={styles.label}>{t('proficiency')}</label>
-                <select
-                  className={styles.input}
-                  value={group.proficiency || 'advanced'}
-                  onChange={(e) =>
-                    updateSkill(group.id || group.name, {
-                      proficiency: e.target.value as 'beginner' | 'intermediate' | 'advanced' | 'expert',
-                    })
-                  }
-                >
-                  <option value="expert">{t('levelExpert')}</option>
-                  <option value="advanced">{t('levelAdvanced')}</option>
-                  <option value="intermediate">{t('levelIntermediate')}</option>
-                  <option value="beginner">{t('levelBeginner')}</option>
-                </select>
+                {(() => {
+                  const { level: currentLevel } = resolveSkillLevel(group);
+                  const levelNames: Record<number, string> = {
+                    1: t('levelBeginner'),
+                    2: t('levelBeginner'),
+                    3: t('levelIntermediate'),
+                    4: t('levelAdvanced'),
+                    5: t('levelExpert'),
+                  };
+                  return (
+                    <div className={styles.levelPicker}>
+                      <div className={styles.levelDots} role="group" aria-label={t('proficiency')}>
+                        {[1, 2, 3, 4, 5].map((step) => {
+                          const active = step <= currentLevel;
+                          return (
+                            <button
+                              key={step}
+                              type="button"
+                              className={`${styles.levelDot} ${active ? styles.levelDotActive : ''}`}
+                              onClick={() =>
+                                updateSkill(group.id || group.name, {
+                                  level: step,
+                                  proficiency: levelToProficiency(step),
+                                })
+                              }
+                              aria-label={`${step}/5 · ${levelNames[step]}`}
+                              aria-pressed={step === currentLevel}
+                              title={`${step}/5 · ${levelNames[step]}`}
+                            />
+                          );
+                        })}
+                      </div>
+                      <span className={styles.levelLabel}>
+                        {currentLevel}/5 · {levelNames[currentLevel]}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>

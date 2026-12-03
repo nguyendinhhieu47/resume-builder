@@ -106,7 +106,7 @@
 .textarea:focus {
   outline: none;
   border-color: var(--signal-accent);
-  box-shadow: 0 0 0 1px var(--signal-accent);
+  box-shadow: 0 0 0 1px var(--signal-accent), var(--focus-ring);
   background-color: var(--bg-primary);
 }
 
@@ -178,6 +178,11 @@
 .iconBtn:hover {
   color: var(--text-primary);
   border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.iconBtn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .iconBtnDanger:hover {
@@ -209,6 +214,11 @@
   color: var(--text-primary);
   border-color: var(--signal-accent);
   background-color: var(--bg-secondary);
+  box-shadow: var(--border-glow);
+}
+
+.addBtn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 /* Bullet list editor */
@@ -412,6 +422,10 @@
   background-color: var(--bg-secondary);
 }
 
+.navPill:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
 .navPillActive {
   color: var(--signal-accent);
   border-color: var(--signal-accent);
@@ -440,6 +454,10 @@
 .toggleAllBtn:hover {
   color: var(--text-primary);
   border-color: var(--border-hover);
+}
+
+.toggleAllBtn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .unifiedScrollArea {
@@ -874,4 +892,126 @@
 .entryMode > button:last-child,
 .entryMode > div > button:last-child {
   display: none;
+}
+
+/* Interactive 5-level proficiency picker inside SkillsForm */
+.levelPicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-sp-8);
+  min-height: 36px;
+  padding: 6px 10px;
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+}
+
+.levelDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.levelDot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-hover);
+  background-color: transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.levelDot:hover {
+  border-color: var(--signal-accent);
+  box-shadow: var(--border-glow);
+}
+
+.levelDot:active {
+  transform: scale(0.985);
+}
+
+.levelDotActive {
+  background-color: var(--signal-accent);
+  border-color: var(--signal-accent);
+}
+
+.levelLabel {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Inline Skill Display Switcher in Skills section */
+.skillStyleBar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-sp-8);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  border-radius: var(--p-radius);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+}
+
+.skillStyleBarHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.skillStyleLabel {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.skillStylePills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.skillStylePill {
+  padding: 5px 11px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-sunken);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              background-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.skillStylePill:hover {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.skillStylePill:active {
+  transform: scale(0.985);
+}
+
+.skillStylePillActive {
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  border-color: var(--interactive-bg);
+  font-weight: 600;
 }

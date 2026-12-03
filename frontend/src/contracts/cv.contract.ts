@@ -254,6 +254,14 @@ export const CvMetadataSchema = z.object({
   updatedAt: z.string(),
 });
 
+export const SkillDisplayStyleSchema = z.enum([
+  'inline',
+  'pills',
+  'compact-grid',
+  'bars',
+  'dots',
+]);
+
 /**
  * Visual & typographic customization config synced between Live Preview and Typst PDF.
  */
@@ -265,6 +273,7 @@ export const DesignConfigSchema = z.object({
   primaryColor: z.string().optional(),
   marginMm: z.number().min(8).max(30).default(16),
   sidebarPosition: z.enum(['left', 'right']).optional(),
+  skillStyle: SkillDisplayStyleSchema.optional(),
   industry: IndustryPresetIdSchema.optional(),
   sectionOrder: z.array(ResumeSectionOrderKeySchema).optional(),
   sectionTitles: z.record(z.string(), z.string()).optional(),
@@ -352,6 +361,9 @@ export type CvMetadata = z.infer<typeof CvMetadataSchema>;
 
 /** Full CV detail type (metadata + content). */
 export type CvDetail = z.infer<typeof CvDetailSchema>;
+
+/** Supported skill display style override. */
+export type SkillDisplayStyle = z.infer<typeof SkillDisplayStyleSchema>;
 
 /** CV design customization config type. */
 export type DesignConfig = z.infer<typeof DesignConfigSchema>;

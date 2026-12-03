@@ -302,15 +302,26 @@ export interface BulletRowsProps {
   subFs: number;
   lineH: number;
   bodyInk: string;
+  marginTop?: number;
 }
 
-export function BulletRows({ items, subFs, lineH, bodyInk }: BulletRowsProps) {
+export function BulletRows({
+  items,
+  subFs,
+  lineH,
+  bodyInk,
+  marginTop = 2,
+}: BulletRowsProps) {
   const clean = (items || []).filter((b) => b && b.trim().length > 0);
   if (clean.length === 0) return null;
   return (
-    <View style={{ marginTop: 2, gap: 2 }}>
+    <View style={{ marginTop, gap: 2 }}>
       {clean.map((b, i) => (
-        <View key={i} style={{ flexDirection: 'row', gap: 5, paddingLeft: 4 }}>
+        <View
+          key={i}
+          wrap={b.length <= 260 ? false : undefined}
+          style={{ flexDirection: 'row', gap: 5, paddingLeft: 4 }}
+        >
           <Text style={{ fontSize: subFs, color: bodyInk }}>•</Text>
           <Text
             style={{
@@ -319,6 +330,8 @@ export function BulletRows({ items, subFs, lineH, bodyInk }: BulletRowsProps) {
               lineHeight: lineH,
               color: bodyInk,
               textAlign: 'justify',
+              minOrphanLines: 2,
+              minWidowLines: 2,
             }}
           >
             {b}
@@ -359,17 +372,186 @@ export function renderSkillPills({
   );
 }
 
+export function renderSkillBar({
+  name,
+  keywords,
+  level,
+  levelLabel,
+  subFs,
+  lineH,
+  bodyInk,
+  subInk,
+  barFill,
+  barTrack,
+}: {
+  name: string;
+  keywords: string[];
+  level: number;
+  levelLabel: string;
+  subFs: number;
+  lineH: number;
+  bodyInk: string;
+  subInk: string;
+  barFill: string;
+  barTrack: string;
+}): React.ReactElement {
+  const fillPct = `${Math.max(15, Math.min(100, level * 20))}%`;
+  const headingLabel = name || keywords[0] || 'Competency';
+  const subText = keywords.join(', ');
+
+  return (
+    <View wrap={false}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            fontSize: subFs,
+            fontWeight: 'bold',
+            color: bodyInk,
+          }}
+        >
+          {headingLabel}
+        </Text>
+        <Text
+          style={{
+            fontSize: Math.max(7, subFs - 1),
+            color: subInk,
+          }}
+        >
+          {levelLabel}
+        </Text>
+      </View>
+      <View
+        style={{
+          height: 4,
+          borderRadius: 2,
+          backgroundColor: barTrack,
+          marginTop: 2.5,
+          overflow: 'hidden',
+        }}
+      >
+        <View
+          style={{
+            height: 4,
+            width: fillPct,
+            borderRadius: 2,
+            backgroundColor: barFill,
+          }}
+        />
+      </View>
+      {subText ? (
+        <Text
+          style={{
+            fontSize: Math.max(7.5, subFs - 0.8),
+            color: subInk,
+            marginTop: 2,
+            lineHeight: lineH,
+          }}
+        >
+          {subText}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+export function renderSkillDots({
+  name,
+  keywords,
+  level,
+  subFs,
+  lineH,
+  bodyInk,
+  subInk,
+  barFill,
+  barTrack,
+}: {
+  name: string;
+  keywords: string[];
+  level: number;
+  subFs: number;
+  lineH: number;
+  bodyInk: string;
+  subInk: string;
+  barFill: string;
+  barTrack: string;
+}): React.ReactElement {
+  const headingLabel = name || keywords[0] || 'Competency';
+  const subText = keywords.join(', ');
+
+  return (
+    <View wrap={false}>
+      <View
+        style={{
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 6,
+        }}
+      >
+        <Text
+          style={{
+            flex: 1,
+            fontSize: subFs,
+            fontWeight: 'bold',
+            color: bodyInk,
+          }}
+        >
+          {headingLabel}
+        </Text>
+        <View style={{ flexDirection: 'row', gap: 2.5, alignItems: 'center' }}>
+          {[0, 1, 2, 3, 4].map((dotIdx) => (
+            <View
+              key={dotIdx}
+              style={{
+                width: 5.5,
+                height: 5.5,
+                borderRadius: 99,
+                backgroundColor: dotIdx < level ? barFill : barTrack,
+              }}
+            />
+          ))}
+        </View>
+      </View>
+      {subText ? (
+        <Text
+          style={{
+            fontSize: Math.max(7.5, subFs - 0.8),
+            color: subInk,
+            marginTop: 1.5,
+            lineHeight: lineH,
+          }}
+        >
+          {subText}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 export function renderTimelineEntry({
   children,
   accent,
   marginBottom,
+  wrap,
+  continuation = false,
 }: {
   children: React.ReactElement;
   accent: string;
   marginBottom: number;
+  wrap?: boolean;
+  continuation?: boolean;
 }): React.ReactElement {
   return (
     <View
+      wrap={wrap}
       style={{
         flexDirection: 'row',
         alignItems: 'stretch',
@@ -377,21 +559,23 @@ export function renderTimelineEntry({
       }}
     >
       <View style={{ width: 11, alignItems: 'center' }}>
-        <View
-          style={{
-            width: 5,
-            height: 5,
-            borderRadius: 99,
-            backgroundColor: accent,
-            marginTop: 3.5,
-          }}
-        />
+        {!continuation ? (
+          <View
+            style={{
+              width: 5,
+              height: 5,
+              borderRadius: 99,
+              backgroundColor: accent,
+              marginTop: 3.5,
+            }}
+          />
+        ) : null}
         <View
           style={{
             width: 1,
             flex: 1,
             backgroundColor: accent,
-            marginTop: 2,
+            marginTop: continuation ? 0 : 2,
           }}
         />
       </View>

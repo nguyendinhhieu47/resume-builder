@@ -191,9 +191,8 @@ export function extractPageMap(layout: LayoutInfo): PageMap {
 
       if (valid && file?.startsWith(NODE_SOURCE_PREFIX)) {
         const key = file.slice(NODE_SOURCE_PREFIX.length);
-        if (!own.has(key)) {
-          own.set(key, box);
-        }
+        const existing = own.get(key);
+        own.set(key, existing ? unionBoxes(existing, box) : box);
       }
 
       if (

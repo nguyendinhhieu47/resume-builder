@@ -1,12 +1,25 @@
 'use client';
 
 import React from 'react';
+import { InfoTooltip } from '@/components';
+import type { SkillDisplayStyle } from '@/contracts/cv.contract';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import styles from './design-panel.module.css';
 
 interface DesignPanelProps {
   builder: UseCvBuilderReturn;
 }
+
+const SKILL_DISPLAY_OPTIONS: ReadonlyArray<{
+  id: SkillDisplayStyle | undefined;
+  label: string;
+}> = [
+  { id: undefined, label: 'Auto (Template)' },
+  { id: 'inline', label: 'Inline Text' },
+  { id: 'pills', label: 'Pills' },
+  { id: 'bars', label: 'Progress Bars' },
+  { id: 'dots', label: 'Rating Dots' },
+];
 
 const COLOR_SWATCHES = [
   '#111827',
@@ -152,6 +165,37 @@ export function DesignPanel({ builder }: DesignPanelProps) {
             value={design.marginMm ?? 16}
             onChange={(e) => updateDesignConfig({ marginMm: parseInt(e.target.value, 10) })}
           />
+        </div>
+
+        {/* Skill Display Style */}
+        <div className={styles.group}>
+          <div className={styles.labelRow}>
+            <span className={styles.labelWithTip}>
+              <span>Skill Display</span>
+              <InfoTooltip
+                icon="lightbulb"
+                align="left"
+                title="Visual vs. ATS Skills"
+                content="Progress Bars and Rating Dots help SME recruiters scan proficiency quickly while keeping all skill keywords ATS-readable. Use Inline Text for strict enterprise ATS portals."
+              />
+            </span>
+            <span className={styles.valueTag}>
+              {SKILL_DISPLAY_OPTIONS.find((opt) => opt.id === design.skillStyle)?.label ||
+                'Auto (Template)'}
+            </span>
+          </div>
+          <div className={styles.pillRow}>
+            {SKILL_DISPLAY_OPTIONS.map((opt) => (
+              <button
+                key={opt.label}
+                type="button"
+                className={`${styles.pillBtn} ${design.skillStyle === opt.id ? styles.pillBtnActive : ''}`}
+                onClick={() => updateDesignConfig({ skillStyle: opt.id })}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Sidebar Position for 2-column templates */}

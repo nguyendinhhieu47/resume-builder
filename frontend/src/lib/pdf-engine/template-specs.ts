@@ -44,8 +44,59 @@ export type TemplateHeadingStyle =
   | 'clean';
 
 export type TemplateSectionDecoration = 'none' | 'timeline' | 'card' | 'grid-cells';
-export type TemplateSkillStyle = 'inline' | 'pills' | 'compact-grid';
+export type TemplateSkillStyle = 'inline' | 'pills' | 'compact-grid' | 'bars' | 'dots';
 export type TemplateSummaryStyle = 'normal' | 'standfirst' | 'tinted-card' | 'left-quote';
+
+export type SkillProficiencyKey = 'beginner' | 'intermediate' | 'advanced' | 'expert';
+
+const PROFICIENCY_LEVEL_MAP: Record<SkillProficiencyKey, number> = {
+  beginner: 2,
+  intermediate: 3,
+  advanced: 4,
+  expert: 5,
+};
+
+const LEVEL_LABEL_MAP: Record<number, string> = {
+  1: 'Beginner',
+  2: 'Beginner',
+  3: 'Intermediate',
+  4: 'Advanced',
+  5: 'Expert',
+};
+
+/** Maps a named skill proficiency level to a 1–5 numeric scale. */
+export function proficiencyToLevel(proficiency?: SkillProficiencyKey): number {
+  if (!proficiency) return 4;
+  return PROFICIENCY_LEVEL_MAP[proficiency] ?? 4;
+}
+
+/** Maps a 1–5 numeric skill level back to the named proficiency enum. */
+export function levelToProficiency(level: number): SkillProficiencyKey {
+  if (level <= 2) return 'beginner';
+  if (level === 3) return 'intermediate';
+  if (level === 4) return 'advanced';
+  return 'expert';
+}
+
+/**
+ * Resolves a skill's normalized 1–5 level, percentage (20–100), and display label,
+ * preferring an explicit positive `level` and falling back to `proficiency`.
+ */
+export function resolveSkillLevel(skill: {
+  level?: number;
+  proficiency?: SkillProficiencyKey;
+}): { level: number; percent: number; label: string } {
+  const rawLevel =
+    typeof skill.level === 'number' && Number.isFinite(skill.level) && skill.level > 0
+      ? Math.round(skill.level)
+      : proficiencyToLevel(skill.proficiency);
+  const level = Math.max(1, Math.min(5, rawLevel));
+  return {
+    level,
+    percent: level * 20,
+    label: LEVEL_LABEL_MAP[level] ?? 'Advanced',
+  };
+}
 
 export interface TemplateColors {
   pageBg: string;
@@ -268,7 +319,7 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     sidebarStyle: 'tinted',
     headingStyle: 'left-bar',
     sectionDecoration: 'none',
-    skillStyle: 'pills',
+    skillStyle: 'bars',
     summaryStyle: 'normal',
     isDarkPaper: false,
     defaultFont: 'sans',
@@ -342,7 +393,7 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     sidebarStyle: 'plain',
     headingStyle: 'underline',
     sectionDecoration: 'timeline',
-    skillStyle: 'pills',
+    skillStyle: 'dots',
     summaryStyle: 'normal',
     isDarkPaper: false,
     defaultFont: 'sans',
@@ -382,7 +433,7 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     sidebarStyle: 'solid-primary',
     headingStyle: 'underline',
     sectionDecoration: 'none',
-    skillStyle: 'pills',
+    skillStyle: 'bars',
     summaryStyle: 'normal',
     isDarkPaper: false,
     defaultFont: 'sans',
@@ -781,7 +832,7 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     sidebarStyle: 'solid-dark',
     headingStyle: 'underline',
     sectionDecoration: 'none',
-    skillStyle: 'pills',
+    skillStyle: 'dots',
     summaryStyle: 'left-quote',
     isDarkPaper: true,
     defaultFont: 'sans',
@@ -815,7 +866,7 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     sidebarStyle: 'plain',
     headingStyle: 'pill-badge',
     sectionDecoration: 'none',
-    skillStyle: 'pills',
+    skillStyle: 'bars',
     summaryStyle: 'normal',
     isDarkPaper: false,
     defaultFont: 'sans',
@@ -891,7 +942,7 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     sidebarStyle: 'tinted',
     headingStyle: 'pill-badge',
     sectionDecoration: 'none',
-    skillStyle: 'pills',
+    skillStyle: 'dots',
     summaryStyle: 'normal',
     isDarkPaper: false,
     defaultFont: 'sans',
