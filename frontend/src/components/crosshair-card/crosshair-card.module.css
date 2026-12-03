@@ -11,15 +11,14 @@
   border-radius: var(--p-radius-lg);
   padding: var(--p-sp-24);
   transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out),
-              transform var(--p-dur-fast) var(--p-ease-out);
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
   box-sizing: border-box;
 }
 
-.cardContainer:hover {
+.cardContainer:hover,
+.cardContainer:focus-within {
   border-color: var(--border-hover);
-  box-shadow: 0 12px 32px var(--p-signal-dim);
-  transform: translateY(-2px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), 0 0 20px -6px var(--prism-glow-soft);
 }
 
 .variantAccent {

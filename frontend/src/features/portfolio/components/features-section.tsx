@@ -28,7 +28,7 @@ export function FeaturesSection() {
       {/* Feature grid (2 columns, ArtCraft style) */}
       <div className="features-grid grid-2">
         {/* Feature 01: ATS CV Builder */}
-        <div className="feature-card">
+        <div className="feature-card prism-rim prism-rim--inset">
           <div className="feature-card__header">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <FileText size={14} strokeWidth={1.8} />
@@ -74,7 +74,7 @@ export function FeaturesSection() {
         </div>
 
         {/* Feature 02: Real-time CV Review & Scoring */}
-        <div className="feature-card">
+        <div className="feature-card prism-rim prism-rim--inset">
           <div className="feature-card__header">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <CheckCircle2 size={14} strokeWidth={1.8} />
@@ -116,7 +116,7 @@ export function FeaturesSection() {
         </div>
 
         {/* Feature 03: JD-CV Semantic Matcher */}
-        <div className="feature-card">
+        <div className="feature-card prism-rim prism-rim--inset">
           <div className="feature-card__header">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <Sparkles size={14} strokeWidth={1.8} />
@@ -159,7 +159,7 @@ export function FeaturesSection() {
         </div>
 
         {/* Feature 04: Skill Gap Detector */}
-        <div className="feature-card">
+        <div className="feature-card prism-rim prism-rim--inset">
           <div className="feature-card__header">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <Search size={14} strokeWidth={1.8} />
@@ -201,7 +201,7 @@ export function FeaturesSection() {
           </div>
         </div>
 
-        <div className="feature-card">
+        <div className="feature-card prism-rim prism-rim--inset">
           <div className="feature-card__header">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <ScanLine size={14} strokeWidth={1.8} />
@@ -245,7 +245,7 @@ export function FeaturesSection() {
         </div>
 
         {/* Feature 06: Instant Browser Export */}
-        <div className="feature-card">
+        <div className="feature-card prism-rim prism-rim--inset">
           <div className="feature-card__header">
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
               <Zap size={14} strokeWidth={1.8} />

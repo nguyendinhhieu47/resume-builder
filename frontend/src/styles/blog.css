@@ -99,11 +99,13 @@
   border-radius: var(--p-radius-full);
   border: 1px solid var(--border-primary);
   background-color: var(--bg-secondary);
-  transition: border-color var(--p-dur-fast) var(--p-ease-out);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
 }
 
 .blog-search-box:focus-within {
   border-color: var(--border-hover);
+  box-shadow: var(--focus-ring);
 }
 
 .blog-search-box__icon {
@@ -191,12 +193,11 @@
   align-items: center;
   justify-content: center;
   transition: border-color var(--p-dur-normal) var(--p-ease-out),
-              transform var(--p-dur-normal) var(--p-ease-out);
+              box-shadow var(--p-dur-normal) var(--p-ease-out);
 }
 
 .blog-card:hover .blog-card__media {
-  border-color: var(--border-hover);
-  transform: translateY(-2px);
+  border-color: transparent;
 }
 
 .blog-card__media-diagram {
@@ -225,6 +226,7 @@
   letter-spacing: -0.015em;
   color: var(--text-primary);
   margin-bottom: var(--p-sp-8);
+  transition: opacity var(--p-dur-fast) var(--p-ease-out);
 }
 
 .blog-card:hover .blog-card__title {
@@ -466,6 +468,11 @@
   background-color: var(--interactive-bg);
   color: var(--interactive-text);
   border-color: var(--interactive-bg);
+  box-shadow: var(--border-glow);
+}
+
+.rfc-table__btn:active {
+  transform: scale(0.985);
 }
 
 
@@ -491,6 +498,8 @@
   position: absolute;
   inset: 0;
   background-color: rgba(5, 4, 10, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   opacity: 0;
   transition: opacity var(--p-dur-normal) var(--p-ease-out);
 }
@@ -552,6 +561,11 @@
 .blog-drawer__close:hover {
   background-color: var(--interactive-bg);
   color: var(--interactive-text);
+  box-shadow: var(--border-glow);
+}
+
+.blog-drawer__close:active {
+  transform: scale(0.985);
 }
 
 .blog-drawer__content {
@@ -686,6 +700,11 @@
   background-color: var(--interactive-bg);
   color: var(--interactive-text);
   border-color: var(--interactive-bg);
+  box-shadow: var(--border-glow);
+}
+
+.article-page__back-btn:active {
+  transform: scale(0.985);
 }
 
 .article-page__container {

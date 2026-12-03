@@ -18,7 +18,11 @@
   font-size: var(--p-fs-xs);
   font-weight: 600;
   cursor: pointer;
-  transition: all var(--p-dur-fast) var(--p-ease-out);
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
   user-select: none;
 }
 
@@ -26,6 +30,11 @@
   background-color: var(--signal-accent-dim);
   color: var(--text-primary);
   border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.switcherBtn:active {
+  transform: scale(0.985);
 }
 
 .switcherBtn:focus-visible {

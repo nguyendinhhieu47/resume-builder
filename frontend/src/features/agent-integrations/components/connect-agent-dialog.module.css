@@ -2,12 +2,14 @@
   position: fixed;
   inset: 0;
   background: rgba(5, 5, 7, 0.72);
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   z-index: 120;
+  animation: ez-modal-backdrop-in 200ms var(--p-ease-out);
 }
 
 .dialog {
@@ -22,6 +24,7 @@
   display: flex;
   flex-direction: column;
   gap: 16px;
+  animation: ez-modal-card-in 240ms var(--p-ease-spring);
 }
 
 .header {
@@ -56,11 +59,20 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
+  transition: color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
 }
 
 .closeBtn:hover {
   color: var(--text-primary);
   border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.closeBtn:active {
+  transform: scale(0.985);
 }
 
 .controls {
@@ -94,6 +106,19 @@
   color: var(--text-secondary);
   font-size: 12px;
   cursor: pointer;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              color var(--p-dur-fast) var(--p-ease-out),
+              background-color var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.pillOption:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.pillOption:active {
+  transform: scale(0.985);
 }
 
 .pillOptionActive {
@@ -115,6 +140,18 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.generateBtn:hover:not(:disabled) {
+  background: var(--interactive-hover);
+  box-shadow: var(--border-glow);
+}
+
+.generateBtn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .generateBtn:disabled {
@@ -184,11 +221,18 @@
   color: var(--text-secondary);
   font-size: 11px;
   cursor: pointer;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              color var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
 }
 
 .disconnectBtn:hover {
   border-color: var(--p-status-gap);
   color: var(--p-status-gap);
+}
+
+.disconnectBtn:active {
+  transform: scale(0.985);
 }
 
 .guestBanner {

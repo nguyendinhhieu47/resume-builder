@@ -100,10 +100,13 @@
   font-family: var(--p-font-display);
   font-size: 12px;
   outline: none;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
 }
 
 .searchInput:focus {
   border-color: var(--border-hover);
+  box-shadow: var(--focus-ring);
 }
 
 .searchClear {
@@ -205,6 +208,8 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+  transform-origin: top right;
+  animation: ez-popover-in 180ms var(--p-ease-spring);
 }
 
 .industryMenuItem {
@@ -284,13 +289,13 @@
   border-radius: var(--p-radius);
   display: block;
   overflow: hidden;
-  transition: all var(--p-dur-fast) var(--p-ease-out);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
 }
 
 .card:hover .cardThumbnail {
-  border-color: var(--border-hover);
-  transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  border-color: transparent;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), 0 0 18px -5px var(--prism-glow-soft);
 }
 
 .cardActive .cardThumbnail {

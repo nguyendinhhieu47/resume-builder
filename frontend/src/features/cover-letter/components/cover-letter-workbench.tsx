@@ -321,7 +321,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
           </button>
 
           <div className={styles.exportWrap}>
-            <div style={{ display: 'inline-flex' }}>
+            <div className="prism-rim prism-rim--pill" style={{ display: 'inline-flex' }}>
               <button
                 type="button"
                 className="btn btn--primary"

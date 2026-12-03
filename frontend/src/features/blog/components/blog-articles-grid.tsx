@@ -125,7 +125,7 @@ export function BlogArticlesGrid({
         {articles.map((article) => (
           <article
             key={article.id}
-            className="blog-card"
+            className="blog-card prism-group"
             data-category={article.category}
             onClick={() => onReadArticle(article.id)}
             role="button"
@@ -137,7 +137,7 @@ export function BlogArticlesGrid({
               }
             }}
           >
-            <div className="blog-card__media">
+            <div className="blog-card__media prism-rim prism-rim--inset">
               {renderCardGraphic(article.id)}
             </div>
 

@@ -52,6 +52,13 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
+}
+
+.statCard:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
 }
 
 .statLabel {
@@ -85,6 +92,13 @@
   border-radius: var(--p-radius-full);
   border: 1px solid var(--border-primary);
   background-color: var(--bg-secondary);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
+}
+
+.searchWrap:focus-within {
+  border-color: var(--border-hover);
+  box-shadow: var(--focus-ring);
 }
 
 .searchInput {
@@ -192,11 +206,20 @@
   color: var(--text-secondary);
   font-size: 10px;
   cursor: pointer;
+  transition: color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
 }
 
 .miniPill:hover {
   color: var(--text-primary);
   border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.miniPill:active {
+  transform: scale(0.985);
 }
 
 .tableWrap {
@@ -231,10 +254,13 @@
   inset: 0;
   z-index: 2200;
   background-color: rgba(5, 5, 8, 0.82);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
+  animation: ez-modal-backdrop-in 200ms var(--p-ease-out);
 }
 
 .modalCard {
@@ -249,6 +275,7 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
+  animation: ez-modal-card-in 240ms var(--p-ease-spring);
 }
 
 .formGrid {
@@ -267,6 +294,14 @@
   color: var(--text-primary);
   font-size: 13px;
   outline: none;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
+}
+
+.input:focus,
+.textarea:focus {
+  border-color: var(--border-hover);
+  box-shadow: var(--focus-ring);
 }
 
 .textarea {

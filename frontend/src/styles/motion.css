@@ -1,0 +1,170 @@
+/* ============================================================
+   MOTION & PRISMATIC RIM — Pure CSS Motion & Rainbow Rim System
+   "Monochrome at Rest, Prismatic on Touch"
+   ============================================================ */
+
+@property --prism-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes ez-prism-rotate {
+  to {
+    --prism-angle: 360deg;
+  }
+}
+
+/* ── Selective Prismatic Rainbow Rim ────────────────────────── */
+.prism-rim {
+  position: relative;
+  isolation: isolate;
+}
+
+.prism-rim::before {
+  content: '';
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  padding: 1.5px;
+  background: conic-gradient(
+    from var(--prism-angle),
+    var(--prism-c1),
+    var(--prism-c2),
+    var(--prism-c3),
+    var(--prism-c4),
+    var(--prism-c5),
+    var(--prism-c6),
+    var(--prism-c1)
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  z-index: 2;
+  transition: opacity 240ms var(--p-ease-out);
+}
+
+/* For elements with overflow: hidden (image/media cards) so rim is never clipped */
+.prism-rim--inset::before {
+  inset: 0;
+  z-index: 4;
+}
+
+/* For signature pill buttons & split-button wrappers */
+.prism-rim--pill {
+  border-radius: var(--p-radius-full);
+}
+
+.prism-rim--pill::before {
+  inset: -1.5px;
+  padding: 1.75px;
+}
+
+.prism-rim:hover::before,
+.prism-rim:focus-visible::before,
+.prism-rim--focus:focus-within::before,
+.prism-group:hover .prism-rim::before,
+.prism-group:focus-visible .prism-rim::before {
+  opacity: 1;
+  animation: ez-prism-rotate 4.5s linear infinite;
+}
+
+.prism-rim:disabled:hover::before,
+.prism-rim[aria-disabled='true']:hover::before {
+  opacity: 0;
+  animation: none;
+}
+
+.prism-rim:hover:not(:disabled),
+.prism-rim--focus:focus-within,
+.prism-group:hover .prism-rim {
+  box-shadow: 0 0 22px -6px var(--prism-glow);
+}
+
+/* ── Shared Motion Keyframes ────────────────────────────────── */
+@keyframes ez-fade-up-soft {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+    filter: blur(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+@keyframes ez-fade-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ez-modal-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes ez-modal-card-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ez-popover-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ez-toast-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ── Reduced Motion Accessibility ───────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .prism-rim:hover::before,
+  .prism-rim:focus-visible::before,
+  .prism-rim--focus:focus-within::before,
+  .prism-group:hover .prism-rim::before,
+  .prism-group:focus-visible .prism-rim::before {
+    animation: none !important;
+    opacity: 1;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

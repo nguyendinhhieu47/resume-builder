@@ -269,7 +269,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
           </button>
 
           <div className={styles.exportDropdownWrap} ref={exportMenuRef}>
-            <div className={styles.splitBtnGroup}>
+            <div className={`${styles.splitBtnGroup} prism-rim prism-rim--pill`}>
               <button
                 type="button"
                 className="btn btn--primary"

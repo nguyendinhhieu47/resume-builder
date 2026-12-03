@@ -238,7 +238,7 @@ export function DashboardView() {
             <Mail size={14} />
             <span>New Cover Letter</span>
           </button>
-          <button type="button" className="btn btn--primary" onClick={handleCreateResume}>
+          <button type="button" className="btn btn--primary prism-rim prism-rim--pill" onClick={handleCreateResume}>
             <Plus size={15} />
             <span>New Resume</span>
           </button>
@@ -312,7 +312,7 @@ export function DashboardView() {
             return (
               <article
                 key={doc.id}
-                className={`${styles.card} ${layout === 'list' ? styles.cardList : ''}`}
+                className={`${styles.card} ${layout === 'list' ? styles.cardList : ''} prism-rim`}
               >
                 <div>
                   <div className={styles.cardTop}>

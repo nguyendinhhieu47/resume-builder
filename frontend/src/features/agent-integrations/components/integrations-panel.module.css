@@ -75,6 +75,15 @@
   padding: 9px 12px;
   color: var(--text-primary);
   font-size: 13px;
+  outline: none;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
+}
+
+.input:focus,
+.select:focus {
+  border-color: var(--border-hover);
+  box-shadow: var(--focus-ring);
 }
 
 .scopesRow {
@@ -95,6 +104,13 @@
   font-family: var(--p-font-mono);
   font-size: 11px;
   cursor: pointer;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.scopePill:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
 }
 
 .primaryBtn {
@@ -106,6 +122,18 @@
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.primaryBtn:hover:not(:disabled) {
+  background: var(--interactive-hover);
+  box-shadow: var(--border-glow);
+}
+
+.primaryBtn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .primaryBtn:disabled {
@@ -151,10 +179,18 @@
   color: var(--text-primary);
   font-size: 11px;
   cursor: pointer;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
 }
 
-.secondaryBtn:hover {
+.secondaryBtn:hover:not(:disabled) {
   border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.secondaryBtn:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .empty {

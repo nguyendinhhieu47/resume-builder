@@ -15,4 +15,5 @@
 .authCard {
   width: 100%;
   max-width: 400px;
+  animation: ez-fade-up-soft 360ms var(--p-ease-spring) both;
 }

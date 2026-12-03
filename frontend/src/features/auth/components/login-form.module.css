@@ -46,10 +46,14 @@
   opacity: 0.65;
 }
 
+.input:hover:not(:disabled) {
+  border-color: var(--border-hover);
+}
+
 .input:focus {
   outline: none;
   border-color: var(--signal-accent);
-  box-shadow: 0 0 0 1px var(--signal-accent);
+  box-shadow: var(--focus-ring);
   background-color: var(--bg-primary);
 }
 
@@ -61,9 +65,12 @@
   padding: 8px 12px;
   border-radius: var(--p-radius);
   border: 1px solid var(--p-status-gap);
+  animation: ez-fade-in 200ms var(--p-ease-out);
 }
 
 .submitButton {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -77,13 +84,19 @@
   border-radius: var(--p-radius-full);
   cursor: pointer;
   transition: background-color var(--p-dur-fast) var(--p-ease-out),
-              transform var(--p-dur-fast) var(--p-ease-out);
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
   margin-top: var(--p-sp-8);
   width: 100%;
 }
 
 .submitButton:hover:not(:disabled) {
-  opacity: 0.88;
+  background-color: var(--interactive-hover);
+  box-shadow: 0 0 20px -5px var(--prism-glow);
+}
+
+.submitButton:active:not(:disabled) {
+  transform: scale(0.985);
 }
 
 .submitButton:disabled {

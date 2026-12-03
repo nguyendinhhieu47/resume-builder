@@ -312,7 +312,7 @@ export function JobTrackerView() {
                 {colItems.map((app) => (
                   <article
                     key={app.id}
-                    className={styles.jobCard}
+                    className={`${styles.jobCard} prism-rim`}
                     draggable
                     onDragStart={() => setDraggingId(app.id)}
                   >

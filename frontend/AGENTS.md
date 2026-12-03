@@ -35,7 +35,7 @@ frontend/src/
 
 ## 2. Design System & React 19 Rules
 
-- **Monochrome Aesthetic**: Strictly Black & White (`#08080A` obsidian dark / `#FAFAFA` light) using CSS Modules (`*.module.css`) + semantic tokens from `src/styles/tokens.css`.
+- **Monochrome Aesthetic**: Monochrome Black & White at rest (`#08080A` obsidian dark / `#FAFAFA` light) using CSS Modules (`*.module.css`) + semantic tokens from `src/styles/tokens.css`, with selective subtle prismatic rainbow rim (`.prism-rim`) on signature CTAs/cards and crisp border-glow on hover/focus — no vertical hover lift (`translateY`), subtle `:active` press scale (`0.985`).
 - **Pill Buttons**: Interactive buttons and mode toggles use pill radius (`border-radius: 9999px` / `var(--p-radius-full)`).
 - **React 19 Compiler / Hook Hygiene**:
   - NEVER declare subcomponents inside another component's render body (`react-hooks/static-components`).

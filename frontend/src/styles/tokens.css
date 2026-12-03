@@ -104,8 +104,12 @@
   /* ── Transition Primitives ────────────────────────────────── */
   --p-ease-out:      cubic-bezier(0.16, 1, 0.3, 1);
   --p-ease-in-out:   cubic-bezier(0.65, 0, 0.35, 1);
+  --p-ease-spring:   cubic-bezier(0.22, 1, 0.36, 1);
+  --p-ease-smooth:   cubic-bezier(0.4, 0, 0.2, 1);
+  --p-dur-micro:     110ms;
   --p-dur-fast:      150ms;
   --p-dur-normal:    250ms;
+  --p-dur-enter:     380ms;
   --p-dur-slow:      450ms;
 }
 
@@ -141,6 +145,18 @@
   --interactive-text:    #09090B;
   --interactive-bg-alt:  rgba(255, 255, 255, 0.06);
   --interactive-text-alt: #FFFFFF;
+
+  /* Prismatic Accent & Border Glow Tokens (Dark Mode) */
+  --prism-c1:        #38BDF8;
+  --prism-c2:        #818CF8;
+  --prism-c3:        #C084FC;
+  --prism-c4:        #F472B6;
+  --prism-c5:        #FB923C;
+  --prism-c6:        #34D399;
+  --prism-glow:      rgba(129, 140, 248, 0.28);
+  --prism-glow-soft: rgba(192, 132, 252, 0.16);
+  --border-glow:     0 0 0 1px rgba(255, 255, 255, 0.18), 0 0 16px -4px rgba(255, 255, 255, 0.16);
+  --focus-ring:      0 0 0 3px rgba(255, 255, 255, 0.14);
 }
 
 
@@ -175,4 +191,16 @@
   --interactive-text:    #FFFFFF;
   --interactive-bg-alt:  #FFFFFF;
   --interactive-text-alt: #09090B;
+
+  /* Prismatic Accent & Border Glow Tokens (Light Mode) */
+  --prism-c1:        #0284C7;
+  --prism-c2:        #6366F1;
+  --prism-c3:        #9333EA;
+  --prism-c4:        #DB2777;
+  --prism-c5:        #EA580C;
+  --prism-c6:        #059669;
+  --prism-glow:      rgba(99, 102, 241, 0.22);
+  --prism-glow-soft: rgba(147, 51, 234, 0.13);
+  --border-glow:     0 0 0 1px rgba(9, 9, 11, 0.14), 0 0 14px -4px rgba(9, 9, 11, 0.14);
+  --focus-ring:      0 0 0 3px rgba(9, 9, 11, 0.10);
 }

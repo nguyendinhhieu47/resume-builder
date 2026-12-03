@@ -87,13 +87,22 @@
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
-  transition: all var(--p-dur-fast) var(--p-ease-out);
+  transition: color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              background-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
 }
 
 .iconActionBtn:hover {
   color: var(--text-primary);
   border-color: var(--border-hover);
   background-color: var(--bg-card-hover);
+  box-shadow: var(--border-glow);
+}
+
+.iconActionBtn:active {
+  transform: scale(0.985);
 }
 
 .navList {
@@ -170,11 +179,13 @@
   background-color: var(--bg-secondary);
   text-decoration: none;
   color: var(--text-primary);
-  transition: border-color var(--p-dur-fast) var(--p-ease-out);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
 }
 
 .accountBox:hover {
   border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
 }
 
 .avatar {
