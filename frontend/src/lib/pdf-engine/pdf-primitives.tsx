@@ -7,6 +7,8 @@
 
 import React from 'react';
 import { View, Text } from '@formepdf/react';
+import type { PdfFontCategory } from './forme-client';
+import { pdfFieldKeys, tagPdfField, type PdfFieldStyleMeta } from './page-map';
 import { isLightHex, type TemplateHeadingStyle } from './template-specs';
 
 export interface SectionHeadingProps {
@@ -23,6 +25,9 @@ export interface SectionHeadingProps {
   pillInk?: string;
   isCompact?: boolean;
   insideCard?: boolean;
+  fieldKey?: string;
+  fontCategory?: PdfFontCategory;
+  bgColor?: string;
 }
 
 export function SectionHeading({
@@ -38,11 +43,73 @@ export function SectionHeading({
   pillInk = '#111827',
   isCompact = false,
   insideCard = false,
+  fieldKey,
+  fontCategory = 'sans',
+  bgColor = '#ffffff',
 }: SectionHeadingProps): React.ReactElement {
   const topMargin = insideCard ? 0 : isCompact ? 6 : 9;
-  const formatted = (
-    headingStyle === 'terminal' || tpl === 'terminal-noir' ? `## ${title}` : title
-  ).toUpperCase();
+  const isTerminal = headingStyle === 'terminal' || tpl === 'terminal-noir';
+  const formatted = title.toUpperCase();
+
+  const wrapTitleText = (
+    el: React.ReactElement,
+    style: Omit<PdfFieldStyleMeta, 'fontCategory' | 'editorKind' | 'uppercase'>
+  ) =>
+    fieldKey
+      ? tagPdfField(
+          fieldKey,
+          {
+            fontCategory,
+            editorKind: 'inline',
+            uppercase: true,
+            ...style,
+          },
+          el
+        )
+      : el;
+
+  const renderFormattedTitle = (
+    textStyle: {
+      fontSize: number;
+      fontWeight: 'bold';
+      color: string;
+      letterSpacing: number;
+      textAlign?: 'left' | 'center' | 'right';
+    },
+    fieldBg: string
+  ) => {
+    const titleEl = wrapTitleText(
+      <Text style={textStyle}>{formatted}</Text>,
+      {
+        fontSizePt: textStyle.fontSize,
+        fontWeight: 'bold',
+        color: textStyle.color,
+        bgColor: fieldBg,
+        letterSpacingPt: textStyle.letterSpacing,
+        textAlign: textStyle.textAlign,
+      }
+    );
+
+    if (!isTerminal) {
+      return titleEl;
+    }
+
+    return (
+      <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+        <Text
+          style={{
+            fontSize: textStyle.fontSize,
+            fontWeight: 'bold',
+            color: textStyle.color,
+            letterSpacing: textStyle.letterSpacing,
+          }}
+        >
+          {'## '}
+        </Text>
+        {titleEl}
+      </View>
+    );
+  };
 
   if (headingStyle === 'solid-bar') {
     const barBg = secTitleInk;
@@ -58,42 +125,42 @@ export function SectionHeading({
           paddingVertical: 3.5,
         }}
       >
-        <Text
-          style={{
+        {renderFormattedTitle(
+          {
             fontSize: secFs - 0.5,
             fontWeight: 'bold',
             color: textInk,
             letterSpacing: 0.7,
-          }}
-        >
-          {formatted}
-        </Text>
+          },
+          barBg
+        )}
       </View>
     );
   }
 
   if (headingStyle === 'card-legend') {
     const badgeInk = isLightHex(secRule) ? secTitleInk : '#ffffff';
+    const badgeBg = isLightHex(secRule) ? pillBg : secTitleInk;
+    const textColor = isLightHex(secRule) ? secTitleInk : badgeInk;
     return (
       <View wrap={false} style={{ flexDirection: 'row', marginBottom: 5 }}>
         <View
           style={{
-            backgroundColor: isLightHex(secRule) ? pillBg : secTitleInk,
+            backgroundColor: badgeBg,
             paddingHorizontal: 7,
             paddingVertical: 2,
             borderRadius: 3,
           }}
         >
-          <Text
-            style={{
+          {renderFormattedTitle(
+            {
               fontSize: secFs - 0.5,
               fontWeight: 'bold',
-              color: isLightHex(secRule) ? secTitleInk : badgeInk,
+              color: textColor,
               letterSpacing: 0.5,
-            }}
-          >
-            {formatted}
-          </Text>
+            },
+            badgeBg
+          )}
         </View>
       </View>
     );
@@ -110,16 +177,15 @@ export function SectionHeading({
             borderRadius: 99,
           }}
         >
-          <Text
-            style={{
+          {renderFormattedTitle(
+            {
               fontSize: secFs - 0.5,
               fontWeight: 'bold',
               color: pillInk,
               letterSpacing: 0.5,
-            }}
-          >
-            {formatted}
-          </Text>
+            },
+            pillBg
+          )}
         </View>
       </View>
     );
@@ -137,16 +203,15 @@ export function SectionHeading({
           paddingLeft: 6,
         }}
       >
-        <Text
-          style={{
+        {renderFormattedTitle(
+          {
             fontSize: secFs,
             fontWeight: 'bold',
             color: secTitleInk,
             letterSpacing: 0.5,
-          }}
-        >
-          {formatted}
-        </Text>
+          },
+          bgColor
+        )}
       </View>
     );
   }
@@ -167,16 +232,15 @@ export function SectionHeading({
         }}
       >
         <Text style={{ fontSize: secFs, fontWeight: 'bold', color: secTitleInk }}>{prefix}</Text>
-        <Text
-          style={{
+        {renderFormattedTitle(
+          {
             fontSize: secFs,
             fontWeight: 'bold',
             color: pillInk,
             letterSpacing: 0.6,
-          }}
-        >
-          {formatted}
-        </Text>
+          },
+          bgColor
+        )}
       </View>
     );
   }
@@ -185,16 +249,15 @@ export function SectionHeading({
     return (
       <View wrap={false} style={{ marginTop: topMargin, marginBottom: 5 }}>
         <View style={{ paddingBottom: 2, borderBottomWidth: 1.4, borderColor: secRule }}>
-          <Text
-            style={{
+          {renderFormattedTitle(
+            {
               fontSize: secFs,
               fontWeight: 'bold',
               color: secTitleInk,
               letterSpacing: 0.7,
-            }}
-          >
-            {formatted}
-          </Text>
+            },
+            bgColor
+          )}
         </View>
         <View style={{ marginTop: 1.5, borderBottomWidth: 0.5, borderColor: secRule }} />
       </View>
@@ -213,17 +276,16 @@ export function SectionHeading({
           borderColor: secRule,
         }}
       >
-        <Text
-          style={{
+        {renderFormattedTitle(
+          {
             fontSize: secFs,
             fontWeight: 'bold',
             color: secTitleInk,
             letterSpacing: 0.8,
             textAlign: 'center',
-          }}
-        >
-          {formatted}
-        </Text>
+          },
+          bgColor
+        )}
       </View>
     );
   }
@@ -240,16 +302,15 @@ export function SectionHeading({
           borderColor: secRule,
         }}
       >
-        <Text
-          style={{
+        {renderFormattedTitle(
+          {
             fontSize: secFs,
             fontWeight: 'bold',
             color: secTitleInk,
             letterSpacing: 0.5,
-          }}
-        >
-          {formatted}
-        </Text>
+          },
+          bgColor
+        )}
       </View>
     );
   }
@@ -257,16 +318,15 @@ export function SectionHeading({
   if (headingStyle === 'clean') {
     return (
       <View wrap={false} style={{ marginTop: topMargin, marginBottom: 4 }}>
-        <Text
-          style={{
+        {renderFormattedTitle(
+          {
             fontSize: secFs,
             fontWeight: 'bold',
             color: secTitleInk,
             letterSpacing: 0.7,
-          }}
-        >
-          {formatted}
-        </Text>
+          },
+          bgColor
+        )}
       </View>
     );
   }
@@ -282,47 +342,60 @@ export function SectionHeading({
         borderColor: secRule,
       }}
     >
-      <Text
-        style={{
+      {renderFormattedTitle(
+        {
           fontSize: secFs,
           fontWeight: 'bold',
           color: secTitleInk,
           letterSpacing: 0.5,
           textAlign: tpl === 'executive-serif' ? 'center' : 'left',
-        }}
-      >
-        {formatted}
-      </Text>
+        },
+        bgColor
+      )}
     </View>
   );
 }
 
 export interface BulletRowsProps {
   items?: string[];
+  indexedItems?: Array<{ text: string; origIndex: number }>;
   subFs: number;
   lineH: number;
   bodyInk: string;
   marginTop?: number;
+  sectionKey?: string;
+  itemId?: string;
+  fontCategory?: PdfFontCategory;
+  bgColor?: string;
+  activeHighlightIndex?: number;
 }
 
 export function BulletRows({
   items,
+  indexedItems,
   subFs,
   lineH,
   bodyInk,
   marginTop = 2,
+  sectionKey,
+  itemId,
+  fontCategory = 'sans',
+  bgColor = '#ffffff',
+  activeHighlightIndex,
 }: BulletRowsProps) {
-  const clean = (items || []).filter((b) => b && b.trim().length > 0);
-  if (clean.length === 0) return null;
+  const indexed =
+    indexedItems ??
+    (items || [])
+      .map((text, origIndex) => ({ text, origIndex }))
+      .filter(({ text, origIndex }) => (text && text.trim().length > 0) || origIndex === activeHighlightIndex);
+
+  if (indexed.length === 0) return null;
+
   return (
     <View style={{ marginTop, gap: 2 }}>
-      {clean.map((b, i) => (
-        <View
-          key={i}
-          wrap={b.length <= 260 ? false : undefined}
-          style={{ flexDirection: 'row', gap: 5, paddingLeft: 4 }}
-        >
-          <Text style={{ fontSize: subFs, color: bodyInk }}>•</Text>
+      {indexed.map(({ text, origIndex }) => {
+        const displayText = text && text.trim().length > 0 ? text : '\u00A0';
+        const bulletTextEl = (
           <Text
             style={{
               flex: 1,
@@ -334,10 +407,35 @@ export function BulletRows({
               minWidowLines: 2,
             }}
           >
-            {b}
+            {displayText}
           </Text>
-        </View>
-      ))}
+        );
+        return (
+          <View
+            key={origIndex}
+            wrap={displayText.length <= 260 ? false : undefined}
+            style={{ flexDirection: 'row', gap: 5, paddingLeft: 4 }}
+          >
+            <Text style={{ fontSize: subFs, color: bodyInk }}>•</Text>
+            {sectionKey && itemId
+              ? tagPdfField(
+                  pdfFieldKeys.itemHighlight(sectionKey, itemId, origIndex),
+                  {
+                    fontCategory,
+                    fontSizePt: subFs,
+                    color: bodyInk,
+                    bgColor,
+                    textAlign: 'justify',
+                    lineHeight: lineH,
+                    multiline: true,
+                    editorKind: 'inline',
+                  },
+                  bulletTextEl
+                )
+              : bulletTextEl}
+          </View>
+        );
+      })}
     </View>
   );
 }

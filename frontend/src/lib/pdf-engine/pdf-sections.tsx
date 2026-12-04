@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text } from '@formepdf/react';
 import type { CvContent, ResumeSectionOrderKey } from '@/contracts/cv.contract';
-import { pdfNodeKeys, tagPdfNode } from './page-map';
+import type { PdfFontCategory } from './forme-client';
+import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
 import {
   BulletRows,
   SectionHeading,
@@ -19,6 +20,12 @@ import {
   type TemplateStyleSpec,
 } from './template-specs';
 
+export interface ActivePdfHighlight {
+  sectionId: string;
+  itemId: string;
+  index: number;
+}
+
 export interface BuildPdfSectionsInput {
   content: CvContent;
   spec: TemplateStyleSpec;
@@ -31,8 +38,10 @@ export interface BuildPdfSectionsInput {
   sumFs: number;
   secFs: number;
   lineH: number;
+  fontCategory: PdfFontCategory;
   palette: PdfPalette;
   labels: ResumePdfLabels;
+  activeHighlight?: ActivePdfHighlight | null;
 }
 
 const FLUENCY_DISPLAY: Record<string, string> = {
@@ -52,6 +61,7 @@ interface ResolvedSectionTheme {
   pillInk: string;
   barFill: string;
   barTrack: string;
+  bgColor: string;
 }
 
 function resolveSectionTheme(
@@ -78,6 +88,7 @@ function resolveSectionTheme(
       barTrack: spec.isDarkPaper
         ? mixHex(palette.pageBg, '#ffffff', 0.82)
         : mixHex(palette.pageBg, '#09090b', 0.9),
+      bgColor: palette.pageBg,
     };
   }
 
@@ -97,6 +108,7 @@ function resolveSectionTheme(
       pillInk: sInk,
       barFill: sInk,
       barTrack: lightBg ? mixHex(sBg, '#09090b', 0.82) : mixHex(sBg, '#ffffff', 0.72),
+      bgColor: sBg,
     };
   }
 
@@ -110,6 +122,7 @@ function resolveSectionTheme(
     pillInk: isSolid ? sInk : palette.pillInk,
     barFill: palette.secTitleInk,
     barTrack: darkSidebar ? mixHex(sBg, '#ffffff', 0.82) : mixHex(sBg, '#09090b', 0.88),
+    bgColor: sBg,
   };
 }
 
@@ -127,6 +140,9 @@ interface BuildEntryFragmentsInput {
   subFs: number;
   lineH: number;
   bodyInk: string;
+  bgColor: string;
+  fontCategory: PdfFontCategory;
+  activeHighlightIndex?: number;
   marginBottom: number;
   useTimeline: boolean;
   timelineAccent: string;
@@ -141,14 +157,23 @@ function buildEntryFragments({
   subFs,
   lineH,
   bodyInk,
+  bgColor,
+  fontCategory,
+  activeHighlightIndex,
   marginBottom,
   useTimeline,
   timelineAccent,
 }: BuildEntryFragmentsInput): React.ReactElement[] {
-  const cleanHighlights = (highlights || []).filter((b) => b && b.trim().length > 0);
-  const itemKey = pdfNodeKeys.item(sectionKey, itemId ?? String(keySuffix));
+  const indexedHighlights = (highlights || [])
+    .map((text, origIndex) => ({ text, origIndex }))
+    .filter(
+      ({ text, origIndex }) =>
+        (text && text.trim().length > 0) || origIndex === activeHighlightIndex
+    );
+  const resolvedItemId = itemId ?? String(keySuffix);
+  const itemKey = pdfNodeKeys.item(sectionKey, resolvedItemId);
 
-  if (cleanHighlights.length <= 4) {
+  if (indexedHighlights.length <= 4) {
     const card = (
       <View
         key={keySuffix}
@@ -157,10 +182,14 @@ function buildEntryFragments({
       >
         {header}
         {BulletRows({
-          items: cleanHighlights,
+          indexedItems: indexedHighlights,
           subFs,
           lineH,
           bodyInk,
+          sectionKey,
+          itemId: resolvedItemId,
+          fontCategory,
+          bgColor,
         })}
       </View>
     );
@@ -184,10 +213,14 @@ function buildEntryFragments({
     <View key={`${keySuffix}-lead`} wrap={false} style={{ marginBottom: 0 }}>
       {header}
       {BulletRows({
-        items: cleanHighlights.slice(0, 2),
+        indexedItems: indexedHighlights.slice(0, 2),
         subFs,
         lineH,
         bodyInk,
+        sectionKey,
+        itemId: resolvedItemId,
+        fontCategory,
+        bgColor,
       })}
     </View>
   );
@@ -198,11 +231,15 @@ function buildEntryFragments({
       style={{ marginBottom: useTimeline ? 0 : marginBottom }}
     >
       {BulletRows({
-        items: cleanHighlights.slice(2),
+        indexedItems: indexedHighlights.slice(2),
         subFs,
         lineH,
         bodyInk,
         marginTop: 2,
+        sectionKey,
+        itemId: resolvedItemId,
+        fontCategory,
+        bgColor,
       })}
     </View>
   );
@@ -245,14 +282,21 @@ export function buildResumePdfSections({
   sumFs,
   secFs,
   lineH,
+  fontCategory,
   palette,
   labels,
+  activeHighlight,
 }: BuildPdfSectionsInput): Record<ResumeSectionOrderKey, React.ReactNode> {
   const tpl = spec.id;
   const isCompact = spec.defaultMarginMm <= 13 || tpl === 'compact-dense';
   const { personalInfo } = content;
   const presentLabel = labels.present || 'Present';
   const techPrefix = labels.technologies || 'Tools & Tags:';
+
+  const activeHighlightFor = (sectionId: string, itemId: string): number | undefined =>
+    activeHighlight && activeHighlight.sectionId === sectionId && activeHighlight.itemId === itemId
+      ? activeHighlight.index
+      : undefined;
 
   const visibleExp = (content.experience || []).filter((e) => !e.hidden);
   const visibleEdu = (content.education || []).filter((e) => !e.hidden);
@@ -278,12 +322,14 @@ export function buildResumePdfSections({
   const wrapSection = (
     key: ResumeSectionOrderKey,
     title: string,
-    flow: SectionFlow
+    flow: SectionFlow,
+    tagTitle = true
   ): React.ReactElement => {
     const theme = resolveSectionTheme(key, spec, palette, sidebarKeys);
     const inSidebar = isTwoCol && sidebarKeys.has(key);
     const restNodes = (flow.rest || []).filter((node) => node != null);
     const hasRest = restNodes.length > 0;
+    const titleFieldKey = tagTitle ? pdfFieldKeys.sectionTitle(key) : undefined;
 
     if (spec.layoutMode === 'labeled-rows') {
       const rowStyle = {
@@ -294,18 +340,37 @@ export function buildResumePdfSections({
         paddingTop: 6,
         marginTop: 7,
       };
+      const labelFs = Math.max(8, secFs - 1.5);
+      const rawLabel = (
+        <Text
+          style={{
+            fontSize: labelFs,
+            fontWeight: 'bold',
+            color: theme.secTitleInk,
+            letterSpacing: 0.6,
+          }}
+        >
+          {title.toUpperCase()}
+        </Text>
+      );
       const labelCol = (
         <View style={{ width: '25%' }}>
-          <Text
-            style={{
-              fontSize: Math.max(8, secFs - 1.5),
-              fontWeight: 'bold',
-              color: theme.secTitleInk,
-              letterSpacing: 0.6,
-            }}
-          >
-            {title.toUpperCase()}
-          </Text>
+          {titleFieldKey
+            ? tagPdfField(
+                titleFieldKey,
+                {
+                  fontCategory,
+                  fontSizePt: labelFs,
+                  fontWeight: 'bold',
+                  color: theme.secTitleInk,
+                  bgColor: theme.bgColor,
+                  letterSpacingPt: 0.6,
+                  uppercase: true,
+                  editorKind: 'inline',
+                },
+                rawLabel
+              )
+            : rawLabel}
         </View>
       );
 
@@ -346,6 +411,9 @@ export function buildResumePdfSections({
       pillInk: theme.pillInk,
       isCompact,
       insideCard: spec.sectionDecoration === 'card',
+      fieldKey: titleFieldKey,
+      fontCategory,
+      bgColor: theme.bgColor,
     });
 
     if (spec.layoutMode === 'ruled-grid') {
@@ -433,7 +501,29 @@ export function buildResumePdfSections({
   };
 
   const summaryTheme = resolveSectionTheme('summary', spec, palette, sidebarKeys);
-  const renderNarrativeBlock = (title: string, text: string): React.ReactElement => {
+  const renderNarrativeBlock = (
+    title: string,
+    text: string,
+    fieldKind: 'summary' | 'objective'
+  ): React.ReactElement => {
+    const fieldKey = pdfFieldKeys.headerField(fieldKind);
+    const tagNarrativeText = (el: React.ReactElement, bgColor: string, extra?: { fontSizePt?: number; fontStyle?: 'normal' | 'italic'; lineHeight?: number; textAlign?: 'left' | 'justify' }) =>
+      tagPdfField(
+        fieldKey,
+        {
+          fontCategory,
+          fontSizePt: extra?.fontSizePt ?? sumFs,
+          fontStyle: extra?.fontStyle ?? 'normal',
+          color: summaryTheme.bodyInk,
+          bgColor,
+          lineHeight: extra?.lineHeight ?? lineH,
+          textAlign: extra?.textAlign ?? 'justify',
+          multiline: true,
+          editorKind: 'inline',
+        },
+        el
+      );
+
     if (spec.summaryStyle === 'standfirst') {
       return (
         <View
@@ -446,16 +536,25 @@ export function buildResumePdfSections({
             borderColor: summaryTheme.secRule,
           }}
         >
-          <Text
-            style={{
-              fontSize: baseFs + 1,
+          {tagNarrativeText(
+            <Text
+              style={{
+                fontSize: baseFs + 1,
+                fontStyle: 'italic',
+                lineHeight: lineH + 0.08,
+                color: summaryTheme.bodyInk,
+              }}
+            >
+              {text}
+            </Text>,
+            summaryTheme.bgColor,
+            {
+              fontSizePt: baseFs + 1,
               fontStyle: 'italic',
               lineHeight: lineH + 0.08,
-              color: summaryTheme.bodyInk,
-            }}
-          >
-            {text}
-          </Text>
+              textAlign: 'left',
+            }
+          )}
         </View>
       );
     }
@@ -469,160 +568,200 @@ export function buildResumePdfSections({
         : [text];
     const [leadParagraph, ...restParagraphs] = paragraphs.length > 0 ? paragraphs : [text];
     const hasRestParagraphs = restParagraphs.length > 0;
+    const isSummary = fieldKind === 'summary';
 
     if (spec.summaryStyle === 'tinted-card') {
       if (!hasRestParagraphs) {
-        return wrapSection('summary', title, {
+        return wrapSection(
+          'summary',
+          title,
+          {
+            lead: (
+              <View
+                style={{
+                  backgroundColor: summaryTheme.pillBg,
+                  paddingHorizontal: 9,
+                  paddingVertical: 7,
+                  borderRadius: 4,
+                }}
+              >
+                {tagNarrativeText(
+                  <Text
+                    style={{
+                      fontSize: sumFs,
+                      lineHeight: lineH,
+                      color: summaryTheme.bodyInk,
+                      textAlign: 'justify',
+                    }}
+                  >
+                    {leadParagraph}
+                  </Text>,
+                  summaryTheme.pillBg
+                )}
+              </View>
+            ),
+          },
+          isSummary
+        );
+      }
+
+      return wrapSection(
+        'summary',
+        title,
+        {
           lead: (
             <View
               style={{
                 backgroundColor: summaryTheme.pillBg,
                 paddingHorizontal: 9,
-                paddingVertical: 7,
-                borderRadius: 4,
+                paddingTop: 7,
+                paddingBottom: 4,
+                borderTopLeftRadius: 4,
+                borderTopRightRadius: 4,
               }}
             >
-              <Text
-                style={{
-                  fontSize: sumFs,
-                  lineHeight: lineH,
-                  color: summaryTheme.bodyInk,
-                  textAlign: 'justify',
-                }}
-              >
-                {leadParagraph}
-              </Text>
+              {tagNarrativeText(
+                <Text
+                  style={{
+                    fontSize: sumFs,
+                    lineHeight: lineH,
+                    color: summaryTheme.bodyInk,
+                    textAlign: 'justify',
+                  }}
+                >
+                  {leadParagraph}
+                </Text>,
+                summaryTheme.pillBg
+              )}
             </View>
           ),
-        });
-      }
-
-      return wrapSection('summary', title, {
-        lead: (
-          <View
-            style={{
-              backgroundColor: summaryTheme.pillBg,
-              paddingHorizontal: 9,
-              paddingTop: 7,
-              paddingBottom: 4,
-              borderTopLeftRadius: 4,
-              borderTopRightRadius: 4,
-            }}
-          >
-            <Text
+          rest: restParagraphs.map((p, idx) => (
+            <View
+              key={idx}
               style={{
-                fontSize: sumFs,
-                lineHeight: lineH,
-                color: summaryTheme.bodyInk,
-                textAlign: 'justify',
+                backgroundColor: summaryTheme.pillBg,
+                paddingHorizontal: 9,
+                paddingBottom: idx === restParagraphs.length - 1 ? 7 : 4,
+                ...(idx === restParagraphs.length - 1
+                  ? { borderBottomLeftRadius: 4, borderBottomRightRadius: 4 }
+                  : {}),
               }}
             >
-              {leadParagraph}
-            </Text>
-          </View>
-        ),
-        rest: restParagraphs.map((p, idx) => (
-          <View
-            key={idx}
-            style={{
-              backgroundColor: summaryTheme.pillBg,
-              paddingHorizontal: 9,
-              paddingBottom: idx === restParagraphs.length - 1 ? 7 : 4,
-              ...(idx === restParagraphs.length - 1
-                ? { borderBottomLeftRadius: 4, borderBottomRightRadius: 4 }
-                : {}),
-            }}
-          >
-            <Text
-              style={{
-                fontSize: sumFs,
-                lineHeight: lineH,
-                color: summaryTheme.bodyInk,
-                textAlign: 'justify',
-              }}
-            >
-              {p}
-            </Text>
-          </View>
-        )),
-      });
+              {tagNarrativeText(
+                <Text
+                  style={{
+                    fontSize: sumFs,
+                    lineHeight: lineH,
+                    color: summaryTheme.bodyInk,
+                    textAlign: 'justify',
+                  }}
+                >
+                  {p}
+                </Text>,
+                summaryTheme.pillBg
+              )}
+            </View>
+          )),
+        },
+        isSummary
+      );
     }
 
     if (spec.summaryStyle === 'left-quote') {
-      return wrapSection('summary', title, {
-        lead: (
-          <View
-            style={{
-              borderLeftWidth: 2,
-              borderColor: summaryTheme.secTitleInk,
-              paddingLeft: 8,
-            }}
-          >
-            <Text
+      return wrapSection(
+        'summary',
+        title,
+        {
+          lead: (
+            <View
               style={{
-                fontSize: sumFs,
-                lineHeight: lineH,
-                color: summaryTheme.bodyInk,
-                textAlign: 'justify',
+                borderLeftWidth: 2,
+                borderColor: summaryTheme.secTitleInk,
+                paddingLeft: 8,
               }}
             >
-              {leadParagraph}
-            </Text>
-          </View>
-        ),
-        rest: restParagraphs.map((p, idx) => (
-          <View
-            key={idx}
+              {tagNarrativeText(
+                <Text
+                  style={{
+                    fontSize: sumFs,
+                    lineHeight: lineH,
+                    color: summaryTheme.bodyInk,
+                    textAlign: 'justify',
+                  }}
+                >
+                  {leadParagraph}
+                </Text>,
+                summaryTheme.bgColor
+              )}
+            </View>
+          ),
+          rest: restParagraphs.map((p, idx) => (
+            <View
+              key={idx}
+              style={{
+                borderLeftWidth: 2,
+                borderColor: summaryTheme.secTitleInk,
+                paddingLeft: 8,
+                paddingTop: 4,
+              }}
+            >
+              {tagNarrativeText(
+                <Text
+                  style={{
+                    fontSize: sumFs,
+                    lineHeight: lineH,
+                    color: summaryTheme.bodyInk,
+                    textAlign: 'justify',
+                  }}
+                >
+                  {p}
+                </Text>,
+                summaryTheme.bgColor
+              )}
+            </View>
+          )),
+        },
+        isSummary
+      );
+    }
+
+    return wrapSection(
+      'summary',
+      title,
+      {
+        lead: tagNarrativeText(
+          <Text
             style={{
-              borderLeftWidth: 2,
-              borderColor: summaryTheme.secTitleInk,
-              paddingLeft: 8,
-              paddingTop: 4,
+              fontSize: sumFs,
+              lineHeight: lineH,
+              color: summaryTheme.bodyInk,
+              textAlign: 'justify',
             }}
           >
+            {leadParagraph}
+          </Text>,
+          summaryTheme.bgColor
+        ),
+        rest: restParagraphs.map((p, idx) =>
+          tagNarrativeText(
             <Text
+              key={idx}
               style={{
                 fontSize: sumFs,
                 lineHeight: lineH,
                 color: summaryTheme.bodyInk,
                 textAlign: 'justify',
+                marginTop: 4,
               }}
             >
               {p}
-            </Text>
-          </View>
-        )),
-      });
-    }
-
-    return wrapSection('summary', title, {
-      lead: (
-        <Text
-          style={{
-            fontSize: sumFs,
-            lineHeight: lineH,
-            color: summaryTheme.bodyInk,
-            textAlign: 'justify',
-          }}
-        >
-          {leadParagraph}
-        </Text>
-      ),
-      rest: restParagraphs.map((p, idx) => (
-        <Text
-          key={idx}
-          style={{
-            fontSize: sumFs,
-            lineHeight: lineH,
-            color: summaryTheme.bodyInk,
-            textAlign: 'justify',
-            marginTop: 4,
-          }}
-        >
-          {p}
-        </Text>
-      )),
-    });
+            </Text>,
+            summaryTheme.bgColor
+          )
+        ),
+      },
+      isSummary
+    );
   };
 
   const summaryText = personalInfo.summary?.trim();
@@ -630,13 +769,13 @@ export function buildResumePdfSections({
   const narrativeNode =
     summaryText && objectiveText ? (
       <View>
-        {renderNarrativeBlock(labels.summary || 'Summary', summaryText)}
-        {renderNarrativeBlock(labels.objective || 'Objective', objectiveText)}
+        {renderNarrativeBlock(labels.summary || 'Summary', summaryText, 'summary')}
+        {renderNarrativeBlock(labels.objective || 'Objective', objectiveText, 'objective')}
       </View>
     ) : summaryText ? (
-      renderNarrativeBlock(labels.summary || 'Summary', summaryText)
+      renderNarrativeBlock(labels.summary || 'Summary', summaryText, 'summary')
     ) : objectiveText ? (
-      renderNarrativeBlock(labels.objective || 'Objective', objectiveText)
+      renderNarrativeBlock(labels.objective || 'Objective', objectiveText, 'objective')
     ) : null;
 
   const summary = narrativeNode ? tagPdfNode(pdfNodeKeys.summary(), narrativeNode) : null;
@@ -644,39 +783,88 @@ export function buildResumePdfSections({
   const expTheme = resolveSectionTheme('experience', spec, palette, sidebarKeys);
   const useTimeline = spec.sectionDecoration === 'timeline';
   const expMarginBottom = isCompact ? 5 : 7;
-  const expFragments = visibleExp.flatMap((exp, idx) =>
-    buildEntryFragments({
+  const expFragments = visibleExp.flatMap((exp, idx) => {
+    const expId = exp.id || String(idx);
+    return buildEntryFragments({
       sectionKey: 'experience',
-      itemId: exp.id,
-      keySuffix: exp.id || idx,
+      itemId: expId,
+      keySuffix: expId,
       header: (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <Text
-              style={{
-                fontSize: baseFs,
+            {tagPdfField(
+              pdfFieldKeys.itemField('experience', expId, 'position'),
+              {
+                fontCategory,
+                fontSizePt: baseFs,
                 fontWeight: 'bold',
                 color: expTheme.bodyInk,
-                flex: 1,
-              }}
-            >
-              {exp.position}
-            </Text>
-            <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: expTheme.bodyInk }}>
-              {exp.startDate} –{' '}
-              {exp.isCurrentRole ? presentLabel : exp.endDate || presentLabel}
-            </Text>
+                bgColor: expTheme.bgColor,
+                editorKind: 'inline',
+              },
+              <Text
+                style={{
+                  fontSize: baseFs,
+                  fontWeight: 'bold',
+                  color: expTheme.bodyInk,
+                  flex: 1,
+                }}
+              >
+                {exp.position}
+              </Text>
+            )}
+            {tagPdfField(
+              pdfFieldKeys.itemField('experience', expId, 'dates'),
+              {
+                fontCategory,
+                fontSizePt: baseFs,
+                fontWeight: 'bold',
+                color: expTheme.bodyInk,
+                bgColor: expTheme.bgColor,
+                editorKind: 'popover',
+                popoverKind: 'dates',
+              },
+              <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: expTheme.bodyInk }}>
+                {exp.startDate} –{' '}
+                {exp.isCurrentRole ? presentLabel : exp.endDate || presentLabel}
+              </Text>
+            )}
           </View>
           {(exp.company || exp.location) && (
             <View
               style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}
             >
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: expTheme.subInk }}>
-                {exp.company}
-              </Text>
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: expTheme.subInk }}>
-                {exp.location || ''}
-              </Text>
+              {tagPdfField(
+                pdfFieldKeys.itemField('experience', expId, 'company'),
+                {
+                  fontCategory,
+                  fontSizePt: subFs,
+                  fontStyle: 'italic',
+                  color: expTheme.subInk,
+                  bgColor: expTheme.bgColor,
+                  editorKind: 'inline',
+                },
+                <Text style={{ fontSize: subFs, fontStyle: 'italic', color: expTheme.subInk }}>
+                  {exp.company}
+                </Text>
+              )}
+              {exp.location
+                ? tagPdfField(
+                    pdfFieldKeys.itemField('experience', expId, 'location'),
+                    {
+                      fontCategory,
+                      fontSizePt: subFs,
+                      fontStyle: 'italic',
+                      color: expTheme.subInk,
+                      bgColor: expTheme.bgColor,
+                      textAlign: 'right',
+                      editorKind: 'inline',
+                    },
+                    <Text style={{ fontSize: subFs, fontStyle: 'italic', color: expTheme.subInk }}>
+                      {exp.location}
+                    </Text>
+                  )
+                : <Text style={{ fontSize: subFs, fontStyle: 'italic', color: expTheme.subInk }}>{''}</Text>}
             </View>
           )}
         </>
@@ -685,11 +873,14 @@ export function buildResumePdfSections({
       subFs,
       lineH,
       bodyInk: expTheme.bodyInk,
+      bgColor: expTheme.bgColor,
+      fontCategory,
+      activeHighlightIndex: activeHighlightFor('experience', expId),
       marginBottom: idx < visibleExp.length - 1 ? expMarginBottom : 0,
       useTimeline,
       timelineAccent: expTheme.secTitleInk,
-    })
-  );
+    });
+  });
   const experience =
     expFragments.length > 0
       ? tagPdfNode(
@@ -703,39 +894,91 @@ export function buildResumePdfSections({
 
   const eduTheme = resolveSectionTheme('education', spec, palette, sidebarKeys);
   const eduInSidebar = isTwoCol && sidebarKeys.has('education');
-  const eduFragments = visibleEdu.flatMap((edu, idx) =>
-    buildEntryFragments({
+  const eduFragments = visibleEdu.flatMap((edu, idx) => {
+    const eduId = edu.id || String(idx);
+    return buildEntryFragments({
       sectionKey: 'education',
-      itemId: edu.id,
-      keySuffix: edu.id || idx,
+      itemId: eduId,
+      keySuffix: eduId,
       header: (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <Text
-              style={{
-                fontSize: baseFs,
+            {tagPdfField(
+              pdfFieldKeys.itemField('education', eduId, 'degreeField'),
+              {
+                fontCategory,
+                fontSizePt: baseFs,
                 fontWeight: 'bold',
                 color: eduTheme.bodyInk,
-                flex: 1,
-              }}
-            >
-              {edu.degree}
-              {edu.field ? `, ${edu.field}` : ''}
-            </Text>
-            <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: eduTheme.bodyInk }}>
-              {edu.startDate} – {edu.endDate || presentLabel}
-            </Text>
+                bgColor: eduTheme.bgColor,
+                editorKind: 'popover',
+                popoverKind: 'edu-degree',
+              },
+              <Text
+                style={{
+                  fontSize: baseFs,
+                  fontWeight: 'bold',
+                  color: eduTheme.bodyInk,
+                  flex: 1,
+                }}
+              >
+                {edu.degree}
+                {edu.field ? `, ${edu.field}` : ''}
+              </Text>
+            )}
+            {tagPdfField(
+              pdfFieldKeys.itemField('education', eduId, 'dates'),
+              {
+                fontCategory,
+                fontSizePt: baseFs,
+                fontWeight: 'bold',
+                color: eduTheme.bodyInk,
+                bgColor: eduTheme.bgColor,
+                editorKind: 'popover',
+                popoverKind: 'dates',
+              },
+              <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: eduTheme.bodyInk }}>
+                {edu.startDate} – {edu.endDate || presentLabel}
+              </Text>
+            )}
           </View>
           <View
             style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}
           >
-            <Text style={{ fontSize: subFs, fontStyle: 'italic', color: eduTheme.subInk }}>
-              {edu.institution}
-            </Text>
-            {edu.gpa ? (
+            {tagPdfField(
+              pdfFieldKeys.itemField('education', eduId, 'institution'),
+              {
+                fontCategory,
+                fontSizePt: subFs,
+                fontStyle: 'italic',
+                color: eduTheme.subInk,
+                bgColor: eduTheme.bgColor,
+                editorKind: 'inline',
+              },
               <Text style={{ fontSize: subFs, fontStyle: 'italic', color: eduTheme.subInk }}>
-                GPA: {edu.gpa}
+                {edu.institution}
               </Text>
+            )}
+            {edu.gpa ? (
+              <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+                <Text style={{ fontSize: subFs, fontStyle: 'italic', color: eduTheme.subInk }}>
+                  {'GPA: '}
+                </Text>
+                {tagPdfField(
+                  pdfFieldKeys.itemField('education', eduId, 'gpa'),
+                  {
+                    fontCategory,
+                    fontSizePt: subFs,
+                    fontStyle: 'italic',
+                    color: eduTheme.subInk,
+                    bgColor: eduTheme.bgColor,
+                    editorKind: 'inline',
+                  },
+                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: eduTheme.subInk }}>
+                    {edu.gpa}
+                  </Text>
+                )}
+              </View>
             ) : null}
           </View>
         </>
@@ -744,11 +987,14 @@ export function buildResumePdfSections({
       subFs,
       lineH,
       bodyInk: eduTheme.bodyInk,
+      bgColor: eduTheme.bgColor,
+      fontCategory,
+      activeHighlightIndex: activeHighlightFor('education', eduId),
       marginBottom: idx < visibleEdu.length - 1 ? 6 : 0,
       useTimeline: useTimeline && !eduInSidebar,
       timelineAccent: eduTheme.secTitleInk,
-    })
-  );
+    });
+  });
   const education =
     eduFragments.length > 0
       ? tagPdfNode(
@@ -807,48 +1053,70 @@ export function buildResumePdfSections({
 
       return tagPdfNode(
         pdfNodeKeys.item('skills', entryId),
-        <View
-          key={entryId}
-          wrap={false}
-          style={
-            isVisualSkillGrid
-              ? { width: '48%' }
-              : { marginBottom: idx < visibleSkills.length - 1 ? 5.5 : 0 }
-          }
-        >
-          {visualNode}
-        </View>
+        tagPdfField(
+          pdfFieldKeys.itemField('skills', entryId, 'visual'),
+          {
+            fontCategory,
+            fontSizePt: subFs,
+            color: skillTheme.bodyInk,
+            bgColor: skillTheme.bgColor,
+            editorKind: 'popover',
+            popoverKind: 'skill-visual',
+          },
+          <View
+            key={entryId}
+            wrap={false}
+            style={
+              isVisualSkillGrid
+                ? { width: '48%' }
+                : { marginBottom: idx < visibleSkills.length - 1 ? 5.5 : 0 }
+            }
+          >
+            {visualNode}
+          </View>
+        )
       );
     }
 
     if (effectiveSkillStyle === 'pills') {
       return tagPdfNode(
         pdfNodeKeys.item('skills', entryId),
-        <View
-          key={entryId}
-          wrap={false}
-          style={{ marginBottom: idx < visibleSkills.length - 1 ? 5 : 1.5 }}
-        >
-          {sk.name ? (
-            <Text
-              style={{
-                fontSize: subFs,
-                fontWeight: 'bold',
-                color: skillTheme.bodyInk,
-              }}
-            >
-              {sk.name}
-            </Text>
-          ) : null}
-          {pillItems.length > 0
-            ? renderSkillPills({
-                items: pillItems,
-                subFs,
-                bg: skillTheme.pillBg,
-                ink: skillTheme.pillInk,
-              })
-            : null}
-        </View>
+        tagPdfField(
+          pdfFieldKeys.itemField('skills', entryId, 'visual'),
+          {
+            fontCategory,
+            fontSizePt: subFs,
+            color: skillTheme.bodyInk,
+            bgColor: skillTheme.bgColor,
+            editorKind: 'popover',
+            popoverKind: 'skill-visual',
+          },
+          <View
+            key={entryId}
+            wrap={false}
+            style={{ marginBottom: idx < visibleSkills.length - 1 ? 5 : 1.5 }}
+          >
+            {sk.name ? (
+              <Text
+                style={{
+                  fontSize: subFs,
+                  fontWeight: 'bold',
+                  color: skillTheme.bodyInk,
+                }}
+              >
+                {sk.name}
+              </Text>
+            ) : null}
+            {pillItems.length > 0
+              ? renderSkillPills({
+                  items: pillItems,
+                  subFs,
+                  bg: skillTheme.pillBg,
+                  ink: skillTheme.pillInk,
+                })
+              : null}
+          </View>
+        )
       );
     }
 
@@ -864,20 +1132,32 @@ export function buildResumePdfSections({
             : { marginBottom: idx < visibleSkills.length - 1 ? 2.5 : 0 }
         }
       >
-        <Text style={{ fontSize: subFs, lineHeight: lineH }}>
-          {sk.name ? (
-            <>
-              <Text style={{ fontWeight: 'bold', color: skillTheme.bodyInk }}>
-                {cleanKeywords.length > 0 ? `${sk.name}: ` : sk.name}
-              </Text>
-              {cleanKeywords.length > 0 ? (
-                <Text style={{ color: skillTheme.bodyInk }}>{cleanKeywords.join(', ')}</Text>
-              ) : null}
-            </>
-          ) : (
-            <Text style={{ color: skillTheme.bodyInk }}>{inlineFallback}</Text>
-          )}
-        </Text>
+        {tagPdfField(
+          pdfFieldKeys.itemField('skills', entryId, 'inline'),
+          {
+            fontCategory,
+            fontSizePt: subFs,
+            lineHeight: lineH,
+            color: skillTheme.bodyInk,
+            bgColor: skillTheme.bgColor,
+            multiline: true,
+            editorKind: 'inline',
+          },
+          <Text style={{ fontSize: subFs, lineHeight: lineH }}>
+            {sk.name ? (
+              <>
+                <Text style={{ fontWeight: 'bold', color: skillTheme.bodyInk }}>
+                  {cleanKeywords.length > 0 ? `${sk.name}: ` : sk.name}
+                </Text>
+                {cleanKeywords.length > 0 ? (
+                  <Text style={{ color: skillTheme.bodyInk }}>{cleanKeywords.join(', ')}</Text>
+                ) : null}
+              </>
+            ) : (
+              <Text style={{ color: skillTheme.bodyInk }}>{inlineFallback}</Text>
+            )}
+          </Text>
+        )}
       </View>
     );
   });
@@ -915,64 +1195,113 @@ export function buildResumePdfSections({
 
   const projTheme = resolveSectionTheme('projects', spec, palette, sidebarKeys);
   const projMarginBottom = isCompact ? 5 : 7;
-  const projectFragments = visibleProjects.flatMap((prj, idx) =>
-    buildEntryFragments({
+  const projectFragments = visibleProjects.flatMap((prj, idx) => {
+    const prjId = prj.id || String(idx);
+    return buildEntryFragments({
       sectionKey: 'projects',
-      itemId: prj.id,
-      keySuffix: prj.id || idx,
+      itemId: prjId,
+      keySuffix: prjId,
       header: (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <Text
-              style={{
-                fontSize: baseFs,
+            {tagPdfField(
+              pdfFieldKeys.itemField('projects', prjId, 'name'),
+              {
+                fontCategory,
+                fontSizePt: baseFs,
                 fontWeight: 'bold',
                 color: projTheme.bodyInk,
-                flex: 1,
-              }}
-            >
-              {prj.name}
-            </Text>
-            {prj.url ? (
-              <Text style={{ fontSize: subFs, color: projTheme.subInk }}>{prj.url}</Text>
-            ) : null}
+                bgColor: projTheme.bgColor,
+                editorKind: 'inline',
+              },
+              <Text
+                style={{
+                  fontSize: baseFs,
+                  fontWeight: 'bold',
+                  color: projTheme.bodyInk,
+                  flex: 1,
+                }}
+              >
+                {prj.name}
+              </Text>
+            )}
+            {prj.url
+              ? tagPdfField(
+                  pdfFieldKeys.itemField('projects', prjId, 'url'),
+                  {
+                    fontCategory,
+                    fontSizePt: subFs,
+                    color: projTheme.subInk,
+                    bgColor: projTheme.bgColor,
+                    textAlign: 'right',
+                    editorKind: 'inline',
+                  },
+                  <Text style={{ fontSize: subFs, color: projTheme.subInk }}>{prj.url}</Text>
+                )
+              : null}
           </View>
           {prj.technologies && prj.technologies.length > 0 ? (
-            <Text
-              style={{
-                fontSize: subFs,
-                fontStyle: 'italic',
-                color: projTheme.subInk,
-                marginTop: 1,
-              }}
-            >
-              {techPrefix} {prj.technologies.join(', ')}
-            </Text>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', marginTop: 1 }}>
+              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: projTheme.subInk }}>
+                {techPrefix}{' '}
+              </Text>
+              {tagPdfField(
+                pdfFieldKeys.itemField('projects', prjId, 'technologies'),
+                {
+                  fontCategory,
+                  fontSizePt: subFs,
+                  fontStyle: 'italic',
+                  color: projTheme.subInk,
+                  bgColor: projTheme.bgColor,
+                  multiline: true,
+                  editorKind: 'inline',
+                },
+                <Text style={{ fontSize: subFs, fontStyle: 'italic', color: projTheme.subInk, flex: 1 }}>
+                  {prj.technologies.join(', ')}
+                </Text>
+              )}
+            </View>
           ) : null}
-          {prj.description ? (
-            <Text
-              style={{
-                fontSize: sumFs,
-                lineHeight: lineH,
-                color: projTheme.bodyInk,
-                marginTop: 2,
-                textAlign: 'justify',
-              }}
-            >
-              {prj.description}
-            </Text>
-          ) : null}
+          {prj.description
+            ? tagPdfField(
+                pdfFieldKeys.itemField('projects', prjId, 'description'),
+                {
+                  fontCategory,
+                  fontSizePt: sumFs,
+                  lineHeight: lineH,
+                  color: projTheme.bodyInk,
+                  bgColor: projTheme.bgColor,
+                  textAlign: 'justify',
+                  multiline: true,
+                  editorKind: 'inline',
+                },
+                <Text
+                  style={{
+                    fontSize: sumFs,
+                    lineHeight: lineH,
+                    color: projTheme.bodyInk,
+                    marginTop: 2,
+                    textAlign: 'justify',
+                  }}
+                >
+                  {prj.description}
+                </Text>
+              )
+            : null}
         </>
       ),
       highlights: prj.highlights,
       subFs,
       lineH,
       bodyInk: projTheme.bodyInk,
+      bgColor: projTheme.bgColor,
+      fontCategory,
+      activeHighlightIndex: activeHighlightFor('projects', prjId),
       marginBottom: idx < visibleProjects.length - 1 ? projMarginBottom : 0,
       useTimeline,
       timelineAccent: projTheme.secTitleInk,
-    })
-  );
+    });
+  });
   const projects =
     projectFragments.length > 0
       ? tagPdfNode(
@@ -1007,12 +1336,24 @@ export function buildResumePdfSections({
                     : fluencyText;
                   return tagPdfNode(
                     pdfNodeKeys.item('languages', lg.id),
-                    <Text key={lg.id || idx} style={{ fontSize: subFs, lineHeight: lineH }}>
-                      <Text style={{ fontWeight: 'bold', color: langTheme.bodyInk }}>
-                        {lg.language}:{' '}
+                    tagPdfField(
+                      pdfFieldKeys.itemField('languages', lg.id, 'language'),
+                      {
+                        fontCategory,
+                        fontSizePt: subFs,
+                        lineHeight: lineH,
+                        color: langTheme.bodyInk,
+                        bgColor: langTheme.bgColor,
+                        editorKind: 'popover',
+                        popoverKind: 'language',
+                      },
+                      <Text key={lg.id || idx} style={{ fontSize: subFs, lineHeight: lineH }}>
+                        <Text style={{ fontWeight: 'bold', color: langTheme.bodyInk }}>
+                          {lg.language}:{' '}
+                        </Text>
+                        <Text style={{ color: langTheme.bodyInk }}>{detail}</Text>
                       </Text>
-                      <Text style={{ color: langTheme.bodyInk }}>{detail}</Text>
-                    </Text>
+                    )
                   );
                 })}
               </View>
@@ -1022,46 +1363,93 @@ export function buildResumePdfSections({
       : null;
 
   const certTheme = resolveSectionTheme('certifications', spec, palette, sidebarKeys);
-  const certCards = visibleCerts.map((c, idx) =>
-    tagPdfNode(
-      pdfNodeKeys.item('certifications', c.id),
+  const certCards = visibleCerts.map((c, idx) => {
+    const certId = c.id || String(idx);
+    return tagPdfNode(
+      pdfNodeKeys.item('certifications', certId),
       <View
-        key={c.id || idx}
+        key={certId}
         wrap={false}
         style={{ marginBottom: idx < visibleCerts.length - 1 ? 4.5 : 0 }}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
-          <Text
-            style={{
-              fontSize: baseFs,
+          {tagPdfField(
+            pdfFieldKeys.itemField('certifications', certId, 'title'),
+            {
+              fontCategory,
+              fontSizePt: baseFs,
               fontWeight: 'bold',
               color: certTheme.bodyInk,
-              flex: 1,
-            }}
-          >
-            {c.title}
-          </Text>
-          {c.date ? (
-            <Text style={{ fontSize: subFs, fontWeight: 'bold', color: certTheme.bodyInk }}>
-              {c.date}
+              bgColor: certTheme.bgColor,
+              editorKind: 'inline',
+            },
+            <Text
+              style={{
+                fontSize: baseFs,
+                fontWeight: 'bold',
+                color: certTheme.bodyInk,
+                flex: 1,
+              }}
+            >
+              {c.title}
             </Text>
-          ) : null}
+          )}
+          {c.date
+            ? tagPdfField(
+                pdfFieldKeys.itemField('certifications', certId, 'date'),
+                {
+                  fontCategory,
+                  fontSizePt: subFs,
+                  fontWeight: 'bold',
+                  color: certTheme.bodyInk,
+                  bgColor: certTheme.bgColor,
+                  textAlign: 'right',
+                  editorKind: 'inline',
+                },
+                <Text style={{ fontSize: subFs, fontWeight: 'bold', color: certTheme.bodyInk }}>
+                  {c.date}
+                </Text>
+              )
+            : null}
         </View>
         {(c.issuer || c.description) && (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}>
-            <Text style={{ fontSize: subFs, fontStyle: 'italic', color: certTheme.subInk }}>
-              {c.issuer}
-            </Text>
-            {c.description ? (
+            {tagPdfField(
+              pdfFieldKeys.itemField('certifications', certId, 'issuer'),
+              {
+                fontCategory,
+                fontSizePt: subFs,
+                fontStyle: 'italic',
+                color: certTheme.subInk,
+                bgColor: certTheme.bgColor,
+                editorKind: 'inline',
+              },
               <Text style={{ fontSize: subFs, fontStyle: 'italic', color: certTheme.subInk }}>
-                {c.description}
+                {c.issuer}
               </Text>
-            ) : null}
+            )}
+            {c.description
+              ? tagPdfField(
+                  pdfFieldKeys.itemField('certifications', certId, 'description'),
+                  {
+                    fontCategory,
+                    fontSizePt: subFs,
+                    fontStyle: 'italic',
+                    color: certTheme.subInk,
+                    bgColor: certTheme.bgColor,
+                    textAlign: 'right',
+                    editorKind: 'inline',
+                  },
+                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: certTheme.subInk }}>
+                    {c.description}
+                  </Text>
+                )
+              : null}
           </View>
         )}
       </View>
-    )
-  );
+    );
+  });
   const certifications =
     certCards.length > 0
       ? tagPdfNode(
@@ -1074,51 +1462,109 @@ export function buildResumePdfSections({
       : null;
 
   const awardTheme = resolveSectionTheme('awards', spec, palette, sidebarKeys);
-  const awardCards = visibleAwards.map((a, idx) =>
-    tagPdfNode(
-      pdfNodeKeys.item('awards', a.id),
+  const awardCards = visibleAwards.map((a, idx) => {
+    const awardId = a.id || String(idx);
+    return tagPdfNode(
+      pdfNodeKeys.item('awards', awardId),
       <View
-        key={a.id || idx}
+        key={awardId}
         wrap={false}
         style={{ marginBottom: idx < visibleAwards.length - 1 ? 4.5 : 0 }}
       >
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
-          <Text
-            style={{
-              fontSize: baseFs,
+          {tagPdfField(
+            pdfFieldKeys.itemField('awards', awardId, 'title'),
+            {
+              fontCategory,
+              fontSizePt: baseFs,
               fontWeight: 'bold',
               color: awardTheme.bodyInk,
-              flex: 1,
-            }}
-          >
-            {a.title}
-          </Text>
-          {a.date ? (
-            <Text style={{ fontSize: subFs, fontWeight: 'bold', color: awardTheme.bodyInk }}>
-              {a.date}
+              bgColor: awardTheme.bgColor,
+              editorKind: 'inline',
+            },
+            <Text
+              style={{
+                fontSize: baseFs,
+                fontWeight: 'bold',
+                color: awardTheme.bodyInk,
+                flex: 1,
+              }}
+            >
+              {a.title}
             </Text>
-          ) : null}
+          )}
+          {a.date
+            ? tagPdfField(
+                pdfFieldKeys.itemField('awards', awardId, 'date'),
+                {
+                  fontCategory,
+                  fontSizePt: subFs,
+                  fontWeight: 'bold',
+                  color: awardTheme.bodyInk,
+                  bgColor: awardTheme.bgColor,
+                  textAlign: 'right',
+                  editorKind: 'inline',
+                },
+                <Text style={{ fontSize: subFs, fontWeight: 'bold', color: awardTheme.bodyInk }}>
+                  {a.date}
+                </Text>
+              )
+            : null}
         </View>
         {(a.awarder || a.url) && (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}>
-            <Text style={{ fontSize: subFs, fontStyle: 'italic', color: awardTheme.subInk }}>
-              {a.awarder}
-            </Text>
-            {a.url ? (
+            {tagPdfField(
+              pdfFieldKeys.itemField('awards', awardId, 'awarder'),
+              {
+                fontCategory,
+                fontSizePt: subFs,
+                fontStyle: 'italic',
+                color: awardTheme.subInk,
+                bgColor: awardTheme.bgColor,
+                editorKind: 'inline',
+              },
               <Text style={{ fontSize: subFs, fontStyle: 'italic', color: awardTheme.subInk }}>
-                {a.url}
+                {a.awarder}
               </Text>
-            ) : null}
+            )}
+            {a.url
+              ? tagPdfField(
+                  pdfFieldKeys.itemField('awards', awardId, 'url'),
+                  {
+                    fontCategory,
+                    fontSizePt: subFs,
+                    fontStyle: 'italic',
+                    color: awardTheme.subInk,
+                    bgColor: awardTheme.bgColor,
+                    textAlign: 'right',
+                    editorKind: 'inline',
+                  },
+                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: awardTheme.subInk }}>
+                    {a.url}
+                  </Text>
+                )
+              : null}
           </View>
         )}
-        {a.description ? (
-          <Text style={{ fontSize: sumFs, color: awardTheme.bodyInk, marginTop: 1.5 }}>
-            {a.description}
-          </Text>
-        ) : null}
+        {a.description
+          ? tagPdfField(
+              pdfFieldKeys.itemField('awards', awardId, 'description'),
+              {
+                fontCategory,
+                fontSizePt: sumFs,
+                color: awardTheme.bodyInk,
+                bgColor: awardTheme.bgColor,
+                multiline: true,
+                editorKind: 'inline',
+              },
+              <Text style={{ fontSize: sumFs, color: awardTheme.bodyInk, marginTop: 1.5 }}>
+                {a.description}
+              </Text>
+            )
+          : null}
       </View>
-    )
-  );
+    );
+  });
   const awards =
     awardCards.length > 0
       ? tagPdfNode(
@@ -1131,39 +1577,86 @@ export function buildResumePdfSections({
       : null;
 
   const volTheme = resolveSectionTheme('volunteer', spec, palette, sidebarKeys);
-  const volunteerFragments = visibleVolunteer.flatMap((v, idx) =>
-    buildEntryFragments({
+  const volunteerFragments = visibleVolunteer.flatMap((v, idx) => {
+    const volId = v.id || String(idx);
+    return buildEntryFragments({
       sectionKey: 'volunteer',
-      itemId: v.id,
-      keySuffix: v.id || idx,
+      itemId: volId,
+      keySuffix: volId,
       header: (
         <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-            <Text
-              style={{
-                fontSize: baseFs,
+            {tagPdfField(
+              pdfFieldKeys.itemField('volunteer', volId, 'position'),
+              {
+                fontCategory,
+                fontSizePt: baseFs,
                 fontWeight: 'bold',
                 color: volTheme.bodyInk,
-                flex: 1,
-              }}
-            >
-              {v.position}
-            </Text>
-            <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: volTheme.bodyInk }}>
-              {v.startDate} – {v.isCurrentRole ? presentLabel : v.endDate || presentLabel}
-            </Text>
+                bgColor: volTheme.bgColor,
+                editorKind: 'inline',
+              },
+              <Text
+                style={{
+                  fontSize: baseFs,
+                  fontWeight: 'bold',
+                  color: volTheme.bodyInk,
+                  flex: 1,
+                }}
+              >
+                {v.position}
+              </Text>
+            )}
+            {tagPdfField(
+              pdfFieldKeys.itemField('volunteer', volId, 'dates'),
+              {
+                fontCategory,
+                fontSizePt: baseFs,
+                fontWeight: 'bold',
+                color: volTheme.bodyInk,
+                bgColor: volTheme.bgColor,
+                editorKind: 'popover',
+                popoverKind: 'dates',
+              },
+              <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: volTheme.bodyInk }}>
+                {v.startDate} – {v.isCurrentRole ? presentLabel : v.endDate || presentLabel}
+              </Text>
+            )}
           </View>
           <View
             style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}
           >
-            <Text style={{ fontSize: subFs, fontStyle: 'italic', color: volTheme.subInk }}>
-              {v.organization}
-            </Text>
-            {v.location ? (
+            {tagPdfField(
+              pdfFieldKeys.itemField('volunteer', volId, 'organization'),
+              {
+                fontCategory,
+                fontSizePt: subFs,
+                fontStyle: 'italic',
+                color: volTheme.subInk,
+                bgColor: volTheme.bgColor,
+                editorKind: 'inline',
+              },
               <Text style={{ fontSize: subFs, fontStyle: 'italic', color: volTheme.subInk }}>
-                {v.location}
+                {v.organization}
               </Text>
-            ) : null}
+            )}
+            {v.location
+              ? tagPdfField(
+                  pdfFieldKeys.itemField('volunteer', volId, 'location'),
+                  {
+                    fontCategory,
+                    fontSizePt: subFs,
+                    fontStyle: 'italic',
+                    color: volTheme.subInk,
+                    bgColor: volTheme.bgColor,
+                    textAlign: 'right',
+                    editorKind: 'inline',
+                  },
+                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: volTheme.subInk }}>
+                    {v.location}
+                  </Text>
+                )
+              : null}
           </View>
         </>
       ),
@@ -1171,11 +1664,14 @@ export function buildResumePdfSections({
       subFs,
       lineH,
       bodyInk: volTheme.bodyInk,
+      bgColor: volTheme.bgColor,
+      fontCategory,
+      activeHighlightIndex: activeHighlightFor('volunteer', volId),
       marginBottom: idx < visibleVolunteer.length - 1 ? 5 : 0,
       useTimeline,
       timelineAccent: volTheme.secTitleInk,
-    })
-  );
+    });
+  });
   const volunteer =
     volunteerFragments.length > 0
       ? tagPdfNode(
@@ -1188,25 +1684,39 @@ export function buildResumePdfSections({
       : null;
 
   const intTheme = resolveSectionTheme('interests', spec, palette, sidebarKeys);
-  const interestItems = visibleInterests.map((it, idx) =>
-    tagPdfNode(
-      pdfNodeKeys.item('interests', it.id),
+  const interestItems = visibleInterests.map((it, idx) => {
+    const intId = it.id || String(idx);
+    const hasKw = Boolean(it.keywords && it.keywords.length > 0);
+    return tagPdfNode(
+      pdfNodeKeys.item('interests', intId),
       <View
-        key={it.id || idx}
+        key={intId}
         wrap={false}
         style={{ marginBottom: idx < visibleInterests.length - 1 ? 2 : 0 }}
       >
-        <Text style={{ fontSize: subFs, lineHeight: lineH }}>
-          <Text style={{ fontWeight: 'bold', color: intTheme.bodyInk }}>
-            {it.name}:{' '}
+        {tagPdfField(
+          pdfFieldKeys.itemField('interests', intId, 'inline'),
+          {
+            fontCategory,
+            fontSizePt: subFs,
+            lineHeight: lineH,
+            color: intTheme.bodyInk,
+            bgColor: intTheme.bgColor,
+            multiline: true,
+            editorKind: 'inline',
+          },
+          <Text style={{ fontSize: subFs, lineHeight: lineH }}>
+            <Text style={{ fontWeight: 'bold', color: intTheme.bodyInk }}>
+              {hasKw ? `${it.name}: ` : it.name}
+            </Text>
+            {hasKw ? (
+              <Text style={{ color: intTheme.bodyInk }}>{it.keywords!.join(', ')}</Text>
+            ) : null}
           </Text>
-          <Text style={{ color: intTheme.bodyInk }}>
-            {it.keywords && it.keywords.length > 0 ? it.keywords.join(', ') : it.name}
-          </Text>
-        </Text>
+        )}
       </View>
-    )
-  );
+    );
+  });
   const interests =
     interestItems.length > 0
       ? tagPdfNode(
@@ -1223,36 +1733,82 @@ export function buildResumePdfSections({
 
   const refTheme = resolveSectionTheme('references', spec, palette, sidebarKeys);
   const refInSidebar = isTwoCol && sidebarKeys.has('references');
-  const refCards = visibleRefs.map((rf, idx) =>
-    tagPdfNode(
-      pdfNodeKeys.item('references', rf.id),
+  const refCards = visibleRefs.map((rf, idx) => {
+    const refId = rf.id || String(idx);
+    return tagPdfNode(
+      pdfNodeKeys.item('references', refId),
       <View
-        key={rf.id || idx}
+        key={refId}
         wrap={false}
         style={{
           width: refInSidebar ? '100%' : '48%',
           marginBottom: refInSidebar && idx < visibleRefs.length - 1 ? 8 : 0,
         }}
       >
-        <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: refTheme.bodyInk }}>
-          {rf.name}
-        </Text>
-        <Text style={{ fontSize: subFs, fontStyle: 'italic', color: refTheme.subInk }}>
-          {[rf.position, rf.company].filter(Boolean).join(', ')}
-        </Text>
-        {(rf.email || rf.phone) && (
-          <Text style={{ fontSize: 9, color: refTheme.subInk }}>
-            {[rf.email, rf.phone].filter(Boolean).join(' · ')}
+        {tagPdfField(
+          pdfFieldKeys.itemField('references', refId, 'name'),
+          {
+            fontCategory,
+            fontSizePt: baseFs,
+            fontWeight: 'bold',
+            color: refTheme.bodyInk,
+            bgColor: refTheme.bgColor,
+            editorKind: 'inline',
+          },
+          <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: refTheme.bodyInk }}>
+            {rf.name}
           </Text>
         )}
-        {rf.description ? (
-          <Text style={{ fontSize: 9, color: refTheme.bodyInk, marginTop: 1 }}>
-            {rf.description}
+        {tagPdfField(
+          pdfFieldKeys.itemField('references', refId, 'role'),
+          {
+            fontCategory,
+            fontSizePt: subFs,
+            fontStyle: 'italic',
+            color: refTheme.subInk,
+            bgColor: refTheme.bgColor,
+            editorKind: 'popover',
+            popoverKind: 'ref-role',
+          },
+          <Text style={{ fontSize: subFs, fontStyle: 'italic', color: refTheme.subInk }}>
+            {[rf.position, rf.company].filter(Boolean).join(', ')}
           </Text>
-        ) : null}
+        )}
+        {(rf.email || rf.phone)
+          ? tagPdfField(
+              pdfFieldKeys.itemField('references', refId, 'contact'),
+              {
+                fontCategory,
+                fontSizePt: 9,
+                color: refTheme.subInk,
+                bgColor: refTheme.bgColor,
+                editorKind: 'popover',
+                popoverKind: 'ref-contact',
+              },
+              <Text style={{ fontSize: 9, color: refTheme.subInk }}>
+                {[rf.email, rf.phone].filter(Boolean).join(' · ')}
+              </Text>
+            )
+          : null}
+        {rf.description
+          ? tagPdfField(
+              pdfFieldKeys.itemField('references', refId, 'description'),
+              {
+                fontCategory,
+                fontSizePt: 9,
+                color: refTheme.bodyInk,
+                bgColor: refTheme.bgColor,
+                multiline: true,
+                editorKind: 'inline',
+              },
+              <Text style={{ fontSize: 9, color: refTheme.bodyInk, marginTop: 1 }}>
+                {rf.description}
+              </Text>
+            )
+          : null}
       </View>
-    )
-  );
+    );
+  });
   const refRows: React.ReactElement[] = refInSidebar
     ? refCards
     : Array.from({ length: Math.ceil(refCards.length / 2) }, (_, pairIdx) => {

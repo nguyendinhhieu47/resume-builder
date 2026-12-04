@@ -11,7 +11,7 @@
 import type { ReactElement } from 'react';
 import type { FontRegistration } from '@formepdf/react';
 import {
-  collectFormeSourceMap,
+  collectFormeSourceAndFieldMap,
   extractPageMap,
   type FormeSourceLocation,
   type PageMap,
@@ -130,7 +130,7 @@ export async function renderElementToPdfWithPageMap(
     getFormeEngine(),
   ]);
 
-  const sourceMap = collectFormeSourceMap(element);
+  const { sourceMap, fieldStyles } = collectFormeSourceAndFieldMap(element);
   const g = globalThis as FormeSourceMapGlobal;
   const prevSourceMap = g.__formeSourceMap;
 
@@ -145,6 +145,6 @@ export async function renderElementToPdfWithPageMap(
   const result = await forme.renderSerializedDocWithLayout(doc as Record<string, unknown>);
   return {
     blob: new Blob([result.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
-    pageMap: extractPageMap(result.layout),
+    pageMap: extractPageMap(result.layout, fieldStyles),
   };
 }

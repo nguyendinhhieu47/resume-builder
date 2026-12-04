@@ -21,7 +21,7 @@ import {
 } from './forme-client';
 import { type PageMap } from './page-map';
 import { buildResumeHeader } from './pdf-headers';
-import { buildResumePdfSections } from './pdf-sections';
+import { buildResumePdfSections, type ActivePdfHighlight } from './pdf-sections';
 import {
   defaultFontCategoryForTemplate,
   resolvePdfPalette,
@@ -30,7 +30,8 @@ import {
 import { getTemplateSpec } from './template-specs';
 
 export type { ResumePdfLabels } from './pdf-theme';
-export type { PageMap, PageMapNode, PageMapTarget } from './page-map';
+export type { PageMap, PageMapNode, PageMapFieldNode, PageMapFieldTarget, PageMapTarget, PdfFieldStyleMeta } from './page-map';
+export type { ActivePdfHighlight } from './pdf-sections';
 
 const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
   'skills',
@@ -42,9 +43,11 @@ const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
 
 interface ResumeFormeTreeProps {
   cv: CvDetail;
+  fontCategory: PdfFontCategory;
   fontFamily: string;
   fonts: FontRegistration[];
   labels: ResumePdfLabels;
+  activeHighlight?: ActivePdfHighlight | null;
 }
 
 /**
@@ -53,9 +56,11 @@ interface ResumeFormeTreeProps {
  */
 function buildResumeFormeDocument({
   cv,
+  fontCategory,
   fontFamily,
   fonts,
   labels,
+  activeHighlight,
 }: ResumeFormeTreeProps): React.ReactElement {
   const tpl = cv.templateId || 'harvard-ats-clean';
   const design = cv.designConfig;
@@ -98,8 +103,10 @@ function buildResumeFormeDocument({
     sumFs,
     secFs,
     lineH,
+    fontCategory,
     palette,
     labels,
+    activeHighlight,
   });
 
   const mainChildren = orderedKeys
@@ -132,7 +139,7 @@ function buildResumeFormeDocument({
   const mainColumn = (
     <View style={{ width: mainWidthPct }}>
       {renderMainHeader
-        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, isSidebar: false })
+        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, fontCategory, isSidebar: false })
         : null}
       {mainChildren}
     </View>
@@ -153,7 +160,7 @@ function buildResumeFormeDocument({
       }}
     >
       {renderSidebarHeader
-        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, isSidebar: true })
+        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, fontCategory, isSidebar: true })
         : null}
       {sideChildren}
     </View>
@@ -199,7 +206,7 @@ function buildResumeFormeDocument({
         ) : null}
 
         {renderFullWidthHeader
-          ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, isSidebar: false })
+          ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, fontCategory, isSidebar: false })
           : null}
 
         {isTwoCol ? (
@@ -252,13 +259,16 @@ let lastCachedResult: { blob: Blob; pageMap: PageMap } | null = null;
 
 export async function generateResumePdfWithPageMap(
   cv: CvDetail,
-  labels: ResumePdfLabels = {}
+  labels: ResumePdfLabels = {},
+  options?: { activeHighlight?: ActivePdfHighlight | null }
 ): Promise<{ blob: Blob; pageMap: PageMap }> {
+  const activeHighlight = options?.activeHighlight ?? null;
   const key = JSON.stringify({
     templateId: cv.templateId,
     designConfig: cv.designConfig,
     content: cv.content,
     labels,
+    activeHighlight,
   });
   if (key === lastCacheKey && lastCachedResult) {
     return lastCachedResult;
@@ -269,7 +279,14 @@ export async function generateResumePdfWithPageMap(
   const { family, fonts } = await getFormeFontPack(fontCat);
 
   const result = await renderElementToPdfWithPageMap(
-    buildResumeFormeDocument({ cv, fontFamily: family, fonts, labels })
+    buildResumeFormeDocument({
+      cv,
+      fontCategory: fontCat,
+      fontFamily: family,
+      fonts,
+      labels,
+      activeHighlight,
+    })
   );
   lastCacheKey = key;
   lastCachedResult = result;
