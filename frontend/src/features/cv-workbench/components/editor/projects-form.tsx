@@ -12,6 +12,7 @@ import { Eye, EyeOff, Trash2, Plus, Sparkles, CheckCircle2, X } from 'lucide-rea
 import { getIndustryCopy } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { auditBulletPoint } from '../../lib/ats-evaluator';
+import { SortableBulletList } from './sortable-bullet-list';
 import styles from './editor.module.css';
 
 interface ProjectsFormProps {
@@ -22,11 +23,19 @@ interface ProjectsFormProps {
 }
 
 export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFormProps) {
-  const { cv, addProject, updateProject, removeProject, toggleProjectVisibility } = builder;
+  const {
+    cv,
+    addProject,
+    updateProject,
+    removeProject,
+    toggleProjectVisibility,
+    reorderEntryHighlights,
+  } = builder;
 
   const locale = useLocale();
   const t = useTranslations('workbench.projects');
   const tExp = useTranslations('workbench.experience');
+  const tSec = useTranslations('workbench.sections');
   const industryCopy = getIndustryCopy(cv.designConfig?.industry, locale);
 
   const projects = cv.content.projects;
@@ -238,14 +247,18 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
                   </button>
                 </div>
 
-                <div className={styles.bulletListWrap}>
-                  {(proj.highlights || []).map((bullet, bIdx) => {
+                <SortableBulletList
+                  className={styles.bulletListWrap}
+                  bullets={proj.highlights || []}
+                  onReorder={(fromIdx, toIdx) =>
+                    reorderEntryHighlights('projects', proj.id, fromIdx, toIdx)
+                  }
+                  renderBullet={(bullet, bIdx, handleProps) => {
                     const audit = auditBulletPoint(bullet);
                     const isOptimal = audit.hasActionVerb && audit.hasMetric;
 
                     return (
                       <div
-                        key={bIdx}
                         style={{
                           display: 'flex',
                           flexDirection: 'column',
@@ -254,6 +267,14 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
                         }}
                       >
                         <div className={styles.bulletItem}>
+                          <span
+                            {...handleProps}
+                            className={styles.bulletDragHandle}
+                            title={tSec('dragBullet')}
+                            aria-label={tSec('dragBullet')}
+                          >
+                            •
+                          </span>
                           <input
                             type="text"
                             className={`${styles.input} ${styles.bulletInput}`}
@@ -279,7 +300,7 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
                               display: 'flex',
                               alignItems: 'center',
                               gap: '8px',
-                              paddingLeft: '4px',
+                              paddingLeft: '24px',
                             }}
                           >
                             <span
@@ -307,8 +328,8 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
                         ) : null}
                       </div>
                     );
-                  })}
-                </div>
+                  }}
+                />
               </div>
             </div>
           </div>

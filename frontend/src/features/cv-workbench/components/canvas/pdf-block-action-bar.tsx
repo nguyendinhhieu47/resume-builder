@@ -7,7 +7,15 @@
  */
 
 import React from 'react';
-import { ArrowDown, ArrowUp, Eye, EyeOff, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Eye,
+  EyeOff,
+  Plus,
+  SlidersHorizontal,
+  Trash2,
+} from 'lucide-react';
 import type { ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import type { PageMapNode } from '@/lib/pdf-engine/page-map';
 import type { ListSectionId } from '../../lib/editor-selection';
@@ -23,6 +31,8 @@ export interface PdfBlockActionLabels {
   deleteEntry: string;
   moveSectionUp: string;
   moveSectionDown: string;
+  moveItemUp: string;
+  moveItemDown: string;
 }
 
 export interface PdfBlockActionBarProps {
@@ -30,6 +40,8 @@ export interface PdfBlockActionBarProps {
   label: string;
   placeBottom: boolean;
   isHidden?: boolean;
+  canMoveUp?: boolean;
+  canMoveDown?: boolean;
   labels: PdfBlockActionLabels;
   onAddBullet?: (sectionId: HighlightSectionId, itemId: string) => void;
   onOpenDetails?: (sectionId: ListSectionId, itemId: string, anchorNode: PageMapNode) => void;
@@ -37,6 +49,7 @@ export interface PdfBlockActionBarProps {
   onDeleteItem?: (sectionId: ListSectionId, itemId: string) => void;
   onAddSectionItem?: (sectionId: ListSectionId) => void;
   onMoveSection?: (sectionKey: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
+  onMoveItem?: (sectionId: ListSectionId, itemId: string, direction: 'up' | 'down') => void;
 }
 
 const REORDERABLE_SECTIONS = new Set<string>([
@@ -69,6 +82,8 @@ export function PdfBlockActionBar({
   label,
   placeBottom,
   isHidden = false,
+  canMoveUp = true,
+  canMoveDown = true,
   labels,
   onAddBullet,
   onOpenDetails,
@@ -76,6 +91,7 @@ export function PdfBlockActionBar({
   onDeleteItem,
   onAddSectionItem,
   onMoveSection,
+  onMoveItem,
 }: PdfBlockActionBarProps) {
   const preventFocusLoss = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -123,6 +139,39 @@ export function PdfBlockActionBar({
               <SlidersHorizontal size={11} />
               <span>{labels.addDetails.replace(/^\+\s*/, '')}</span>
             </button>
+          ) : null}
+
+          {onMoveItem ? (
+            <>
+              <button
+                type="button"
+                className={`${styles.actionBtn} ${styles.iconOnlyBtn}`}
+                disabled={!canMoveUp}
+                onMouseDown={preventFocusLoss}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMoveItem(node.sectionId as ListSectionId, node.itemId, 'up');
+                }}
+                title={labels.moveItemUp}
+                aria-label={labels.moveItemUp}
+              >
+                <ArrowUp size={11} />
+              </button>
+              <button
+                type="button"
+                className={`${styles.actionBtn} ${styles.iconOnlyBtn}`}
+                disabled={!canMoveDown}
+                onMouseDown={preventFocusLoss}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMoveItem(node.sectionId as ListSectionId, node.itemId, 'down');
+                }}
+                title={labels.moveItemDown}
+                aria-label={labels.moveItemDown}
+              >
+                <ArrowDown size={11} />
+              </button>
+            </>
           ) : null}
 
           {onToggleHide ? (
@@ -183,6 +232,7 @@ export function PdfBlockActionBar({
               <button
                 type="button"
                 className={`${styles.actionBtn} ${styles.iconOnlyBtn}`}
+                disabled={!canMoveUp}
                 onMouseDown={preventFocusLoss}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -196,6 +246,7 @@ export function PdfBlockActionBar({
               <button
                 type="button"
                 className={`${styles.actionBtn} ${styles.iconOnlyBtn}`}
+                disabled={!canMoveDown}
                 onMouseDown={preventFocusLoss}
                 onClick={(e) => {
                   e.stopPropagation();

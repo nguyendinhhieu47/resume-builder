@@ -10,7 +10,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PdfLiveCanvas, type PdfCanvasPageMetric } from '@/components/pdf-live-canvas';
-import type { ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import {
   parseResumeFieldKey,
   pdfFieldKeys,
@@ -20,13 +20,23 @@ import {
 } from '@/lib/pdf-engine/page-map';
 import {
   generateResumePdfWithPageMap,
+  TWO_COL_SIDEBAR_KEYS,
   type ActivePdfHighlight,
   type PageMap,
 } from '@/lib/pdf-engine/resume-pdf-document';
 import { isDarkPaperTemplate } from '@/lib/pdf-engine/pdf-theme';
-import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
+import { getTemplateSpec } from '@/lib/pdf-engine/template-specs';
+import {
+  getIndustryCopy,
+  resolveEffectiveSectionOrder,
+  resolveSectionHeading,
+} from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import type { EditorSelection, ListSectionId } from '../../lib/editor-selection';
+import {
+  skillEntryId,
+  type EditorSelection,
+  type ListSectionId,
+} from '../../lib/editor-selection';
 import {
   applyInlineFieldValue,
   fieldTargetToSelection,
@@ -48,6 +58,53 @@ interface A4CanvasPreviewProps {
 }
 
 const PAGE_STACK_GAP_PX = 24;
+
+function getSameColumnVisibleSectionKeys(
+  cv: CvDetail,
+  pageMap: PageMap | null,
+  sectionKey: ResumeSectionOrderKey
+): ResumeSectionOrderKey[] {
+  if (!pageMap) return [];
+  const spec = getTemplateSpec(cv.templateId || 'harvard-ats-clean');
+  const isTwoCol = spec.columns === 2;
+  const targetSidebar = isTwoCol && TWO_COL_SIDEBAR_KEYS.has(sectionKey);
+  const ordered = resolveEffectiveSectionOrder(cv.designConfig);
+  return ordered.filter((k) => {
+    if (isTwoCol && TWO_COL_SIDEBAR_KEYS.has(k) !== targetSidebar) return false;
+    if (k === 'summary') {
+      return (
+        pageMap.nodes.some((n) => n.key === 'header-summary') ||
+        (pageMap.fields ?? []).some((f) => f.kind === 'sectionTitle' && f.sectionKey === 'summary')
+      );
+    }
+    return pageMap.nodes.some((n) => n.kind === 'section' && n.sectionId === k);
+  });
+}
+
+function getVisibleSectionItemIds(
+  cv: CvDetail,
+  pageMap: PageMap | null,
+  sectionId: ListSectionId
+): string[] {
+  if (!pageMap) return [];
+  const renderedIds = new Set(
+    pageMap.nodes
+      .filter(
+        (n): n is Extract<PageMapNode, { kind: 'item' }> =>
+          n.kind === 'item' && n.sectionId === sectionId
+      )
+      .map((n) => n.itemId)
+  );
+  const rawList = (cv.content[sectionId] as Array<{ id?: string }> | undefined) ?? [];
+  const orderedIds: string[] = [];
+  rawList.forEach((item, idx) => {
+    const id = sectionId === 'skills' ? skillEntryId(item, idx) : item.id || String(idx);
+    if (renderedIds.has(id)) {
+      orderedIds.push(id);
+    }
+  });
+  return orderedIds;
+}
 
 function computePageRects(pages: ReadonlyArray<PdfCanvasPageMetric>): {
   pageRects: CanvasPageRect[];
@@ -395,10 +452,48 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
 
   const handleActionMoveSection = useCallback(
     (sectionKey: ResumeSectionOrderKey, direction: 'up' | 'down') => {
-      builder.moveSectionOrder?.(sectionKey, direction);
+      const columnKeys = getSameColumnVisibleSectionKeys(cv, displayedPageMap, sectionKey);
+      builder.moveSectionOrder?.(
+        sectionKey,
+        direction,
+        columnKeys.length > 0 ? columnKeys : undefined
+      );
+    },
+    [builder, cv, displayedPageMap]
+  );
+
+  const handleActionMoveItem = useCallback(
+    (sectionId: ListSectionId, itemId: string, direction: 'up' | 'down') => {
+      builder.moveSectionItem?.(sectionId, itemId, direction, { visibleOnly: true });
     },
     [builder]
   );
+
+  const { canMoveFocusedUp, canMoveFocusedDown } = useMemo(() => {
+    if (!selection || !displayedPageMap) {
+      return { canMoveFocusedUp: true, canMoveFocusedDown: true };
+    }
+    if (selection.kind === 'item') {
+      const visibleIds = getVisibleSectionItemIds(cv, displayedPageMap, selection.sectionId);
+      const idx = visibleIds.indexOf(selection.itemId);
+      if (idx < 0) return { canMoveFocusedUp: false, canMoveFocusedDown: false };
+      return {
+        canMoveFocusedUp: idx > 0,
+        canMoveFocusedDown: idx < visibleIds.length - 1,
+      };
+    }
+    if (selection.kind === 'section') {
+      const key = selection.sectionId as ResumeSectionOrderKey;
+      const columnKeys = getSameColumnVisibleSectionKeys(cv, displayedPageMap, key);
+      const idx = columnKeys.indexOf(key);
+      if (idx < 0) return { canMoveFocusedUp: false, canMoveFocusedDown: false };
+      return {
+        canMoveFocusedUp: idx > 0,
+        canMoveFocusedDown: idx < columnKeys.length - 1,
+      };
+    }
+    return { canMoveFocusedUp: true, canMoveFocusedDown: true };
+  }, [selection, cv, displayedPageMap]);
 
   const actionLabels = useMemo(
     () => ({
@@ -410,6 +505,8 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
       deleteEntry: tCanvas('deleteEntry'),
       moveSectionUp: tCanvas('moveSectionUp'),
       moveSectionDown: tCanvas('moveSectionDown'),
+      moveItemUp: tCanvas('moveItemUp'),
+      moveItemDown: tCanvas('moveItemDown'),
     }),
     [tCanvas]
   );
@@ -477,6 +574,9 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
                 onActionDeleteItem={handleActionDeleteItem}
                 onActionAddSectionItem={handleActionAddSectionItem}
                 onActionMoveSection={handleActionMoveSection}
+                onActionMoveItem={handleActionMoveItem}
+                canMoveFocusedUp={canMoveFocusedUp}
+                canMoveFocusedDown={canMoveFocusedDown}
               />
             )
           : undefined

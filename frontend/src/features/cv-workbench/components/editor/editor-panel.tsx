@@ -1,9 +1,8 @@
 /**
  * @file editor-panel.tsx
  * @description Drill-down CV editor: section overview -> entry list -> entry form.
- * What is open is stored in the shared `selection` (see lib/editor-selection.ts) so the preview
- * can highlight the same block. Keeps the industry preset switcher, section reordering (Up/Down)
- * and inline custom section heading overrides on the overview.
+ * Composes `EditorSectionList` (Level 1) and `EditorEntryList` (Level 2) with shared
+ * selection sync, Up/Down controls, and pointer drag-and-drop.
  */
 
 'use client';
@@ -24,18 +23,10 @@ import {
   HeartHandshake,
   PhoneCall,
   ChevronRight,
-  ChevronDown,
   ChevronLeft,
-  ArrowUp,
-  ArrowDown,
-  Pencil,
-  Check,
   Plus,
-  Eye,
-  EyeOff,
-  Trash2,
 } from 'lucide-react';
-import type { ResumeSectionOrderKey, SkillDisplayStyle } from '@/contracts/cv.contract';
+import type { SkillDisplayStyle } from '@/contracts/cv.contract';
 import { InfoTooltip } from '@/components';
 import {
   getIndustryCopy,
@@ -45,8 +36,6 @@ import {
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import {
   getEntrySummaries,
-  isSameSelection,
-  type EditorSelection,
   type ListSectionId,
 } from '../../lib/editor-selection';
 import { BasicsForm } from './basics-form';
@@ -61,6 +50,12 @@ import { CertificationsForm } from './certifications-form';
 import { InterestsForm } from './interests-form';
 import { VolunteerForm } from './volunteer-form';
 import { ReferencesForm } from './references-form';
+import {
+  EditorSectionList,
+  type BodySectionOrderKey,
+  type SectionMeta,
+} from './editor-section-list';
+import { EditorEntryList } from './editor-entry-list';
 import styles from './editor.module.css';
 
 interface EditorPanelProps {
@@ -94,18 +89,6 @@ const SKILL_DISPLAY_PILLS: ReadonlyArray<{
   { id: 'dots', label: 'Rating Dots' },
 ];
 
-type SectionMeta = {
-  /** `undefined` for the single-form header (Basics) section. */
-  sectionId?: ListSectionId;
-  orderKey?: ResumeSectionOrderKey;
-  label: string;
-  icon: React.ReactNode;
-  count?: number;
-  description: string;
-  onAdd?: () => void;
-  addLabel?: string;
-};
-
 export function EditorPanel({ builder }: EditorPanelProps) {
   const {
     cv,
@@ -113,6 +96,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     setSelection,
     updateDesignConfig,
     moveSectionOrder,
+    reorderSectionOrder,
     updateCustomSectionTitle,
     addProfile,
     removeProfile,
@@ -152,8 +136,6 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const locale = useLocale();
   const t = useTranslations('workbench.sections');
   const tBasics = useTranslations('workbench.basics');
-  const tExp = useTranslations('workbench.experience');
-  const [editingTitleKey, setEditingTitleKey] = useState<ResumeSectionOrderKey | null>(null);
   // Several entries can be open at once; selection tracks the one opened/focused last.
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -184,13 +166,13 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   }, [selection]);
 
   const effectiveBodyOrder = resolveEffectiveSectionOrder(cv.designConfig).filter(
-    (k): k is Exclude<ResumeSectionOrderKey, 'summary'> => k !== 'summary'
+    (k): k is BodySectionOrderKey => k !== 'summary'
   );
 
-  const heading = (key: Exclude<ResumeSectionOrderKey, 'summary'>) =>
+  const heading = (key: BodySectionOrderKey) =>
     resolveSectionHeading(key, cv.designConfig, t(key), locale);
 
-  const bodySectionMap: Record<Exclude<ResumeSectionOrderKey, 'summary'>, SectionMeta> = {
+  const bodySectionMap: Record<BodySectionOrderKey, SectionMeta> = {
     experience: {
       sectionId: 'experience',
       orderKey: 'experience',
@@ -308,11 +290,9 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     addLabel: t('addProfile'),
   };
 
-  const sectionsConfig: SectionMeta[] = [
-    basicsMeta,
-    profilesMeta,
-    ...effectiveBodyOrder.map((k) => bodySectionMap[k]),
-  ];
+  const pinnedSections: SectionMeta[] = [basicsMeta, profilesMeta];
+  const bodySections: SectionMeta[] = effectiveBodyOrder.map((k) => bodySectionMap[k]);
+  const sectionsConfig: SectionMeta[] = [...pinnedSections, ...bodySections];
 
   const findMeta = (sectionId: ListSectionId): SectionMeta =>
     sectionsConfig.find((s) => s.sectionId === sectionId) ?? profilesMeta;
@@ -373,7 +353,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
             align="right"
           />
         )}
-        <div className={styles.sectionsScrollArea}>
+        <div className={styles.sectionsScrollArea} data-editor-scroll="true">
           <BasicsForm builder={builder} embedded />
         </div>
       </div>
@@ -417,7 +397,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
             </button>
           ) : undefined
         )}
-        <div ref={scrollAreaRef} className={styles.sectionsScrollArea}>
+        <div ref={scrollAreaRef} className={styles.sectionsScrollArea} data-editor-scroll="true">
           {resolvedSelection.sectionId === 'skills' ? (
             <div className={styles.skillStyleBar}>
               <div className={styles.skillStyleBarHeader}>
@@ -443,119 +423,21 @@ export function EditorPanel({ builder }: EditorPanelProps) {
               </div>
             </div>
           ) : null}
-          {entries.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '32px 0', color: 'var(--text-tertiary)' }}>
-              <p>{t('drillEmpty')}</p>
-            </div>
-          ) : (
-            entries.map((entry, idx) => {
-              const entryKey = `${resolvedSelection.sectionId}:${entry.id}`;
-              const isSelectedEntry =
-                resolvedSelection.kind === 'item' && resolvedSelection.itemId === entry.id;
-              const isOpen = expandedKeys.has(entryKey) || isSelectedEntry;
-              const toggleEntry = () => {
-                setExpandedKeys((prev) => {
-                  const next = new Set(prev);
-                  if (resolvedSelection.kind === 'item') {
-                    next.add(`${resolvedSelection.sectionId}:${resolvedSelection.itemId}`);
-                  }
-                  if (isOpen) next.delete(entryKey);
-                  else next.add(entryKey);
-                  return next;
-                });
-                setSelection(
-                  isOpen
-                    ? { kind: 'section', sectionId: resolvedSelection.sectionId }
-                    : { kind: 'item', sectionId: resolvedSelection.sectionId, itemId: entry.id }
-                );
-              };
 
-              return (
-                <div
-                  key={entry.id}
-                  data-entry-id={entry.id}
-                  className={`${styles.entryAccordionCard} ${isOpen ? styles.entryAccordionCardOpen : ''} ${isSelectedEntry ? styles.entryAccordionCardActive : ''} ${entry.hidden ? styles.entryAccordionCardHidden : ''}`}
-                >
-                  <div
-                    role="button"
-                    tabIndex={0}
-                    aria-expanded={isOpen}
-                    className={styles.entryAccordionHeader}
-                    onClick={toggleEntry}
-                    onKeyDown={(e) => {
-                      if (e.target !== e.currentTarget) return;
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        toggleEntry();
-                      }
-                    }}
-                  >
-                    <div className={styles.drillRowMain}>
-                      <span className={styles.sectionCardBadge}>{idx + 1}</span>
-                      <div className={styles.drillRowText}>
-                        <div className={styles.drillRowTitle}>{entry.title || t('drillUntitled')}</div>
-                        {entry.subtitle ? <div className={styles.drillRowSub}>{entry.subtitle}</div> : null}
-                      </div>
-                    </div>
-                    <div className={styles.drillRowActions}>
-                      {entry.hidden ? (
-                        <span className="badge badge--neutral" style={{ fontSize: '10px' }}>
-                          {t('drillHidden')}
-                        </span>
-                      ) : null}
-                      <button
-                        type="button"
-                        className={styles.iconBtn}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          sectionActions.toggleVisibility(entry.id);
-                        }}
-                        title={entry.hidden ? tExp('includePdf') : tExp('hidePdf')}
-                        aria-label={entry.hidden ? tExp('includePdf') : tExp('hidePdf')}
-                      >
-                        {entry.hidden ? <EyeOff size={14} /> : <Eye size={14} />}
-                      </button>
-                      <button
-                        type="button"
-                        className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setExpandedKeys((prev) => {
-                            const next = new Set(prev);
-                            next.delete(entryKey);
-                            return next;
-                          });
-                          sectionActions.remove(entry.id);
-                        }}
-                        title={tExp('deleteEntry')}
-                        aria-label={tExp('deleteEntry')}
-                      >
-                        <Trash2 size={14} />
-                      </button>
-                      {isOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                    </div>
-                  </div>
-                  {isOpen ? (
-                    <div
-                      className={`${styles.entryAccordionBody} ${styles.entryMode}`}
-                      onFocusCapture={() => {
-                        const next: EditorSelection = {
-                          kind: 'item',
-                          sectionId: resolvedSelection.sectionId,
-                          itemId: entry.id,
-                        };
-                        if (!isSameSelection(selection, next)) {
-                          setSelection(next);
-                        }
-                      }}
-                    >
-                      {LIST_FORMS[resolvedSelection.sectionId]({ builder, embedded: true, entryId: entry.id })}
-                    </div>
-                  ) : null}
-                </div>
-              );
-            })
-          )}
+          <EditorEntryList
+            builder={builder}
+            sectionId={resolvedSelection.sectionId}
+            entries={entries}
+            resolvedSelection={resolvedSelection}
+            expandedKeys={expandedKeys}
+            setExpandedKeys={setExpandedKeys}
+            scrollRef={scrollAreaRef}
+            onToggleVisibility={sectionActions.toggleVisibility}
+            onRemove={sectionActions.remove}
+            renderForm={(entryId) =>
+              LIST_FORMS[resolvedSelection.sectionId]({ builder, embedded: true, entryId })
+            }
+          />
         </div>
       </div>
     );
@@ -565,102 +447,18 @@ export function EditorPanel({ builder }: EditorPanelProps) {
 
   return (
     <div className={styles.unifiedContainer}>
-      <div className={styles.sectionsScrollArea}>
-        {sectionsConfig.map((sec) => {
-          const isEditingHeading = sec.orderKey && editingTitleKey === sec.orderKey;
-          return (
-            <div
-              key={sec.sectionId ?? 'basics'}
-              className={styles.drillRow}
-              role="button"
-              tabIndex={0}
-              onClick={() => !isEditingHeading && openSection(sec)}
-              onKeyDown={(e) => {
-                if (isEditingHeading) return;
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  openSection(sec);
-                }
-              }}
-            >
-              <div className={styles.drillRowMain}>
-                <span className={styles.sectionIcon}>{sec.icon}</span>
-                <div className={styles.drillRowText}>
-                  {isEditingHeading && sec.orderKey ? (
-                    <div
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="text"
-                        className={styles.input}
-                        style={{ height: '26px', fontSize: '12px', padding: '2px 8px', width: '200px' }}
-                        value={cv.designConfig?.sectionTitles?.[sec.orderKey] ?? sec.label}
-                        onChange={(e) => updateCustomSectionTitle(sec.orderKey!, e.target.value)}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (e.key === 'Enter' || e.key === 'Escape') setEditingTitleKey(null);
-                        }}
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        className={styles.iconBtn}
-                        onClick={() => setEditingTitleKey(null)}
-                        title="Done"
-                      >
-                        <Check size={13} />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className={styles.accordionTitleRow}>
-                      <span className={styles.accordionTitle}>{sec.label}</span>
-                      {typeof sec.count === 'number' && (
-                        <span className={styles.sectionCardBadge}>{sec.count}</span>
-                      )}
-                    </div>
-                  )}
-                  <span className={styles.accordionDesc}>{sec.description}</span>
-                </div>
-              </div>
-
-              <div className={styles.drillRowActions} onClick={(e) => e.stopPropagation()}>
-                {sec.orderKey && (
-                  <>
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      style={{ width: '24px', height: '24px' }}
-                      onClick={() => setEditingTitleKey(sec.orderKey!)}
-                      title={t('renameSection')}
-                    >
-                      <Pencil size={11} />
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      style={{ width: '24px', height: '24px' }}
-                      onClick={() => moveSectionOrder(sec.orderKey!, 'up')}
-                      title={t('moveUp')}
-                    >
-                      <ArrowUp size={12} />
-                    </button>
-                    <button
-                      type="button"
-                      className={styles.iconBtn}
-                      style={{ width: '24px', height: '24px' }}
-                      onClick={() => moveSectionOrder(sec.orderKey!, 'down')}
-                      title={t('moveDown')}
-                    >
-                      <ArrowDown size={12} />
-                    </button>
-                  </>
-                )}
-                <ChevronRight size={14} onClick={() => openSection(sec)} />
-              </div>
-            </div>
-          );
-        })}
+      <div ref={scrollAreaRef} className={styles.sectionsScrollArea} data-editor-scroll="true">
+        <EditorSectionList
+          cv={cv}
+          pinnedSections={pinnedSections}
+          bodySections={bodySections}
+          effectiveBodyOrder={effectiveBodyOrder}
+          scrollRef={scrollAreaRef}
+          onOpenSection={openSection}
+          onMoveSection={moveSectionOrder}
+          onReorderSection={reorderSectionOrder}
+          onUpdateTitle={updateCustomSectionTitle}
+        />
       </div>
     </div>
   );

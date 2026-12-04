@@ -58,12 +58,17 @@
   transition: background-color 120ms ease;
 }
 
-.actionBtn:hover {
+.actionBtn:hover:not(:disabled) {
   background-color: rgba(128, 128, 128, 0.26);
 }
 
-.actionBtn:active {
+.actionBtn:active:not(:disabled) {
   transform: scale(0.985);
+}
+
+.actionBtn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
 }
 
 .iconOnlyBtn {

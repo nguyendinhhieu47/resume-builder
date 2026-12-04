@@ -53,6 +53,16 @@ import {
   parseInlineSkillOrInterest,
   readInlineFieldValue,
 } from '../inline-field-binding.ts';
+import {
+  computeVerticalDropSlot,
+  moveArrayItem,
+  moveSectionItemInCv,
+  moveSectionOrderInCv,
+  reorderEntryHighlightsInCv,
+  reorderSectionItemInCv,
+  reorderSectionItemRelativeToId,
+  reorderSectionOrderInCv,
+} from '../cv-reorder.ts';
 
 test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', () => {
   let state = createInitialHistoryState(BLANK_CV);
@@ -836,5 +846,184 @@ test('cvHistoryReducer coalesces rapid typing on the same key and splits across 
   assert.equal(state.current.content.personalInfo.title, '');
   assert.equal(state.current.content.personalInfo.fullName, 'Hieu Nguyen');
 });
+
+test('moveArrayItem moves elements immutably and returns same reference on no-op or invalid bounds', () => {
+  const arr = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveArrayItem(arr, 3, 0), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveArrayItem(arr, 0, 2), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(arr, ['a', 'b', 'c', 'd']);
+  assert.equal(moveArrayItem(arr, 1, 1), arr);
+  assert.equal(moveArrayItem(arr, -1, 2), arr);
+  assert.equal(moveArrayItem(arr, 1, 9), arr);
+});
+
+test('moveSectionOrderInCv and reorderSectionOrderInCv preserve non-visible slots like summary and other 2-col sections', () => {
+  const bodyOrder = resolveEffectiveSectionOrder(BLANK_CV.designConfig).filter(
+    (k) => k !== 'summary'
+  );
+  const firstBody = bodyOrder[0];
+
+  // Moving first visible body section up is a no-op (must NOT swap invisibly with summary)
+  const noOpUp = moveSectionOrderInCv(BLANK_CV, firstBody, 'up', bodyOrder);
+  assert.equal(noOpUp, BLANK_CV);
+
+  // Reordering projects to top of body keeps summary at index 0
+  const projectsToTop = reorderSectionOrderInCv(BLANK_CV, 'projects', 0, bodyOrder);
+  const nextOrder = resolveEffectiveSectionOrder(projectsToTop.designConfig);
+  assert.equal(nextOrder[0], 'summary');
+  assert.equal(nextOrder[1], 'projects');
+
+  // 2-column subset reorder isolates sidebar sections from main-column sections
+  const sidebarSubset = ['skills', 'languages', 'certifications'] as const;
+  const movedSidebar = reorderSectionOrderInCv(
+    projectsToTop,
+    'certifications',
+    0,
+    sidebarSubset
+  );
+  const afterSidebarOrder = resolveEffectiveSectionOrder(movedSidebar.designConfig);
+  assert.equal(afterSidebarOrder[0], 'summary');
+  assert.equal(afterSidebarOrder[1], 'projects');
+  assert.ok(
+    afterSidebarOrder.indexOf('certifications') < afterSidebarOrder.indexOf('skills')
+  );
+});
+
+test('moveSectionItemInCv, reorderSectionItemInCv, and reorderSectionItemRelativeToId handle projects, hidden items, and skills fallback IDs', () => {
+  const cvWithProjects = {
+    ...BLANK_CV,
+    content: {
+      ...BLANK_CV.content,
+      projects: [
+        { id: 'p1', name: 'Alpha', description: '', technologies: [], highlights: [], hidden: false },
+        { id: 'p2', name: 'Beta (hidden)', description: '', technologies: [], highlights: [], hidden: true },
+        { id: 'p3', name: 'Gamma', description: '', technologies: [], highlights: [], hidden: false },
+        { id: 'p4', name: 'Delta', description: '', technologies: [], highlights: [], hidden: false },
+      ],
+      skills: [
+        { name: 'Frontend', category: 'Tech', keywords: ['React'], hidden: false },
+        { id: 'sk-2', name: 'Backend', category: 'Tech', keywords: ['Go'], hidden: false },
+      ],
+    },
+  };
+
+  // Editor full-list reorder: move p4 to index 0 (top priority)
+  const p4Top = reorderSectionItemInCv(cvWithProjects, 'projects', 'p4', 0);
+  assert.deepEqual(
+    p4Top.content.projects.map((p) => p.id),
+    ['p4', 'p1', 'p2', 'p3']
+  );
+
+  // PDF visibleOnly move down on p1 skips hidden p2 and swaps past p3
+  const p1DownVisible = moveSectionItemInCv(cvWithProjects, 'projects', 'p1', 'down', {
+    visibleOnly: true,
+  });
+  assert.deepEqual(
+    p1DownVisible.content.projects.map((p) => p.id),
+    ['p2', 'p3', 'p1', 'p4']
+  );
+
+  // Relative reorder before/after across hidden items
+  const p4BeforeP3 = reorderSectionItemRelativeToId(
+    cvWithProjects,
+    'projects',
+    'p4',
+    'p3',
+    'before'
+  );
+  assert.deepEqual(
+    p4BeforeP3.content.projects.map((p) => p.id),
+    ['p1', 'p2', 'p4', 'p3']
+  );
+
+  const p1AfterP3 = reorderSectionItemRelativeToId(
+    cvWithProjects,
+    'projects',
+    'p1',
+    'p3',
+    'after'
+  );
+  assert.deepEqual(
+    p1AfterP3.content.projects.map((p) => p.id),
+    ['p2', 'p3', 'p1', 'p4']
+  );
+
+  // Skills fallback ID ('skill-0') works cleanly
+  const movedSkill = moveSectionItemInCv(cvWithProjects, 'skills', 'skill-0', 'down');
+  assert.deepEqual(
+    movedSkill.content.skills.map((s) => s.name),
+    ['Backend', 'Frontend']
+  );
+});
+
+test('reorderEntryHighlightsInCv reorders bullets across highlight sections and supports undo/redo', () => {
+  const cvWithBullets = {
+    ...BLANK_CV,
+    content: {
+      ...BLANK_CV.content,
+      projects: [
+        {
+          id: 'proj-1',
+          name: 'Distributed KV',
+          description: '',
+          technologies: [],
+          highlights: ['Bullet A', 'Bullet B', 'Bullet C'],
+          hidden: false,
+        },
+      ],
+    },
+  };
+
+  let state = createInitialHistoryState(cvWithBullets);
+  state = cvHistoryReducer(state, { __op: 'hydrate' });
+
+  state = cvHistoryReducer(state, (prev) =>
+    reorderEntryHighlightsInCv(prev, 'projects', 'proj-1', 2, 0)
+  );
+  assert.deepEqual(state.current.content.projects[0]?.highlights, [
+    'Bullet C',
+    'Bullet A',
+    'Bullet B',
+  ]);
+  assert.equal(state.past.length, 1);
+
+  // No-op highlight reorder returns exact same reference and adds no history entry
+  const noOp = reorderEntryHighlightsInCv(state.current, 'projects', 'proj-1', 1, 1);
+  assert.equal(noOp, state.current);
+
+  state = cvHistoryReducer(state, { __op: 'undo' });
+  assert.deepEqual(state.current.content.projects[0]?.highlights, [
+    'Bullet A',
+    'Bullet B',
+    'Bullet C',
+  ]);
+
+  state = cvHistoryReducer(state, { __op: 'redo' });
+  assert.deepEqual(state.current.content.projects[0]?.highlights, [
+    'Bullet C',
+    'Bullet A',
+    'Bullet B',
+  ]);
+});
+
+test('computeVerticalDropSlot calculates exact insertion index and indicator Y across boxes', () => {
+  assert.deepEqual(computeVerticalDropSlot(42, []), { insertIndex: 0, indicatorY: 42 });
+
+  const boxes = [
+    { top: 100, bottom: 140 },
+    { top: 150, bottom: 190 },
+    { top: 200, bottom: 260 },
+  ];
+
+  // Above first midpoint (120) -> slot 0, top of box 0
+  assert.deepEqual(computeVerticalDropSlot(110, boxes), { insertIndex: 0, indicatorY: 100 });
+  // Between box 0 midpoint (120) and box 1 midpoint (170) -> slot 1, gap midpoint (145)
+  assert.deepEqual(computeVerticalDropSlot(148, boxes), { insertIndex: 1, indicatorY: 145 });
+  // Between box 1 midpoint (170) and box 2 midpoint (230) -> slot 2, gap midpoint (195)
+  assert.deepEqual(computeVerticalDropSlot(205, boxes), { insertIndex: 2, indicatorY: 195 });
+  // Below last midpoint (230) -> slot 3, bottom of last box
+  assert.deepEqual(computeVerticalDropSlot(245, boxes), { insertIndex: 3, indicatorY: 260 });
+});
+
 
 

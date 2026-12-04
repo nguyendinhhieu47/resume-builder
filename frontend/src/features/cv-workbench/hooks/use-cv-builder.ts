@@ -30,7 +30,6 @@ import type {
 import {
   getIndustryPreset,
   normalizeLegacyPersonalLinks,
-  resolveEffectiveSectionOrder,
 } from '@/lib/resume-presets';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { useAgentEvents } from '@/lib/agent-events';
@@ -41,9 +40,17 @@ import {
   updateWorkspaceDocument,
 } from '@/lib/workspace-store';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
-import type { EditorSelection } from '../lib/editor-selection';
+import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
+import {
+  moveSectionItemInCv,
+  moveSectionOrderInCv,
+  reorderEntryHighlightsInCv,
+  reorderSectionItemInCv,
+  reorderSectionItemRelativeToId,
+  reorderSectionOrderInCv,
+} from '../lib/cv-reorder';
 import {
   BLANK_CV,
   createInitialHistoryState,
@@ -124,7 +131,35 @@ export interface UseCvBuilderReturn {
   updateDesignConfig: (updates: Partial<DesignConfig>) => void;
   resetDesignConfig: () => void;
   setIndustryPreset: (industry: IndustryPresetId) => void;
-  moveSectionOrder: (key: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
+  moveSectionOrder: (
+    key: ResumeSectionOrderKey,
+    direction: 'up' | 'down',
+    visibleKeys?: readonly ResumeSectionOrderKey[]
+  ) => void;
+  reorderSectionOrder: (
+    key: ResumeSectionOrderKey,
+    toVisibleIndex: number,
+    visibleKeys?: readonly ResumeSectionOrderKey[]
+  ) => void;
+  moveSectionItem: (
+    sectionId: ListSectionId,
+    itemId: string,
+    direction: 'up' | 'down',
+    opts?: { visibleOnly?: boolean }
+  ) => void;
+  reorderSectionItem: (sectionId: ListSectionId, fromItemId: string, toIndex: number) => void;
+  reorderSectionItemRelative: (
+    sectionId: ListSectionId,
+    fromItemId: string,
+    targetItemId: string,
+    placement: 'before' | 'after'
+  ) => void;
+  reorderEntryHighlights: (
+    sectionId: HighlightSectionId,
+    itemId: string,
+    fromIndex: number,
+    toIndex: number
+  ) => void;
   updateCustomSectionTitle: (key: ResumeSectionOrderKey, title: string) => void;
   applyInlinePatch: (coalesceKey: string, updater: (prev: CvDetail) => CvDetail) => void;
   insertEntryHighlight: (
@@ -532,23 +567,104 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   }, []);
 
   const moveSectionOrder = useCallback(
-    (key: ResumeSectionOrderKey, direction: 'up' | 'down') => {
-      setCv((prev) => {
-        const order = [...resolveEffectiveSectionOrder(prev.designConfig)];
-        const idx = order.indexOf(key);
-        if (idx < 0) return prev;
-        const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
-        if (swapIdx < 0 || swapIdx >= order.length) return prev;
-        [order[idx], order[swapIdx]] = [order[swapIdx], order[idx]];
-        return {
-          ...prev,
-          designConfig: {
-            ...DEFAULT_DESIGN_BASE,
-            ...(prev.designConfig ?? {}),
-            sectionOrder: order,
-          },
-        };
-      });
+    (
+      key: ResumeSectionOrderKey,
+      direction: 'up' | 'down',
+      visibleKeys?: readonly ResumeSectionOrderKey[]
+    ) => {
+      setCv((prev) => moveSectionOrderInCv(prev, key, direction, visibleKeys));
+    },
+    []
+  );
+
+  const reorderSectionOrder = useCallback(
+    (
+      key: ResumeSectionOrderKey,
+      toVisibleIndex: number,
+      visibleKeys?: readonly ResumeSectionOrderKey[]
+    ) => {
+      setCv((prev) => reorderSectionOrderInCv(prev, key, toVisibleIndex, visibleKeys));
+    },
+    []
+  );
+
+  const syncSkillFallbackSelection = useCallback(
+    (sectionId: ListSectionId, nextCv: CvDetail, prevSkills: CvDetail['content']['skills']) => {
+      if (
+        sectionId === 'skills' &&
+        selection?.kind === 'item' &&
+        selection.sectionId === 'skills' &&
+        selection.itemId.startsWith('skill-')
+      ) {
+        const oldIdx = Number(selection.itemId.slice('skill-'.length));
+        const tracked = prevSkills[oldIdx];
+        if (tracked && !tracked.id) {
+          const newIdx = nextCv.content.skills.indexOf(tracked);
+          if (newIdx >= 0 && newIdx !== oldIdx) {
+            setSelection({ kind: 'item', sectionId: 'skills', itemId: `skill-${newIdx}` });
+          }
+        }
+      }
+    },
+    [selection]
+  );
+
+  const moveSectionItem = useCallback(
+    (
+      sectionId: ListSectionId,
+      itemId: string,
+      direction: 'up' | 'down',
+      opts?: { visibleOnly?: boolean }
+    ) => {
+      const snap = cvRef.current;
+      const previewNext = moveSectionItemInCv(snap, sectionId, itemId, direction, opts);
+      syncSkillFallbackSelection(sectionId, previewNext, snap.content.skills);
+      setCv((prev) => moveSectionItemInCv(prev, sectionId, itemId, direction, opts));
+    },
+    [syncSkillFallbackSelection]
+  );
+
+  const reorderSectionItem = useCallback(
+    (sectionId: ListSectionId, fromItemId: string, toIndex: number) => {
+      const snap = cvRef.current;
+      const previewNext = reorderSectionItemInCv(snap, sectionId, fromItemId, toIndex);
+      syncSkillFallbackSelection(sectionId, previewNext, snap.content.skills);
+      setCv((prev) => reorderSectionItemInCv(prev, sectionId, fromItemId, toIndex));
+    },
+    [syncSkillFallbackSelection]
+  );
+
+  const reorderSectionItemRelative = useCallback(
+    (
+      sectionId: ListSectionId,
+      fromItemId: string,
+      targetItemId: string,
+      placement: 'before' | 'after'
+    ) => {
+      const snap = cvRef.current;
+      const previewNext = reorderSectionItemRelativeToId(
+        snap,
+        sectionId,
+        fromItemId,
+        targetItemId,
+        placement
+      );
+      syncSkillFallbackSelection(sectionId, previewNext, snap.content.skills);
+      setCv((prev) =>
+        reorderSectionItemRelativeToId(prev, sectionId, fromItemId, targetItemId, placement)
+      );
+    },
+    [syncSkillFallbackSelection]
+  );
+
+  const reorderEntryHighlights = useCallback(
+    (
+      sectionId: HighlightSectionId,
+      itemId: string,
+      fromIndex: number,
+      toIndex: number
+    ) => {
+      setCv((prev) => reorderEntryHighlightsInCv(prev, sectionId, itemId, fromIndex, toIndex));
     },
     []
   );
@@ -1092,6 +1208,11 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     resetDesignConfig,
     setIndustryPreset,
     moveSectionOrder,
+    reorderSectionOrder,
+    moveSectionItem,
+    reorderSectionItem,
+    reorderSectionItemRelative,
+    reorderEntryHighlights,
     updateCustomSectionTitle,
     applyInlinePatch,
     insertEntryHighlight,

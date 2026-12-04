@@ -59,6 +59,9 @@ export interface PdfPageOverlayProps {
   onActionDeleteItem?: (sectionId: ListSectionId, itemId: string) => void;
   onActionAddSectionItem?: (sectionId: ListSectionId) => void;
   onActionMoveSection?: (sectionKey: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
+  onActionMoveItem?: (sectionId: ListSectionId, itemId: string, direction: 'up' | 'down') => void;
+  canMoveFocusedUp?: boolean;
+  canMoveFocusedDown?: boolean;
 }
 
 function toEditorSelection(node: PageMapNode): EditorSelection | null {
@@ -115,6 +118,9 @@ export function PdfPageOverlay({
   onActionDeleteItem,
   onActionAddSectionItem,
   onActionMoveSection,
+  onActionMoveItem,
+  canMoveFocusedUp = true,
+  canMoveFocusedDown = true,
 }: PdfPageOverlayProps) {
   const page = pageMap?.pages[pageIndex];
   if (!pageMap || !page || page.width <= 0 || page.height <= 0) {
@@ -229,6 +235,8 @@ export function PdfPageOverlay({
               label={formatFocusTagLabel(primaryFocusedNode, cv, sectionLabels)}
               placeBottom={primaryFocusedNode.y / page.height < 0.045}
               isHidden={focusedItemHidden}
+              canMoveUp={canMoveFocusedUp}
+              canMoveDown={canMoveFocusedDown}
               labels={actionLabels}
               onAddBullet={onActionAddBullet}
               onOpenDetails={onActionOpenDetails}
@@ -236,6 +244,7 @@ export function PdfPageOverlay({
               onDeleteItem={onActionDeleteItem}
               onAddSectionItem={onActionAddSectionItem}
               onMoveSection={onActionMoveSection}
+              onMoveItem={onActionMoveItem}
             />
           ) : (
             <span
