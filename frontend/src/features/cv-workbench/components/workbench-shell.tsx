@@ -10,7 +10,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
 import type { CvDetail } from '@/contracts/cv.contract';
-import { useCvBuilder } from '../hooks/use-cv-builder';
+import { useCvBuilder, type WorkbenchUrlParams } from '../hooks/use-cv-builder';
 import { BuilderToolbar } from './builder-toolbar';
 import { EditorPanel } from './editor/editor-panel';
 import { A4CanvasPreview } from './canvas/a4-canvas-preview';
@@ -23,6 +23,7 @@ import styles from './workbench-shell.module.css';
 export interface WorkbenchShellProps {
   cv?: CvDetail;
   documentId?: string;
+  initialUrlParams?: WorkbenchUrlParams;
 }
 
 const STORAGE_KEY = 'ezcv_workbench_split_ratio';
@@ -30,9 +31,9 @@ const DEFAULT_RATIO = 50;
 const MIN_RATIO = 25;
 const MAX_RATIO = 75;
 
-export function WorkbenchShell({ cv, documentId }: WorkbenchShellProps) {
+export function WorkbenchShell({ cv, documentId, initialUrlParams }: WorkbenchShellProps) {
   const tWorkbench = useTranslations('workbench');
-  const builder = useCvBuilder(cv, documentId);
+  const builder = useCvBuilder(cv, documentId, initialUrlParams);
   const { viewMode, toggleXray, undo, redo } = builder;
 
   const stageRef = useRef<HTMLDivElement>(null);

@@ -141,6 +141,15 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const scrollAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handlePopState = () => {
+      setExpandedKeys(new Set());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
     if (selection?.kind !== 'item') return;
     const container = scrollAreaRef.current;
     if (!container) return;

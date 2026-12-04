@@ -26,7 +26,13 @@ export const metadata: Metadata = {
 };
 
 interface CvBuilderPageProps {
-  searchParams: Promise<{ template?: string; id?: string }>;
+  searchParams: Promise<{
+    template?: string;
+    id?: string;
+    tab?: string;
+    section?: string;
+    entry?: string;
+  }>;
 }
 
 export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps) {
@@ -47,7 +53,15 @@ export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps
 
   return (
     <main className={styles.workspace}>
-      <WorkbenchShell cv={cv} documentId={params?.id} />
+      <WorkbenchShell
+        cv={cv}
+        documentId={params?.id}
+        initialUrlParams={{
+          tab: params?.tab,
+          section: params?.section,
+          entry: params?.entry,
+        }}
+      />
     </main>
   );
 }

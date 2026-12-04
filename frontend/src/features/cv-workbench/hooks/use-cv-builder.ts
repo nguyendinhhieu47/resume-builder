@@ -42,6 +42,8 @@ import {
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
+import type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
+import { useWorkbenchUrlSync } from './use-workbench-url-sync';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
 import {
   moveSectionItemInCv,
@@ -80,7 +82,7 @@ export type BuilderSectionTab =
   | 'references'
   | 'jd-matcher';
 
-export type BuilderViewMode = 'split' | 'templates' | 'design' | 'ai' | 'preview' | 'ats';
+export type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
 
 export interface RemoteAgentNotice {
   clientName: string;
@@ -106,7 +108,7 @@ export interface UseCvBuilderReturn {
   setActiveTab: (tab: BuilderSectionTab) => void;
   /** What is currently open in the editor panel; null shows the section overview. */
   selection: EditorSelection | null;
-  setSelection: (selection: EditorSelection | null) => void;
+  setSelection: (selection: EditorSelection | null, opts?: { replace?: boolean }) => void;
   viewMode: BuilderViewMode;
   setViewMode: (mode: BuilderViewMode) => void;
   hoveredTemplateId: string | null;
@@ -251,7 +253,11 @@ const DEFAULT_DESIGN_BASE: DesignConfig = {
   marginMm: 16,
 };
 
-export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBuilderReturn {
+export function useCvBuilder(
+  initialCv?: CvDetail,
+  documentId?: string,
+  initialUrlParams?: WorkbenchUrlParams
+): UseCvBuilderReturn {
   const [historyState, setCv] = useReducer(
     cvHistoryReducer,
     normalizeLegacyPersonalLinks(initialCv ?? SAMPLE_CV_DATA),
@@ -266,8 +272,12 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
   const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
   const [versions, setVersions] = useState<CvVersionSnapshot[]>([]);
   const [activeTab, setActiveTab] = useState<BuilderSectionTab>('basics');
-  const [selection, setSelection] = useState<EditorSelection | null>(null);
-  const [viewMode, setViewMode] = useState<BuilderViewMode>('split');
+  const { selection, setSelection, viewMode, setViewMode } = useWorkbenchUrlSync({
+    initialUrlParams,
+    activeDocumentId,
+    hydrated,
+    cvContent: cv.content,
+  });
   const [hoveredTemplateId, setHoveredTemplateId] = useState<string | null>(null);
   const [xrayMode, setXrayMode] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1.0);
@@ -393,7 +403,11 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('id', created.id);
-      window.history.replaceState({}, '', url.toString());
+      window.history.replaceState(
+        window.history.state,
+        '',
+        `${url.pathname}${url.search}${url.hash}`
+      );
     }
     return created.id;
   }, [activeDocumentId]);
@@ -496,6 +510,22 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
       window.removeEventListener('pagehide', flushNow);
     };
   }, [activeDocumentId, flushSaveToServer]);
+
+  const flushSaveToServerRef = useRef(flushSaveToServer);
+  useEffect(() => {
+    flushSaveToServerRef.current = flushSaveToServer;
+  }, [flushSaveToServer]);
+
+  useEffect(() => {
+    return () => {
+      if (!dirtyRef.current) return;
+      if (saveTimerRef.current !== null) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      void flushSaveToServerRef.current(cvRef.current, atsScoreRef.current, { keepalive: true });
+    };
+  }, []);
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
@@ -601,12 +631,15 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
         if (tracked && !tracked.id) {
           const newIdx = nextCv.content.skills.indexOf(tracked);
           if (newIdx >= 0 && newIdx !== oldIdx) {
-            setSelection({ kind: 'item', sectionId: 'skills', itemId: `skill-${newIdx}` });
+            setSelection(
+              { kind: 'item', sectionId: 'skills', itemId: `skill-${newIdx}` },
+              { replace: true }
+            );
           }
         }
       }
     },
-    [selection]
+    [selection, setSelection]
   );
 
   const moveSectionItem = useCallback(
