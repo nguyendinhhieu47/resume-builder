@@ -131,6 +131,8 @@ export function WorkbenchShell({ cv, documentId }: WorkbenchShellProps) {
     }
   }, []);
 
+  const isPreviewOnly = viewMode === 'preview';
+
   return (
     <div className={styles.workbenchRoot}>
       {/* Top Application Toolbar */}
@@ -164,15 +166,18 @@ export function WorkbenchShell({ cv, documentId }: WorkbenchShellProps) {
 
       {/* Main Interactive Stage */}
       <div ref={stageRef} className={styles.stage}>
-        {/* Split View: Editor on Left, Live Harvard Canvas on Right */}
-        {viewMode === 'split' && (
+        {!isPreviewOnly && (
           <>
-            {/* Left: Editor Panel */}
+            {/* Left: Active Workspace Panel */}
             <div
               className={styles.paneLeft}
               style={{ width: `${splitRatio}%` }}
             >
-              <EditorPanel builder={builder} />
+              {viewMode === 'split' && <EditorPanel builder={builder} />}
+              {viewMode === 'templates' && <TemplatePickerPanel builder={builder} />}
+              {viewMode === 'design' && <DesignPanel builder={builder} />}
+              {viewMode === 'ai' && <AiAssistantPanel builder={builder} />}
+              {viewMode === 'ats' && <AtsLiveAnalyzer builder={builder} />}
             </div>
 
             {/* Draggable Divider */}
@@ -191,157 +196,16 @@ export function WorkbenchShell({ cv, documentId }: WorkbenchShellProps) {
                 </div>
               </div>
             </div>
-
-            {/* Right: Live A4 Canvas Preview */}
-            <div
-              className={styles.paneRight}
-              style={{ width: `${100 - splitRatio}%` }}
-            >
-              <A4CanvasPreview builder={builder} />
-            </div>
           </>
         )}
 
-        {/* Template Selector View: Template Picker on Left, Live A4 Canvas on Right */}
-        {viewMode === 'templates' && (
-          <>
-            {/* Left: Template Picker Panel */}
-            <div
-              className={styles.paneLeft}
-              style={{ width: `${splitRatio}%` }}
-            >
-              <TemplatePickerPanel builder={builder} />
-            </div>
-
-            {/* Draggable Divider */}
-            <div
-              className={`${styles.splitter} ${isDragging ? styles.splitterDragging : ''}`}
-              onPointerDown={handlePointerDown}
-              onDoubleClick={handleDoubleClick}
-              title="Drag horizontally to resize panes · Double click to reset to 50%"
-            >
-              <div className={styles.splitterLine} />
-              <div className={styles.splitterPill}>
-                <div className={styles.splitterDots}>
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Live A4 Canvas Preview */}
-            <div
-              className={styles.paneRight}
-              style={{ width: `${100 - splitRatio}%` }}
-            >
-              <A4CanvasPreview builder={builder} />
-            </div>
-          </>
-        )}
-
-        {/* Design Customization View: Design Panel on Left, Live A4 Canvas on Right */}
-        {viewMode === 'design' && (
-          <>
-            <div className={styles.paneLeft} style={{ width: `${splitRatio}%` }}>
-              <DesignPanel builder={builder} />
-            </div>
-
-            <div
-              className={`${styles.splitter} ${isDragging ? styles.splitterDragging : ''}`}
-              onPointerDown={handlePointerDown}
-              onDoubleClick={handleDoubleClick}
-              title="Drag horizontally to resize panes · Double click to reset to 50%"
-            >
-              <div className={styles.splitterLine} />
-              <div className={styles.splitterPill}>
-                <div className={styles.splitterDots}>
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.paneRight} style={{ width: `${100 - splitRatio}%` }}>
-              <A4CanvasPreview builder={builder} />
-            </div>
-          </>
-        )}
-
-        {/* AI Assistant & Google XYZ Tailor View */}
-        {viewMode === 'ai' && (
-          <>
-            <div className={styles.paneLeft} style={{ width: `${splitRatio}%` }}>
-              <AiAssistantPanel builder={builder} />
-            </div>
-
-            <div
-              className={`${styles.splitter} ${isDragging ? styles.splitterDragging : ''}`}
-              onPointerDown={handlePointerDown}
-              onDoubleClick={handleDoubleClick}
-              title="Drag horizontally to resize panes · Double click to reset to 50%"
-            >
-              <div className={styles.splitterLine} />
-              <div className={styles.splitterPill}>
-                <div className={styles.splitterDots}>
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                </div>
-              </div>
-            </div>
-
-            <div className={styles.paneRight} style={{ width: `${100 - splitRatio}%` }}>
-              <A4CanvasPreview builder={builder} />
-            </div>
-          </>
-        )}
-
-        {/* Fullscreen Preview View */}
-        {viewMode === 'preview' && (
-          <div className={styles.previewOnlyPane}>
-            <A4CanvasPreview builder={builder} />
-          </div>
-        )}
-
-        {/* ATS Deep Dive View: ATS Score Breakdown & Target JD Matcher on Left, Live A4 Canvas on Right */}
-        {viewMode === 'ats' && (
-          <>
-            {/* Left: ATS Live Analyzer Panel */}
-            <div
-              className={styles.paneLeft}
-              style={{ width: `${splitRatio}%` }}
-            >
-              <AtsLiveAnalyzer builder={builder} />
-            </div>
-
-            {/* Draggable Divider */}
-            <div
-              className={`${styles.splitter} ${isDragging ? styles.splitterDragging : ''}`}
-              onPointerDown={handlePointerDown}
-              onDoubleClick={handleDoubleClick}
-              title="Drag horizontally to resize panes · Double click to reset to 50%"
-            >
-              <div className={styles.splitterLine} />
-              <div className={styles.splitterPill}>
-                <div className={styles.splitterDots}>
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                  <div className={styles.splitterDot} />
-                </div>
-              </div>
-            </div>
-
-            {/* Right: Live A4 Canvas Preview */}
-            <div
-              className={styles.paneRight}
-              style={{ width: `${100 - splitRatio}%` }}
-            >
-              <A4CanvasPreview builder={builder} />
-            </div>
-          </>
-        )}
+        {/* Right: Persistent Live A4 Canvas Preview (stays mounted across tab switches) */}
+        <div
+          className={isPreviewOnly ? styles.previewOnlyPane : styles.paneRight}
+          style={isPreviewOnly ? undefined : { width: `${100 - splitRatio}%` }}
+        >
+          <A4CanvasPreview builder={builder} />
+        </div>
       </div>
     </div>
   );

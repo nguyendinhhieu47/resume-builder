@@ -57,6 +57,10 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, [isIndustryMenuOpen]);
 
+  useEffect(() => {
+    return () => setHoveredTemplateId(null);
+  }, [setHoveredTemplateId]);
+
   const filteredTemplates = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return RESUME_TEMPLATES.filter((tpl) => {
