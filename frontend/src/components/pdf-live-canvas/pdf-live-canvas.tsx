@@ -10,8 +10,16 @@ import React, { useEffect, useRef, useState } from 'react';
 import { FileText, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
 import styles from './pdf-live-canvas.module.css';
 
+export interface PdfCanvasPageMetric {
+  pageNumber: number;
+  width: number;
+  height: number;
+}
+
 interface PdfLiveCanvasProps {
   blob: Blob | null;
+  frameId?: number;
+  onFrameCommitted?: (frameId: number) => void;
   rendering?: boolean;
   zoom: number;
   onZoomChange: (next: number) => void;
@@ -20,6 +28,9 @@ interface PdfLiveCanvasProps {
     pageIndex: number;
     width: number;
     height: number;
+  }) => React.ReactNode;
+  renderCanvasOverlay?: (args: {
+    pages: ReadonlyArray<PdfCanvasPageMetric>;
   }) => React.ReactNode;
   viewportRef?: React.RefObject<HTMLDivElement | null>;
 }
@@ -65,16 +76,24 @@ function revokeBitmaps(bitmaps: PageBitmap[]) {
 
 export function PdfLiveCanvas({
   blob,
+  frameId,
+  onFrameCommitted,
   rendering = false,
   zoom,
   onZoomChange,
   pageLabelFormatter,
   renderPageOverlay,
+  renderCanvasOverlay,
   viewportRef,
 }: PdfLiveCanvasProps) {
   const [pages, setPages] = useState<PageBitmap[]>([]);
   const activeBitmapsRef = useRef<PageBitmap[]>([]);
   const renderSeqRef = useRef(0);
+  const onFrameCommittedRef = useRef(onFrameCommitted);
+
+  useEffect(() => {
+    onFrameCommittedRef.current = onFrameCommitted;
+  }, [onFrameCommitted]);
 
   useEffect(() => {
     return () => {
@@ -133,6 +152,9 @@ export function PdfLiveCanvas({
           const prev = activeBitmapsRef.current;
           activeBitmapsRef.current = nextPages;
           setPages(nextPages);
+          if (frameId !== undefined) {
+            onFrameCommittedRef.current?.(frameId);
+          }
           window.setTimeout(() => revokeBitmaps(prev), 150);
         } else {
           revokeBitmaps(nextPages);
@@ -146,7 +168,7 @@ export function PdfLiveCanvas({
     return () => {
       cancelled = true;
     };
-  }, [blob, zoom]);
+  }, [blob, zoom, frameId]);
 
   const total = Math.max(pages.length, 1);
 
@@ -208,30 +230,41 @@ export function PdfLiveCanvas({
             Generating live PDF preview...
           </div>
         ) : (
-          pages.map((pg) => (
-            <div
-              key={pg.pageNumber}
-              className={styles.pageFrame}
-              data-pdf-page-index={pg.pageNumber - 1}
-              style={{ width: pg.width, height: pg.height }}
-            >
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={pg.objectUrl}
-                alt={`PDF Page ${pg.pageNumber}`}
-                width={pg.width}
-                height={pg.height}
-                className={styles.canvasSheet}
-              />
-              {renderPageOverlay
-                ? renderPageOverlay({
-                    pageIndex: pg.pageNumber - 1,
+          <>
+            {pages.map((pg) => (
+              <div
+                key={pg.pageNumber}
+                className={styles.pageFrame}
+                data-pdf-page-index={pg.pageNumber - 1}
+                style={{ width: pg.width, height: pg.height }}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pg.objectUrl}
+                  alt={`PDF Page ${pg.pageNumber}`}
+                  width={pg.width}
+                  height={pg.height}
+                  className={styles.canvasSheet}
+                />
+                {renderPageOverlay
+                  ? renderPageOverlay({
+                      pageIndex: pg.pageNumber - 1,
+                      width: pg.width,
+                      height: pg.height,
+                    })
+                  : null}
+              </div>
+            ))}
+            {renderCanvasOverlay
+              ? renderCanvasOverlay({
+                  pages: pages.map((pg) => ({
+                    pageNumber: pg.pageNumber,
                     width: pg.width,
                     height: pg.height,
-                  })
-                : null}
-            </div>
-          ))
+                  })),
+                })
+              : null}
+          </>
         )}
       </div>
     </div>

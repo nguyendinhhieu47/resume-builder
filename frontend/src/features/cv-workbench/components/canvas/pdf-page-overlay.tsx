@@ -8,14 +8,16 @@
  */
 
 import React from 'react';
-import type { CvDetail } from '@/contracts/cv.contract';
-import type { PageMap, PageMapNode } from '@/lib/pdf-engine/page-map';
+import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import type { PageMap, PageMapFieldNode, PageMapNode } from '@/lib/pdf-engine/page-map';
 import {
   getEntrySummaries,
   isSameSelection,
   type EditorSelection,
   type ListSectionId,
 } from '../../lib/editor-selection';
+import type { HighlightSectionId } from '../../lib/inline-field-binding';
+import { PdfBlockActionBar, type PdfBlockActionLabels } from './pdf-block-action-bar';
 import styles from './pdf-page-overlay.module.css';
 
 const LIST_SECTION_IDS = new Set<ListSectionId>([
@@ -40,8 +42,26 @@ export interface PdfPageOverlayProps {
   cv: CvDetail;
   sectionLabels: Record<string, string>;
   clickToEditHint?: string;
+  fieldClickHint?: string;
   showTag?: boolean;
   darkPaper?: boolean;
+  inlineEditEnabled?: boolean;
+  activeFieldKey?: string | null;
+  onActivateField?: (field: PageMapFieldNode) => void;
+  actionLabels?: PdfBlockActionLabels;
+  onActionAddBullet?: (sectionId: HighlightSectionId, itemId: string) => void;
+  onActionOpenDetails?: (
+    sectionId: ListSectionId,
+    itemId: string,
+    anchorNode: PageMapNode
+  ) => void;
+  onActionToggleHide?: (sectionId: ListSectionId, itemId: string) => void;
+  onActionDeleteItem?: (sectionId: ListSectionId, itemId: string) => void;
+  onActionAddSectionItem?: (sectionId: ListSectionId) => void;
+  onActionMoveSection?: (sectionKey: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
+  onActionMoveItem?: (sectionId: ListSectionId, itemId: string, direction: 'up' | 'down') => void;
+  canMoveFocusedUp?: boolean;
+  canMoveFocusedDown?: boolean;
 }
 
 function toEditorSelection(node: PageMapNode): EditorSelection | null {
@@ -85,8 +105,22 @@ export function PdfPageOverlay({
   cv,
   sectionLabels,
   clickToEditHint,
+  fieldClickHint,
   showTag = true,
   darkPaper = false,
+  inlineEditEnabled = false,
+  activeFieldKey = null,
+  onActivateField,
+  actionLabels,
+  onActionAddBullet,
+  onActionOpenDetails,
+  onActionToggleHide,
+  onActionDeleteItem,
+  onActionAddSectionItem,
+  onActionMoveSection,
+  onActionMoveItem,
+  canMoveFocusedUp = true,
+  canMoveFocusedDown = true,
 }: PdfPageOverlayProps) {
   const page = pageMap?.pages[pageIndex];
   if (!pageMap || !page || page.width <= 0 || page.height <= 0) {
@@ -94,6 +128,9 @@ export function PdfPageOverlay({
   }
 
   const pageNodes = pageMap.nodes.filter((node) => node.page === pageIndex);
+  const pageFields = inlineEditEnabled
+    ? (pageMap.fields ?? []).filter((field) => field.page === pageIndex)
+    : [];
   const sectionsWithItems = new Set(
     pageNodes.flatMap((node) => (node.kind === 'item' ? [node.sectionId] : []))
   );
@@ -119,14 +156,29 @@ export function PdfPageOverlay({
         ? pageNodes.filter((node) => node.kind === 'section' && node.sectionId === 'profiles')
         : [];
 
-  const boxOf = (node: PageMapNode): React.CSSProperties => ({
+  const boxOf = (node: { x: number; y: number; width: number; height: number }): React.CSSProperties => ({
     left: `calc(${(node.x / page.width) * 100}% - 5px)`,
     top: `calc(${(node.y / page.height) * 100}% - 3px)`,
     width: `calc(${(node.width / page.width) * 100}% + 10px)`,
     height: `calc(${(node.height / page.height) * 100}% + 6px)`,
   });
 
+  const fieldBoxOf = (field: PageMapFieldNode): React.CSSProperties => ({
+    left: `calc(${(field.x / page.width) * 100}% - 2px)`,
+    top: `calc(${(field.y / page.height) * 100}% - 1px)`,
+    width: `calc(${(field.width / page.width) * 100}% + 4px)`,
+    height: `calc(${(field.height / page.height) * 100}% + 2px)`,
+  });
+
   const primaryFocusedNode = selectedBlocks[0] ?? openSectionNodes[0] ?? null;
+  const focusedItemHidden =
+    primaryFocusedNode?.kind === 'item'
+      ? Boolean(
+          getEntrySummaries(cv.content, primaryFocusedNode.sectionId as ListSectionId).find(
+            (item) => item.id === primaryFocusedNode.itemId
+          )?.hidden
+        )
+      : false;
 
   return (
     <div
@@ -158,15 +210,51 @@ export function PdfPageOverlay({
         />
       ))}
 
+      {pageFields.map((field) => {
+        const isActive = activeFieldKey === field.key;
+        const isPopover = field.style.editorKind === 'popover';
+        return (
+          <div
+            key={`${field.key}:${field.y}`}
+            className={`${styles.fieldHit} ${isPopover ? styles.fieldHitPopover : styles.fieldHitText} ${isActive ? styles.fieldHitActive : ''}`}
+            style={fieldBoxOf(field)}
+            title={fieldClickHint ?? clickToEditHint}
+            onClick={(e) => {
+              e.stopPropagation();
+              onActivateField?.(field);
+            }}
+          />
+        );
+      })}
+
       {showTag && primaryFocusedNode ? (
         <div className={styles.tagAnchor} style={boxOf(primaryFocusedNode)}>
-          <span
-            className={`${styles.focusTag} ${
-              primaryFocusedNode.y / page.height < 0.035 ? styles.focusTagBottom : ''
-            }`}
-          >
-            {formatFocusTagLabel(primaryFocusedNode, cv, sectionLabels)}
-          </span>
+          {inlineEditEnabled && actionLabels ? (
+            <PdfBlockActionBar
+              node={primaryFocusedNode}
+              label={formatFocusTagLabel(primaryFocusedNode, cv, sectionLabels)}
+              placeBottom={primaryFocusedNode.y / page.height < 0.045}
+              isHidden={focusedItemHidden}
+              canMoveUp={canMoveFocusedUp}
+              canMoveDown={canMoveFocusedDown}
+              labels={actionLabels}
+              onAddBullet={onActionAddBullet}
+              onOpenDetails={onActionOpenDetails}
+              onToggleHide={onActionToggleHide}
+              onDeleteItem={onActionDeleteItem}
+              onAddSectionItem={onActionAddSectionItem}
+              onMoveSection={onActionMoveSection}
+              onMoveItem={onActionMoveItem}
+            />
+          ) : (
+            <span
+              className={`${styles.focusTag} ${
+                primaryFocusedNode.y / page.height < 0.035 ? styles.focusTagBottom : ''
+              }`}
+            >
+              {formatFocusTagLabel(primaryFocusedNode, cv, sectionLabels)}
+            </span>
+          )}
         </div>
       ) : null}
     </div>

@@ -10,6 +10,7 @@ import { Eye, EyeOff, Trash2, Plus, Sparkles, CheckCircle2, Check, X } from 'luc
 import { useTranslations } from 'next-intl';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { auditBulletPoint } from '../../lib/ats-evaluator';
+import { SortableBulletList } from './sortable-bullet-list';
 import styles from './editor.module.css';
 
 interface ExperienceFormProps {
@@ -26,9 +27,11 @@ export function ExperienceForm({ builder, embedded = false, entryId }: Experienc
     updateExperience,
     removeExperience,
     toggleExperienceVisibility,
+    reorderEntryHighlights,
   } = builder;
 
   const t = useTranslations('workbench.experience');
+  const tSec = useTranslations('workbench.sections');
   const experiences = cv.content.experience;
 
   const content = (
@@ -208,80 +211,94 @@ export function ExperienceForm({ builder, embedded = false, entryId }: Experienc
                 </span>
               </div>
 
-              {exp.highlights.map((bullet, bIdx) => {
-                const audit = auditBulletPoint(bullet);
+              <SortableBulletList
+                bullets={exp.highlights}
+                onReorder={(fromIdx, toIdx) =>
+                  reorderEntryHighlights('experience', exp.id, fromIdx, toIdx)
+                }
+                renderBullet={(bullet, bIdx, handleProps) => {
+                  const audit = auditBulletPoint(bullet);
 
-                return (
-                  <div key={bIdx} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div className={styles.bulletItem}>
-                      <textarea
-                        className={`${styles.textarea} ${styles.bulletInput}`}
-                        rows={2}
-                        value={bullet}
-                        onChange={(e) => {
-                          const updated = [...exp.highlights];
-                          updated[bIdx] = e.target.value;
-                          updateExperience(exp.id, { highlights: updated });
-                        }}
-                        placeholder={t('bulletPlaceholder')}
-                      />
-                      <button
-                        type="button"
-                        className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                        onClick={() => {
-                          const updated = exp.highlights.filter((_, i) => i !== bIdx);
-                          updateExperience(exp.id, { highlights: updated });
-                        }}
-                        title={t('removeBullet')}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-
-                    {/* Live Audit Chip */}
-                    {bullet.trim() ? (
-                      <div
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          fontSize: '10px',
-                          fontFamily: 'var(--p-font-mono)',
-                          paddingLeft: '4px',
-                        }}
-                      >
-                        {audit.hasActionVerb ? (
-                          <span style={{ color: 'var(--p-status-nominal)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <Check size={11} strokeWidth={2.5} /> {t('verbLabel', { verb: audit.matchedVerb || '' })}
-                          </span>
-                        ) : (
-                          <span style={{ color: 'var(--p-status-gap)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <X size={11} strokeWidth={2.5} /> {t('needVerb')}
-                          </span>
-                        )}
-                        <span>·</span>
-                        {audit.hasMetric ? (
-                          <span style={{ color: 'var(--p-status-nominal)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <Check size={11} strokeWidth={2.5} /> {t('metricLabel', { metric: audit.matchedMetric || '' })}
-                          </span>
-                        ) : (
-                          <span style={{ color: 'var(--text-tertiary)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                            <span>△</span> {t('needMetric')}
-                          </span>
-                        )}
-                        {audit.score === 100 ? (
-                          <span
-                            className="badge badge--emerald"
-                            style={{ fontSize: '9px', padding: '1px 5px', marginLeft: 'auto' }}
-                          >
-                            <CheckCircle2 size={10} /> {t('xyzMatch')}
-                          </span>
-                        ) : null}
+                  return (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div className={styles.bulletItem}>
+                        <span
+                          {...handleProps}
+                          className={styles.bulletDragHandle}
+                          title={tSec('dragBullet')}
+                          aria-label={tSec('dragBullet')}
+                        >
+                          •
+                        </span>
+                        <textarea
+                          className={`${styles.textarea} ${styles.bulletInput}`}
+                          rows={2}
+                          value={bullet}
+                          onChange={(e) => {
+                            const updated = [...exp.highlights];
+                            updated[bIdx] = e.target.value;
+                            updateExperience(exp.id, { highlights: updated });
+                          }}
+                          placeholder={t('bulletPlaceholder')}
+                        />
+                        <button
+                          type="button"
+                          className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                          onClick={() => {
+                            const updated = exp.highlights.filter((_, i) => i !== bIdx);
+                            updateExperience(exp.id, { highlights: updated });
+                          }}
+                          title={t('removeBullet')}
+                        >
+                          <Trash2 size={13} />
+                        </button>
                       </div>
-                    ) : null}
-                  </div>
-                );
-              })}
+
+                      {/* Live Audit Chip */}
+                      {bullet.trim() ? (
+                        <div
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            fontSize: '10px',
+                            fontFamily: 'var(--p-font-mono)',
+                            paddingLeft: '24px',
+                          }}
+                        >
+                          {audit.hasActionVerb ? (
+                            <span style={{ color: 'var(--p-status-nominal)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <Check size={11} strokeWidth={2.5} /> {t('verbLabel', { verb: audit.matchedVerb || '' })}
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--p-status-gap)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <X size={11} strokeWidth={2.5} /> {t('needVerb')}
+                            </span>
+                          )}
+                          <span>·</span>
+                          {audit.hasMetric ? (
+                            <span style={{ color: 'var(--p-status-nominal)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <Check size={11} strokeWidth={2.5} /> {t('metricLabel', { metric: audit.matchedMetric || '' })}
+                            </span>
+                          ) : (
+                            <span style={{ color: 'var(--text-tertiary)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <span>△</span> {t('needMetric')}
+                            </span>
+                          )}
+                          {audit.score === 100 ? (
+                            <span
+                              className="badge badge--emerald"
+                              style={{ fontSize: '9px', padding: '1px 5px', marginLeft: 'auto' }}
+                            >
+                              <CheckCircle2 size={10} /> {t('xyzMatch')}
+                            </span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                }}
+              />
 
               <button
                 type="button"

@@ -9,6 +9,7 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { SortableBulletList } from './sortable-bullet-list';
 import styles from './editor.module.css';
 
 interface VolunteerFormProps {
@@ -19,9 +20,17 @@ interface VolunteerFormProps {
 }
 
 export function VolunteerForm({ builder, embedded = false, entryId }: VolunteerFormProps) {
-  const { cv, addVolunteer, updateVolunteer, removeVolunteer, toggleVolunteerVisibility } = builder;
+  const {
+    cv,
+    addVolunteer,
+    updateVolunteer,
+    removeVolunteer,
+    toggleVolunteerVisibility,
+    reorderEntryHighlights,
+  } = builder;
   const t = useTranslations('workbench.volunteer');
   const tExp = useTranslations('workbench.experience');
+  const tSec = useTranslations('workbench.sections');
   const volunteer = cv.content.volunteer || [];
 
   const handleHighlightChange = (volId: string, hIndex: number, text: string) => {
@@ -223,12 +232,24 @@ export function VolunteerForm({ builder, embedded = false, entryId }: VolunteerF
                   </button>
                 </div>
 
-                <div className={styles.bulletsContainer}>
-                  {(vol.highlights || []).map((bullet, bIdx) => (
-                    <div key={bIdx} className={styles.bulletRow}>
-                      <span className={styles.bulletDot}>•</span>
+                <SortableBulletList
+                  className={styles.bulletListWrap}
+                  bullets={vol.highlights || []}
+                  onReorder={(fromIdx, toIdx) =>
+                    reorderEntryHighlights('volunteer', vol.id, fromIdx, toIdx)
+                  }
+                  renderBullet={(bullet, bIdx, handleProps) => (
+                    <div className={styles.bulletItem}>
+                      <span
+                        {...handleProps}
+                        className={styles.bulletDragHandle}
+                        title={tSec('dragBullet')}
+                        aria-label={tSec('dragBullet')}
+                      >
+                        •
+                      </span>
                       <textarea
-                        className={styles.textarea}
+                        className={`${styles.textarea} ${styles.bulletInput}`}
                         rows={2}
                         value={bullet}
                         onChange={(e) => handleHighlightChange(vol.id, bIdx, e.target.value)}
@@ -236,15 +257,15 @@ export function VolunteerForm({ builder, embedded = false, entryId }: VolunteerF
                       />
                       <button
                         type="button"
-                        className={styles.iconBtn}
+                        className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
                         onClick={() => handleRemoveHighlight(vol.id, bIdx)}
                         title={tExp('removeBullet')}
                       >
                         <Trash2 size={13} />
                       </button>
                     </div>
-                  ))}
-                </div>
+                  )}
+                />
               </div>
             </div>
           </div>

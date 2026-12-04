@@ -175,7 +175,7 @@
   transition: all var(--p-dur-fast) var(--p-ease-out);
 }
 
-.iconBtn:hover {
+.iconBtn:hover:not(:disabled) {
   color: var(--text-primary);
   border-color: var(--border-hover);
   box-shadow: var(--border-glow);
@@ -183,6 +183,11 @@
 
 .iconBtn:active:not(:disabled) {
   transform: scale(0.985);
+}
+
+.iconBtn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
 }
 
 .iconBtnDanger:hover {
@@ -1014,4 +1019,108 @@
   color: var(--interactive-text);
   border-color: var(--interactive-bg);
   font-weight: 600;
+}
+
+/* Drag-and-drop reordering visuals (monochrome, 3 levels) */
+.draggableListWrap {
+  position: relative;
+}
+
+.draggableRow {
+  touch-action: none;
+}
+
+.dragHandle,
+.bulletDragHandle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  cursor: grab;
+  flex-shrink: 0;
+  touch-action: none;
+  border-radius: var(--p-radius-full);
+  transition: color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.dragHandle {
+  width: 18px;
+  height: 24px;
+  margin-left: -4px;
+}
+
+.bulletDragHandle {
+  width: 18px;
+  height: 32px;
+  margin-top: 2px;
+}
+
+.dragHandle:hover,
+.bulletDragHandle:hover {
+  color: var(--text-primary);
+}
+
+.dragHandle:active,
+.bulletDragHandle:active {
+  cursor: grabbing;
+}
+
+.bulletDragWrap {
+  position: relative;
+  border-radius: var(--p-radius);
+  transition: opacity var(--p-dur-fast) var(--p-ease-out);
+}
+
+.draggingSource {
+  opacity: 0.35 !important;
+  border-style: dashed !important;
+}
+
+.dropIndicator {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: var(--text-primary);
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 30;
+  transform: translateY(-1px);
+  box-shadow: 0 0 0 1px var(--bg-primary);
+}
+
+.dropIndicatorDot {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background-color: var(--text-primary);
+  border: 1.5px solid var(--bg-primary);
+}
+
+.dragGhostChip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  padding: 6px 12px;
+  border-radius: var(--p-radius-full);
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  border: 1px solid var(--border-hover);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dragGhostLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

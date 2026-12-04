@@ -52,7 +52,36 @@
 .tagAnchor {
   position: absolute;
   pointer-events: none;
-  z-index: 6;
+  z-index: 8;
+}
+
+.fieldHit {
+  position: absolute;
+  z-index: 4;
+  pointer-events: auto;
+  border-radius: 3px;
+  outline: 1px solid transparent;
+  transition:
+    outline-color 110ms var(--p-ease-out),
+    background-color 110ms var(--p-ease-out);
+}
+
+.fieldHitText {
+  cursor: text;
+}
+
+.fieldHitPopover {
+  cursor: pointer;
+}
+
+.fieldHit:hover {
+  outline: 1px dashed var(--focus-hover);
+  background-color: var(--focus-hover-tint);
+}
+
+.fieldHitActive {
+  outline: 1.5px solid var(--focus-ink);
+  background-color: var(--focus-tint);
 }
 
 .focusTag {

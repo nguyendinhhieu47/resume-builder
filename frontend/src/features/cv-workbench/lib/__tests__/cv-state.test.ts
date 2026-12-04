@@ -36,12 +36,33 @@ import {
 } from '../../../../lib/pdf-engine/template-specs.ts';
 import { RESUME_TEMPLATES } from '../templates.ts';
 import {
+  collectFormeSourceAndFieldMap,
   collectFormeSourceMap,
   extractPageMap,
+  parseResumeFieldKey,
   parseResumeNodeKey,
+  pdfFieldKeys,
   pdfNodeKeys,
+  tagPdfField,
   tagPdfNode,
 } from '../../../../lib/pdf-engine/page-map.ts';
+import {
+  applyInlineFieldValue,
+  fieldTargetToSelection,
+  formatInlineSkillOrInterest,
+  parseInlineSkillOrInterest,
+  readInlineFieldValue,
+} from '../inline-field-binding.ts';
+import {
+  computeVerticalDropSlot,
+  moveArrayItem,
+  moveSectionItemInCv,
+  moveSectionOrderInCv,
+  reorderEntryHighlightsInCv,
+  reorderSectionItemInCv,
+  reorderSectionItemRelativeToId,
+  reorderSectionOrderInCv,
+} from '../cv-reorder.ts';
 
 test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', () => {
   let state = createInitialHistoryState(BLANK_CV);
@@ -451,5 +472,558 @@ test('skill level helpers normalize levels and visual template defaults cleanly'
   assert.equal(TEMPLATE_SPECS['nordic-pastel']?.skillStyle, 'dots');
   assert.equal(TEMPLATE_SPECS['monolith-dark']?.skillStyle, 'dots');
 });
+
+test('page-map field tagging parses keys, preserves parent block context, and extracts field boxes', () => {
+  assert.deepEqual(parseResumeFieldKey(pdfFieldKeys.headerField('fullName')), {
+    kind: 'headerField',
+    field: 'fullName',
+  });
+  assert.deepEqual(parseResumeFieldKey(pdfFieldKeys.sectionTitle('experience')), {
+    kind: 'sectionTitle',
+    sectionKey: 'experience',
+  });
+  assert.deepEqual(parseResumeFieldKey(pdfFieldKeys.itemField('projects', 'p/1', 'name')), {
+    kind: 'itemField',
+    sectionId: 'projects',
+    itemId: 'p/1',
+    field: 'name',
+  });
+  assert.deepEqual(parseResumeFieldKey(pdfFieldKeys.itemHighlight('experience', 'e1', 2)), {
+    kind: 'itemHighlight',
+    sectionId: 'experience',
+    itemId: 'e1',
+    index: 2,
+  });
+  assert.equal(parseResumeFieldKey('field/highlight/experience/e1/-1'), undefined);
+  assert.equal(parseResumeFieldKey('unknown/key'), undefined);
+
+  const posEl = tagPdfField(
+    pdfFieldKeys.itemField('experience', 'exp-1', 'position'),
+    {
+      fontCategory: 'serif',
+      fontSizePt: 11,
+      fontWeight: 'bold',
+      color: '#111827',
+      bgColor: '#ffffff',
+      editorKind: 'inline',
+    },
+    React.createElement('span', null, 'Staff Engineer')
+  );
+  const contactsEl = tagPdfNode(
+    pdfNodeKeys.section('profiles'),
+    tagPdfField(
+      pdfFieldKeys.headerField('contacts'),
+      {
+        fontCategory: 'sans',
+        fontSizePt: 8.8,
+        color: '#374151',
+        bgColor: '#ffffff',
+        editorKind: 'popover',
+        popoverKind: 'contacts',
+      },
+      React.createElement('span', null, 'a@b.com')
+    )
+  );
+  const itemWrap = tagPdfNode(
+    pdfNodeKeys.item('experience', 'exp-1'),
+    React.createElement('div', null, posEl)
+  );
+  const rootTree = React.createElement(React.Fragment, null, contactsEl, itemWrap);
+
+  const { sourceMap, fieldStyles } = collectFormeSourceAndFieldMap(rootTree);
+  assert.equal(
+    sourceMap.get(posEl)?.file,
+    'ez-field:field/item/experience/exp-1/position|section/experience/item/exp-1|0'
+  );
+  assert.equal(
+    sourceMap.get(contactsEl)?.file,
+    'ez-field:field/header/contacts|section/profiles|1'
+  );
+  assert.equal(fieldStyles.get('field/item/experience/exp-1/position')?.fontCategory, 'serif');
+
+  const makeEl = (
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    file?: string,
+    children: ElementInfo[] = []
+  ): ElementInfo => ({
+    x,
+    y,
+    width,
+    height,
+    kind: 'Rect',
+    nodeType: 'View',
+    style: {} as ElementInfo['style'],
+    children,
+    ...(file ? { sourceLocation: { file, line: 1, column: 1 } } : {}),
+  });
+
+  const layout: LayoutInfo = {
+    pages: [
+      {
+        width: 595.28,
+        height: 841.89,
+        contentX: 40,
+        contentY: 40,
+        contentWidth: 515.28,
+        contentHeight: 760,
+        elements: [
+          makeEl(40, 60, 300, 12, 'ez-field:field/header/contacts|section/profiles|1'),
+          makeEl(
+            40,
+            120,
+            515,
+            14,
+            'ez-field:field/item/experience/exp-1/position|section/experience/item/exp-1|0'
+          ),
+        ],
+      },
+    ],
+  };
+
+  const pageMap = extractPageMap(layout, fieldStyles);
+  assert.equal(pageMap.fields.length, 2);
+  assert.equal(pageMap.nodes.some((n) => n.kind === 'section' && n.sectionId === 'profiles'), true);
+  assert.equal(
+    pageMap.nodes.some((n) => n.kind === 'item' && n.sectionId === 'experience' && n.itemId === 'exp-1'),
+    true
+  );
+  const extractedPos = pageMap.fields.find((f) => f.key === 'field/item/experience/exp-1/position');
+  assert.equal(extractedPos?.style.fontCategory, 'serif');
+  assert.equal(extractedPos?.width, 515);
+});
+
+test('inline-field-binding reads, writes, and maps selection across all CV sections', () => {
+  assert.equal(formatInlineSkillOrInterest('Frameworks', ['Spring Boot', 'Chi']), 'Frameworks: Spring Boot, Chi');
+  assert.equal(formatInlineSkillOrInterest('Databases', []), 'Databases');
+  assert.deepEqual(parseInlineSkillOrInterest('Databases: PostgreSQL, Redis'), {
+    name: 'Databases',
+    keywords: ['PostgreSQL', 'Redis'],
+  });
+  assert.deepEqual(parseInlineSkillOrInterest('Architecture'), {
+    name: 'Architecture',
+    keywords: [],
+  });
+
+  const baseCv = {
+    ...BLANK_CV,
+    content: {
+      ...BLANK_CV.content,
+      personalInfo: {
+        ...BLANK_CV.content.personalInfo,
+        fullName: 'Nguyen Dinh Hieu',
+        title: 'Backend Developer',
+        summary: 'Distributed systems engineer.',
+        objective: 'Lead backend architecture.',
+      },
+      experience: [
+        {
+          id: 'exp-1',
+          company: 'FPT Software',
+          position: 'Backend Developer',
+          location: 'Nha Trang',
+          startDate: '2025-06',
+          endDate: null,
+          isCurrentRole: true,
+          hidden: false,
+          highlights: ['Built RESTful APIs'],
+        },
+      ],
+      education: [
+        {
+          id: 'edu-1',
+          institution: 'HCMUT',
+          degree: 'B.Sc.',
+          field: 'Computer Science',
+          startDate: '2020-09',
+          endDate: '2024-06',
+          gpa: '3.6/4.0',
+          hidden: false,
+          highlights: ['Dean list'],
+        },
+      ],
+      skills: [
+        { name: 'Databases', category: 'General', keywords: [], hidden: false },
+      ],
+      projects: [
+        {
+          id: 'prj-1',
+          name: 'EzCV',
+          description: 'ATS Resume Builder',
+          url: 'https://ezcv.dev',
+          technologies: ['Next.js', 'Golang'],
+          highlights: ['100% client WASM PDF'],
+          hidden: false,
+        },
+      ],
+      certifications: [
+        { id: 'c-1', title: 'AWS SAA', issuer: 'Amazon', date: '2025', description: 'Score 890', hidden: false },
+      ],
+      awards: [
+        { id: 'a-1', title: 'Hackathon 1st', awarder: 'FPT', date: '2024', url: 'https://fpt.vn', description: 'Top 1', hidden: false },
+      ],
+      volunteer: [
+        {
+          id: 'v-1',
+          organization: 'OSS Vietnam',
+          position: 'Mentor',
+          location: 'Remote',
+          startDate: '2024-01',
+          endDate: null,
+          isCurrentRole: true,
+          highlights: ['Mentored 10 devs'],
+          hidden: false,
+        },
+      ],
+      interests: [
+        { id: 'i-1', name: 'Systems', keywords: ['Compilers'], hidden: false },
+      ],
+      references: [
+        { id: 'r-1', name: 'Dr. Tran', position: 'Lead', company: 'TechCo', description: 'Strong engineer', hidden: false },
+      ],
+    },
+  };
+
+  // Header & section title
+  let next = applyInlineFieldValue(baseCv, { kind: 'headerField', field: 'fullName' }, 'Hieu Nguyen');
+  assert.equal(next.content.personalInfo.fullName, 'Hieu Nguyen');
+  assert.equal(readInlineFieldValue(next, { kind: 'headerField', field: 'fullName' }), 'Hieu Nguyen');
+
+  next = applyInlineFieldValue(next, { kind: 'sectionTitle', sectionKey: 'projects' }, 'Selected Projects');
+  assert.equal(next.designConfig?.sectionTitles?.projects, 'Selected Projects');
+  assert.equal(
+    readInlineFieldValue(next, { kind: 'sectionTitle', sectionKey: 'projects' }, { projects: 'Projects' }),
+    'Selected Projects'
+  );
+
+  // Experience & highlight
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'experience', itemId: 'exp-1', field: 'position' },
+    'Senior Backend Engineer'
+  );
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemHighlight', sectionId: 'experience', itemId: 'exp-1', index: 0 },
+    'Engineered Kafka pipelines'
+  );
+  assert.equal(next.content.experience[0]?.position, 'Senior Backend Engineer');
+  assert.equal(next.content.experience[0]?.highlights[0], 'Engineered Kafka pipelines');
+
+  // Skill inline without UUID (fallback skill-0)
+  assert.equal(
+    readInlineFieldValue(next, { kind: 'itemField', sectionId: 'skills', itemId: 'skill-0', field: 'inline' }),
+    'Databases'
+  );
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'skills', itemId: 'skill-0', field: 'inline' },
+    'Databases: PostgreSQL, Redis'
+  );
+  assert.equal(next.content.skills[0]?.name, 'Databases');
+  assert.deepEqual(next.content.skills[0]?.keywords, ['PostgreSQL', 'Redis']);
+
+  // Projects technologies & highlight
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'projects', itemId: 'prj-1', field: 'technologies' },
+    'Golang, Kafka, Next.js'
+  );
+  assert.deepEqual(next.content.projects[0]?.technologies, ['Golang', 'Kafka', 'Next.js']);
+
+  // Education, Certifications, Awards, Volunteer, Interests, References
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'education', itemId: 'edu-1', field: 'gpa' },
+    '3.85/4.0'
+  );
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'certifications', itemId: 'c-1', field: 'issuer' },
+    'AWS'
+  );
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'awards', itemId: 'a-1', field: 'awarder' },
+    'FPT Corp'
+  );
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'volunteer', itemId: 'v-1', field: 'organization' },
+    'GDG Vietnam'
+  );
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'interests', itemId: 'i-1', field: 'inline' },
+    'Systems: Compilers, Rust'
+  );
+  next = applyInlineFieldValue(
+    next,
+    { kind: 'itemField', sectionId: 'references', itemId: 'r-1', field: 'name' },
+    'Dr. Tran Minh'
+  );
+  assert.equal(next.content.education[0]?.gpa, '3.85/4.0');
+  assert.equal(next.content.certifications?.[0]?.issuer, 'AWS');
+  assert.equal(next.content.awards?.[0]?.awarder, 'FPT Corp');
+  assert.equal(next.content.volunteer?.[0]?.organization, 'GDG Vietnam');
+  assert.deepEqual(next.content.interests?.[0]?.keywords, ['Compilers', 'Rust']);
+  assert.equal(next.content.references?.[0]?.name, 'Dr. Tran Minh');
+
+  assert.deepEqual(fieldTargetToSelection({ kind: 'headerField', field: 'contacts' }), {
+    kind: 'section',
+    sectionId: 'profiles',
+  });
+  assert.deepEqual(fieldTargetToSelection({ kind: 'headerField', field: 'fullName' }), {
+    kind: 'header',
+  });
+  assert.deepEqual(
+    fieldTargetToSelection({ kind: 'itemHighlight', sectionId: 'projects', itemId: 'prj-1', index: 0 }),
+    { kind: 'item', sectionId: 'projects', itemId: 'prj-1' }
+  );
+});
+
+test('cvHistoryReducer coalesces rapid typing on the same key and splits across keys or gaps', () => {
+  let state = createInitialHistoryState(BLANK_CV);
+  state = cvHistoryReducer(state, { __op: 'hydrate' });
+
+  state = cvHistoryReducer(state, {
+    __op: 'coalesce',
+    key: 'field/header/fullName',
+    now: 1000,
+    updater: (prev) => ({
+      ...prev,
+      content: { ...prev.content, personalInfo: { ...prev.content.personalInfo, fullName: 'H' } },
+    }),
+  });
+  state = cvHistoryReducer(state, {
+    __op: 'coalesce',
+    key: 'field/header/fullName',
+    now: 1200,
+    updater: (prev) => ({
+      ...prev,
+      content: { ...prev.content, personalInfo: { ...prev.content.personalInfo, fullName: 'Hi' } },
+    }),
+  });
+  state = cvHistoryReducer(state, {
+    __op: 'coalesce',
+    key: 'field/header/fullName',
+    now: 1400,
+    updater: (prev) => ({
+      ...prev,
+      content: { ...prev.content, personalInfo: { ...prev.content.personalInfo, fullName: 'Hieu' } },
+    }),
+  });
+  assert.equal(state.current.content.personalInfo.fullName, 'Hieu');
+  assert.equal(state.past.length, 1);
+
+  // Gap > 700ms creates a new undo step
+  state = cvHistoryReducer(state, {
+    __op: 'coalesce',
+    key: 'field/header/fullName',
+    now: 2500,
+    updater: (prev) => ({
+      ...prev,
+      content: { ...prev.content, personalInfo: { ...prev.content.personalInfo, fullName: 'Hieu Nguyen' } },
+    }),
+  });
+  assert.equal(state.past.length, 2);
+
+  // Different key creates a new undo step
+  state = cvHistoryReducer(state, {
+    __op: 'coalesce',
+    key: 'field/header/title',
+    now: 2600,
+    updater: (prev) => ({
+      ...prev,
+      content: { ...prev.content, personalInfo: { ...prev.content.personalInfo, title: 'Engineer' } },
+    }),
+  });
+  assert.equal(state.past.length, 3);
+
+  state = cvHistoryReducer(state, { __op: 'undo' });
+  assert.equal(state.current.content.personalInfo.title, '');
+  assert.equal(state.current.content.personalInfo.fullName, 'Hieu Nguyen');
+});
+
+test('moveArrayItem moves elements immutably and returns same reference on no-op or invalid bounds', () => {
+  const arr = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveArrayItem(arr, 3, 0), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveArrayItem(arr, 0, 2), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(arr, ['a', 'b', 'c', 'd']);
+  assert.equal(moveArrayItem(arr, 1, 1), arr);
+  assert.equal(moveArrayItem(arr, -1, 2), arr);
+  assert.equal(moveArrayItem(arr, 1, 9), arr);
+});
+
+test('moveSectionOrderInCv and reorderSectionOrderInCv preserve non-visible slots like summary and other 2-col sections', () => {
+  const bodyOrder = resolveEffectiveSectionOrder(BLANK_CV.designConfig).filter(
+    (k) => k !== 'summary'
+  );
+  const firstBody = bodyOrder[0];
+
+  // Moving first visible body section up is a no-op (must NOT swap invisibly with summary)
+  const noOpUp = moveSectionOrderInCv(BLANK_CV, firstBody, 'up', bodyOrder);
+  assert.equal(noOpUp, BLANK_CV);
+
+  // Reordering projects to top of body keeps summary at index 0
+  const projectsToTop = reorderSectionOrderInCv(BLANK_CV, 'projects', 0, bodyOrder);
+  const nextOrder = resolveEffectiveSectionOrder(projectsToTop.designConfig);
+  assert.equal(nextOrder[0], 'summary');
+  assert.equal(nextOrder[1], 'projects');
+
+  // 2-column subset reorder isolates sidebar sections from main-column sections
+  const sidebarSubset = ['skills', 'languages', 'certifications'] as const;
+  const movedSidebar = reorderSectionOrderInCv(
+    projectsToTop,
+    'certifications',
+    0,
+    sidebarSubset
+  );
+  const afterSidebarOrder = resolveEffectiveSectionOrder(movedSidebar.designConfig);
+  assert.equal(afterSidebarOrder[0], 'summary');
+  assert.equal(afterSidebarOrder[1], 'projects');
+  assert.ok(
+    afterSidebarOrder.indexOf('certifications') < afterSidebarOrder.indexOf('skills')
+  );
+});
+
+test('moveSectionItemInCv, reorderSectionItemInCv, and reorderSectionItemRelativeToId handle projects, hidden items, and skills fallback IDs', () => {
+  const cvWithProjects = {
+    ...BLANK_CV,
+    content: {
+      ...BLANK_CV.content,
+      projects: [
+        { id: 'p1', name: 'Alpha', description: '', technologies: [], highlights: [], hidden: false },
+        { id: 'p2', name: 'Beta (hidden)', description: '', technologies: [], highlights: [], hidden: true },
+        { id: 'p3', name: 'Gamma', description: '', technologies: [], highlights: [], hidden: false },
+        { id: 'p4', name: 'Delta', description: '', technologies: [], highlights: [], hidden: false },
+      ],
+      skills: [
+        { name: 'Frontend', category: 'Tech', keywords: ['React'], hidden: false },
+        { id: 'sk-2', name: 'Backend', category: 'Tech', keywords: ['Go'], hidden: false },
+      ],
+    },
+  };
+
+  // Editor full-list reorder: move p4 to index 0 (top priority)
+  const p4Top = reorderSectionItemInCv(cvWithProjects, 'projects', 'p4', 0);
+  assert.deepEqual(
+    p4Top.content.projects.map((p) => p.id),
+    ['p4', 'p1', 'p2', 'p3']
+  );
+
+  // PDF visibleOnly move down on p1 skips hidden p2 and swaps past p3
+  const p1DownVisible = moveSectionItemInCv(cvWithProjects, 'projects', 'p1', 'down', {
+    visibleOnly: true,
+  });
+  assert.deepEqual(
+    p1DownVisible.content.projects.map((p) => p.id),
+    ['p2', 'p3', 'p1', 'p4']
+  );
+
+  // Relative reorder before/after across hidden items
+  const p4BeforeP3 = reorderSectionItemRelativeToId(
+    cvWithProjects,
+    'projects',
+    'p4',
+    'p3',
+    'before'
+  );
+  assert.deepEqual(
+    p4BeforeP3.content.projects.map((p) => p.id),
+    ['p1', 'p2', 'p4', 'p3']
+  );
+
+  const p1AfterP3 = reorderSectionItemRelativeToId(
+    cvWithProjects,
+    'projects',
+    'p1',
+    'p3',
+    'after'
+  );
+  assert.deepEqual(
+    p1AfterP3.content.projects.map((p) => p.id),
+    ['p2', 'p3', 'p1', 'p4']
+  );
+
+  // Skills fallback ID ('skill-0') works cleanly
+  const movedSkill = moveSectionItemInCv(cvWithProjects, 'skills', 'skill-0', 'down');
+  assert.deepEqual(
+    movedSkill.content.skills.map((s) => s.name),
+    ['Backend', 'Frontend']
+  );
+});
+
+test('reorderEntryHighlightsInCv reorders bullets across highlight sections and supports undo/redo', () => {
+  const cvWithBullets = {
+    ...BLANK_CV,
+    content: {
+      ...BLANK_CV.content,
+      projects: [
+        {
+          id: 'proj-1',
+          name: 'Distributed KV',
+          description: '',
+          technologies: [],
+          highlights: ['Bullet A', 'Bullet B', 'Bullet C'],
+          hidden: false,
+        },
+      ],
+    },
+  };
+
+  let state = createInitialHistoryState(cvWithBullets);
+  state = cvHistoryReducer(state, { __op: 'hydrate' });
+
+  state = cvHistoryReducer(state, (prev) =>
+    reorderEntryHighlightsInCv(prev, 'projects', 'proj-1', 2, 0)
+  );
+  assert.deepEqual(state.current.content.projects[0]?.highlights, [
+    'Bullet C',
+    'Bullet A',
+    'Bullet B',
+  ]);
+  assert.equal(state.past.length, 1);
+
+  // No-op highlight reorder returns exact same reference and adds no history entry
+  const noOp = reorderEntryHighlightsInCv(state.current, 'projects', 'proj-1', 1, 1);
+  assert.equal(noOp, state.current);
+
+  state = cvHistoryReducer(state, { __op: 'undo' });
+  assert.deepEqual(state.current.content.projects[0]?.highlights, [
+    'Bullet A',
+    'Bullet B',
+    'Bullet C',
+  ]);
+
+  state = cvHistoryReducer(state, { __op: 'redo' });
+  assert.deepEqual(state.current.content.projects[0]?.highlights, [
+    'Bullet C',
+    'Bullet A',
+    'Bullet B',
+  ]);
+});
+
+test('computeVerticalDropSlot calculates exact insertion index and indicator Y across boxes', () => {
+  assert.deepEqual(computeVerticalDropSlot(42, []), { insertIndex: 0, indicatorY: 42 });
+
+  const boxes = [
+    { top: 100, bottom: 140 },
+    { top: 150, bottom: 190 },
+    { top: 200, bottom: 260 },
+  ];
+
+  // Above first midpoint (120) -> slot 0, top of box 0
+  assert.deepEqual(computeVerticalDropSlot(110, boxes), { insertIndex: 0, indicatorY: 100 });
+  // Between box 0 midpoint (120) and box 1 midpoint (170) -> slot 1, gap midpoint (145)
+  assert.deepEqual(computeVerticalDropSlot(148, boxes), { insertIndex: 1, indicatorY: 145 });
+  // Between box 1 midpoint (170) and box 2 midpoint (230) -> slot 2, gap midpoint (195)
+  assert.deepEqual(computeVerticalDropSlot(205, boxes), { insertIndex: 2, indicatorY: 195 });
+  // Below last midpoint (230) -> slot 3, bottom of last box
+  assert.deepEqual(computeVerticalDropSlot(245, boxes), { insertIndex: 3, indicatorY: 260 });
+});
+
 
 

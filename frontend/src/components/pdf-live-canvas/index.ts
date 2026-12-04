@@ -1,1 +1,1 @@
-export { PdfLiveCanvas } from './pdf-live-canvas';
+export { PdfLiveCanvas, type PdfCanvasPageMetric } from './pdf-live-canvas';

@@ -1,6 +1,7 @@
 import type { CvDetail } from '@/contracts/cv.contract';
 
 export const MAX_HISTORY_STEPS = 200;
+export const COALESCE_WINDOW_MS = 700;
 
 export const BLANK_CV: CvDetail = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -43,6 +44,8 @@ export interface CvHistoryState {
   future: CvDetail[];
   hydrated: boolean;
   dirty: boolean;
+  lastCoalesceKey?: string | null;
+  lastCoalesceAt?: number;
 }
 
 export type CvHistoryAction =
@@ -52,7 +55,8 @@ export type CvHistoryAction =
   | { __op: 'redo' }
   | { __op: 'hydrate'; cv?: CvDetail }
   | { __op: 'remoteSync'; cv: CvDetail }
-  | { __op: 'markSaved' };
+  | { __op: 'markSaved' }
+  | { __op: 'coalesce'; key: string; now?: number; updater: (prev: CvDetail) => CvDetail };
 
 function isSpecialAction(a: CvHistoryAction): a is Extract<CvHistoryAction, { __op: string }> {
   return typeof a === 'object' && a !== null && '__op' in a;
@@ -65,6 +69,8 @@ export function createInitialHistoryState(initialCv: CvDetail): CvHistoryState {
     future: [],
     hydrated: false,
     dirty: false,
+    lastCoalesceKey: null,
+    lastCoalesceAt: undefined,
   };
 }
 
@@ -77,6 +83,8 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
           current: action.cv ?? state.current,
           hydrated: true,
           dirty: false,
+          lastCoalesceKey: null,
+          lastCoalesceAt: undefined,
         };
       case 'remoteSync':
         return {
@@ -86,6 +94,8 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
           future: [],
           hydrated: true,
           dirty: false,
+          lastCoalesceKey: null,
+          lastCoalesceAt: undefined,
         };
       case 'markSaved':
         return state.dirty ? { ...state, dirty: false } : state;
@@ -98,6 +108,8 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
           past: state.past.slice(0, -1),
           future: [state.current, ...state.future].slice(0, MAX_HISTORY_STEPS),
           dirty: true,
+          lastCoalesceKey: null,
+          lastCoalesceAt: undefined,
         };
       }
       case 'redo': {
@@ -109,6 +121,31 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
           past: [...state.past, state.current].slice(-MAX_HISTORY_STEPS),
           future: state.future.slice(1),
           dirty: true,
+          lastCoalesceKey: null,
+          lastCoalesceAt: undefined,
+        };
+      }
+      case 'coalesce': {
+        const now = action.now ?? Date.now();
+        const nextCv = action.updater(state.current);
+        if (nextCv === state.current) return state;
+
+        const withinWindow =
+          state.lastCoalesceKey === action.key &&
+          typeof state.lastCoalesceAt === 'number' &&
+          now - state.lastCoalesceAt < COALESCE_WINDOW_MS &&
+          state.past.length > 0;
+
+        return {
+          ...state,
+          current: { ...nextCv, updatedAt: new Date().toISOString() },
+          past: withinWindow
+            ? state.past
+            : [...state.past, state.current].slice(-MAX_HISTORY_STEPS),
+          future: [],
+          dirty: true,
+          lastCoalesceKey: action.key,
+          lastCoalesceAt: now,
         };
       }
     }
@@ -123,5 +160,7 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
     past: [...state.past, state.current].slice(-MAX_HISTORY_STEPS),
     future: [],
     dirty: true,
+    lastCoalesceKey: null,
+    lastCoalesceAt: undefined,
   };
 }
