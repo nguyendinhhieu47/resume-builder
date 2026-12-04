@@ -16,6 +16,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { PillTabs } from '@/components/pill-tabs';
+import { useShallowQueryParam } from '@/lib/url-state';
 import { RESUME_TEMPLATES, type CvTemplate, type TemplateCategory } from '../../lib/templates';
 import styles from './template-gallery.module.css';
 
@@ -24,6 +25,15 @@ export interface TemplateGalleryProps {
 }
 
 type FilterCategory = 'all' | TemplateCategory;
+
+const FILTER_CATEGORIES: readonly FilterCategory[] = [
+  'all',
+  'ats-standard',
+  'modern',
+  'creative',
+  'engineering',
+  'executive',
+];
 
 interface CategoryTabItem {
   id: FilterCategory;
@@ -112,7 +122,10 @@ function StaticTemplatePreview({ template, large = false }: { template: CvTempla
 export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
   const router = useRouter();
   const t = useTranslations('editorial.templates');
-  const [selectedCategory, setSelectedCategory] = useState<FilterCategory>('all');
+  const [selectedCategory, setSelectedCategory] = useShallowQueryParam('category', {
+    defaultValue: 'all',
+    allowedValues: FILTER_CATEGORIES,
+  });
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [inspectingTemplate, setInspectingTemplate] = useState<CvTemplate | null>(null);
 

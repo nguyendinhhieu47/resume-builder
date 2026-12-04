@@ -14,6 +14,7 @@ import {
   ChevronLeft,
 } from 'lucide-react';
 import { PillTabs } from '@/components/pill-tabs';
+import { useShallowQueryParam } from '@/lib/url-state';
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
 import {
   type StoredDocumentRecord,
@@ -33,10 +34,15 @@ const COLUMNS: { id: JobStatus; label: string }[] = [
   { id: 'rejected', label: 'Rejected' },
 ];
 
+const TRACKER_VIEWS = ['kanban', 'table'] as const;
+
 export function JobTrackerView() {
   const [items, setItems] = useState<JobApplication[]>([]);
   const [docs, setDocs] = useState<StoredDocumentRecord[]>([]);
-  const [view, setView] = useState<'kanban' | 'table'>('kanban');
+  const [view, setView] = useShallowQueryParam('view', {
+    defaultValue: 'kanban',
+    allowedValues: TRACKER_VIEWS,
+  });
   const [search, setSearch] = useState('');
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const csvInputRef = useRef<HTMLInputElement>(null);

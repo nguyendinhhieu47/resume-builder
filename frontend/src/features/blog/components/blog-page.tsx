@@ -8,10 +8,14 @@
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale } from 'next-intl';
+import { useShallowQueryParam } from '@/lib/url-state';
 import { BlogHero } from './blog-hero';
 import { BlogFilterBar } from './blog-filter-bar';
 import { BlogArticlesGrid } from './blog-articles-grid';
 import { getArticles } from '../lib/blog-data';
+
+const BLOG_CATEGORIES = ['all', 'sys-design', 'ats-core', 'bare-metal'] as const;
+type BlogCategory = (typeof BLOG_CATEGORIES)[number];
 
 export interface BlogPageProps {
   onReadArticle?: (id: string) => void;
@@ -21,7 +25,10 @@ export function BlogPage({ onReadArticle }: BlogPageProps) {
   const router = useRouter();
   const locale = useLocale();
   const allArticles = getArticles(locale);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [selectedCategory, setSelectedCategory] = useShallowQueryParam('category', {
+    defaultValue: 'all',
+    allowedValues: BLOG_CATEGORIES,
+  });
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const handleRead =
@@ -49,7 +56,7 @@ export function BlogPage({ onReadArticle }: BlogPageProps) {
       <BlogHero />
       <BlogFilterBar
         activeCategory={selectedCategory}
-        onSelectCategory={setSelectedCategory}
+        onSelectCategory={(cat) => setSelectedCategory(cat as BlogCategory)}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         visibleCount={filteredArticles.length}
