@@ -7,27 +7,69 @@
 
 'use client';
 
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
-import { PdfLiveCanvas } from '@/components/pdf-live-canvas';
+import { PdfLiveCanvas, type PdfCanvasPageMetric } from '@/components/pdf-live-canvas';
+import type { ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import {
+  parseResumeFieldKey,
+  pdfFieldKeys,
+  type PageMapFieldNode,
+  type PageMapNode,
+  type PdfFieldPopoverKind,
+} from '@/lib/pdf-engine/page-map';
 import {
   generateResumePdfWithPageMap,
+  type ActivePdfHighlight,
   type PageMap,
 } from '@/lib/pdf-engine/resume-pdf-document';
 import { isDarkPaperTemplate } from '@/lib/pdf-engine/pdf-theme';
 import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
-import type { BuilderViewMode, UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import type { EditorSelection } from '../../lib/editor-selection';
+import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import type { EditorSelection, ListSectionId } from '../../lib/editor-selection';
+import {
+  applyInlineFieldValue,
+  fieldTargetToSelection,
+  isHighlightSection,
+  readInlineFieldValue,
+  type HighlightSectionId,
+} from '../../lib/inline-field-binding';
 import { getTemplateById } from '../../lib/templates';
+import { PdfCompositePopover } from './pdf-composite-popover';
+import { PdfInlineFieldEditor, type CanvasPageRect } from './pdf-inline-field-editor';
 import { PdfPageOverlay } from './pdf-page-overlay';
 import { XrayDomCanvas } from './xray-dom-canvas';
 
+type CanvasBuilderProp = Pick<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom' | 'xrayMode'> &
+  Partial<Omit<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom' | 'xrayMode'>>;
+
 interface A4CanvasPreviewProps {
-  builder: Pick<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom' | 'xrayMode'> & {
-    hoveredTemplateId?: string | null;
-    selection?: EditorSelection | null;
-    setSelection?: (selection: EditorSelection | null) => void;
-    viewMode?: BuilderViewMode;
+  builder: CanvasBuilderProp;
+}
+
+const PAGE_STACK_GAP_PX = 24;
+
+function computePageRects(pages: ReadonlyArray<PdfCanvasPageMetric>): {
+  pageRects: CanvasPageRect[];
+  stackWidth: number;
+  stackHeight: number;
+} {
+  const stackWidth = pages.reduce((max, p) => Math.max(max, p.width), 0);
+  const pageRects: CanvasPageRect[] = [];
+  let accTop = 0;
+  for (const pg of pages) {
+    pageRects.push({
+      left: (stackWidth - pg.width) / 2,
+      top: accTop,
+      width: pg.width,
+      height: pg.height,
+    });
+    accTop += pg.height + PAGE_STACK_GAP_PX;
+  }
+  return {
+    pageRects,
+    stackWidth,
+    stackHeight: Math.max(0, accTop - PAGE_STACK_GAP_PX),
   };
 }
 
@@ -55,10 +97,49 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
   const tExperience = useTranslations('workbench.experience');
 
   const currentTemplate = getTemplateById(cv.templateId);
-  const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
-  const [pageMap, setPageMap] = useState<PageMap | null>(null);
+  const [pendingFrame, setPendingFrame] = useState<{ id: number; blob: Blob } | null>(null);
+  const [displayedPageMap, setDisplayedPageMap] = useState<PageMap | null>(null);
   const [isRenderingPdf, setIsRenderingPdf] = useState<boolean>(false);
+  const [activeFieldKey, setActiveFieldKey] = useState<string | null>(null);
+  const [insertedEmptyBulletKey, setInsertedEmptyBulletKey] = useState<string | null>(null);
+  const [activeDetails, setActiveDetails] = useState<{
+    sectionId: ListSectionId;
+    itemId: string;
+    anchorNode: PageMapNode;
+  } | null>(null);
+
   const viewportRef = useRef<HTMLDivElement | null>(null);
+  const framesRef = useRef<Map<number, PageMap>>(new Map());
+  const nextFrameIdRef = useRef(0);
+  const lastRemovedBulletRef = useRef<{
+    sectionId: string;
+    itemId: string;
+    index: number;
+    at: number;
+  } | null>(null);
+
+  const inlineEditEnabled =
+    (viewMode === 'split' || viewMode === 'preview') &&
+    !hoveredTemplateId &&
+    !xrayMode &&
+    Boolean(builder.applyInlinePatch);
+
+  const effectiveActiveFieldKey = inlineEditEnabled ? activeFieldKey : null;
+  const effectiveActiveDetails = inlineEditEnabled ? activeDetails : null;
+
+  const activeFieldTarget = useMemo(
+    () => (effectiveActiveFieldKey ? parseResumeFieldKey(effectiveActiveFieldKey) : undefined),
+    [effectiveActiveFieldKey]
+  );
+
+  const activeHighlight = useMemo<ActivePdfHighlight | null>(() => {
+    if (activeFieldTarget?.kind !== 'itemHighlight') return null;
+    return {
+      sectionId: activeFieldTarget.sectionId,
+      itemId: activeFieldTarget.itemId,
+      index: activeFieldTarget.index,
+    };
+  }, [activeFieldTarget]);
 
   const pdfLabels = useMemo(() => {
     const design = cv.designConfig;
@@ -107,16 +188,51 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     [pdfLabels, tSections]
   );
 
+  const cleanupEmptyInsertedBullet = useCallback(
+    (closingKey: string | null) => {
+      if (!closingKey || closingKey !== insertedEmptyBulletKey) return;
+      const target = parseResumeFieldKey(closingKey);
+      if (target?.kind === 'itemHighlight' && isHighlightSection(target.sectionId)) {
+        const val = readInlineFieldValue(cv, target, sectionLabels);
+        if (val.trim().length === 0) {
+          builder.removeEntryHighlight?.(target.sectionId, target.itemId, target.index);
+          lastRemovedBulletRef.current = {
+            sectionId: target.sectionId,
+            itemId: target.itemId,
+            index: target.index,
+            at: Date.now(),
+          };
+        }
+      }
+      setInsertedEmptyBulletKey(null);
+    },
+    [insertedEmptyBulletKey, cv, sectionLabels, builder]
+  );
+
+  const handleFrameCommitted = useCallback((committedId: number) => {
+    const committedMap = framesRef.current.get(committedId);
+    if (committedMap) {
+      setDisplayedPageMap(committedMap);
+    }
+  }, []);
+
   useEffect(() => {
     if (xrayMode) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setIsRenderingPdf(true);
-      generateResumePdfWithPageMap(cv, pdfLabels)
+      generateResumePdfWithPageMap(cv, pdfLabels, { activeHighlight })
         .then(({ blob, pageMap: nextMap }) => {
           if (!cancelled) {
-            setPdfBlob(blob);
-            setPageMap(nextMap);
+            const id = ++nextFrameIdRef.current;
+            framesRef.current.set(id, nextMap);
+            if (framesRef.current.size > 6) {
+              const oldestKey = framesRef.current.keys().next().value;
+              if (oldestKey !== undefined) {
+                framesRef.current.delete(oldestKey);
+              }
+            }
+            setPendingFrame({ id, blob });
           }
         })
         .catch((err) => {
@@ -131,10 +247,10 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [cv, pdfLabels, xrayMode]);
+  }, [cv, pdfLabels, activeHighlight, xrayMode]);
 
   useEffect(() => {
-    if (!selection || !pageMap || xrayMode) return;
+    if (!selection || !displayedPageMap || xrayMode || effectiveActiveFieldKey) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
 
@@ -149,7 +265,168 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     });
 
     return () => window.cancelAnimationFrame(rafId);
-  }, [selection, pageMap, xrayMode]);
+  }, [selection, displayedPageMap, xrayMode, effectiveActiveFieldKey]);
+
+  const handleBlockSelect = useCallback(
+    (next: EditorSelection) => {
+      cleanupEmptyInsertedBullet(effectiveActiveFieldKey);
+      setActiveFieldKey(null);
+      setActiveDetails(null);
+      setSelection?.(next);
+    },
+    [cleanupEmptyInsertedBullet, effectiveActiveFieldKey, setSelection]
+  );
+
+  const handleActivateField = useCallback(
+    (field: PageMapFieldNode) => {
+      cleanupEmptyInsertedBullet(effectiveActiveFieldKey);
+      setActiveDetails(null);
+      let nextKey = field.key;
+      const removed = lastRemovedBulletRef.current;
+      if (
+        removed &&
+        Date.now() - removed.at < 200 &&
+        field.kind === 'itemHighlight' &&
+        field.sectionId === removed.sectionId &&
+        field.itemId === removed.itemId &&
+        field.index > removed.index
+      ) {
+        nextKey = pdfFieldKeys.itemHighlight(field.sectionId, field.itemId, field.index - 1);
+      }
+      lastRemovedBulletRef.current = null;
+      setActiveFieldKey(nextKey);
+      const nextSelection = fieldTargetToSelection(field);
+      if (nextSelection) {
+        setSelection?.(nextSelection);
+      }
+    },
+    [cleanupEmptyInsertedBullet, effectiveActiveFieldKey, setSelection]
+  );
+
+  const handleCloseInlineField = useCallback(() => {
+    cleanupEmptyInsertedBullet(effectiveActiveFieldKey);
+    setActiveFieldKey(null);
+  }, [cleanupEmptyInsertedBullet, effectiveActiveFieldKey]);
+
+  const handleActionAddBullet = useCallback(
+    (sectionId: HighlightSectionId, itemId: string) => {
+      if (!builder.insertEntryHighlight) return;
+      cleanupEmptyInsertedBullet(effectiveActiveFieldKey);
+      const newIndex = builder.insertEntryHighlight(sectionId, itemId);
+      const nextKey = pdfFieldKeys.itemHighlight(sectionId, itemId, newIndex);
+      setInsertedEmptyBulletKey(nextKey);
+      setActiveDetails(null);
+      setActiveFieldKey(nextKey);
+    },
+    [builder, cleanupEmptyInsertedBullet, effectiveActiveFieldKey]
+  );
+
+  const handleActionOpenDetails = useCallback(
+    (sectionId: ListSectionId, itemId: string, anchorNode: PageMapNode) => {
+      cleanupEmptyInsertedBullet(effectiveActiveFieldKey);
+      setActiveFieldKey(null);
+      setActiveDetails({ sectionId, itemId, anchorNode });
+    },
+    [cleanupEmptyInsertedBullet, effectiveActiveFieldKey]
+  );
+
+  const handleActionToggleHide = useCallback(
+    (sectionId: ListSectionId, itemId: string) => {
+      const toggleMap: Record<ListSectionId, ((id: string) => void) | undefined> = {
+        profiles: builder.toggleProfileVisibility,
+        experience: builder.toggleExperienceVisibility,
+        education: builder.toggleEducationVisibility,
+        skills: builder.toggleSkillVisibility,
+        projects: builder.toggleProjectVisibility,
+        languages: builder.toggleLanguageVisibility,
+        awards: builder.toggleAwardVisibility,
+        certifications: builder.toggleCertificationVisibility,
+        interests: builder.toggleInterestVisibility,
+        volunteer: builder.toggleVolunteerVisibility,
+        references: builder.toggleReferenceVisibility,
+      };
+      toggleMap[sectionId]?.(itemId);
+    },
+    [builder]
+  );
+
+  const handleActionDeleteItem = useCallback(
+    (sectionId: ListSectionId, itemId: string) => {
+      const removeMap: Record<ListSectionId, ((id: string) => void) | undefined> = {
+        profiles: builder.removeProfile,
+        experience: builder.removeExperience,
+        education: builder.removeEducation,
+        skills: builder.removeSkill,
+        projects: builder.removeProject,
+        languages: builder.removeLanguage,
+        awards: builder.removeAward,
+        certifications: builder.removeCertification,
+        interests: builder.removeInterest,
+        volunteer: builder.removeVolunteer,
+        references: builder.removeReference,
+      };
+      setActiveFieldKey(null);
+      setActiveDetails(null);
+      removeMap[sectionId]?.(itemId);
+      setSelection?.({ kind: 'section', sectionId });
+    },
+    [builder, setSelection]
+  );
+
+  const handleActionAddSectionItem = useCallback(
+    (sectionId: ListSectionId) => {
+      const addMap: Record<ListSectionId, (() => void) | undefined> = {
+        profiles: () => builder.addProfile?.(),
+        experience: builder.addExperience,
+        education: builder.addEducation,
+        skills: builder.addSkill,
+        projects: builder.addProject,
+        languages: builder.addLanguage,
+        awards: builder.addAward,
+        certifications: builder.addCertification,
+        interests: builder.addInterest,
+        volunteer: builder.addVolunteer,
+        references: builder.addReference,
+      };
+      addMap[sectionId]?.();
+    },
+    [builder]
+  );
+
+  const handleActionMoveSection = useCallback(
+    (sectionKey: ResumeSectionOrderKey, direction: 'up' | 'down') => {
+      builder.moveSectionOrder?.(sectionKey, direction);
+    },
+    [builder]
+  );
+
+  const actionLabels = useMemo(
+    () => ({
+      addBullet: tCanvas('addBullet'),
+      addDetails: tCanvas('addDetails'),
+      addEntry: tCanvas('addEntry'),
+      hideEntry: tCanvas('hideEntry'),
+      showEntry: tCanvas('showEntry'),
+      deleteEntry: tCanvas('deleteEntry'),
+      moveSectionUp: tCanvas('moveSectionUp'),
+      moveSectionDown: tCanvas('moveSectionDown'),
+    }),
+    [tCanvas]
+  );
+
+  const popoverTitles: Record<PdfFieldPopoverKind | 'item-details', string> = useMemo(
+    () => ({
+      contacts: tCanvas('contactsPopoverTitle'),
+      dates: tCanvas('datesPopoverTitle'),
+      'skill-visual': tCanvas('skillPopoverTitle'),
+      'edu-degree': tCanvas('educationPopoverTitle'),
+      language: tCanvas('languagePopoverTitle'),
+      'ref-role': tCanvas('refRolePopoverTitle'),
+      'ref-contact': tCanvas('refContactPopoverTitle'),
+      'item-details': tCanvas('detailsPopoverTitle'),
+    }),
+    [tCanvas]
+  );
 
   if (xrayMode) {
     return (
@@ -163,9 +440,14 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     );
   }
 
+  const darkPaper = isDarkPaperTemplate(cv.templateId);
+  const fullBuilder = inlineEditEnabled ? (builder as UseCvBuilderReturn) : null;
+
   return (
     <PdfLiveCanvas
-      blob={pdfBlob}
+      blob={pendingFrame?.blob ?? null}
+      frameId={pendingFrame?.id}
+      onFrameCommitted={handleFrameCommitted}
       rendering={isRenderingPdf}
       zoom={zoom}
       onZoomChange={setZoom}
@@ -176,16 +458,193 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
           ? ({ pageIndex }) => (
               <PdfPageOverlay
                 pageIndex={pageIndex}
-                pageMap={pageMap}
+                pageMap={displayedPageMap}
                 selection={selection}
-                onSelect={(next) => setSelection(next)}
+                onSelect={handleBlockSelect}
                 cv={cv}
                 sectionLabels={sectionLabels}
                 clickToEditHint={tCanvas('clickToEditHint')}
-                showTag={viewMode === undefined || viewMode === 'split'}
-                darkPaper={isDarkPaperTemplate(cv.templateId)}
+                fieldClickHint={tCanvas('clickFieldToEditHint')}
+                showTag={inlineEditEnabled || viewMode === undefined || viewMode === 'split'}
+                darkPaper={darkPaper}
+                inlineEditEnabled={inlineEditEnabled}
+                activeFieldKey={effectiveActiveFieldKey}
+                onActivateField={handleActivateField}
+                actionLabels={actionLabels}
+                onActionAddBullet={handleActionAddBullet}
+                onActionOpenDetails={handleActionOpenDetails}
+                onActionToggleHide={handleActionToggleHide}
+                onActionDeleteItem={handleActionDeleteItem}
+                onActionAddSectionItem={handleActionAddSectionItem}
+                onActionMoveSection={handleActionMoveSection}
               />
             )
+          : undefined
+      }
+      renderCanvasOverlay={
+        inlineEditEnabled && fullBuilder && displayedPageMap
+          ? ({ pages }) => {
+              const { pageRects, stackWidth, stackHeight } = computePageRects(pages);
+
+              const activeFieldNode = effectiveActiveFieldKey
+                ? (displayedPageMap.fields ?? []).find((f) => f.key === effectiveActiveFieldKey)
+                : undefined;
+
+              if (activeFieldNode) {
+                const pageRect = pageRects[activeFieldNode.page];
+                const pageSizePt = displayedPageMap.pages[activeFieldNode.page];
+                if (!pageRect || !pageSizePt || pageSizePt.width <= 0 || pageSizePt.height <= 0) {
+                  return null;
+                }
+
+                if (activeFieldNode.style.editorKind === 'inline') {
+                  const value = readInlineFieldValue(cv, activeFieldNode, sectionLabels);
+                  const preserveDelimiterDraft =
+                    activeFieldNode.kind === 'itemField' &&
+                    (activeFieldNode.field === 'inline' ||
+                      activeFieldNode.field === 'technologies');
+
+                  const isBullet =
+                    activeFieldNode.kind === 'itemHighlight' &&
+                    isHighlightSection(activeFieldNode.sectionId);
+
+                  return (
+                    <PdfInlineFieldEditor
+                      key={activeFieldNode.key}
+                      field={activeFieldNode}
+                      pageRect={pageRect}
+                      pageSizePt={pageSizePt}
+                      value={value}
+                      preserveDelimiterDraft={preserveDelimiterDraft}
+                      darkPaper={darkPaper}
+                      onChange={(nextValue) => {
+                        fullBuilder.applyInlinePatch(activeFieldNode.key, (prev) =>
+                          applyInlineFieldValue(prev, activeFieldNode, nextValue)
+                        );
+                      }}
+                      onCommitAndClose={handleCloseInlineField}
+                      onCancel={handleCloseInlineField}
+                      onBulletEnter={
+                        isBullet
+                          ? () => {
+                              const nextIndex = fullBuilder.insertEntryHighlight(
+                                activeFieldNode.sectionId as HighlightSectionId,
+                                activeFieldNode.itemId,
+                                activeFieldNode.index
+                              );
+                              const nextKey = pdfFieldKeys.itemHighlight(
+                                activeFieldNode.sectionId,
+                                activeFieldNode.itemId,
+                                nextIndex
+                              );
+                              setInsertedEmptyBulletKey(nextKey);
+                              setActiveFieldKey(nextKey);
+                            }
+                          : undefined
+                      }
+                      onBulletBackspaceEmpty={
+                        isBullet
+                          ? () => {
+                              const { sectionId, itemId, index } = activeFieldNode;
+                              setInsertedEmptyBulletKey(null);
+                              fullBuilder.removeEntryHighlight(
+                                sectionId as HighlightSectionId,
+                                itemId,
+                                index
+                              );
+                              if (index > 0) {
+                                setActiveFieldKey(
+                                  pdfFieldKeys.itemHighlight(sectionId, itemId, index - 1)
+                                );
+                              } else {
+                                setActiveFieldKey(null);
+                              }
+                            }
+                          : undefined
+                      }
+                    />
+                  );
+                }
+
+                if (
+                  activeFieldNode.style.editorKind === 'popover' &&
+                  activeFieldNode.style.popoverKind
+                ) {
+                  const scaleX = pageRect.width / pageSizePt.width;
+                  const scaleY = pageRect.height / pageSizePt.height;
+                  const anchorRect = {
+                    left: pageRect.left + activeFieldNode.x * scaleX,
+                    top: pageRect.top + activeFieldNode.y * scaleY,
+                    width: activeFieldNode.width * scaleX,
+                    height: activeFieldNode.height * scaleY,
+                  };
+                  return (
+                    <PdfCompositePopover
+                      key={activeFieldNode.key}
+                      spec={{
+                        mode: 'field',
+                        popoverKind: activeFieldNode.style.popoverKind,
+                        sectionId:
+                          activeFieldNode.kind === 'itemField'
+                            ? activeFieldNode.sectionId
+                            : undefined,
+                        itemId:
+                          activeFieldNode.kind === 'itemField' ? activeFieldNode.itemId : undefined,
+                      }}
+                      anchorRect={anchorRect}
+                      stackWidth={stackWidth}
+                      stackHeight={stackHeight}
+                      builder={fullBuilder}
+                      title={popoverTitles[activeFieldNode.style.popoverKind]}
+                      doneLabel={tCanvas('done')}
+                      onClose={() => setActiveFieldKey(null)}
+                    />
+                  );
+                }
+              }
+
+              if (effectiveActiveDetails) {
+                const liveNode =
+                  displayedPageMap.nodes.find(
+                    (n) =>
+                      n.kind === 'item' &&
+                      n.sectionId === effectiveActiveDetails.sectionId &&
+                      n.itemId === effectiveActiveDetails.itemId
+                  ) ?? effectiveActiveDetails.anchorNode;
+                const pageRect = pageRects[liveNode.page];
+                const pageSizePt = displayedPageMap.pages[liveNode.page];
+                if (!pageRect || !pageSizePt || pageSizePt.width <= 0 || pageSizePt.height <= 0) {
+                  return null;
+                }
+                const scaleX = pageRect.width / pageSizePt.width;
+                const scaleY = pageRect.height / pageSizePt.height;
+                const anchorRect = {
+                  left: pageRect.left + liveNode.x * scaleX,
+                  top: pageRect.top + liveNode.y * scaleY,
+                  width: liveNode.width * scaleX,
+                  height: liveNode.height * scaleY,
+                };
+                return (
+                  <PdfCompositePopover
+                    key={`details:${effectiveActiveDetails.sectionId}:${effectiveActiveDetails.itemId}`}
+                    spec={{
+                      mode: 'item-details',
+                      sectionId: effectiveActiveDetails.sectionId,
+                      itemId: effectiveActiveDetails.itemId,
+                    }}
+                    anchorRect={anchorRect}
+                    stackWidth={stackWidth}
+                    stackHeight={stackHeight}
+                    builder={fullBuilder}
+                    title={popoverTitles['item-details']}
+                    doneLabel={tCanvas('done')}
+                    onClose={() => setActiveDetails(null)}
+                  />
+                );
+              }
+
+              return null;
+            }
           : undefined
       }
     />

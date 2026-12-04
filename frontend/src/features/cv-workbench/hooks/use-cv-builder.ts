@@ -42,6 +42,7 @@ import {
 } from '@/lib/workspace-store';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
 import type { EditorSelection } from '../lib/editor-selection';
+import type { HighlightSectionId } from '../lib/inline-field-binding';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
 import {
   BLANK_CV,
@@ -125,6 +126,17 @@ export interface UseCvBuilderReturn {
   setIndustryPreset: (industry: IndustryPresetId) => void;
   moveSectionOrder: (key: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
   updateCustomSectionTitle: (key: ResumeSectionOrderKey, title: string) => void;
+  applyInlinePatch: (coalesceKey: string, updater: (prev: CvDetail) => CvDetail) => void;
+  insertEntryHighlight: (
+    sectionId: HighlightSectionId,
+    itemId: string,
+    afterIndex?: number
+  ) => number;
+  removeEntryHighlight: (
+    sectionId: HighlightSectionId,
+    itemId: string,
+    index: number
+  ) => void;
   importCvData: (nextCv: CvDetail) => void;
 
   updatePersonalInfo: (field: string, value: string) => void;
@@ -562,6 +574,77 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
 
   const importCvData = useCallback(
     (nextCv: CvDetail) => setCv(normalizeLegacyPersonalLinks(nextCv)),
+    []
+  );
+
+  const applyInlinePatch = useCallback(
+    (coalesceKey: string, updater: (prev: CvDetail) => CvDetail) => {
+      setCv({ __op: 'coalesce', key: coalesceKey, updater });
+    },
+    []
+  );
+
+  const insertEntryHighlight = useCallback(
+    (sectionId: HighlightSectionId, itemId: string, afterIndex?: number): number => {
+      const currentList = (cvRef.current.content[sectionId] ?? []) as Array<{
+        id?: string;
+        highlights?: string[];
+      }>;
+      const targetEntry = currentList.find((item) => item.id === itemId);
+      const currentHighlights = targetEntry?.highlights ?? [];
+      const insertAt =
+        typeof afterIndex === 'number' && afterIndex >= 0
+          ? Math.min(currentHighlights.length, afterIndex + 1)
+          : currentHighlights.length;
+
+      setCv((prev) => {
+        const list = (prev.content[sectionId] ?? []) as Array<{
+          id?: string;
+          highlights?: string[];
+        }>;
+        return {
+          ...prev,
+          content: {
+            ...prev.content,
+            [sectionId]: list.map((item) => {
+              if (item.id !== itemId) return item;
+              const prevHighlights = [...(item.highlights ?? [])];
+              const idx =
+                typeof afterIndex === 'number' && afterIndex >= 0
+                  ? Math.min(prevHighlights.length, afterIndex + 1)
+                  : prevHighlights.length;
+              prevHighlights.splice(idx, 0, '');
+              return { ...item, highlights: prevHighlights };
+            }),
+          },
+        };
+      });
+
+      return insertAt;
+    },
+    []
+  );
+
+  const removeEntryHighlight = useCallback(
+    (sectionId: HighlightSectionId, itemId: string, index: number) => {
+      setCv((prev) => {
+        const list = (prev.content[sectionId] ?? []) as Array<{
+          id?: string;
+          highlights?: string[];
+        }>;
+        return {
+          ...prev,
+          content: {
+            ...prev.content,
+            [sectionId]: list.map((item) => {
+              if (item.id !== itemId) return item;
+              const nextHighlights = (item.highlights ?? []).filter((_, i) => i !== index);
+              return { ...item, highlights: nextHighlights };
+            }),
+          },
+        };
+      });
+    },
     []
   );
 
@@ -1010,6 +1093,9 @@ export function useCvBuilder(initialCv?: CvDetail, documentId?: string): UseCvBu
     setIndustryPreset,
     moveSectionOrder,
     updateCustomSectionTitle,
+    applyInlinePatch,
+    insertEntryHighlight,
+    removeEntryHighlight,
     importCvData,
     updatePersonalInfo,
     updateSummary,
