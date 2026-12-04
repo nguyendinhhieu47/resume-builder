@@ -33,7 +33,7 @@ export type { ResumePdfLabels } from './pdf-theme';
 export type { PageMap, PageMapNode, PageMapFieldNode, PageMapFieldTarget, PageMapTarget, PdfFieldStyleMeta } from './page-map';
 export type { ActivePdfHighlight } from './pdf-sections';
 
-const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
+export const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
   'skills',
   'languages',
   'certifications',
