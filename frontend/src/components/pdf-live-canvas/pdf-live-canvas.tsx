@@ -8,12 +8,21 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { FileText, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { A4DocumentSkeleton } from '../skeleton';
 import styles from './pdf-live-canvas.module.css';
 
 export interface PdfCanvasPageMetric {
   pageNumber: number;
   width: number;
   height: number;
+}
+
+export interface PdfLiveCanvasLabels {
+  zoomOut?: string;
+  zoomIn?: string;
+  resetZoom?: string;
+  rendering?: string;
+  generatingPreview?: string;
 }
 
 interface PdfLiveCanvasProps {
@@ -24,6 +33,7 @@ interface PdfLiveCanvasProps {
   zoom: number;
   onZoomChange: (next: number) => void;
   pageLabelFormatter?: (current: number, total: number) => string;
+  labels?: PdfLiveCanvasLabels;
   renderPageOverlay?: (args: {
     pageIndex: number;
     width: number;
@@ -82,6 +92,7 @@ export function PdfLiveCanvas({
   zoom,
   onZoomChange,
   pageLabelFormatter,
+  labels,
   renderPageOverlay,
   renderCanvasOverlay,
   viewportRef,
@@ -188,7 +199,7 @@ export function PdfLiveCanvas({
           type="button"
           className={styles.zoomBtn}
           onClick={() => onZoomChange(Math.max(0.5, Number((zoom - 0.1).toFixed(2))))}
-          title="Zoom Out"
+          title={labels?.zoomOut ?? 'Zoom Out'}
         >
           <ZoomOut size={13} />
         </button>
@@ -197,7 +208,7 @@ export function PdfLiveCanvas({
           type="button"
           className={styles.zoomBtn}
           onClick={() => onZoomChange(Math.min(1.6, Number((zoom + 0.1).toFixed(2))))}
-          title="Zoom In"
+          title={labels?.zoomIn ?? 'Zoom In'}
         >
           <ZoomIn size={13} />
         </button>
@@ -205,30 +216,23 @@ export function PdfLiveCanvas({
           type="button"
           className={styles.zoomBtn}
           onClick={() => onZoomChange(1.0)}
-          title="Reset Zoom"
+          title={labels?.resetZoom ?? 'Reset Zoom'}
         >
           <Maximize2 size={12} />
         </button>
 
-        {rendering && <span className={styles.statusPill}>Rendering PDF...</span>}
+        {rendering && (
+          <span className={styles.statusPill}>{labels?.rendering ?? 'Rendering PDF...'}</span>
+        )}
       </div>
 
       <div id="cv-print-sheet" className={styles.pagesStack}>
         {pages.length === 0 ? (
-          <div
-            className={styles.pageFrame}
-            style={{
-              width: Math.round(794 * zoom),
-              height: Math.round(1123 * zoom),
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#6b7280',
-              fontSize: '13px',
-            }}
-          >
-            Generating live PDF preview...
-          </div>
+          <A4DocumentSkeleton
+            width={Math.round(794 * zoom)}
+            height={Math.round(1123 * zoom)}
+            ariaLabel={labels?.generatingPreview ?? 'Generating live PDF preview'}
+          />
         ) : (
           <>
             {pages.map((pg) => (

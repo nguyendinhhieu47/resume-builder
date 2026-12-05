@@ -15,6 +15,12 @@ import type {
   ProfileEntry,
   ResumeSectionOrderKey,
 } from '@/contracts/cv.contract';
+import { normalizeLocale, type AppLocale } from '../i18n/locales.ts';
+import { ALL_PDF_LABELS_BY_LOCALE } from './pdf-engine/pdf-labels.ts';
+import {
+  CJK_INDUSTRY_COPY_OVERRIDES,
+  createLocalizedStarterContent,
+} from './starter-cv-locales.ts';
 
 export const ALL_RESUME_SECTION_KEYS: ResumeSectionOrderKey[] = [
   'summary',
@@ -435,7 +441,70 @@ export function getIndustryCopy(
   locale: string
 ): IndustryCopyPack {
   const preset = getIndustryPreset(id);
-  return locale.startsWith('vi') ? preset.copy.vi : preset.copy.en;
+  const normalized = normalizeLocale(locale);
+  if (normalized === 'vi') return preset.copy.vi;
+  if (normalized === 'en') return preset.copy.en;
+
+  const override = CJK_INDUSTRY_COPY_OVERRIDES[normalized]?.[preset.id];
+  if (!override) return preset.copy.en;
+  return {
+    ...preset.copy.en,
+    ...override,
+    sectionHeadings: override.sectionHeadings,
+  };
+}
+
+const STANDARD_SECTION_HEADING_ALIASES: Record<ResumeSectionOrderKey, readonly string[]> = {
+  summary: ['summary', 'personal details & summary', 'professional summary', 'tóm tắt'],
+  experience: ['experience', 'work experience', 'professional experience'],
+  education: ['education', 'học vấn'],
+  skills: ['skills', 'skills & competencies', 'kỹ năng'],
+  projects: ['projects', 'key projects', 'key projects & initiatives', 'dự án'],
+  languages: ['languages', 'ngôn ngữ'],
+  certifications: ['certifications', 'certifications & licenses', 'chứng chỉ'],
+  awards: ['awards', 'awards & honors', 'giải thưởng'],
+  volunteer: ['volunteer', 'volunteer experience', 'hoạt động tình nguyện'],
+  interests: ['interests', 'interests & passions', 'interests & extracurriculars', 'sở thích'],
+  references: ['references', 'professional references', 'người tham chiếu'],
+};
+
+const BUILT_IN_TITLES_BY_KEY: Record<ResumeSectionOrderKey, Set<string>> = (() => {
+  const map = {} as Record<ResumeSectionOrderKey, Set<string>>;
+  for (const key of ALL_RESUME_SECTION_KEYS) {
+    const set = new Set<string>();
+    for (const alias of STANDARD_SECTION_HEADING_ALIASES[key]) {
+      set.add(alias.trim().toLowerCase());
+    }
+    for (const pack of Object.values(ALL_PDF_LABELS_BY_LOCALE)) {
+      const val = pack[key];
+      if (typeof val === 'string' && val.trim()) {
+        set.add(val.trim().toLowerCase());
+      }
+    }
+    for (const preset of Object.values(INDUSTRY_PRESETS)) {
+      for (const copyPack of [preset.copy.en, preset.copy.vi]) {
+        const val = copyPack.sectionHeadings?.[key];
+        if (val?.trim()) set.add(val.trim().toLowerCase());
+      }
+    }
+    for (const langMap of Object.values(CJK_INDUSTRY_COPY_OVERRIDES)) {
+      for (const copyPack of Object.values(langMap)) {
+        const val = copyPack.sectionHeadings?.[key];
+        if (val?.trim()) set.add(val.trim().toLowerCase());
+      }
+    }
+    map[key] = set;
+  }
+  return map;
+})();
+
+export function isBuiltInDefaultSectionTitle(
+  key: ResumeSectionOrderKey,
+  title: string
+): boolean {
+  const normalized = title.trim().toLowerCase();
+  if (!normalized) return false;
+  return BUILT_IN_TITLES_BY_KEY[key]?.has(normalized) ?? false;
 }
 
 export function resolveEffectiveSectionOrder(design?: DesignConfig): ResumeSectionOrderKey[] {
@@ -468,7 +537,9 @@ export function resolveSectionHeading(
   locale: string
 ): string {
   const custom = design?.sectionTitles?.[key]?.trim();
-  if (custom) return custom;
+  if (custom && !isBuiltInDefaultSectionTitle(key, custom)) {
+    return custom;
+  }
 
   if (design?.industry) {
     const presetHeading = getIndustryCopy(design.industry, locale).sectionHeadings?.[key];
@@ -596,9 +667,12 @@ export function buildUniqueHeaderContacts(content: CvContent): string[] {
 }
 
 /**
- * Generates realistic, industry-tailored starter CV content when creating a new resume.
+ * Generates realistic, industry-tailored & language-localized starter CV content when creating a new resume.
  */
-export function createStarterCvForIndustry(industry: IndustryPresetId): {
+export function createStarterCvForIndustry(
+  industry: IndustryPresetId,
+  docLang?: AppLocale
+): {
   title: string;
   templateId: string;
   designConfig: DesignConfig;
@@ -611,8 +685,19 @@ export function createStarterCvForIndustry(industry: IndustryPresetId): {
     lineHeight: 0.62,
     marginMm: 16,
     industry,
+    ...(docLang ? { documentLanguage: docLang } : {}),
     sectionOrder: [...preset.sectionOrder],
   };
+
+  if (docLang && docLang !== 'en') {
+    const localized = createLocalizedStarterContent(industry, docLang);
+    return {
+      title: localized.title,
+      templateId: preset.defaultTemplateId,
+      designConfig,
+      content: localized.content,
+    };
+  }
 
   switch (industry) {
     case 'business':

@@ -8,19 +8,28 @@ import React from 'react';
 import { Document, Page, View, Text } from '@formepdf/react';
 import type { FontRegistration } from '@formepdf/react';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
-import { getFormeFontPack, renderElementToPdfBlob, type PdfFontCategory } from './forme-client';
+import {
+  detectCjkFontPack,
+  renderElementToPdfBlob,
+  resolveCombinedPdfFonts,
+  type PdfFontCategory,
+} from './forme-client';
+import { packContactLines } from './contact-layout';
 
 interface CoverLetterTreeProps {
   letter: CoverLetterDetail;
+  fontCategory: PdfFontCategory;
   fontFamily: string;
   fonts: FontRegistration[];
 }
 
-function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
+function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: CoverLetterTreeProps) {
   const c = letter.content;
   const design = letter.designConfig;
   const paperSize = design?.paperSize === 'letter' ? 'Letter' : 'A4';
+  const pageWidthPt = paperSize === 'Letter' ? 612 : 595.28;
   const marginPt = Math.round((design?.marginMm ?? 20) * 2.83465);
+  const contentWidthPt = pageWidthPt - marginPt * 2;
   const baseFs = design?.fontSize ?? 10.5;
   const accent =
     design?.primaryColor && /^#[0-9a-fA-F]{6}$/.test(design.primaryColor)
@@ -33,6 +42,12 @@ function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
     c.sender.location,
     c.sender.website,
   ].filter(Boolean);
+  const senderContactLines = packContactLines(senderContacts, {
+    maxWidthPt: contentWidthPt,
+    fontSize: 9.5,
+    fontCategory,
+    separator: '  ·  ',
+  });
 
   const nonEmptyParagraphs = c.paragraphs.filter((p) => p.trim());
   const firstParagraph = nonEmptyParagraphs[0];
@@ -73,10 +88,14 @@ function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
               {c.sender.title}
             </Text>
           ) : null}
-          {senderContacts.length > 0 ? (
-            <Text style={{ fontSize: 9.5, color: '#4b5563', marginTop: 4 }}>
-              {senderContacts.join('  ·  ')}
-            </Text>
+          {senderContactLines.length > 0 ? (
+            <View style={{ marginTop: 4 }}>
+              {senderContactLines.map((lineItems, idx) => (
+                <Text key={idx} style={{ fontSize: 9.5, color: '#4b5563' }}>
+                  {lineItems.join('  ·  ')}
+                </Text>
+              ))}
+            </View>
           ) : null}
         </View>
 
@@ -134,8 +153,18 @@ function CoverLetterTree({ letter, fontFamily, fonts }: CoverLetterTreeProps) {
 
 export async function generateCoverLetterPdfBlob(letter: CoverLetterDetail): Promise<Blob> {
   const fontCat: PdfFontCategory = letter.designConfig?.fontFamily || 'serif';
-  const { family, fonts } = await getFormeFontPack(fontCat);
+  const preferredLang =
+    letter.designConfig?.documentLanguage && letter.designConfig.documentLanguage !== 'auto'
+      ? letter.designConfig.documentLanguage
+      : undefined;
+  const cjkPack = detectCjkFontPack(JSON.stringify(letter.content), preferredLang);
+  const { fontFamily, fonts } = await resolveCombinedPdfFonts(fontCat, cjkPack);
   return renderElementToPdfBlob(
-    <CoverLetterTree letter={letter} fontFamily={family} fonts={fonts} />
+    <CoverLetterTree
+      letter={letter}
+      fontCategory={fontCat}
+      fontFamily={fontFamily}
+      fonts={fonts}
+    />
   );
 }

@@ -6,9 +6,10 @@
  */
 
 import React from 'react';
-import { View, Text } from '@formepdf/react';
+import { Image, View, Text } from '@formepdf/react';
 import type { CvDetail } from '@/contracts/cv.contract';
 import type { PdfFontCategory } from './forme-client';
+import { packContactLines } from './contact-layout';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
 import type { PdfPalette } from './pdf-theme';
 import type { TemplateStyleSpec } from './template-specs';
@@ -21,6 +22,40 @@ export interface BuildResumeHeaderInput {
   baseFs: number;
   fontCategory: PdfFontCategory;
   isSidebar?: boolean;
+  availableWidthPt?: number;
+}
+
+function renderAvatar(
+  cv: CvDetail,
+  borderColor: string,
+  size: number
+): React.ReactElement | null {
+  const avatar = cv.content.personalInfo.avatar;
+  if (cv.designConfig?.showAvatar === false || !avatar || !avatar.startsWith('data:image/')) {
+    return null;
+  }
+  const shape = cv.designConfig?.avatarShape || 'circle';
+  const radius = shape === 'circle' ? size / 2 : shape === 'rounded' ? 6 : 0;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: radius,
+        overflow: 'hidden',
+        borderWidth: 0.75,
+        borderColor,
+        flexShrink: 0,
+      }}
+    >
+      <Image
+        src={avatar}
+        width={size}
+        height={size}
+        alt={cv.content.personalInfo.fullName || 'Avatar'}
+      />
+    </View>
+  );
 }
 
 export function buildResumeHeader({
@@ -31,10 +66,12 @@ export function buildResumeHeader({
   baseFs,
   fontCategory,
   isSidebar = false,
+  availableWidthPt,
 }: BuildResumeHeaderInput): React.ReactElement {
   const { personalInfo } = cv.content;
   const rawName = personalInfo.fullName || 'YOUR FULL NAME';
   const style = spec.headerStyle;
+  const baseAvailableWidthPt = availableWidthPt ?? (isSidebar ? 160 : 495);
 
   const displayName = style === 'editorial-kicker' ? rawName : rawName.toUpperCase();
 
@@ -42,37 +79,51 @@ export function buildResumeHeader({
     color: string,
     bgColor: string,
     textAlign: 'left' | 'center' | 'right' = 'left',
-    fontSize = 8.8
-  ) =>
-    contacts.length > 0
-      ? tagPdfNode(
-          pdfNodeKeys.section('profiles'),
-          tagPdfField(
-            pdfFieldKeys.headerField('contacts'),
-            {
-              fontCategory,
-              fontSizePt: fontSize,
-              color,
-              bgColor,
-              textAlign,
-              lineHeight: 1.35,
-              editorKind: 'popover',
-              popoverKind: 'contacts',
-            },
+    fontSize = 8.8,
+    maxWidthPt = baseAvailableWidthPt,
+    separator = '  •  ',
+    marginTop = 4
+  ) => {
+    const contactLines = packContactLines(contacts, {
+      maxWidthPt,
+      fontSize,
+      fontCategory,
+      separator,
+    });
+    if (contactLines.length === 0) return null;
+
+    return tagPdfNode(
+      pdfNodeKeys.section('profiles'),
+      tagPdfField(
+        pdfFieldKeys.headerField('contacts'),
+        {
+          fontCategory,
+          fontSizePt: fontSize,
+          color,
+          bgColor,
+          textAlign,
+          lineHeight: 1.35,
+          editorKind: 'popover',
+          popoverKind: 'contacts',
+        },
+        <View style={{ marginTop }}>
+          {contactLines.map((lineItems, idx) => (
             <Text
+              key={idx}
               style={{
                 fontSize,
                 color,
-                marginTop: 4,
                 textAlign,
                 lineHeight: 1.35,
               }}
             >
-              {contacts.join('  •  ')}
+              {lineItems.join(separator)}
             </Text>
-          )
-        )
-      : null;
+          ))}
+        </View>
+      )
+    );
+  };
 
   if (style === 'solid-band' || style === 'tinted-band') {
     const isSolid = style === 'solid-band';
@@ -82,6 +133,7 @@ export function buildResumeHeader({
     const subInk = isSolid ? ink : palette.bodyInk;
     const nameFs = isSidebar ? 15.5 : 19;
     const titleFs = isSidebar ? baseFs - 0.5 : baseFs + 0.5;
+    const avatarEl = renderAvatar(cv, isSolid ? ink : palette.hdrRule, isSidebar ? 44 : 48);
     return tagPdfNode(
       pdfNodeKeys.header(),
       <View
@@ -91,56 +143,69 @@ export function buildResumeHeader({
           paddingVertical: isSidebar ? 10 : 12,
           borderRadius: isSidebar ? 4 : 3,
           marginBottom: 9,
-          alignItems: 'flex-start',
+          flexDirection: isSidebar ? 'column' : 'row',
+          justifyContent: 'space-between',
+          alignItems: isSidebar ? 'flex-start' : 'center',
+          gap: isSidebar ? 6 : 12,
         }}
       >
-        {tagPdfField(
-          pdfFieldKeys.headerField('fullName'),
-          {
-            fontCategory,
-            fontSizePt: nameFs,
-            fontWeight: 'bold',
-            color: ink,
-            bgColor: bg,
-            letterSpacingPt: 0.4,
-            uppercase: true,
-            editorKind: 'inline',
-          },
-          <Text
-            style={{
-              fontSize: nameFs,
+        {isSidebar && avatarEl ? avatarEl : null}
+        <View style={{ flex: isSidebar ? undefined : 1, width: isSidebar ? '100%' : undefined }}>
+          {tagPdfField(
+            pdfFieldKeys.headerField('fullName'),
+            {
+              fontCategory,
+              fontSizePt: nameFs,
               fontWeight: 'bold',
               color: ink,
-              letterSpacing: 0.4,
-            }}
-          >
-            {displayName}
-          </Text>
-        )}
-        {personalInfo.title
-          ? tagPdfField(
-              pdfFieldKeys.headerField('title'),
-              {
-                fontCategory,
-                fontSizePt: titleFs,
+              bgColor: bg,
+              letterSpacingPt: 0.4,
+              uppercase: true,
+              editorKind: 'inline',
+            },
+            <Text
+              style={{
+                fontSize: nameFs,
                 fontWeight: 'bold',
-                color: subInk,
-                bgColor: bg,
-                editorKind: 'inline',
-              },
-              <Text
-                style={{
-                  fontSize: titleFs,
+                color: ink,
+                letterSpacing: 0.4,
+              }}
+            >
+              {displayName}
+            </Text>
+          )}
+          {personalInfo.title
+            ? tagPdfField(
+                pdfFieldKeys.headerField('title'),
+                {
+                  fontCategory,
+                  fontSizePt: titleFs,
                   fontWeight: 'bold',
                   color: subInk,
-                  marginTop: 2.5,
-                }}
-              >
-                {personalInfo.title}
-              </Text>
-            )
-          : null}
-        {renderContactsBlock(subInk, bg, 'left', isSidebar ? 8 : 8.8)}
+                  bgColor: bg,
+                  editorKind: 'inline',
+                },
+                <Text
+                  style={{
+                    fontSize: titleFs,
+                    fontWeight: 'bold',
+                    color: subInk,
+                    marginTop: 2.5,
+                  }}
+                >
+                  {personalInfo.title}
+                </Text>
+              )
+            : null}
+          {renderContactsBlock(
+            subInk,
+            bg,
+            'left',
+            isSidebar ? 8 : 8.8,
+            baseAvailableWidthPt - (isSidebar ? 20 : 28) - (!isSidebar && avatarEl ? 60 : 0)
+          )}
+        </View>
+        {!isSidebar && avatarEl ? avatarEl : null}
       </View>
     );
   }
@@ -165,6 +230,7 @@ export function buildResumeHeader({
             flexDirection: 'row',
             justifyContent: 'space-between',
             alignItems: 'center',
+            gap: 12,
           }}
         >
           <View style={{ flex: 1 }}>
@@ -215,6 +281,7 @@ export function buildResumeHeader({
                 )
               : null}
           </View>
+          {renderAvatar(cv, palette.hdrRule, 46)}
         </View>
         {contacts.length > 0 ? (
           <View
@@ -226,23 +293,14 @@ export function buildResumeHeader({
               paddingVertical: 5,
             }}
           >
-            {tagPdfNode(
-              pdfNodeKeys.section('profiles'),
-              tagPdfField(
-                pdfFieldKeys.headerField('contacts'),
-                {
-                  fontCategory,
-                  fontSizePt: 8.5,
-                  color: palette.bodyInk,
-                  bgColor: palette.accentSoft,
-                  lineHeight: 1.35,
-                  editorKind: 'popover',
-                  popoverKind: 'contacts',
-                },
-                <Text style={{ fontSize: 8.5, color: palette.bodyInk, lineHeight: 1.35 }}>
-                  {contacts.join('   |   ')}
-                </Text>
-              )
+            {renderContactsBlock(
+              palette.bodyInk,
+              palette.accentSoft,
+              'left',
+              8.5,
+              baseAvailableWidthPt - 24,
+              '   |   ',
+              0
             )}
           </View>
         ) : null}
@@ -262,10 +320,11 @@ export function buildResumeHeader({
           borderColor: palette.hdrRule,
           flexDirection: 'row',
           justifyContent: 'space-between',
-          alignItems: 'flex-end',
+          alignItems: 'center',
           gap: 12,
         }}
       >
+        {renderAvatar(cv, palette.hdrRule, 44)}
         <View style={{ flex: 1 }}>
           {tagPdfField(
             pdfFieldKeys.headerField('fullName'),
@@ -316,7 +375,13 @@ export function buildResumeHeader({
         </View>
         {contacts.length > 0 ? (
           <View style={{ maxWidth: '46%' }}>
-            {renderContactsBlock(palette.contactInk, bg, 'right', 8.3)}
+            {renderContactsBlock(
+              palette.contactInk,
+              bg,
+              'right',
+              8.3,
+              baseAvailableWidthPt * 0.46
+            )}
           </View>
         ) : null}
       </View>
@@ -325,6 +390,7 @@ export function buildResumeHeader({
 
   if (style === 'swiss-bold') {
     const bg = palette.pageBg;
+    const avatarEl = renderAvatar(cv, palette.bodyInk, 48);
     return tagPdfNode(
       pdfNodeKeys.header(),
       <View
@@ -335,29 +401,41 @@ export function buildResumeHeader({
           borderColor: palette.bodyInk,
         }}
       >
-        {tagPdfField(
-          pdfFieldKeys.headerField('fullName'),
-          {
-            fontCategory,
-            fontSizePt: 22.5,
-            fontWeight: 'bold',
-            color: palette.bodyInk,
-            bgColor: bg,
-            letterSpacingPt: 0.8,
-            uppercase: true,
-            editorKind: 'inline',
-          },
-          <Text
-            style={{
-              fontSize: 22.5,
-              fontWeight: 'bold',
-              color: palette.bodyInk,
-              letterSpacing: 0.8,
-            }}
-          >
-            {displayName}
-          </Text>
-        )}
+        <View
+          style={{
+            flexDirection: 'row',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: 12,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            {tagPdfField(
+              pdfFieldKeys.headerField('fullName'),
+              {
+                fontCategory,
+                fontSizePt: 22.5,
+                fontWeight: 'bold',
+                color: palette.bodyInk,
+                bgColor: bg,
+                letterSpacingPt: 0.8,
+                uppercase: true,
+                editorKind: 'inline',
+              },
+              <Text
+                style={{
+                  fontSize: 22.5,
+                  fontWeight: 'bold',
+                  color: palette.bodyInk,
+                  letterSpacing: 0.8,
+                }}
+              >
+                {displayName}
+              </Text>
+            )}
+          </View>
+          {avatarEl}
+        </View>
         <View
           style={{
             flexDirection: 'row',
@@ -387,7 +465,13 @@ export function buildResumeHeader({
           )}
           {contacts.length > 0 ? (
             <View style={{ maxWidth: '58%' }}>
-              {renderContactsBlock(palette.contactInk, bg, 'right', 8.5)}
+              {renderContactsBlock(
+                palette.contactInk,
+                bg,
+                'right',
+                8.5,
+                baseAvailableWidthPt * 0.58
+              )}
             </View>
           ) : null}
         </View>
@@ -397,6 +481,7 @@ export function buildResumeHeader({
 
   if (style === 'editorial-kicker') {
     const bg = palette.pageBg;
+    const avatarEl = renderAvatar(cv, palette.hdrRule, 50);
     return tagPdfNode(
       pdfNodeKeys.header(),
       <View
@@ -405,64 +490,77 @@ export function buildResumeHeader({
           marginBottom: 9,
           borderBottomWidth: 0.8,
           borderColor: palette.bodyInk,
-          alignItems: 'flex-start',
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
         }}
       >
-        {personalInfo.title
-          ? tagPdfField(
-              pdfFieldKeys.headerField('title'),
-              {
-                fontCategory,
-                fontSizePt: 8.5,
-                fontWeight: 'bold',
-                color: palette.hdrRule,
-                bgColor: bg,
-                letterSpacingPt: 1.3,
-                uppercase: true,
-                editorKind: 'inline',
-              },
-              <Text
-                style={{
-                  fontSize: 8.5,
+        <View style={{ flex: 1, alignItems: 'flex-start' }}>
+          {personalInfo.title
+            ? tagPdfField(
+                pdfFieldKeys.headerField('title'),
+                {
+                  fontCategory,
+                  fontSizePt: 8.5,
                   fontWeight: 'bold',
-                  letterSpacing: 1.3,
                   color: palette.hdrRule,
-                  marginBottom: 3,
-                }}
-              >
-                {personalInfo.title.toUpperCase()}
-              </Text>
-            )
-          : null}
-        {tagPdfField(
-          pdfFieldKeys.headerField('fullName'),
-          {
-            fontCategory,
-            fontSizePt: 24,
-            fontWeight: 'bold',
-            fontStyle: 'italic',
-            color: palette.nameInk,
-            bgColor: bg,
-            editorKind: 'inline',
-          },
-          <Text
-            style={{
-              fontSize: 24,
+                  bgColor: bg,
+                  letterSpacingPt: 1.3,
+                  uppercase: true,
+                  editorKind: 'inline',
+                },
+                <Text
+                  style={{
+                    fontSize: 8.5,
+                    fontWeight: 'bold',
+                    letterSpacing: 1.3,
+                    color: palette.hdrRule,
+                    marginBottom: 3,
+                  }}
+                >
+                  {personalInfo.title.toUpperCase()}
+                </Text>
+              )
+            : null}
+          {tagPdfField(
+            pdfFieldKeys.headerField('fullName'),
+            {
+              fontCategory,
+              fontSizePt: 24,
               fontWeight: 'bold',
               fontStyle: 'italic',
               color: palette.nameInk,
-            }}
-          >
-            {displayName}
-          </Text>
-        )}
-        {renderContactsBlock(palette.contactInk, bg, 'left', 8.8)}
+              bgColor: bg,
+              editorKind: 'inline',
+            },
+            <Text
+              style={{
+                fontSize: 24,
+                fontWeight: 'bold',
+                fontStyle: 'italic',
+                color: palette.nameInk,
+              }}
+            >
+              {displayName}
+            </Text>
+          )}
+          {renderContactsBlock(
+            palette.contactInk,
+            bg,
+            'left',
+            8.8,
+            baseAvailableWidthPt - (avatarEl ? 62 : 0)
+          )}
+        </View>
+        {avatarEl}
       </View>
     );
   }
 
   if (style === 'accent-left-bar') {
     const bg = palette.pageBg;
+    const avatarEl = renderAvatar(cv, palette.hdrRule, 48);
     return tagPdfNode(
       pdfNodeKeys.header(),
       <View
@@ -472,55 +570,68 @@ export function buildResumeHeader({
           paddingLeft: 10,
           paddingVertical: 2,
           marginBottom: 10,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
         }}
       >
-        {tagPdfField(
-          pdfFieldKeys.headerField('fullName'),
-          {
-            fontCategory,
-            fontSizePt: 19,
-            fontWeight: 'bold',
-            color: palette.nameInk,
-            bgColor: bg,
-            letterSpacingPt: 0.3,
-            uppercase: true,
-            editorKind: 'inline',
-          },
-          <Text
-            style={{
-              fontSize: 19,
+        <View style={{ flex: 1 }}>
+          {tagPdfField(
+            pdfFieldKeys.headerField('fullName'),
+            {
+              fontCategory,
+              fontSizePt: 19,
               fontWeight: 'bold',
               color: palette.nameInk,
-              letterSpacing: 0.3,
-            }}
-          >
-            {displayName}
-          </Text>
-        )}
-        {personalInfo.title
-          ? tagPdfField(
-              pdfFieldKeys.headerField('title'),
-              {
-                fontCategory,
-                fontSizePt: baseFs + 0.5,
+              bgColor: bg,
+              letterSpacingPt: 0.3,
+              uppercase: true,
+              editorKind: 'inline',
+            },
+            <Text
+              style={{
+                fontSize: 19,
                 fontWeight: 'bold',
-                color: palette.hdrRule,
-                bgColor: bg,
-                editorKind: 'inline',
-              },
-              <Text
-                style={{
-                  fontSize: baseFs + 0.5,
+                color: palette.nameInk,
+                letterSpacing: 0.3,
+              }}
+            >
+              {displayName}
+            </Text>
+          )}
+          {personalInfo.title
+            ? tagPdfField(
+                pdfFieldKeys.headerField('title'),
+                {
+                  fontCategory,
+                  fontSizePt: baseFs + 0.5,
                   fontWeight: 'bold',
                   color: palette.hdrRule,
-                  marginTop: 2.5,
-                }}
-              >
-                {personalInfo.title}
-              </Text>
-            )
-          : null}
-        {renderContactsBlock(palette.contactInk, bg, 'left', 8.8)}
+                  bgColor: bg,
+                  editorKind: 'inline',
+                },
+                <Text
+                  style={{
+                    fontSize: baseFs + 0.5,
+                    fontWeight: 'bold',
+                    color: palette.hdrRule,
+                    marginTop: 2.5,
+                  }}
+                >
+                  {personalInfo.title}
+                </Text>
+              )
+            : null}
+          {renderContactsBlock(
+            palette.contactInk,
+            bg,
+            'left',
+            8.8,
+            baseAvailableWidthPt - 14 - (avatarEl ? 60 : 0)
+          )}
+        </View>
+        {avatarEl}
       </View>
     );
   }
@@ -564,17 +675,16 @@ export function buildResumeHeader({
     </Text>
   );
 
-  return tagPdfNode(
-    pdfNodeKeys.header(),
-    <View
-      style={{
-        paddingBottom: 9,
-        marginBottom: 8,
-        borderBottomWidth: spec.id === 'executive-serif' ? 1.8 : 1.2,
-        borderColor: isSidebar && palette.sidebarSubInk ? palette.sidebarSubInk : palette.hdrRule,
-        alignItems: isCentered ? 'center' : 'flex-start',
-      }}
-    >
+  const avatarEl = renderAvatar(
+    cv,
+    isSidebar && palette.sidebarSubInk ? palette.sidebarSubInk : palette.hdrRule,
+    isSidebar ? 52 : isCentered ? 52 : 48
+  );
+
+  const stackAvatarVertically = isCentered || isSidebar;
+
+  const headerContent = (
+    <>
       {style === 'terminal' ? (
         <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
           <Text
@@ -619,7 +729,41 @@ export function buildResumeHeader({
           )
         : null}
 
-      {renderContactsBlock(inkContact, bg, isCentered ? 'center' : 'left', isSidebar ? 8.2 : 8.8)}
+      {renderContactsBlock(
+        inkContact,
+        bg,
+        isCentered ? 'center' : 'left',
+        isSidebar ? 8.2 : 8.8,
+        baseAvailableWidthPt - (!stackAvatarVertically && avatarEl ? 60 : 0)
+      )}
+    </>
+  );
+
+  return tagPdfNode(
+    pdfNodeKeys.header(),
+    <View
+      style={{
+        paddingBottom: 9,
+        marginBottom: 8,
+        borderBottomWidth: spec.id === 'executive-serif' ? 1.8 : 1.2,
+        borderColor: isSidebar && palette.sidebarSubInk ? palette.sidebarSubInk : palette.hdrRule,
+        flexDirection: stackAvatarVertically ? 'column' : 'row',
+        justifyContent: stackAvatarVertically ? undefined : 'space-between',
+        alignItems: isCentered ? 'center' : stackAvatarVertically ? 'flex-start' : 'center',
+        gap: stackAvatarVertically ? 6 : 12,
+      }}
+    >
+      {stackAvatarVertically ? (
+        <>
+          {avatarEl}
+          {headerContent}
+        </>
+      ) : (
+        <>
+          <View style={{ flex: 1 }}>{headerContent}</View>
+          {avatarEl}
+        </>
+      )}
     </View>
   );
 }

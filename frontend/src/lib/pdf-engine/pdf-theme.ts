@@ -4,10 +4,12 @@
  * and preserving dark-paper contrast for dark templates.
  */
 
+import type { AppLocale } from '../../i18n/locales.ts';
 import type { PdfFontCategory } from './forme-client';
 import { getTemplateSpec, isLightHex, mixHex } from './template-specs.ts';
 
 export interface ResumePdfLabels {
+  docLang?: AppLocale;
   templateName?: string;
   summary?: string;
   objective?: string;
@@ -25,6 +27,9 @@ export interface ResumePdfLabels {
   technologies?: string;
   confidentialResume?: string;
   curriculumVitae?: string;
+  pagePattern?: string;
+  candidateFallback?: string;
+  fluency?: Partial<Record<'native' | 'fluent' | 'professional' | 'intermediate' | 'elementary', string>>;
 }
 
 export interface PdfPalette {

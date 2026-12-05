@@ -10,15 +10,18 @@ import React from 'react';
 import { Document, Page, View, Text, Fixed } from '@formepdf/react';
 import type { FontRegistration } from '@formepdf/react';
 import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import { resolveDocumentLanguage, type AppLocale } from '@/i18n/locales';
 import {
   buildUniqueHeaderContacts,
   resolveEffectiveSectionOrder,
 } from '@/lib/resume-presets';
 import {
-  getFormeFontPack,
+  detectCjkFontPack,
   renderElementToPdfWithPageMap,
+  resolveCombinedPdfFonts,
   type PdfFontCategory,
 } from './forme-client';
+import { getDocumentPdfLabels } from './pdf-labels';
 import { type PageMap } from './page-map';
 import { buildResumeHeader } from './pdf-headers';
 import { buildResumePdfSections, type ActivePdfHighlight } from './pdf-sections';
@@ -43,6 +46,7 @@ export const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
 
 interface ResumeFormeTreeProps {
   cv: CvDetail;
+  docLang: AppLocale;
   fontCategory: PdfFontCategory;
   fontFamily: string;
   fonts: FontRegistration[];
@@ -56,6 +60,7 @@ interface ResumeFormeTreeProps {
  */
 function buildResumeFormeDocument({
   cv,
+  docLang,
   fontCategory,
   fontFamily,
   fonts,
@@ -73,8 +78,15 @@ function buildResumeFormeDocument({
     : spec.defaultSidebarSide === 'right';
 
   const paperSize = design?.paperSize === 'letter' ? 'Letter' : 'A4';
+  const pageWidthPt = paperSize === 'Letter' ? 612 : 595.28;
   const marginMm = design?.marginMm ?? spec.defaultMarginMm;
   const marginPt = Math.round(marginMm * 2.83465);
+  const fullContentWidthPt = pageWidthPt - marginPt * 2;
+  const twoColGapPt = 14;
+  const mainWidthPt =
+    (fullContentWidthPt - twoColGapPt) * ((100 - spec.sidebarWidthPct) / 100);
+  const sideOuterWidthPt =
+    (fullContentWidthPt - twoColGapPt) * (spec.sidebarWidthPct / 100);
 
   const baseFs = design?.fontSize ?? spec.defaultBaseFontSize;
   const subFs = baseFs - 1;
@@ -91,6 +103,9 @@ function buildResumeFormeDocument({
   const sectionIndexMap = new Map<ResumeSectionOrderKey, number>();
   orderedKeys.forEach((k, idx) => sectionIndexMap.set(k, idx + 1));
 
+  const docLabels = getDocumentPdfLabels(docLang);
+  const effectiveLabels: ResumePdfLabels = { ...docLabels, ...labels };
+
   const sections = buildResumePdfSections({
     content: cv.content,
     spec,
@@ -105,7 +120,7 @@ function buildResumeFormeDocument({
     lineH,
     fontCategory,
     palette,
-    labels,
+    labels: effectiveLabels,
     activeHighlight,
   });
 
@@ -136,10 +151,24 @@ function buildResumeFormeDocument({
         : { borderRightWidth: 1, borderColor: palette.secRule, paddingRight: 12 }
       : {};
 
+  const sidebarInnerWidthPt =
+    sideOuterWidthPt -
+    (hasSidebarBox ? 22 : 0) -
+    (spec.sidebarStyle === 'bordered' ? 12 : 0);
+
   const mainColumn = (
     <View style={{ width: mainWidthPct }}>
       {renderMainHeader
-        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, fontCategory, isSidebar: false })
+        ? buildResumeHeader({
+            cv,
+            spec,
+            palette,
+            contacts,
+            baseFs,
+            fontCategory,
+            isSidebar: false,
+            availableWidthPt: mainWidthPt,
+          })
         : null}
       {mainChildren}
     </View>
@@ -160,7 +189,16 @@ function buildResumeFormeDocument({
       }}
     >
       {renderSidebarHeader
-        ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, fontCategory, isSidebar: true })
+        ? buildResumeHeader({
+            cv,
+            spec,
+            palette,
+            contacts,
+            baseFs,
+            fontCategory,
+            isSidebar: true,
+            availableWidthPt: sidebarInnerWidthPt,
+          })
         : null}
       {sideChildren}
     </View>
@@ -168,8 +206,9 @@ function buildResumeFormeDocument({
 
   return (
     <Document
+      lang={docLang}
       title={personalInfo.fullName || cv.title || 'Resume'}
-      author={personalInfo.fullName || 'Candidate'}
+      author={personalInfo.fullName || effectiveLabels.candidateFallback || 'Candidate'}
       creator="EzCV by Kassa"
       tagged
       fonts={fonts}
@@ -206,7 +245,16 @@ function buildResumeFormeDocument({
         ) : null}
 
         {renderFullWidthHeader
-          ? buildResumeHeader({ cv, spec, palette, contacts, baseFs, fontCategory, isSidebar: false })
+          ? buildResumeHeader({
+              cv,
+              spec,
+              palette,
+              contacts,
+              baseFs,
+              fontCategory,
+              isSidebar: false,
+              availableWidthPt: fullContentWidthPt,
+            })
           : null}
 
         {isTwoCol ? (
@@ -242,11 +290,14 @@ function buildResumeFormeDocument({
           }}
         >
           <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>
-            {personalInfo.fullName || 'Candidate'} —{' '}
-            {labels.confidentialResume || 'Confidential Resume'}
+            {personalInfo.fullName || effectiveLabels.candidateFallback || 'Candidate'} —{' '}
+            {effectiveLabels.confidentialResume || 'Confidential Resume'}
           </Text>
           <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>
-            {tplDisplayName} · Page {'{{pageNumber}}'} of {'{{totalPages}}'}
+            {tplDisplayName} ·{' '}
+            {(effectiveLabels.pagePattern || 'Page {page} of {total}')
+              .replace('{page}', '{{pageNumber}}')
+              .replace('{total}', '{{totalPages}}')}
           </Text>
         </Fixed>
       </Page>
@@ -274,15 +325,21 @@ export async function generateResumePdfWithPageMap(
     return lastCachedResult;
   }
 
+  const docLang = resolveDocumentLanguage(
+    cv.designConfig?.documentLanguage,
+    labels.docLang || 'en'
+  );
   const fontCat: PdfFontCategory =
     cv.designConfig?.fontFamily || defaultFontCategoryForTemplate(cv.templateId);
-  const { family, fonts } = await getFormeFontPack(fontCat);
+  const cjkPack = detectCjkFontPack(JSON.stringify(cv.content), docLang);
+  const { fontFamily, fonts } = await resolveCombinedPdfFonts(fontCat, cjkPack);
 
   const result = await renderElementToPdfWithPageMap(
     buildResumeFormeDocument({
       cv,
+      docLang,
       fontCategory: fontCat,
-      fontFamily: family,
+      fontFamily,
       fonts,
       labels,
       activeHighlight,

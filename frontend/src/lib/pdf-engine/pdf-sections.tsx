@@ -1147,7 +1147,7 @@ export function buildResumePdfSections({
             {sk.name ? (
               <>
                 <Text style={{ fontWeight: 'bold', color: skillTheme.bodyInk }}>
-                  {cleanKeywords.length > 0 ? `${sk.name}: ` : sk.name}
+                  {cleanKeywords.length > 0 ? `${sk.name}:\u00A0` : sk.name}
                 </Text>
                 {cleanKeywords.length > 0 ? (
                   <Text style={{ color: skillTheme.bodyInk }}>{cleanKeywords.join(', ')}</Text>
@@ -1330,7 +1330,12 @@ export function buildResumePdfSections({
                 }}
               >
                 {visibleLangs.map((lg, idx) => {
-                  const fluencyText = FLUENCY_DISPLAY[lg.fluency] || lg.fluency;
+                  const fluencyText =
+                    labels.fluency?.[
+                      lg.fluency as keyof NonNullable<ResumePdfLabels['fluency']>
+                    ] ||
+                    FLUENCY_DISPLAY[lg.fluency] ||
+                    lg.fluency;
                   const detail = lg.certification?.trim()
                     ? `${fluencyText} (${lg.certification.trim()})`
                     : fluencyText;
@@ -1349,7 +1354,7 @@ export function buildResumePdfSections({
                       },
                       <Text key={lg.id || idx} style={{ fontSize: subFs, lineHeight: lineH }}>
                         <Text style={{ fontWeight: 'bold', color: langTheme.bodyInk }}>
-                          {lg.language}:{' '}
+                          {`${lg.language}:\u00A0`}
                         </Text>
                         <Text style={{ color: langTheme.bodyInk }}>{detail}</Text>
                       </Text>

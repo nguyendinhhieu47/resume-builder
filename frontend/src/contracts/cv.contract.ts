@@ -218,6 +218,7 @@ export const CvContentSchema = z.object({
     github: z.string().optional(),
     summary: z.string().optional(),
     objective: z.string().optional(),
+    avatar: z.string().optional(),
   }),
   profiles: z.array(ProfileEntrySchema).optional().default([]),
   experience: z.array(ExperienceEntrySchema),
@@ -262,11 +263,24 @@ export const SkillDisplayStyleSchema = z.enum([
   'dots',
 ]);
 
+export const DocumentLanguageSchema = z.enum([
+  'auto',
+  'vi',
+  'en',
+  'zh-CN',
+  'zh-TW',
+  'ja',
+  'ko',
+]);
+
+export const AvatarShapeSchema = z.enum(['circle', 'rounded', 'square']);
+
 /**
  * Visual & typographic customization config synced between Live Preview and Typst PDF.
  */
 export const DesignConfigSchema = z.object({
   paperSize: z.enum(['a4', 'letter']).default('a4'),
+  documentLanguage: DocumentLanguageSchema.optional(),
   fontFamily: z.enum(['serif', 'sans', 'mono']).optional(),
   fontSize: z.number().min(8).max(14).default(10.5),
   lineHeight: z.number().min(0.4).max(1.6).default(0.62),
@@ -274,6 +288,8 @@ export const DesignConfigSchema = z.object({
   marginMm: z.number().min(8).max(30).default(16),
   sidebarPosition: z.enum(['left', 'right']).optional(),
   skillStyle: SkillDisplayStyleSchema.optional(),
+  showAvatar: z.boolean().optional(),
+  avatarShape: AvatarShapeSchema.optional(),
   industry: IndustryPresetIdSchema.optional(),
   sectionOrder: z.array(ResumeSectionOrderKeySchema).optional(),
   sectionTitles: z.record(z.string(), z.string()).optional(),
@@ -364,6 +380,12 @@ export type CvDetail = z.infer<typeof CvDetailSchema>;
 
 /** Supported skill display style override. */
 export type SkillDisplayStyle = z.infer<typeof SkillDisplayStyleSchema>;
+
+/** Document language override for PDF export & section headings. */
+export type DocumentLanguage = z.infer<typeof DocumentLanguageSchema>;
+
+/** Profile photo crop shape inside PDF headers. */
+export type AvatarShape = z.infer<typeof AvatarShapeSchema>;
 
 /** CV design customization config type. */
 export type DesignConfig = z.infer<typeof DesignConfigSchema>;
