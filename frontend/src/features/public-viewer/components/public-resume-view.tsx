@@ -2,7 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import { Lock, FileDown, Eye } from 'lucide-react';
+import {
+  A4DocumentSkeleton,
+  DelayedSkeletonContainer,
+  Skeleton,
+} from '@/components/skeleton';
 import { A4CanvasPreview, SAMPLE_CV_DATA, downloadTypstPdf } from '@/features/cv-workbench';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { getLocalDocuments, toCvDetail } from '@/lib/workspace-store';
@@ -14,6 +20,7 @@ interface PublicResumeViewProps {
 }
 
 export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
+  const t = useTranslations('workspace.publicViewer');
   const [cv, setCv] = useState<CvDetail | null>(null);
   const [lockedTitle, setLockedTitle] = useState<string | null>(null);
   const [password, setPassword] = useState('');
@@ -36,7 +43,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
         if (res.status === 403) {
           const body = await res.json().catch(() => ({}));
           setLockedTitle((body as { title?: string }).title || slug);
-          if (pwd) setErrorMsg('Incorrect access password');
+          if (pwd) setErrorMsg(t('incorrectPassword'));
           setLoading(false);
           return;
         }
@@ -58,7 +65,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
         if (localMatch.hasSharePassword && localMatch.sharePasswordPlain) {
           if (pwd !== localMatch.sharePasswordPlain) {
             setLockedTitle(localMatch.title);
-            if (pwd) setErrorMsg('Incorrect access password');
+            if (pwd) setErrorMsg(t('incorrectPassword'));
             setLoading(false);
             return;
           }
@@ -66,11 +73,11 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
         setCv(toCvDetail(localMatch, SAMPLE_CV_DATA));
         setLockedTitle(null);
       } else {
-        setErrorMsg('This public resume link does not exist or is no longer shared.');
+        setErrorMsg(t('notFoundError'));
       }
       setLoading(false);
     },
-    [username, slug]
+    [username, slug, t]
   );
 
   useEffect(() => {
@@ -94,9 +101,18 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
 
   if (loading) {
     return (
-      <div className={styles.wrapper}>
-        <div className={styles.gateCard}>Loading shared resume...</div>
-      </div>
+      <DelayedSkeletonContainer className={styles.wrapper} ariaLabel={t('loading')}>
+        <div className={styles.topBar}>
+          <div className={styles.metaGroup}>
+            <Skeleton width={190} height={16} radius={5} />
+            <Skeleton width={130} height={11} radius={4} />
+          </div>
+          <Skeleton width={132} height={36} radius={9999} />
+        </div>
+        <div style={{ width: 'min(794px, 100%)' }}>
+          <A4DocumentSkeleton ariaLabel={t('loading')} />
+        </div>
+      </DelayedSkeletonContainer>
     );
   }
 
@@ -113,14 +129,14 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
           <div style={{ display: 'flex', justifyContent: 'center' }}>
             <Lock size={24} />
           </div>
-          <h2 style={{ margin: 0, fontSize: '18px' }}>Password Protected Resume</h2>
+          <h2 style={{ margin: 0, fontSize: '18px' }}>{t('protectedTitle')}</h2>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-            Enter the password provided by @{username} to view “{lockedTitle}”.
+            {t('protectedDesc', { title: lockedTitle })}
           </p>
           <input
             type="password"
             className={styles.input}
-            placeholder="Access password..."
+            placeholder={t('passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoFocus
@@ -129,7 +145,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
             <div style={{ fontSize: '12px', color: 'var(--p-status-gap)' }}>{errorMsg}</div>
           )}
           <button type="submit" className="btn btn--primary" style={{ width: '100%' }}>
-            Unlock Resume
+            {t('unlock')}
           </button>
         </form>
       </div>
@@ -140,12 +156,12 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
     return (
       <div className={styles.wrapper}>
         <div className={styles.gateCard}>
-          <h2 style={{ margin: 0, fontSize: '18px' }}>Resume Not Found</h2>
+          <h2 style={{ margin: 0, fontSize: '18px' }}>{t('notFoundTitle')}</h2>
           <p style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>
-            {errorMsg || 'This shared link may have been disabled by its owner.'}
+            {errorMsg || t('notFoundError')}
           </p>
           <Link href="/dashboard?create=1" className="btn btn--primary">
-            Create Your Own CV
+            {t('backToHome')}
           </Link>
         </div>
       </div>
@@ -159,13 +175,13 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
           <h1 className={styles.docTitle}>{cv.title}</h1>
           <span className={styles.telemetry}>
             <Eye size={11} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-            Shared by @{username} · {cv.viewCount ?? 1} views · {cv.downloadCount ?? 0} downloads
+            {t('sharedBy', { username })} · {cv.viewCount ?? 1} / {cv.downloadCount ?? 0}
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Link href="/dashboard?create=1" className="btn btn--secondary">
-            Build with EzCV
+            {t('backToEzcv')}
           </Link>
           <button
             type="button"
@@ -174,7 +190,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
             disabled={downloading}
           >
             <FileDown size={14} />
-            <span>{downloading ? 'Compiling PDF...' : 'Download PDF'}</span>
+            <span>{downloading ? t('compilingPdf') : t('downloadPdf')}</span>
           </button>
         </div>
       </div>

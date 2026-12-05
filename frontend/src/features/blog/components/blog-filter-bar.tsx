@@ -46,16 +46,16 @@ export function BlogFilterBar({
           <input
             type="search"
             className="blog-search-box__input"
-            placeholder="Search articles..."
+            placeholder={t('searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            aria-label="Search articles"
+            aria-label={t('searchAria')}
           />
         </label>
       </div>
 
       <div className="blog-count-line" id="filter-summary-count">
-        Showing <strong>{visibleCount}</strong> of <strong>{totalCount}</strong> articles
+        {t('showingSummary', { visible: visibleCount, total: totalCount })}
       </div>
     </div>
   );

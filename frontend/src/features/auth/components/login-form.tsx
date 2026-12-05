@@ -28,6 +28,7 @@ export interface LoginFormProps {
 
 export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormProps) {
   const t = useTranslations('common.auth');
+  const tAuth = useTranslations('workspace.auth');
   const sessionUser = useSyncExternalStore(
     subscribeClientSession,
     getClientSessionSnapshot,
@@ -80,7 +81,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
         redirectTo,
       });
       if (!result.success) {
-        setErrorMessage(result.error ?? 'Invalid email or password');
+        setErrorMessage(result.error ?? tAuth('invalidCredentials'));
       } else {
         onSuccess?.();
       }
@@ -114,7 +115,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
 
       <div className={styles.fieldGroup}>
         <label htmlFor="login-email" className={styles.label}>
-          Email
+          {tAuth('emailLabel')}
         </label>
         <input
           id="login-email"
@@ -122,7 +123,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className={styles.input}
-          placeholder="name@example.com"
+          placeholder={tAuth('emailPlaceholder')}
           required
           autoComplete="email"
           disabled={isPending}
@@ -131,7 +132,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
 
       <div className={styles.fieldGroup}>
         <label htmlFor="login-password" className={styles.label}>
-          Password
+          {tAuth('passwordLabel')}
         </label>
         <input
           id="login-password"
@@ -139,7 +140,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className={styles.input}
-          placeholder="••••••••"
+          placeholder={tAuth('passwordPlaceholder')}
           required
           autoComplete="current-password"
           disabled={isPending}
@@ -157,7 +158,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
         className={`${styles.submitButton} prism-rim prism-rim--pill`}
         disabled={isPending || !email || !password}
       >
-        {isPending ? 'Signing in...' : 'Sign In'}
+        {isPending ? tAuth('signingIn') : tAuth('signIn')}
       </button>
     </form>
   );

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import {
   ArrowLeft,
   Download,
@@ -37,6 +38,11 @@ interface CoverLetterWorkbenchProps {
 const LOCAL_LETTER_DRAFT_KEY = 'ezcv_active_cover_letter_v1';
 
 export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) {
+  const t = useTranslations('workspace.coverLetter');
+  const tDesign = useTranslations('workbench.design');
+  const tCanvas = useTranslations('workbench.canvas');
+  const tToolbar = useTranslations('workbench.toolbar');
+
   const [letter, setLetter] = useState<CoverLetterDetail>(() => ({
     id: documentId || '00000000-0000-0000-0000-000000000099',
     docType: 'cover_letter',
@@ -136,7 +142,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
     try {
       const rawCv = window.localStorage.getItem('ezcv_active_draft_v1');
       if (!rawCv) {
-        notify('No active CV draft found in browser yet');
+        notify(t('syncError'));
         return;
       }
       const cv = JSON.parse(rawCv) as CvDetail;
@@ -157,9 +163,9 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
           },
         },
       }));
-      notify('Synced sender profile & design tokens from Active CV!');
+      notify(t('syncSuccess'));
     } catch {
-      notify('Could not read active CV draft');
+      notify(t('syncError'));
     }
   };
 
@@ -201,7 +207,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             ...prev,
             content: { ...prev.content, paragraphs: paras },
           }));
-          notify('Drafted tailored cover letter paragraphs!');
+          notify(t('draftSuccess'));
           setAiGenerating(false);
           return;
         }
@@ -220,7 +226,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
           ],
         },
       }));
-      notify('Generated cover letter draft!');
+      notify(t('fallbackDraftSuccess'));
     } finally {
       setAiGenerating(false);
     }
@@ -233,7 +239,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
         designConfig: letter.designConfig,
         content: letter.content,
       });
-      notify('Saved to Workspace Dashboard!');
+      notify(t('saveSuccess'));
       return;
     }
     await createWorkspaceDocument({
@@ -243,7 +249,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
       designConfig: letter.designConfig,
       content: letter.content,
     });
-    notify('Added Cover Letter to Workspace Dashboard!');
+    notify(t('addSuccess'));
   };
 
   const handleExportPdf = async () => {
@@ -251,9 +257,9 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
     setExportingPdf(true);
     try {
       await downloadCoverLetterPdf(letter);
-      notify('Cover Letter PDF downloaded!');
+      notify(t('pdfSuccess'));
     } catch {
-      notify('PDF export error — opening print fallback...');
+      notify(t('pdfError'));
       window.setTimeout(() => window.print(), 350);
     } finally {
       setExportingPdf(false);
@@ -283,7 +289,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
     <div className={styles.root}>
       <header className={styles.toolbar}>
         <div className={styles.leftGroup}>
-          <Link href="/dashboard" className={styles.backBtn} title="Back to Dashboard">
+          <Link href="/dashboard" className={styles.backBtn} title={t('backDashboard')}>
             <ArrowLeft size={15} />
           </Link>
           <input
@@ -293,10 +299,10 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             onChange={(e) =>
               mutateLetter((prev) => ({ ...prev, title: e.target.value }))
             }
-            aria-label="Cover letter title"
+            aria-label={t('titleAria')}
           />
           <span className={styles.statusText}>
-            {saveState === 'saving' ? 'Saving...' : 'Saved'}
+            {saveState === 'saving' ? t('saving') : t('saved')}
           </span>
         </div>
 
@@ -308,7 +314,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             onClick={handleSyncFromActiveCv}
           >
             <RefreshCw size={12} />
-            <span>Sync from CV</span>
+            <span>{t('syncFromCv')}</span>
           </button>
 
           <button
@@ -317,7 +323,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             style={{ fontSize: '11px', padding: '6px 12px' }}
             onClick={handleSaveToDashboard}
           >
-            <span>Save to Dashboard</span>
+            <span>{t('saveToDashboard')}</span>
           </button>
 
           <div className={styles.exportWrap}>
@@ -335,7 +341,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 disabled={exportingPdf}
               >
                 <Download size={13} />
-                <span>{exportingPdf ? 'Compiling...' : 'Export PDF'}</span>
+                <span>{exportingPdf ? t('compiling') : t('exportPdf')}</span>
               </button>
               <button
                 type="button"
@@ -348,7 +354,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                   borderLeft: '1px solid rgba(0,0,0,0.18)',
                 }}
                 onClick={() => setExportOpen((o) => !o)}
-                aria-label="Export options"
+                aria-label={t('moreFormatsAria')}
               >
                 <ChevronDown size={13} />
               </button>
@@ -357,7 +363,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             {exportOpen && (
               <div className={styles.exportMenu}>
                 <button type="button" className={styles.exportItem} onClick={handleExportPdf}>
-                  PDF via Typst Engine
+                  {t('exportPdf')}
                 </button>
                 <button
                   type="button"
@@ -365,9 +371,10 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                   onClick={() => {
                     setExportOpen(false);
                     exportCoverLetterWord(letter);
+                    notify(t('wordSuccess'));
                   }}
                 >
-                  Word Document (.doc)
+                  {t('exportWord')}
                 </button>
                 <button
                   type="button"
@@ -377,7 +384,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                     exportCoverLetterMarkdown(letter);
                   }}
                 >
-                  Markdown (.md)
+                  {tToolbar('exportMarkdown')}
                 </button>
                 <button
                   type="button"
@@ -385,9 +392,20 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                   onClick={() => {
                     setExportOpen(false);
                     exportCoverLetterJson(letter);
+                    notify(t('jsonSuccess'));
                   }}
                 >
-                  JSON Backup (.json)
+                  {t('exportJson')}
+                </button>
+                <button
+                  type="button"
+                  className={styles.exportItem}
+                  onClick={() => {
+                    setExportOpen(false);
+                    window.print();
+                  }}
+                >
+                  {t('print')}
                 </button>
               </div>
             )}
@@ -400,7 +418,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
           {/* AI Tailor Card */}
           <section className={styles.sectionCard}>
             <h2 className={styles.sectionTitle}>
-              <span>AI Cover Letter Generator</span>
+              <span>{t('aiDraftTitle')}</span>
               <button
                 type="button"
                 className="btn btn--primary"
@@ -409,12 +427,12 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 disabled={aiGenerating}
               >
                 <Sparkles size={12} />
-                <span>{aiGenerating ? 'Drafting...' : 'Draft from JD'}</span>
+                <span>{aiGenerating ? t('generatingDraft') : t('generateDraft')}</span>
               </button>
             </h2>
             <textarea
               className={styles.textarea}
-              placeholder="Paste target Job Description (optional) to tailor your cover letter..."
+              placeholder={t('aiDraftPlaceholder')}
               value={jdContext}
               onChange={(e) => setJdContext(e.target.value)}
             />
@@ -422,10 +440,10 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
 
           {/* Sender */}
           <section className={styles.sectionCard}>
-            <h2 className={styles.sectionTitle}>Sender Details</h2>
+            <h2 className={styles.sectionTitle}>{t('senderSection')}</h2>
             <div className={styles.grid2}>
               <div className={styles.field}>
-                <label className={styles.label}>Full Name</label>
+                <label className={styles.label}>{t('senderName')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.sender.fullName}
@@ -438,7 +456,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Headline / Role</label>
+                <label className={styles.label}>{t('senderTitle')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.sender.title}
@@ -451,7 +469,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Email</label>
+                <label className={styles.label}>{t('senderEmail')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.sender.email}
@@ -464,7 +482,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Phone</label>
+                <label className={styles.label}>{t('senderPhone')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.sender.phone}
@@ -477,7 +495,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Location</label>
+                <label className={styles.label}>{t('senderLocation')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.sender.location}
@@ -490,7 +508,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Website / LinkedIn</label>
+                <label className={styles.label}>{t('senderWebsite')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.sender.website}
@@ -507,10 +525,10 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
 
           {/* Recipient & Meta */}
           <section className={styles.sectionCard}>
-            <h2 className={styles.sectionTitle}>Recipient & Subject</h2>
+            <h2 className={styles.sectionTitle}>{t('recipientSection')}</h2>
             <div className={styles.grid2}>
               <div className={styles.field}>
-                <label className={styles.label}>Recipient Name</label>
+                <label className={styles.label}>{t('recipientName')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.recipient.name}
@@ -523,7 +541,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Company</label>
+                <label className={styles.label}>{t('recipientCompany')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.recipient.company}
@@ -536,7 +554,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Recipient Title</label>
+                <label className={styles.label}>{t('recipientTitle')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.recipient.title}
@@ -549,7 +567,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 />
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Date</label>
+                <label className={styles.label}>{t('date')}</label>
                 <input
                   className={styles.input}
                   value={letter.content.date}
@@ -563,7 +581,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
               </div>
             </div>
             <div className={styles.field}>
-              <label className={styles.label}>Subject Line</label>
+              <label className={styles.label}>{t('subject')}</label>
               <input
                 className={styles.input}
                 value={letter.content.subject}
@@ -580,7 +598,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
           {/* Body Paragraphs */}
           <section className={styles.sectionCard}>
             <h2 className={styles.sectionTitle}>
-              <span>Letter Body</span>
+              <span>{t('bodySection')}</span>
               <button
                 type="button"
                 className="btn btn--secondary"
@@ -596,12 +614,12 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                 }
               >
                 <Plus size={12} />
-                <span>Add Paragraph</span>
+                <span>{t('addParagraph')}</span>
               </button>
             </h2>
 
             <div className={styles.field}>
-              <label className={styles.label}>Greeting</label>
+              <label className={styles.label}>{t('greeting')}</label>
               <input
                 className={styles.input}
                 value={letter.content.greeting}
@@ -617,11 +635,12 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             {letter.content.paragraphs.map((para, idx) => (
               <div key={idx} className={styles.field}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <label className={styles.label}>Paragraph {idx + 1}</label>
+                  <label className={styles.label}>{t('paragraphLabel', { index: idx + 1 })}</label>
                   {letter.content.paragraphs.length > 1 && (
                     <button
                       type="button"
                       style={{ background: 'none', border: 'none', color: 'var(--text-tertiary)', cursor: 'pointer' }}
+                      aria-label={t('removeParagraph')}
                       onClick={() =>
                         mutateLetter((p) => ({
                           ...p,
@@ -655,7 +674,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             ))}
 
             <div className={styles.field}>
-              <label className={styles.label}>Sign-Off</label>
+              <label className={styles.label}>{t('signOff')}</label>
               <input
                 className={styles.input}
                 value={letter.content.signOff}
@@ -671,10 +690,10 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
 
           {/* Typography & Accent */}
           <section className={styles.sectionCard}>
-            <h2 className={styles.sectionTitle}>Typography & Paper</h2>
+            <h2 className={styles.sectionTitle}>{tDesign('title')}</h2>
             <div className={styles.grid2}>
               <div className={styles.field}>
-                <label className={styles.label}>Font Family</label>
+                <label className={styles.label}>{tDesign('fontFamily')}</label>
                 <select
                   className={styles.input}
                   value={letter.designConfig?.fontFamily || 'serif'}
@@ -694,13 +713,13 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                     }))
                   }
                 >
-                  <option value="serif">Serif (Executive)</option>
-                  <option value="sans">Sans-Serif (Modern)</option>
-                  <option value="mono">Monospace (Technical)</option>
+                  <option value="serif">{tDesign('fontSerif')}</option>
+                  <option value="sans">{tDesign('fontSans')}</option>
+                  <option value="mono">{tDesign('fontMono')}</option>
                 </select>
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Paper Size</label>
+                <label className={styles.label}>{tDesign('paperSize')}</label>
                 <select
                   className={styles.input}
                   value={letter.designConfig?.paperSize || 'a4'}
@@ -719,8 +738,8 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                     }))
                   }
                 >
-                  <option value="a4">A4 (210 × 297 mm)</option>
-                  <option value="letter">US Letter</option>
+                  <option value="a4">{tDesign('paperA4')}</option>
+                  <option value="letter">{tDesign('paperLetter')}</option>
                 </select>
               </div>
             </div>
@@ -734,6 +753,14 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             rendering={renderingPdf}
             zoom={zoom}
             onZoomChange={setZoom}
+            pageLabelFormatter={(current, total) => tCanvas('pageIndicator', { current, total })}
+            labels={{
+              zoomOut: tCanvas('zoomOut'),
+              zoomIn: tCanvas('zoomIn'),
+              resetZoom: tCanvas('resetZoom'),
+              rendering: tCanvas('renderingStatus'),
+              generatingPreview: tCanvas('generatingPreview'),
+            }}
           />
         </section>
       </div>

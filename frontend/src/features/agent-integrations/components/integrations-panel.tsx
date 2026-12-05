@@ -1,7 +1,10 @@
 'use client';
 
 import React, { useState } from 'react';
+import { useLocale, useTranslations } from 'next-intl';
+import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import type { IssuedAgentToken } from '@/contracts/agent.contract';
+import { formatLocalizedDateTime } from '@/i18n/locales';
 import { restoreDocumentVersionRemote } from '@/lib/workspace/documents-repo';
 import { useAgentActivity, useAgentPats } from '../hooks/use-agent-tokens';
 import { ClientConfigTabs } from './client-config-tabs';
@@ -15,6 +18,8 @@ const AVAILABLE_SCOPES = [
 ];
 
 export function IntegrationsPanel() {
+  const locale = useLocale();
+  const t = useTranslations('workspace.integrations');
   const { tokens, loading: tokensLoading, createPat, revokePat } = useAgentPats();
   const { logs, loading: logsLoading } = useAgentActivity();
 
@@ -37,10 +42,17 @@ export function IntegrationsPanel() {
     );
   };
 
+  const scopeLabelMap: Record<string, string> = {
+    'documents:read': t('scopeReadDocs'),
+    'documents:write': t('scopeWriteDocs'),
+    'applications:read': t('scopeReadApps'),
+    'applications:write': t('scopeWriteApps'),
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     if (name.trim().length < 2) {
-      setError('Token name must be at least 2 characters');
+      setError(t('tokenNameError'));
       return;
     }
     setError(null);
@@ -54,7 +66,7 @@ export function IntegrationsPanel() {
       setIssued(created);
       setName('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create token');
+      setError(err instanceof Error ? err.message : t('createError'));
     } finally {
       setSubmitting(false);
     }
@@ -65,30 +77,28 @@ export function IntegrationsPanel() {
     setNotice(null);
     try {
       await restoreDocumentVersionRemote(docId, versionId);
-      setNotice('Restored pre-edit snapshot successfully.');
+      setNotice(t('restoredNotice', { version: versionId.slice(0, 8) }));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to restore snapshot');
+      setError(err instanceof Error ? err.message : t('createError'));
     }
   };
 
   return (
     <div className={styles.page}>
       <div className={styles.hero}>
-        <span className={styles.kicker}>MCP · Remote Agent Access</span>
-        <h1 className={styles.title}>AI Agent Integrations</h1>
-        <p className={styles.subtitle}>
-          Create Personal Access Tokens for Claude Code, Codex, Antigravity, or Cursor. Every write made by an agent creates an automatic snapshot beforehand.
-        </p>
+        <span className={styles.kicker}>{t('kicker')}</span>
+        <h1 className={styles.title}>{t('title')}</h1>
+        <p className={styles.subtitle}>{t('subtitle')}</p>
       </div>
 
       <section className={styles.card}>
-        <h2 className={styles.cardTitle}>Create Personal Access Token</h2>
+        <h2 className={styles.cardTitle}>{t('createPatTitle')}</h2>
         <form onSubmit={handleCreate} className={styles.list}>
           <div className={styles.formGrid}>
             <input
               type="text"
               className={styles.input}
-              placeholder="Token label (e.g. Claude Code on MacBook)"
+              placeholder={t('tokenNamePlaceholder')}
               value={name}
               onChange={(e) => setName(e.target.value)}
               disabled={submitting}
@@ -99,17 +109,17 @@ export function IntegrationsPanel() {
               onChange={(e) => setExpiresInDays(Number(e.target.value))}
               disabled={submitting}
             >
-              <option value={30}>30 days</option>
-              <option value={90}>90 days</option>
-              <option value={365}>365 days</option>
-              <option value={0}>No expiration</option>
+              <option value={30}>{t('expiry30')}</option>
+              <option value={90}>{t('expiry90')}</option>
+              <option value={365}>{t('expiry365')}</option>
+              <option value={0}>{t('expiryNone')}</option>
             </select>
             <button
               type="submit"
               className={styles.primaryBtn}
               disabled={submitting || name.trim().length < 2 || scopes.length === 0}
             >
-              {submitting ? 'Creating...' : 'Create Token'}
+              {submitting ? t('generatingBtn') : t('generatePatBtn')}
             </button>
           </div>
 
@@ -122,7 +132,7 @@ export function IntegrationsPanel() {
                   onChange={() => toggleScope(s.id)}
                   disabled={submitting}
                 />
-                <span>{s.label}</span>
+                <span>{scopeLabelMap[s.id] ?? s.label}</span>
               </label>
             ))}
           </div>
@@ -134,7 +144,7 @@ export function IntegrationsPanel() {
         {issued ? (
           <div className={styles.list}>
             <p className={styles.itemMeta}>
-              Token created ({issued.token.tokenPrefix}…). Save or copy the client snippet below — it will not be shown again:
+              {t('patCreatedNotice', { prefix: issued.token.tokenPrefix })}
             </p>
             <ClientConfigTabs token={issued.rawToken} />
           </div>
@@ -142,11 +152,21 @@ export function IntegrationsPanel() {
       </section>
 
       <section className={styles.card}>
-        <h2 className={styles.cardTitle}>Active Tokens ({tokens.length})</h2>
+        <h2 className={styles.cardTitle}>{t('activeTokensTitle', { count: tokens.length })}</h2>
         {tokensLoading ? (
-          <p className={styles.empty}>Loading tokens...</p>
+          <DelayedSkeletonContainer className={styles.list} ariaLabel={t('loadingTokens')}>
+            {Array.from({ length: 2 }).map((_, idx) => (
+              <div key={idx} className={styles.itemRow} aria-hidden="true">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                  <Skeleton width={idx === 0 ? '36%' : '28%'} height={15} radius={5} />
+                  <Skeleton width={idx === 0 ? '62%' : '50%'} height={12} radius={4} />
+                </div>
+                <Skeleton width={68} height={30} radius={9999} />
+              </div>
+            ))}
+          </DelayedSkeletonContainer>
         ) : tokens.length === 0 ? (
-          <p className={styles.empty}>No Personal Access Tokens created yet.</p>
+          <p className={styles.empty}>{t('noTokens')}</p>
         ) : (
           <div className={styles.list}>
             {tokens.map((tok) => (
@@ -158,8 +178,8 @@ export function IntegrationsPanel() {
                   <div className={styles.itemMeta}>
                     {tok.tokenPrefix}… · {tok.scopes.join(', ')} ·{' '}
                     {tok.lastUsedAt
-                      ? `Last used ${new Date(tok.lastUsedAt).toLocaleString()}`
-                      : 'Never used'}
+                      ? t('lastUsed', { date: formatLocalizedDateTime(tok.lastUsedAt, locale) })
+                      : t('neverUsed')}
                   </div>
                 </div>
                 <button
@@ -167,7 +187,7 @@ export function IntegrationsPanel() {
                   className={styles.secondaryBtn}
                   onClick={() => void revokePat(tok.id)}
                 >
-                  Revoke
+                  {t('revoke')}
                 </button>
               </div>
             ))}
@@ -176,11 +196,21 @@ export function IntegrationsPanel() {
       </section>
 
       <section className={styles.card}>
-        <h2 className={styles.cardTitle}>Recent Agent Activity</h2>
+        <h2 className={styles.cardTitle}>{t('recentActivityTitle')}</h2>
         {logsLoading ? (
-          <p className={styles.empty}>Loading activity...</p>
+          <DelayedSkeletonContainer className={styles.list} ariaLabel={t('loadingActivity')}>
+            {Array.from({ length: 3 }).map((_, idx) => (
+              <div key={idx} className={styles.itemRow} aria-hidden="true">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                  <Skeleton width={idx % 2 === 0 ? '48%' : '40%'} height={15} radius={5} />
+                  <Skeleton width="34%" height={12} radius={4} />
+                </div>
+                <Skeleton width={140} height={30} radius={9999} />
+              </div>
+            ))}
+          </DelayedSkeletonContainer>
         ) : logs.length === 0 ? (
-          <p className={styles.empty}>No MCP tool calls recorded yet.</p>
+          <p className={styles.empty}>{t('noActivity')}</p>
         ) : (
           <div className={styles.list}>
             {logs.map((entry) => (
@@ -190,8 +220,8 @@ export function IntegrationsPanel() {
                     {entry.clientName || 'MCP Agent'} → {entry.toolName} ({entry.status})
                   </div>
                   <div className={styles.itemMeta}>
-                    {new Date(entry.createdAt).toLocaleString()}
-                    {entry.targetId ? ` · Doc ${entry.targetId.slice(0, 8)}` : ''}
+                    {formatLocalizedDateTime(entry.createdAt, locale)}
+                    {entry.targetId ? ` ${t('docPrefix', { id: entry.targetId.slice(0, 8) })}` : ''}
                   </div>
                 </div>
                 {entry.targetId && entry.versionId ? (
@@ -200,7 +230,7 @@ export function IntegrationsPanel() {
                     className={styles.secondaryBtn}
                     onClick={() => void handleRestoreSnapshot(entry.targetId!, entry.versionId!)}
                   >
-                    Restore Pre-Edit Snapshot
+                    {t('restoreSnapshot')}
                   </button>
                 ) : null}
               </div>

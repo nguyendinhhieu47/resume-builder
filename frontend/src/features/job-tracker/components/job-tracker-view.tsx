@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import {
   Plus,
   Search,
@@ -14,6 +15,7 @@ import {
   ChevronLeft,
 } from 'lucide-react';
 import { PillTabs } from '@/components/pill-tabs';
+import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import { useShallowQueryParam } from '@/lib/url-state';
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
 import {
@@ -26,19 +28,26 @@ import {
 } from '@/lib/workspace-store';
 import styles from './job-tracker-view.module.css';
 
-const COLUMNS: { id: JobStatus; label: string }[] = [
-  { id: 'saved', label: 'Saved' },
-  { id: 'applied', label: 'Applied' },
-  { id: 'interviewing', label: 'Interviewing' },
-  { id: 'offer', label: 'Offer' },
-  { id: 'rejected', label: 'Rejected' },
-];
+const COLUMN_IDS: JobStatus[] = ['saved', 'applied', 'interviewing', 'offer', 'rejected'];
 
 const TRACKER_VIEWS = ['kanban', 'table'] as const;
 
 export function JobTrackerView() {
+  const t = useTranslations('workspace.applications');
+  const columns = useMemo(
+    () => [
+      { id: 'saved' as JobStatus, label: t('colSaved') },
+      { id: 'applied' as JobStatus, label: t('colApplied') },
+      { id: 'interviewing' as JobStatus, label: t('colInterviewing') },
+      { id: 'offer' as JobStatus, label: t('colOffer') },
+      { id: 'rejected' as JobStatus, label: t('colRejected') },
+    ],
+    [t]
+  );
+
   const [items, setItems] = useState<JobApplication[]>([]);
   const [docs, setDocs] = useState<StoredDocumentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
   const [view, setView] = useShallowQueryParam('view', {
     defaultValue: 'kanban',
     allowedValues: TRACKER_VIEWS,
@@ -59,17 +68,26 @@ export function JobTrackerView() {
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
+    let active = true;
     const id = window.requestAnimationFrame(() => {
       void (async () => {
-        const [apps, workspaceDocs] = await Promise.all([
-          fetchJobApplications(),
-          fetchWorkspaceDocuments(false),
-        ]);
-        setItems(apps);
-        setDocs(workspaceDocs);
+        try {
+          const [apps, workspaceDocs] = await Promise.all([
+            fetchJobApplications(),
+            fetchWorkspaceDocuments(false),
+          ]);
+          if (!active) return;
+          setItems(apps);
+          setDocs(workspaceDocs);
+        } finally {
+          if (active) setLoading(false);
+        }
       })();
     });
-    return () => window.cancelAnimationFrame(id);
+    return () => {
+      active = false;
+      window.cancelAnimationFrame(id);
+    };
   }, []);
 
   const openCreateModal = () => {
@@ -177,7 +195,7 @@ export function JobTrackerView() {
         .split(/,(?=(?:(?:[^"]*"){2})*[^"]*$)/)
         .map((c) => c.replace(/^"|"$/g, '').replace(/""/g, '"').trim());
       if (!cols[0] || !cols[1]) continue;
-      const st = COLUMNS.some((c) => c.id === cols[2]) ? (cols[2] as JobStatus) : 'saved';
+      const st = COLUMN_IDS.some((id) => id === cols[2]) ? (cols[2] as JobStatus) : 'saved';
       const created = await createJobApplication({
         company: cols[0],
         position: cols[1],
@@ -213,10 +231,8 @@ export function JobTrackerView() {
     <div className={styles.page}>
       <header className={styles.hero}>
         <div>
-          <h1 className={styles.heroTitle}>Job Application Tracker</h1>
-          <p className={styles.heroSub}>
-            Track every application stage, link tailored resumes & cover letters, and export/import CSV pipelines.
-          </p>
+          <h1 className={styles.heroTitle}>{t('title')}</h1>
+          <p className={styles.heroSub}>{t('subtitle')}</p>
         </div>
 
         <div className={styles.actionsRow}>
@@ -233,38 +249,38 @@ export function JobTrackerView() {
             onClick={() => csvInputRef.current?.click()}
           >
             <Upload size={13} />
-            <span>Import CSV</span>
+            <span>{t('importCsv')}</span>
           </button>
           <button type="button" className="btn btn--secondary" onClick={handleExportCsv}>
             <Download size={13} />
-            <span>Export CSV</span>
+            <span>{t('exportCsv')}</span>
           </button>
           <button type="button" className="btn btn--primary" onClick={openCreateModal}>
             <Plus size={15} />
-            <span>Add Application</span>
+            <span>{t('addApplication')}</span>
           </button>
         </div>
       </header>
 
       <section className={styles.statsGrid}>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Total Opportunities</span>
+          <span className={styles.statLabel}>{t('statTotal')}</span>
           <span className={styles.statVal}>{items.length}</span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Applied</span>
+          <span className={styles.statLabel}>{t('colApplied')}</span>
           <span className={styles.statVal}>
             {items.filter((a) => a.status === 'applied').length}
           </span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Interviewing</span>
+          <span className={styles.statLabel}>{t('colInterviewing')}</span>
           <span className={styles.statVal}>
             {items.filter((a) => a.status === 'interviewing').length}
           </span>
         </div>
         <div className={styles.statCard}>
-          <span className={styles.statLabel}>Offers Received</span>
+          <span className={styles.statLabel}>{t('colOffer')}</span>
           <span className={styles.statVal}>
             {items.filter((a) => a.status === 'offer').length}
           </span>
@@ -274,12 +290,12 @@ export function JobTrackerView() {
       <div className={styles.toolbar}>
         <PillTabs
           items={[
-            { id: 'kanban', label: 'Kanban Board' },
-            { id: 'table', label: 'Table View' },
+            { id: 'kanban', label: t('tabKanban') },
+            { id: 'table', label: t('tabTable') },
           ]}
           value={view}
           onChange={setView}
-          ariaLabel="Tracker view mode"
+          ariaLabel={t('title')}
         />
 
         <label className={styles.searchWrap}>
@@ -287,7 +303,7 @@ export function JobTrackerView() {
           <input
             type="text"
             className={styles.searchInput}
-            placeholder="Filter company, role, notes..."
+            placeholder={t('searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -296,7 +312,7 @@ export function JobTrackerView() {
 
       {view === 'kanban' ? (
         <div className={styles.kanban}>
-          {COLUMNS.map((col, colIdx) => {
+          {columns.map((col, colIdx) => {
             const colItems = filtered.filter((a) => a.status === col.id);
             return (
               <div
@@ -312,10 +328,28 @@ export function JobTrackerView() {
               >
                 <div className={styles.colHeader}>
                   <span>{col.label}</span>
-                  <span className={styles.colCount}>{colItems.length}</span>
+                  <span className={styles.colCount}>{loading ? '—' : colItems.length}</span>
                 </div>
 
-                {colItems.map((app) => (
+                {loading ? (
+                  <DelayedSkeletonContainer
+                    ariaLabel={t('loadingApps')}
+                    style={{ display: 'contents' }}
+                  >
+                    {Array.from({ length: 2 }).map((_, cardIdx) => (
+                      <div key={cardIdx} className={styles.jobCard} aria-hidden="true">
+                        <Skeleton width={cardIdx === 0 ? '62%' : '54%'} height={15} radius={5} />
+                        <Skeleton width={cardIdx === 0 ? '82%' : '70%'} height={12} radius={4} />
+                        <Skeleton width="44%" height={10} radius={4} />
+                        <div className={styles.stagePills}>
+                          <Skeleton width={46} height={20} radius={9999} />
+                          <Skeleton width={46} height={20} radius={9999} />
+                        </div>
+                      </div>
+                    ))}
+                  </DelayedSkeletonContainer>
+                ) : (
+                  colItems.map((app) => (
                   <article
                     key={app.id}
                     className={`${styles.jobCard} prism-rim`}
@@ -333,7 +367,7 @@ export function JobTrackerView() {
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ color: 'var(--text-tertiary)' }}
-                          title="Open Job Posting"
+                          title={t('openJobPosting')}
                         >
                           <ExternalLink size={13} />
                         </a>
@@ -344,7 +378,7 @@ export function JobTrackerView() {
                       {app.salaryRange && <span>{app.salaryRange}</span>}
                       {app.resumeId && (
                         <Link href={`/cv-builder?id=${app.resumeId}`} style={{ color: 'var(--text-primary)' }}>
-                          · CV Linked
+                          {t('cvLinked')}
                         </Link>
                       )}
                     </div>
@@ -361,18 +395,18 @@ export function JobTrackerView() {
                           <button
                             type="button"
                             className={styles.miniPill}
-                            onClick={() => handleMoveStatus(app.id, COLUMNS[colIdx - 1].id)}
-                            title={`Move to ${COLUMNS[colIdx - 1].label}`}
+                            onClick={() => handleMoveStatus(app.id, columns[colIdx - 1].id)}
+                            title={t('moveToStage', { stage: columns[colIdx - 1].label })}
                           >
                             <ChevronLeft size={11} />
                           </button>
                         )}
-                        {colIdx < COLUMNS.length - 1 && (
+                        {colIdx < columns.length - 1 && (
                           <button
                             type="button"
                             className={styles.miniPill}
-                            onClick={() => handleMoveStatus(app.id, COLUMNS[colIdx + 1].id)}
-                            title={`Move to ${COLUMNS[colIdx + 1].label}`}
+                            onClick={() => handleMoveStatus(app.id, columns[colIdx + 1].id)}
+                            title={t('moveToStage', { stage: columns[colIdx + 1].label })}
                           >
                             <ChevronRight size={11} />
                           </button>
@@ -384,7 +418,7 @@ export function JobTrackerView() {
                           type="button"
                           className={styles.miniPill}
                           onClick={() => openEditModal(app)}
-                          title="Edit"
+                          title={t('edit')}
                         >
                           <Pencil size={10} />
                         </button>
@@ -392,14 +426,15 @@ export function JobTrackerView() {
                           type="button"
                           className={styles.miniPill}
                           onClick={() => handleDelete(app.id)}
-                          title="Delete"
+                          title={t('delete')}
                         >
                           <Trash2 size={10} />
                         </button>
                       </div>
                     </div>
                   </article>
-                ))}
+                  ))
+                )}
               </div>
             );
           })}
@@ -409,16 +444,51 @@ export function JobTrackerView() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th>Company</th>
-                <th>Position</th>
-                <th>Stage</th>
-                <th>Salary</th>
-                <th>Notes</th>
-                <th>Actions</th>
+                <th>{t('thCompany')}</th>
+                <th>{t('thPosition')}</th>
+                <th>{t('thStage')}</th>
+                <th>{t('thSalary')}</th>
+                <th>{t('thNotes')}</th>
+                <th>{t('thActions')}</th>
               </tr>
             </thead>
             <tbody>
-              {filtered.map((app) => (
+              {loading
+                ? Array.from({ length: 5 }).map((_, rowIdx) => (
+                    <tr key={rowIdx}>
+                      <td>
+                        <DelayedSkeletonContainer ariaLabel={t('loadingApps')}>
+                          <Skeleton width={rowIdx % 2 === 0 ? 110 : 90} height={14} radius={4} />
+                        </DelayedSkeletonContainer>
+                      </td>
+                      <td>
+                        <DelayedSkeletonContainer>
+                          <Skeleton width={rowIdx % 2 === 0 ? 150 : 128} height={14} radius={4} />
+                        </DelayedSkeletonContainer>
+                      </td>
+                      <td>
+                        <DelayedSkeletonContainer>
+                          <Skeleton width={92} height={26} radius={9999} />
+                        </DelayedSkeletonContainer>
+                      </td>
+                      <td>
+                        <DelayedSkeletonContainer>
+                          <Skeleton width={72} height={12} radius={4} />
+                        </DelayedSkeletonContainer>
+                      </td>
+                      <td>
+                        <DelayedSkeletonContainer>
+                          <Skeleton width={160} height={12} radius={4} />
+                        </DelayedSkeletonContainer>
+                      </td>
+                      <td>
+                        <DelayedSkeletonContainer>
+                          <Skeleton width={96} height={22} radius={9999} />
+                        </DelayedSkeletonContainer>
+                      </td>
+                    </tr>
+                  ))
+                : filtered.map((app) => (
                 <tr key={app.id}>
                   <td style={{ fontWeight: 700 }}>{app.company}</td>
                   <td>{app.position}</td>
@@ -429,7 +499,7 @@ export function JobTrackerView() {
                       value={app.status}
                       onChange={(e) => handleMoveStatus(app.id, e.target.value as JobStatus)}
                     >
-                      {COLUMNS.map((c) => (
+                      {columns.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.label}
                         </option>
@@ -447,14 +517,14 @@ export function JobTrackerView() {
                         className={styles.miniPill}
                         onClick={() => openEditModal(app)}
                       >
-                        Edit
+                        {t('edit')}
                       </button>
                       <button
                         type="button"
                         className={styles.miniPill}
                         onClick={() => handleDelete(app.id)}
                       >
-                        Delete
+                        {t('delete')}
                       </button>
                     </div>
                   </td>
@@ -478,38 +548,38 @@ export function JobTrackerView() {
             onSubmit={handleSave}
           >
             <h3 style={{ margin: 0 }}>
-              {editing ? 'Edit Job Application' : 'Add Job Application'}
+              {editing ? t('modalEditTitle') : t('modalNewTitle')}
             </h3>
 
             <div className={styles.formGrid}>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Company *</label>
+                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldCompany')}</label>
                 <input
                   className={styles.input}
                   required
                   value={company}
                   onChange={(e) => setCompany(e.target.value)}
-                  placeholder="e.g. Stripe"
+                  placeholder={t('placeholderCompany')}
                 />
               </div>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Position *</label>
+                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldPosition')}</label>
                 <input
                   className={styles.input}
                   required
                   value={position}
                   onChange={(e) => setPosition(e.target.value)}
-                  placeholder="e.g. Backend Engineer"
+                  placeholder={t('placeholderPosition')}
                 />
               </div>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Stage</label>
+                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldStage')}</label>
                 <select
                   className={styles.input}
                   value={status}
                   onChange={(e) => setStatus(e.target.value as JobStatus)}
                 >
-                  {COLUMNS.map((c) => (
+                  {columns.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.label}
                     </option>
@@ -517,18 +587,18 @@ export function JobTrackerView() {
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Salary Range</label>
+                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldSalary')}</label>
                 <input
                   className={styles.input}
                   value={salaryRange}
                   onChange={(e) => setSalaryRange(e.target.value)}
-                  placeholder="$160k – $200k"
+                  placeholder={t('placeholderSalary')}
                 />
               </div>
             </div>
 
             <div>
-              <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Job Posting URL</label>
+              <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldJobUrl')}</label>
               <input
                 className={styles.input}
                 value={jobUrl}
@@ -539,13 +609,13 @@ export function JobTrackerView() {
 
             <div className={styles.formGrid}>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Linked Resume</label>
+                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldResume')}</label>
                 <select
                   className={styles.input}
                   value={resumeId}
                   onChange={(e) => setResumeId(e.target.value)}
                 >
-                  <option value="">None</option>
+                  <option value="">{t('none')}</option>
                   {docs
                     .filter((d) => d.docType === 'resume')
                     .map((d) => (
@@ -556,13 +626,13 @@ export function JobTrackerView() {
                 </select>
               </div>
               <div>
-                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Linked Cover Letter</label>
+                <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldCoverLetter')}</label>
                 <select
                   className={styles.input}
                   value={coverLetterId}
                   onChange={(e) => setCoverLetterId(e.target.value)}
                 >
-                  <option value="">None</option>
+                  <option value="">{t('none')}</option>
                   {docs
                     .filter((d) => d.docType === 'cover_letter')
                     .map((d) => (
@@ -575,12 +645,12 @@ export function JobTrackerView() {
             </div>
 
             <div>
-              <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Notes / Next Steps</label>
+              <label style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{t('fieldNotes')}</label>
               <textarea
                 className={styles.textarea}
                 value={notes}
                 onChange={(e) => setNotes(e.target.value)}
-                placeholder="Recruiter contact, interview date, key prep topics..."
+                placeholder={t('placeholderNotes')}
               />
             </div>
 
@@ -590,10 +660,10 @@ export function JobTrackerView() {
                 className="btn btn--secondary"
                 onClick={() => setModalOpen(false)}
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button type="submit" className="btn btn--primary">
-                Save Application
+                {editing ? t('saveChanges') : t('addBtn')}
               </button>
             </div>
           </form>

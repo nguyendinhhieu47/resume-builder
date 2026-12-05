@@ -7,7 +7,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useShallowQueryParam } from '@/lib/url-state';
 import { BlogHero } from './blog-hero';
 import { BlogFilterBar } from './blog-filter-bar';
@@ -24,6 +24,8 @@ export interface BlogPageProps {
 export function BlogPage({ onReadArticle }: BlogPageProps) {
   const router = useRouter();
   const locale = useLocale();
+  const tBlogPage = useTranslations('editorial.blogPage');
+  const fallbackNotice = tBlogPage('fallbackNotice');
   const allArticles = getArticles(locale);
   const [selectedCategory, setSelectedCategory] = useShallowQueryParam('category', {
     defaultValue: 'all',
@@ -54,6 +56,29 @@ export function BlogPage({ onReadArticle }: BlogPageProps) {
   return (
     <div className="blog-page">
       <BlogHero />
+      {fallbackNotice ? (
+        <div
+          style={{
+            maxWidth: 'var(--p-max-width)',
+            margin: '16px auto 0',
+            padding: '0 var(--p-sp-24)',
+          }}
+        >
+          <p
+            style={{
+              margin: 0,
+              padding: '10px 14px',
+              borderRadius: '10px',
+              border: '1px solid var(--border-primary)',
+              backgroundColor: 'var(--bg-secondary)',
+              fontSize: '12px',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            {fallbackNotice}
+          </p>
+        </div>
+      ) : null}
       <BlogFilterBar
         activeCategory={selectedCategory}
         onSelectCategory={(cat) => setSelectedCategory(cat as BlogCategory)}

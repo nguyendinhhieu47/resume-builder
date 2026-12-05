@@ -2,8 +2,10 @@
 
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
+import { useLocale, useTranslations } from 'next-intl';
 import { Plug, X } from 'lucide-react';
 import type { IssuedAgentToken } from '@/contracts/agent.contract';
+import { formatLocalizedDateTime } from '@/i18n/locales';
 import {
   getClientSessionSnapshot,
   getServerSessionSnapshot,
@@ -26,6 +28,8 @@ export function ConnectAgentDialog({
   documentId,
   ensureDocumentId,
 }: ConnectAgentDialogProps) {
+  const locale = useLocale();
+  const t = useTranslations('workspace.integrations');
   const sessionUser = useSyncExternalStore(
     subscribeClientSession,
     getClientSessionSnapshot,
@@ -59,7 +63,7 @@ export function ConnectAgentDialog({
       });
       setIssued(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create agent pairing');
+      setError(err instanceof Error ? err.message : t('pairingError'));
     } finally {
       setCreating(false);
     }
@@ -71,17 +75,15 @@ export function ConnectAgentDialog({
         className={styles.dialog}
         role="dialog"
         aria-modal="true"
-        aria-label="Connect AI Agent via MCP"
+        aria-label={t('dialogAria')}
         onClick={(e) => e.stopPropagation()}
       >
         <div className={styles.header}>
           <div>
-            <h3 className={styles.title}>Connect AI Agent (MCP)</h3>
-            <p className={styles.subtitle}>
-              Pair Claude Code, Codex, Antigravity, or Cursor to read and update this CV with automatic safety snapshots.
-            </p>
+            <h3 className={styles.title}>{t('dialogTitle')}</h3>
+            <p className={styles.subtitle}>{t('dialogSubtitle')}</p>
           </div>
-          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
+          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label={t('close')}>
             <X size={14} />
           </button>
         </div>
@@ -94,14 +96,14 @@ export function ConnectAgentDialog({
                 className={`${styles.pillOption} ${scopeMode === 'current' ? styles.pillOptionActive : ''}`}
                 onClick={() => setScopeMode('current')}
               >
-                This CV only (Recommended)
+                {t('scopeCurrent')}
               </button>
               <button
                 type="button"
                 className={`${styles.pillOption} ${scopeMode === 'workspace' ? styles.pillOptionActive : ''}`}
                 onClick={() => setScopeMode('workspace')}
               >
-                All documents
+                {t('scopeWorkspace')}
               </button>
             </div>
 
@@ -112,7 +114,7 @@ export function ConnectAgentDialog({
               disabled={creating}
             >
               <Plug size={13} />
-              <span>{creating ? 'Generating...' : 'Generate Pairing Token'}</span>
+              <span>{creating ? t('generatingBtn') : t('generatePairing')}</span>
             </button>
           </div>
         </div>
@@ -122,7 +124,7 @@ export function ConnectAgentDialog({
         {issued ? (
           <div className={styles.tokenBox}>
             <div className={styles.tokenWarning}>
-              Copy this setup snippet now — the pairing token ({issued.token.tokenPrefix}…) is shown once and expires after 2h idle (24h max).
+              {t('tokenWarning', { prefix: issued.token.tokenPrefix })}
             </div>
             <ClientConfigTabs token={issued.rawToken} />
           </div>
@@ -130,7 +132,7 @@ export function ConnectAgentDialog({
 
         {pairings.length > 0 ? (
           <div className={styles.listSection}>
-            <div className={styles.listTitle}>Active Pairings ({pairings.length})</div>
+            <div className={styles.listTitle}>{t('activePairings', { count: pairings.length })}</div>
             {pairings.map((p) => (
               <div key={p.id} className={styles.pairingItem}>
                 <div>
@@ -138,10 +140,10 @@ export function ConnectAgentDialog({
                     {p.clientName || p.name}
                   </div>
                   <div className={styles.pairingMeta}>
-                    {p.tokenPrefix}… · {p.documentId ? 'Scoped to 1 CV' : 'Workspace'} ·{' '}
+                    {p.tokenPrefix}… · {p.documentId ? t('scopedOneCv') : t('scopedWorkspace')} ·{' '}
                     {p.lastUsedAt
-                      ? `Last used ${new Date(p.lastUsedAt).toLocaleTimeString()}`
-                      : 'Waiting for agent'}
+                      ? t('lastUsed', { date: formatLocalizedDateTime(p.lastUsedAt, locale) })
+                      : t('waitingAgent')}
                   </div>
                 </div>
                 <button
@@ -149,7 +151,7 @@ export function ConnectAgentDialog({
                   className={styles.disconnectBtn}
                   onClick={() => void revokePairing(p.id)}
                 >
-                  Disconnect
+                  {t('disconnect')}
                 </button>
               </div>
             ))}
@@ -158,9 +160,9 @@ export function ConnectAgentDialog({
 
         {isGuest ? (
           <div className={styles.guestBanner}>
-            <span>Guest sessions keep data for 90 days. Save your account to keep CVs permanently and create long-lived PATs.</span>
+            <span>{t('guestNotice')}</span>
             <Link href="/register" className={styles.guestLink}>
-              Save Account
+              {t('signInToLink')}
             </Link>
           </div>
         ) : null}

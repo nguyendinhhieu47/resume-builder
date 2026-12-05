@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Check, Copy } from 'lucide-react';
 import {
   generateClientSnippets,
@@ -15,6 +16,7 @@ export interface ClientConfigTabsProps {
 }
 
 export function ClientConfigTabs({ token, mcpUrl }: ClientConfigTabsProps) {
+  const t = useTranslations('workspace.integrations');
   const [activeId, setActiveId] = useState<McpClientKind>('claude-code');
   const [copied, setCopied] = useState(false);
 
@@ -41,7 +43,7 @@ export function ClientConfigTabs({ token, mcpUrl }: ClientConfigTabsProps) {
 
   return (
     <div className={styles.wrapper}>
-      <div className={styles.tabs} role="tablist" aria-label="MCP Client">
+      <div className={styles.tabs} role="tablist" aria-label={t('mcpClientAria')}>
         {snippets.map((item) => (
           <button
             key={item.id}
@@ -64,7 +66,7 @@ export function ClientConfigTabs({ token, mcpUrl }: ClientConfigTabsProps) {
           <span>{active.filenameOrHint}</span>
           <button type="button" className={styles.copyBtn} onClick={handleCopy}>
             {copied ? <Check size={12} /> : <Copy size={12} />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
+            <span>{copied ? t('copied') : t('copy')}</span>
           </button>
         </div>
         <pre className={styles.pre}>

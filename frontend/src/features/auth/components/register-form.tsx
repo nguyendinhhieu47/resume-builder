@@ -6,6 +6,7 @@
 'use client';
 
 import React, { useState, useSyncExternalStore, useTransition } from 'react';
+import { useTranslations } from 'next-intl';
 
 import {
   getClientSessionSnapshot,
@@ -23,6 +24,7 @@ export interface RegisterFormProps {
 }
 
 export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterFormProps) {
+  const tAuth = useTranslations('workspace.auth');
   const sessionUser = useSyncExternalStore(
     subscribeClientSession,
     getClientSessionSnapshot,
@@ -42,12 +44,12 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
     setErrorMessage(null);
 
     if (password !== confirmPassword) {
-      setErrorMessage('Passwords do not match');
+      setErrorMessage(tAuth('passwordMismatch'));
       return;
     }
 
     if (password.length < 8) {
-      setErrorMessage('Password must be at least 8 characters');
+      setErrorMessage(tAuth('passwordTooShort'));
       return;
     }
 
@@ -57,7 +59,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
       }
       const result = await registerAction({ name, email, password, redirectTo });
       if (!result.success) {
-        setErrorMessage(result.error ?? 'Registration failed');
+        setErrorMessage(result.error ?? tAuth('registrationFailed'));
       } else {
         onSuccess?.();
       }
@@ -74,7 +76,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
       <div className={styles.fieldGroup}>
         <label htmlFor="register-name" className={styles.label}>
-          Full Name
+          {tAuth('fullNameLabel')}
         </label>
         <input
           id="register-name"
@@ -82,7 +84,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
           value={name}
           onChange={(e) => setName(e.target.value)}
           className={styles.input}
-          placeholder="John Doe"
+          placeholder={tAuth('fullNamePlaceholder')}
           required
           autoComplete="name"
           disabled={isPending}
@@ -91,7 +93,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
       <div className={styles.fieldGroup}>
         <label htmlFor="register-email" className={styles.label}>
-          Email
+          {tAuth('emailLabel')}
         </label>
         <input
           id="register-email"
@@ -99,7 +101,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className={styles.input}
-          placeholder="name@example.com"
+          placeholder={tAuth('emailPlaceholder')}
           required
           autoComplete="email"
           disabled={isPending}
@@ -108,7 +110,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
       <div className={styles.fieldGroup}>
         <label htmlFor="register-password" className={styles.label}>
-          Password
+          {tAuth('passwordLabel')}
         </label>
         <input
           id="register-password"
@@ -116,7 +118,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           className={styles.input}
-          placeholder="•••••••• (min 8 characters)"
+          placeholder={tAuth('passwordHintPlaceholder')}
           required
           autoComplete="new-password"
           disabled={isPending}
@@ -125,7 +127,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
       <div className={styles.fieldGroup}>
         <label htmlFor="register-confirm-password" className={styles.label}>
-          Confirm Password
+          {tAuth('confirmPasswordLabel')}
         </label>
         <input
           id="register-confirm-password"
@@ -133,7 +135,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
           value={confirmPassword}
           onChange={(e) => setConfirmPassword(e.target.value)}
           className={styles.input}
-          placeholder="••••••••"
+          placeholder={tAuth('passwordPlaceholder')}
           required
           autoComplete="new-password"
           disabled={isPending}
@@ -151,7 +153,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
         className={`${styles.submitButton} prism-rim prism-rim--pill`}
         disabled={isPending || !isFormValid}
       >
-        {isPending ? 'Creating Account...' : 'Create Account'}
+        {isPending ? tAuth('creatingAccount') : tAuth('createAccount')}
       </button>
     </form>
   );

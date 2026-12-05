@@ -19,9 +19,19 @@ import {
   Globe,
   Pencil,
 } from 'lucide-react';
+import { useLocale, useTranslations } from 'next-intl';
 import { PillTabs } from '@/components/pill-tabs';
+import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import type { IndustryPresetId } from '@/contracts/cv.contract';
+import {
+  LOCALE_META,
+  SUPPORTED_LOCALES,
+  formatLocalizedDate,
+  resolveDocumentLanguage,
+  type DocumentLanguage,
+} from '@/i18n/locales';
 import { createStarterCvForIndustry, getIndustryCopy } from '@/lib/resume-presets';
+import { detectCjkFontPack, warmPdfEngine } from '@/lib/pdf-engine/forme-client';
 import {
   type StoredDocumentRecord,
   fetchWorkspaceDocuments,
@@ -38,6 +48,8 @@ import styles from './dashboard-view.module.css';
 type DocFilter = 'all' | 'resume' | 'cover_letter' | 'trash';
 
 export function DashboardView() {
+  const locale = useLocale();
+  const t = useTranslations('workspace.dashboard');
   const router = useRouter();
   const searchParams = useSearchParams();
   const tabParam = searchParams.get('tab');
@@ -72,6 +84,7 @@ export function DashboardView() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [newResumeModalOpen, setNewResumeModalOpen] = useState(false);
   const [selectedIndustry, setSelectedIndustry] = useState<IndustryPresetId>('general');
+  const [selectedDocLang, setSelectedDocLang] = useState<DocumentLanguage>('auto');
   const [preselectedTemplateId, setPreselectedTemplateId] = useState<string | null>(null);
 
   const reloadAll = useCallback(async () => {
@@ -81,7 +94,10 @@ export function DashboardView() {
 
     // Seed initial multi-industry starter CV in workspace if empty on first visit
     if (active.length === 0 && trash.length === 0) {
-      const starter = createStarterCvForIndustry('general');
+      const starter = createStarterCvForIndustry(
+        'general',
+        resolveDocumentLanguage('auto', locale)
+      );
       const seeded = await createWorkspaceDocument({
         docType: 'resume',
         title: starter.title,
@@ -95,7 +111,7 @@ export function DashboardView() {
     setDocs(active);
     setTrashedDocs(trash);
     setLoading(false);
-  }, []);
+  }, [locale]);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
@@ -129,9 +145,10 @@ export function DashboardView() {
 
   const handleConfirmCreateResume = async (industry: IndustryPresetId) => {
     const chosenTemplateId = preselectedTemplateId;
+    const docLang = resolveDocumentLanguage(selectedDocLang, locale);
     setNewResumeModalOpen(false);
     setPreselectedTemplateId(null);
-    const starter = createStarterCvForIndustry(industry);
+    const starter = createStarterCvForIndustry(industry, docLang);
     const resumeCount = docs.filter((d) => d.docType === 'resume').length + 1;
     const created = await createWorkspaceDocument({
       docType: 'resume',
@@ -147,7 +164,7 @@ export function DashboardView() {
     const firstResume = docs.find((d) => d.docType === 'resume');
     const created = await createWorkspaceDocument({
       docType: 'cover_letter',
-      title: `Cover Letter (${docs.filter((d) => d.docType === 'cover_letter').length + 1})`,
+      title: `${t('defaultCoverLetterTitle')} (${docs.filter((d) => d.docType === 'cover_letter').length + 1})`,
       templateId: firstResume?.templateId || 'harvard-ats-clean',
       linkedResumeId: firstResume?.id ?? null,
       designConfig: firstResume?.designConfig,
@@ -207,18 +224,20 @@ export function DashboardView() {
 
   const tabItems = useMemo(
     () => [
-      { id: 'all' as DocFilter, label: `All (${docs.length})` },
+      { id: 'all' as DocFilter, label: t('tabAll', { count: docs.length }) },
       {
         id: 'resume' as DocFilter,
-        label: `Resumes (${docs.filter((d) => d.docType === 'resume').length})`,
+        label: t('tabResumes', { count: docs.filter((d) => d.docType === 'resume').length }),
       },
       {
         id: 'cover_letter' as DocFilter,
-        label: `Cover Letters (${docs.filter((d) => d.docType === 'cover_letter').length})`,
+        label: t('tabCoverLetters', {
+          count: docs.filter((d) => d.docType === 'cover_letter').length,
+        }),
       },
-      { id: 'trash' as DocFilter, label: `Trash 30d (${trashedDocs.length})` },
+      { id: 'trash' as DocFilter, label: t('tabTrash', { count: trashedDocs.length }) },
     ],
-    [docs, trashedDocs]
+    [docs, trashedDocs, t]
   );
 
   const username = userSummary?.username || 'guest';
@@ -227,20 +246,18 @@ export function DashboardView() {
     <div className={styles.page}>
       <header className={styles.hero}>
         <div>
-          <h1 className={styles.heroTitle}>Documents</h1>
-          <p className={styles.heroSub}>
-            Create, organize, and share your resumes and cover letters.
-          </p>
+          <h1 className={styles.heroTitle}>{t('title')}</h1>
+          <p className={styles.heroSub}>{t('subtitle')}</p>
         </div>
 
         <div className={styles.heroActions}>
           <button type="button" className="btn btn--secondary" onClick={handleCreateCoverLetter}>
             <Mail size={14} />
-            <span>New Cover Letter</span>
+            <span>{t('newCoverLetter')}</span>
           </button>
           <button type="button" className="btn btn--primary prism-rim prism-rim--pill" onClick={handleCreateResume}>
             <Plus size={15} />
-            <span>New Resume</span>
+            <span>{t('newResume')}</span>
           </button>
         </div>
       </header>
@@ -250,7 +267,7 @@ export function DashboardView() {
           items={tabItems}
           value={filter}
           onChange={handleFilterChange}
-          ariaLabel="Document categories"
+          ariaLabel={t('title')}
         />
 
         <div className={styles.rightTools}>
@@ -259,18 +276,18 @@ export function DashboardView() {
             <input
               type="text"
               className={styles.searchInput}
-              placeholder="Search title, slug, template..."
+              placeholder={t('searchPlaceholder')}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </label>
 
-          <div className={styles.viewToggle} role="group" aria-label="Layout mode">
+          <div className={styles.viewToggle} role="group" aria-label={t('gridView')}>
             <button
               type="button"
               className={`${styles.viewBtn} ${layout === 'grid' ? styles.viewBtnActive : ''}`}
               onClick={() => setLayout('grid')}
-              title="Grid view"
+              title={t('gridView')}
             >
               <LayoutGrid size={14} />
             </button>
@@ -278,7 +295,7 @@ export function DashboardView() {
               type="button"
               className={`${styles.viewBtn} ${layout === 'list' ? styles.viewBtnActive : ''}`}
               onClick={() => setLayout('list')}
-              title="List view"
+              title={t('listView')}
             >
               <List size={14} />
             </button>
@@ -287,16 +304,39 @@ export function DashboardView() {
       </div>
 
       {loading ? (
-        <div className={styles.emptyState}>Loading documents...</div>
+        <DelayedSkeletonContainer
+          className={layout === 'grid' ? styles.grid : styles.list}
+          ariaLabel={t('loadingDocs')}
+        >
+          {Array.from({ length: layout === 'grid' ? 6 : 5 }).map((_, idx) => (
+            <article
+              key={idx}
+              className={`${styles.card} ${layout === 'list' ? styles.cardList : ''}`}
+              aria-hidden="true"
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
+                <div className={styles.badgeRow}>
+                  <Skeleton width={68} height={20} radius={9999} />
+                  <Skeleton width={88} height={20} radius={9999} />
+                </div>
+                <Skeleton width={idx % 2 === 0 ? '68%' : '54%'} height={20} radius={6} />
+                <Skeleton width={idx % 2 === 0 ? '52%' : '44%'} height={12} radius={4} />
+              </div>
+              <div className={styles.cardActions}>
+                <Skeleton width={104} height={30} radius={9999} />
+                <Skeleton width={30} height={30} radius={9999} />
+                <Skeleton width={30} height={30} radius={9999} />
+              </div>
+            </article>
+          ))}
+        </DelayedSkeletonContainer>
       ) : visibleItems.length === 0 ? (
         <div className={styles.emptyState}>
           <strong>
-            {filter === 'trash' ? 'Trash is empty' : 'No matching documents found'}
+            {filter === 'trash' ? t('trashEmpty') : t('noDocsFound')}
           </strong>
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            {filter === 'trash'
-              ? 'Deleted resumes and cover letters stay recoverable here for 30 days.'
-              : 'Create a new resume or cover letter to get started.'}
+            {filter === 'trash' ? t('trashHint') : t('emptyHint')}
           </span>
         </div>
       ) : (
@@ -308,6 +348,15 @@ export function DashboardView() {
                 : `/cv-builder?id=${doc.id}`;
             const owner = doc.ownerUsername || username;
             const publicPath = `/r/${owner}/${doc.slug}`;
+            const warmForDoc = () => {
+              const preferredLang =
+                doc.designConfig?.documentLanguage &&
+                doc.designConfig.documentLanguage !== 'auto'
+                  ? doc.designConfig.documentLanguage
+                  : undefined;
+              const cjkPack = detectCjkFontPack(JSON.stringify(doc.content), preferredLang);
+              warmPdfEngine('serif', cjkPack);
+            };
 
             return (
               <article
@@ -320,11 +369,11 @@ export function DashboardView() {
                       <span className={styles.pillBadge}>
                         {doc.docType === 'cover_letter' ? (
                           <>
-                            <Mail size={11} /> Cover Letter
+                            <Mail size={11} /> {t('badgeCoverLetter')}
                           </>
                         ) : (
                           <>
-                            <FileText size={11} /> Resume
+                            <FileText size={11} /> {t('badgeResume')}
                           </>
                         )}
                       </span>
@@ -332,7 +381,7 @@ export function DashboardView() {
                       {doc.isPublic && (
                         <span className={`${styles.pillBadge} ${styles.pillBadgeLive}`}>
                           {doc.hasSharePassword ? <Lock size={10} /> : <Globe size={10} />}
-                          Public
+                          {t('badgePublic')}
                         </span>
                       )}
                     </div>
@@ -340,13 +389,16 @@ export function DashboardView() {
 
                   <h2 className={styles.cardTitle}>{doc.title}</h2>
                   <div className={styles.cardMeta}>
-                    <span>Updated {new Date(doc.updatedAt).toLocaleDateString()}</span>
+                    <span>{t('updatedAt', { date: formatLocalizedDate(doc.updatedAt, locale) })}</span>
                     {doc.docType === 'resume' && typeof doc.atsScore === 'number' && (
-                      <span>· ATS {doc.atsScore}%</span>
+                      <span>{t('atsLabel', { score: doc.atsScore })}</span>
                     )}
                     {doc.isPublic && (
                       <span>
-                        · {doc.viewCount} views · {doc.downloadCount} downloads
+                        {t('viewsDownloads', {
+                          views: doc.viewCount,
+                          downloads: doc.downloadCount,
+                        })}
                       </span>
                     )}
                   </div>
@@ -360,15 +412,17 @@ export function DashboardView() {
                       onClick={() => handleRestore(doc.id)}
                     >
                       <RotateCcw size={12} />
-                      <span>Restore</span>
+                      <span>{t('restore')}</span>
                     </button>
                   ) : (
                     <>
                       <Link
                         href={editHref}
                         className={`${styles.pillAction} ${styles.pillActionPrimary}`}
+                        onMouseEnter={warmForDoc}
+                        onFocus={warmForDoc}
                       >
-                        <span>Open Editor</span>
+                        <span>{t('openEditor')}</span>
                       </Link>
                       <button
                         type="button"
@@ -377,7 +431,7 @@ export function DashboardView() {
                           setRenameDoc(doc);
                           setRenameTitle(doc.title);
                         }}
-                        title="Rename"
+                        title={t('rename')}
                       >
                         <Pencil size={12} />
                       </button>
@@ -385,7 +439,7 @@ export function DashboardView() {
                         type="button"
                         className={styles.pillAction}
                         onClick={() => handleDuplicate(doc.id)}
-                        title="Duplicate"
+                        title={t('duplicate')}
                       >
                         <Copy size={12} />
                       </button>
@@ -396,17 +450,17 @@ export function DashboardView() {
                           setShareDoc(doc);
                           setSharePassword('');
                         }}
-                        title="Public Share Settings"
+                        title={t('shareTitle')}
                       >
                         <Share2 size={12} />
-                        <span>Share</span>
+                        <span>{t('shareTitle')}</span>
                       </button>
                       {doc.isPublic && (
                         <Link
                           href={publicPath}
                           target="_blank"
                           className={styles.pillAction}
-                          title="Open Public View"
+                          title={t('openPublicView')}
                         >
                           <ExternalLink size={12} />
                         </Link>
@@ -415,7 +469,7 @@ export function DashboardView() {
                         type="button"
                         className={styles.pillAction}
                         onClick={() => handleTrash(doc.id)}
-                        title="Move to 30-day Trash"
+                        title={t('deleteTitle')}
                       >
                         <Trash2 size={12} />
                       </button>
@@ -438,25 +492,83 @@ export function DashboardView() {
         >
           <div
             className={styles.modalCard}
-            style={{ maxWidth: '520px' }}
+            style={{ maxWidth: '560px' }}
             onClick={(e) => e.stopPropagation()}
           >
-            <h3 style={{ margin: 0 }}>Create New Resume — Choose Your Field</h3>
+            <h3 style={{ margin: 0 }}>{t('modalNewTitle')}</h3>
             <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-              EzCV tailors section order, headings, social links, and starter examples to your industry. You can switch anytime inside the editor.
+              {t('modalNewSubtitle')}
             </p>
             {preselectedTemplateId ? (
               <div>
                 <span className={styles.pillBadge}>
-                  Selected Template: {preselectedTemplateId}
+                  {t('templateChip', { templateId: preselectedTemplateId })}
                 </span>
               </div>
             ) : null}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '4px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {t('docLanguageLabel')}
+              </span>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                {t('docLanguageHint')}
+              </span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDocLang('auto')}
+                  style={{
+                    padding: '6px 12px',
+                    borderRadius: '9999px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    border:
+                      selectedDocLang === 'auto'
+                        ? '1.5px solid var(--signal-accent)'
+                        : '1px solid var(--border-secondary)',
+                    background:
+                      selectedDocLang === 'auto' ? 'var(--bg-elevated)' : 'var(--bg-sunken)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  Auto ({LOCALE_META[resolveDocumentLanguage('auto', locale)].nativeLabel})
+                </button>
+                {SUPPORTED_LOCALES.map((code) => {
+                  const active = selectedDocLang === code;
+                  return (
+                    <button
+                      key={code}
+                      type="button"
+                      onClick={() => setSelectedDocLang(code)}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '9999px',
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                        border: active
+                          ? '1.5px solid var(--signal-accent)'
+                          : '1px solid var(--border-secondary)',
+                        background: active ? 'var(--bg-elevated)' : 'var(--bg-sunken)',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      {LOCALE_META[code].nativeLabel}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {t('industryLabel')}
+              </span>
               {(['general', 'business', 'creative', 'tech', 'academic'] as IndustryPresetId[]).map(
                 (ind) => {
-                  const copy = getIndustryCopy(ind, 'en');
+                  const copy = getIndustryCopy(ind, locale);
                   const active = selectedIndustry === ind;
                   return (
                     <button
@@ -491,14 +603,14 @@ export function DashboardView() {
                 className="btn btn--secondary"
                 onClick={handleCloseNewResumeModal}
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button
                 type="button"
                 className="btn btn--primary"
                 onClick={() => void handleConfirmCreateResume(selectedIndustry)}
               >
-                Create Resume
+                {t('createAndOpen')}
               </button>
             </div>
           </div>
@@ -518,7 +630,7 @@ export function DashboardView() {
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleSaveRename}
           >
-            <h3 style={{ margin: 0 }}>Rename Document</h3>
+            <h3 style={{ margin: 0 }}>{t('modalRenameTitle')}</h3>
             <input
               type="text"
               className={styles.input}
@@ -532,10 +644,10 @@ export function DashboardView() {
                 className="btn btn--secondary"
                 onClick={() => setRenameDoc(null)}
               >
-                Cancel
+                {t('cancel')}
               </button>
               <button type="submit" className="btn btn--primary">
-                Save Title
+                {t('saveTitle')}
               </button>
             </div>
           </form>
@@ -551,9 +663,9 @@ export function DashboardView() {
           aria-modal="true"
         >
           <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: 0 }}>Share “{shareDoc.title}”</h3>
+            <h3 style={{ margin: 0 }}>{t('modalShareTitle')} — “{shareDoc.title}”</h3>
             <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-              Publish a read-only link with PDF download and optional password protection.
+              {t('modalShareSubtitle')}
             </p>
 
             <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
@@ -562,18 +674,23 @@ export function DashboardView() {
                 checked={shareDoc.isPublic}
                 onChange={(e) => handleTogglePublic(shareDoc, e.target.checked)}
               />
-              <span>Enable public link (`/r/{shareDoc.ownerUsername || username}/{shareDoc.slug}`)</span>
+              <span>
+                {t('sharePublicToggle', {
+                  username: shareDoc.ownerUsername || username,
+                  slug: shareDoc.slug,
+                })}
+              </span>
             </label>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <label style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                Optional Access Password {shareDoc.hasSharePassword ? '(Currently set)' : '(None)'}
+                {t('sharePasswordLabel')}
               </label>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <input
                   type="password"
                   className={styles.input}
-                  placeholder="Leave empty or enter new password..."
+                  placeholder={t('sharePasswordPlaceholder')}
                   value={sharePassword}
                   onChange={(e) => setSharePassword(e.target.value)}
                 />
@@ -592,7 +709,7 @@ export function DashboardView() {
                     }
                   }}
                 >
-                  Apply
+                  {t('saveShareSettings')}
                 </button>
               </div>
             </div>
@@ -615,7 +732,7 @@ export function DashboardView() {
                     setTimeout(() => setCopiedId(null), 2000);
                   }}
                 >
-                  {copiedId === shareDoc.id ? 'Copied!' : 'Copy URL'}
+                  {copiedId === shareDoc.id ? t('copied') : t('copyShareLink')}
                 </button>
               </div>
             )}
@@ -626,7 +743,7 @@ export function DashboardView() {
                 className="btn btn--ghost"
                 onClick={() => setShareDoc(null)}
               >
-                Done
+                {t('close')}
               </button>
             </div>
           </div>
