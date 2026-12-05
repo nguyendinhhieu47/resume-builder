@@ -8,21 +8,15 @@
 
 import type { Metadata } from 'next';
 import React from 'react';
-import { getLocale } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
 
 import { BlogPage } from '@/features/blog';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = await getLocale();
-  const isVi = locale === 'vi';
-
+  const t = await getTranslations('common.metadata');
   return {
-    title: isVi
-      ? 'Bài Viết Kỹ Thuật & Thiết Kế Hệ Thống'
-      : 'Engineering Articles & System Design',
-    description: isVi
-      ? 'Phân tích chuyên sâu về hệ thống phân tán, bộ phân tích cú pháp CV chuẩn ATS, triệt tiêu PageCache và hiệu năng bare-metal.'
-      : 'Deep dives into high-throughput systems, ATS vector search kernels, PageCache elimination, and bare-metal performance.',
+    title: t('blogTitle'),
+    description: t('blogDesc'),
   };
 }
 

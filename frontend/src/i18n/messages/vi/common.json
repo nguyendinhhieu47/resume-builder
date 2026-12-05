@@ -27,6 +27,18 @@
     "signOut": "Đăng xuất"
   },
   "footer": {
+    "company": "EzCV · Trình tạo CV chuẩn ATS",
+    "signupLabel": "Nhận mẹo viết CV chuẩn ATS & cập nhật mới",
+    "placeholder": "Địa chỉ email",
+    "subscribeAria": "Đăng ký nhận tin",
+    "subscribedMessage": "Đã đăng ký — cảm ơn bạn!",
+    "invalidEmailMessage": "Vui lòng nhập địa chỉ email hợp lệ.",
+    "failedMessage": "Có lỗi xảy ra — vui lòng thử lại.",
+    "socialAria": "Điều hướng",
+    "legalAria": "Pháp lý",
+    "github": "GitHub",
+    "privacy": "Chính sách bảo mật",
+    "terms": "Điều khoản sử dụng",
     "brandDesc": "Công cụ tạo CV và thư xin việc mã nguồn mở, tập trung vào bố cục rõ ràng, so khớp tin tuyển dụng và xuất PDF sắc nét.",
     "platform": "Nền tảng",
     "createCv": "Tạo CV",
@@ -52,6 +64,27 @@
     "mergeHint": "Các CV và mục theo dõi ứng tuyển bạn tạo ở chế độ khách sẽ được chuyển vào tài khoản sau khi đăng nhập.",
     "guestUpgradeTitle": "Giữ nguyên dữ liệu hiện có",
     "guestUpgradeNotice": "Các CV và kết nối bạn đã thiết lập ở chế độ khách sẽ tự động được giữ lại trong tài khoản mới."
+  },
+  "languageSwitcher": {
+    "ariaLabel": "Chọn ngôn ngữ giao diện"
+  },
+  "metadata": {
+    "homeTitle": "EzCV — Trình tạo CV chuẩn ATS & Tối ưu Hồ sơ miễn phí",
+    "homeDesc": "Tạo CV chuẩn ATS, chấm điểm hồ sơ theo mô tả công việc thực tế và xuất PDF sắc nét. Miễn phí, mã nguồn mở và bảo mật.",
+    "templatesTitle": "Kho Mẫu CV",
+    "templatesDesc": "Khám phá bộ sưu tập mẫu CV 1 cột và 2 cột rõ ràng, dễ đọc và xuất PDF tức thì.",
+    "blogTitle": "Bài Viết Kỹ Thuật & Thiết Kế Hệ Thống",
+    "blogDesc": "Phân tích chuyên sâu về bộ lọc ATS, CV đa ngôn ngữ và kiến trúc PDF WASM trên trình duyệt.",
+    "dashboardTitle": "Bảng điều khiển — Quản lý CV & Thư xin việc",
+    "dashboardDesc": "Quản lý CV chuẩn ATS, thư xin việc, liên kết chia sẻ công khai và thùng rác khôi phục 30 ngày.",
+    "applicationsTitle": "Theo dõi Ứng tuyển — Bảng Kanban & Quy trình",
+    "applicationsDesc": "Theo dõi trạng thái ứng tuyển qua các bước Đã lưu, Đã nộp, Phỏng vấn, Nhận Offer và Từ chối.",
+    "integrationsTitle": "Kết nối AI Agent (MCP) & Mã truy cập",
+    "integrationsDesc": "Kết nối Claude Code, Codex, Cursor hoặc Antigravity với không gian làm việc EzCV qua MCP.",
+    "cvBuilderTitle": "Tạo CV — Tối ưu ATS & Xem trước trực tiếp",
+    "cvBuilderDesc": "Trình tạo CV đa ngôn ngữ chuẩn ATS với xem trước A4, font CJK và đối chiếu JD thông minh.",
+    "coverLetterTitle": "Trình soạn Thư xin việc",
+    "coverLetterDesc": "Viết thư xin việc đồng bộ cùng CV và xuất trực tiếp ra file PDF sắc nét."
   },
   "general": {
     "savedLocally": "Đã lưu nội bộ",

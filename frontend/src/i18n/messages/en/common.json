@@ -27,6 +27,18 @@
     "signOut": "Sign out"
   },
   "footer": {
+    "company": "EzCV · ATS CV Builder",
+    "signupLabel": "Get ATS resume tips & product updates",
+    "placeholder": "Email address",
+    "subscribeAria": "Subscribe",
+    "subscribedMessage": "Subscribed — thank you!",
+    "invalidEmailMessage": "Please enter a valid email address.",
+    "failedMessage": "Something went wrong — please try again.",
+    "socialAria": "Navigation",
+    "legalAria": "Legal",
+    "github": "GitHub",
+    "privacy": "Privacy Policy",
+    "terms": "Terms & Conditions",
     "brandDesc": "An open-source resume and cover letter builder focused on clear writing, helpful job matching, and reliable PDF export.",
     "platform": "Platform",
     "createCv": "Create CV",
@@ -52,6 +64,27 @@
     "mergeHint": "Your unsaved guest resumes and job tracker entries will be moved into your account after signing in.",
     "guestUpgradeTitle": "Guest drafts included",
     "guestUpgradeNotice": "Your current guest resumes and connected tools stay linked to this new account automatically."
+  },
+  "languageSwitcher": {
+    "ariaLabel": "Select interface language"
+  },
+  "metadata": {
+    "homeTitle": "EzCV — Free ATS CV Builder & Resume Optimizer",
+    "homeDesc": "Craft Harvard-standard ATS resumes, score your profile against real job descriptions, and export crisp PDFs. Free, open-source, and private.",
+    "templatesTitle": "Resume Templates",
+    "templatesDesc": "Browse clean single-column and two-column resume templates ready for clear reading and instant PDF export.",
+    "blogTitle": "Engineering Articles & System Design",
+    "blogDesc": "Deep dives into ATS parsing, multilingual resumes, and client-side WASM PDF architecture.",
+    "dashboardTitle": "Workspace Dashboard — Resumes & Cover Letters",
+    "dashboardDesc": "Manage your ATS resumes, cover letters, public share links, and 30-day version trash.",
+    "applicationsTitle": "Job Application Tracker — Kanban & Pipeline",
+    "applicationsDesc": "Track job applications across Saved, Applied, Interviewing, Offer, and Rejected stages.",
+    "integrationsTitle": "AI Agent Integrations (MCP) & Tokens",
+    "integrationsDesc": "Connect Claude Code, Codex, Cursor, or Antigravity to your EzCV workspace via MCP.",
+    "cvBuilderTitle": "Create CV — ATS Optimizer & Live Preview",
+    "cvBuilderDesc": "Multilingual ATS resume builder with live A4 preview, CJK fonts, and semantic JD matching.",
+    "coverLetterTitle": "Cover Letter Builder",
+    "coverLetterDesc": "Write clean cover letters paired with your resume and export them directly to PDF."
   },
   "general": {
     "savedLocally": "Saved locally",

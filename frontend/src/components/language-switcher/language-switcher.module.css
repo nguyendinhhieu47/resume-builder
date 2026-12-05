@@ -1,7 +1,7 @@
-/**
- * @file language-switcher.module.css
- * @description Modern rounded pill styling for the Language Switcher toggle.
- */
+.wrapper {
+  position: relative;
+  display: inline-flex;
+}
 
 .switcherBtn {
   display: inline-flex;
@@ -45,4 +45,86 @@
 .localeText {
   color: var(--text-primary);
   font-weight: 700;
+}
+
+.chevron {
+  transition: transform var(--p-dur-fast) var(--p-ease-out);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.menu {
+  position: absolute;
+  min-width: 172px;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-primary);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.menuBottom {
+  top: calc(100% + 6px);
+}
+
+.menuTop {
+  bottom: calc(100% + 6px);
+}
+
+.menuRight {
+  right: 0;
+}
+
+.menuLeft {
+  left: 0;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--p-font-display);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.option:hover {
+  background-color: var(--signal-accent-dim);
+  color: var(--text-primary);
+}
+
+.optionActive {
+  background-color: var(--signal-accent-dim);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+
+.optionMain {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.optionCode {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  color: var(--text-tertiary);
+  min-width: 28px;
 }

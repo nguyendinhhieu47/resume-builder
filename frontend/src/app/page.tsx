@@ -8,14 +8,17 @@
 
 import type { Metadata } from 'next';
 import React from 'react';
+import { getTranslations } from 'next-intl/server';
 
 import { PortfolioPage } from '@/features/portfolio';
 
-export const metadata: Metadata = {
-  title: 'EzCV — Free ATS CV Builder & Resume Optimizer for Engineers',
-  description:
-    'Craft Harvard-standard ATS resumes, score your profile against real job descriptions, and fix missing skills with semantic matching. Free, open-source, and client-side private.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('common.metadata');
+  return {
+    title: t('homeTitle'),
+    description: t('homeDesc'),
+  };
+}
 
 export default function HomePage() {
   return <PortfolioPage />;

@@ -208,6 +208,12 @@ export type ShutterGlyphFooterProps = {
   year?: number
   signupLabel?: string
   placeholder?: string
+  subscribeAriaLabel?: string
+  subscribedMessage?: string
+  invalidEmailMessage?: string
+  failedMessage?: string
+  socialAriaLabel?: string
+  legalAriaLabel?: string
   onSubscribe?: (email: string) => void | boolean | Promise<void | boolean>
   socials?: FooterLink[]
   legal?: FooterLink[]
@@ -371,6 +377,12 @@ export default function ShutterGlyphFooter({
   year = new Date().getFullYear(),
   signupLabel = "Sign up for the latest work, news & insights",
   placeholder = "Email address",
+  subscribeAriaLabel = "Subscribe",
+  subscribedMessage = "You're on the list",
+  invalidEmailMessage = "That doesn't look like an email",
+  failedMessage = "Couldn't sign you up. Try again",
+  socialAriaLabel = "Social",
+  legalAriaLabel = "Legal",
   onSubscribe,
   socials = DEFAULT_SOCIALS,
   legal = DEFAULT_LEGAL,
@@ -528,11 +540,11 @@ export default function ShutterGlyphFooter({
 
   const message =
     state === "error"
-      ? "That doesn't look like an email"
+      ? invalidEmailMessage
       : state === "failed"
-        ? "Couldn't sign you up. Try again"
+        ? failedMessage
         : state === "sending"
-          ? "Sending"
+          ? "..."
           : ""
 
   const vars = {
@@ -567,9 +579,9 @@ export default function ShutterGlyphFooter({
             {state === "done" ? (
               <div className="sgf-done" role="status">
                 <Check />
-                <span>You&apos;re on the list</span>
+                <span>{subscribedMessage}</span>
                 <button type="button" onClick={reset}>
-                  Undo
+                  ×
                 </button>
               </div>
             ) : (
@@ -592,7 +604,7 @@ export default function ShutterGlyphFooter({
                     if (state === "error" || state === "failed") setState("idle")
                   }}
                 />
-                <button className="sgf-go" type="submit" aria-label="Subscribe" disabled={state === "sending"}>
+                <button className="sgf-go" type="submit" aria-label={subscribeAriaLabel} disabled={state === "sending"}>
                   {state === "sending" ? (
                     <span className="sgf-spin" aria-hidden="true">
                       {still ? "…" : "|/-\\"[spin % 4]}
@@ -610,7 +622,7 @@ export default function ShutterGlyphFooter({
         </form>
 
         {socials.length > 0 && (
-          <nav aria-label="Social">
+          <nav aria-label={socialAriaLabel}>
             <ul className="sgf-list">
               {socials.map((l, i) => (
                 <ScrambleLink key={l.label + i} link={l} still={still} onFollow={follow} style={delay(2 + i)} />
@@ -624,7 +636,7 @@ export default function ShutterGlyphFooter({
         </p>
 
         {legal.length > 0 && (
-          <nav aria-label="Legal">
+          <nav aria-label={legalAriaLabel}>
             <ul className="sgf-list">
               {legal.map((l, i) => (
                 <ScrambleLink key={l.label + i} link={l} still={still} onFollow={follow} style={delay(3 + socials.length + i)} />

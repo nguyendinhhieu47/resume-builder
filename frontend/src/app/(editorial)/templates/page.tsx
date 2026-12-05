@@ -8,13 +8,16 @@
 
 import type { Metadata } from 'next';
 import React from 'react';
+import { getTranslations } from 'next-intl/server';
 import { TemplateGallery } from '@/features/cv-workbench';
 
-export const metadata: Metadata = {
-  title: 'Resume Templates',
-  description:
-    'Browse clean single-column and two-column resume templates ready for clear reading and instant PDF export.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('common.metadata');
+  return {
+    title: t('templatesTitle'),
+    description: t('templatesDesc'),
+  };
+}
 
 export default function TemplatesPage() {
   return <TemplateGallery variant="public" />;

@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import React from 'react';
+import { getTranslations } from 'next-intl/server';
 import { TemplateGallery } from '@/features/cv-workbench';
 
-export const metadata: Metadata = {
-  title: 'Templates — Workspace',
-  description:
-    'Browse 32 curated resume templates and launch a new resume directly inside your EzCV workspace.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('common.metadata');
+  return {
+    title: t('templatesTitle'),
+    description: t('templatesDesc'),
+  };
+}
 
 export default function WorkspaceTemplatesPage() {
   return <TemplateGallery variant="workspace" />;

@@ -144,7 +144,11 @@ function WorkspaceSidebarContent() {
 
         <div className={styles.prefsRow}>
           <div className={styles.prefsLangWrap}>
-            <LanguageSwitcher style={{ height: '28px', padding: '0 10px', fontSize: '11px' }} />
+            <LanguageSwitcher
+              placement="top"
+              align="left"
+              style={{ height: '28px', padding: '0 10px', fontSize: '11px' }}
+            />
           </div>
           <button
             type="button"

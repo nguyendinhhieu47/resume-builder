@@ -7,24 +7,25 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 import { getRequestConfig } from 'next-intl/server';
+import {
+  DEFAULT_LOCALE,
+  SUPPORTED_LOCALES,
+  normalizeLocale,
+  type AppLocale,
+} from './locales';
 
-export const SUPPORTED_LOCALES = ['vi', 'en'] as const;
-export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
-export const DEFAULT_LOCALE: AppLocale = 'vi';
+export { DEFAULT_LOCALE, SUPPORTED_LOCALES, type AppLocale };
 
 export default getRequestConfig(async () => {
   const cookieStore = await cookies();
-  const savedLocale = cookieStore.get('NEXT_LOCALE')?.value as AppLocale | undefined;
+  const savedLocale = cookieStore.get('NEXT_LOCALE')?.value;
+  const locale: AppLocale = normalizeLocale(savedLocale);
 
-  const locale: AppLocale =
-    savedLocale && SUPPORTED_LOCALES.includes(savedLocale)
-      ? savedLocale
-      : DEFAULT_LOCALE;
-
-  const [common, editorial, workbench] = await Promise.all([
+  const [common, editorial, workbench, workspace] = await Promise.all([
     import(`./messages/${locale}/common.json`),
     import(`./messages/${locale}/editorial.json`),
     import(`./messages/${locale}/workbench.json`),
+    import(`./messages/${locale}/workspace.json`),
   ]);
 
   return {
@@ -33,6 +34,7 @@ export default getRequestConfig(async () => {
       common: common.default,
       editorial: editorial.default,
       workbench: workbench.default,
+      workspace: workspace.default,
     },
   };
 });

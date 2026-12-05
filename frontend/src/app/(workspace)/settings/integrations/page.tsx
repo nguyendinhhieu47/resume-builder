@@ -1,13 +1,17 @@
 import type { Metadata } from 'next';
 import React from 'react';
 import { redirect } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import { verifySession } from '@/lib/auth/dal';
 import { IntegrationsPanel } from '@/features/agent-integrations';
 
-export const metadata: Metadata = {
-  title: 'AI Agent Integrations (MCP) — EzCV',
-  description: 'Connect Claude Code, Codex, Antigravity, or Cursor to EzCV via Model Context Protocol.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('common.metadata');
+  return {
+    title: t('integrationsTitle'),
+    description: t('integrationsDesc'),
+  };
+}
 
 export default async function AgentIntegrationsPage() {
   const session = await verifySession();

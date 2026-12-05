@@ -84,6 +84,19 @@
     "workspaceTitle": "Templates",
     "workspaceDesc": "Pick a layout to start a new resume in your workspace.",
     "searchPlaceholder": "Search templates by role or keywords...",
+    "clearSearch": "Clear search",
+    "catAll": "All",
+    "catAtsStandard": "ATS Standard",
+    "catModern": "Modern",
+    "catCreative": "Creative Studio",
+    "catEngineering": "Engineering",
+    "catExecutive": "Executive",
+    "showingCount": "Showing {visible} of {total} templates",
+    "oneCol": "1-Column",
+    "twoCol": "2-Column",
+    "twoColHybrid": "2-Column Hybrid",
+    "atsVerified": "{score}% ATS Verified",
+    "close": "Close",
     "useTemplate": "Use Template",
     "inspect": "Inspect",
     "targetRoles": "Best For",
@@ -97,6 +110,7 @@
     "heroDesc": "Practical notes on writing clearer resumes, how applicant tracking systems read PDFs, and how EzCV is built."
   },
   "blogPage": {
+    "fallbackNotice": "",
     "hero": {
       "sectionNumber": "01",
       "sectionBarLeft": "ARTICLES & GUIDES",
@@ -112,6 +126,9 @@
       "sysDesign": "Systems & Architecture",
       "atsCore": "Resume & ATS",
       "bareMetal": "Infrastructure",
+      "searchPlaceholder": "Search articles...",
+      "searchAria": "Search articles",
+      "showingSummary": "Showing {visible} of {total} articles",
       "showingCount": "Showing {count} articles"
     },
     "grid": {

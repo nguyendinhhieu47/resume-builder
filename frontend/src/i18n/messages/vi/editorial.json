@@ -84,6 +84,19 @@
     "workspaceTitle": "Kho mẫu CV",
     "workspaceDesc": "Chọn một mẫu thiết kế để tạo CV mới trong không gian làm việc.",
     "searchPlaceholder": "Tìm kiếm theo chức danh hoặc từ khóa...",
+    "clearSearch": "Xóa tìm kiếm",
+    "catAll": "Tất cả",
+    "catAtsStandard": "Chuẩn ATS",
+    "catModern": "Hiện đại",
+    "catCreative": "Sáng tạo",
+    "catEngineering": "Kỹ thuật",
+    "catExecutive": "Quản lý cấp cao",
+    "showingCount": "Hiển thị {visible} / {total} mẫu CV",
+    "oneCol": "1 Cột",
+    "twoCol": "2 Cột",
+    "twoColHybrid": "2 Cột Hiện đại",
+    "atsVerified": "Chuẩn ATS {score}%",
+    "close": "Đóng",
     "useTemplate": "Dùng mẫu này",
     "inspect": "Xem chi tiết",
     "targetRoles": "Phù hợp với",
@@ -97,6 +110,7 @@
     "heroDesc": "Chia sẻ thực tế về cách trình bày CV rõ ràng, cách hệ thống tuyển dụng đọc PDF và kiến trúc phía sau EzCV."
   },
   "blogPage": {
+    "fallbackNotice": "",
     "hero": {
       "sectionNumber": "01",
       "sectionBarLeft": "BÀI VIẾT & HƯỚNG DẪN",
@@ -112,6 +126,9 @@
       "sysDesign": "Kiến trúc Hệ thống",
       "atsCore": "Viết CV & ATS",
       "bareMetal": "Hạ tầng & Hiệu năng",
+      "searchPlaceholder": "Tìm bài viết...",
+      "searchAria": "Tìm kiếm bài viết",
+      "showingSummary": "Hiển thị {visible} / {total} bài viết",
       "showingCount": "Hiển thị {count} bài viết"
     },
     "grid": {

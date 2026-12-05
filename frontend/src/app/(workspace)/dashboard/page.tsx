@@ -1,11 +1,15 @@
 import type { Metadata } from 'next';
 import React, { Suspense } from 'react';
+import { getTranslations } from 'next-intl/server';
 import { DashboardView } from '@/features/dashboard';
 
-export const metadata: Metadata = {
-  title: 'Workspace Dashboard — Resumes & Cover Letters',
-  description: 'Manage your ATS resumes, cover letters, public share links, and 30-day version trash.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('common.metadata');
+  return {
+    title: t('dashboardTitle'),
+    description: t('dashboardDesc'),
+  };
+}
 
 export default function DashboardPage() {
   return (

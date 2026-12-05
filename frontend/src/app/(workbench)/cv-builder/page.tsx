@@ -9,6 +9,7 @@
 
 import type { Metadata } from 'next';
 import React from 'react';
+import { getTranslations } from 'next-intl/server';
 
 import { CvDetailSchema } from '@/contracts/cv.contract';
 import { apiClient } from '@/lib/api-client';
@@ -20,10 +21,13 @@ import styles from './cv-builder.module.css';
 /**
  * Metadata for the CV Builder workbench.
  */
-export const metadata: Metadata = {
-  title: 'Create CV — ATS Optimizer & Live Preview',
-  description: 'Harvard ATS standard resume builder with Google XYZ bullet checks, live A4 preview, and semantic JD matching.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('common.metadata');
+  return {
+    title: t('cvBuilderTitle'),
+    description: t('cvBuilderDesc'),
+  };
+}
 
 interface CvBuilderPageProps {
   searchParams: Promise<{
