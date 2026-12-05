@@ -8,17 +8,32 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useTranslations } from 'next-intl';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { useCvBuilder, type WorkbenchUrlParams } from '../hooks/use-cv-builder';
 import { BuilderToolbar } from './builder-toolbar';
 import { EditorPanel } from './editor/editor-panel';
 import { A4CanvasPreview } from './canvas/a4-canvas-preview';
-import { AtsLiveAnalyzer } from './analyzer/ats-live-analyzer';
-import { TemplatePickerPanel } from './templates/template-picker-panel';
-import { DesignPanel } from './design/design-panel';
-import { AiAssistantPanel } from './ai/ai-assistant-panel';
+import { WorkbenchPanelSkeleton } from './workbench-panel-skeleton';
 import styles from './workbench-shell.module.css';
+
+const AtsLiveAnalyzer = dynamic(
+  () => import('./analyzer/ats-live-analyzer').then((m) => m.AtsLiveAnalyzer),
+  { loading: () => <WorkbenchPanelSkeleton /> }
+);
+const TemplatePickerPanel = dynamic(
+  () => import('./templates/template-picker-panel').then((m) => m.TemplatePickerPanel),
+  { loading: () => <WorkbenchPanelSkeleton /> }
+);
+const DesignPanel = dynamic(
+  () => import('./design/design-panel').then((m) => m.DesignPanel),
+  { loading: () => <WorkbenchPanelSkeleton /> }
+);
+const AiAssistantPanel = dynamic(
+  () => import('./ai/ai-assistant-panel').then((m) => m.AiAssistantPanel),
+  { loading: () => <WorkbenchPanelSkeleton /> }
+);
 
 export interface WorkbenchShellProps {
   cv?: CvDetail;

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { LazyPreviewImage } from '@/components/lazy-preview-image';
 import { RESUME_TEMPLATES, type TemplateIndustry } from '../../lib/templates';
 import styles from './template-picker-panel.module.css';
 
@@ -189,7 +190,7 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
 
       <div className={styles.gridScrollArea}>
         <div className={styles.cardsGrid}>
-          {filteredTemplates.map((tpl) => {
+          {filteredTemplates.map((tpl, idx) => {
             const isSelected = cv.templateId === tpl.id;
             return (
               <button
@@ -204,13 +205,11 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
                 title={t('selectTemplate', { name: tpl.name })}
               >
                 <div className={`${styles.cardThumbnail} prism-rim prism-rim--inset`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <LazyPreviewImage
                     src={tpl.imageUrl}
                     alt={`${tpl.name} template preview`}
-                    loading="lazy"
-                    decoding="async"
-                    className={styles.cardImage}
+                    eager={idx < 8}
+                    imgClassName={styles.cardImage}
                   />
 
                   {isSelected && (

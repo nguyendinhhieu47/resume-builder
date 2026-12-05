@@ -88,8 +88,10 @@ export function HeroSection({}: HeroSectionProps) {
                   alt={tpl.name}
                   width={420}
                   height={540}
+                  sizes="(max-width: 768px) 60vw, 420px"
                   className="hero__cv-img"
-                  priority={tpl.variant !== 'edge'}
+                  priority={tpl.variant === 'center'}
+                  loading={tpl.variant === 'center' ? undefined : tpl.variant === 'edge' ? 'lazy' : 'eager'}
                 />
                 {tpl.variant !== 'edge' && (
                   <span className="hero__cv-label">{tpl.name}</span>

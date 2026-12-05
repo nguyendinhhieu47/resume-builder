@@ -3,8 +3,6 @@
  * @description Minimalist monochrome home page featuring hero headline, pill CTAs, and CV showcase.
  */
 
-'use client';
-
 import React from 'react';
 import { HeroSection } from './hero-section';
 
