@@ -8,6 +8,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 import { PdfLiveCanvas, type PdfCanvasPageMetric } from '@/components/pdf-live-canvas';
 import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
@@ -25,7 +26,9 @@ import {
   type PageMap,
 } from '@/lib/pdf-engine/resume-pdf-document';
 import { isDarkPaperTemplate } from '@/lib/pdf-engine/pdf-theme';
+import { getDocumentPdfLabels } from '@/lib/pdf-engine/pdf-labels';
 import { getTemplateSpec } from '@/lib/pdf-engine/template-specs';
+import { resolveDocumentLanguage } from '@/i18n/locales';
 import {
   getIndustryCopy,
   resolveEffectiveSectionOrder,
@@ -45,10 +48,17 @@ import {
   type HighlightSectionId,
 } from '../../lib/inline-field-binding';
 import { getTemplateById } from '../../lib/templates';
-import { PdfCompositePopover } from './pdf-composite-popover';
 import { PdfInlineFieldEditor, type CanvasPageRect } from './pdf-inline-field-editor';
 import { PdfPageOverlay } from './pdf-page-overlay';
-import { XrayDomCanvas } from './xray-dom-canvas';
+
+const PdfCompositePopover = dynamic(
+  () => import('./pdf-composite-popover').then((m) => m.PdfCompositePopover),
+  { ssr: false }
+);
+const XrayDomCanvas = dynamic(
+  () => import('./xray-dom-canvas').then((m) => m.XrayDomCanvas),
+  { ssr: false }
+);
 
 type CanvasBuilderProp = Pick<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom' | 'xrayMode'> &
   Partial<Omit<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom' | 'xrayMode'>>;
@@ -150,8 +160,6 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
   const locale = useLocale();
   const tCanvas = useTranslations('workbench.canvas');
   const tSections = useTranslations('workbench.sections');
-  const tBasics = useTranslations('workbench.basics');
-  const tExperience = useTranslations('workbench.experience');
 
   const currentTemplate = getTemplateById(cv.templateId);
   const [pendingFrame, setPendingFrame] = useState<{ id: number; blob: Blob } | null>(null);
@@ -198,34 +206,44 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     };
   }, [activeFieldTarget]);
 
+  const docLang = resolveDocumentLanguage(cv.designConfig?.documentLanguage, locale);
+
   const pdfLabels = useMemo(() => {
     const design = cv.designConfig;
-    const industryCopy = getIndustryCopy(design?.industry, locale);
+    const baseLabels = getDocumentPdfLabels(docLang);
+    const industryCopy = getIndustryCopy(design?.industry, docLang);
     return {
+      docLang,
       templateName: currentTemplate.name,
-      summary: resolveSectionHeading('summary', design, tSections('basics'), locale),
-      objective: tBasics('objectiveLabel'),
-      experience: resolveSectionHeading('experience', design, tSections('experience'), locale),
-      education: resolveSectionHeading('education', design, tSections('education'), locale),
-      skills: resolveSectionHeading('skills', design, tSections('skills'), locale),
-      projects: resolveSectionHeading('projects', design, tSections('projects'), locale),
-      languages: resolveSectionHeading('languages', design, tSections('languages'), locale),
+      summary: resolveSectionHeading('summary', design, baseLabels.summary, docLang),
+      objective: baseLabels.objective,
+      experience: resolveSectionHeading('experience', design, baseLabels.experience, docLang),
+      education: resolveSectionHeading('education', design, baseLabels.education, docLang),
+      skills: resolveSectionHeading('skills', design, baseLabels.skills, docLang),
+      projects: resolveSectionHeading('projects', design, baseLabels.projects, docLang),
+      languages: resolveSectionHeading('languages', design, baseLabels.languages, docLang),
       certifications: resolveSectionHeading(
         'certifications',
         design,
-        tSections('certifications'),
-        locale
+        baseLabels.certifications,
+        docLang
       ),
-      awards: resolveSectionHeading('awards', design, tSections('awards'), locale),
-      volunteer: resolveSectionHeading('volunteer', design, tSections('volunteer'), locale),
-      interests: resolveSectionHeading('interests', design, tSections('interests'), locale),
-      references: resolveSectionHeading('references', design, tSections('references'), locale),
-      present: tExperience('present'),
-      technologies: `${industryCopy.projectTagsLabel}:`,
-      confidentialResume: tCanvas('confidentialResume'),
-      curriculumVitae: tCanvas('curriculumVitae'),
+      awards: resolveSectionHeading('awards', design, baseLabels.awards, docLang),
+      volunteer: resolveSectionHeading('volunteer', design, baseLabels.volunteer, docLang),
+      interests: resolveSectionHeading('interests', design, baseLabels.interests, docLang),
+      references: resolveSectionHeading('references', design, baseLabels.references, docLang),
+      present: baseLabels.present,
+      technologies:
+        docLang === 'zh-CN' || docLang === 'zh-TW' || docLang === 'ja'
+          ? `${industryCopy.projectTagsLabel}：`
+          : `${industryCopy.projectTagsLabel}:`,
+      confidentialResume: baseLabels.confidentialResume,
+      curriculumVitae: baseLabels.curriculumVitae,
+      pagePattern: baseLabels.pagePattern,
+      candidateFallback: baseLabels.candidateFallback,
+      fluency: baseLabels.fluency,
     };
-  }, [cv.designConfig, currentTemplate.name, locale, tSections, tBasics, tExperience, tCanvas]);
+  }, [cv.designConfig, currentTemplate.name, docLang]);
 
   const sectionLabels = useMemo(
     () => ({
@@ -550,6 +568,13 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
       onZoomChange={setZoom}
       viewportRef={viewportRef}
       pageLabelFormatter={(current, total) => tCanvas('pageIndicator', { current, total })}
+      labels={{
+        zoomOut: tCanvas('zoomOut'),
+        zoomIn: tCanvas('zoomIn'),
+        resetZoom: tCanvas('resetZoom'),
+        rendering: tCanvas('renderingStatus'),
+        generatingPreview: tCanvas('generatingPreview'),
+      }}
       renderPageOverlay={
         setSelection && !hoveredTemplateId
           ? ({ pageIndex }) => (

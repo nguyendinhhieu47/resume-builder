@@ -8,6 +8,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
 import { Eye, EyeOff, Plus, Trash2, X } from 'lucide-react';
 import type { LanguageEntry } from '@/contracts/cv.contract';
 import type { PdfFieldPopoverKind } from '@/lib/pdf-engine/page-map';
@@ -41,21 +42,14 @@ export interface PdfCompositePopoverProps {
   onClose: () => void;
 }
 
-const FLUENCY_OPTIONS: Array<{ value: LanguageEntry['fluency']; label: string }> = [
-  { value: 'native', label: 'Native' },
-  { value: 'fluent', label: 'Fluent' },
-  { value: 'professional', label: 'Professional Working' },
-  { value: 'intermediate', label: 'Intermediate' },
-  { value: 'elementary', label: 'Elementary' },
-];
-
 function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
+  const t = useTranslations('workbench.canvas');
   const { personalInfo, profiles = [] } = builder.cv.content;
   return (
     <>
       <div className={styles.gridTwo}>
         <div className={styles.field}>
-          <label className={styles.label}>Email</label>
+          <label className={styles.label}>{t('email')}</label>
           <input
             className={styles.input}
             type="email"
@@ -64,7 +58,7 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
           />
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Phone</label>
+          <label className={styles.label}>{t('phone')}</label>
           <input
             className={styles.input}
             value={personalInfo.phone ?? ''}
@@ -74,7 +68,7 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
       </div>
       <div className={styles.gridTwo}>
         <div className={styles.field}>
-          <label className={styles.label}>Location</label>
+          <label className={styles.label}>{t('location')}</label>
           <input
             className={styles.input}
             value={personalInfo.location ?? ''}
@@ -82,7 +76,7 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
           />
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Website</label>
+          <label className={styles.label}>{t('website')}</label>
           <input
             className={styles.input}
             value={personalInfo.website ?? ''}
@@ -92,14 +86,14 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
       </div>
 
       <div className={styles.sectionRowHeader}>
-        <span className={styles.label}>Social Profiles ({profiles.length})</span>
+        <span className={styles.label}>{t('socialProfiles', { count: profiles.length })}</span>
         <button
           type="button"
           className={styles.pillBtn}
           onClick={() => builder.addProfile('GitHub')}
         >
           <Plus size={12} />
-          <span>Add</span>
+          <span>{t('add')}</span>
         </button>
       </div>
 
@@ -108,7 +102,7 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
           <div className={styles.profileCardTop}>
             <input
               className={styles.input}
-              placeholder="Network (e.g. GitHub)"
+              placeholder={t('networkPlaceholder')}
               value={pf.network}
               onChange={(e) => builder.updateProfile(pf.id, { network: e.target.value })}
             />
@@ -116,7 +110,7 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
               type="button"
               className={styles.iconBtn}
               onClick={() => builder.toggleProfileVisibility(pf.id)}
-              title={pf.hidden ? 'Show' : 'Hide'}
+              title={pf.hidden ? t('show') : t('hide')}
             >
               {pf.hidden ? <EyeOff size={12} /> : <Eye size={12} />}
             </button>
@@ -124,7 +118,7 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
               type="button"
               className={styles.iconBtn}
               onClick={() => builder.removeProfile(pf.id)}
-              title="Delete"
+              title={t('delete')}
             >
               <Trash2 size={12} />
             </button>
@@ -132,13 +126,13 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
           <div className={styles.gridTwo}>
             <input
               className={styles.input}
-              placeholder="Handle / username"
+              placeholder={t('handlePlaceholder')}
               value={pf.username ?? ''}
               onChange={(e) => builder.updateProfile(pf.id, { username: e.target.value })}
             />
             <input
               className={styles.input}
-              placeholder="URL"
+              placeholder={t('urlPlaceholder')}
               value={pf.url}
               onChange={(e) => builder.updateProfile(pf.id, { url: e.target.value })}
             />
@@ -158,6 +152,7 @@ function DatesPopoverBody({
   sectionId: string;
   itemId: string;
 }) {
+  const t = useTranslations('workbench.canvas');
   const { cv } = builder;
   if (sectionId === 'experience') {
     const exp = cv.content.experience.find((e) => e.id === itemId);
@@ -166,7 +161,7 @@ function DatesPopoverBody({
       <>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Start Date</label>
+            <label className={styles.label}>{t('startDate')}</label>
             <input
               className={styles.input}
               value={exp.startDate}
@@ -174,11 +169,11 @@ function DatesPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>End Date</label>
+            <label className={styles.label}>{t('endDate')}</label>
             <input
               className={styles.input}
               disabled={exp.isCurrentRole}
-              placeholder={exp.isCurrentRole ? 'Present' : 'YYYY-MM'}
+              placeholder={exp.isCurrentRole ? t('presentPlaceholder') : 'YYYY-MM'}
               value={exp.isCurrentRole ? '' : exp.endDate ?? ''}
               onChange={(e) =>
                 builder.updateExperience(exp.id, { endDate: e.target.value || null })
@@ -194,7 +189,7 @@ function DatesPopoverBody({
               builder.updateExperience(exp.id, { isCurrentRole: e.target.checked })
             }
           />
-          <span>I currently work here (Present)</span>
+          <span>{t('currentlyWorkHere')}</span>
         </label>
       </>
     );
@@ -207,7 +202,7 @@ function DatesPopoverBody({
       <>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Start Date</label>
+            <label className={styles.label}>{t('startDate')}</label>
             <input
               className={styles.input}
               value={vol.startDate}
@@ -215,11 +210,11 @@ function DatesPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>End Date</label>
+            <label className={styles.label}>{t('endDate')}</label>
             <input
               className={styles.input}
               disabled={vol.isCurrentRole}
-              placeholder={vol.isCurrentRole ? 'Present' : 'YYYY-MM'}
+              placeholder={vol.isCurrentRole ? t('presentPlaceholder') : 'YYYY-MM'}
               value={vol.isCurrentRole ? '' : vol.endDate ?? ''}
               onChange={(e) =>
                 builder.updateVolunteer(vol.id, { endDate: e.target.value || null })
@@ -233,7 +228,7 @@ function DatesPopoverBody({
             checked={Boolean(vol.isCurrentRole)}
             onChange={(e) => builder.updateVolunteer(vol.id, { isCurrentRole: e.target.checked })}
           />
-          <span>Currently active (Present)</span>
+          <span>{t('currentlyActive')}</span>
         </label>
       </>
     );
@@ -245,7 +240,7 @@ function DatesPopoverBody({
     return (
       <div className={styles.gridTwo}>
         <div className={styles.field}>
-          <label className={styles.label}>Start Date</label>
+          <label className={styles.label}>{t('startDate')}</label>
           <input
             className={styles.input}
             value={edu.startDate}
@@ -253,10 +248,10 @@ function DatesPopoverBody({
           />
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>End Date</label>
+          <label className={styles.label}>{t('endDate')}</label>
           <input
             className={styles.input}
-            placeholder="YYYY-MM or Present"
+            placeholder={`YYYY-MM / ${t('presentPlaceholder')}`}
             value={edu.endDate ?? ''}
             onChange={(e) => builder.updateEducation(edu.id, { endDate: e.target.value || null })}
           />
@@ -275,6 +270,7 @@ function VisualSkillPopoverBody({
   builder: UseCvBuilderReturn;
   itemId: string;
 }) {
+  const t = useTranslations('workbench.canvas');
   const [newKw, setNewKw] = useState('');
   const skillIndex = builder.cv.content.skills.findIndex(
     (s, idx) => skillEntryId(s, idx) === itemId
@@ -310,7 +306,7 @@ function VisualSkillPopoverBody({
   return (
     <>
       <div className={styles.field}>
-        <label className={styles.label}>Group / Skill Name</label>
+        <label className={styles.label}>{t('skillGroupName')}</label>
         <input
           className={styles.input}
           value={skill.name}
@@ -321,7 +317,7 @@ function VisualSkillPopoverBody({
       </div>
 
       <div className={styles.field}>
-        <label className={styles.label}>Proficiency Level ({currentLevel}/5)</label>
+        <label className={styles.label}>{t('skillLevel')} ({currentLevel}/5)</label>
         <div className={styles.levelRow}>
           {[1, 2, 3, 4, 5].map((lvl) => (
             <button
@@ -343,7 +339,7 @@ function VisualSkillPopoverBody({
       </div>
 
       <div className={styles.field}>
-        <label className={styles.label}>Keywords</label>
+        <label className={styles.label}>{t('keywordsCsv')}</label>
         <div className={styles.chipsWrap}>
           {(skill.keywords ?? []).map((kw, idx) => (
             <span key={`${kw}-${idx}`} className={styles.chip}>
@@ -357,7 +353,7 @@ function VisualSkillPopoverBody({
                     keywords: (s.keywords ?? []).filter((_, kIdx) => kIdx !== idx),
                   }))
                 }
-                aria-label={`Remove ${kw}`}
+                aria-label={`${t('delete')} ${kw}`}
               >
                 <X size={11} />
               </button>
@@ -367,7 +363,7 @@ function VisualSkillPopoverBody({
         <div className={styles.chipInputRow}>
           <input
             className={styles.input}
-            placeholder="Add keyword & press Enter"
+            placeholder={t('keywordsCsv')}
             value={newKw}
             onChange={(e) => setNewKw(e.target.value)}
             onKeyDown={(e) => {
@@ -397,7 +393,17 @@ export function PdfCompositePopover({
   doneLabel,
   onClose,
 }: PdfCompositePopoverProps) {
+  const tCanvas = useTranslations('workbench.canvas');
+  const tLang = useTranslations('workbench.languages');
   const cardRef = useRef<HTMLDivElement | null>(null);
+
+  const fluencyOptions: Array<{ value: LanguageEntry['fluency']; label: string }> = [
+    { value: 'native', label: tLang('fluencyNative') },
+    { value: 'fluent', label: tLang('fluencyFluent') },
+    { value: 'professional', label: tLang('fluencyProfessional') },
+    { value: 'intermediate', label: tLang('fluencyIntermediate') },
+    { value: 'elementary', label: tLang('fluencyElementary') },
+  ];
 
   useEffect(() => {
     const handlePointerDown = (e: PointerEvent) => {
@@ -455,7 +461,7 @@ export function PdfCompositePopover({
         return (
           <div className={styles.gridTwo}>
             <div className={styles.field}>
-              <label className={styles.label}>Degree</label>
+              <label className={styles.label}>{tCanvas('degree')}</label>
               <input
                 className={styles.input}
                 value={edu.degree}
@@ -463,7 +469,7 @@ export function PdfCompositePopover({
               />
             </div>
             <div className={styles.field}>
-              <label className={styles.label}>Field</label>
+              <label className={styles.label}>{tCanvas('fieldOfStudy')}</label>
               <input
                 className={styles.input}
                 value={edu.field}
@@ -479,7 +485,7 @@ export function PdfCompositePopover({
         return (
           <>
             <div className={styles.field}>
-              <label className={styles.label}>Language</label>
+              <label className={styles.label}>{tCanvas('language')}</label>
               <input
                 className={styles.input}
                 value={lang.language}
@@ -488,7 +494,7 @@ export function PdfCompositePopover({
             </div>
             <div className={styles.gridTwo}>
               <div className={styles.field}>
-                <label className={styles.label}>Fluency</label>
+                <label className={styles.label}>{tCanvas('fluency')}</label>
                 <select
                   className={styles.select}
                   value={lang.fluency}
@@ -498,7 +504,7 @@ export function PdfCompositePopover({
                     })
                   }
                 >
-                  {FLUENCY_OPTIONS.map((opt) => (
+                  {fluencyOptions.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>
@@ -506,7 +512,7 @@ export function PdfCompositePopover({
                 </select>
               </div>
               <div className={styles.field}>
-                <label className={styles.label}>Certification</label>
+                <label className={styles.label}>{tCanvas('certification')}</label>
                 <input
                   className={styles.input}
                   placeholder="e.g. IELTS 8.0"
@@ -526,7 +532,7 @@ export function PdfCompositePopover({
         return (
           <div className={styles.gridTwo}>
             <div className={styles.field}>
-              <label className={styles.label}>Position</label>
+              <label className={styles.label}>{tCanvas('rolePosition')}</label>
               <input
                 className={styles.input}
                 value={ref.position}
@@ -534,7 +540,7 @@ export function PdfCompositePopover({
               />
             </div>
             <div className={styles.field}>
-              <label className={styles.label}>Company</label>
+              <label className={styles.label}>{tCanvas('company')}</label>
               <input
                 className={styles.input}
                 value={ref.company}
@@ -550,7 +556,7 @@ export function PdfCompositePopover({
         return (
           <div className={styles.gridTwo}>
             <div className={styles.field}>
-              <label className={styles.label}>Email</label>
+              <label className={styles.label}>{tCanvas('email')}</label>
               <input
                 className={styles.input}
                 value={ref.email ?? ''}
@@ -558,7 +564,7 @@ export function PdfCompositePopover({
               />
             </div>
             <div className={styles.field}>
-              <label className={styles.label}>Phone</label>
+              <label className={styles.label}>{tCanvas('phone')}</label>
               <input
                 className={styles.input}
                 value={ref.phone ?? ''}

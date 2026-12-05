@@ -1,37 +1,60 @@
 /**
  * @file ats-evaluator.ts
- * @description Multi-industry Real-time ATS Parser & Google XYZ Formula Evaluator.
- *
- * Evaluates resumes across Tech, Business, Finance, Marketing, Design, Operations,
- * Healthcare, Legal, and Academic roles:
- * - 35% Parseability (Layout safety, contact & header completeness)
- * - 40% Action Verbs + Quantifiable Impact (Google XYZ / STAR metrics)
- * - 25% Domain Keyword & JD Semantic Alignment (Dynamic JD keyword extractor)
+ * @description Multi-industry & multilingual (EN, VI, ZH-CN, ZH-TW, JA, KO) Real-time ATS Parser
+ * and Google XYZ Formula Evaluator.
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
 
 export const POWER_ACTION_VERBS = new Set([
-  // Leadership, Strategy & Management
+  // English — Leadership, Strategy & Management
   'spearheaded', 'led', 'directed', 'orchestrated', 'championed', 'founded', 'established',
   'mentored', 'supervised', 'coached', 'mobilized', 'aligned', 'governed', 'chaired',
-  // Business, Sales, Marketing & Finance
+  // English — Business, Sales, Marketing & Finance
   'generated', 'grew', 'increased', 'expanded', 'accelerated', 'launched', 'negotiated',
   'secured', 'closed', 'converted', 'retained', 'forecasted', 'audited', 'advised',
   'monetized', 'positioned', 'campaigned', 'cultivated', 'outperformed', 'exceeded',
-  // Operations & Cost Efficiency
+  // English — Operations & Cost Efficiency
   'optimized', 'streamlined', 'reduced', 'eliminated', 'consolidated', 'standardized',
   'restructured', 'transformed', 'revamped', 'automated', 'simplified', 'saved',
-  // Design, Product & Creative
+  // English — Design, Product & Creative
   'designed', 'crafted', 'conceptualized', 'prototyped', 'redesigned', 'curated',
   'shaped', 'storyboarded', 'visualized', 'pioneered',
-  // Engineering, Data & Systems
+  // English — Engineering, Data & Systems
   'architected', 'engineered', 'developed', 'implemented', 'scaled', 'built', 'deployed',
   'integrated', 'refactored', 'benchmarked', 'migrated', 'instrumented',
-  // Healthcare, Research, Education & Legal
+  // English — Healthcare, Research, Education & Legal
   'authored', 'published', 'researched', 'diagnosed', 'treated', 'rehabilitated',
   'instructed', 'lectured', 'facilitated', 'adjudicated', 'drafted', 'synthesized', 'validated',
 ]);
+
+const MULTILINGUAL_ACTION_PREFIXES = [
+  // Vietnamese (matched lowercase at start of bullet)
+  'xây dựng', 'thiết kế', 'phát triển', 'triển khai', 'tối ưu', 'lãnh đạo', 'dẫn dắt',
+  'quản lý', 'điều phối', 'cải thiện', 'tăng trưởng', 'giảm thiểu', 'tiết kiệm',
+  'tự động hóa', 'chuyển đổi', 'tạo ra', 'đạt được', 'vận hành', 'nghiên cứu',
+  'phân tích', 'đào tạo', 'hướng dẫn', 'thương lượng', 'mở rộng', 'khởi xướng',
+  // Chinese (Simplified & Traditional)
+  '主导', '主導', '负责', '負責', '设计', '設計', '开发', '開發', '构建', '構建',
+  '搭建', '优化', '優化', '提升', '推动', '推動', '实施', '實施', '上线', '上線',
+  '策划', '策劃', '统筹', '統籌', '协调', '協調', '管理', '领导', '領導',
+  '重构', '重構', '降低', '节省', '節省', '实现', '實現', '完成', '建立', '拓展',
+  // Japanese
+  '主導', '担当', '設計', '開発', '構築', '推進', '改善', '最適化', '運用', '管理',
+  '統括', '立ち上げ', '自動化', '削減', '向上', '達成', '実現', '導入', '刷新',
+  'リード', 'マネジメント', '企画', '提案', '折衝', '育成',
+  // Korean
+  '주도', '설계', '개발', '구축', '개선', '최적화', '운영', '관리', '총괄',
+  '리드', '기획', '달성', '절감', '향상', '자동화', '도입', '확장', '협업',
+  '이끌', '구현', '배포', '분석', '런칭',
+];
+
+export type BulletFeedbackCode =
+  | 'empty'
+  | 'strong'
+  | 'missingMetric'
+  | 'missingVerb'
+  | 'addStructure';
 
 export interface BulletAuditResult {
   text: string;
@@ -41,7 +64,17 @@ export interface BulletAuditResult {
   matchedMetric?: string;
   score: number;
   feedback?: string;
+  feedbackCode?: BulletFeedbackCode;
 }
+
+export type AtsWarningCode = 'missingName' | 'missingEmail';
+
+export type AtsSuggestionCode =
+  | { code: 'lowActionVerbs'; ratio: number }
+  | { code: 'lowMetrics'; ratio: number }
+  | { code: 'lowSkills' }
+  | { code: 'missingSummary' }
+  | { code: 'missingJdKeywords'; keywords: string[] };
 
 export interface AtsEvaluationResult {
   score: number;
@@ -65,13 +98,36 @@ export interface AtsEvaluationResult {
   metricsRatio: number;
   suggestions: string[];
   warnings: string[];
+  suggestionCodes: AtsSuggestionCode[];
+  warningCodes: AtsWarningCode[];
   bulletAudits: BulletAuditResult[];
   matchedKeywords: string[];
   missingKeywords: string[];
 }
 
 const METRIC_REGEX =
-  /(\d+(\.\d+)?\s*(%|ms|s|m|x|k|b|bps|gbps|mbps|rps|tps|mb|gb|tb|fps|roi|yoy|qoq|nps|arr|mrr|roas|vnd|₫|\$|€|£|¥)|(\$|€|£|¥|₫)\s*\d+(\.\d+)?|\b\d+([.,]\d+)?\+?\s+(engineers|nodes|servers|teams|users|clients|customers|patients|students|campaigns|accounts|leads|deals|projects|publications|citations|branches|stores|markets|stakeholders|members|microservices|services|hours|days|weeks|months)\b)/i;
+  /(\d+(\.\d+)?\s*(%|％|ms|s|m|x|k|b|bps|gbps|mbps|rps|tps|mb|gb|tb|fps|roi|yoy|qoq|nps|arr|mrr|roas|vnd|₫|\$|€|£|¥|￥|₩|万円|億円|万|萬|亿|億|명|억원|만원|건|배|倍|人|件|名|年|ヶ月|か月|개월|triệu|tỷ|nghìn)|(\$|€|£|¥|￥|₩|₫)\s*\d+(\.\d+)?|\b\d+([.,]\d+)?\+?\s+(engineers|nodes|servers|teams|users|clients|customers|patients|students|campaigns|accounts|leads|deals|projects|publications|citations|branches|stores|markets|stakeholders|members|microservices|services|hours|days|weeks|months|người|khách hàng|dự án|nhân viên|chi nhánh|tháng|năm|tuần|giờ)\b)/i;
+
+function detectActionVerb(trimmed: string): string | undefined {
+  const lower = trimmed.toLowerCase();
+
+  // Check multilingual prefixes (Vietnamese, Chinese, Japanese, Korean)
+  for (const prefix of MULTILINGUAL_ACTION_PREFIXES) {
+    if (lower.startsWith(prefix) || lower.includes(prefix)) {
+      return prefix;
+    }
+  }
+
+  // English leading words
+  const firstWords = lower.split(/\s+/).slice(0, 3);
+  for (const word of firstWords) {
+    const cleanWord = word.replace(/[^a-z]/g, '');
+    if (POWER_ACTION_VERBS.has(cleanWord)) {
+      return cleanWord;
+    }
+  }
+  return undefined;
+}
 
 export function auditBulletPoint(bullet: string): BulletAuditResult {
   const trimmed = bullet.trim();
@@ -82,20 +138,11 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
       hasMetric: false,
       score: 0,
       feedback: 'Empty bullet point.',
+      feedbackCode: 'empty',
     };
   }
 
-  const firstWords = trimmed.toLowerCase().split(/\s+/).slice(0, 3);
-  let matchedVerb: string | undefined;
-
-  for (const word of firstWords) {
-    const cleanWord = word.replace(/[^a-z]/g, '');
-    if (POWER_ACTION_VERBS.has(cleanWord)) {
-      matchedVerb = cleanWord;
-      break;
-    }
-  }
-
+  const matchedVerb = detectActionVerb(trimmed);
   const metricMatch = trimmed.match(METRIC_REGEX);
   const hasMetric = Boolean(metricMatch);
   const matchedMetric = metricMatch ? metricMatch[0] : undefined;
@@ -105,12 +152,16 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
   if (hasMetric) score += 30;
 
   let feedback = 'Add impact structure: Accomplished [X], measured by [Y], by doing [Z].';
+  let feedbackCode: BulletFeedbackCode = 'addStructure';
   if (matchedVerb && hasMetric) {
     feedback = 'Strong impact structure: Action verb + quantifiable outcome.';
+    feedbackCode = 'strong';
   } else if (matchedVerb && !hasMetric) {
     feedback = 'Action verb detected. Add a measurable result (%, $, ROI, headcount, or volume).';
+    feedbackCode = 'missingMetric';
   } else if (!matchedVerb && hasMetric) {
     feedback = 'Metric found. Lead with a strong action verb (e.g. Led, Generated, Designed, Engineered).';
+    feedbackCode = 'missingVerb';
   }
 
   return {
@@ -121,6 +172,7 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
     matchedMetric,
     score: Math.min(100, score),
     feedback,
+    feedbackCode,
   };
 }
 
@@ -141,6 +193,9 @@ const JD_STOPWORDS = new Set([
   'hoặc', 'khả', 'kinh', 'làm', 'liên', 'mới', 'một', 'năm', 'năng', 'nghiệm', 'người',
   'nhóm', 'những', 'phát', 'phối', 'quản', 'tham', 'theo', 'thực', 'tiếp', 'trên', 'triển',
   'trong', 'tuyển', 'ứng', 'việc', 'viên', 'với', 'yêu', 'cầu',
+  // Common CJK generic JD words
+  '经验', '経験', '경험', '以上', '能力', '負責', '负责', '業務', '业务', '必須', '必須',
+  '歓迎', '우대', '필수', '관련', '업무', '담당', '자격', '요건', '募集', '求人',
 ]);
 
 const CURATED_MULTI_INDUSTRY_TERMS = [
@@ -165,10 +220,15 @@ const CURATED_MULTI_INDUSTRY_TERMS = [
   'react', 'next.js', 'node.js', 'postgresql', 'mysql', 'mongodb', 'redis', 'kafka',
   'docker', 'kubernetes', 'aws', 'gcp', 'azure', 'ci/cd', 'terraform', 'microservices',
   'graphql', 'rest api', 'machine learning', 'deep learning', 'pytorch', 'spark', 'dbt',
+  // East Asian Certifications & Domain Keywords
+  'jlpt', 'n1', 'n2', 'topik', 'opic', 'hsk', 'toeic', 'ielts',
+  'マイクロサービス', 'クラウド', 'アジャイル', 'データ分析',
+  '마이크로서비스', '클라우드', '애자일', '데이터 분석',
+  '微服务', '微服務', '云计算', '雲端運算', '数据分析', '數據分析', '供应链', '供應鏈',
 ];
 
 /**
- * Dynamically extracts multi-industry keywords & skill tokens from ANY Job Description.
+ * Dynamically extracts multi-industry keywords & skill tokens from ANY Job Description (Latin, VI, ZH, JA, KO).
  */
 export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
   const found: string[] = [];
@@ -184,6 +244,14 @@ export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
 
   // 1. Exact curated multi-industry phrases & acronyms present in JD
   for (const term of CURATED_MULTI_INDUSTRY_TERMS) {
+    const isCjkTerm = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/.test(term);
+    if (isCjkTerm) {
+      if (jdLower.includes(term.toLowerCase())) {
+        addCandidate(term);
+        if (found.length >= limit) return found;
+      }
+      continue;
+    }
     const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const re = new RegExp(`(^|[^a-z0-9])${escaped}($|[^a-z0-9])`, 'i');
     if (re.test(jdLower)) {
@@ -202,7 +270,21 @@ export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
     }
   }
 
-  // 3. Frequent domain nouns/skills (5+ chars) when JD uses plain lowercase text
+  // 3. CJK domain compounds (2-8 chars separated by punctuation/particles/whitespace)
+  const cjkTokens =
+    jd.match(/[\u4E00-\u9FFF\u30A0-\u30FF\uAC00-\uD7AF]{2,8}/g) || [];
+  const cjkFreq = new Map<string, number>();
+  for (const tok of cjkTokens) {
+    if (JD_STOPWORDS.has(tok)) continue;
+    cjkFreq.set(tok, (cjkFreq.get(tok) ?? 0) + 1);
+  }
+  const rankedCjk = [...cjkFreq.entries()].sort((a, b) => b[1] - a[1]);
+  for (const [tok] of rankedCjk) {
+    addCandidate(tok);
+    if (found.length >= limit) return found;
+  }
+
+  // 4. Frequent domain nouns/skills (5+ chars) when JD uses plain lowercase text
   const freq = new Map<string, number>();
   const tokens = jdLower.match(/[a-z0-9+#.-]{5,20}/g) || [];
   for (const tok of tokens) {
@@ -223,6 +305,8 @@ export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
 export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvaluationResult {
   const suggestions: string[] = [];
   const warnings: string[] = [];
+  const suggestionCodes: AtsSuggestionCode[] = [];
+  const warningCodes: AtsWarningCode[] = [];
   const content = cv.content;
 
   const activeBullets: string[] = [];
@@ -255,9 +339,11 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
 
   if (!content.personalInfo.fullName.trim()) {
     warnings.push('Candidate name is empty. ATS parsers require your full name in the header.');
+    warningCodes.push('missingName');
   }
   if (!content.personalInfo.email.trim()) {
     warnings.push('Email address is missing. Applicant tracking systems flag missing contact info.');
+    warningCodes.push('missingEmail');
   }
 
   let xyzScore = 50;
@@ -281,17 +367,21 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     suggestions.push(
       `Start every bullet with a strong action verb (e.g. "Led", "Generated", "Designed", "Streamlined", "Engineered"). Currently ${actionVerbRatio}% compliant.`
     );
+    suggestionCodes.push({ code: 'lowActionVerbs', ratio: actionVerbRatio });
   }
   if (metricsRatio < 60) {
     suggestions.push(
       `Quantify outcomes with concrete numbers (%, revenue, ROI, clients, patients, or time saved). Currently ${metricsRatio}% compliant.`
     );
+    suggestionCodes.push({ code: 'lowMetrics', ratio: metricsRatio });
   }
   if (totalSkillsCount < 8) {
     suggestions.push('Add more domain-specific competencies, tools, or languages to strengthen ATS keyword coverage.');
+    suggestionCodes.push({ code: 'lowSkills' });
   }
   if (!content.personalInfo.summary) {
     suggestions.push('Add a concise 2–3 sentence Summary to anchor your domain expertise and career level.');
+    suggestionCodes.push({ code: 'missingSummary' });
   }
 
   const matchedKeywords: string[] = [];
@@ -310,9 +400,11 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     });
 
     if (missingKeywords.length > 0) {
+      const topMissing = missingKeywords.slice(0, 5);
       suggestions.push(
-        `Target JD highlights: ${missingKeywords.slice(0, 5).join(', ')}. Consider weaving relevant ones into Skills or Experience.`
+        `Target JD highlights: ${topMissing.join(', ')}. Consider weaving relevant ones into Skills or Experience.`
       );
+      suggestionCodes.push({ code: 'missingJdKeywords', keywords: topMissing });
     }
 
     if (matchedKeywords.length + missingKeywords.length > 0) {
@@ -354,6 +446,8 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     metricsRatio,
     suggestions,
     warnings,
+    suggestionCodes,
+    warningCodes,
     bulletAudits,
     matchedKeywords,
     missingKeywords,

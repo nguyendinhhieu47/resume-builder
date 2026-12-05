@@ -1,25 +1,26 @@
 'use client';
 
 import React from 'react';
+import { useLocale, useTranslations } from 'next-intl';
 import { InfoTooltip } from '@/components';
-import type { SkillDisplayStyle } from '@/contracts/cv.contract';
+import type {
+  AvatarShape,
+  ResumeSectionOrderKey,
+  SkillDisplayStyle,
+} from '@/contracts/cv.contract';
+import {
+  LOCALE_META,
+  SUPPORTED_LOCALES,
+  resolveDocumentLanguage,
+  type DocumentLanguage,
+} from '@/i18n/locales';
+import { isBuiltInDefaultSectionTitle } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import styles from './design-panel.module.css';
 
 interface DesignPanelProps {
   builder: UseCvBuilderReturn;
 }
-
-const SKILL_DISPLAY_OPTIONS: ReadonlyArray<{
-  id: SkillDisplayStyle | undefined;
-  label: string;
-}> = [
-  { id: undefined, label: 'Auto (Template)' },
-  { id: 'inline', label: 'Inline Text' },
-  { id: 'pills', label: 'Pills' },
-  { id: 'bars', label: 'Progress Bars' },
-  { id: 'dots', label: 'Rating Dots' },
-];
 
 const COLOR_SWATCHES = [
   '#111827',
@@ -33,6 +34,8 @@ const COLOR_SWATCHES = [
 ];
 
 export function DesignPanel({ builder }: DesignPanelProps) {
+  const locale = useLocale();
+  const t = useTranslations('workbench.design');
   const { cv, updateDesignConfig, resetDesignConfig } = builder;
   const design = cv.designConfig ?? {
     paperSize: 'a4' as const,
@@ -42,20 +45,89 @@ export function DesignPanel({ builder }: DesignPanelProps) {
     sidebarPosition: undefined,
   };
 
+  const docLang = (design.documentLanguage ?? 'auto') as DocumentLanguage;
+  const effectiveDocLang = resolveDocumentLanguage(docLang, locale);
+  const showAvatar = design.showAvatar !== false;
+  const avatarShape = (design.avatarShape ?? 'circle') as AvatarShape;
+
+  const handleDocumentLanguageChange = (nextLang: DocumentLanguage) => {
+    const existingTitles = cv.designConfig?.sectionTitles;
+    if (!existingTitles) {
+      updateDesignConfig({ documentLanguage: nextLang });
+      return;
+    }
+    const cleanedTitles: Record<string, string> = {};
+    for (const [k, v] of Object.entries(existingTitles)) {
+      if (v && !isBuiltInDefaultSectionTitle(k as ResumeSectionOrderKey, v)) {
+        cleanedTitles[k] = v;
+      }
+    }
+    updateDesignConfig({
+      documentLanguage: nextLang,
+      sectionTitles: cleanedTitles,
+    });
+  };
+
+  const skillDisplayOptions: ReadonlyArray<{
+    id: SkillDisplayStyle | undefined;
+    label: string;
+  }> = [
+    { id: undefined, label: t('autoTemplate') },
+    { id: 'inline', label: t('skillInline') },
+    { id: 'pills', label: t('skillPills') },
+    { id: 'bars', label: t('skillBars') },
+    { id: 'dots', label: t('skillDots') },
+  ];
+
   return (
-    <aside className={styles.panel} aria-label="Resume Design Customization">
+    <aside className={styles.panel} aria-label={t('ariaLabel')}>
       <div className={styles.header}>
-        <h3 className={styles.title}>Design &amp; Layout</h3>
+        <h3 className={styles.title}>{t('title')}</h3>
         <button type="button" className={styles.resetBtn} onClick={resetDesignConfig}>
-          Reset Defaults
+          {t('resetDefaults')}
         </button>
       </div>
 
       <div className={styles.body}>
+        {/* CV Document Language */}
+        <div className={styles.group}>
+          <div className={styles.labelRow}>
+            <span className={styles.labelWithTip}>
+              <span>{t('documentLanguage')}</span>
+              <InfoTooltip
+                icon="lightbulb"
+                align="left"
+                title={t('documentLanguage')}
+                content={t('documentLanguageHint')}
+              />
+            </span>
+            <span className={styles.valueTag}>{LOCALE_META[effectiveDocLang].shortLabel}</span>
+          </div>
+          <div className={styles.pillRow}>
+            <button
+              type="button"
+              className={`${styles.pillBtn} ${docLang === 'auto' ? styles.pillBtnActive : ''}`}
+              onClick={() => handleDocumentLanguageChange('auto')}
+            >
+              {t('documentLanguageAuto')}
+            </button>
+            {SUPPORTED_LOCALES.map((code) => (
+              <button
+                key={code}
+                type="button"
+                className={`${styles.pillBtn} ${docLang === code ? styles.pillBtnActive : ''}`}
+                onClick={() => handleDocumentLanguageChange(code)}
+              >
+                {LOCALE_META[code].nativeLabel}
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Paper Format */}
         <div className={styles.group}>
           <div className={styles.labelRow}>
-            <span>Paper Size</span>
+            <span>{t('paperSize')}</span>
             <span className={styles.valueTag}>{(design.paperSize || 'a4').toUpperCase()}</span>
           </div>
           <div className={styles.pillRow}>
@@ -66,7 +138,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
                 className={`${styles.pillBtn} ${design.paperSize === paper ? styles.pillBtnActive : ''}`}
                 onClick={() => updateDesignConfig({ paperSize: paper })}
               >
-                {paper === 'a4' ? 'A4 (210 × 297mm)' : 'US Letter'}
+                {paper === 'a4' ? t('paperA4') : t('paperLetter')}
               </button>
             ))}
           </div>
@@ -75,16 +147,16 @@ export function DesignPanel({ builder }: DesignPanelProps) {
         {/* Font Family */}
         <div className={styles.group}>
           <div className={styles.labelRow}>
-            <span>Typography Family</span>
-            <span className={styles.valueTag}>{design.fontFamily || 'Template Default'}</span>
+            <span>{t('fontFamily')}</span>
+            <span className={styles.valueTag}>{design.fontFamily || t('templateDefault')}</span>
           </div>
           <div className={styles.pillRow}>
             {(
               [
-                { id: undefined, label: 'Auto (Template)' },
-                { id: 'serif', label: 'Serif (Harvard)' },
-                { id: 'sans', label: 'Sans (Inter)' },
-                { id: 'mono', label: 'Mono (JetBrains)' },
+                { id: undefined, label: t('autoTemplate') },
+                { id: 'serif', label: t('fontSerif') },
+                { id: 'sans', label: t('fontSans') },
+                { id: 'mono', label: t('fontMono') },
               ] as const
             ).map((f) => (
               <button
@@ -102,8 +174,8 @@ export function DesignPanel({ builder }: DesignPanelProps) {
         {/* Accent Color */}
         <div className={styles.group}>
           <div className={styles.labelRow}>
-            <span>Accent Color</span>
-            <span className={styles.valueTag}>{design.primaryColor || 'Template Default'}</span>
+            <span>{t('accentColor')}</span>
+            <span className={styles.valueTag}>{design.primaryColor || t('templateDefault')}</span>
           </div>
           <div className={styles.swatches}>
             <button
@@ -111,7 +183,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
               className={`${styles.pillBtn} ${!design.primaryColor ? styles.pillBtnActive : ''}`}
               onClick={() => updateDesignConfig({ primaryColor: undefined })}
             >
-              Auto
+              {t('accentAuto')}
             </button>
             {COLOR_SWATCHES.map((hex) => (
               <button
@@ -120,7 +192,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
                 className={`${styles.swatch} ${design.primaryColor === hex ? styles.swatchActive : ''}`}
                 style={{ backgroundColor: hex }}
                 onClick={() => updateDesignConfig({ primaryColor: hex })}
-                aria-label={`Select accent color ${hex}`}
+                aria-label={`${t('accentColor')} ${hex}`}
               />
             ))}
             <input
@@ -128,7 +200,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
               className={styles.colorInput}
               value={design.primaryColor || '#1e293b'}
               onChange={(e) => updateDesignConfig({ primaryColor: e.target.value })}
-              title="Custom hex color"
+              title={t('customHexTitle')}
             />
           </div>
         </div>
@@ -136,7 +208,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
         {/* Font Size */}
         <div className={styles.group}>
           <div className={styles.labelRow}>
-            <span>Base Font Size</span>
+            <span>{t('fontSize')}</span>
             <span className={styles.valueTag}>{design.fontSize ?? 10.5} pt</span>
           </div>
           <input
@@ -153,7 +225,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
         {/* Page Margins */}
         <div className={styles.group}>
           <div className={styles.labelRow}>
-            <span>Page Margins</span>
+            <span>{t('margins')}</span>
             <span className={styles.valueTag}>{design.marginMm ?? 16} mm</span>
           </div>
           <input
@@ -171,21 +243,21 @@ export function DesignPanel({ builder }: DesignPanelProps) {
         <div className={styles.group}>
           <div className={styles.labelRow}>
             <span className={styles.labelWithTip}>
-              <span>Skill Display</span>
+              <span>{t('skillDisplay')}</span>
               <InfoTooltip
                 icon="lightbulb"
                 align="left"
-                title="Visual vs. ATS Skills"
-                content="Progress Bars and Rating Dots help SME recruiters scan proficiency quickly while keeping all skill keywords ATS-readable. Use Inline Text for strict enterprise ATS portals."
+                title={t('skillTooltipTitle')}
+                content={t('skillTooltipContent')}
               />
             </span>
             <span className={styles.valueTag}>
-              {SKILL_DISPLAY_OPTIONS.find((opt) => opt.id === design.skillStyle)?.label ||
-                'Auto (Template)'}
+              {skillDisplayOptions.find((opt) => opt.id === design.skillStyle)?.label ||
+                t('autoTemplate')}
             </span>
           </div>
           <div className={styles.pillRow}>
-            {SKILL_DISPLAY_OPTIONS.map((opt) => (
+            {skillDisplayOptions.map((opt) => (
               <button
                 key={opt.label}
                 type="button"
@@ -198,18 +270,81 @@ export function DesignPanel({ builder }: DesignPanelProps) {
           </div>
         </div>
 
+        {/* Profile Photo (Avatar) Display & Shape */}
+        <div className={styles.group}>
+          <div className={styles.labelRow}>
+            <span className={styles.labelWithTip}>
+              <span>{t('avatarTitle')}</span>
+              <InfoTooltip
+                icon="lightbulb"
+                align="left"
+                title={t('avatarTitle')}
+                content={t('avatarAtsNote')}
+              />
+            </span>
+            <span className={styles.valueTag}>
+              {showAvatar ? t('avatarShow') : t('avatarHide')}
+            </span>
+          </div>
+          <div className={styles.pillRow}>
+            <button
+              type="button"
+              className={`${styles.pillBtn} ${showAvatar ? styles.pillBtnActive : ''}`}
+              onClick={() => updateDesignConfig({ showAvatar: true })}
+            >
+              {t('avatarShow')}
+            </button>
+            <button
+              type="button"
+              className={`${styles.pillBtn} ${!showAvatar ? styles.pillBtnActive : ''}`}
+              onClick={() => updateDesignConfig({ showAvatar: false })}
+            >
+              {t('avatarHide')}
+            </button>
+          </div>
+          {showAvatar && (
+            <div className={styles.pillRow} style={{ marginTop: '6px' }}>
+              {(
+                [
+                  { id: 'circle' as AvatarShape, label: t('avatarCircle') },
+                  { id: 'rounded' as AvatarShape, label: t('avatarRounded') },
+                  { id: 'square' as AvatarShape, label: t('avatarSquare') },
+                ] as const
+              ).map((shape) => (
+                <button
+                  key={shape.id}
+                  type="button"
+                  className={`${styles.pillBtn} ${avatarShape === shape.id ? styles.pillBtnActive : ''}`}
+                  onClick={() => updateDesignConfig({ avatarShape: shape.id })}
+                >
+                  {shape.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <p style={{ margin: '4px 0 0', fontSize: '11px', color: 'var(--text-tertiary)', lineHeight: 1.4 }}>
+            {t('avatarAtsNote')}
+          </p>
+        </div>
+
         {/* Sidebar Position for 2-column templates */}
         <div className={styles.group}>
           <div className={styles.labelRow}>
-            <span>2-Column Sidebar Side</span>
-            <span className={styles.valueTag}>{design.sidebarPosition || 'Auto (Template)'}</span>
+            <span>{t('sidebarSide')}</span>
+            <span className={styles.valueTag}>
+              {design.sidebarPosition === 'left'
+                ? t('sidebarLeft')
+                : design.sidebarPosition === 'right'
+                  ? t('sidebarRight')
+                  : t('autoTemplate')}
+            </span>
           </div>
           <div className={styles.pillRow}>
             {(
               [
-                { id: undefined, label: 'Auto (Template)' },
-                { id: 'left', label: 'Left Sidebar' },
-                { id: 'right', label: 'Right Sidebar' },
+                { id: undefined, label: t('autoTemplate') },
+                { id: 'left', label: t('sidebarLeft') },
+                { id: 'right', label: t('sidebarRight') },
               ] as const
             ).map((pos) => (
               <button

@@ -7,6 +7,7 @@
  */
 
 import React, { useState } from 'react';
+import { useTranslations } from 'next-intl';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { skillEntryId, type ListSectionId } from '../../lib/editor-selection';
 import { parseCommaList } from '../../lib/inline-field-binding';
@@ -23,6 +24,12 @@ export function ItemDetailsPopoverBody({
   sectionId,
   itemId,
 }: ItemDetailsPopoverBodyProps) {
+  const t = useTranslations('workbench.canvas');
+  const tExp = useTranslations('workbench.experience');
+  const tAwards = useTranslations('workbench.awards');
+  const tCerts = useTranslations('workbench.certifications');
+  const tVol = useTranslations('workbench.volunteer');
+  const tRef = useTranslations('workbench.references');
   const { cv } = builder;
   const [techDraft, setTechDraft] = useState<string | null>(null);
 
@@ -32,7 +39,7 @@ export function ItemDetailsPopoverBody({
     return (
       <>
         <div className={styles.field}>
-          <label className={styles.label}>Role / Position</label>
+          <label className={styles.label}>{t('rolePosition')}</label>
           <input
             className={styles.input}
             value={exp.position}
@@ -41,7 +48,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Company</label>
+            <label className={styles.label}>{t('company')}</label>
             <input
               className={styles.input}
               value={exp.company}
@@ -49,10 +56,10 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Location</label>
+            <label className={styles.label}>{t('location')}</label>
             <input
               className={styles.input}
-              placeholder="e.g. Ho Chi Minh City"
+              placeholder={tExp('locationPlaceholder')}
               value={exp.location ?? ''}
               onChange={(e) => builder.updateExperience(exp.id, { location: e.target.value })}
             />
@@ -60,7 +67,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Start Date</label>
+            <label className={styles.label}>{t('startDate')}</label>
             <input
               className={styles.input}
               value={exp.startDate}
@@ -68,12 +75,12 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>End Date</label>
+            <label className={styles.label}>{t('endDate')}</label>
             <input
               className={styles.input}
               disabled={exp.isCurrentRole}
               value={exp.isCurrentRole ? '' : exp.endDate ?? ''}
-              placeholder={exp.isCurrentRole ? 'Present' : 'YYYY-MM'}
+              placeholder={exp.isCurrentRole ? t('presentPlaceholder') : 'YYYY-MM'}
               onChange={(e) =>
                 builder.updateExperience(exp.id, { endDate: e.target.value || null })
               }
@@ -88,7 +95,7 @@ export function ItemDetailsPopoverBody({
               builder.updateExperience(exp.id, { isCurrentRole: e.target.checked })
             }
           />
-          <span>Current role (Present)</span>
+          <span>{t('currentlyWorkHere')}</span>
         </label>
       </>
     );
@@ -102,7 +109,7 @@ export function ItemDetailsPopoverBody({
       <>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Project Name</label>
+            <label className={styles.label}>{t('projectName')}</label>
             <input
               className={styles.input}
               value={prj.name}
@@ -110,7 +117,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>URL / Link</label>
+            <label className={styles.label}>{t('urlLink')}</label>
             <input
               className={styles.input}
               placeholder="https://github.com/..."
@@ -120,7 +127,7 @@ export function ItemDetailsPopoverBody({
           </div>
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Technologies (comma separated)</label>
+          <label className={styles.label}>{t('technologiesCsv')}</label>
           <input
             className={styles.input}
             placeholder="Golang, Next.js, Kafka"
@@ -132,10 +139,10 @@ export function ItemDetailsPopoverBody({
           />
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Description</label>
+          <label className={styles.label}>{t('description')}</label>
           <textarea
             className={styles.textarea}
-            placeholder="Brief project summary..."
+            placeholder={t('summaryNote')}
             value={prj.description}
             onChange={(e) => builder.updateProject(prj.id, { description: e.target.value })}
           />
@@ -151,7 +158,7 @@ export function ItemDetailsPopoverBody({
       <>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Degree</label>
+            <label className={styles.label}>{t('degree')}</label>
             <input
               className={styles.input}
               value={edu.degree}
@@ -159,7 +166,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Field of Study</label>
+            <label className={styles.label}>{t('fieldOfStudy')}</label>
             <input
               className={styles.input}
               value={edu.field}
@@ -169,7 +176,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Institution</label>
+            <label className={styles.label}>{t('institution')}</label>
             <input
               className={styles.input}
               value={edu.institution}
@@ -177,7 +184,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>GPA</label>
+            <label className={styles.label}>{t('gpa')}</label>
             <input
               className={styles.input}
               placeholder="e.g. 3.8/4.0"
@@ -188,7 +195,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Start Date</label>
+            <label className={styles.label}>{t('startDate')}</label>
             <input
               className={styles.input}
               value={edu.startDate}
@@ -196,7 +203,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>End Date</label>
+            <label className={styles.label}>{t('endDate')}</label>
             <input
               className={styles.input}
               value={edu.endDate ?? ''}
@@ -217,7 +224,7 @@ export function ItemDetailsPopoverBody({
       <>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Position</label>
+            <label className={styles.label}>{tVol('position')}</label>
             <input
               className={styles.input}
               value={vol.position}
@@ -225,7 +232,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Organization</label>
+            <label className={styles.label}>{tVol('organization')}</label>
             <input
               className={styles.input}
               value={vol.organization}
@@ -234,7 +241,7 @@ export function ItemDetailsPopoverBody({
           </div>
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Location</label>
+          <label className={styles.label}>{tVol('location')}</label>
           <input
             className={styles.input}
             value={vol.location ?? ''}
@@ -251,7 +258,7 @@ export function ItemDetailsPopoverBody({
     return (
       <>
         <div className={styles.field}>
-          <label className={styles.label}>Title</label>
+          <label className={styles.label}>{tCerts('title')}</label>
           <input
             className={styles.input}
             value={cert.title}
@@ -260,7 +267,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Issuer</label>
+            <label className={styles.label}>{tCerts('issuer')}</label>
             <input
               className={styles.input}
               value={cert.issuer}
@@ -268,7 +275,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Date</label>
+            <label className={styles.label}>{tCerts('date')}</label>
             <input
               className={styles.input}
               value={cert.date}
@@ -277,7 +284,7 @@ export function ItemDetailsPopoverBody({
           </div>
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Score / Note</label>
+          <label className={styles.label}>{t('summaryNote')}</label>
           <input
             className={styles.input}
             value={cert.description ?? ''}
@@ -296,7 +303,7 @@ export function ItemDetailsPopoverBody({
     return (
       <>
         <div className={styles.field}>
-          <label className={styles.label}>Title</label>
+          <label className={styles.label}>{tAwards('title')}</label>
           <input
             className={styles.input}
             value={award.title}
@@ -305,7 +312,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Awarder</label>
+            <label className={styles.label}>{tAwards('awarder')}</label>
             <input
               className={styles.input}
               value={award.awarder}
@@ -313,7 +320,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Date</label>
+            <label className={styles.label}>{tAwards('date')}</label>
             <input
               className={styles.input}
               value={award.date}
@@ -322,7 +329,7 @@ export function ItemDetailsPopoverBody({
           </div>
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>URL</label>
+          <label className={styles.label}>{t('urlLink')}</label>
           <input
             className={styles.input}
             value={award.url ?? ''}
@@ -330,7 +337,7 @@ export function ItemDetailsPopoverBody({
           />
         </div>
         <div className={styles.field}>
-          <label className={styles.label}>Description</label>
+          <label className={styles.label}>{t('description')}</label>
           <textarea
             className={styles.textarea}
             value={award.description ?? ''}
@@ -347,7 +354,7 @@ export function ItemDetailsPopoverBody({
     return (
       <>
         <div className={styles.field}>
-          <label className={styles.label}>Name</label>
+          <label className={styles.label}>{tRef('name')}</label>
           <input
             className={styles.input}
             value={ref.name}
@@ -356,7 +363,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Position</label>
+            <label className={styles.label}>{tRef('position')}</label>
             <input
               className={styles.input}
               value={ref.position}
@@ -364,7 +371,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Company</label>
+            <label className={styles.label}>{tRef('company')}</label>
             <input
               className={styles.input}
               value={ref.company}
@@ -374,7 +381,7 @@ export function ItemDetailsPopoverBody({
         </div>
         <div className={styles.gridTwo}>
           <div className={styles.field}>
-            <label className={styles.label}>Email</label>
+            <label className={styles.label}>{t('email')}</label>
             <input
               className={styles.input}
               value={ref.email ?? ''}
@@ -382,7 +389,7 @@ export function ItemDetailsPopoverBody({
             />
           </div>
           <div className={styles.field}>
-            <label className={styles.label}>Phone</label>
+            <label className={styles.label}>{t('phone')}</label>
             <input
               className={styles.input}
               value={ref.phone ?? ''}
@@ -399,7 +406,7 @@ export function ItemDetailsPopoverBody({
     if (!sk) return null;
     return (
       <div className={styles.field}>
-        <label className={styles.label}>Group Name</label>
+        <label className={styles.label}>{t('skillGroupName')}</label>
         <input
           className={styles.input}
           value={sk.name}

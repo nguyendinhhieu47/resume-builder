@@ -6,19 +6,27 @@
 
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Plus, Upload, Trash2 } from 'lucide-react';
 import { InfoTooltip } from '@/components';
 import { getIndustryCopy } from '@/lib/resume-presets';
+import { AvatarUploadError, compressAvatarFile } from '../../lib/avatar-utils';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { ProfilesForm } from './profiles-form';
 import styles from './editor.module.css';
 
 interface BasicsFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
+  focusProfiles?: boolean;
 }
 
-export function BasicsForm({ builder, embedded = false }: BasicsFormProps) {
+export function BasicsForm({
+  builder,
+  embedded = false,
+  focusProfiles = false,
+}: BasicsFormProps) {
   const { cv, updatePersonalInfo, updateSummary } = builder;
   const locale = useLocale();
   const t = useTranslations('workbench.basics');
@@ -31,8 +39,132 @@ export function BasicsForm({ builder, embedded = false }: BasicsFormProps) {
   const objective = info.objective ?? '';
   const objectiveWordCount = objective.trim() ? objective.trim().split(/\s+/).length : 0;
 
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const profilesSectionRef = useRef<HTMLDivElement>(null);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!focusProfiles) return;
+    const id = window.requestAnimationFrame(() => {
+      profilesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [focusProfiles]);
+
+  const profileCount = (cv.content.profiles || []).length;
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setAvatarError(null);
+    try {
+      const dataUrl = await compressAvatarFile(file, 256);
+      updatePersonalInfo('avatar', dataUrl);
+    } catch (err) {
+      if (err instanceof AvatarUploadError) {
+        if (err.code === 'unsupportedType') setAvatarError(t('avatarErrorType'));
+        else if (err.code === 'tooLarge') setAvatarError(t('avatarErrorSize'));
+        else setAvatarError(t('avatarErrorDecode'));
+      } else {
+        setAvatarError(t('avatarErrorDecode'));
+      }
+    }
+  };
+
   const content = (
     <div className={styles.formGrid}>
+      <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
+        <label className={styles.label}>{t('avatarLabel')}</label>
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '12px',
+            padding: '10px 12px',
+            borderRadius: '10px',
+            border: '1px solid var(--border-secondary)',
+            background: 'var(--bg-sunken)',
+          }}
+        >
+          <input
+            ref={avatarInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            style={{ display: 'none' }}
+            onChange={handleAvatarChange}
+          />
+          {info.avatar ? (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={info.avatar}
+              alt={info.fullName || 'Avatar'}
+              width={48}
+              height={48}
+              style={{
+                width: 48,
+                height: 48,
+                objectFit: 'cover',
+                borderRadius:
+                  cv.designConfig?.avatarShape === 'square'
+                    ? '0px'
+                    : cv.designConfig?.avatarShape === 'rounded'
+                      ? '8px'
+                      : '9999px',
+                border: '1px solid var(--border-primary)',
+                flexShrink: 0,
+              }}
+            />
+          ) : (
+            <div
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: '9999px',
+                border: '1px dashed var(--border-primary)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--text-tertiary)',
+                flexShrink: 0,
+              }}
+            >
+              <Upload size={16} />
+            </div>
+          )}
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                style={{ fontSize: '11.5px', padding: '5px 12px' }}
+                onClick={() => avatarInputRef.current?.click()}
+              >
+                <Upload size={12} />
+                <span>{info.avatar ? t('avatarChange') : t('avatarUpload')}</span>
+              </button>
+              {info.avatar ? (
+                <button
+                  type="button"
+                  className="btn btn--ghost"
+                  style={{ fontSize: '11.5px', padding: '5px 10px' }}
+                  onClick={() => updatePersonalInfo('avatar', '')}
+                >
+                  <Trash2 size={12} />
+                  <span>{t('avatarRemove')}</span>
+                </button>
+              ) : null}
+            </div>
+            <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', lineHeight: 1.4 }}>
+              {t('avatarAtsNote')}
+            </span>
+            {avatarError ? (
+              <span style={{ fontSize: '11px', color: '#dc2626' }}>{avatarError}</span>
+            ) : null}
+          </div>
+        </div>
+      </div>
       <div className={styles.fieldGroup}>
         <label className={styles.label}>{t('fullName')}</label>
         <input
@@ -97,6 +229,49 @@ export function BasicsForm({ builder, embedded = false }: BasicsFormProps) {
           onChange={(e) => updatePersonalInfo('website', e.target.value)}
           placeholder={t('websitePlaceholder')}
         />
+      </div>
+
+      {/* Unified Social & Profile Links (LinkedIn, GitHub, Portfolio...) */}
+      <div
+        ref={profilesSectionRef}
+        className={`${styles.fieldGroup} ${styles.fullWidth}`}
+        style={{
+          marginTop: 'var(--p-sp-6)',
+          paddingTop: 'var(--p-sp-6)',
+          borderTop: '1px solid var(--border-secondary)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+            marginBottom: '4px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <span className={styles.label}>{tSections('profiles')}</span>
+            {profileCount > 0 ? (
+              <span className="badge badge--neutral" style={{ fontSize: '10px' }}>
+                {profileCount}
+              </span>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            style={{ fontSize: '11px', padding: '3px 10px', height: '26px' }}
+            onClick={() => builder.addProfile()}
+          >
+            <Plus size={12} />
+            <span>{tSections('addProfile')}</span>
+          </button>
+        </div>
+        <p style={{ margin: '0 0 10px', fontSize: '11.5px', color: 'var(--text-tertiary)' }}>
+          {tSections('profilesDesc')}
+        </p>
+        <ProfilesForm builder={builder} embedded />
       </div>
 
       {/* Professional Summary Field */}

@@ -11,7 +11,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   User,
-  Link2,
   Briefcase,
   GraduationCap,
   Zap,
@@ -78,17 +77,6 @@ const LIST_FORMS: Record<ListSectionId, (props: FormProps) => React.ReactElement
   references: (p) => <ReferencesForm {...p} />,
 };
 
-const SKILL_DISPLAY_PILLS: ReadonlyArray<{
-  id: SkillDisplayStyle | undefined;
-  label: string;
-}> = [
-  { id: undefined, label: 'Auto' },
-  { id: 'inline', label: 'Inline' },
-  { id: 'pills', label: 'Pills' },
-  { id: 'bars', label: 'Progress Bars' },
-  { id: 'dots', label: 'Rating Dots' },
-];
-
 export function EditorPanel({ builder }: EditorPanelProps) {
   const {
     cv,
@@ -98,7 +86,6 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     moveSectionOrder,
     reorderSectionOrder,
     updateCustomSectionTitle,
-    addProfile,
     removeProfile,
     toggleProfileVisibility,
     addExperience,
@@ -136,6 +123,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const locale = useLocale();
   const t = useTranslations('workbench.sections');
   const tBasics = useTranslations('workbench.basics');
+  const tDesign = useTranslations('workbench.design');
   // Several entries can be open at once; selection tracks the one opened/focused last.
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(new Set());
   const scrollAreaRef = useRef<HTMLDivElement>(null);
@@ -173,6 +161,17 @@ export function EditorPanel({ builder }: EditorPanelProps) {
 
     return () => window.cancelAnimationFrame(rafId);
   }, [selection]);
+
+  const skillDisplayPills: ReadonlyArray<{
+    id: SkillDisplayStyle | undefined;
+    label: string;
+  }> = [
+    { id: undefined, label: tDesign('accentAuto') },
+    { id: 'inline', label: tDesign('skillInline') },
+    { id: 'pills', label: tDesign('skillPills') },
+    { id: 'bars', label: tDesign('skillBars') },
+    { id: 'dots', label: tDesign('skillDots') },
+  ];
 
   const effectiveBodyOrder = resolveEffectiveSectionOrder(cv.designConfig).filter(
     (k): k is BodySectionOrderKey => k !== 'summary'
@@ -289,22 +288,15 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     icon: <User size={15} />,
     description: t('basicsDesc'),
   };
-  const profilesMeta: SectionMeta = {
-    sectionId: 'profiles',
-    label: t('profiles'),
-    icon: <Link2 size={15} />,
-    count: (cv.content.profiles || []).length,
-    description: t('profilesDesc'),
-    onAdd: () => addProfile(),
-    addLabel: t('addProfile'),
-  };
 
-  const pinnedSections: SectionMeta[] = [basicsMeta, profilesMeta];
+  const pinnedSections: SectionMeta[] = [basicsMeta];
   const bodySections: SectionMeta[] = effectiveBodyOrder.map((k) => bodySectionMap[k]);
   const sectionsConfig: SectionMeta[] = [...pinnedSections, ...bodySections];
 
   const findMeta = (sectionId: ListSectionId): SectionMeta =>
-    sectionsConfig.find((s) => s.sectionId === sectionId) ?? profilesMeta;
+    sectionsConfig.find((s) => s.sectionId === sectionId) ??
+    bodySections[0] ??
+    bodySectionMap.experience;
 
   const openSection = (meta: SectionMeta) =>
     setSelection(meta.sectionId ? { kind: 'section', sectionId: meta.sectionId } : { kind: 'header' });
@@ -349,7 +341,12 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     </div>
   );
 
-  if (resolvedSelection?.kind === 'header') {
+  const isUnifiedBasicsRoute =
+    resolvedSelection?.kind === 'header' ||
+    ((resolvedSelection?.kind === 'section' || resolvedSelection?.kind === 'item') &&
+      resolvedSelection.sectionId === 'profiles');
+
+  if (isUnifiedBasicsRoute) {
     const industryTip = getIndustryCopy(cv.designConfig?.industry, locale).atsTipBody;
     return (
       <div className={styles.unifiedContainer}>
@@ -363,7 +360,11 @@ export function EditorPanel({ builder }: EditorPanelProps) {
           />
         )}
         <div className={styles.sectionsScrollArea} data-editor-scroll="true">
-          <BasicsForm builder={builder} embedded />
+          <BasicsForm
+            builder={builder}
+            embedded
+            focusProfiles={resolvedSelection?.kind !== 'header'}
+          />
         </div>
       </div>
     );
@@ -410,16 +411,16 @@ export function EditorPanel({ builder }: EditorPanelProps) {
           {resolvedSelection.sectionId === 'skills' ? (
             <div className={styles.skillStyleBar}>
               <div className={styles.skillStyleBarHeader}>
-                <span className={styles.skillStyleLabel}>Skill Display</span>
+                <span className={styles.skillStyleLabel}>{tDesign('skillDisplay')}</span>
                 <InfoTooltip
                   icon="lightbulb"
                   align="left"
-                  title="Visual vs. ATS Skills"
-                  content="Progress Bars and Rating Dots help SME recruiters scan proficiency quickly while keeping all skill keywords ATS-readable. Use Inline Text for strict enterprise ATS portals."
+                  title={tDesign('skillTooltipTitle')}
+                  content={tDesign('skillTooltipContent')}
                 />
               </div>
               <div className={styles.skillStylePills}>
-                {SKILL_DISPLAY_PILLS.map((opt) => (
+                {skillDisplayPills.map((opt) => (
                   <button
                     key={opt.label}
                     type="button"

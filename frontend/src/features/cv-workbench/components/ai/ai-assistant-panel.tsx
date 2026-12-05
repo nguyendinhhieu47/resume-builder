@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { useTranslations } from 'next-intl';
 import { Sparkles, Check, X } from 'lucide-react';
 import type { AiProvider } from '@/contracts/ai.contract';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
@@ -13,6 +14,7 @@ interface AiAssistantPanelProps {
 const AI_SETTINGS_KEY = 'ezcv_ai_settings_v1';
 
 export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
+  const t = useTranslations('workbench.ai');
   const { cv, targetJd, setTargetJd, updateSummary, updateExperience } = builder;
 
   const [provider, setProvider] = useState<AiProvider>('builtin');
@@ -109,21 +111,21 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
       <div className={styles.header}>
         <h2 className={styles.title}>
           <Sparkles size={15} />
-          <span>AI Resume & XYZ Tailor</span>
+          <span>{t('title')}</span>
         </h2>
       </div>
 
       <div className={styles.body}>
         {/* Provider Selector */}
         <section className={styles.card}>
-          <h3 className={styles.cardTitle}>AI Engine Provider</h3>
+          <h3 className={styles.cardTitle}>{t('providerTitle')}</h3>
           <div className={styles.providerRow}>
             {(
               [
-                { id: 'builtin', label: 'Built-in XYZ (Instant)' },
-                { id: 'openai', label: 'OpenAI' },
-                { id: 'gemini', label: 'Gemini' },
-                { id: 'ollama', label: 'Ollama Local' },
+                { id: 'builtin', label: t('providerBuiltin') },
+                { id: 'openai', label: t('providerOpenai') },
+                { id: 'gemini', label: t('providerGemini') },
+                { id: 'ollama', label: t('providerOllama') },
               ] as const
             ).map((opt) => (
               <button
@@ -141,7 +143,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
             <input
               type="password"
               className={styles.input}
-              placeholder={`Enter ${provider.toUpperCase()} API Key (stored locally)...`}
+              placeholder={t('apiKeyPlaceholder', { provider: provider.toUpperCase() })}
               value={apiKey}
               onChange={(e) => persistSettings(provider, e.target.value, model)}
             />
@@ -151,7 +153,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
             <input
               type="text"
               className={styles.input}
-              placeholder="Optional Model ID (e.g. gpt-4o-mini, gemini-2.5-flash, llama3.2)"
+              placeholder={t('modelPlaceholder')}
               value={model}
               onChange={(e) => persistSettings(provider, apiKey, e.target.value)}
             />
@@ -160,10 +162,10 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
 
         {/* Target JD */}
         <section className={styles.card}>
-          <h3 className={styles.cardTitle}>Target Job Description Context</h3>
+          <h3 className={styles.cardTitle}>{t('targetJdTitle')}</h3>
           <textarea
             className={styles.textarea}
-            placeholder="Paste target JD keywords/responsibilities so rewrites align with the role..."
+            placeholder={t('targetJdPlaceholder')}
             value={targetJd}
             onChange={(e) => setTargetJd(e.target.value)}
           />
@@ -172,7 +174,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
         {/* Summary Tailor */}
         <section className={styles.card}>
           <h3 className={styles.cardTitle}>
-            <span>Executive Summary Tailor</span>
+            <span>{t('summaryTitle')}</span>
             <button
               type="button"
               className="btn btn--primary"
@@ -181,12 +183,12 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
               disabled={busyKey === 'summary'}
             >
               <Sparkles size={12} />
-              <span>{busyKey === 'summary' ? 'Tailoring...' : 'Tailor Summary'}</span>
+              <span>{busyKey === 'summary' ? t('tailoringBtn') : t('tailorBtn')}</span>
             </button>
           </h3>
 
           <div className={styles.bulletOriginal}>
-            {cv.content.personalInfo.summary || 'No summary written yet.'}
+            {cv.content.personalInfo.summary || t('noSummary')}
           </div>
 
           {summarySuggestion && (
@@ -200,7 +202,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
                   onClick={() => setSummarySuggestion(null)}
                 >
                   <X size={12} />
-                  <span>Dismiss</span>
+                  <span>{t('dismiss')}</span>
                 </button>
                 <button
                   type="button"
@@ -212,7 +214,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
                   }}
                 >
                   <Check size={12} />
-                  <span>Apply Summary</span>
+                  <span>{t('applySummary')}</span>
                 </button>
               </div>
             </div>
@@ -221,7 +223,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
 
         {/* Experience Bullet Rewriter */}
         <section className={styles.card}>
-          <h3 className={styles.cardTitle}>Google XYZ Bullet Improver</h3>
+          <h3 className={styles.cardTitle}>{t('bulletTitle')}</h3>
           {cv.content.experience.map((exp) =>
             exp.highlights.map((bullet, bIdx) => {
               const key = `${exp.id}:${bIdx}`;
@@ -238,7 +240,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
                       onClick={() => handleRewriteBullet(exp.id, bIdx, bullet)}
                       disabled={busyKey === key}
                     >
-                      {busyKey === key ? 'Rewriting...' : '✨ Rewrite XYZ'}
+                      {busyKey === key ? t('rewritingBtn') : t('rewriteBtn')}
                     </button>
                   </div>
                   <div className={styles.bulletOriginal}>{bullet}</div>
@@ -278,7 +280,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
                               }}
                             >
                               <Check size={11} />
-                              <span>Accept</span>
+                              <span>{t('accept')}</span>
                             </button>
                           </div>
                         </div>
@@ -295,7 +297,7 @@ export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
                           })
                         }
                       >
-                        Dismiss
+                        {t('dismiss')}
                       </button>
                     </div>
                   )}

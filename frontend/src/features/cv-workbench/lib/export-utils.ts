@@ -1,4 +1,6 @@
 import type { CvDetail, LanguageEntry } from '@/contracts/cv.contract';
+import { resolveDocumentLanguage } from '@/i18n/locales';
+import { getDocumentPdfLabels } from '@/lib/pdf-engine/pdf-labels';
 import {
   generateResumePdfBlob,
   type ResumePdfLabels,
@@ -34,7 +36,16 @@ export async function downloadTypstPdf(
   cv: CvDetail,
   labels?: PdfCompileLabels
 ): Promise<void> {
-  const pdfBlob = await generateResumePdfBlob(cv, labels);
+  const docLang = resolveDocumentLanguage(
+    cv.designConfig?.documentLanguage,
+    labels?.docLang || 'en'
+  );
+  const resolvedLabels: PdfCompileLabels = {
+    ...getDocumentPdfLabels(docLang),
+    ...labels,
+    docLang,
+  };
+  const pdfBlob = await generateResumePdfBlob(cv, resolvedLabels);
   triggerBlobDownload(pdfBlob, `${safeSlug(cv)}.pdf`);
 }
 

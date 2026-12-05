@@ -27,9 +27,34 @@ interface AtsLiveAnalyzerProps {
 
 export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
   const { atsResult } = builder;
-  const { score, status, breakdown, suggestions, warnings } = atsResult;
+  const { score, status, breakdown, suggestions, warnings, suggestionCodes, warningCodes } = atsResult;
   const [activeTab, setActiveTab] = useState<'jd' | 'audit'>('jd');
   const t = useTranslations('workbench.check');
+
+  const localizedWarnings =
+    warningCodes && warningCodes.length > 0
+      ? warningCodes.map((code) =>
+          code === 'missingName' ? t('warnMissingName') : t('warnMissingEmail')
+        )
+      : warnings;
+
+  const localizedSuggestions =
+    suggestionCodes && suggestionCodes.length > 0
+      ? suggestionCodes.map((item) => {
+          switch (item.code) {
+            case 'lowActionVerbs':
+              return t('sugLowActionVerbs', { ratio: item.ratio });
+            case 'lowMetrics':
+              return t('sugLowMetrics', { ratio: item.ratio });
+            case 'lowSkills':
+              return t('sugLowSkills');
+            case 'missingSummary':
+              return t('sugMissingSummary');
+            case 'missingJdKeywords':
+              return t('sugMissingJdKeywords', { keywords: item.keywords.join(', ') });
+          }
+        })
+      : suggestions;
 
   const getScoreColor = (val: number) => {
     if (val >= 85) return 'var(--p-status-pass)';
@@ -195,10 +220,10 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
           <div className={styles.metricSection}>
             <div className={styles.metricSectionTitle}>
               <Lightbulb size={14} style={{ color: 'var(--signal-accent)' }} />
-              {t('recommendationsTitle')} ({warnings.length + suggestions.length})
+              {t('recommendationsTitle')} ({localizedWarnings.length + localizedSuggestions.length})
             </div>
 
-            {warnings.map((warn, idx) => (
+            {localizedWarnings.map((warn, idx) => (
               <div
                 key={`warn-${idx}`}
                 className={`${styles.suggestionCard} ${styles.suggestionCardWarning}`}
@@ -214,7 +239,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
               </div>
             ))}
 
-            {suggestions.map((sug, idx) => (
+            {localizedSuggestions.map((sug, idx) => (
               <div key={`sug-${idx}`} className={styles.suggestionCard}>
                 <Zap
                   size={14}
@@ -224,7 +249,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
               </div>
             ))}
 
-            {warnings.length === 0 && suggestions.length === 0 && (
+            {localizedWarnings.length === 0 && localizedSuggestions.length === 0 && (
               <div
                 className={`${styles.suggestionCard} ${styles.suggestionCardSuccess}`}
               >

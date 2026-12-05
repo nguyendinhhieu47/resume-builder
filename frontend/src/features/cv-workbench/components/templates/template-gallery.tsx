@@ -16,6 +16,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { PillTabs } from '@/components/pill-tabs';
+import { LazyPreviewImage } from '@/components/lazy-preview-image';
 import { useShallowQueryParam } from '@/lib/url-state';
 import { RESUME_TEMPLATES, type CvTemplate, type TemplateCategory } from '../../lib/templates';
 import styles from './template-gallery.module.css';
@@ -42,41 +43,17 @@ interface CategoryTabItem {
   count: number;
 }
 
-const CATEGORY_TABS: CategoryTabItem[] = [
-  { id: 'all', index: '00', label: 'All', count: RESUME_TEMPLATES.length },
-  {
-    id: 'ats-standard',
-    index: '01',
-    label: 'ATS Standard',
-    count: RESUME_TEMPLATES.filter((t) => t.category === 'ats-standard').length,
-  },
-  {
-    id: 'modern',
-    index: '02',
-    label: 'Modern',
-    count: RESUME_TEMPLATES.filter((t) => t.category === 'modern').length,
-  },
-  {
-    id: 'creative',
-    index: '03',
-    label: 'Creative Studio',
-    count: RESUME_TEMPLATES.filter((t) => t.category === 'creative').length,
-  },
-  {
-    id: 'engineering',
-    index: '04',
-    label: 'Engineering',
-    count: RESUME_TEMPLATES.filter((t) => t.category === 'engineering').length,
-  },
-  {
-    id: 'executive',
-    index: '05',
-    label: 'Executive',
-    count: RESUME_TEMPLATES.filter((t) => t.category === 'executive').length,
-  },
-];
-
-function StaticTemplatePreview({ template, large = false }: { template: CvTemplate; large?: boolean }) {
+function StaticTemplatePreview({
+  template,
+  large = false,
+  priority = false,
+  eager = false,
+}: {
+  template: CvTemplate;
+  large?: boolean;
+  priority?: boolean;
+  eager?: boolean;
+}) {
   return (
     <div
       style={
@@ -101,18 +78,15 @@ function StaticTemplatePreview({ template, large = false }: { template: CvTempla
             }
       }
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <LazyPreviewImage
         src={template.imageUrl || '/templates/previews/harvard-ats-clean.webp'}
+        fallbackSrc="/templates/previews/harvard-ats-clean.webp"
         alt={`${template.name} resume template preview`}
-        loading={large ? 'eager' : 'lazy'}
-        decoding="async"
+        priority={large || priority}
+        eager={large || eager}
         style={{
-          width: '100%',
-          height: '100%',
           objectFit: 'cover',
           objectPosition: 'top',
-          display: 'block',
         }}
       />
     </div>
@@ -128,6 +102,43 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
   });
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [inspectingTemplate, setInspectingTemplate] = useState<CvTemplate | null>(null);
+
+  const categoryTabs: CategoryTabItem[] = useMemo(
+    () => [
+      { id: 'all', index: '00', label: t('catAll'), count: RESUME_TEMPLATES.length },
+      {
+        id: 'ats-standard',
+        index: '01',
+        label: t('catAtsStandard'),
+        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'ats-standard').length,
+      },
+      {
+        id: 'modern',
+        index: '02',
+        label: t('catModern'),
+        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'modern').length,
+      },
+      {
+        id: 'creative',
+        index: '03',
+        label: t('catCreative'),
+        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'creative').length,
+      },
+      {
+        id: 'engineering',
+        index: '04',
+        label: t('catEngineering'),
+        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'engineering').length,
+      },
+      {
+        id: 'executive',
+        index: '05',
+        label: t('catExecutive'),
+        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'executive').length,
+      },
+    ],
+    [t]
+  );
 
   // Filter templates
   const filteredTemplates = useMemo(() => {
@@ -178,10 +189,10 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
       <div className={styles.toolbarWrap}>
         <div className={styles.filterBar}>
           <PillTabs
-            items={CATEGORY_TABS}
+            items={categoryTabs}
             value={selectedCategory}
             onChange={setSelectedCategory}
-            ariaLabel="Template categories"
+            ariaLabel={t('badge')}
           />
 
           <label className={styles.searchWrap}>
@@ -198,7 +209,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
                 type="button"
                 className={styles.searchClear}
                 onClick={() => setSearchQuery('')}
-                aria-label="Clear search"
+                aria-label={t('clearSearch')}
               >
                 <X size={13} />
               </button>
@@ -207,13 +218,16 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
         </div>
 
         <div className={styles.countLine}>
-          Showing <strong>{filteredTemplates.length}</strong> of <strong>{RESUME_TEMPLATES.length}</strong> templates
+          {t('showingCount', {
+            visible: filteredTemplates.length,
+            total: RESUME_TEMPLATES.length,
+          })}
         </div>
       </div>
 
       {/* ── Clean 3-Column Editorial Grid ───────────────────────── */}
       <main className={styles.templatesGrid}>
-        {filteredTemplates.map((tpl) => (
+        {filteredTemplates.map((tpl, idx) => (
           <article
             key={tpl.id}
             className={`${styles.templateCard} prism-group`}
@@ -229,16 +243,20 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
           >
             <div className={`${styles.cardMedia} prism-rim prism-rim--inset`}>
               <div className={styles.schematicCanvas}>
-                <StaticTemplatePreview template={tpl} />
+                <StaticTemplatePreview
+                  template={tpl}
+                  priority={idx < 3}
+                  eager={idx < 6}
+                />
               </div>
             </div>
 
             <div className={styles.cardBody}>
               <h2 className={styles.cardTitle}>{tpl.name}</h2>
               <div className={styles.cardMeta}>
-                <span>{tpl.columns === 1 ? '1-Column' : '2-Column'}</span>
+                <span>{tpl.columns === 1 ? t('oneCol') : t('twoCol')}</span>
                 <span className={styles.cardMetaDivider}>·</span>
-                <span>{tpl.atsScore}% ATS</span>
+                <span>{t('atsVerified', { score: tpl.atsScore })}</span>
               </div>
             </div>
           </article>
@@ -267,7 +285,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
                 className={styles.modalCloseBtn}
                 onClick={() => setInspectingTemplate(null)}
               >
-                Close
+                {t('close')}
               </button>
             </div>
 
@@ -279,10 +297,10 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
               <div className={styles.modalInfoSide}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                   <span className={styles.modalStatusBadge}>
-                    {inspectingTemplate.atsScore}% ATS Verified
+                    {t('atsVerified', { score: inspectingTemplate.atsScore })}
                   </span>
                   <span style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
-                    {inspectingTemplate.columns === 1 ? '1-Column' : '2-Column Hybrid'}
+                    {inspectingTemplate.columns === 1 ? t('oneCol') : t('twoColHybrid')}
                   </span>
                 </div>
 
@@ -319,7 +337,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
                 className="btn btn--secondary"
                 onClick={() => setInspectingTemplate(null)}
               >
-                Cancel
+                {t('close')}
               </button>
 
               <button

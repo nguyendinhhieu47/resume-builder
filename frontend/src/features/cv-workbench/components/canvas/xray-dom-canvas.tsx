@@ -8,8 +8,10 @@
 
 import React, { useRef, useState, useLayoutEffect, useId } from 'react';
 import { ZoomIn, ZoomOut, Maximize2, FileText } from 'lucide-react';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import type { CvDetail } from '@/contracts/cv.contract';
+import { resolveDocumentLanguage } from '@/i18n/locales';
+import { getDocumentPdfLabels } from '@/lib/pdf-engine/pdf-labels';
 import { buildUniqueHeaderContacts } from '@/lib/resume-presets';
 import {
   isSameSelection,
@@ -44,10 +46,13 @@ export function XrayDomCanvas({
   onSelect,
 }: XrayDomCanvasProps) {
   const { personalInfo, experience, education, skills, projects, certifications } = cv.content;
+  const locale = useLocale();
   const tCanvas = useTranslations('workbench.canvas');
   const tSections = useTranslations('workbench.sections');
   const tBasics = useTranslations('workbench.basics');
   const tExperience = useTranslations('workbench.experience');
+  const docLang = resolveDocumentLanguage(cv.designConfig?.documentLanguage, locale);
+  const candidateFallback = getDocumentPdfLabels(docLang).candidateFallback;
 
   const currentTemplate = getTemplateById(cv.templateId);
   const effectiveFontCat = cv.designConfig?.fontFamily || currentTemplate.fontFamily;
@@ -100,7 +105,7 @@ export function XrayDomCanvas({
     render: () => (
       <header className={`${styles.cvHeader} ${styles.xrayBoundingBox}`}>
         <span className={styles.xrayCoordinateTag}>[TOKEN: HEADER_BLOCK]</span>
-        <h1 className={styles.cvFullName}>{personalInfo.fullName || 'YOUR FULL NAME'}</h1>
+        <h1 className={styles.cvFullName}>{personalInfo.fullName || candidateFallback}</h1>
         {personalInfo.title ? <div className={styles.cvRoleTitle}>{personalInfo.title}</div> : null}
         <div className={styles.cvContactRow}>
           {buildUniqueHeaderContacts(cv.content).map((item, idx) => (

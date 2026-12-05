@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import {
@@ -29,7 +30,8 @@ import {
   Check,
 } from 'lucide-react';
 import type { IndustryPresetId } from '@/contracts/cv.contract';
-import { ConnectAgentDialog } from '@/features/agent-integrations';
+import { formatLocalizedDateTime, resolveDocumentLanguage } from '@/i18n/locales';
+import { getDocumentPdfLabels } from '@/lib/pdf-engine/pdf-labels';
 import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
 import {
   downloadTypstPdf,
@@ -42,6 +44,11 @@ import { getTemplateById } from '../lib/templates';
 import { getIndustryCopy, resolveSectionHeading } from '@/lib/resume-presets';
 import { LanguageSwitcher, PillTabs, type PillTabItem } from '@/components';
 import styles from './builder-toolbar.module.css';
+
+const ConnectAgentDialog = dynamic(
+  () => import('@/features/agent-integrations').then((m) => m.ConnectAgentDialog),
+  { ssr: false }
+);
 
 const INDUSTRY_OPTIONS: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
 
@@ -138,29 +145,42 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     try {
       const tplMeta = getTemplateById(cv.templateId);
       const design = cv.designConfig;
-      const industryCopy = getIndustryCopy(design?.industry, locale);
+      const docLang = resolveDocumentLanguage(design?.documentLanguage, locale);
+      const baseLabels = getDocumentPdfLabels(docLang);
+      const industryCopy = getIndustryCopy(design?.industry, docLang);
       await downloadTypstPdf(cv, {
+        docLang,
         templateName: tplMeta.name,
-        summary: resolveSectionHeading('summary', design, tWorkbench('sections.basics'), locale),
-        experience: resolveSectionHeading('experience', design, tWorkbench('sections.experience'), locale),
-        education: resolveSectionHeading('education', design, tWorkbench('sections.education'), locale),
-        skills: resolveSectionHeading('skills', design, tWorkbench('sections.skills'), locale),
-        projects: resolveSectionHeading('projects', design, tWorkbench('sections.projects'), locale),
-        languages: resolveSectionHeading('languages', design, tWorkbench('sections.languages'), locale),
-        certifications: resolveSectionHeading('certifications', design, tWorkbench('sections.certifications'), locale),
-        awards: resolveSectionHeading('awards', design, tWorkbench('sections.awards'), locale),
-        volunteer: resolveSectionHeading('volunteer', design, tWorkbench('sections.volunteer'), locale),
-        interests: resolveSectionHeading('interests', design, tWorkbench('sections.interests'), locale),
-        references: resolveSectionHeading('references', design, tWorkbench('sections.references'), locale),
-        present: tWorkbench('experience.present'),
-        technologies: `${industryCopy.projectTagsLabel}:`,
-        confidentialResume: tWorkbench('canvas.confidentialResume'),
-        curriculumVitae: tWorkbench('canvas.curriculumVitae'),
+        summary: resolveSectionHeading('summary', design, baseLabels.summary, docLang),
+        objective: baseLabels.objective,
+        experience: resolveSectionHeading('experience', design, baseLabels.experience, docLang),
+        education: resolveSectionHeading('education', design, baseLabels.education, docLang),
+        skills: resolveSectionHeading('skills', design, baseLabels.skills, docLang),
+        projects: resolveSectionHeading('projects', design, baseLabels.projects, docLang),
+        languages: resolveSectionHeading('languages', design, baseLabels.languages, docLang),
+        certifications: resolveSectionHeading('certifications', design, baseLabels.certifications, docLang),
+        awards: resolveSectionHeading('awards', design, baseLabels.awards, docLang),
+        volunteer: resolveSectionHeading('volunteer', design, baseLabels.volunteer, docLang),
+        interests: resolveSectionHeading('interests', design, baseLabels.interests, docLang),
+        references: resolveSectionHeading('references', design, baseLabels.references, docLang),
+        present: baseLabels.present,
+        technologies:
+          docLang === 'zh-CN' || docLang === 'zh-TW' || docLang === 'ja'
+            ? `${industryCopy.projectTagsLabel}：`
+            : `${industryCopy.projectTagsLabel}:`,
+        confidentialResume: baseLabels.confidentialResume,
+        curriculumVitae: baseLabels.curriculumVitae,
+        pagePattern: baseLabels.pagePattern,
+        candidateFallback: baseLabels.candidateFallback,
+        fluency: baseLabels.fluency,
       });
-      showToast('PDF downloaded (100% matched with live preview)!');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'PDF render failed';
-      showToast(`${msg} — Opening browser print fallback...`);
+      const msg = err instanceof Error ? err.message : '';
+      showToast(
+        msg
+          ? `${msg} — ${tWorkbench('toolbar.pdfFallbackToast')}`
+          : tWorkbench('toolbar.pdfFallbackToast')
+      );
       window.setTimeout(() => window.print(), 400);
     } finally {
       setIsExportingPdf(false);
@@ -175,23 +195,23 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
       const text = await file.text();
       const imported = parseImportedJsonToCv(text, cv);
       importCvData(imported);
-      showToast('Imported resume JSON successfully');
+      showToast(tWorkbench('toolbar.importedToast'));
     } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Invalid JSON file');
+      showToast(err instanceof Error ? err.message : tWorkbench('toolbar.importErrorToast'));
     }
   };
 
   return (
     <>
-      <header className={styles.toolbar} role="toolbar" aria-label="Resume Builder Toolbar">
+      <header className={styles.toolbar} role="toolbar" aria-label={tWorkbench('toolbar.editorPreview')}>
         {/* Left: Back button, Title & Undo/Redo */}
         <div className={styles.leftGroup}>
           <Link
             href="/dashboard"
             className={styles.backBtn}
-            title="Back to Dashboard"
+            title={tWorkbench('toolbar.backTitle')}
             id="toolbar-back-btn"
-            aria-label="Back to Dashboard"
+            aria-label={tWorkbench('toolbar.backTitle')}
           >
             <ArrowLeft size={15} />
           </Link>
@@ -204,7 +224,9 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
             </h2>
             <div className={styles.statusRow}>
               <span>
-                {saveStatus === 'saving' ? 'Saving...' : tWorkbench('toolbar.savedLocally')}
+                {saveStatus === 'saving'
+                  ? tWorkbench('toolbar.saving')
+                  : tWorkbench('toolbar.savedLocally')}
               </span>
               <span className={styles.savedDot} />
             </div>
@@ -312,7 +334,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
               <div className={styles.exportMenu}>
                 <button type="button" className={styles.exportMenuItem} onClick={handleDownloadPdf}>
                   <Download size={13} />
-                  <span>PDF Document (ATS Vector)</span>
+                  <span>{tWorkbench('toolbar.exportPdf')}</span>
                 </button>
                 <button
                   type="button"
@@ -323,7 +345,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                   }}
                 >
                   <FileText size={13} />
-                  <span>Word Document (.doc)</span>
+                  <span>{tWorkbench('toolbar.exportWord')}</span>
                 </button>
                 <button
                   type="button"
@@ -334,7 +356,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                   }}
                 >
                   <FileCode size={13} />
-                  <span>Markdown (.md)</span>
+                  <span>{tWorkbench('toolbar.exportMarkdown')}</span>
                 </button>
                 <button
                   type="button"
@@ -345,7 +367,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                   }}
                 >
                   <FileJson size={13} />
-                  <span>EzCV JSON Backup (.json)</span>
+                  <span>{tWorkbench('toolbar.exportJson')}</span>
                 </button>
                 <button
                   type="button"
@@ -356,7 +378,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                   }}
                 >
                   <Printer size={13} />
-                  <span>Browser Print</span>
+                  <span>{tWorkbench('toolbar.printPdf')}</span>
                 </button>
               </div>
             )}
@@ -497,18 +519,20 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
         </div>
       )}
 
-      <ConnectAgentDialog
-        open={connectDialogOpen}
-        onClose={() => setConnectDialogOpen(false)}
-        documentId={builder.documentId}
-        ensureDocumentId={builder.ensurePersistedDocument}
-      />
+      {connectDialogOpen ? (
+        <ConnectAgentDialog
+          open={connectDialogOpen}
+          onClose={() => setConnectDialogOpen(false)}
+          documentId={builder.documentId}
+          ensureDocumentId={builder.ensurePersistedDocument}
+        />
+      ) : null}
 
       {historyModalOpen && (
         <div className={styles.modalBackdrop} onClick={() => setHistoryModalOpen(false)}>
           <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
             <div className={styles.modalHeader}>
-              <h3>Version History</h3>
+              <h3>{tWorkbench('toolbar.versionHistoryTitle')}</h3>
               <button
                 type="button"
                 className={styles.iconPillBtn}
@@ -522,7 +546,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
               <input
                 type="text"
                 className={styles.snapshotInput}
-                placeholder="Name this version (e.g. Tailored for Backend Role)"
+                placeholder={tWorkbench('toolbar.versionNamePlaceholder')}
                 value={snapshotLabel}
                 onChange={(e) => setSnapshotLabel(e.target.value)}
               />
@@ -536,14 +560,14 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                 }}
               >
                 <Plus size={13} />
-                <span>Save Version</span>
+                <span>{tWorkbench('toolbar.saveVersion')}</span>
               </button>
             </div>
 
             <div className={styles.versionList}>
               {versions.length === 0 ? (
                 <p className={styles.emptyVersions}>
-                  No saved snapshots yet. Save a version before tailoring your CV for a specific job.
+                  {tWorkbench('toolbar.emptyVersions')}
                 </p>
               ) : (
                 versions.map((ver) => (
@@ -551,7 +575,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                     <div>
                       <div className={styles.versionLabel}>{ver.label}</div>
                       <div className={styles.versionMeta}>
-                        {new Date(ver.createdAt).toLocaleString()} · {ver.templateId}
+                        {formatLocalizedDateTime(ver.createdAt, locale)} · {ver.templateId}
                       </div>
                     </div>
                     <button
@@ -561,10 +585,10 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                       onClick={() => {
                         restoreVersionSnapshot(ver.id);
                         setHistoryModalOpen(false);
-                        showToast(`Restored "${ver.label}"`);
+                        showToast(tWorkbench('toolbar.restoredToast', { label: ver.label }));
                       }}
                     >
-                      Restore
+                      {tWorkbench('toolbar.restore')}
                     </button>
                   </div>
                 ))

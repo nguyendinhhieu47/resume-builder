@@ -67,6 +67,7 @@ export function EditorSectionList({
   onUpdateTitle,
 }: EditorSectionListProps) {
   const t = useTranslations('workbench.sections');
+  const tCanvas = useTranslations('workbench.canvas');
   const [editingTitleKey, setEditingTitleKey] = useState<ResumeSectionOrderKey | null>(null);
   const bodyListRef = useRef<HTMLDivElement>(null);
 
@@ -165,7 +166,7 @@ export function EditorSectionList({
                         type="button"
                         className={styles.iconBtn}
                         onClick={() => setEditingTitleKey(null)}
-                        title="Done"
+                        title={tCanvas('done')}
                       >
                         <Check size={13} />
                       </button>
