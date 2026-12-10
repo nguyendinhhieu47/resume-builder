@@ -1,0 +1,190 @@
+.card {
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+  background-color: var(--bg-secondary);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: border-color var(--p-dur-fast) var(--p-ease-smooth);
+}
+
+.cardApplied {
+  border-color: rgba(34, 197, 94, 0.38);
+}
+
+.cardRejected {
+  opacity: 0.6;
+}
+
+.headerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.metaLeft {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.kindBadge {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: var(--p-ls-mono);
+  padding: 2px 8px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-sunken);
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.sectionTag {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  color: var(--text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.summary {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--text-primary);
+}
+
+.diffToggle {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  font-size: 11px;
+  font-family: var(--p-font-mono);
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.diffToggle:hover {
+  color: var(--text-primary);
+}
+
+.diffBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: var(--p-radius-sm);
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border-secondary);
+  font-size: 11px;
+  line-height: 1.45;
+  max-height: 180px;
+  overflow-y: auto;
+}
+
+.diffBefore {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--p-font-mono);
+  font-size: 10.5px;
+  color: var(--text-tertiary);
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+
+.diffAfter {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--p-font-mono);
+  font-size: 10.5px;
+  color: var(--p-status-nominal);
+}
+
+.actionsRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.btnGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.applyBtn,
+.rejectBtn,
+.undoBtn,
+.linkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: var(--p-radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--p-dur-fast) ease, border-color var(--p-dur-fast) ease, transform var(--p-dur-micro) ease;
+  text-decoration: none;
+}
+
+.applyBtn {
+  border: 1px solid var(--interactive-bg);
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+}
+
+.applyBtn:hover {
+  background-color: var(--interactive-hover);
+}
+
+.applyBtn:active,
+.rejectBtn:active,
+.undoBtn:active {
+  transform: scale(0.985);
+}
+
+.rejectBtn,
+.undoBtn,
+.linkBtn {
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-primary);
+  color: var(--text-secondary);
+}
+
+.rejectBtn:hover,
+.undoBtn:hover,
+.linkBtn:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.statusApplied {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--p-status-nominal);
+}
+
+.statusRejected {
+  font-size: 11px;
+  color: var(--text-tertiary);
+}

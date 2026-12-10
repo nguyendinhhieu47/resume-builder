@@ -1,311 +1,288 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
-import { Sparkles, Check, X } from 'lucide-react';
-import type { AiProvider } from '@/contracts/ai.contract';
+import {
+  CheckCheck,
+  FileText,
+  Layers,
+  MessageSquarePlus,
+  Minimize2,
+  Sparkles,
+  Target,
+  Trash2,
+  Wrench,
+} from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { useAiAssistant } from '../../hooks/use-ai-assistant';
+import { AiComposer } from './ai-composer';
+import { AiProposalCard } from './ai-proposal-card';
 import styles from './ai-assistant-panel.module.css';
 
 interface AiAssistantPanelProps {
   builder: UseCvBuilderReturn;
 }
 
-const AI_SETTINGS_KEY = 'ezcv_ai_settings_v1';
+function renderMessageText(text: string, isUser: boolean) {
+  return text.split(/(@\w+)/g).map((part, idx) =>
+    /^@\w+$/.test(part) ? (
+      <span
+        key={idx}
+        className={isUser ? styles.mentionTokenUser : styles.mentionTokenAssistant}
+      >
+        {part}
+      </span>
+    ) : (
+      part
+    )
+  );
+}
 
 export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
   const t = useTranslations('workbench.ai');
-  const { cv, targetJd, setTargetJd, updateSummary, updateExperience } = builder;
+  const threadRef = useRef<HTMLDivElement>(null);
 
-  const [provider, setProvider] = useState<AiProvider>('builtin');
-  const [apiKey, setApiKey] = useState('');
-  const [model, setModel] = useState('');
-
-  const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [summarySuggestion, setSummarySuggestion] = useState<string | null>(null);
-  const [bulletSuggestions, setBulletSuggestions] = useState<Record<string, string[]>>({});
+  const {
+    settings,
+    updateSettings,
+    messages,
+    draftText,
+    setDraftText,
+    sending,
+    liveStatus,
+    activeTool,
+    sendMessage,
+    stopGenerating,
+    clearHistory,
+    applyProposal,
+    rejectProposal,
+    applyAllProposals,
+  } = useAiAssistant(builder);
 
   useEffect(() => {
-    const raf = requestAnimationFrame(() => {
-      try {
-        const raw = localStorage.getItem(AI_SETTINGS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed.provider) setProvider(parsed.provider);
-          if (parsed.apiKey) setApiKey(parsed.apiKey);
-          if (parsed.model) setModel(parsed.model);
-        }
-      } catch {
-        // ignore
-      }
-    });
-    return () => cancelAnimationFrame(raf);
-  }, []);
-
-  const persistSettings = (nextProvider: AiProvider, nextKey: string, nextModel: string) => {
-    setProvider(nextProvider);
-    setApiKey(nextKey);
-    setModel(nextModel);
-    try {
-      localStorage.setItem(
-        AI_SETTINGS_KEY,
-        JSON.stringify({ provider: nextProvider, apiKey: nextKey, model: nextModel })
-      );
-    } catch {
-      // ignore
+    const el = threadRef.current;
+    if (el) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
     }
-  };
+  }, [messages, sending]);
 
-  const callAssist = async (action: 'improve_bullet' | 'tailor_summary', text: string) => {
-    try {
-      const res = await fetch('/api/proxy/ai/assist', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action,
-          text,
-          jobDescription: targetJd,
-          roleTitle: cv.content.personalInfo.title,
-          candidateName: cv.content.personalInfo.fullName,
-          provider,
-          apiKey,
-          model,
-        }),
-      });
-      if (res.ok) {
-        return (await res.json()) as { result: string; variants?: string[] };
-      }
-    } catch {
-      // Offline client fallback
-    }
-    const trimmed = text.replace(/^[-•*]\s*/, '').replace(/\.$/, '');
-    if (action === 'tailor_summary') {
-      const out = `Results-oriented ${cv.content.personalInfo.title || 'Software Engineer'} with proven impact in ${trimmed || 'distributed systems and modern full-stack engineering'}, delivering measurable reliability, scalability, and product velocity.`;
-      return { result: out, variants: [out] };
-    }
-    const v1 = `Engineered and scaled ${trimmed.toLowerCase()}, increasing throughput by 35% and reducing latency through automated testing and clean architectural design.`;
-    const v2 = `Spearheaded ${trimmed.toLowerCase()}, cutting operational overhead by 40% while maintaining 99.95% service availability.`;
-    return { result: v1, variants: [v1, v2] };
-  };
+  const quickChips = [
+    {
+      id: 'tailor',
+      icon: <Target size={13} />,
+      label: t('chipTailorJd'),
+      prompt: t('promptTailorJd'),
+    },
+    {
+      id: 'xyz',
+      icon: <Sparkles size={13} />,
+      label: t('chipXyzBullets'),
+      prompt: t('promptXyzBullets'),
+    },
+    {
+      id: 'one-page',
+      icon: <Minimize2 size={13} />,
+      label: t('chipOnePage'),
+      prompt: t('promptOnePage'),
+    },
+    {
+      id: 'interview',
+      icon: <MessageSquarePlus size={13} />,
+      label: t('chipMockInterview'),
+      prompt: t('promptMockInterview'),
+    },
+    {
+      id: 'cover-tracker',
+      icon: <FileText size={13} />,
+      label: t('chipCoverTracker'),
+      prompt: t('promptCoverTracker'),
+    },
+  ];
 
-  const handleTailorSummary = async () => {
-    setBusyKey('summary');
-    const out = await callAssist('tailor_summary', cv.content.personalInfo.summary || '');
-    setSummarySuggestion(out.result);
-    setBusyKey(null);
-  };
-
-  const handleRewriteBullet = async (expId: string, bIdx: number, text: string) => {
-    const key = `${expId}:${bIdx}`;
-    setBusyKey(key);
-    const out = await callAssist('improve_bullet', text);
-    setBulletSuggestions((prev) => ({
-      ...prev,
-      [key]: out.variants && out.variants.length > 0 ? out.variants : [out.result],
-    }));
-    setBusyKey(null);
-  };
+  const hasTargetJd = builder.targetJd.trim().length > 0;
+  const pageCount = builder.renderedPageCount || 1;
+  const statusText = sending
+    ? activeTool
+      ? t('runningTool', { tool: activeTool })
+      : liveStatus || t('statusThinking')
+    : t('statusOnline');
 
   return (
     <div className={styles.panel}>
-      <div className={styles.header}>
-        <h2 className={styles.title}>
-          <Sparkles size={15} />
-          <span>{t('title')}</span>
-        </h2>
+      {/* Top Header */}
+      <header className={styles.header}>
+        <div className={styles.headerLeft}>
+          <span className={styles.emblem} aria-hidden>
+            <span className={styles.emblemRing} />
+          </span>
+          <h2 className={styles.title}>{t('title')}</h2>
+        </div>
+
+        <div className={styles.headerRight}>
+          <span className={styles.statusPill}>
+            <span
+              className={`${styles.statusDot} ${sending ? styles.statusDotThinking : ''}`}
+            />
+            <span>{statusText}</span>
+          </span>
+
+          <button
+            type="button"
+            className={styles.clearBtn}
+            onClick={clearHistory}
+            disabled={messages.length === 0 && !sending}
+            title={t('clearChat')}
+            aria-label={t('clearChat')}
+          >
+            <Trash2 size={14} />
+          </button>
+        </div>
+      </header>
+
+      {/* Context Strip */}
+      <div className={styles.contextStrip}>
+        <button
+          type="button"
+          className={`${styles.contextChipBtn} ${hasTargetJd ? styles.contextChipActive : ''}`}
+          onClick={() => builder.setViewMode('ats')}
+        >
+          <Target size={11} />
+          <span>{hasTargetJd ? t('jdAttached') : t('attachJdPrompt')}</span>
+        </button>
+
+        <button
+          type="button"
+          className={styles.contextChipBtn}
+          onClick={() => void sendMessage(t('promptOnePage'))}
+        >
+          <Layers size={11} />
+          <span>{t('pageCountBadge', { count: pageCount })}</span>
+        </button>
       </div>
 
-      <div className={styles.body}>
-        {/* Provider Selector */}
-        <section className={styles.card}>
-          <h3 className={styles.cardTitle}>{t('providerTitle')}</h3>
-          <div className={styles.providerRow}>
-            {(
-              [
-                { id: 'builtin', label: t('providerBuiltin') },
-                { id: 'openai', label: t('providerOpenai') },
-                { id: 'gemini', label: t('providerGemini') },
-                { id: 'ollama', label: t('providerOllama') },
-              ] as const
-            ).map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                className={`${styles.pillBtn} ${provider === opt.id ? styles.pillBtnActive : ''}`}
-                onClick={() => persistSettings(opt.id, apiKey, model)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
-
-          {(provider === 'openai' || provider === 'gemini') && (
-            <input
-              type="password"
-              className={styles.input}
-              placeholder={t('apiKeyPlaceholder', { provider: provider.toUpperCase() })}
-              value={apiKey}
-              onChange={(e) => persistSettings(provider, e.target.value, model)}
-            />
-          )}
-
-          {provider !== 'builtin' && (
-            <input
-              type="text"
-              className={styles.input}
-              placeholder={t('modelPlaceholder')}
-              value={model}
-              onChange={(e) => persistSettings(provider, apiKey, e.target.value)}
-            />
-          )}
-        </section>
-
-        {/* Target JD */}
-        <section className={styles.card}>
-          <h3 className={styles.cardTitle}>{t('targetJdTitle')}</h3>
-          <textarea
-            className={styles.textarea}
-            placeholder={t('targetJdPlaceholder')}
-            value={targetJd}
-            onChange={(e) => setTargetJd(e.target.value)}
-          />
-        </section>
-
-        {/* Summary Tailor */}
-        <section className={styles.card}>
-          <h3 className={styles.cardTitle}>
-            <span>{t('summaryTitle')}</span>
-            <button
-              type="button"
-              className="btn btn--primary"
-              style={{ fontSize: '11px', padding: '5px 12px' }}
-              onClick={handleTailorSummary}
-              disabled={busyKey === 'summary'}
-            >
-              <Sparkles size={12} />
-              <span>{busyKey === 'summary' ? t('tailoringBtn') : t('tailorBtn')}</span>
-            </button>
-          </h3>
-
-          <div className={styles.bulletOriginal}>
-            {cv.content.personalInfo.summary || t('noSummary')}
-          </div>
-
-          {summarySuggestion && (
-            <div className={styles.diffBox}>
-              <div className={styles.diffCandidate}>{summarySuggestion}</div>
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  style={{ fontSize: '11px', padding: '4px 10px' }}
-                  onClick={() => setSummarySuggestion(null)}
-                >
-                  <X size={12} />
-                  <span>{t('dismiss')}</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  style={{ fontSize: '11px', padding: '4px 12px' }}
-                  onClick={() => {
-                    updateSummary(summarySuggestion);
-                    setSummarySuggestion(null);
-                  }}
-                >
-                  <Check size={12} />
-                  <span>{t('applySummary')}</span>
-                </button>
-              </div>
+      {/* Scrollable Conversation Thread */}
+      <div
+        ref={threadRef}
+        role="log"
+        aria-live="polite"
+        aria-label={t('threadAria')}
+        className={styles.thread}
+      >
+        {messages.length === 0 ? (
+          <div className={styles.emptyState}>
+            <div className={styles.emptyHero}>
+              <h3 className={styles.emptyTitle}>{t('emptyTitle')}</h3>
+              <p className={styles.emptySubtitle}>{t('emptySubtitle')}</p>
             </div>
-          )}
-        </section>
+            <div className={styles.chipsGrid}>
+              {quickChips.map((chip) => (
+                <button
+                  key={chip.id}
+                  type="button"
+                  className={styles.quickChip}
+                  onClick={() => void sendMessage(chip.prompt)}
+                >
+                  {chip.icon}
+                  <span>{chip.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          messages.map((msg, idx) => {
+            const isUser = msg.role === 'user';
+            const isLast = idx === messages.length - 1;
+            const pendingCount = (msg.proposals ?? []).filter(
+              (p) => !p.status || p.status === 'pending'
+            ).length;
 
-        {/* Experience Bullet Rewriter */}
-        <section className={styles.card}>
-          <h3 className={styles.cardTitle}>{t('bulletTitle')}</h3>
-          {cv.content.experience.map((exp) =>
-            exp.highlights.map((bullet, bIdx) => {
-              const key = `${exp.id}:${bIdx}`;
-              const variants = bulletSuggestions[key];
-              return (
-                <div key={key} className={styles.bulletBlock}>
-                  <div className={styles.bulletMeta}>
-                    <span>
-                      {exp.company} · {exp.position}
-                    </span>
-                    <button
-                      type="button"
-                      className={styles.pillBtn}
-                      onClick={() => handleRewriteBullet(exp.id, bIdx, bullet)}
-                      disabled={busyKey === key}
-                    >
-                      {busyKey === key ? t('rewritingBtn') : t('rewriteBtn')}
-                    </button>
+            return (
+              <div
+                key={msg.id}
+                className={`${styles.msgCol} ${isUser ? styles.msgUser : styles.msgAssistant}`}
+              >
+                {msg.attachments && msg.attachments.length > 0 ? (
+                  <div className={styles.attachPreviewRow}>
+                    {msg.attachments.map((att) => (
+                      <span key={att.id} className={styles.attachBadge}>
+                        <FileText size={11} />
+                        <span>{att.name}</span>
+                      </span>
+                    ))}
                   </div>
-                  <div className={styles.bulletOriginal}>{bullet}</div>
+                ) : null}
 
-                  {variants && (
-                    <div className={styles.diffBox}>
-                      {variants.map((variant, vIdx) => (
-                        <div
-                          key={vIdx}
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '6px',
-                            paddingBottom: vIdx < variants.length - 1 ? '8px' : 0,
-                            borderBottom:
-                              vIdx < variants.length - 1
-                                ? '1px solid var(--border-secondary)'
-                                : 'none',
-                          }}
+                {!isUser && msg.toolSteps && msg.toolSteps.length > 0 ? (
+                  <div className={styles.toolStepsRow}>
+                    {msg.toolSteps.map((tool) => (
+                      <span key={tool} className={styles.toolStepBadge}>
+                        <Wrench size={10} />
+                        <span>{tool}</span>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+
+                {msg.text ? (
+                  <p
+                    className={`${styles.bubble} ${isUser ? styles.bubbleUser : styles.bubbleAssistant} ${msg.stopped ? styles.bubbleStopped : ''}`}
+                  >
+                    {renderMessageText(msg.text, isUser)}
+                  </p>
+                ) : !isUser && sending && isLast ? (
+                  <span className={styles.typingBubble} aria-label={t('statusThinking')}>
+                    <span className={styles.typingDot} />
+                    <span className={styles.typingDot} />
+                    <span className={styles.typingDot} />
+                  </span>
+                ) : null}
+
+                {!isUser && msg.proposals && msg.proposals.length > 0 ? (
+                  <div className={styles.proposalsStack}>
+                    {pendingCount >= 2 ? (
+                      <div className={styles.applyAllRow}>
+                        <button
+                          type="button"
+                          className={styles.applyAllBtn}
+                          onClick={() => void applyAllProposals(msg.id)}
                         >
-                          <div className={styles.diffCandidate}>{variant}</div>
-                          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                            <button
-                              type="button"
-                              className="btn btn--primary"
-                              style={{ fontSize: '11px', padding: '4px 10px' }}
-                              onClick={() => {
-                                const nextHighlights = exp.highlights.map((h, i) =>
-                                  i === bIdx ? variant : h
-                                );
-                                updateExperience(exp.id, { highlights: nextHighlights });
-                                setBulletSuggestions((prev) => {
-                                  const clone = { ...prev };
-                                  delete clone[key];
-                                  return clone;
-                                });
-                              }}
-                            >
-                              <Check size={11} />
-                              <span>{t('accept')}</span>
-                            </button>
-                          </div>
-                        </div>
-                      ))}
-                      <button
-                        type="button"
-                        className="btn btn--ghost"
-                        style={{ fontSize: '11px', alignSelf: 'flex-end' }}
-                        onClick={() =>
-                          setBulletSuggestions((prev) => {
-                            const clone = { ...prev };
-                            delete clone[key];
-                            return clone;
-                          })
-                        }
-                      >
-                        {t('dismiss')}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </section>
+                          <CheckCheck size={12} />
+                          <span>{t('applyAll', { count: pendingCount })}</span>
+                        </button>
+                      </div>
+                    ) : null}
+
+                    {msg.proposals.map((prop) => (
+                      <AiProposalCard
+                        key={prop.id}
+                        proposal={prop}
+                        canUndo={builder.canUndo}
+                        onApply={() => void applyProposal(msg.id, prop.id)}
+                        onReject={() => rejectProposal(msg.id, prop.id)}
+                        onUndo={builder.undo}
+                      />
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Anchored ChatComposer */}
+      <div className={styles.composerDock}>
+        <AiComposer
+          text={draftText}
+          onTextChange={setDraftText}
+          sending={sending}
+          settings={settings}
+          onUpdateSettings={updateSettings}
+          focusContext={builder.aiFocusContext}
+          onClearFocusContext={() => builder.setAiFocusContext(null)}
+          onSend={(text, attachments) => void sendMessage(text, attachments)}
+          onStop={stopGenerating}
+        />
       </div>
     </div>
   );

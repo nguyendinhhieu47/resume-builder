@@ -9,6 +9,7 @@
 
 import { useState, useReducer, useMemo, useCallback, useEffect, useRef } from 'react';
 import { ApiError } from '@/lib/api-client';
+import type { AiFocusContext } from '@/contracts/ai.contract';
 import type {
   CvDetail,
   DesignConfig,
@@ -36,8 +37,11 @@ import { useAgentEvents } from '@/lib/agent-events';
 import {
   createWorkspaceDocument,
   fetchWorkspaceDocumentById,
+  readScopedJson,
   toCvDetail,
   updateWorkspaceDocument,
+  WORKSPACE_KEYS,
+  writeScopedJson,
 } from '@/lib/workspace-store';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
@@ -84,6 +88,12 @@ export type BuilderSectionTab =
 
 export type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
 
+export interface PendingAiPrompt {
+  id: string;
+  text: string;
+  autoSend: boolean;
+}
+
 export interface RemoteAgentNotice {
   clientName: string;
   toolName: string;
@@ -121,6 +131,18 @@ export interface UseCvBuilderReturn {
   setTargetJd: (jd: string) => void;
   atsResult: AtsEvaluationResult;
   saveStatus: 'saved' | 'saving';
+  renderedPageCount: number;
+  setRenderedPageCount: (count: number) => void;
+  aiFocusContext: AiFocusContext | null;
+  setAiFocusContext: (focus: AiFocusContext | null) => void;
+  pendingAiPrompt: PendingAiPrompt | null;
+  clearPendingAiPrompt: () => void;
+  askAiWithContext: (
+    focus: AiFocusContext | null,
+    prompt?: string,
+    opts?: { autoSend?: boolean }
+  ) => void;
+  applyAiCvUpdater: (updater: (prev: CvDetail) => CvDetail) => void;
 
   canUndo: boolean;
   canRedo: boolean;
@@ -243,9 +265,6 @@ export interface UseCvBuilderReturn {
   resetToBlankCv: () => void;
 }
 
-const DRAFT_STORAGE_KEY = 'ezcv_active_draft_v1';
-const VERSIONS_STORAGE_KEY = 'ezcv_versions_v1';
-
 const DEFAULT_DESIGN_BASE: DesignConfig = {
   paperSize: 'a4',
   fontSize: 10.5,
@@ -282,6 +301,9 @@ export function useCvBuilder(
   const [xrayMode, setXrayMode] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1.0);
   const [targetJd, setTargetJd] = useState<string>('');
+  const [renderedPageCount, setRenderedPageCount] = useState<number>(1);
+  const [aiFocusContext, setAiFocusContext] = useState<AiFocusContext | null>(null);
+  const [pendingAiPrompt, setPendingAiPrompt] = useState<PendingAiPrompt | null>(null);
 
   const atsResult = useMemo(() => evaluateAtsCompliance(cv, targetJd), [cv, targetJd]);
 
@@ -301,11 +323,7 @@ export function useCvBuilder(
 
   const flushSaveToServer = useCallback(
     async (snapshotCv: CvDetail, score: number, opts?: { keepalive?: boolean }) => {
-      try {
-        localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(snapshotCv));
-      } catch {
-        // Ignore storage quota errors
-      }
+      writeScopedJson(WORKSPACE_KEYS.activeDraft, snapshotCv);
 
       if (!activeDocumentId) {
         setCv({ __op: 'markSaved' });
@@ -443,24 +461,21 @@ export function useCvBuilder(
               );
             }
           } else {
-            const savedDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
-            if (savedDraft) {
-              const parsed = JSON.parse(savedDraft) as CvDetail;
-              if (parsed?.content?.personalInfo) {
-                const withTpl =
-                  initialCv?.templateId && initialCv.templateId !== SAMPLE_CV_DATA.templateId
-                    ? { ...parsed, templateId: initialCv.templateId }
-                    : parsed;
-                hydratedCv = normalizeLegacyPersonalLinks(withTpl);
-              }
+            const parsed = readScopedJson<CvDetail | null>(WORKSPACE_KEYS.activeDraft, null);
+            if (parsed?.content?.personalInfo) {
+              const withTpl =
+                initialCv?.templateId && initialCv.templateId !== SAMPLE_CV_DATA.templateId
+                  ? { ...parsed, templateId: initialCv.templateId }
+                  : parsed;
+              hydratedCv = normalizeLegacyPersonalLinks(withTpl);
             }
           }
-          const savedVersions = localStorage.getItem(VERSIONS_STORAGE_KEY);
-          if (savedVersions) {
-            const parsedVers = JSON.parse(savedVersions) as CvVersionSnapshot[];
-            if (Array.isArray(parsedVers)) {
-              setVersions(parsedVers);
-            }
+          const parsedVers = readScopedJson<CvVersionSnapshot[] | null>(
+            WORKSPACE_KEYS.versions,
+            null
+          );
+          if (Array.isArray(parsedVers)) {
+            setVersions(parsedVers);
           }
         } catch {
           // Ignore malformed local cache
@@ -543,11 +558,7 @@ export function useCvBuilder(
       };
       setVersions((prev) => {
         const next = [snap, ...prev].slice(0, 30);
-        try {
-          localStorage.setItem(VERSIONS_STORAGE_KEY, JSON.stringify(next));
-        } catch {
-          // Ignore quota
-        }
+        writeScopedJson(WORKSPACE_KEYS.versions, next);
         return next;
       });
     },
@@ -1204,6 +1215,28 @@ export function useCvBuilder(
     () => setCv({ ...BLANK_CV, id: crypto.randomUUID() }),
     []
   );
+  const clearPendingAiPrompt = useCallback(() => {
+    setPendingAiPrompt(null);
+  }, []);
+  const askAiWithContext = useCallback(
+    (focus: AiFocusContext | null, prompt?: string, opts?: { autoSend?: boolean }) => {
+      if (focus) {
+        setAiFocusContext(focus);
+      }
+      if (prompt && prompt.trim()) {
+        setPendingAiPrompt({
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+          text: prompt.trim(),
+          autoSend: Boolean(opts?.autoSend),
+        });
+      }
+      setViewMode('ai');
+    },
+    [setViewMode]
+  );
+  const applyAiCvUpdater = useCallback((updater: (prev: CvDetail) => CvDetail) => {
+    setCv(updater);
+  }, []);
 
   return {
     documentId: activeDocumentId,
@@ -1230,6 +1263,14 @@ export function useCvBuilder(
     setTargetJd,
     atsResult,
     saveStatus,
+    renderedPageCount,
+    setRenderedPageCount,
+    aiFocusContext,
+    setAiFocusContext,
+    pendingAiPrompt,
+    clearPendingAiPrompt,
+    askAiWithContext,
+    applyAiCvUpdater,
     canUndo: past.length > 0,
     canRedo: future.length > 0,
     undo,

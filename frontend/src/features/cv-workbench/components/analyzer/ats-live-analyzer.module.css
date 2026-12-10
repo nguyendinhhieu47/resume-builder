@@ -167,3 +167,186 @@
   font-weight: 700;
 }
 
+.reviewBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 12px;
+  margin-bottom: var(--p-sp-16);
+  border-radius: var(--p-radius);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+}
+
+.reviewMeta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.modeBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-sunken);
+  font-family: var(--p-font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.modeBadgeHybrid {
+  border-color: rgba(34, 197, 94, 0.4);
+  color: var(--p-status-nominal);
+}
+
+.reviewActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.reviewBtn,
+.autoFixBtn,
+.fixWithAiBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--p-radius-full);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--p-dur-fast) ease, border-color var(--p-dur-fast) ease;
+}
+
+.reviewBtn {
+  padding: 5px 12px;
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-sunken);
+  color: var(--text-primary);
+}
+
+.reviewBtn:hover:not(:disabled) {
+  border-color: var(--border-hover);
+  background-color: var(--bg-card-hover);
+}
+
+.reviewBtn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.autoFixBtn {
+  padding: 5px 13px;
+  border: 1px solid var(--interactive-bg);
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+}
+
+.autoFixBtn:hover {
+  background-color: var(--interactive-hover);
+}
+
+.fixWithAiBtn {
+  margin-top: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+}
+
+.fixWithAiBtn:hover {
+  border-color: var(--border-hover);
+  background-color: var(--bg-card-hover);
+}
+
+.suggestionBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.aiSummaryCard {
+  padding: 12px 14px;
+  margin-bottom: var(--p-sp-16);
+  border-radius: var(--p-radius);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.aiSummaryText {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.strengthsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.strengthChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid rgba(34, 197, 94, 0.35);
+  background-color: rgba(34, 197, 94, 0.08);
+  color: var(--p-status-nominal);
+  font-size: 11px;
+}
+
+.atsOnlyNotice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: var(--p-sp-16);
+  border-radius: var(--p-radius);
+  border: 1px dashed var(--border-primary);
+  background-color: var(--bg-sunken);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.issueHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 3px;
+}
+
+.issueTitle {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.issueSection {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+.spinIcon {
+  animation: spinIcon 1s linear infinite;
+}
+
+@keyframes spinIcon {
+  to {
+    transform: rotate(360deg);
+  }
+}
+

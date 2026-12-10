@@ -284,12 +284,18 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     [insertedEmptyBulletKey, cv, sectionLabels, builder]
   );
 
-  const handleFrameCommitted = useCallback((committedId: number) => {
-    const committedMap = framesRef.current.get(committedId);
-    if (committedMap) {
-      setDisplayedPageMap(committedMap);
-    }
-  }, []);
+  const handleFrameCommitted = useCallback(
+    (committedId: number) => {
+      const committedMap = framesRef.current.get(committedId);
+      if (committedMap) {
+        setDisplayedPageMap(committedMap);
+        if (committedMap.pages.length > 0) {
+          builder.setRenderedPageCount?.(committedMap.pages.length);
+        }
+      }
+    },
+    [builder]
+  );
 
   useEffect(() => {
     if (xrayMode) return;
@@ -513,6 +519,45 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     return { canMoveFocusedUp: true, canMoveFocusedDown: true };
   }, [selection, cv, displayedPageMap]);
 
+  const handleActionAskAi = useCallback(
+    (node: PageMapNode) => {
+      if (!builder.askAiWithContext) return;
+      if (node.kind === 'header') {
+        builder.askAiWithContext({
+          section: 'personalInfo',
+          label: sectionLabels.basics || 'Summary',
+          text: cv.content.personalInfo.summary || cv.content.personalInfo.title || '',
+        });
+        return;
+      }
+      const sectionKey = node.sectionId;
+      const sectionTitle = (sectionLabels as Record<string, string>)[sectionKey] || sectionKey;
+      const list = (cv.content[sectionKey as keyof typeof cv.content] as unknown) ?? [];
+      if (node.kind === 'item' && Array.isArray(list)) {
+        const idx = list.findIndex(
+          (entry, i) =>
+            (sectionKey === 'skills'
+              ? skillEntryId(entry as { id?: string; name?: string }, i)
+              : (entry as { id?: string }).id || String(i)) === node.itemId
+        );
+        const targetItem = idx >= 0 ? list[idx] : undefined;
+        builder.askAiWithContext({
+          section: sectionKey,
+          itemId: node.itemId,
+          label: sectionTitle,
+          text: targetItem ? JSON.stringify(targetItem) : '',
+        });
+        return;
+      }
+      builder.askAiWithContext({
+        section: sectionKey,
+        label: sectionTitle,
+        text: Array.isArray(list) ? JSON.stringify(list.slice(0, 5)) : '',
+      });
+    },
+    [builder, cv, sectionLabels]
+  );
+
   const actionLabels = useMemo(
     () => ({
       addBullet: tCanvas('addBullet'),
@@ -525,6 +570,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
       moveSectionDown: tCanvas('moveSectionDown'),
       moveItemUp: tCanvas('moveItemUp'),
       moveItemDown: tCanvas('moveItemDown'),
+      askAi: tCanvas('askAi'),
     }),
     [tCanvas]
   );
@@ -600,6 +646,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
                 onActionAddSectionItem={handleActionAddSectionItem}
                 onActionMoveSection={handleActionMoveSection}
                 onActionMoveItem={handleActionMoveItem}
+                onActionAskAi={builder.askAiWithContext ? handleActionAskAi : undefined}
                 canMoveFocusedUp={canMoveFocusedUp}
                 canMoveFocusedDown={canMoveFocusedDown}
               />

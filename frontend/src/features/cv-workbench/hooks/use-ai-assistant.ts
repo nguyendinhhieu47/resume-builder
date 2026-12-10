@@ -1,0 +1,546 @@
+/**
+ * @file use-ai-assistant.ts
+ * @description Manages AI Assistant chat state, SSE streaming with Go tool-calling,
+ * scoped local persistence, and Diff Proposal Apply/Reject execution with Undo support.
+ */
+
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLocale } from 'next-intl';
+import type {
+  AiChatAttachment,
+  AiChatEvent,
+  AiChatMessage,
+  AiProposedChange,
+  AiProvider,
+} from '@/contracts/ai.contract';
+import { CoverLetterContentSchema } from '@/contracts/cover-letter.contract';
+import type { DesignConfig } from '@/contracts/cv.contract';
+import type { JobStatus } from '@/contracts/job-tracker.contract';
+import {
+  createJobApplication,
+  createWorkspaceDocument,
+  readScopedJson,
+  WORKSPACE_KEYS,
+  writeScopedJson,
+} from '@/lib/workspace-store';
+import type { UseCvBuilderReturn } from './use-cv-builder';
+import {
+  applyContentPatchToCv,
+  applyDesignPatchToCv,
+} from '../lib/ai-proposal-applier';
+
+export interface AiSettingsState {
+  provider: AiProvider;
+  apiKey: string;
+  model: string;
+  baseUrl: string;
+}
+
+const DEFAULT_SETTINGS: AiSettingsState = {
+  provider: 'builtin',
+  apiKey: '',
+  model: '',
+  baseUrl: '',
+};
+
+const MAX_HISTORY_PER_DOC = 40;
+
+let msgSeq = 0;
+function nextMsgId(prefix: string): string {
+  msgSeq += 1;
+  return `${prefix}-${Date.now().toString(36)}-${msgSeq}`;
+}
+
+export function useAiAssistant(builder: UseCvBuilderReturn) {
+  const locale = useLocale();
+  const docKey = builder.documentId || builder.cv.id || 'active';
+
+  const [settings, setSettings] = useState<AiSettingsState>(DEFAULT_SETTINGS);
+  const [messages, setMessages] = useState<AiChatMessage[]>([]);
+  const [draftText, setDraftText] = useState('');
+  const [sending, setSending] = useState(false);
+  const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [activeTool, setActiveTool] = useState<string | null>(null);
+
+  const abortRef = useRef<AbortController | null>(null);
+  const messagesRef = useRef<AiChatMessage[]>(messages);
+  const settingsRef = useRef<AiSettingsState>(settings);
+  const sendingRef = useRef<boolean>(sending);
+  const hydratedRef = useRef(false);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
+
+  useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    sendingRef.current = sending;
+  }, [sending]);
+
+  // Hydrate persisted AI settings & per-document chat history
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      const savedSettings = readScopedJson<Partial<AiSettingsState>>(
+        WORKSPACE_KEYS.aiSettings,
+        {}
+      );
+      setSettings({
+        provider: savedSettings.provider ?? 'builtin',
+        apiKey: savedSettings.apiKey ?? '',
+        model: savedSettings.model ?? '',
+        baseUrl: savedSettings.baseUrl ?? '',
+      });
+
+      const historyMap = readScopedJson<Record<string, AiChatMessage[]>>(
+        WORKSPACE_KEYS.aiChatHistory,
+        {}
+      );
+      const docMessages = Array.isArray(historyMap[docKey]) ? historyMap[docKey] : [];
+      setMessages(docMessages);
+      hydratedRef.current = true;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [docKey]);
+
+  const persistMessages = useCallback(
+    (next: AiChatMessage[]) => {
+      if (!hydratedRef.current) return;
+      const capped = next.slice(-MAX_HISTORY_PER_DOC);
+      const historyMap = readScopedJson<Record<string, AiChatMessage[]>>(
+        WORKSPACE_KEYS.aiChatHistory,
+        {}
+      );
+      writeScopedJson(WORKSPACE_KEYS.aiChatHistory, {
+        ...historyMap,
+        [docKey]: capped,
+      });
+    },
+    [docKey]
+  );
+
+  const updateMessages = useCallback(
+    (updater: (prev: AiChatMessage[]) => AiChatMessage[]) => {
+      setMessages((prev) => {
+        const next = updater(prev);
+        persistMessages(next);
+        return next;
+      });
+    },
+    [persistMessages]
+  );
+
+  const updateSettings = useCallback((patch: Partial<AiSettingsState>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      writeScopedJson(WORKSPACE_KEYS.aiSettings, next);
+      return next;
+    });
+  }, []);
+
+  const clearHistory = useCallback(() => {
+    abortRef.current?.abort();
+    setSending(false);
+    setLiveStatus(null);
+    setActiveTool(null);
+    updateMessages(() => []);
+  }, [updateMessages]);
+
+  const stopGenerating = useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setSending(false);
+    setLiveStatus(null);
+    setActiveTool(null);
+    updateMessages((prev) => {
+      if (prev.length === 0) return prev;
+      const last = prev[prev.length - 1];
+      if (last.role === 'assistant') {
+        const updated: AiChatMessage = {
+          ...last,
+          stopped: true,
+          text: last.text || 'Response stopped.',
+        };
+        return [...prev.slice(0, -1), updated];
+      }
+      return prev;
+    });
+  }, [updateMessages]);
+
+  const sendMessage = useCallback(
+    async (rawText: string, attachments: AiChatAttachment[] = []) => {
+      const trimmed = rawText.trim();
+      if ((!trimmed && attachments.length === 0) || sendingRef.current) return;
+
+      const userMsg: AiChatMessage = {
+        id: nextMsgId('u'),
+        role: 'user',
+        text: trimmed,
+        attachments: attachments.length > 0 ? attachments : undefined,
+        createdAt: new Date().toISOString(),
+      };
+      const assistantId = nextMsgId('a');
+      const assistantPlaceholder: AiChatMessage = {
+        id: assistantId,
+        role: 'assistant',
+        text: '',
+        proposals: [],
+        toolSteps: [],
+        createdAt: new Date().toISOString(),
+      };
+
+      const historyForApi = [...messagesRef.current, userMsg].slice(-12).map((m) => ({
+        role: m.role,
+        content: m.text,
+      }));
+
+      updateMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
+      setSending(true);
+      setLiveStatus('Thinking...');
+      setActiveTool(null);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const currentSettings = settingsRef.current;
+
+      try {
+        const res = await fetch('/api/proxy/ai/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            documentId: builder.documentId || builder.cv.id,
+            locale,
+            messages: historyForApi,
+            content: builder.cv.content,
+            designConfig: builder.cv.designConfig ?? {},
+            templateId: builder.cv.templateId,
+            targetJd: builder.targetJd,
+            focus: builder.aiFocusContext ?? undefined,
+            pageMetrics: {
+              pageCount: builder.renderedPageCount || 1,
+              targetPages: 1,
+            },
+            attachments: attachments.map((a) => ({
+              id: a.id,
+              name: a.name,
+              size: a.size,
+              content: a.content,
+            })),
+            provider: currentSettings.provider,
+            apiKey: currentSettings.apiKey,
+            model: currentSettings.model,
+            baseUrl: currentSettings.baseUrl,
+          }),
+        });
+
+        if (!res.ok || !res.body) {
+          let errMsg = `Request failed (${res.status})`;
+          try {
+            const errBody = (await res.json()) as { message?: string };
+            if (errBody?.message) errMsg = errBody.message;
+          } catch {
+            // Ignore non-JSON error
+          }
+          throw new Error(errMsg);
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        const handleEvent = (ev: AiChatEvent) => {
+          switch (ev.type) {
+            case 'status':
+              if (ev.message) setLiveStatus(ev.message);
+              break;
+            case 'tool_start':
+              if (ev.toolName) {
+                setActiveTool(ev.toolName);
+                updateMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? {
+                          ...m,
+                          toolSteps: Array.from(
+                            new Set([...(m.toolSteps ?? []), ev.toolName!])
+                          ),
+                        }
+                      : m
+                  )
+                );
+              }
+              break;
+            case 'tool_done':
+              setActiveTool(null);
+              break;
+            case 'delta':
+              if (ev.delta) {
+                updateMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId ? { ...m, text: m.text + ev.delta } : m
+                  )
+                );
+              }
+              break;
+            case 'proposal':
+              if (ev.proposal) {
+                const prop: AiProposedChange = {
+                  ...ev.proposal,
+                  status: 'pending',
+                };
+                updateMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? { ...m, proposals: [...(m.proposals ?? []), prop] }
+                      : m
+                  )
+                );
+              }
+              break;
+            case 'error':
+              if (ev.error) {
+                updateMessages((prev) =>
+                  prev.map((m) =>
+                    m.id === assistantId
+                      ? {
+                          ...m,
+                          text: m.text ? `${m.text}\n\n${ev.error}` : ev.error!,
+                          stopped: true,
+                        }
+                      : m
+                  )
+                );
+              }
+              break;
+            case 'done':
+              setLiveStatus(null);
+              setActiveTool(null);
+              break;
+          }
+        };
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          let sepIdx = buffer.indexOf('\n\n');
+          while (sepIdx !== -1) {
+            const rawFrame = buffer.slice(0, sepIdx);
+            buffer = buffer.slice(sepIdx + 2);
+            for (const line of rawFrame.split('\n')) {
+              const trimmedLine = line.trim();
+              if (!trimmedLine.startsWith('data:')) continue;
+              const jsonText = trimmedLine.slice(5).trim();
+              if (!jsonText) continue;
+              try {
+                const parsed = JSON.parse(jsonText) as AiChatEvent;
+                handleEvent(parsed);
+              } catch {
+                // Ignore malformed SSE frame
+              }
+            }
+            sepIdx = buffer.indexOf('\n\n');
+          }
+        }
+      } catch (err) {
+        if ((err as Error)?.name !== 'AbortError') {
+          const message =
+            err instanceof Error && err.message ? err.message : 'Unable to reach AI Assistant.';
+          updateMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantId
+                ? { ...m, text: m.text || message, stopped: true }
+                : m
+            )
+          );
+        }
+      } finally {
+        abortRef.current = null;
+        setSending(false);
+        setLiveStatus(null);
+        setActiveTool(null);
+      }
+    },
+    [
+      builder.aiFocusContext,
+      builder.cv.content,
+      builder.cv.designConfig,
+      builder.cv.id,
+      builder.cv.templateId,
+      builder.documentId,
+      builder.renderedPageCount,
+      builder.targetJd,
+      locale,
+      updateMessages,
+    ]
+  );
+
+  // Consume external handoff prompts from Canvas ("Ask AI") or Check Panel ("Fix with AI" / "Auto-fix")
+  useEffect(() => {
+    const pending = builder.pendingAiPrompt;
+    if (!pending) return;
+
+    const raf = requestAnimationFrame(() => {
+      builder.clearPendingAiPrompt();
+      if (pending.autoSend) {
+        void sendMessage(pending.text, []);
+      } else {
+        setDraftText(pending.text);
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [builder, sendMessage]);
+
+  const executeProposal = useCallback(
+    async (prop: AiProposedChange): Promise<{ ok: boolean; createdResourceId?: string }> => {
+      if (prop.kind === 'patch_content') {
+        builder.applyAiCvUpdater((prev) => applyContentPatchToCv(prev, prop.payload));
+        return { ok: true };
+      }
+      if (prop.kind === 'update_design') {
+        builder.applyAiCvUpdater((prev) =>
+          applyDesignPatchToCv(prev, {
+            templateId:
+              typeof prop.payload.templateId === 'string' ? prop.payload.templateId : undefined,
+            designConfig:
+              prop.payload.designConfig && typeof prop.payload.designConfig === 'object'
+                ? (prop.payload.designConfig as Partial<DesignConfig>)
+                : undefined,
+          })
+        );
+        return { ok: true };
+      }
+      if (prop.kind === 'create_cover_letter') {
+        const parsedContent = CoverLetterContentSchema.safeParse(prop.payload.content ?? {});
+        if (!parsedContent.success) return { ok: false };
+        const created = await createWorkspaceDocument({
+          docType: 'cover_letter',
+          title:
+            typeof prop.payload.title === 'string' && prop.payload.title.trim()
+              ? prop.payload.title.trim()
+              : 'Cover Letter',
+          templateId:
+            typeof prop.payload.templateId === 'string'
+              ? prop.payload.templateId
+              : 'harvard-ats-clean',
+          linkedResumeId: builder.documentId ?? null,
+          content: parsedContent.data,
+        });
+        return { ok: true, createdResourceId: created.id };
+      }
+      if (prop.kind === 'create_application') {
+        const company =
+          typeof prop.payload.company === 'string' ? prop.payload.company.trim() : '';
+        const position =
+          typeof prop.payload.position === 'string' ? prop.payload.position.trim() : '';
+        if (!company || !position) return { ok: false };
+        const rawStatus =
+          typeof prop.payload.status === 'string' ? prop.payload.status : 'saved';
+        const status: JobStatus = (
+          ['saved', 'applied', 'interviewing', 'offer', 'rejected'].includes(rawStatus)
+            ? rawStatus
+            : 'saved'
+        ) as JobStatus;
+        const created = await createJobApplication({
+          resumeId: builder.documentId ?? null,
+          coverLetterId: null,
+          company,
+          position,
+          status,
+          jobUrl: typeof prop.payload.jobUrl === 'string' ? prop.payload.jobUrl : null,
+          jobDescription: builder.targetJd || null,
+          salaryRange: null,
+          notes: typeof prop.payload.notes === 'string' ? prop.payload.notes : null,
+          appliedAt: status === 'applied' ? new Date().toISOString() : null,
+          followUpAt: null,
+        });
+        return { ok: true, createdResourceId: created.id };
+      }
+      return { ok: false };
+    },
+    [builder]
+  );
+
+  const applyProposal = useCallback(
+    async (messageId: string, proposalId: string) => {
+      const msg = messagesRef.current.find((m) => m.id === messageId);
+      const target = msg?.proposals?.find((p) => p.id === proposalId);
+      if (!target || target.status === 'applied') return;
+
+      const outcome = await executeProposal(target);
+      if (!outcome.ok) return;
+
+      updateMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                proposals: (m.proposals ?? []).map((p) =>
+                  p.id === proposalId
+                    ? {
+                        ...p,
+                        status: 'applied',
+                        createdResourceId: outcome.createdResourceId,
+                      }
+                    : p
+                ),
+              }
+            : m
+        )
+      );
+    },
+    [executeProposal, updateMessages]
+  );
+
+  const rejectProposal = useCallback(
+    (messageId: string, proposalId: string) => {
+      updateMessages((prev) =>
+        prev.map((m) =>
+          m.id === messageId
+            ? {
+                ...m,
+                proposals: (m.proposals ?? []).map((p) =>
+                  p.id === proposalId ? { ...p, status: 'rejected' } : p
+                ),
+              }
+            : m
+        )
+      );
+    },
+    [updateMessages]
+  );
+
+  const applyAllProposals = useCallback(
+    async (messageId: string) => {
+      const msg = messagesRef.current.find((m) => m.id === messageId);
+      const pending = (msg?.proposals ?? []).filter((p) => !p.status || p.status === 'pending');
+      for (const prop of pending) {
+        await applyProposal(messageId, prop.id);
+      }
+    },
+    [applyProposal]
+  );
+
+  return {
+    settings,
+    updateSettings,
+    messages,
+    draftText,
+    setDraftText,
+    sending,
+    liveStatus,
+    activeTool,
+    sendMessage,
+    stopGenerating,
+    clearHistory,
+    applyProposal,
+    rejectProposal,
+    applyAllProposals,
+  };
+}

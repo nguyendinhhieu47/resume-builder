@@ -14,6 +14,7 @@ import {
   EyeOff,
   Plus,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
 } from 'lucide-react';
 import type { ResumeSectionOrderKey } from '@/contracts/cv.contract';
@@ -33,6 +34,7 @@ export interface PdfBlockActionLabels {
   moveSectionDown: string;
   moveItemUp: string;
   moveItemDown: string;
+  askAi?: string;
 }
 
 export interface PdfBlockActionBarProps {
@@ -50,6 +52,7 @@ export interface PdfBlockActionBarProps {
   onAddSectionItem?: (sectionId: ListSectionId) => void;
   onMoveSection?: (sectionKey: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
   onMoveItem?: (sectionId: ListSectionId, itemId: string, direction: 'up' | 'down') => void;
+  onAskAi?: (node: PageMapNode) => void;
 }
 
 const REORDERABLE_SECTIONS = new Set<string>([
@@ -92,6 +95,7 @@ export function PdfBlockActionBar({
   onAddSectionItem,
   onMoveSection,
   onMoveItem,
+  onAskAi,
 }: PdfBlockActionBarProps) {
   const preventFocusLoss = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -259,6 +263,25 @@ export function PdfBlockActionBar({
               </button>
             </>
           ) : null}
+        </>
+      ) : null}
+
+      {onAskAi && labels.askAi ? (
+        <>
+          <span className={styles.sep} />
+          <button
+            type="button"
+            className={styles.actionBtn}
+            onMouseDown={preventFocusLoss}
+            onClick={(e) => {
+              e.stopPropagation();
+              onAskAi(node);
+            }}
+            title={labels.askAi}
+          >
+            <Sparkles size={11} />
+            <span>{labels.askAi}</span>
+          </button>
         </>
       ) : null}
     </div>

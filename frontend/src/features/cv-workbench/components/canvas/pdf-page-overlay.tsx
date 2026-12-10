@@ -60,6 +60,7 @@ export interface PdfPageOverlayProps {
   onActionAddSectionItem?: (sectionId: ListSectionId) => void;
   onActionMoveSection?: (sectionKey: ResumeSectionOrderKey, direction: 'up' | 'down') => void;
   onActionMoveItem?: (sectionId: ListSectionId, itemId: string, direction: 'up' | 'down') => void;
+  onActionAskAi?: (node: PageMapNode) => void;
   canMoveFocusedUp?: boolean;
   canMoveFocusedDown?: boolean;
 }
@@ -119,6 +120,7 @@ export function PdfPageOverlay({
   onActionAddSectionItem,
   onActionMoveSection,
   onActionMoveItem,
+  onActionAskAi,
   canMoveFocusedUp = true,
   canMoveFocusedDown = true,
 }: PdfPageOverlayProps) {
@@ -245,6 +247,7 @@ export function PdfPageOverlay({
               onAddSectionItem={onActionAddSectionItem}
               onMoveSection={onActionMoveSection}
               onMoveItem={onActionMoveItem}
+              onAskAi={onActionAskAi}
             />
           ) : (
             <span
