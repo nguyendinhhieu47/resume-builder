@@ -24,7 +24,11 @@
     "guestMode": "Chế độ khách",
     "signInToSync": "Đăng nhập để đồng bộ",
     "saveGuestAccount": "Lưu tài khoản khách",
-    "signOut": "Đăng xuất"
+    "signOut": "Đăng xuất",
+    "sharedPcMode": "Máy dùng chung",
+    "sharedPcActiveHint": "Chỉ lưu tạm trong phiên trình duyệt này",
+    "clearGuestSession": "Xóa phiên khách",
+    "clearGuestConfirm": "Xóa toàn bộ CV và dữ liệu khách khỏi máy này?"
   },
   "footer": {
     "company": "EzCV · Trình tạo CV chuẩn ATS",
@@ -63,7 +67,9 @@
     "mergeOption": "Giữ lại các CV và hồ sơ đang làm vào tài khoản này",
     "mergeHint": "Các CV và mục theo dõi ứng tuyển bạn tạo ở chế độ khách sẽ được chuyển vào tài khoản sau khi đăng nhập.",
     "guestUpgradeTitle": "Giữ nguyên dữ liệu hiện có",
-    "guestUpgradeNotice": "Các CV và kết nối bạn đã thiết lập ở chế độ khách sẽ tự động được giữ lại trong tài khoản mới."
+    "guestUpgradeNotice": "Các CV và kết nối bạn đã thiết lập ở chế độ khách sẽ tự động được giữ lại trong tài khoản mới.",
+    "rememberMe": "Ghi nhớ đăng nhập",
+    "rememberMeHint": "Bỏ chọn trên máy dùng chung để tự đăng xuất và xóa cache phiên khi đóng trình duyệt."
   },
   "languageSwitcher": {
     "ariaLabel": "Chọn ngôn ngữ giao diện"

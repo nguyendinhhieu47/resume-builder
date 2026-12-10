@@ -24,7 +24,11 @@
     "guestMode": "訪客模式",
     "signInToSync": "登入以雲端同步",
     "saveGuestAccount": "儲存訪客帳號",
-    "signOut": "登出"
+    "signOut": "登出",
+    "sharedPcMode": "公用電腦模式",
+    "sharedPcActiveHint": "僅於此瀏覽器工作階段暫存",
+    "clearGuestSession": "清除訪客資料",
+    "clearGuestConfirm": "確定要清除這台裝置上的所有訪客履歷與暫存資料嗎？"
   },
   "footer": {
     "company": "EzCV · ATS 履歷編輯器",
@@ -63,7 +67,9 @@
     "mergeOption": "將目前的訪客履歷與求職紀錄保留到此帳號",
     "mergeHint": "登入後，您在訪客模式下建立的履歷與應徵追蹤紀錄將自動轉移至此帳號。",
     "guestUpgradeTitle": "保留現有草稿資料",
-    "guestUpgradeNotice": "您目前在訪客模式建立的履歷與整合設定將自動保留於新帳號中。"
+    "guestUpgradeNotice": "您目前在訪客模式建立的履歷與整合設定將自動保留於新帳號中。",
+    "rememberMe": "記住登入狀態",
+    "rememberMeHint": "在公用電腦上請取消勾選，關閉瀏覽器時會自動登出並清除本機快取。"
   },
   "languageSwitcher": {
     "ariaLabel": "選擇介面語言"

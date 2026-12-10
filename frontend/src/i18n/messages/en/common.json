@@ -24,7 +24,11 @@
     "guestMode": "Guest Mode",
     "signInToSync": "Sign in to sync",
     "saveGuestAccount": "Save guest account",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "sharedPcMode": "Shared PC",
+    "sharedPcActiveHint": "Session-only storage while browser is open",
+    "clearGuestSession": "Clear guest data",
+    "clearGuestConfirm": "Remove all guest CVs and temporary data from this browser?"
   },
   "footer": {
     "company": "EzCV · ATS CV Builder",
@@ -63,7 +67,9 @@
     "mergeOption": "Keep my current guest drafts and applications in this account",
     "mergeHint": "Your unsaved guest resumes and job tracker entries will be moved into your account after signing in.",
     "guestUpgradeTitle": "Guest drafts included",
-    "guestUpgradeNotice": "Your current guest resumes and connected tools stay linked to this new account automatically."
+    "guestUpgradeNotice": "Your current guest resumes and connected tools stay linked to this new account automatically.",
+    "rememberMe": "Remember me",
+    "rememberMeHint": "Leave unchecked on shared computers to sign out and wipe local cache when you close the browser."
   },
   "languageSwitcher": {
     "ariaLabel": "Select interface language"

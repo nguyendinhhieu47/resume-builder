@@ -1,0 +1,66 @@
+# 01. Tổng quan Sản phẩm & Nghiệp vụ
+
+Tài liệu này tóm tắt **EzCV đang giải quyết bài toán gì**, có những nhóm màn hình nào và các **quy tắc nghiệp vụ cốt lõi** đang chạy trong hệ thống.
+
+---
+
+## 1. Mục tiêu sản phẩm
+
+EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applicant Tracking System)**, kiểm tra mức độ khớp với mô tả công việc (JD) và xuất file PDF sắc nét:
+
+- **Riêng tư & nhanh**: File PDF được biên dịch trực tiếp trong trình duyệt bằng WASM thay vì gửi nội dung thô lên một server render nặng.
+- **Đa thị trường tuyển dụng**: Hỗ trợ 6 ngôn ngữ (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`) cho ứng viên Việt Nam ứng tuyển cả công ty trong nước lẫn doanh nghiệp Mỹ/Âu, Trung Quốc, Đài Loan, Nhật Bản và Hàn Quốc.
+- **Sẵn sàng làm việc cùng AI**: Ngoài AI Tailor tích hợp sẵn trong web, người dùng có thể kết nối các AI Agent bên ngoài (Claude Code, Codex, Antigravity, Cursor) qua giao thức MCP để Agent đọc và chỉnh sửa CV trực tiếp.
+
+---
+
+## 2. Nhóm người dùng & chế độ truy cập
+
+| Vai trò | Cách bắt đầu | Quyền hạn & giới hạn nghiệp vụ |
+| :--- | :--- | :--- |
+| **Khách (Guest / Anonymous)** | Truy cập `/cv-builder` hoặc `/dashboard` tự động khởi tạo phiên ẩn danh qua BFF `/api/auth/guest` (giới hạn tạo mới **5 phiên / giờ / IP**). | Tạo/sửa tối đa **5 tài liệu**, **20 đơn ứng tuyển** và **2 Pairing Token** cho AI Agent; chưa được mở liên kết chia sẻ công khai (`isPublic`) hoặc cấp PAT dài hạn. Tài khoản ẩn danh tự động bị dọn dẹp nếu **không hoạt động quá 90 ngày**. |
+| **Người dùng đăng ký (User)** | Đăng ký tại `/register` hoặc đăng nhập `/login`. | Lưu tài liệu vĩnh viễn trên PostgreSQL, đồng bộ đa thiết bị, tạo link chia sẻ công khai `/r/{username}/{slug}`, cấp và thu hồi Personal Access Token (PAT) dài hạn cho MCP. |
+| **Nâng cấp từ Guest → User** | Khi Guest bấm **Lưu tài khoản** (đăng ký) hoặc đăng nhập tài khoản có sẵn (tùy chọn `mergeGuest`). | Hệ thống tự động chuyển quyền sở hữu toàn bộ `documents` và `job_applications` của phiên Guest sang tài khoản chính thức và thu hồi các token tạm cũ. |
+
+*(Ở môi trường dev cục bộ khi `NEXT_PUBLIC_USE_MOCK=true`, frontend có thể hoạt động ở chế độ dữ liệu mock offline không cần backend).*
+
+---
+
+## 3. Bản đồ các màn hình chính
+
+| Nhóm màn hình | Đường dẫn URL | Mục đích nghiệp vụ |
+| :--- | :--- | :--- |
+| **Trang giới thiệu & Editorial** | `/` | Trang chủ tổng quan EzCV, minh họa cách hệ thống hoạt động |
+| | `/templates` | Thư viện công khai xem trước và lọc **32 mẫu CV** theo ngành/bố cục (1 cột, 2 cột) |
+| | `/blog`, `/blog/[slug]` | Các bài viết & hướng dẫn viết CV, kiến trúc hệ thống (`vi`/`en`; UI CJK hiển thị bản `en` kèm thông báo) |
+| **Xưởng soạn thảo (Workbench)** | `/cv-builder` | Trình soạn thảo CV chính: Form theo từng mục (hợp nhất Thông tin cá nhân + Mạng xã hội), chọn 32 mẫu, Thiết kế, AI Tailor, Chấm điểm ATS/JD, Preview PDF tương tác 2 chiều |
+| | `/cover-letter-builder` | Soạn thảo Thư xin việc, đồng bộ thông tin người gửi & thiết kế từ CV đang mở, AI gợi ý nội dung từ JD, xuất PDF/Word/Markdown/JSON |
+| **Không gian quản lý (Workspace)** | `/dashboard` | Quản lý danh sách CV, Cover Letter, **Nhập CV có sẵn** (`PDF`, `DOCX`, `JSON`, `TXT`, `MD`) để sửa tiếp trong `/cv-builder`, tìm kiếm, đổi tên, nhân bản, link chia sẻ công khai và **Thùng rác 30 ngày** |
+| | `/dashboard/templates` | Chọn mẫu CV trực tiếp trong Workspace để khởi tạo tài liệu mới |
+| | `/applications` | **Job Tracker**: theo dõi tiến độ ứng tuyển dạng bảng Kanban hoặc Table, gắn CV/Cover Letter cho từng job, nhập/xuất CSV |
+| | `/settings/integrations` | Tạo/thu hồi Personal Access Token (PAT) cho AI Agent và xem nhật ký thao tác MCP + khôi phục snapshot trước khi Agent sửa |
+| **Xác thực & Chia sẻ công khai** | `/login`, `/register` | Đăng nhập, đăng ký (có tóm tắt số CV / đơn ứng tuyển của Guest để gộp) |
+| | `/r/[username]/[slug]` | Trang xem CV công khai dạng chỉ đọc (read-only), hỗ trợ đặt mật khẩu, xem PDF trực tiếp, tải PDF và thống kê lượt xem / tải |
+
+---
+
+## 4. Các quy tắc nghiệp vụ quan trọng
+
+1. **Hai lớp ngôn ngữ độc lập**:
+   - **Ngôn ngữ giao diện Web (UI Locale)**: Đổi toàn bộ menu, nút bấm, nhãn form và metadata SEO trong **6 ngôn ngữ** (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`).
+   - **Ngôn ngữ tài liệu CV (`documentLanguage`)**: Chọn `Auto (Match UI)` hoặc ép riêng một ngôn ngữ cho từng CV. Thông số này điều khiển tiêu đề mục mặc định trên PDF, chữ `"Hiện tại"` / `"Present"` / `"至今"` / `"現在"` / `"현재"`, trình độ ngoại ngữ và việc tải gói font CJK tương ứng.
+2. **Thùng rác mềm 30 ngày & Phiên bản (Snapshot)**:
+   - Xóa tài liệu trên Dashboard chỉ gắn `deleted_at` (soft delete), có thể bấm khôi phục từ tab Thùng rác trong vòng 30 ngày.
+   - Người dùng có thể lưu snapshot thủ công trong CV Builder (`History`), và hệ thống tự động tạo snapshot mỗi khi AI Agent chỉnh sửa CV qua MCP để tránh mất dữ liệu.
+3. **Ảnh đại diện (Avatar) tùy chọn + cảnh báo ATS**:
+   - Người dùng có thể tải ảnh lên ở mục Thông tin cá nhân (tự nén & cắt vuông tối đa `256px` ngay trên trình duyệt) và bật/tắt hoặc chọn khung (`circle`, `rounded`, `square`) trong tab Thiết kế cho cả 32 mẫu.
+   - Giao diện luôn hiển thị cảnh báo: không khuyến khích chèn ảnh khi nộp cổng ATS Âu/Mỹ; hữu ích cho CV Nhật, Hàn, Trung hoặc doanh nghiệp nội địa.
+4. **Pipeline theo dõi ứng tuyển (Job Tracker)**:
+   - Gồm 5 giai đoạn cố định: `Saved` (Đã lưu) → `Applied` (Đã nộp) → `Interviewing` (Phỏng vấn) → `Offer` (Nhận Offer) / `Rejected` (Từ chối).
+   - Mỗi thẻ ứng tuyển có thể liên kết tới 1 CV và 1 Cover Letter cụ thể trong Workspace, hỗ trợ kéo-thả giữa các cột và Import/Export CSV.
+5. **Chia sẻ công khai & thống kê**:
+   - Chủ sở hữu có thể bật/tắt chế độ công khai (`isPublic`) cho bất kỳ CV nào, tùy chọn đặt mật khẩu bảo vệ (`sharePassword`, tối đa 72 byte), hệ thống đếm `viewCount` và `downloadCount`. Mật khẩu mở khóa chỉ gửi qua header `X-Share-Password` và không lưu dạng plaintext trên trình duyệt.
+6. **Nhập CV có sẵn & Khôi phục nguyên bản (CV Import)**:
+   - Tại `/dashboard`, nút **Nhập CV** hỗ trợ các định dạng `PDF`, `DOCX`, `JSON` (JSON Resume / EzCV), `TXT` và `MD`.
+   - Với file **PDF được xuất từ chính EzCV**, `@formepdf/core` đã nhúng kèm dữ liệu có cấu trúc (`forme-data.json`), nên hệ thống khôi phục chính xác **100% schema gốc** (mục, ngày tháng, kỹ năng, `templateId`, `designConfig`) mà không mất mát thông tin.
+   - Với PDF/DOCX từ bên ngoài, bộ phân tích theo tọa độ trang (`pdfjs-dist` + dựng lại dòng/cột) và parser đa ngôn ngữ trích xuất về schema chuẩn, hiển thị màn hình rà soát/cảnh báo trước khi lưu thẳng vào PostgreSQL qua `POST /api/proxy/documents` và mở ngay `/cv-builder`.

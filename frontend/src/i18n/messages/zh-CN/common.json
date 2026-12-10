@@ -24,7 +24,11 @@
     "guestMode": "访客模式",
     "signInToSync": "登录以云端同步",
     "saveGuestAccount": "保存访客账号",
-    "signOut": "退出登录"
+    "signOut": "退出登录",
+    "sharedPcMode": "公用电脑模式",
+    "sharedPcActiveHint": "仅在当前浏览器会话临时保存",
+    "clearGuestSession": "清除访客数据",
+    "clearGuestConfirm": "确定要清除此设备上的所有访客简历与临时数据吗？"
   },
   "footer": {
     "company": "EzCV · ATS 简历构建器",
@@ -63,7 +67,9 @@
     "mergeOption": "保留我当前的访客简历和求职记录到此账号",
     "mergeHint": "登录后，您在访客模式下创建的简历与求职追踪数据将自动迁移至该账号。",
     "guestUpgradeTitle": "保留当前草稿数据",
-    "guestUpgradeNotice": "您当前在访客模式下的简历与工具连接将自动关联到新注册的账号。"
+    "guestUpgradeNotice": "您当前在访客模式下的简历与工具连接将自动关联到新注册的账号。",
+    "rememberMe": "记住登录状态",
+    "rememberMeHint": "在公用电脑上请保持未勾选状态，关闭浏览器时将自动退出并清除本地缓存。"
   },
   "languageSwitcher": {
     "ariaLabel": "选择界面语言"

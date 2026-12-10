@@ -1,0 +1,141 @@
+# 03. Các Luồng chạy Cốt lõi
+
+Tài liệu này minh họa **6 luồng hoạt động quan trọng nhất** của EzCV để bạn nắm nhanh đường đi của dữ liệu từ giao diện đến database hoặc AI Agent.
+
+---
+
+## 1. Xác thực phiên Guest & Nâng cấp lên tài khoản chính thức
+
+Người dùng vào web không cần đăng nhập vẫn thao tác đầy đủ, nhờ cơ chế phiên Guest qua BFF:
+
+```mermaid
+sequenceDiagram
+    participant U as Trình duyệt
+    participant BFF as Next.js BFF (/api/auth/*)
+    participant API as Go Identity Service
+    participant DB as PostgreSQL
+
+    Note over U,BFF: Lần đầu mở Workspace / CV Builder chưa có cookie
+    U->>BFF: POST /api/auth/guest
+    BFF->>API: POST /api/v1/auth/guest (IP rate limit 5/h)
+    API->>DB: Tạo user (is_anonymous = true)
+    API-->>BFF: accessToken + refreshToken + user
+    BFF-->>U: Set HttpOnly cookies
+
+    Note over U,BFF: Khi Guest quyết định lưu tài khoản
+    U->>BFF: POST /api/auth/login hoặc register (gửi kèm cookie Guest)
+    BFF->>API: Gọi /auth/login hoặc /auth/register (mergeGuest=true)
+    API->>DB: Unit of Work: chuyển documents & job_applications từ Guest → User, thu hồi token Guest
+    API-->>BFF: Token của tài khoản chính thức
+    BFF-->>U: Ghi đè HttpOnly cookies mới
+```
+
+- **Điểm cần biết**:
+  - Nếu người dùng đăng nhập qua `/login` khi đang có bản nháp Guest, màn hình sẽ hỏi có giữ và gộp dữ liệu Guest hiện tại vào tài khoản hay không (dựa vào `GET /api/v1/auth/guest/summary`).
+  - Access Token JWT có thời hạn ngắn **30 phút** (`iss: ezcv-api`, `aud: ezcv-web`, có `jti`), trong khi cookie `access_token` và `ezcv_user` giữ thời hạn theo phiên `refresh_token` khi bật Remember Me để `apiClient` tự động silent-refresh qua `POST /api/auth/refresh`.
+  - Mọi route bảo vệ và `/auth/{logout,me,guest/summary}` đều dùng `RequireAuthWithUserCheck`: nếu DB không còn `user_id` (stale session sau reset DB), API trả `401 SESSION_INVALID`, frontend tự động xóa phiên cũ và khởi tạo phiên mới thay vì lưu dữ liệu vào UUID ma cục bộ.
+  - Toàn bộ route BFF thay đổi trạng thái (`/api/auth/*`, `/api/proxy/*`) đều kiểm tra CSRF (`isSameOriginRequest`), chặn proxy mutation vào `/auth/*` và bảo vệ brute-force theo IP & email kèm kiểm tra bcrypt thời gian hằng số cho email không tồn tại.
+
+---
+
+## 2. Chỉnh sửa CV & Đồng bộ Preview PDF 2 chiều
+
+Đây là trái tim của màn hình `/cv-builder` (`cv-workbench`):
+
+```mermaid
+flowchart LR
+    Editor["Form Editor / Design Panel / Builder Toolbar"] -->|"Cập nhật state + Undo/Redo"| Hook["useCvBuilder"]
+    Hook -->|"Debounce auto-save"| Store["workspace-store (localStorage + /api/proxy/documents)"]
+    Hook -->|"Build cây @formepdf + PageMap"| Engine["resume-pdf-document.tsx + forme-client.ts (WASM)"]
+    Engine -->|"PDF Blob + tọa độ từng khối/trường"| Canvas["PdfLiveCanvas (pdfjs-dist + PdfPageOverlay)"]
+    Canvas -->|"Click vào chữ hoặc vùng block trên PDF"| Inline["Sửa inline / Composite Popover"]
+    Inline -->|"applyInlinePatch (coalesced Undo)"| Hook
+```
+
+- **Đồng bộ URL**: Chuyển tab (`Templates`, `Design`, `AI Tailor`, `Check`) và mở từng mục trong Editor đều đồng bộ qua URL query (`?tab=...&section=...&entry=...`) bằng cơ chế Hub & Spoke để bấm Back trên trình duyệt hoạt động tự nhiên.
+- **Sửa trên PDF**: `page-map.ts` gắn tag ngữ nghĩa cho từng section/item/field trước khi serialize sang WASM. Sau khi render xong, Engine trả lại tọa độ chính xác tính bằng point để `PdfPageOverlay` đặt nút thao tác và ô sửa trực tiếp khớp từng milimet trên ảnh trang A4.
+- **Chống lẻ dòng contact & nhúng schema PDF**: `contact-layout.ts` ước lượng bề rộng khả dụng theo từng mẫu header và gói từng dòng contact trước khi nối `•` / `|` để tránh dấu chấm bị rơi lẻ ở cuối dòng; khi xuất PDF, `@formepdf/core` (`embedData`) nhúng bản JSON đầy đủ (`forme-data.json`) vào PDF để có thể import lại không mất dữ liệu, và không bao giờ lưu mật khẩu chia sẻ dạng plaintext ở client storage.
+
+---
+
+## 3. Đa ngôn ngữ 2 lớp & Tải font CJK theo nhu cầu
+
+Để trang web nhẹ với người dùng tiếng Việt/Anh nhưng vẫn xuất PDF tiếng Trung/Nhật/Hàn chuẩn font:
+
+```mermaid
+flowchart TD
+    UI["1. UI Locale (Header / Sidebar / Toolbar Dropdown)"] -->|"Cookie NEXT_LOCALE + router.refresh()"| Web["Cập nhật giao diện Web (vi, en, zh-CN, zh-TW, ja, ko)"]
+    Doc["2. CV Document Language (designConfig.documentLanguage)"] -->|"auto (theo UI) hoặc chọn cố định"| Labels["Đổi tiêu đề mục PDF, 'Hiện tại', trình độ ngoại ngữ, mẫu CV khởi tạo"]
+    Labels --> Check{"Tài liệu là CJK hoặc nội dung có ký tự Han/Kana/Hangul?"}
+    Check -->|"Không"| Latin["Chỉ dùng font Liberation Serif/Sans & JetBrains Mono local (/fonts/*.ttf)"]
+    Check -->|"Có"| CJK["Gọi lazy /api/fonts/cjk-{sc,tc,jp,kr}?v=2"]
+    CJK --> Cache["Cache RAM trên Next.js Server + CacheStorage trình duyệt (ezcv-cjk-fonts-v2)"]
+    Cache --> Subset["Forme WASM subset font thành PDF (~25–35 KB) giữ nguyên dấu tiếng Việt + glyph CJK"]
+```
+
+- **Lưu ý thực tế**: Nếu người dùng **tự gõ tên mục tùy chỉnh** (ví dụ `"Thành tựu M&A"`), hệ thống giữ nguyên tiêu đề đó khi đổi ngôn ngữ; còn các tiêu đề mặc định hệ thống (như `"Education"`, `"Học vấn"`) sẽ tự dịch sang ngôn ngữ tài liệu mới (`resolveSectionHeading`).
+
+---
+
+## 4. Chấm điểm ATS & AI Tailor
+
+1. **Chấm điểm ATS tức thời ở Client (`ats-evaluator.ts`)**:
+   - Tính điểm tổng và 3 chỉ số thành phần (`parseability`, `xyzFormula`, `keywordMatch`) ngay khi người dùng gõ.
+   - Bộ kiểm tra XYZ nhận diện động từ hành động mạnh và con số/đơn vị đo lường ở cả **tiếng Anh, tiếng Việt, tiếng Trung (giản/phồn), tiếng Nhật và tiếng Hàn**.
+   - So khớp với Job Description (kể cả JD tiếng Nhật/Trung/Hàn) để liệt kê từ khóa đã có / còn thiếu và gợi ý thêm nhanh vào CV.
+   - Chế độ **X-Ray (`Alt+X`)** hiển thị thứ tự đọc từ trên xuống dưới mà máy quét ATS đọc được từ PDF.
+2. **AI Tailor & viết lại câu**:
+   - Người dùng chọn engine trong panel `AI Tailor` hoặc Cover Letter Builder: **Built-in XYZ** (mặc định, tức thời không cần key), **OpenAI**, **Gemini**, hoặc **Ollama Local**.
+   - Yêu cầu đi qua `/api/proxy/ai/assist` → Go `POST /api/v1/ai/assist` (giới hạn 30 request/phút/IP; nếu backend offline sẽ tự fallback sang gợi ý cục bộ ở client).
+
+---
+
+## 5. Kết nối AI Agent qua MCP & Đồng bộ Realtime
+
+Luồng này cho phép trợ lý AI bên ngoài chỉnh sửa CV an toàn song song với người dùng đang mở trình duyệt:
+
+```mermaid
+sequenceDiagram
+    participant U as Trình duyệt (CV Builder)
+    participant API as Go Backend (/api/v1)
+    participant MCP as Go MCP Server (/mcp)
+    participant AI as AI Agent (Claude Code / Cursor / Codex...)
+
+    U->>API: Tạo Pairing Token (hoặc PAT tại /settings/integrations)
+    API-->>U: Snippet cấu hình MCP chứa token (hiện 1 lần)
+    U->>AI: Dán cấu hình MCP vào AI Client
+    AI->>MCP: initialize + get_document (đọc nội dung + updatedAt mới nhất)
+    AI->>MCP: patch_document_content (gửi kèm expectedUpdatedAt)
+    MCP->>API: Kiểm tra quyền + expectedUpdatedAt
+    Note over API: Tự tạo Snapshot trước khi ghi + Lưu audit log + Kiểm tra xung đột
+    API-->>MCP: Thành công (hoặc CONFLICT_STALE_DOCUMENT nếu web vừa sửa)
+    API-->>U: Phát sự kiện SSE (/api/v1/events) báo có cập nhật từ Agent
+    U-->>U: Hiện thông báo áp dụng bản mới hoặc giữ bản nháp đang gõ
+```
+
+- **Cơ chế an toàn**: Pairing Token mặc định giới hạn quyền vào **1 CV duy nhất** (đã xác minh quyền sở hữu `documentId`, hết hạn sau 2 giờ idle, tối đa 24 giờ), mọi ghi đè đều có Snapshot để khôi phục 1 chạm trên `/settings/integrations`.
+
+---
+
+## 6. Nhập CV có sẵn & Khôi phục nguyên bản (CV Import)
+
+Người dùng có thể bấm **Nhập CV** ngay trên `/dashboard` để đưa CV từ tệp bên ngoài hoặc PDF xuất bởi chính EzCV vào chỉnh sửa tiếp và lưu lên PostgreSQL:
+
+```mermaid
+flowchart TD
+    Upload["Dashboard: Modal Nhập CV (PDF / DOCX / JSON / TXT / MD)"] --> Extract["extract-file.ts: Kiểm tra kích thước & loại tệp"]
+    Extract -->|"PDF từ EzCV"| Embedded["extract-embedded.ts: Giải mã FlateDecode forme-data.json"]
+    Extract -->|"PDF ngoài"| PdfGeo["pdf-layout.ts: Trích text kèm tọa độ (X, Y) + tách cột/dòng"]
+    Extract -->|"DOCX"| Docx["extract-docx.ts: Giải nén word/document.xml"]
+    Extract -->|"JSON / TXT / MD"| Raw["parse-json.ts / Đọc text"]
+    PdfGeo --> Parser["parse-text.ts: Nhận diện mục, ngày tháng, bullets đa ngôn ngữ"]
+    Docx --> Parser
+    Raw --> Parser
+    Embedded -->|"Khớp 100% schema"| Review["normalize-cv.ts + review-import.ts: Chuẩn hóa & rà soát cảnh báo"]
+    Parser --> Review
+    Review -->|"Người dùng xác nhận Lưu"| Save["POST /api/proxy/documents → PostgreSQL"]
+    Save --> Builder["Chuyển thẳng sang /cv-builder?doc=id để sửa tiếp & auto-save"]
+```
+
+- **Điểm cần biết**:
+  - `createWorkspaceDocument` luôn yêu cầu lưu thật lên backend khi tạo từ luồng Import (nếu phiên Guest bị hết hạn/invalid sẽ tự recover session và retry, không giữ ID cục bộ giả gây lỗi `404` khi `PATCH` auto-save trong builder).

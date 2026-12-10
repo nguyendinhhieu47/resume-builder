@@ -24,7 +24,11 @@
     "guestMode": "ゲストモード",
     "signInToSync": "ログインして同期",
     "saveGuestAccount": "ゲストデータを保存",
-    "signOut": "ログアウト"
+    "signOut": "ログアウト",
+    "sharedPcMode": "共有PCモード",
+    "sharedPcActiveHint": "このブラウザセッション内のみ一時保存",
+    "clearGuestSession": "ゲストデータを消去",
+    "clearGuestConfirm": "この端末のゲスト履歴書と一時データをすべて消去しますか？"
   },
   "footer": {
     "company": "EzCV · ATS 履歴書ビルダー",
@@ -63,7 +67,9 @@
     "mergeOption": "現在のゲスト下書きと応募記録をこのアカウントに引き継ぐ",
     "mergeHint": "ログイン後、ゲストモードで作成した履歴書や応募管理データが自動的にアカウントへ統合されます。",
     "guestUpgradeTitle": "現在の下書きデータを保持",
-    "guestUpgradeNotice": "ゲストモードで作成した履歴書や連携設定は、新しいアカウントに自動で引き継がれます。"
+    "guestUpgradeNotice": "ゲストモードで作成した履歴書や連携設定は、新しいアカウントに自動で引き継がれます。",
+    "rememberMe": "ログイン状態を保持",
+    "rememberMeHint": "共有PCではオフのままにしてください。ブラウザを閉じると自動ログアウトされローカルキャッシュも消去されます。"
   },
   "languageSwitcher": {
     "ariaLabel": "表示言語を選択"

@@ -24,7 +24,11 @@
     "guestMode": "게스트 모드",
     "signInToSync": "로그인하여 동기화",
     "saveGuestAccount": "게스트 계정 저장",
-    "signOut": "로그아웃"
+    "signOut": "로그아웃",
+    "sharedPcMode": "공용 PC 모드",
+    "sharedPcActiveHint": "현재 브라우저 세션 동안만 임시 저장",
+    "clearGuestSession": "게스트 데이터 삭제",
+    "clearGuestConfirm": "이 기기에서 모든 게스트 이력서와 임시 데이터를 삭제하시겠습니까?"
   },
   "footer": {
     "company": "EzCV · ATS 이력서 빌더",
@@ -63,7 +67,9 @@
     "mergeOption": "현재 게스트 이력서와 지원 기록을 이 계정에 유지하기",
     "mergeHint": "로그인 후 게스트 모드에서 작성한 이력서와 지원 현황 데이터가 계정에 자동으로 병합됩니다.",
     "guestUpgradeTitle": "기존 초안 유지됨",
-    "guestUpgradeNotice": "현재 게스트 모드에서 작성한 이력서와 연동 설정이 새 계정에 자동으로 유지됩니다."
+    "guestUpgradeNotice": "현재 게스트 모드에서 작성한 이력서와 연동 설정이 새 계정에 자동으로 유지됩니다.",
+    "rememberMe": "로그인 상태 유지",
+    "rememberMeHint": "공용 PC에서는 체크를 해제해 두세요. 브라우저를 닫으면 자동 로그아웃되고 로컬 캐시도 삭제됩니다."
   },
   "languageSwitcher": {
     "ariaLabel": "인터페이스 언어 선택"
