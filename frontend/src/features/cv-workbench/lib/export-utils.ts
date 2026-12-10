@@ -1,14 +1,12 @@
-import type { CvDetail, LanguageEntry } from '@/contracts/cv.contract';
+import type { CvDetail } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage } from '@/i18n/locales';
+import { parseJsonResume } from '@/lib/cv-import';
 import { getDocumentPdfLabels } from '@/lib/pdf-engine/pdf-labels';
 import {
   generateResumePdfBlob,
   type ResumePdfLabels,
 } from '@/lib/pdf-engine/resume-pdf-document';
-import {
-  buildUniqueHeaderContacts,
-  normalizeLegacyPersonalLinks,
-} from '@/lib/resume-presets';
+import { buildUniqueHeaderContacts } from '@/lib/resume-presets';
 
 function safeSlug(cv: CvDetail): string {
   const raw = cv.content.personalInfo.fullName || cv.title || 'resume';
@@ -224,113 +222,21 @@ export function exportCvWordDoc(cv: CvDetail): void {
   triggerBlobDownload(blob, `${safeSlug(cv)}.doc`);
 }
 
-function mapJsonResumeFluency(raw: unknown): LanguageEntry['fluency'] {
-  const s = String(raw || '').toLowerCase();
-  if (s.includes('native')) return 'native';
-  if (s.includes('fluent') || s.includes('c2') || s.includes('c1')) return 'fluent';
-  if (s.includes('elementary') || s.includes('basic') || s.includes('a1') || s.includes('a2')) {
-    return 'elementary';
-  }
-  if (s.includes('intermediate') || s.includes('b1')) return 'intermediate';
-  return 'professional';
-}
-
 export function parseImportedJsonToCv(rawText: string, currentCv: CvDetail): CvDetail {
-  const parsed = JSON.parse(rawText);
+  const draft = parseJsonResume(rawText, currentCv.title);
+  const rawObj = JSON.parse(rawText) as { id?: unknown };
+  const parsedId =
+    typeof rawObj?.id === 'string' && rawObj.id.trim() ? rawObj.id.trim() : undefined;
 
-  if (parsed && typeof parsed === 'object' && parsed.content && parsed.content.personalInfo) {
-    return normalizeLegacyPersonalLinks({
-      ...currentCv,
-      ...parsed,
-      id: parsed.id || currentCv.id,
-      updatedAt: new Date().toISOString(),
-    });
-  }
-
-  if (parsed && typeof parsed === 'object' && parsed.basics) {
-    const b = parsed.basics;
-    return normalizeLegacyPersonalLinks({
-      ...currentCv,
-      title: b.name ? `${b.name} Resume` : currentCv.title,
-      updatedAt: new Date().toISOString(),
-      content: {
-        ...currentCv.content,
-        personalInfo: {
-          fullName: b.name || '',
-          title: b.label || '',
-          email: b.email || 'candidate@example.com',
-          phone: b.phone || '',
-          location: b.location?.city || b.location?.region || '',
-          website: b.url || '',
-          summary: b.summary || '',
-        },
-        profiles: Array.isArray(b.profiles)
-          ? b.profiles.map((p: Record<string, unknown>) => ({
-              id: crypto.randomUUID(),
-              network: String(p.network || 'Profile'),
-              username: p.username ? String(p.username) : '',
-              url: String(p.url || ''),
-              hidden: false,
-            }))
-          : [],
-        experience: Array.isArray(parsed.work)
-          ? parsed.work.map((w: Record<string, unknown>) => ({
-              id: crypto.randomUUID(),
-              company: String(w.name || w.company || ''),
-              position: String(w.position || ''),
-              location: String(w.location || ''),
-              startDate: String(w.startDate || ''),
-              endDate: w.endDate ? String(w.endDate) : null,
-              isCurrentRole: !w.endDate,
-              highlights: Array.isArray(w.highlights) ? w.highlights.map(String) : [],
-              hidden: false,
-            }))
-          : [],
-        education: Array.isArray(parsed.education)
-          ? parsed.education.map((e: Record<string, unknown>) => ({
-              id: crypto.randomUUID(),
-              institution: String(e.institution || ''),
-              degree: String(e.studyType || ''),
-              field: String(e.area || ''),
-              startDate: String(e.startDate || ''),
-              endDate: e.endDate ? String(e.endDate) : null,
-              gpa: e.score ? String(e.score) : undefined,
-              highlights: [],
-              hidden: false,
-            }))
-          : [],
-        skills: Array.isArray(parsed.skills)
-          ? parsed.skills.map((s: Record<string, unknown>) => ({
-              id: crypto.randomUUID(),
-              name: String(s.name || ''),
-              category: 'General',
-              keywords: Array.isArray(s.keywords) ? s.keywords.map(String) : [],
-              hidden: false,
-            }))
-          : [],
-        projects: Array.isArray(parsed.projects)
-          ? parsed.projects.map((p: Record<string, unknown>) => ({
-              id: crypto.randomUUID(),
-              name: String(p.name || ''),
-              description: String(p.description || ''),
-              url: p.url ? String(p.url) : undefined,
-              technologies: Array.isArray(p.keywords) ? p.keywords.map(String) : [],
-              highlights: Array.isArray(p.highlights) ? p.highlights.map(String) : [],
-              hidden: false,
-            }))
-          : [],
-        languages: Array.isArray(parsed.languages)
-          ? parsed.languages.map((l: Record<string, unknown>) => ({
-              id: crypto.randomUUID(),
-              language: String(l.language || ''),
-              fluency: mapJsonResumeFluency(l.fluency),
-              certification: '',
-              hidden: false,
-            }))
-          : [],
-      },
-    });
-  }
-
-  throw new Error('Unrecognized JSON resume format');
+  return {
+    ...currentCv,
+    id: parsedId || currentCv.id,
+    title: draft.title || currentCv.title,
+    templateId: draft.templateId || currentCv.templateId,
+    ...(draft.designConfig
+      ? { designConfig: { ...currentCv.designConfig, ...draft.designConfig } }
+      : {}),
+    content: draft.content,
+    updatedAt: new Date().toISOString(),
+  };
 }

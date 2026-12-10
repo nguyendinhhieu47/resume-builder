@@ -53,6 +53,15 @@ const FONT_FILE_MAP: Record<
   },
 };
 
+export const LATIN_FONT_FILES = FONT_FILE_MAP;
+
+export const CJK_PACK_FAMILIES: Record<CjkFontPackId, string> = {
+  'cjk-sc': 'EzcvCjkSc',
+  'cjk-tc': 'EzcvCjkTc',
+  'cjk-jp': 'EzcvCjkJp',
+  'cjk-kr': 'EzcvCjkKr',
+};
+
 const CJK_PACK_MAP: Record<
   CjkFontPackId,
   { family: string; src: string }
@@ -261,7 +270,8 @@ interface FormeSourceMapGlobal {
 }
 
 export async function renderElementToPdfWithPageMap(
-  element: ReactElement
+  element: ReactElement,
+  options?: { embedData?: unknown }
 ): Promise<{ blob: Blob; pageMap: PageMap }> {
   const [{ serialize }, forme] = await Promise.all([
     import('@formepdf/react'),
@@ -280,7 +290,12 @@ export async function renderElementToPdfWithPageMap(
     g.__formeSourceMap = prevSourceMap;
   }
 
-  const result = await forme.renderSerializedDocWithLayout(doc as Record<string, unknown>);
+  const renderOpts =
+    options?.embedData !== undefined ? { embedData: options.embedData } : undefined;
+  const result = await forme.renderSerializedDocWithLayout(
+    doc as Record<string, unknown>,
+    renderOpts
+  );
   return {
     blob: new Blob([result.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
     pageMap: extractPageMap(result.layout, fieldStyles),

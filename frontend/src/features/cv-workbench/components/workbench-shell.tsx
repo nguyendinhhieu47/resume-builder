@@ -9,8 +9,11 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import dynamic from 'next/dynamic';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { CvDetail } from '@/contracts/cv.contract';
+import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
+import { clearAllWorkspaceClientData } from '@/lib/workspace-store';
 import { useCvBuilder, type WorkbenchUrlParams } from '../hooks/use-cv-builder';
 import { BuilderToolbar } from './builder-toolbar';
 import { EditorPanel } from './editor/editor-panel';
@@ -47,6 +50,7 @@ const MIN_RATIO = 25;
 const MAX_RATIO = 75;
 
 export function WorkbenchShell({ cv, documentId, initialUrlParams }: WorkbenchShellProps) {
+  const router = useRouter();
   const tWorkbench = useTranslations('workbench');
   const builder = useCvBuilder(cv, documentId, initialUrlParams);
   const { viewMode, toggleXray, undo, redo } = builder;
@@ -54,6 +58,19 @@ export function WorkbenchShell({ cv, documentId, initialUrlParams }: WorkbenchSh
   const stageRef = useRef<HTMLDivElement>(null);
   const [splitRatio, setSplitRatio] = useState<number>(DEFAULT_RATIO);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+
+  useEffect(() => {
+    return subscribeAuthBroadcast((kind) => {
+      clearAllWorkspaceClientData();
+      if (kind === 'logout') {
+        router.replace('/login');
+        router.refresh();
+      } else if (kind === 'guest-reset') {
+        router.replace('/dashboard');
+        router.refresh();
+      }
+    });
+  }, [router]);
 
   // Load saved split ratio from localStorage on mount
   useEffect(() => {

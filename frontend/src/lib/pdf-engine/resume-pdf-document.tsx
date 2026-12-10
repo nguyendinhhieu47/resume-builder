@@ -44,7 +44,7 @@ export const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
   'interests',
 ]);
 
-interface ResumeFormeTreeProps {
+export interface ResumeFormeTreeProps {
   cv: CvDetail;
   docLang: AppLocale;
   fontCategory: PdfFontCategory;
@@ -58,7 +58,7 @@ interface ResumeFormeTreeProps {
  * Plain function returning concrete `<Document>` React elements directly (not a JSX wrapper
  * component) so `collectFormeSourceMap` walks the exact element references seen by `serialize()`.
  */
-function buildResumeFormeDocument({
+export function buildResumeFormeDocument({
   cv,
   docLang,
   fontCategory,
@@ -343,7 +343,17 @@ export async function generateResumePdfWithPageMap(
       fonts,
       labels,
       activeHighlight,
-    })
+    }),
+    {
+      embedData: {
+        format: 'ezcv-resume',
+        version: 1,
+        title: cv.title,
+        templateId: cv.templateId,
+        designConfig: cv.designConfig,
+        content: cv.content,
+      },
+    }
   );
   lastCacheKey = key;
   lastCachedResult = result;

@@ -1,0 +1,314 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cardMenuOpen {
+  z-index: 40;
+}
+
+.previewStage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 210 / 297;
+  border-radius: var(--p-radius);
+}
+
+.previewFrame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--p-radius);
+  overflow: hidden;
+  border: 1px solid var(--border-primary);
+  background-color: #ffffff;
+  text-decoration: none;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.previewFrameLink:hover {
+  border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.previewFrameLink:active {
+  transform: scale(0.992);
+}
+
+.previewImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+  user-select: none;
+}
+
+.previewPlaceholder {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 100%);
+  color: #64748b;
+  padding: 16px;
+  text-align: center;
+}
+
+.menuTrigger {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--p-radius-sm);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background-color: rgba(12, 12, 16, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.menuTrigger:hover,
+.menuTriggerOpen {
+  background-color: rgba(12, 12, 16, 0.94);
+  border-color: rgba(255, 255, 255, 0.45);
+}
+
+.menuTrigger:active {
+  transform: scale(0.96);
+}
+
+.menuDropdown {
+  position: absolute;
+  top: 50px;
+  right: 10px;
+  z-index: 50;
+  min-width: 220px;
+  max-width: min(260px, calc(100vw - 40px));
+  padding: 6px;
+  border-radius: var(--p-radius);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-primary);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: ez-modal-card-in 160ms var(--p-ease-out);
+}
+
+.menuDropdownList {
+  top: calc(100% + 6px);
+  right: 0;
+}
+
+.menuItem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: var(--p-fw-medium);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.menuItem:hover:not(:disabled) {
+  background-color: var(--bg-elevated);
+}
+
+.menuItem:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.menuItemDanger {
+  color: var(--p-status-gap);
+}
+
+.menuDivider {
+  height: 1px;
+  background-color: var(--border-primary);
+  margin: 4px 6px;
+}
+
+.cardInfo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 2px;
+}
+
+.cardTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: var(--p-fw-semibold);
+  line-height: 1.35;
+  color: var(--text-primary);
+  text-decoration: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cardTitleLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.cardMeta {
+  font-size: 12px;
+  color: var(--text-tertiary);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+  font-size: 11px;
+  font-weight: var(--p-fw-medium);
+  color: var(--text-secondary);
+}
+
+.statusPillPublic {
+  border-color: rgba(34, 197, 94, 0.38);
+  background-color: rgba(34, 197, 94, 0.12);
+  color: var(--p-status-nominal);
+}
+
+.restoreBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--interactive-bg);
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  font-size: 11px;
+  font-weight: var(--p-fw-semibold);
+  cursor: pointer;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.restoreBtn:hover {
+  background-color: var(--interactive-hover);
+}
+
+.restoreBtn:active {
+  transform: scale(0.985);
+}
+
+/* ── List View Variant ─────────────────────────────────────────────────────── */
+
+.listCard {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 16px;
+  border-radius: var(--p-radius);
+  border: 1px solid var(--border-primary);
+  background-color: var(--bg-secondary);
+  transition: border-color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.listCard:hover {
+  border-color: var(--border-hover);
+}
+
+.listCardLeft {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1;
+}
+
+.miniPreviewLink {
+  width: 48px;
+  height: 68px;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--border-primary);
+  background-color: #ffffff;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.listCardActions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.listMenuTrigger {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-primary);
+  background-color: var(--interactive-bg-alt);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              color var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.listMenuTrigger:hover {
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+.listMenuTrigger:active {
+  transform: scale(0.96);
+}

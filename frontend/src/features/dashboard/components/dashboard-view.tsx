@@ -1,23 +1,15 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Plus,
-  FileText,
   Mail,
+  Upload,
   Search,
   LayoutGrid,
   List,
-  Copy,
   Trash2,
-  RotateCcw,
-  Share2,
-  ExternalLink,
-  Lock,
-  Globe,
-  Pencil,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { PillTabs } from '@/components/pill-tabs';
@@ -26,14 +18,16 @@ import type { IndustryPresetId } from '@/contracts/cv.contract';
 import {
   LOCALE_META,
   SUPPORTED_LOCALES,
-  formatLocalizedDate,
   resolveDocumentLanguage,
   type DocumentLanguage,
 } from '@/i18n/locales';
 import { createStarterCvForIndustry, getIndustryCopy } from '@/lib/resume-presets';
+import { ApiError } from '@/lib/api-client';
+import type { ImportedCvDraft } from '@/lib/cv-import';
 import { detectCjkFontPack, warmPdfEngine } from '@/lib/pdf-engine/forme-client';
 import {
   type StoredDocumentRecord,
+  clearAllWorkspaceClientData,
   fetchWorkspaceDocuments,
   createWorkspaceDocument,
   updateWorkspaceDocument,
@@ -43,6 +37,8 @@ import {
   createDefaultCoverLetterContent,
   readClientUserCookie,
 } from '@/lib/workspace-store';
+import { DocumentCard } from './document-card';
+import { ImportCvModal } from './import-cv-modal';
 import styles from './dashboard-view.module.css';
 
 type DocFilter = 'all' | 'resume' | 'cover_letter' | 'trash';
@@ -79,39 +75,74 @@ export function DashboardView() {
 
   const [shareDoc, setShareDoc] = useState<StoredDocumentRecord | null>(null);
   const [sharePassword, setSharePassword] = useState('');
+  const [sharePasswordUnlocked, setSharePasswordUnlocked] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [shareSaving, setShareSaving] = useState(false);
   const [renameDoc, setRenameDoc] = useState<StoredDocumentRecord | null>(null);
   const [renameTitle, setRenameTitle] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [newResumeModalOpen, setNewResumeModalOpen] = useState(false);
   const [selectedIndustry, setSelectedIndustry] = useState<IndustryPresetId>('general');
   const [selectedDocLang, setSelectedDocLang] = useState<DocumentLanguage>('auto');
   const [preselectedTemplateId, setPreselectedTemplateId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target?.closest('[data-card-menu="true"]')) {
+        setOpenMenuId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenMenuId(null);
+      }
+    };
+    document.addEventListener('pointerdown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuId]);
 
   const reloadAll = useCallback(async () => {
     setLoading(true);
-    let active = await fetchWorkspaceDocuments(false);
-    const trash = await fetchWorkspaceDocuments(true);
+    try {
+      let active = await fetchWorkspaceDocuments(false);
+      const trash = await fetchWorkspaceDocuments(true);
 
-    // Seed initial multi-industry starter CV in workspace if empty on first visit
-    if (active.length === 0 && trash.length === 0) {
-      const starter = createStarterCvForIndustry(
-        'general',
-        resolveDocumentLanguage('auto', locale)
-      );
-      const seeded = await createWorkspaceDocument({
-        docType: 'resume',
-        title: starter.title,
-        templateId: starter.templateId,
-        designConfig: starter.designConfig,
-        content: starter.content,
-      });
-      active = [seeded];
+      // Seed initial multi-industry starter CV in workspace if empty on first visit
+      if (active.length === 0 && trash.length === 0) {
+        const starter = createStarterCvForIndustry(
+          'general',
+          resolveDocumentLanguage('auto', locale)
+        );
+        const seeded = await createWorkspaceDocument({
+          docType: 'resume',
+          title: starter.title,
+          templateId: starter.templateId,
+          designConfig: starter.designConfig,
+          content: starter.content,
+        });
+        active = [seeded];
+      }
+
+      setDocs(active);
+      setTrashedDocs(trash);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearAllWorkspaceClientData();
+        router.replace('/login');
+        return;
+      }
+    } finally {
+      setLoading(false);
     }
-
-    setDocs(active);
-    setTrashedDocs(trash);
-    setLoading(false);
-  }, [locale]);
+  }, [locale, router]);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
@@ -150,27 +181,63 @@ export function DashboardView() {
     setPreselectedTemplateId(null);
     const starter = createStarterCvForIndustry(industry, docLang);
     const resumeCount = docs.filter((d) => d.docType === 'resume').length + 1;
-    const created = await createWorkspaceDocument({
-      docType: 'resume',
-      title: `${starter.title} (${resumeCount})`,
-      templateId: chosenTemplateId || starter.templateId,
-      designConfig: starter.designConfig,
-      content: starter.content,
-    });
-    router.push(`/cv-builder?id=${created.id}`);
+    try {
+      const created = await createWorkspaceDocument({
+        docType: 'resume',
+        title: `${starter.title} (${resumeCount})`,
+        templateId: chosenTemplateId || starter.templateId,
+        designConfig: starter.designConfig,
+        content: starter.content,
+      });
+      router.push(`/cv-builder?id=${created.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearAllWorkspaceClientData();
+        router.replace('/login');
+      }
+    }
   };
 
   const handleCreateCoverLetter = async () => {
     const firstResume = docs.find((d) => d.docType === 'resume');
-    const created = await createWorkspaceDocument({
-      docType: 'cover_letter',
-      title: `${t('defaultCoverLetterTitle')} (${docs.filter((d) => d.docType === 'cover_letter').length + 1})`,
-      templateId: firstResume?.templateId || 'harvard-ats-clean',
-      linkedResumeId: firstResume?.id ?? null,
-      designConfig: firstResume?.designConfig,
-      content: createDefaultCoverLetterContent(),
-    });
-    router.push(`/cover-letter-builder?id=${created.id}`);
+    try {
+      const created = await createWorkspaceDocument({
+        docType: 'cover_letter',
+        title: `${t('defaultCoverLetterTitle')} (${docs.filter((d) => d.docType === 'cover_letter').length + 1})`,
+        templateId: firstResume?.templateId || 'harvard-ats-clean',
+        linkedResumeId: firstResume?.id ?? null,
+        designConfig: firstResume?.designConfig,
+        content: createDefaultCoverLetterContent(),
+      });
+      router.push(`/cover-letter-builder?id=${created.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearAllWorkspaceClientData();
+        router.replace('/login');
+      }
+    }
+  };
+
+  const handleConfirmImport = async (draft: ImportedCvDraft, title: string) => {
+    try {
+      const created = await createWorkspaceDocument({
+        docType: 'resume',
+        title: title.trim() || draft.title,
+        templateId: draft.templateId || 'harvard-ats-clean',
+        designConfig: draft.designConfig,
+        content: draft.content,
+      });
+      setImportModalOpen(false);
+      router.push(`/cv-builder?id=${created.id}`);
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        clearAllWorkspaceClientData();
+        setImportModalOpen(false);
+        router.replace('/login');
+        return;
+      }
+      throw err;
+    }
   };
 
   const handleDuplicate = async (id: string) => {
@@ -197,13 +264,25 @@ export function DashboardView() {
   };
 
   const handleTogglePublic = async (doc: StoredDocumentRecord, nextPublic: boolean) => {
-    const updated = await updateWorkspaceDocument(doc.id, {
-      isPublic: nextPublic,
-      ...(sharePassword ? { sharePassword } : {}),
-    });
-    if (updated) {
-      setShareDoc(updated);
-      await reloadAll();
+    setShareSaving(true);
+    setShareError(null);
+    try {
+      const updated = await updateWorkspaceDocument(doc.id, {
+        isPublic: nextPublic,
+        ...(sharePassword ? { sharePassword } : {}),
+      });
+      if (updated) {
+        setShareDoc(updated);
+        setDocs((prev) =>
+          prev.map((d) => (d.id === doc.id || d.id === updated.id ? updated : d))
+        );
+      }
+    } catch (err) {
+      setShareError(
+        err instanceof ApiError ? err.message : 'Unable to update share settings'
+      );
+    } finally {
+      setShareSaving(false);
     }
   };
 
@@ -235,10 +314,19 @@ export function DashboardView() {
           count: docs.filter((d) => d.docType === 'cover_letter').length,
         }),
       },
-      { id: 'trash' as DocFilter, label: t('tabTrash', { count: trashedDocs.length }) },
     ],
-    [docs, trashedDocs, t]
+    [docs, t]
   );
+
+  const warmForDoc = useCallback((doc: StoredDocumentRecord) => {
+    const preferredLang =
+      doc.designConfig?.documentLanguage &&
+      doc.designConfig.documentLanguage !== 'auto'
+        ? doc.designConfig.documentLanguage
+        : undefined;
+    const cjkPack = detectCjkFontPack(JSON.stringify(doc.content), preferredLang);
+    warmPdfEngine('serif', cjkPack);
+  }, []);
 
   const username = userSummary?.username || 'guest';
 
@@ -247,10 +335,17 @@ export function DashboardView() {
       <header className={styles.hero}>
         <div>
           <h1 className={styles.heroTitle}>{t('title')}</h1>
-          <p className={styles.heroSub}>{t('subtitle')}</p>
         </div>
 
         <div className={styles.heroActions}>
+          <button
+            type="button"
+            className="btn btn--secondary"
+            onClick={() => setImportModalOpen(true)}
+          >
+            <Upload size={14} />
+            <span>{t('importResume')}</span>
+          </button>
           <button type="button" className="btn btn--secondary" onClick={handleCreateCoverLetter}>
             <Mail size={14} />
             <span>{t('newCoverLetter')}</span>
@@ -263,18 +358,31 @@ export function DashboardView() {
       </header>
 
       <div className={styles.toolbar}>
-        <PillTabs
-          items={tabItems}
-          value={filter}
-          onChange={handleFilterChange}
-          ariaLabel={t('title')}
-        />
+        {filter === 'trash' ? (
+          <div className={styles.trashHeading}>
+            <Trash2 size={14} />
+            <span>{t('tabTrash', { count: trashedDocs.length })}</span>
+          </div>
+        ) : (
+          <PillTabs
+            items={tabItems}
+            value={filter}
+            onChange={handleFilterChange}
+            ariaLabel={t('title')}
+          />
+        )}
 
         <div className={styles.rightTools}>
           <label className={styles.searchWrap}>
             <Search size={14} />
             <input
-              type="text"
+              type="search"
+              name="workspace-document-search"
+              autoComplete="off"
+              spellCheck={false}
+              data-lpignore="true"
+              data-1p-ignore="true"
+              data-form-type="other"
               className={styles.searchInput}
               placeholder={t('searchPlaceholder')}
               value={search}
@@ -308,27 +416,37 @@ export function DashboardView() {
           className={layout === 'grid' ? styles.grid : styles.list}
           ariaLabel={t('loadingDocs')}
         >
-          {Array.from({ length: layout === 'grid' ? 6 : 5 }).map((_, idx) => (
-            <article
-              key={idx}
-              className={`${styles.card} ${layout === 'list' ? styles.cardList : ''}`}
-              aria-hidden="true"
-            >
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
-                <div className={styles.badgeRow}>
-                  <Skeleton width={68} height={20} radius={9999} />
-                  <Skeleton width={88} height={20} radius={9999} />
+          {Array.from({ length: layout === 'grid' ? 6 : 5 }).map((_, idx) =>
+            layout === 'grid' ? (
+              <article
+                key={idx}
+                style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
+                aria-hidden="true"
+              >
+                <div className={styles.skeletonPreview}>
+                  <Skeleton width="100%" height="100%" radius={14} />
                 </div>
-                <Skeleton width={idx % 2 === 0 ? '68%' : '54%'} height={20} radius={6} />
-                <Skeleton width={idx % 2 === 0 ? '52%' : '44%'} height={12} radius={4} />
-              </div>
-              <div className={styles.cardActions}>
-                <Skeleton width={104} height={30} radius={9999} />
-                <Skeleton width={30} height={30} radius={9999} />
-                <Skeleton width={30} height={30} radius={9999} />
-              </div>
-            </article>
-          ))}
+                <Skeleton width={idx % 2 === 0 ? '72%' : '58%'} height={18} radius={6} />
+                <Skeleton width={idx % 2 === 0 ? '54%' : '44%'} height={12} radius={4} />
+                <Skeleton width={74} height={22} radius={9999} />
+              </article>
+            ) : (
+              <article
+                key={idx}
+                className={`${styles.card} ${styles.cardList}`}
+                aria-hidden="true"
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
+                  <div className={styles.badgeRow}>
+                    <Skeleton width={68} height={20} radius={9999} />
+                    <Skeleton width={88} height={20} radius={9999} />
+                  </div>
+                  <Skeleton width={idx % 2 === 0 ? '68%' : '54%'} height={20} radius={6} />
+                  <Skeleton width={idx % 2 === 0 ? '52%' : '44%'} height={12} radius={4} />
+                </div>
+              </article>
+            )
+          )}
         </DelayedSkeletonContainer>
       ) : visibleItems.length === 0 ? (
         <div className={styles.emptyState}>
@@ -341,145 +459,43 @@ export function DashboardView() {
         </div>
       ) : (
         <div className={layout === 'grid' ? styles.grid : styles.list}>
-          {visibleItems.map((doc) => {
-            const editHref =
-              doc.docType === 'cover_letter'
-                ? `/cover-letter-builder?id=${doc.id}`
-                : `/cv-builder?id=${doc.id}`;
-            const owner = doc.ownerUsername || username;
-            const publicPath = `/r/${owner}/${doc.slug}`;
-            const warmForDoc = () => {
-              const preferredLang =
-                doc.designConfig?.documentLanguage &&
-                doc.designConfig.documentLanguage !== 'auto'
-                  ? doc.designConfig.documentLanguage
-                  : undefined;
-              const cjkPack = detectCjkFontPack(JSON.stringify(doc.content), preferredLang);
-              warmPdfEngine('serif', cjkPack);
-            };
-
-            return (
-              <article
-                key={doc.id}
-                className={`${styles.card} ${layout === 'list' ? styles.cardList : ''} prism-rim`}
-              >
-                <div>
-                  <div className={styles.cardTop}>
-                    <div className={styles.badgeRow}>
-                      <span className={styles.pillBadge}>
-                        {doc.docType === 'cover_letter' ? (
-                          <>
-                            <Mail size={11} /> {t('badgeCoverLetter')}
-                          </>
-                        ) : (
-                          <>
-                            <FileText size={11} /> {t('badgeResume')}
-                          </>
-                        )}
-                      </span>
-                      <span className={styles.pillBadge}>{doc.templateId}</span>
-                      {doc.isPublic && (
-                        <span className={`${styles.pillBadge} ${styles.pillBadgeLive}`}>
-                          {doc.hasSharePassword ? <Lock size={10} /> : <Globe size={10} />}
-                          {t('badgePublic')}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  <h2 className={styles.cardTitle}>{doc.title}</h2>
-                  <div className={styles.cardMeta}>
-                    <span>{t('updatedAt', { date: formatLocalizedDate(doc.updatedAt, locale) })}</span>
-                    {doc.docType === 'resume' && typeof doc.atsScore === 'number' && (
-                      <span>{t('atsLabel', { score: doc.atsScore })}</span>
-                    )}
-                    {doc.isPublic && (
-                      <span>
-                        {t('viewsDownloads', {
-                          views: doc.viewCount,
-                          downloads: doc.downloadCount,
-                        })}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                <div className={styles.cardActions}>
-                  {filter === 'trash' ? (
-                    <button
-                      type="button"
-                      className={`${styles.pillAction} ${styles.pillActionPrimary}`}
-                      onClick={() => handleRestore(doc.id)}
-                    >
-                      <RotateCcw size={12} />
-                      <span>{t('restore')}</span>
-                    </button>
-                  ) : (
-                    <>
-                      <Link
-                        href={editHref}
-                        className={`${styles.pillAction} ${styles.pillActionPrimary}`}
-                        onMouseEnter={warmForDoc}
-                        onFocus={warmForDoc}
-                      >
-                        <span>{t('openEditor')}</span>
-                      </Link>
-                      <button
-                        type="button"
-                        className={styles.pillAction}
-                        onClick={() => {
-                          setRenameDoc(doc);
-                          setRenameTitle(doc.title);
-                        }}
-                        title={t('rename')}
-                      >
-                        <Pencil size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.pillAction}
-                        onClick={() => handleDuplicate(doc.id)}
-                        title={t('duplicate')}
-                      >
-                        <Copy size={12} />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.pillAction}
-                        onClick={() => {
-                          setShareDoc(doc);
-                          setSharePassword('');
-                        }}
-                        title={t('shareTitle')}
-                      >
-                        <Share2 size={12} />
-                        <span>{t('shareTitle')}</span>
-                      </button>
-                      {doc.isPublic && (
-                        <Link
-                          href={publicPath}
-                          target="_blank"
-                          className={styles.pillAction}
-                          title={t('openPublicView')}
-                        >
-                          <ExternalLink size={12} />
-                        </Link>
-                      )}
-                      <button
-                        type="button"
-                        className={styles.pillAction}
-                        onClick={() => handleTrash(doc.id)}
-                        title={t('deleteTitle')}
-                      >
-                        <Trash2 size={12} />
-                      </button>
-                    </>
-                  )}
-                </div>
-              </article>
-            );
-          })}
+          {visibleItems.map((doc) => (
+            <DocumentCard
+              key={doc.id}
+              doc={doc}
+              locale={locale}
+              username={username}
+              layout={layout}
+              isTrash={filter === 'trash'}
+              menuOpen={openMenuId === doc.id}
+              onToggleMenu={() => setOpenMenuId((prev) => (prev === doc.id ? null : doc.id))}
+              onCloseMenu={() => setOpenMenuId(null)}
+              onWarm={warmForDoc}
+              onRename={(target) => {
+                setRenameDoc(target);
+                setRenameTitle(target.title);
+              }}
+              onDuplicate={handleDuplicate}
+              onShare={(target) => {
+                setShareDoc(target);
+                setSharePassword('');
+                setSharePasswordUnlocked(false);
+                setShareError(null);
+              }}
+              onTrash={handleTrash}
+              onRestore={handleRestore}
+            />
+          ))}
         </div>
+      )}
+
+      {/* Import CV Modal */}
+      {importModalOpen && (
+        <ImportCvModal
+          open={importModalOpen}
+          onClose={() => setImportModalOpen(false)}
+          onConfirmImport={handleConfirmImport}
+        />
       )}
 
       {/* New Resume Industry Selector Modal */}
@@ -491,14 +507,10 @@ export function DashboardView() {
           aria-modal="true"
         >
           <div
-            className={styles.modalCard}
-            style={{ maxWidth: '560px' }}
+            className={`${styles.modalCard} ${styles.modalCardWide}`}
             onClick={(e) => e.stopPropagation()}
           >
             <h3 style={{ margin: 0 }}>{t('modalNewTitle')}</h3>
-            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-              {t('modalNewSubtitle')}
-            </p>
             {preselectedTemplateId ? (
               <div>
                 <span className={styles.pillBadge}>
@@ -507,31 +519,13 @@ export function DashboardView() {
               </div>
             ) : null}
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '4px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {t('docLanguageLabel')}
-              </span>
-              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                {t('docLanguageHint')}
-              </span>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '2px' }}>
+            <div className={styles.modalSection}>
+              <span className={styles.modalSectionLabel}>{t('docLanguageLabel')}</span>
+              <div className={styles.langPillRow}>
                 <button
                   type="button"
                   onClick={() => setSelectedDocLang('auto')}
-                  style={{
-                    padding: '6px 12px',
-                    borderRadius: '9999px',
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                    border:
-                      selectedDocLang === 'auto'
-                        ? '1.5px solid var(--signal-accent)'
-                        : '1px solid var(--border-secondary)',
-                    background:
-                      selectedDocLang === 'auto' ? 'var(--bg-elevated)' : 'var(--bg-sunken)',
-                    color: 'var(--text-primary)',
-                  }}
+                  className={`${styles.langPill} ${selectedDocLang === 'auto' ? styles.langPillActive : ''}`}
                 >
                   Auto ({LOCALE_META[resolveDocumentLanguage('auto', locale)].nativeLabel})
                 </button>
@@ -542,18 +536,7 @@ export function DashboardView() {
                       key={code}
                       type="button"
                       onClick={() => setSelectedDocLang(code)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: '9999px',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                        border: active
-                          ? '1.5px solid var(--signal-accent)'
-                          : '1px solid var(--border-secondary)',
-                        background: active ? 'var(--bg-elevated)' : 'var(--bg-sunken)',
-                        color: 'var(--text-primary)',
-                      }}
+                      className={`${styles.langPill} ${active ? styles.langPillActive : ''}`}
                     >
                       {LOCALE_META[code].nativeLabel}
                     </button>
@@ -562,42 +545,29 @@ export function DashboardView() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '6px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {t('industryLabel')}
-              </span>
-              {(['general', 'business', 'creative', 'tech', 'academic'] as IndustryPresetId[]).map(
-                (ind) => {
-                  const copy = getIndustryCopy(ind, locale);
-                  const active = selectedIndustry === ind;
-                  return (
-                    <button
-                      key={ind}
-                      type="button"
-                      onClick={() => setSelectedIndustry(ind)}
-                      style={{
-                        textAlign: 'left',
-                        padding: '10px 14px',
-                        borderRadius: '12px',
-                        border: active
-                          ? '1.5px solid var(--signal-accent)'
-                          : '1px solid var(--border-secondary)',
-                        background: active ? 'var(--bg-elevated)' : 'var(--bg-sunken)',
-                        color: 'var(--text-primary)',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <div style={{ fontWeight: 700, fontSize: '13px' }}>{copy.label}</div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                        {copy.description}
-                      </div>
-                    </button>
-                  );
-                }
-              )}
+            <div className={styles.modalSection}>
+              <span className={styles.modalSectionLabel}>{t('industryLabel')}</span>
+              <div className={styles.industryGrid}>
+                {(['general', 'business', 'creative', 'tech', 'academic'] as IndustryPresetId[]).map(
+                  (ind) => {
+                    const copy = getIndustryCopy(ind, locale);
+                    const active = selectedIndustry === ind;
+                    return (
+                      <button
+                        key={ind}
+                        type="button"
+                        onClick={() => setSelectedIndustry(ind)}
+                        className={`${styles.industryOption} ${active ? styles.industryOptionActive : ''}`}
+                      >
+                        {copy.label}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '8px' }}>
+            <div className={styles.modalFooter}>
               <button
                 type="button"
                 className="btn btn--secondary"
@@ -630,7 +600,9 @@ export function DashboardView() {
             onClick={(e) => e.stopPropagation()}
             onSubmit={handleSaveRename}
           >
-            <h3 style={{ margin: 0 }}>{t('modalRenameTitle')}</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', lineHeight: 1.35 }}>
+              {t('modalRenameTitle')}
+            </h3>
             <input
               type="text"
               className={styles.input}
@@ -658,12 +630,18 @@ export function DashboardView() {
       {shareDoc && (
         <div
           className={styles.modalBackdrop}
-          onClick={() => setShareDoc(null)}
+          onClick={() => {
+            setShareDoc(null);
+            setSharePasswordUnlocked(false);
+            setShareError(null);
+          }}
           role="dialog"
           aria-modal="true"
         >
           <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: 0 }}>{t('modalShareTitle')} — “{shareDoc.title}”</h3>
+            <h3 style={{ margin: 0, fontSize: '18px', lineHeight: 1.35 }}>
+              {t('modalShareTitle')} — “{shareDoc.title}”
+            </h3>
             <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
               {t('modalShareSubtitle')}
             </p>
@@ -672,7 +650,8 @@ export function DashboardView() {
               <input
                 type="checkbox"
                 checked={shareDoc.isPublic}
-                onChange={(e) => handleTogglePublic(shareDoc, e.target.checked)}
+                disabled={shareSaving}
+                onChange={(e) => void handleTogglePublic(shareDoc, e.target.checked)}
               />
               <span>
                 {t('sharePublicToggle', {
@@ -682,37 +661,72 @@ export function DashboardView() {
               </span>
             </label>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <form
+              autoComplete="off"
+              style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setShareSaving(true);
+                setShareError(null);
+                try {
+                  const updated = await updateWorkspaceDocument(shareDoc.id, {
+                    isPublic: true,
+                    sharePassword,
+                  });
+                  if (updated) {
+                    setShareDoc(updated);
+                    setSharePassword('');
+                    setDocs((prev) =>
+                      prev.map((d) =>
+                        d.id === shareDoc.id || d.id === updated.id ? updated : d
+                      )
+                    );
+                  }
+                } catch (err) {
+                  setShareError(
+                    err instanceof ApiError
+                      ? err.message
+                      : 'Unable to update share settings'
+                  );
+                } finally {
+                  setShareSaving(false);
+                }
+              }}
+            >
               <label style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                 {t('sharePasswordLabel')}
               </label>
               <div style={{ display: 'flex', gap: '8px' }}>
                 <input
                   type="password"
+                  name="share-access-code"
+                  autoComplete="new-password"
+                  readOnly={!sharePasswordUnlocked}
+                  onFocus={() => setSharePasswordUnlocked(true)}
+                  onPointerDown={() => setSharePasswordUnlocked(true)}
+                  data-lpignore="true"
+                  data-1p-ignore="true"
+                  data-form-type="other"
                   className={styles.input}
                   placeholder={t('sharePasswordPlaceholder')}
                   value={sharePassword}
                   onChange={(e) => setSharePassword(e.target.value)}
                 />
                 <button
-                  type="button"
+                  type="submit"
                   className="btn btn--secondary"
-                  onClick={async () => {
-                    const updated = await updateWorkspaceDocument(shareDoc.id, {
-                      isPublic: true,
-                      sharePassword,
-                    });
-                    if (updated) {
-                      setShareDoc(updated);
-                      setSharePassword('');
-                      await reloadAll();
-                    }
-                  }}
+                  disabled={shareSaving}
                 >
                   {t('saveShareSettings')}
                 </button>
               </div>
-            </div>
+            </form>
+
+            {shareError && (
+              <div style={{ fontSize: '12px', color: 'var(--p-status-gap)' }}>
+                {shareError}
+              </div>
+            )}
 
             {shareDoc.isPublic && (
               <div style={{ display: 'flex', gap: '8px' }}>
@@ -741,7 +755,11 @@ export function DashboardView() {
               <button
                 type="button"
                 className="btn btn--ghost"
-                onClick={() => setShareDoc(null)}
+                onClick={() => {
+                  setShareDoc(null);
+                  setSharePasswordUnlocked(false);
+                  setShareError(null);
+                }}
               >
                 {t('close')}
               </button>

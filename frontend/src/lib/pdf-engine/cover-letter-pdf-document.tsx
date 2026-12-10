@@ -16,14 +16,14 @@ import {
 } from './forme-client';
 import { packContactLines } from './contact-layout';
 
-interface CoverLetterTreeProps {
+export interface CoverLetterTreeProps {
   letter: CoverLetterDetail;
   fontCategory: PdfFontCategory;
   fontFamily: string;
   fonts: FontRegistration[];
 }
 
-function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: CoverLetterTreeProps) {
+export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: CoverLetterTreeProps) {
   const c = letter.content;
   const design = letter.designConfig;
   const paperSize = design?.paperSize === 'letter' ? 'Letter' : 'A4';
