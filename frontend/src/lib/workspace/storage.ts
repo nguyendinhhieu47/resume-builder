@@ -1,0 +1,236 @@
+import { readClientUserCookie, type StoredDocumentRecord } from './types.ts';
+
+export const WORKSPACE_KEYS = {
+  documents: 'documents_v1',
+  applications: 'applications_v1',
+  activeDraft: 'active_draft_v1',
+  versions: 'versions_v1',
+  coverLetterDraft: 'cover_letter_draft_v1',
+  aiSettings: 'ai_settings_v1',
+  aiChatHistory: 'ai_chat_history_v1',
+} as const;
+
+export const LEGACY_WORKSPACE_KEYS = [
+  'ezcv_documents_v1',
+  'ezcv_applications_v1',
+  'ezcv_active_draft_v1',
+  'ezcv_versions_v1',
+  'ezcv_cover_letter_draft_v1',
+  'ezcv_ai_settings_v1',
+] as const;
+
+export const GUEST_MARKER_KEY = 'ezcv_guest_marker';
+export const LOCAL_MIGRATED_KEY = 'ezcv_local_migrated_v1';
+export const SHARED_PC_MODE_KEY = 'ezcv_shared_pc_mode';
+
+const USER_PREFIX = 'ezcv_user:';
+const GUEST_PREFIX = 'ezcv_guest:';
+
+export interface WorkspaceScope {
+  kind: 'user' | 'guest';
+  prefix: string;
+  storage: Storage | null;
+}
+
+const cleanupHooks = new Set<() => void>();
+
+export function registerWorkspaceCleanupHook(fn: () => void): () => void {
+  cleanupHooks.add(fn);
+  return () => {
+    cleanupHooks.delete(fn);
+  };
+}
+
+function runCleanupHooks(): void {
+  for (const fn of cleanupHooks) {
+    try {
+      fn();
+    } catch {
+      // Ignore cleanup hook errors
+    }
+  }
+}
+
+function listStorageKeys(storage: Storage | undefined | null): string[] {
+  if (!storage) return [];
+  const keys: string[] = [];
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k !== null) keys.push(k);
+  }
+  return keys;
+}
+
+export function isSharedPcMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.sessionStorage.getItem(SHARED_PC_MODE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setSharedPcMode(enabled: boolean): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (enabled) {
+      const localKeys = listStorageKeys(window.localStorage);
+      for (const key of localKeys) {
+        if (key.startsWith(GUEST_PREFIX)) {
+          const val = window.localStorage.getItem(key);
+          if (val !== null) {
+            window.sessionStorage.setItem(key, val);
+          }
+          window.localStorage.removeItem(key);
+        }
+      }
+      for (const legacyKey of LEGACY_WORKSPACE_KEYS) {
+        window.localStorage.removeItem(legacyKey);
+      }
+      window.sessionStorage.setItem(SHARED_PC_MODE_KEY, '1');
+    } else {
+      window.sessionStorage.removeItem(SHARED_PC_MODE_KEY);
+    }
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
+
+export function getWorkspaceScope(): WorkspaceScope {
+  if (typeof window === 'undefined') {
+    return { kind: 'guest', prefix: GUEST_PREFIX, storage: null };
+  }
+  const user = readClientUserCookie();
+  if (user && !user.isAnonymous && user.id) {
+    return {
+      kind: 'user',
+      prefix: `${USER_PREFIX}${user.id}:`,
+      storage: user.rememberMe ? window.localStorage : window.sessionStorage,
+    };
+  }
+  return {
+    kind: 'guest',
+    prefix: GUEST_PREFIX,
+    storage: isSharedPcMode() ? window.sessionStorage : window.localStorage,
+  };
+}
+
+export function readScopedRaw(baseKey: string): string | null {
+  const scope = getWorkspaceScope();
+  if (!scope.storage) return null;
+  try {
+    return scope.storage.getItem(`${scope.prefix}${baseKey}`);
+  } catch {
+    return null;
+  }
+}
+
+export function writeScopedRaw(baseKey: string, raw: string): void {
+  const scope = getWorkspaceScope();
+  if (!scope.storage) return;
+  try {
+    scope.storage.setItem(`${scope.prefix}${baseKey}`, raw);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function readScopedJson<T>(baseKey: string, fallback: T): T {
+  const raw = readScopedRaw(baseKey);
+  if (raw === null) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export function writeScopedJson<T>(baseKey: string, value: T): void {
+  writeScopedRaw(baseKey, JSON.stringify(value));
+}
+
+export function removeScopedKey(baseKey: string): void {
+  const scope = getWorkspaceScope();
+  if (!scope.storage) return;
+  try {
+    scope.storage.removeItem(`${scope.prefix}${baseKey}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function isGuestOwnedDocument(
+  doc: Pick<StoredDocumentRecord, 'ownerUsername'>
+): boolean {
+  if (!doc.ownerUsername) return true;
+  return doc.ownerUsername === 'guest' || doc.ownerUsername.startsWith('guest-');
+}
+
+export function purgeLegacySharedKeys(): void {
+  if (typeof window === 'undefined') return;
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    if (!storage) continue;
+    for (const key of LEGACY_WORKSPACE_KEYS) {
+      try {
+        storage.removeItem(key);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  }
+}
+
+export function clearGuestWorkspaceClientData(): void {
+  if (typeof window === 'undefined') {
+    runCleanupHooks();
+    return;
+  }
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    if (!storage) continue;
+    try {
+      for (const key of listStorageKeys(storage)) {
+        if (key.startsWith(GUEST_PREFIX)) {
+          storage.removeItem(key);
+        }
+      }
+      for (const legacyKey of LEGACY_WORKSPACE_KEYS) {
+        storage.removeItem(legacyKey);
+      }
+      storage.removeItem(GUEST_MARKER_KEY);
+      storage.removeItem(LOCAL_MIGRATED_KEY);
+      storage.removeItem(SHARED_PC_MODE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  const activeUser = readClientUserCookie();
+  if (!activeUser || activeUser.isAnonymous) {
+    runCleanupHooks();
+  }
+}
+
+export function clearAllWorkspaceClientData(): void {
+  if (typeof window === 'undefined') {
+    runCleanupHooks();
+    return;
+  }
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    if (!storage) continue;
+    try {
+      for (const key of listStorageKeys(storage)) {
+        if (key.startsWith(USER_PREFIX) || key.startsWith(GUEST_PREFIX)) {
+          storage.removeItem(key);
+        }
+      }
+      for (const legacyKey of LEGACY_WORKSPACE_KEYS) {
+        storage.removeItem(legacyKey);
+      }
+      storage.removeItem(GUEST_MARKER_KEY);
+      storage.removeItem(LOCAL_MIGRATED_KEY);
+      storage.removeItem(SHARED_PC_MODE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }
+  runCleanupHooks();
+}

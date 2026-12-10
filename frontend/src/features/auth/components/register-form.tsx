@@ -8,6 +8,7 @@
 import React, { useState, useSyncExternalStore, useTransition } from 'react';
 import { useTranslations } from 'next-intl';
 
+import { InfoTooltip } from '@/components';
 import {
   getClientSessionSnapshot,
   getServerSessionSnapshot,
@@ -24,6 +25,7 @@ export interface RegisterFormProps {
 }
 
 export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterFormProps) {
+  const t = useTranslations('common.auth');
   const tAuth = useTranslations('workspace.auth');
   const sessionUser = useSyncExternalStore(
     subscribeClientSession,
@@ -36,6 +38,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -57,7 +60,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
       if (isGuest) {
         clearGuestMarker();
       }
-      const result = await registerAction({ name, email, password, redirectTo });
+      const result = await registerAction({ name, email, password, rememberMe, redirectTo });
       if (!result.success) {
         setErrorMessage(result.error ?? tAuth('registrationFailed'));
       } else {
@@ -139,6 +142,24 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
           required
           autoComplete="new-password"
           disabled={isPending}
+        />
+      </div>
+
+      <div className={styles.mergeRow}>
+        <label className={styles.mergeOption}>
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            disabled={isPending}
+          />
+          <span>{t('rememberMe')}</span>
+        </label>
+        <InfoTooltip
+          icon="info"
+          title={t('rememberMe')}
+          content={t('rememberMeHint')}
+          align="right"
         />
       </div>
 

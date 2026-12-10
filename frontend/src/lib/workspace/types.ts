@@ -15,7 +15,6 @@ export type StoredDocumentRecord = {
   content: CvContent | CoverLetterContent;
   isPublic: boolean;
   hasSharePassword: boolean;
-  sharePasswordPlain?: string;
   viewCount: number;
   downloadCount: number;
   deletedAt?: string | null;
@@ -29,6 +28,7 @@ export interface ClientUserCookie {
   name: string;
   email: string;
   isAnonymous?: boolean;
+  rememberMe?: boolean;
 }
 
 export function makeSlug(title: string): string {

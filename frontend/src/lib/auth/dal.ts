@@ -30,7 +30,11 @@ export const verifySession = cache(async (): Promise<VerifiedSession> => {
   }
 
   try {
-    const { payload } = await jwtVerify(token, secretBytes);
+    const { payload } = await jwtVerify(token, secretBytes, {
+      algorithms: ['HS256'],
+      issuer: 'ezcv-api',
+      audience: 'ezcv-web',
+    });
     if (!payload.sub) {
       redirect('/login');
     }

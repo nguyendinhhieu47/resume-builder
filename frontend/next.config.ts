@@ -65,6 +65,16 @@ const nextConfig: NextConfig = {
         { key: 'Content-Security-Policy', value: CSP_DIRECTIVES },
         { key: 'X-DNS-Prefetch-Control', value: 'on' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+        { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+        ...(process.env.COOKIE_SECURE === 'true'
+          ? [
+              {
+                key: 'Strict-Transport-Security',
+                value: 'max-age=31536000; includeSubDomains',
+              },
+            ]
+          : []),
       ],
     },
   ],

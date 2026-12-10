@@ -228,6 +228,58 @@
   white-space: nowrap;
 }
 
+.guestSafetyRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.guestSafetyBtn {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 5px 8px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-secondary);
+  background-color: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              background-color var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.guestSafetyBtn:hover {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  background-color: var(--bg-card-hover);
+}
+
+.guestSafetyBtn:active {
+  transform: scale(0.985);
+}
+
+.guestSafetyBtnActive {
+  background-color: var(--interactive-bg);
+  color: var(--interactive-text);
+  border-color: var(--interactive-bg);
+}
+
+.guestSafetyBtnActive:hover {
+  background-color: var(--interactive-hover);
+  color: var(--interactive-text);
+}
+
 .main {
   min-width: 0;
   display: flex;
@@ -262,7 +314,8 @@
   .navLabel,
   .extIcon,
   .accountMeta,
-  .prefsLangWrap {
+  .prefsLangWrap,
+  .guestSafetyRow {
     display: none;
   }
 

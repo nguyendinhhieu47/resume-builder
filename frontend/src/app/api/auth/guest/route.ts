@@ -1,13 +1,37 @@
 import { NextResponse } from 'next/server';
 
 import { AuthResponseSchema } from '@/contracts/auth.contract';
+import { extractForwardedClientIp, isSameOriginRequest } from '@/lib/auth/security-helpers';
 import { setAuthCookies } from '@/lib/auth/session';
 import { BACKEND_API_URL } from '@/lib/env.server';
 
-export async function POST() {
+export async function POST(request: Request) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { code: 'CSRF_FORBIDDEN', message: 'Cross-origin request rejected' },
+      { status: 403 }
+    );
+  }
   try {
+    let rememberMe = true;
+    try {
+      const body = (await request.json()) as { rememberMe?: boolean } | null;
+      if (body && typeof body.rememberMe === 'boolean') {
+        rememberMe = body.rememberMe;
+      }
+    } catch {
+      // Optional JSON body
+    }
+
+    const headers: Record<string, string> = {};
+    const clientIp = extractForwardedClientIp(request.headers);
+    if (clientIp) {
+      headers['X-Forwarded-For'] = clientIp;
+    }
+
     const upstream = await fetch(`${BACKEND_API_URL}/auth/guest`, {
       method: 'POST',
+      headers,
       cache: 'no-store',
     });
 
@@ -23,13 +47,18 @@ export async function POST() {
     }
 
     const authData = AuthResponseSchema.parse(json);
-    await setAuthCookies(authData.accessToken, authData.refreshToken, {
-      id: authData.user.id,
-      username: authData.user.username,
-      name: authData.user.name,
-      email: authData.user.email ?? '',
-      isAnonymous: authData.user.isAnonymous,
-    });
+    await setAuthCookies(
+      authData.accessToken,
+      authData.refreshToken,
+      {
+        id: authData.user.id,
+        username: authData.user.username,
+        name: authData.user.name,
+        email: authData.user.email ?? '',
+        isAnonymous: authData.user.isAnonymous,
+      },
+      { rememberMe }
+    );
 
     return NextResponse.json(
       { success: true, user: authData.user },

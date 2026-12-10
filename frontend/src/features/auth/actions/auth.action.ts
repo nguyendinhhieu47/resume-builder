@@ -6,7 +6,7 @@
 
 'use server';
 
-import { cookies } from 'next/headers';
+import { cookies, headers as nextHeaders } from 'next/headers';
 import { redirect } from 'next/navigation';
 
 import {
@@ -14,6 +14,7 @@ import {
   LoginRequestSchema,
   RegisterRequestSchema,
 } from '@/contracts/auth.contract';
+import { extractForwardedClientIp } from '@/lib/auth/security-helpers';
 import { setAuthCookies, clearAuthCookies } from '@/lib/auth/session';
 import {
   ALLOW_OFFLINE_MOCK_AUTH,
@@ -26,6 +27,7 @@ export interface LoginActionParams {
   email: string;
   password: string;
   mergeGuest?: boolean;
+  rememberMe?: boolean;
   redirectTo?: string;
 }
 
@@ -33,6 +35,7 @@ export interface RegisterActionParams {
   name: string;
   email: string;
   password: string;
+  rememberMe?: boolean;
   redirectTo?: string;
 }
 
@@ -47,8 +50,13 @@ async function callBackendAuth(
 ) {
   try {
     const cookieStore = await cookies();
+    const requestHeaders = await nextHeaders();
     const currentToken = cookieStore.get('access_token')?.value;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const clientIp = extractForwardedClientIp(requestHeaders);
+    if (clientIp) {
+      headers['X-Forwarded-For'] = clientIp;
+    }
     if (currentToken) {
       headers.Authorization = `Bearer ${currentToken}`;
     }
@@ -121,13 +129,18 @@ export async function loginAction(params: LoginActionParams): Promise<AuthAction
     return { success: false, error: res.error };
   }
 
-  await setAuthCookies(res.data.accessToken, res.data.refreshToken, {
-    id: res.data.user.id,
-    username: res.data.user.username,
-    name: res.data.user.name,
-    email: res.data.user.email ?? '',
-    isAnonymous: false,
-  });
+  await setAuthCookies(
+    res.data.accessToken,
+    res.data.refreshToken,
+    {
+      id: res.data.user.id,
+      username: res.data.user.username,
+      name: res.data.user.name,
+      email: res.data.user.email ?? '',
+      isAnonymous: false,
+    },
+    { rememberMe: Boolean(params.rememberMe) }
+  );
 
   redirect(sanitizeInternalRedirect(params.redirectTo, '/dashboard'));
 }
@@ -154,18 +167,36 @@ export async function registerAction(params: RegisterActionParams): Promise<Auth
     return { success: false, error: res.error };
   }
 
-  await setAuthCookies(res.data.accessToken, res.data.refreshToken, {
-    id: res.data.user.id,
-    username: res.data.user.username,
-    name: res.data.user.name,
-    email: res.data.user.email ?? '',
-    isAnonymous: false,
-  });
+  await setAuthCookies(
+    res.data.accessToken,
+    res.data.refreshToken,
+    {
+      id: res.data.user.id,
+      username: res.data.user.username,
+      name: res.data.user.name,
+      email: res.data.user.email ?? '',
+      isAnonymous: false,
+    },
+    { rememberMe: Boolean(params.rememberMe) }
+  );
 
   redirect(sanitizeInternalRedirect(params.redirectTo, '/dashboard'));
 }
 
 export async function logoutAction(): Promise<void> {
+  const cookieStore = await cookies();
+  const accessToken = cookieStore.get('access_token')?.value;
+  if (accessToken) {
+    try {
+      await fetch(`${BACKEND_API_URL}/auth/logout`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        cache: 'no-store',
+      });
+    } catch {
+      // Clear local cookies even if backend is unreachable
+    }
+  }
   await clearAuthCookies();
   redirect('/login');
 }

@@ -6,13 +6,17 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 
-const IS_PROD = process.env.NODE_ENV === 'production';
+// COOKIE_SECURE=false lets the local Docker stack run over plain http; staging/production keep Secure cookies.
+const IS_PROD =
+  process.env.COOKIE_SECURE !== undefined && process.env.COOKIE_SECURE !== ''
+    ? process.env.COOKIE_SECURE === 'true'
+    : process.env.NODE_ENV === 'production';
 
-const ACCESS_TOKEN_MAX_AGE = 60 * 60 * 24;          // 24 hours (aligned with Golang JWT)
 const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30;    // 30 days for registered accounts
 const GUEST_REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 90; // 90 days sliding for guest sessions
 
 const REFRESH_TOKEN_PATH = '/api/auth/refresh';
+const REMEMBER_COOKIE_NAME = 'ezcv_remember';
 
 export interface SessionUserSummary {
   id: string;
@@ -22,20 +26,29 @@ export interface SessionUserSummary {
   isAnonymous?: boolean;
 }
 
+export interface SetAuthCookieOptions {
+  rememberMe?: boolean;
+}
+
 export async function setAuthCookies(
   accessToken: string,
   refreshToken: string,
-  user?: SessionUserSummary
+  user?: SessionUserSummary,
+  options?: SetAuthCookieOptions
 ): Promise<void> {
   const cookieStore = await cookies();
-  const refreshMaxAge = user?.isAnonymous ? GUEST_REFRESH_TOKEN_MAX_AGE : REFRESH_TOKEN_MAX_AGE;
+  const isAnon = Boolean(user?.isAnonymous);
+  // Registered users default to session cookies unless they explicitly check "Remember me".
+  // Guest sessions persist by default unless Shared-PC mode sets rememberMe=false.
+  const persist = isAnon ? (options?.rememberMe ?? true) : Boolean(options?.rememberMe);
+  const refreshMaxAge = isAnon ? GUEST_REFRESH_TOKEN_MAX_AGE : REFRESH_TOKEN_MAX_AGE;
 
   cookieStore.set('access_token', accessToken, {
     httpOnly: true,
     secure: IS_PROD,
     sameSite: 'lax',
     path: '/',
-    maxAge: ACCESS_TOKEN_MAX_AGE,
+    ...(persist ? { maxAge: refreshMaxAge } : {}),
   });
 
   cookieStore.set('refresh_token', refreshToken, {
@@ -43,7 +56,7 @@ export async function setAuthCookies(
     secure: IS_PROD,
     sameSite: 'strict',
     path: REFRESH_TOKEN_PATH,
-    maxAge: refreshMaxAge,
+    ...(persist ? { maxAge: refreshMaxAge } : {}),
   });
 
   if (user) {
@@ -54,16 +67,40 @@ export async function setAuthCookies(
         username: user.username,
         name: user.name,
         email: user.email ?? '',
-        isAnonymous: Boolean(user.isAnonymous),
+        isAnonymous: isAnon,
+        rememberMe: persist,
       }),
       {
         httpOnly: false,
         secure: IS_PROD,
         sameSite: 'lax',
         path: '/',
-        maxAge: user.isAnonymous ? GUEST_REFRESH_TOKEN_MAX_AGE : ACCESS_TOKEN_MAX_AGE,
+        ...(persist ? { maxAge: refreshMaxAge } : {}),
       }
     );
+  }
+
+  if (isAnon) {
+    if (!persist) {
+      cookieStore.set(REMEMBER_COOKIE_NAME, '0', {
+        httpOnly: true,
+        secure: IS_PROD,
+        sameSite: 'lax',
+        path: '/',
+      });
+    } else {
+      cookieStore.delete(REMEMBER_COOKIE_NAME);
+    }
+  } else if (persist) {
+    cookieStore.set(REMEMBER_COOKIE_NAME, '1', {
+      httpOnly: true,
+      secure: IS_PROD,
+      sameSite: 'lax',
+      path: '/',
+      maxAge: REFRESH_TOKEN_MAX_AGE,
+    });
+  } else {
+    cookieStore.delete(REMEMBER_COOKIE_NAME);
   }
 }
 
@@ -72,6 +109,7 @@ export async function clearAuthCookies(): Promise<void> {
 
   cookieStore.delete('access_token');
   cookieStore.delete('ezcv_user');
+  cookieStore.delete(REMEMBER_COOKIE_NAME);
   cookieStore.delete({
     name: 'refresh_token',
     path: REFRESH_TOKEN_PATH,

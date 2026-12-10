@@ -40,6 +40,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
   const [password, setPassword] = useState('');
   const [guestSummary, setGuestSummary] = useState<GuestSummary | null>(null);
   const [mergeGuest, setMergeGuest] = useState(true);
+  const [rememberMe, setRememberMe] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
@@ -78,6 +79,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
         email,
         password,
         mergeGuest: hasGuestData ? mergeGuest : false,
+        rememberMe,
         redirectTo,
       });
       if (!result.success) {
@@ -144,6 +146,24 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
           required
           autoComplete="current-password"
           disabled={isPending}
+        />
+      </div>
+
+      <div className={styles.mergeRow}>
+        <label className={styles.mergeOption}>
+          <input
+            type="checkbox"
+            checked={rememberMe}
+            onChange={(e) => setRememberMe(e.target.checked)}
+            disabled={isPending}
+          />
+          <span>{t('rememberMe')}</span>
+        </label>
+        <InfoTooltip
+          icon="info"
+          title={t('rememberMe')}
+          content={t('rememberMeHint')}
+          align="right"
         />
       </div>
 

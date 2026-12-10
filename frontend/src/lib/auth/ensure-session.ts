@@ -3,14 +3,20 @@
 import {
   hasActiveClientSession,
   isGuestSession,
+  readClientUserCookie,
   readLocalJson,
   writeLocalJson,
   type StoredDocumentRecord,
 } from '@/lib/workspace/types';
-
-const GUEST_MARKER_KEY = 'ezcv_guest_marker';
-const LOCAL_MIGRATED_KEY = 'ezcv_local_migrated_v1';
-const DOCS_KEY = 'ezcv_documents_v1';
+import {
+  GUEST_MARKER_KEY,
+  isGuestOwnedDocument,
+  isSharedPcMode,
+  LOCAL_MIGRATED_KEY,
+  readScopedJson,
+  WORKSPACE_KEYS,
+  writeScopedJson,
+} from '@/lib/workspace/storage';
 
 export interface GuestMarker {
   guestId: string;
@@ -19,6 +25,11 @@ export interface GuestMarker {
 
 let bootstrapInFlight: Promise<boolean> | null = null;
 let migrationInFlight: Promise<void> | null = null;
+const migratedIdMap = new Map<string, string>();
+
+export function resolveMigratedDocumentId(id: string): string {
+  return migratedIdMap.get(id) ?? id;
+}
 
 export function notifySessionChanged(): void {
   if (typeof window !== 'undefined') {
@@ -42,8 +53,9 @@ export function clearGuestMarker(): void {
 
 async function migrateLocalDocumentsOnce(): Promise<void> {
   if (typeof window === 'undefined') return;
+  const currentGuestId = readClientUserCookie()?.id || 'guest';
   try {
-    if (window.localStorage.getItem(LOCAL_MIGRATED_KEY) === '1') return;
+    if (window.localStorage.getItem(LOCAL_MIGRATED_KEY) === currentGuestId) return;
   } catch {
     return;
   }
@@ -51,9 +63,12 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
   if (!migrationInFlight) {
     migrationInFlight = (async () => {
       try {
-        const localDocs = readLocalJson<StoredDocumentRecord[]>(DOCS_KEY, []);
+        const localDocs = readScopedJson<StoredDocumentRecord[]>(WORKSPACE_KEYS.documents, []);
         const activeDocs = Array.isArray(localDocs)
-          ? localDocs.filter((d) => !d.deletedAt && d.content)
+          ? localDocs.filter((d) => !d.deletedAt && d.content && isGuestOwnedDocument(d))
+          : [];
+        const trashedLocal = Array.isArray(localDocs)
+          ? localDocs.filter((d) => Boolean(d.deletedAt) && isGuestOwnedDocument(d))
           : [];
         if (activeDocs.length > 0) {
           const payload = activeDocs.slice(0, 5).map((d) => ({
@@ -71,14 +86,21 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
             credentials: 'include',
             body: JSON.stringify({ items: payload }),
           });
-          if (res.ok) {
-            const json = (await res.json().catch(() => null)) as { items?: StoredDocumentRecord[] } | null;
-            if (json?.items && Array.isArray(json.items)) {
-              writeLocalJson(DOCS_KEY, json.items);
+          if (!res.ok) {
+            return;
+          }
+          const json = (await res.json().catch(() => null)) as { items?: StoredDocumentRecord[] } | null;
+          if (json?.items && Array.isArray(json.items)) {
+            const count = Math.min(activeDocs.length, json.items.length);
+            for (let i = 0; i < count; i++) {
+              if (activeDocs[i]?.id && json.items[i]?.id) {
+                migratedIdMap.set(activeDocs[i].id, json.items[i].id);
+              }
             }
+            writeScopedJson(WORKSPACE_KEYS.documents, [...json.items, ...trashedLocal]);
           }
         }
-        window.localStorage.setItem(LOCAL_MIGRATED_KEY, '1');
+        window.localStorage.setItem(LOCAL_MIGRATED_KEY, currentGuestId);
       } catch {
         // Retry next time if offline
       } finally {
@@ -108,6 +130,8 @@ export async function ensureSession(): Promise<boolean> {
       try {
         const res = await fetch('/api/auth/guest', {
           method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rememberMe: !isSharedPcMode() }),
           credentials: 'include',
           cache: 'no-store',
         });

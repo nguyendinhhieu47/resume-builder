@@ -62,13 +62,11 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
         (d) => d.slug === slug && d.isPublic && !d.deletedAt
       );
       if (localMatch) {
-        if (localMatch.hasSharePassword && localMatch.sharePasswordPlain) {
-          if (pwd !== localMatch.sharePasswordPlain) {
-            setLockedTitle(localMatch.title);
-            if (pwd) setErrorMsg(t('incorrectPassword'));
-            setLoading(false);
-            return;
-          }
+        if (localMatch.hasSharePassword) {
+          setLockedTitle(localMatch.title);
+          setErrorMsg(t('incorrectPassword'));
+          setLoading(false);
+          return;
         }
         setCv(toCvDetail(localMatch, SAMPLE_CV_DATA));
         setLockedTitle(null);

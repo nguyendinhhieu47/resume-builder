@@ -1,25 +1,59 @@
 import type { CvContent, CvVersionSnapshot, DesignConfig } from '@/contracts/cv.contract';
 import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
-import { ensureSession } from '@/lib/auth/ensure-session';
+import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
 import {
   hasActiveClientSession,
+  hasRegisteredSession,
+  isGuestSession,
   makeSlug,
   readClientUserCookie,
-  readLocalJson,
-  writeLocalJson,
   type StoredDocumentRecord,
 } from './types';
+import {
+  isGuestOwnedDocument,
+  readScopedJson,
+  WORKSPACE_KEYS,
+  writeScopedJson,
+} from './storage';
 
-const DOCS_KEY = 'ezcv_documents_v1';
+const LEGACY_DOCS_KEY = 'ezcv_documents_v1';
 
 export function getLocalDocuments(): StoredDocumentRecord[] {
-  const parsed = readLocalJson<unknown>(DOCS_KEY, []);
-  return Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
+  const parsed = readScopedJson<unknown>(WORKSPACE_KEYS.documents, []);
+  let docs = Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
+
+  if (!hasRegisteredSession()) {
+    if (typeof window !== 'undefined') {
+      try {
+        const legacyRaw = window.localStorage.getItem(LEGACY_DOCS_KEY);
+        if (legacyRaw) {
+          const legacyParsed = JSON.parse(legacyRaw) as unknown;
+          window.localStorage.removeItem(LEGACY_DOCS_KEY);
+          if (Array.isArray(legacyParsed)) {
+            const guestLegacy = (legacyParsed as StoredDocumentRecord[]).filter((d) =>
+              isGuestOwnedDocument(d)
+            );
+            if (guestLegacy.length > 0) {
+              const seen = new Set(docs.map((d) => d.id));
+              const merged = [...docs, ...guestLegacy.filter((d) => !seen.has(d.id))];
+              writeScopedJson(WORKSPACE_KEYS.documents, merged);
+              docs = merged;
+            }
+          }
+        }
+      } catch {
+        // Ignore malformed legacy storage
+      }
+    }
+    return docs.filter((d) => isGuestOwnedDocument(d));
+  }
+
+  return docs;
 }
 
 export function saveLocalDocuments(docs: StoredDocumentRecord[]): void {
-  writeLocalJson(DOCS_KEY, docs);
+  writeScopedJson(WORKSPACE_KEYS.documents, docs);
 }
 
 export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
@@ -32,6 +66,7 @@ export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRe
 
 export async function fetchWorkspaceDocuments(includeTrash = false): Promise<StoredDocumentRecord[]> {
   if (hasActiveClientSession()) {
+    const wasRegistered = hasRegisteredSession();
     try {
       const data = await apiClient<{ items: StoredDocumentRecord[] }>(
         `/documents${includeTrash ? '?trash=true' : ''}`,
@@ -39,12 +74,32 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
       );
       if (Array.isArray(data.items)) {
         if (!includeTrash) {
-          const trashedLocal = getLocalDocuments().filter((d) => Boolean(d.deletedAt));
+          const allLocal = getLocalDocuments();
+          const localActive = allLocal.filter((d) => !d.deletedAt);
+          if (data.items.length === 0 && isGuestSession() && localActive.length > 0) {
+            return localActive;
+          }
+          const trashedLocal = allLocal.filter((d) => Boolean(d.deletedAt));
           saveLocalDocuments([...data.items, ...trashedLocal]);
         }
         return data.items;
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 401) {
+        if (wasRegistered) {
+          throw err;
+        }
+        await ensureSession();
+        if (hasActiveClientSession()) {
+          const retry = await apiClient<{ items: StoredDocumentRecord[] }>(
+            `/documents${includeTrash ? '?trash=true' : ''}`,
+            { cache: 'no-store' }
+          );
+          if (Array.isArray(retry.items)) {
+            return retry.items;
+          }
+        }
+      }
       // Fall through to local mirror when offline
     }
   }
@@ -78,25 +133,37 @@ export async function createWorkspaceDocument(params: {
   await ensureSession();
 
   if (hasActiveClientSession()) {
+    const wasRegistered = hasRegisteredSession();
+    const requestBody = {
+      docType: params.docType,
+      linkedResumeId: params.linkedResumeId ?? null,
+      title: params.title,
+      slug,
+      templateId: params.templateId ?? 'harvard-ats-clean',
+      designConfig: params.designConfig ?? {},
+      content: params.content,
+    };
     try {
       const created = await apiClient<StoredDocumentRecord>('/documents', {
         method: 'POST',
-        body: {
-          docType: params.docType,
-          linkedResumeId: params.linkedResumeId ?? null,
-          title: params.title,
-          slug,
-          templateId: params.templateId ?? 'harvard-ats-clean',
-          designConfig: params.designConfig ?? {},
-          content: params.content,
-        },
+        body: requestBody,
       });
       return upsertLocalDocument(created);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
+      if (err instanceof ApiError) {
+        if (err.status === 401 && !wasRegistered) {
+          await ensureSession();
+          if (hasActiveClientSession()) {
+            const retried = await apiClient<StoredDocumentRecord>('/documents', {
+              method: 'POST',
+              body: requestBody,
+            });
+            return upsertLocalDocument(retried);
+          }
+        }
         throw err;
       }
-      // Fall through to local mirror when offline
+      // Fall through to local mirror only when network is offline
     }
   }
 
@@ -142,10 +209,11 @@ export async function updateWorkspaceDocument(
   options?: { keepalive?: boolean }
 ): Promise<StoredDocumentRecord | null> {
   await ensureSession();
+  const targetId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
     try {
       const updated = await apiClient<StoredDocumentRecord>(
-        `/documents/${encodeURIComponent(id)}`,
+        `/documents/${encodeURIComponent(targetId)}`,
         {
           method: 'PATCH',
           body: patch,
@@ -154,14 +222,21 @@ export async function updateWorkspaceDocument(
       );
       return upsertLocalDocument(updated);
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 403 || err.status === 409)) {
+      if (
+        err instanceof ApiError &&
+        (err.status === 400 ||
+          err.status === 401 ||
+          err.status === 403 ||
+          err.status === 404 ||
+          err.status === 409)
+      ) {
         throw err;
       }
       // Fall through to local mirror when offline
     }
   }
 
-  const existing = getLocalDocuments().find((d) => d.id === id);
+  const existing = getLocalDocuments().find((d) => d.id === targetId);
   if (!existing) return null;
 
   const next: StoredDocumentRecord = {
@@ -177,7 +252,6 @@ export async function updateWorkspaceDocument(
     ...(patch.sharePassword !== undefined
       ? {
           hasSharePassword: patch.sharePassword.length > 0,
-          sharePasswordPlain: patch.sharePassword,
         }
       : {}),
     updatedAt: new Date().toISOString(),

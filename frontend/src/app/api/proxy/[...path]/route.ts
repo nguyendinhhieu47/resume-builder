@@ -5,39 +5,26 @@
 
 import { cookies } from 'next/headers';
 import { NextRequest, NextResponse } from 'next/server';
+import {
+  extractForwardedClientIp,
+  isSameOriginRequest,
+  validateProxyPath,
+} from '@/lib/auth/security-helpers';
 import { BACKEND_API_URL } from '@/lib/env.server';
-
-const ALLOWED_TOP_SEGMENTS = new Set([
-  'health',
-  'ai',
-  'public',
-  'auth',
-  'cv',
-  'documents',
-  'applications',
-  'agent',
-  'events',
-  'me',
-]);
-
-function validateProxySegments(segments: string[]): string | null {
-  if (segments.length === 0 || !ALLOWED_TOP_SEGMENTS.has(segments[0])) {
-    return null;
-  }
-  for (const seg of segments) {
-    if (!seg || seg === '.' || seg === '..' || seg.includes('\\') || seg.includes('\0')) {
-      return null;
-    }
-  }
-  return '/' + segments.map((s) => encodeURIComponent(s)).join('/');
-}
 
 async function proxyHandler(
   request: NextRequest,
   context: { params: Promise<{ path: string[] }> }
 ) {
+  if (!isSameOriginRequest(request)) {
+    return NextResponse.json(
+      { code: 'CSRF_FORBIDDEN', message: 'Cross-origin state-changing request rejected' },
+      { status: 403 }
+    );
+  }
+
   const { path } = await context.params;
-  const safePath = validateProxySegments(path);
+  const safePath = validateProxyPath(path, request.method);
   if (!safePath) {
     return NextResponse.json(
       { code: 'FORBIDDEN_PROXY_PATH', message: 'Disallowed upstream API path' },
@@ -57,6 +44,8 @@ async function proxyHandler(
   if (accept) headers.set('Accept', accept);
   const sharePassword = request.headers.get('x-share-password');
   if (sharePassword) headers.set('X-Share-Password', sharePassword);
+  const clientIp = extractForwardedClientIp(request.headers);
+  if (clientIp) headers.set('X-Forwarded-For', clientIp);
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
@@ -72,7 +61,9 @@ async function proxyHandler(
       cache: 'no-store',
     });
 
-    if (path[0] === 'events' && backendResponse.ok && backendResponse.body) {
+    const respType = backendResponse.headers.get('content-type') ?? '';
+    const isSse = respType.includes('text/event-stream');
+    if (isSse && backendResponse.ok && backendResponse.body) {
       return new NextResponse(backendResponse.body, {
         status: backendResponse.status,
         headers: {
@@ -87,7 +78,6 @@ async function proxyHandler(
     const responseData = await backendResponse.arrayBuffer();
     const responseHeaders = new Headers();
 
-    const respType = backendResponse.headers.get('content-type');
     if (respType) responseHeaders.set('Content-Type', respType);
     const respDisp = backendResponse.headers.get('content-disposition');
     if (respDisp) responseHeaders.set('Content-Disposition', respDisp);

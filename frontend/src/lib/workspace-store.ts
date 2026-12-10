@@ -4,6 +4,7 @@
  */
 
 export * from './workspace/types';
+export * from './workspace/storage';
 export * from './workspace/seed-data';
 export * from './workspace/documents-repo';
 export * from './workspace/applications-repo';

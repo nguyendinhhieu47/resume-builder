@@ -2,23 +2,30 @@ import type { JobApplication } from '@/contracts/job-tracker.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { SEED_APPLICATIONS } from './seed-data';
-import { hasActiveClientSession, readLocalJson, writeLocalJson } from './types';
-
-const APPS_KEY = 'ezcv_applications_v1';
+import { hasActiveClientSession, hasRegisteredSession } from './types';
+import {
+  readScopedJson,
+  readScopedRaw,
+  WORKSPACE_KEYS,
+  writeScopedJson,
+} from './storage';
 
 export function getLocalApplications(): JobApplication[] {
   if (typeof window === 'undefined') return [];
-  const raw = window.localStorage.getItem(APPS_KEY);
+  const raw = readScopedRaw(WORKSPACE_KEYS.applications);
   if (!raw) {
-    writeLocalJson(APPS_KEY, SEED_APPLICATIONS);
+    if (hasRegisteredSession()) {
+      return [];
+    }
+    writeScopedJson(WORKSPACE_KEYS.applications, SEED_APPLICATIONS);
     return SEED_APPLICATIONS;
   }
-  const parsed = readLocalJson<unknown>(APPS_KEY, SEED_APPLICATIONS);
-  return Array.isArray(parsed) ? (parsed as JobApplication[]) : SEED_APPLICATIONS;
+  const parsed = readScopedJson<unknown>(WORKSPACE_KEYS.applications, []);
+  return Array.isArray(parsed) ? (parsed as JobApplication[]) : [];
 }
 
 export function saveLocalApplications(items: JobApplication[]): void {
-  writeLocalJson(APPS_KEY, items);
+  writeScopedJson(WORKSPACE_KEYS.applications, items);
 }
 
 export async function fetchJobApplications(): Promise<JobApplication[]> {

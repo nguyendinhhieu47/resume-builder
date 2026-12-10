@@ -1,27 +1,37 @@
 'use client';
 
-import React, { Suspense, useSyncExternalStore } from 'react';
+import React, { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   Briefcase,
   Cpu,
+  Eraser,
   FileText,
   Home,
   LayoutTemplate,
   LogOut,
   Moon,
+  Shield,
   Sun,
   Trash2,
   User,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme';
 import {
+  broadcastAuthEvent,
   getClientSessionSnapshot,
   getServerSessionSnapshot,
+  subscribeAuthBroadcast,
   subscribeClientSession,
 } from '@/lib/auth/client-session';
+import {
+  clearAllWorkspaceClientData,
+  clearGuestWorkspaceClientData,
+  isSharedPcMode,
+  setSharedPcMode,
+} from '@/lib/workspace-store';
 import { LanguageSwitcher } from '../language-switcher';
 import styles from './workspace-shell.module.css';
 
@@ -47,6 +57,37 @@ function WorkspaceSidebarContent() {
     getClientSessionSnapshot,
     getServerSessionSnapshot
   );
+  const [sharedPc, setSharedPc] = useState(false);
+
+  useEffect(() => {
+    const raf = window.requestAnimationFrame(() => {
+      setSharedPc(isSharedPcMode());
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, []);
+
+  useEffect(() => {
+    if (sessionUser && !sessionUser.isAnonymous) {
+      clearGuestWorkspaceClientData();
+    }
+  }, [sessionUser]);
+
+  useEffect(() => {
+    return subscribeAuthBroadcast((kind) => {
+      clearAllWorkspaceClientData();
+      if (kind === 'logout') {
+        router.replace('/login');
+        router.refresh();
+      } else if (kind === 'guest-reset') {
+        if (pathname === '/dashboard' && !searchParams.toString()) {
+          window.location.reload();
+        } else {
+          router.replace('/dashboard');
+          router.refresh();
+        }
+      }
+    });
+  }, [router, pathname, searchParams]);
 
   const tab = searchParams.get('tab');
   const onDashboard = pathname === '/dashboard';
@@ -62,9 +103,35 @@ function WorkspaceSidebarContent() {
     } catch {
       // Ignore network errors and clear client session view cleanly
     }
-    window.dispatchEvent(new Event('ezcv:session-changed'));
+    clearAllWorkspaceClientData();
+    broadcastAuthEvent('logout');
     router.push('/');
     router.refresh();
+  };
+
+  const handleToggleSharedPc = () => {
+    const next = !sharedPc;
+    setSharedPcMode(next);
+    setSharedPc(next);
+  };
+
+  const handleClearGuestSession = async () => {
+    if (typeof window !== 'undefined' && !window.confirm(t('clearGuestConfirm'))) {
+      return;
+    }
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Clear local guest state even when offline
+    }
+    clearAllWorkspaceClientData();
+    broadcastAuthEvent('guest-reset');
+    if (pathname === '/dashboard' && !searchParams.toString()) {
+      window.location.reload();
+    } else {
+      router.replace('/dashboard');
+      router.refresh();
+    }
   };
 
   return (
@@ -179,20 +246,47 @@ function WorkspaceSidebarContent() {
             </button>
           </div>
         ) : (
-          <Link
-            href={sessionUser?.isAnonymous ? '/register' : '/login'}
-            className={styles.accountBox}
-          >
-            <span className={styles.avatar}>
-              <User size={14} />
-            </span>
-            <div className={styles.accountMeta}>
-              <span className={styles.accountName}>{t('guestMode')}</span>
-              <span className={styles.accountSub}>
-                {sessionUser?.isAnonymous ? t('saveGuestAccount') : t('signInToSync')}
+          <div>
+            <Link
+              href={sessionUser?.isAnonymous ? '/register' : '/login'}
+              className={styles.accountBox}
+            >
+              <span className={styles.avatar}>
+                <User size={14} />
               </span>
+              <div className={styles.accountMeta}>
+                <span className={styles.accountName}>{t('guestMode')}</span>
+                <span className={styles.accountSub}>
+                  {sharedPc
+                    ? t('sharedPcActiveHint')
+                    : sessionUser?.isAnonymous
+                      ? t('saveGuestAccount')
+                      : t('signInToSync')}
+                </span>
+              </div>
+            </Link>
+            <div className={styles.guestSafetyRow}>
+              <button
+                type="button"
+                className={`${styles.guestSafetyBtn} ${sharedPc ? styles.guestSafetyBtnActive : ''}`}
+                onClick={handleToggleSharedPc}
+                title={t('sharedPcActiveHint')}
+                aria-pressed={sharedPc}
+              >
+                <Shield size={12} />
+                <span>{t('sharedPcMode')}</span>
+              </button>
+              <button
+                type="button"
+                className={styles.guestSafetyBtn}
+                onClick={() => void handleClearGuestSession()}
+                title={t('clearGuestSession')}
+              >
+                <Eraser size={12} />
+                <span>{t('clearGuestSession')}</span>
+              </button>
             </div>
-          </Link>
+          </div>
         )}
       </aside>
     </>

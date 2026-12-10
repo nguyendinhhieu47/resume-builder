@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   ArrowLeft,
@@ -17,12 +18,17 @@ import type { CvDetail } from '@/contracts/cv.contract';
 import { PdfLiveCanvas } from '@/components/pdf-live-canvas';
 import { generateCoverLetterPdfBlob } from '@/lib/pdf-engine/cover-letter-pdf-document';
 import {
+  clearAllWorkspaceClientData,
   createDefaultCoverLetterContent,
+  createWorkspaceDocument,
   fetchWorkspaceDocumentById,
+  readScopedJson,
   toCoverLetterDetail,
   updateWorkspaceDocument,
-  createWorkspaceDocument,
+  WORKSPACE_KEYS,
+  writeScopedJson,
 } from '@/lib/workspace-store';
+import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
 import {
   downloadCoverLetterPdf,
   exportCoverLetterJson,
@@ -35,9 +41,8 @@ interface CoverLetterWorkbenchProps {
   documentId?: string;
 }
 
-const LOCAL_LETTER_DRAFT_KEY = 'ezcv_active_cover_letter_v1';
-
 export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) {
+  const router = useRouter();
   const t = useTranslations('workspace.coverLetter');
   const tDesign = useTranslations('workbench.design');
   const tCanvas = useTranslations('workbench.canvas');
@@ -91,16 +96,12 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
             return;
           }
         }
-        try {
-          const raw = window.localStorage.getItem(LOCAL_LETTER_DRAFT_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw) as CoverLetterDetail;
-            if (parsed?.content?.sender) {
-              setLetter(parsed);
-            }
-          }
-        } catch {
-          // ignore
+        const parsed = readScopedJson<CoverLetterDetail | null>(
+          WORKSPACE_KEYS.coverLetterDraft,
+          null
+        );
+        if (parsed?.content?.sender) {
+          setLetter(parsed);
         }
         setHydrated(true);
       })();
@@ -109,13 +110,22 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
   }, [documentId]);
 
   useEffect(() => {
+    return subscribeAuthBroadcast((kind) => {
+      clearAllWorkspaceClientData();
+      if (kind === 'logout') {
+        router.replace('/login');
+        router.refresh();
+      } else if (kind === 'guest-reset') {
+        router.replace('/dashboard');
+        router.refresh();
+      }
+    });
+  }, [router]);
+
+  useEffect(() => {
     if (!hydrated) return;
     const timer = window.setTimeout(() => {
-      try {
-        window.localStorage.setItem(LOCAL_LETTER_DRAFT_KEY, JSON.stringify(letter));
-      } catch {
-        // ignore
-      }
+      writeScopedJson(WORKSPACE_KEYS.coverLetterDraft, letter);
       if (documentId) {
         void updateWorkspaceDocument(documentId, {
           title: letter.title,
@@ -140,12 +150,11 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
 
   const handleSyncFromActiveCv = () => {
     try {
-      const rawCv = window.localStorage.getItem('ezcv_active_draft_v1');
-      if (!rawCv) {
+      const cv = readScopedJson<CvDetail | null>(WORKSPACE_KEYS.activeDraft, null);
+      if (!cv) {
         notify(t('syncError'));
         return;
       }
-      const cv = JSON.parse(rawCv) as CvDetail;
       const pi = cv.content?.personalInfo;
       if (!pi) return;
       mutateLetter((prev) => ({
@@ -174,13 +183,12 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
     try {
       let provider = 'builtin';
       let apiKey = '';
-      try {
-        const cfg = JSON.parse(window.localStorage.getItem('ezcv_ai_settings_v1') || '{}');
-        if (cfg.provider) provider = cfg.provider;
-        if (cfg.apiKey) apiKey = cfg.apiKey;
-      } catch {
-        // ignore
-      }
+      const cfg = readScopedJson<{ provider?: string; apiKey?: string }>(
+        WORKSPACE_KEYS.aiSettings,
+        {}
+      );
+      if (cfg.provider) provider = cfg.provider;
+      if (cfg.apiKey) apiKey = cfg.apiKey;
 
       const res = await fetch('/api/proxy/ai/assist', {
         method: 'POST',
