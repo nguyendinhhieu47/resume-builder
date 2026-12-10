@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
@@ -21,7 +22,7 @@ var _ domain.CompletionGateway = (*HTTPCompletionGateway)(nil)
 
 func NewHTTPCompletionGateway() *HTTPCompletionGateway {
 	return &HTTPCompletionGateway{
-		client: &http.Client{Timeout: 25 * time.Second},
+		client: &http.Client{Timeout: 60 * time.Second},
 	}
 }
 
@@ -119,4 +120,202 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, apiKey, mode
 		return "", fmt.Errorf("empty gemini response")
 	}
 	return parsed.Candidates[0].Content.Parts[0].Text, nil
+}
+
+type openAIMessage struct {
+	Role       string           `json:"role"`
+	Content    string           `json:"content,omitempty"`
+	ToolCallID string           `json:"tool_call_id,omitempty"`
+	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
+}
+
+type openAIToolCall struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Function struct {
+		Name      string `json:"name"`
+		Arguments string `json:"arguments"`
+	} `json:"function"`
+}
+
+func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+	msgs := make([]openAIMessage, 0, len(req.Messages))
+	for _, m := range req.Messages {
+		om := openAIMessage{
+			Role:       m.Role,
+			Content:    m.Content,
+			ToolCallID: m.ToolCallID,
+		}
+		for _, tc := range m.ToolCalls {
+			om.ToolCalls = append(om.ToolCalls, openAIToolCall{
+				ID:   tc.ID,
+				Type: "function",
+				Function: struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				}{
+					Name:      tc.Name,
+					Arguments: string(tc.Arguments),
+				},
+			})
+		}
+		msgs = append(msgs, om)
+	}
+
+	tools := make([]map[string]any, 0, len(req.Tools))
+	for _, t := range req.Tools {
+		tools = append(tools, map[string]any{
+			"type": "function",
+			"function": map[string]any{
+				"name":        t.Name,
+				"description": t.Description,
+				"parameters":  t.Parameters,
+			},
+		})
+	}
+
+	payload := map[string]any{
+		"model":       req.Model,
+		"messages":    msgs,
+		"temperature": 0.3,
+	}
+	if len(tools) > 0 {
+		payload["tools"] = tools
+		payload["tool_choice"] = "auto"
+	}
+
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return domain.ToolCompletionResponse{}, err
+	}
+
+	endpoint := strings.TrimRight(req.BaseURL, "/") + "/chat/completions"
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return domain.ToolCompletionResponse{}, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	if req.APIKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
+	}
+
+	resp, err := g.client.Do(httpReq)
+	if err != nil {
+		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream request failed")
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 300 {
+		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream status %d", resp.StatusCode)
+	}
+
+	var parsed struct {
+		Choices []struct {
+			Message struct {
+				Content   string           `json:"content"`
+				ToolCalls []openAIToolCall `json:"tool_calls"`
+			} `json:"message"`
+		} `json:"choices"`
+		Usage struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+			TotalTokens      int `json:"total_tokens"`
+		} `json:"usage"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&parsed); err != nil || len(parsed.Choices) == 0 {
+		return domain.ToolCompletionResponse{}, fmt.Errorf("empty tool completion response")
+	}
+
+	msg := parsed.Choices[0].Message
+	out := domain.ToolCompletionResponse{
+		Content: msg.Content,
+		Usage: domain.TokenUsage{
+			PromptTokens:     parsed.Usage.PromptTokens,
+			CompletionTokens: parsed.Usage.CompletionTokens,
+			TotalTokens:      parsed.Usage.TotalTokens,
+		},
+	}
+	for i, tc := range msg.ToolCalls {
+		callID := strings.TrimSpace(tc.ID)
+		if callID == "" {
+			callID = fmt.Sprintf("call_%d", i)
+		}
+		args := json.RawMessage(strings.TrimSpace(tc.Function.Arguments))
+		if len(args) == 0 {
+			args = json.RawMessage(`{}`)
+		}
+		out.ToolCalls = append(out.ToolCalls, domain.ToolCall{
+			ID:        callID,
+			Name:      tc.Function.Name,
+			Arguments: args,
+		})
+	}
+	return out, nil
+}
+
+func (g *HTTPCompletionGateway) CompleteStructuredJSON(ctx context.Context, req domain.StructuredJSONRequest) (json.RawMessage, error) {
+	payload := map[string]any{
+		"model": req.Model,
+		"messages": []map[string]string{
+			{"role": "system", "content": req.SystemPrompt},
+			{"role": "user", "content": req.UserPrompt},
+		},
+		"temperature":     0.2,
+		"response_format": map[string]string{"type": "json_object"},
+	}
+
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+
+	endpoint := strings.TrimRight(req.BaseURL, "/") + "/chat/completions"
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	if req.APIKey != "" {
+		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
+	}
+
+	resp, err := g.client.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("structured completion request failed")
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("upstream status %d", resp.StatusCode)
+	}
+
+	var parsed struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&parsed); err != nil || len(parsed.Choices) == 0 {
+		return nil, fmt.Errorf("empty structured json response")
+	}
+
+	cleaned := stripJSONFences(parsed.Choices[0].Message.Content)
+	if !json.Valid([]byte(cleaned)) {
+		return nil, fmt.Errorf("invalid structured json payload")
+	}
+	return json.RawMessage(cleaned), nil
+}
+
+func stripJSONFences(raw string) string {
+	s := strings.TrimSpace(raw)
+	if strings.HasPrefix(s, "```") {
+		if idx := strings.Index(s, "\n"); idx >= 0 {
+			s = s[idx+1:]
+		}
+		if end := strings.LastIndex(s, "```"); end >= 0 {
+			s = s[:end]
+		}
+	}
+	return strings.TrimSpace(s)
 }

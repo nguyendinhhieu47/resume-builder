@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -16,6 +17,12 @@ func (noopGateway) CompleteOpenAICompatible(context.Context, string, string, str
 }
 func (noopGateway) CompleteGemini(context.Context, string, string, string) (string, error) {
 	return "mocked gemini", nil
+}
+func (noopGateway) CompleteWithTools(context.Context, domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+	return domain.ToolCompletionResponse{Content: "mocked tool completion"}, nil
+}
+func (noopGateway) CompleteStructuredJSON(context.Context, domain.StructuredJSONRequest) (json.RawMessage, error) {
+	return json.RawMessage(`{"aiScore":85,"summary":"Solid CV","strengths":["Clear metrics"],"issues":[]}`), nil
 }
 
 func TestSSRFGuardBlocksPrivateAndInternalBaseURLs(t *testing.T) {

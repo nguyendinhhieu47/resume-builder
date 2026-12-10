@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"net"
 	"net/url"
 	"strings"
@@ -27,10 +28,21 @@ type ProviderDefaults struct {
 type Service struct {
 	gateway  domain.CompletionGateway
 	defaults ProviderDefaults
+	logger   *slog.Logger
 }
 
 func NewService(gateway domain.CompletionGateway, defaults ProviderDefaults) *Service {
-	return &Service{gateway: gateway, defaults: defaults}
+	return &Service{
+		gateway:  gateway,
+		defaults: defaults,
+		logger:   slog.Default(),
+	}
+}
+
+func (s *Service) SetLogger(logger *slog.Logger) {
+	if logger != nil {
+		s.logger = logger
+	}
 }
 
 func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggestion, error) {
