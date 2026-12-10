@@ -300,3 +300,66 @@ func TestLoginMergeAndDiscardGuest(t *testing.T) {
 		t.Fatal("expected guest2 user to be deleted after discard")
 	}
 }
+
+func TestLogoutRevokesRefreshTokens(t *testing.T) {
+	users := newMemUserRepo()
+	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+	uow := &recordingUoW{}
+	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+
+	sess, err := svc.Register(context.Background(), RegisterCommand{
+		Name:     "Logout User",
+		Email:    "logout@example.com",
+		Password: "password-123",
+	})
+	if err != nil {
+		t.Fatalf("register failed: %v", err)
+	}
+
+	if err := svc.Logout(context.Background(), sess.User.ID); err != nil {
+		t.Fatalf("logout failed: %v", err)
+	}
+
+	if _, err := svc.Refresh(context.Background(), sess.RefreshToken); err == nil {
+		t.Fatal("expected refresh token to be revoked after logout")
+	} else if !errs.IsKind(err, errs.KindUnauthorized) && !errs.IsKind(err, errs.KindNotFound) {
+		t.Fatalf("expected unauthorized or not found error, got %v", err)
+	}
+}
+
+type countingHasher struct {
+	compares int
+}
+
+func (h *countingHasher) Hash(raw string) (string, error) { return "pw:" + raw, nil }
+func (h *countingHasher) Compare(hashed, raw string) bool {
+	h.compares++
+	return hashed == "pw:"+raw
+}
+
+func TestLoginConstantTimeCompareAndPasswordByteLimit(t *testing.T) {
+	users := newMemUserRepo()
+	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+	uow := &recordingUoW{}
+	hasher := &countingHasher{}
+	svc := NewService(uow, users, tokens, hasher, &stubIssuer{})
+
+	if _, err := svc.Login(context.Background(), LoginCommand{
+		Email:    "unknown@example.com",
+		Password: "password-123",
+	}); !errs.IsKind(err, errs.KindUnauthorized) {
+		t.Fatalf("expected unauthorized error for unknown user, got %v", err)
+	}
+	if hasher.compares != 1 {
+		t.Fatalf("expected dummy password compare on missing user to equalize timing, got %d compares", hasher.compares)
+	}
+
+	overLimit := "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" // 73 bytes
+	if _, err := svc.Register(context.Background(), RegisterCommand{
+		Name:     "Long Pw",
+		Email:    "longpw@example.com",
+		Password: overLimit,
+	}); !errs.IsKind(err, errs.KindValidation) {
+		t.Fatalf("expected validation error for >72 byte password, got %v", err)
+	}
+}

@@ -94,8 +94,13 @@ func (s *Service) GuestSummary(ctx context.Context, userID uuid.UUID) (domain.Gu
 	return s.transfer.Summarize(ctx, userID)
 }
 
+var dummyBcryptHash = "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy"
+
 func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSession, error) {
 	// CPU-bound bcrypt hashing runs outside the DB transaction so locks are held minimally.
+	if len(cmd.Password) > 72 {
+		return AuthSession{}, errs.Validation("PASSWORD_TOO_LONG", "Password must be at most 72 bytes")
+	}
 	if err := domain.ValidatePasswordInput(cmd.Name, cmd.Email, cmd.Password); err != nil {
 		return AuthSession{}, err
 	}
@@ -156,13 +161,15 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 
 func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, error) {
 	email := strings.TrimSpace(strings.ToLower(cmd.Email))
-	if email == "" || cmd.Password == "" {
+	if email == "" || cmd.Password == "" || len(cmd.Password) > 72 {
 		return AuthSession{}, errs.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password")
 	}
 
 	user, err := s.users.GetByEmail(ctx, email)
 	if err != nil {
 		if errs.IsKind(err, errs.KindNotFound) {
+			// Equalize work factor with existing-user failures to prevent timing-based email enumeration.
+			_ = s.hasher.Compare(dummyBcryptHash, cmd.Password)
 			return AuthSession{}, errs.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password")
 		}
 		return AuthSession{}, err
@@ -244,6 +251,10 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 
 func (s *Service) GetProfile(ctx context.Context, userID uuid.UUID) (domain.User, error) {
 	return s.users.GetByID(ctx, userID)
+}
+
+func (s *Service) Logout(ctx context.Context, userID uuid.UUID) error {
+	return s.tokens.RevokeAllByUser(ctx, userID)
 }
 
 func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Duration) (int64, error) {

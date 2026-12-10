@@ -70,6 +70,14 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, includeTrashed boo
 
 func (s *Service) Create(ctx context.Context, params domain.NewDocumentParams, isGuest ...bool) (domain.Document, error) {
 	guest := len(isGuest) > 0 && isGuest[0]
+	if params.LinkedResumeID != nil && *params.LinkedResumeID != uuid.Nil {
+		if _, err := s.docs.GetByID(ctx, params.UserID, *params.LinkedResumeID); err != nil {
+			if errs.IsKind(err, errs.KindNotFound) {
+				return domain.Document{}, errs.NotFound("LINKED_RESUME_NOT_FOUND", "Referenced resume was not found")
+			}
+			return domain.Document{}, err
+		}
+	}
 	doc, err := domain.NewDocument(params)
 	if err != nil {
 		return domain.Document{}, err
@@ -176,6 +184,9 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 		if *cmd.SharePassword == "" {
 			patch.ClearSharePass = true
 		} else {
+			if len(*cmd.SharePassword) > 72 {
+				return domain.Document{}, nil, errs.Validation("SHARE_PASSWORD_TOO_LONG", "Share password must be at most 72 bytes")
+			}
 			hashed, err := s.hasher.Hash(*cmd.SharePassword)
 			if err != nil {
 				return domain.Document{}, nil, errs.Internal("HASH_ERROR", "Could not secure share password", err)

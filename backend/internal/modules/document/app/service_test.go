@@ -308,3 +308,34 @@ func TestDocumentContentPatchMergesWithoutOverwritingManualEdits(t *testing.T) {
 		t.Fatalf("expected conflict message to mention get_document, got %v", conflictErr)
 	}
 }
+
+func TestDocumentLinkedResumeOwnershipAndSharePasswordLimit(t *testing.T) {
+	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
+	svc := NewService(uow.Noop{}, repo, &memVerRepo{}, stubHasher{})
+	ownerA := uuid.New()
+	ownerB := uuid.New()
+
+	resumeA, err := svc.Create(context.Background(), domain.NewDocumentParams{
+		UserID: ownerA,
+		Title:  "Owner A CV",
+	})
+	if err != nil {
+		t.Fatalf("create ownerA doc: %v", err)
+	}
+
+	if _, clErr := svc.Create(context.Background(), domain.NewDocumentParams{
+		UserID:         ownerB,
+		DocType:        string(domain.DocTypeCoverLetter),
+		LinkedResumeID: &resumeA.ID,
+		Title:          "Cross-user Cover Letter",
+	}); !errs.IsKind(clErr, errs.KindNotFound) {
+		t.Fatalf("expected KindNotFound when linking another user's resume, got %v", clErr)
+	}
+
+	tooLong := strings.Repeat("x", 73)
+	if _, _, pwErr := svc.UpdateWithSnapshot(context.Background(), ownerA, resumeA.ID, UpdateCommand{
+		SharePassword: &tooLong,
+	}); !errs.IsKind(pwErr, errs.KindValidation) {
+		t.Fatalf("expected KindValidation for >72 byte share password, got %v", pwErr)
+	}
+}

@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"log/slog"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -12,7 +13,13 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+const (
+	JWTIssuer   = "ezcv-api"
+	JWTAudience = "ezcv-web"
 )
 
 type ctxKey string
@@ -67,9 +74,17 @@ func parseJWTPrincipal(tokenStr, secret string) (AuthPrincipal, bool) {
 		return AuthPrincipal{}, false
 	}
 	var claims jwtClaims
-	tok, err := jwt.ParseWithClaims(tokenStr, &claims, func(t *jwt.Token) (any, error) {
-		return []byte(secret), nil
-	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}))
+	tok, err := jwt.ParseWithClaims(
+		tokenStr,
+		&claims,
+		func(t *jwt.Token) (any, error) {
+			return []byte(secret), nil
+		},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(JWTIssuer),
+		jwt.WithAudience(JWTAudience),
+		jwt.WithExpirationRequired(),
+	)
 	if err != nil || !tok.Valid {
 		return AuthPrincipal{}, false
 	}
@@ -94,13 +109,31 @@ func parseJWTPrincipal(tokenStr, secret string) (AuthPrincipal, bool) {
 	}, true
 }
 
+// UserExistsChecker verifies whether an authenticated JWT subject still exists in storage.
+type UserExistsChecker func(ctx context.Context, userID uuid.UUID) (bool, error)
+
 func RequireAuth(jwtSecret string) func(http.Handler) http.Handler {
+	return RequireAuthWithUserCheck(jwtSecret, nil)
+}
+
+func RequireAuthWithUserCheck(jwtSecret string, exists UserExistsChecker) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			p, ok := parseJWTPrincipal(extractBearerOrCookie(r), jwtSecret)
 			if !ok {
 				httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Authentication required"))
 				return
+			}
+			if exists != nil {
+				okUser, err := exists(r.Context(), p.UserID)
+				if err != nil {
+					httpx.WriteError(w, r, errs.Internal("AUTH_CHECK_FAILED", "Unable to verify session", err))
+					return
+				}
+				if !okUser {
+					httpx.WriteError(w, r, errs.Unauthorized("SESSION_INVALID", "Your session is no longer valid. Please sign in again."))
+					return
+				}
 			}
 			next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
 		})
@@ -210,6 +243,7 @@ func CORS(origin string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
 			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Share-Password, Mcp-Session-Id")
 			w.Header().Set("Access-Control-Expose-Headers", "Mcp-Session-Id")
@@ -217,6 +251,38 @@ func CORS(origin string) func(http.Handler) http.Handler {
 			if r.Method == http.MethodOptions {
 				w.WriteHeader(http.StatusNoContent)
 				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// TrustedRealIP normalizes r.RemoteAddr using forwarding headers only when the peer is a trusted proxy.
+func TrustedRealIP() func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if ip := ratelimit.ClientIPFromRequest(r); ip != "" && ip != "unknown" {
+				r.RemoteAddr = net.JoinHostPort(ip, "0")
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// SecurityHeaders attaches strict baseline HTTP security headers on all API responses.
+func SecurityHeaders(isProd bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			h := w.Header()
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("X-Frame-Options", "DENY")
+			h.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+			h.Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+			h.Set("Cross-Origin-Opener-Policy", "same-origin")
+			h.Set("X-Permitted-Cross-Domain-Policies", "none")
+			h.Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+			if isProd {
+				h.Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
 			}
 			next.ServeHTTP(w, r)
 		})

@@ -31,6 +31,7 @@ type Dependencies struct {
 	AI             *aiapp.Service
 	Agents         *agentapp.Service
 	Broker         *realtime.Broker
+	PDFRenderer    docmcp.PDFRenderer
 	FrontendOrigin string
 	AppEnv         string
 	Logger         *slog.Logger
@@ -51,7 +52,7 @@ func NewHandler(deps Dependencies) http.Handler {
 		Version: "1.0.0",
 	}, &mcp.ServerOptions{
 		Logger: deps.Logger,
-		Instructions: "EzCV MCP server. Authenticated tokens can read/update resumes, cover letters, version history, and job applications. " +
+		Instructions: "EzCV MCP server. Authenticated tokens can read/update resumes, cover letters, export PDFs (export_document_pdf), inspect version history, and manage job applications. " +
 			"Unauthenticated requests may use stateless tools (get_content_schema, validate_cv_content, list_templates, analyze_ats, rewrite_bullet). " +
 			"IMPORTANT: Users can edit documents manually in the web editor between MCP calls. " +
 			"Always call get_document immediately before modifying a document to read the user's latest manual edits and current updatedAt. " +
@@ -59,9 +60,10 @@ func NewHandler(deps Dependencies) http.Handler {
 	})
 
 	docmcp.Register(server, docmcp.Dependencies{
-		Docs:   deps.Docs,
-		Agents: deps.Agents,
-		Broker: deps.Broker,
+		Docs:        deps.Docs,
+		Agents:      deps.Agents,
+		Broker:      deps.Broker,
+		PDFRenderer: deps.PDFRenderer,
 	})
 	trackermcp.Register(server, trackermcp.Dependencies{
 		Tracker: deps.Tracker,

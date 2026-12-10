@@ -11,6 +11,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
@@ -109,12 +110,25 @@ func toVersionDTO(v domain.DocumentVersion) VersionDTO {
 	}
 }
 
-type Handler struct {
-	service *app.Service
+type PublicLimiters struct {
+	Read          *ratelimit.Limiter
+	SharePassword *ratelimit.Limiter
 }
 
-func NewHandler(service *app.Service) *Handler {
-	return &Handler{service: service}
+type Handler struct {
+	service       *app.Service
+	publicLimiter PublicLimiters
+}
+
+func NewHandler(service *app.Service, limiters ...PublicLimiters) *Handler {
+	var lim PublicLimiters
+	if len(limiters) > 0 {
+		lim = limiters[0]
+	}
+	return &Handler{
+		service:       service,
+		publicLimiter: lim,
+	}
 }
 
 func (h *Handler) ActiveResume(w http.ResponseWriter, r *http.Request) {
@@ -372,9 +386,17 @@ func (h *Handler) RestoreVersion(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetPublic(w http.ResponseWriter, r *http.Request) {
 	username := chi.URLParam(r, "username")
 	slug := chi.URLParam(r, "slug")
+	ip := ratelimit.ClientIP(r)
+	if h.publicLimiter.Read != nil && !h.publicLimiter.Read.Allow(ip) {
+		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many requests; please try again later"))
+		return
+	}
 	password := r.Header.Get("X-Share-Password")
-	if password == "" {
-		password = r.URL.Query().Get("password")
+	if password != "" && h.publicLimiter.SharePassword != nil {
+		if !h.publicLimiter.SharePassword.Allow(ip + ":" + username + ":" + slug) {
+			httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many share password attempts; please try again later"))
+			return
+		}
 	}
 	doc, err := h.service.GetPublic(r.Context(), username, slug, password)
 	if err != nil {

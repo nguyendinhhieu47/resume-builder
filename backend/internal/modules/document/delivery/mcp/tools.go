@@ -2,6 +2,9 @@ package mcpdelivery
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -18,10 +21,15 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
+type PDFRenderer interface {
+	RenderPDF(ctx context.Context, doc domain.Document, locale string) ([]byte, error)
+}
+
 type Dependencies struct {
-	Docs   *docapp.Service
-	Agents *agentapp.Service
-	Broker *realtime.Broker
+	Docs        *docapp.Service
+	Agents      *agentapp.Service
+	Broker      *realtime.Broker
+	PDFRenderer PDFRenderer
 }
 
 type TemplateInfo struct {
@@ -247,6 +255,109 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		}
 		return nil, versionsOut{Items: items}, nil
 	})
+
+	type exportPdfIn struct {
+		ID            string `json:"id" jsonschema:"UUID of the resume or cover letter to export to PDF"`
+		Language      string `json:"language,omitempty" jsonschema:"Optional document locale override: en, vi, zh-CN, zh-TW, ja, or ko"`
+		IncludeBase64 bool   `json:"includeBase64,omitempty" jsonschema:"Set true to also include base64-encoded PDF bytes in structured output"`
+	}
+	type exportPdfOut struct {
+		DocumentID  string `json:"documentId"`
+		DocType     string `json:"docType"`
+		Title       string `json:"title"`
+		TemplateID  string `json:"templateId"`
+		Filename    string `json:"filename"`
+		MimeType    string `json:"mimeType"`
+		SizeBytes   int    `json:"sizeBytes"`
+		SHA256      string `json:"sha256"`
+		ResourceURI string `json:"resourceUri"`
+		Base64      string `json:"base64,omitempty"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "export_document_pdf",
+		Description: "Render a resume or cover letter to a formatted PDF using the active EzCV template engine and return both an embedded PDF resource and file metadata.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, req *mcp.CallToolRequest, in exportPdfIn) (*mcp.CallToolResult, exportPdfOut, error) {
+		docID, err := uuid.Parse(strings.TrimSpace(in.ID))
+		if err != nil || docID == uuid.Nil {
+			return nil, exportPdfOut{}, errs.Validation("INVALID_ID", "id must be a valid UUID")
+		}
+		p, err := requireScope(ctx, agentdomain.ScopeDocsRead, &docID)
+		if err != nil {
+			return nil, exportPdfOut{}, err
+		}
+		if deps.PDFRenderer == nil {
+			return nil, exportPdfOut{}, errs.Internal("PDF_RENDERER_UNAVAILABLE", "Server-side PDF renderer is not configured", nil)
+		}
+		doc, err := deps.Docs.Get(ctx, p.UserID, docID)
+		if err != nil {
+			return nil, exportPdfOut{}, err
+		}
+		pdfBytes, err := deps.PDFRenderer.RenderPDF(ctx, doc, strings.TrimSpace(in.Language))
+		if err != nil {
+			recordAudit(ctx, deps.Agents, p, req, "export_document_pdf", &doc.ID, nil, "error")
+			return nil, exportPdfOut{}, err
+		}
+
+		sum := sha256.Sum256(pdfBytes)
+		filename := buildSafeExportFilename(doc.Slug, doc.DocType)
+		resourceURI := fmt.Sprintf("ezcv://documents/%s/%s", doc.ID.String(), filename)
+		out := exportPdfOut{
+			DocumentID:  doc.ID.String(),
+			DocType:     string(doc.DocType),
+			Title:       doc.Title,
+			TemplateID:  doc.TemplateID,
+			Filename:    filename,
+			MimeType:    "application/pdf",
+			SizeBytes:   len(pdfBytes),
+			SHA256:      hex.EncodeToString(sum[:]),
+			ResourceURI: resourceURI,
+		}
+		if in.IncludeBase64 {
+			out.Base64 = base64.StdEncoding.EncodeToString(pdfBytes)
+		}
+		metaJSON, _ := json.Marshal(out)
+		recordAudit(ctx, deps.Agents, p, req, "export_document_pdf", &doc.ID, nil, "ok")
+
+		return &mcp.CallToolResult{
+			Content: []mcp.Content{
+				&mcp.TextContent{Text: string(metaJSON)},
+				&mcp.EmbeddedResource{
+					Resource: &mcp.ResourceContents{
+						URI:      resourceURI,
+						MIMEType: "application/pdf",
+						Blob:     pdfBytes,
+					},
+				},
+			},
+		}, out, nil
+	})
+}
+
+func buildSafeExportFilename(slug string, docType domain.DocType) string {
+	var b strings.Builder
+	prevDash := false
+	for _, r := range strings.ToLower(strings.TrimSpace(slug)) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+			prevDash = false
+		} else if !prevDash && b.Len() > 0 {
+			b.WriteByte('-')
+			prevDash = true
+		}
+		if b.Len() >= 80 {
+			break
+		}
+	}
+	base := strings.Trim(b.String(), "-")
+	if base == "" {
+		if docType == domain.DocTypeCoverLetter {
+			base = "cover-letter"
+		} else {
+			base = "resume"
+		}
+	}
+	return base + ".pdf"
 }
 
 func registerWriteTools(s *mcp.Server, deps Dependencies) {

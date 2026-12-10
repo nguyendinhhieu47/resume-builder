@@ -11,20 +11,49 @@ import (
 
 const GuestMaxApplications = 20
 
-type Service struct {
-	uow  uow.UnitOfWork
-	repo domain.ApplicationRepository
+type DocumentOwnerChecker interface {
+	IsDocumentOwnedBy(ctx context.Context, userID, docID uuid.UUID) (bool, error)
 }
 
-func NewService(uow uow.UnitOfWork, repo domain.ApplicationRepository) *Service {
-	return &Service{uow: uow, repo: repo}
+type Service struct {
+	uow      uow.UnitOfWork
+	repo     domain.ApplicationRepository
+	docOwner DocumentOwnerChecker
+}
+
+func NewService(uow uow.UnitOfWork, repo domain.ApplicationRepository, docOwner ...DocumentOwnerChecker) *Service {
+	var checker DocumentOwnerChecker
+	if len(docOwner) > 0 {
+		checker = docOwner[0]
+	}
+	return &Service{uow: uow, repo: repo, docOwner: checker}
 }
 
 func (s *Service) List(ctx context.Context, userID uuid.UUID) ([]domain.JobApplication, error) {
 	return s.repo.ListByUser(ctx, userID)
 }
 
+func (s *Service) verifyOwnedDocument(ctx context.Context, userID uuid.UUID, docID *uuid.UUID, label string) error {
+	if docID == nil || *docID == uuid.Nil || s.docOwner == nil {
+		return nil
+	}
+	owned, err := s.docOwner.IsDocumentOwnedBy(ctx, userID, *docID)
+	if err != nil {
+		return err
+	}
+	if !owned {
+		return errs.NotFound("DOCUMENT_NOT_FOUND", label+" was not found")
+	}
+	return nil
+}
+
 func (s *Service) Create(ctx context.Context, params domain.NewApplicationParams, isGuest ...bool) (domain.JobApplication, error) {
+	if err := s.verifyOwnedDocument(ctx, params.UserID, params.ResumeID, "Referenced resume"); err != nil {
+		return domain.JobApplication{}, err
+	}
+	if err := s.verifyOwnedDocument(ctx, params.UserID, params.CoverLetterID, "Referenced cover letter"); err != nil {
+		return domain.JobApplication{}, err
+	}
 	item, err := domain.NewJobApplication(params)
 	if err != nil {
 		return domain.JobApplication{}, err
@@ -56,6 +85,12 @@ func (s *Service) Create(ctx context.Context, params domain.NewApplicationParams
 }
 
 func (s *Service) Update(ctx context.Context, userID, appID uuid.UUID, patch domain.ApplicationPatch) (domain.JobApplication, error) {
+	if err := s.verifyOwnedDocument(ctx, userID, patch.ResumeID, "Referenced resume"); err != nil {
+		return domain.JobApplication{}, err
+	}
+	if err := s.verifyOwnedDocument(ctx, userID, patch.CoverLetterID, "Referenced cover letter"); err != nil {
+		return domain.JobApplication{}, err
+	}
 	var updated domain.JobApplication
 	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
 		current, getErr := s.repo.GetByIDForUpdate(txCtx, userID, appID)

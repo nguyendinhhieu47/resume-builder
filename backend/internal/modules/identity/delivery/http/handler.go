@@ -2,6 +2,7 @@ package httpdelivery
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -69,37 +70,52 @@ func toUserDTO(u domain.User) UserDTO {
 	}
 }
 
-type Handler struct {
-	service      *app.Service
-	jwtSecret    string
-	guestLimiter *ratelimit.Limiter
+type RateLimiters struct {
+	Guest      *ratelimit.Limiter
+	LoginIP    *ratelimit.Limiter
+	LoginEmail *ratelimit.Limiter
+	RegisterIP *ratelimit.Limiter
+	RefreshIP  *ratelimit.Limiter
 }
 
-func NewHandler(service *app.Service, jwtSecret string, guestLimiter ...*ratelimit.Limiter) *Handler {
-	var lim *ratelimit.Limiter
-	if len(guestLimiter) > 0 {
-		lim = guestLimiter[0]
+type Handler struct {
+	service   *app.Service
+	jwtSecret string
+	userCheck middleware.UserExistsChecker
+	limiters  RateLimiters
+}
+
+func NewHandler(service *app.Service, jwtSecret string, userCheck middleware.UserExistsChecker, limiters ...RateLimiters) *Handler {
+	var lim RateLimiters
+	if len(limiters) > 0 {
+		lim = limiters[0]
 	}
 	return &Handler{
-		service:      service,
-		jwtSecret:    jwtSecret,
-		guestLimiter: lim,
+		service:   service,
+		jwtSecret: jwtSecret,
+		userCheck: userCheck,
+		limiters:  lim,
 	}
 }
 
 func (h *Handler) Routes() chi.Router {
 	r := chi.NewRouter()
+	requireAuth := middleware.RequireAuth(h.jwtSecret)
+	if h.userCheck != nil {
+		requireAuth = middleware.RequireAuthWithUserCheck(h.jwtSecret, h.userCheck)
+	}
 	r.Post("/guest", h.Guest)
 	r.With(middleware.OptionalAuth(h.jwtSecret)).Post("/register", h.Register)
 	r.With(middleware.OptionalAuth(h.jwtSecret)).Post("/login", h.Login)
 	r.Post("/refresh", h.Refresh)
-	r.With(middleware.RequireAuth(h.jwtSecret)).Get("/me", h.Me)
-	r.With(middleware.RequireAuth(h.jwtSecret)).Get("/guest/summary", h.GuestSummary)
+	r.With(requireAuth).Post("/logout", h.Logout)
+	r.With(requireAuth).Get("/me", h.Me)
+	r.With(requireAuth).Get("/guest/summary", h.GuestSummary)
 	return r
 }
 
 func (h *Handler) Guest(w http.ResponseWriter, r *http.Request) {
-	if h.guestLimiter != nil && !h.guestLimiter.Allow(ratelimit.ClientIP(r)) {
+	if h.limiters.Guest != nil && !h.limiters.Guest.Allow(ratelimit.ClientIP(r)) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many guest sessions created from this IP; please try again later"))
 		return
 	}
@@ -133,6 +149,10 @@ func (h *Handler) GuestSummary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
+	if h.limiters.RegisterIP != nil && !h.limiters.RegisterIP.Allow(ratelimit.ClientIP(r)) {
+		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many registration attempts; please try again later"))
+		return
+	}
 	var req RegisterRequest
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
 		httpx.WriteError(w, r, err)
@@ -160,9 +180,19 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
+	ip := ratelimit.ClientIP(r)
+	if h.limiters.LoginIP != nil && !h.limiters.LoginIP.Allow(ip) {
+		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many login attempts; please try again later"))
+		return
+	}
 	var req LoginRequest
 	if err := httpx.DecodeJSON(w, r, &req); err != nil {
 		httpx.WriteError(w, r, err)
+		return
+	}
+	normEmail := strings.ToLower(strings.TrimSpace(req.Email))
+	if normEmail != "" && h.limiters.LoginEmail != nil && !h.limiters.LoginEmail.Allow("email:"+normEmail) {
+		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many login attempts for this account; please try again later"))
 		return
 	}
 	var currentUID *uuid.UUID
@@ -191,6 +221,10 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
+	if h.limiters.RefreshIP != nil && !h.limiters.RefreshIP.Allow(ratelimit.ClientIP(r)) {
+		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many token refresh requests; please try again later"))
+		return
+	}
 	var req RefreshRequest
 	if err := httpx.DecodeOptionalJSON(w, r, &req); err != nil {
 		httpx.WriteError(w, r, err)
@@ -225,4 +259,17 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, toUserDTO(user))
+}
+
+func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+	uid, ok := middleware.UserIDFromContext(r.Context())
+	if !ok {
+		httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Authentication required"))
+		return
+	}
+	if err := h.service.Logout(r.Context(), uid); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, map[string]any{"success": true})
 }

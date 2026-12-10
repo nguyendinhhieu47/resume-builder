@@ -1,0 +1,72 @@
+-- name: CreateUser :one
+INSERT INTO users (email, username, password_hash, name, role, is_anonymous)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING
+    id, email, username, password_hash, name, role, avatar_url, totp_enabled,
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at;
+
+-- name: GetUserByEmail :one
+SELECT
+    id, email, username, password_hash, name, role, avatar_url, totp_enabled,
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+FROM users
+WHERE email = $1 AND is_anonymous = FALSE
+LIMIT 1;
+
+-- name: GetUserByID :one
+SELECT
+    id, email, username, password_hash, name, role, avatar_url, totp_enabled,
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+FROM users
+WHERE id = $1
+LIMIT 1;
+
+-- name: GetUserByIDForUpdate :one
+SELECT
+    id, email, username, password_hash, name, role, avatar_url, totp_enabled,
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+FROM users
+WHERE id = $1
+FOR UPDATE;
+
+-- name: UpgradeUser :one
+UPDATE users
+SET email = $2,
+    username = $3,
+    password_hash = $4,
+    name = $5,
+    role = $6,
+    is_anonymous = FALSE,
+    upgraded_at = $7,
+    updated_at = NOW(),
+    last_seen_at = NOW()
+WHERE id = $1
+RETURNING
+    id, email, username, password_hash, name, role, avatar_url, totp_enabled,
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at;
+
+-- name: DeleteUserByID :exec
+DELETE FROM users
+WHERE id = $1;
+
+-- name: TouchUserLastSeen :exec
+UPDATE users
+SET last_seen_at = NOW()
+WHERE id = $1;
+
+-- name: DeleteAnonymousInactiveUsers :execrows
+DELETE FROM users
+WHERE is_anonymous = TRUE AND last_seen_at < $1;
+
+-- name: SaveRefreshToken :exec
+INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
+VALUES ($1, $2, $3);
+
+-- name: ConsumeRefreshToken :one
+DELETE FROM refresh_tokens
+WHERE token_hash = $1 AND expires_at > NOW()
+RETURNING user_id;
+
+-- name: RevokeAllRefreshTokensByUser :exec
+DELETE FROM refresh_tokens
+WHERE user_id = $1;

@@ -29,23 +29,42 @@ type IssuedToken struct {
 	RawToken string
 }
 
-type Service struct {
-	uow    uow.UnitOfWork
-	tokens domain.TokenRepository
-	audits domain.AuditRepository
-	nowFn  func() time.Time
+type DocumentOwnerChecker interface {
+	IsDocumentOwnedBy(ctx context.Context, userID, docID uuid.UUID) (bool, error)
 }
 
-func NewService(uow uow.UnitOfWork, tokens domain.TokenRepository, audits domain.AuditRepository) *Service {
+type Service struct {
+	uow      uow.UnitOfWork
+	tokens   domain.TokenRepository
+	audits   domain.AuditRepository
+	docOwner DocumentOwnerChecker
+	nowFn    func() time.Time
+}
+
+func NewService(uow uow.UnitOfWork, tokens domain.TokenRepository, audits domain.AuditRepository, docOwner ...DocumentOwnerChecker) *Service {
+	var checker DocumentOwnerChecker
+	if len(docOwner) > 0 {
+		checker = docOwner[0]
+	}
 	return &Service{
-		uow:    uow,
-		tokens: tokens,
-		audits: audits,
-		nowFn:  func() time.Time { return time.Now().UTC() },
+		uow:      uow,
+		tokens:   tokens,
+		audits:   audits,
+		docOwner: checker,
+		nowFn:    func() time.Time { return time.Now().UTC() },
 	}
 }
 
 func (s *Service) CreatePairing(ctx context.Context, userID uuid.UUID, isGuest bool, cmd CreatePairingCommand) (IssuedToken, error) {
+	if cmd.DocumentID != nil && *cmd.DocumentID != uuid.Nil && s.docOwner != nil {
+		owned, err := s.docOwner.IsDocumentOwnedBy(ctx, userID, *cmd.DocumentID)
+		if err != nil {
+			return IssuedToken{}, err
+		}
+		if !owned {
+			return IssuedToken{}, errs.NotFound("DOCUMENT_NOT_FOUND", "Target document was not found")
+		}
+	}
 	now := s.nowFn()
 	tok, raw, err := domain.NewPairToken(userID, cmd.Name, cmd.Scopes, cmd.DocumentID, now)
 	if err != nil {

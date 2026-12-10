@@ -9,6 +9,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -50,7 +51,7 @@ var _ domain.TokenIssuer = (*JWTTokenIssuer)(nil)
 func NewJWTTokenIssuer(secret string) *JWTTokenIssuer {
 	return &JWTTokenIssuer{
 		secret: []byte(secret),
-		ttl:    24 * time.Hour,
+		ttl:    30 * time.Minute,
 	}
 }
 
@@ -59,6 +60,9 @@ func (i *JWTTokenIssuer) IssueAccessToken(userID uuid.UUID, role string, isAnony
 		Role:        role,
 		IsAnonymous: isAnonymous,
 		RegisteredClaims: jwt.RegisteredClaims{
+			ID:        uuid.NewString(),
+			Issuer:    middleware.JWTIssuer,
+			Audience:  jwt.ClaimStrings{middleware.JWTAudience},
 			Subject:   userID.String(),
 			IssuedAt:  jwt.NewNumericDate(now),
 			ExpiresAt: jwt.NewNumericDate(now.Add(i.ttl)),

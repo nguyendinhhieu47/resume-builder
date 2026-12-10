@@ -16,6 +16,7 @@ import (
 	agentapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/app"
 	agentdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/domain"
 	aiapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/app"
+	aidomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 	docapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
 	docdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 	trackerapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/app"
@@ -28,6 +29,14 @@ import (
 
 type stubDocRepo struct {
 	docs map[uuid.UUID]docdomain.Document
+}
+
+type stubPDFRenderer struct {
+	pdfBytes []byte
+}
+
+func (s *stubPDFRenderer) RenderPDF(_ context.Context, _ docdomain.Document, _ string) ([]byte, error) {
+	return s.pdfBytes, nil
 }
 
 func (r *stubDocRepo) ListByUser(_ context.Context, uid uuid.UUID, _ bool) ([]docdomain.Document, error) {
@@ -197,6 +206,12 @@ func (stubAIGateway) CompleteOpenAICompatible(context.Context, string, string, s
 func (stubAIGateway) CompleteGemini(context.Context, string, string, string) (string, error) {
 	return "", nil
 }
+func (stubAIGateway) CompleteWithTools(context.Context, aidomain.ToolCompletionRequest) (aidomain.ToolCompletionResponse, error) {
+	return aidomain.ToolCompletionResponse{}, nil
+}
+func (stubAIGateway) CompleteStructuredJSON(context.Context, aidomain.StructuredJSONRequest) (json.RawMessage, error) {
+	return json.RawMessage(`{}`), nil
+}
 
 type bearerRoundTripper struct {
 	token string
@@ -222,6 +237,7 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	agentSvc := agentapp.NewService(uow.Noop{}, tokRepo, auditRepo)
 	broker := realtime.NewBroker()
 
+	pdfRenderer := &stubPDFRenderer{pdfBytes: []byte("%PDF-1.7\n%ezcv-test\n%%EOF")}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	handler := middleware.RequireAgentAuth("test-secret-32-bytes-long-12345678", agentSvc)(NewHandler(Dependencies{
 		Docs:           docSvc,
@@ -229,6 +245,7 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 		AI:             aiSvc,
 		Agents:         agentSvc,
 		Broker:         broker,
+		PDFRenderer:    pdfRenderer,
 		FrontendOrigin: "http://localhost:3000",
 		AppEnv:         "test",
 		Logger:         logger,
@@ -505,5 +522,41 @@ loop:
 	}
 	if !sawUpdated {
 		t.Fatal("expected document.updated SSE event to be published")
+	}
+
+	// Verify export_document_pdf enforces document scoping and returns EmbeddedResource + audit log.
+	deniedExport, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "export_document_pdf",
+		Arguments: map[string]any{"id": doc2.ID.String()},
+	})
+	if err == nil && !deniedExport.IsError {
+		t.Fatal("expected export_document_pdf on out-of-scope document to fail")
+	}
+
+	exportRes, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{
+		Name:      "export_document_pdf",
+		Arguments: map[string]any{"id": doc1.ID.String(), "language": "en", "includeBase64": true},
+	})
+	if err != nil || exportRes.IsError {
+		t.Fatalf("export_document_pdf failed: err=%v res=%+v", err, exportRes)
+	}
+	if len(exportRes.Content) < 2 {
+		t.Fatalf("expected text + EmbeddedResource contents, got %d items", len(exportRes.Content))
+	}
+	emb, ok := exportRes.Content[1].(*mcp.EmbeddedResource)
+	if !ok || emb.Resource == nil || emb.Resource.MIMEType != "application/pdf" {
+		t.Fatalf("expected application/pdf EmbeddedResource, got %#v", exportRes.Content[1])
+	}
+	if string(emb.Resource.Blob) != "%PDF-1.7\n%ezcv-test\n%%EOF" {
+		t.Fatalf("unexpected exported PDF bytes: %q", string(emb.Resource.Blob))
+	}
+	var exportMeta struct {
+		SizeBytes int    `json:"sizeBytes"`
+		SHA256    string `json:"sha256"`
+		Base64    string `json:"base64"`
+	}
+	_ = json.Unmarshal([]byte(exportRes.Content[0].(*mcp.TextContent).Text), &exportMeta)
+	if exportMeta.SizeBytes != len(pdfRenderer.pdfBytes) || len(exportMeta.SHA256) != 64 || exportMeta.Base64 == "" {
+		t.Fatalf("unexpected export metadata: %+v", exportMeta)
 	}
 }
