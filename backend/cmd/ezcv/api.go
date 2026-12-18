@@ -38,7 +38,7 @@ import (
 	trackerinfra "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/infra"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/health"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/mcpserver"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/pdfrender"
@@ -225,29 +225,17 @@ func runAPI(ctx context.Context) int {
 	r.Use(middleware.StructuredLogger(logger))
 	r.Use(middleware.CORS(cfg.FrontendOrigin))
 
+	r.Get("/healthz", health.Healthz)
+	r.Get("/readyz", health.Readyz(pool))
+
 	// Remote MCP Streamable HTTP endpoint (supports PAT, pair token, JWT, or public stateless tools)
 	r.With(middleware.RequireAgentAuth(cfg.JWTSecret, agentSvc)).Handle("/mcp", mcpHandler)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.OriginGuard(cfg.AllowedOrigins))
-		api.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-			pingCtx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-			defer cancel()
-			dbOK := pool.Ping(pingCtx) == nil
-			statusCode := http.StatusOK
-			statusText := "ok"
-			if !dbOK {
-				statusCode = http.StatusServiceUnavailable
-				statusText = "degraded"
-			}
-			httpx.WriteJSON(w, statusCode, map[string]any{
-				"status":       statusText,
-				"db":           dbOK,
-				"architecture": "ddd-clean-uow",
-				"pdfEngine":    "frontend-formepdf-wasm",
-				"mcp":          true,
-			})
-		})
+		api.Get("/health", health.Readyz(pool)) // alias of /readyz
+		api.Get("/healthz", health.Healthz)
+		api.Get("/readyz", health.Readyz(pool))
 
 		api.Get("/public/{username}/{slug}", documentHandler.GetPublic)
 		api.Mount("/auth", identityHandler.Routes())

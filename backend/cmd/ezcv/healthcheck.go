@@ -11,7 +11,7 @@ import (
 
 const healthcheckTimeout = 3 * time.Second
 
-// runHealthcheck probes the health endpoint of the API on this host, for
+// runHealthcheck probes the readiness endpoint of the API on this host, for
 // container health checks. It only needs PORT from the configuration.
 func runHealthcheck(ctx context.Context, stderr io.Writer) int {
 	cfg, err := config.Load()
@@ -25,7 +25,7 @@ func runHealthcheck(ctx context.Context, stderr io.Writer) int {
 // healthcheck returns 0 when GET http://127.0.0.1:<port>/api/v1/health
 // answers 200 and 1 otherwise.
 func healthcheck(ctx context.Context, port string, client *http.Client) int {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/api/v1/health", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/readyz", nil)
 	if err != nil {
 		return 1
 	}

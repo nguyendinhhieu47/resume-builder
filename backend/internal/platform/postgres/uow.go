@@ -164,7 +164,7 @@ func BuildPoolConfig(databaseURL string, opts PoolOptions) (*pgxpool.Config, err
 	poolCfg.MaxConns = maxConns
 	poolCfg.MinConns = minConns
 	poolCfg.MaxConnLifetime = 30 * time.Minute
-	poolCfg.MaxConnIdleTime = 5 * time.Minute
+	poolCfg.MaxConnIdleTime = 1 * time.Minute
 	poolCfg.HealthCheckPeriod = 1 * time.Minute
 	poolCfg.ConnConfig.ConnectTimeout = 10 * time.Second
 
@@ -174,7 +174,7 @@ func BuildPoolConfig(databaseURL string, opts PoolOptions) (*pgxpool.Config, err
 // ConnectWithRetry establishes and verifies a PostgreSQL connection pool with bounded backoff.
 func ConnectWithRetry(ctx context.Context, databaseURL string, maxAttempts int, opts ...PoolOptions) (*pgxpool.Pool, error) {
 	if maxAttempts <= 0 {
-		maxAttempts = 10
+		maxAttempts = 3
 	}
 	var poolOpts PoolOptions
 	if len(opts) > 0 {
@@ -203,7 +203,7 @@ func ConnectWithRetry(ctx context.Context, databaseURL string, maxAttempts int, 
 		case <-ctx.Done():
 			pool.Close()
 			return nil, ctx.Err()
-		case <-time.After(time.Duration(attempt) * 500 * time.Millisecond):
+		case <-time.After(time.Duration(attempt) * 250 * time.Millisecond):
 		}
 	}
 

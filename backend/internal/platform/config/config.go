@@ -2,53 +2,83 @@ package config
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
+
+	"github.com/caarlos0/env/v11"
 )
 
 const insecureDefaultJWTSecret = "dev-insecure-jwt-secret-change-in-production-32b"
 
 type Config struct {
-	AppEnv               string
-	Port                 string
-	DatabaseURL          string
-	DatabaseDirectURL    string
-	AutoMigrate          bool
-	DBMaxConns           int32
-	DBMinConns           int32
-	DBQueryExecMode      string
-	JWTSecret            string
-	FrontendOrigin       string
-	AllowedOrigins       []string
-	TrustProxyHeaders    bool
-	FrontendInternalURL  string
-	InternalRenderSecret string
-	OpenAIAPIKey         string
-	GeminiAPIKey         string
-	OllamaBaseURL        string
+	AppEnv               string   `env:"APP_ENV" envDefault:"development"`
+	Port                 string   `env:"PORT" envDefault:"8080"`
+	DatabaseURL          string   `env:"DATABASE_URL" envDefault:"postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"`
+	DatabaseDirectURL    string   `env:"DATABASE_DIRECT_URL"`
+	AutoMigrate          bool     `env:"AUTO_MIGRATE" envDefault:"false"`
+	DBMaxConns           int32    `env:"DB_MAX_CONNS" envDefault:"3"`
+	DBMinConns           int32    `env:"DB_MIN_CONNS" envDefault:"0"`
+	DBQueryExecMode      string   `env:"DB_QUERY_EXEC_MODE" envDefault:"auto"`
+	JWTSecret            string   `env:"JWT_SECRET" envDefault:"dev-insecure-jwt-secret-change-in-production-32b"`
+	FrontendOrigin       string   `env:"FRONTEND_ORIGIN" envDefault:"http://localhost:3000"`
+	AllowedOrigins       []string `env:"ALLOWED_ORIGINS" envSeparator:","`
+	TrustProxyHeaders    bool     `env:"TRUST_PROXY_HEADERS" envDefault:"false"`
+	FrontendInternalURL  string   `env:"FRONTEND_INTERNAL_URL"`
+	InternalRenderSecret string   `env:"INTERNAL_RENDER_SECRET"`
+	OpenAIAPIKey         string   `env:"OPENAI_API_KEY"`
+	GeminiAPIKey         string   `env:"GEMINI_API_KEY"`
+	OllamaBaseURL        string   `env:"OLLAMA_BASE_URL"`
 }
 
+// Load reads the configuration from the environment. Malformed numbers and
+// booleans are errors rather than silent fallbacks.
 func Load() (Config, error) {
-	frontendOrigin := envOr("FRONTEND_ORIGIN", "http://localhost:3000")
-	cfg := Config{
-		AppEnv:               strings.ToLower(envOr("APP_ENV", "development")),
-		Port:                 envOr("PORT", "8080"),
-		DatabaseURL:          envOr("DATABASE_URL", "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"),
-		DatabaseDirectURL:    strings.TrimSpace(os.Getenv("DATABASE_DIRECT_URL")),
-		AutoMigrate:          envBoolOr("AUTO_MIGRATE", false),
-		DBMaxConns:           envInt32Or("DB_MAX_CONNS", 10),
-		DBMinConns:           envInt32Or("DB_MIN_CONNS", 1),
-		DBQueryExecMode:      strings.ToLower(envOr("DB_QUERY_EXEC_MODE", "auto")),
-		JWTSecret:            envOr("JWT_SECRET", insecureDefaultJWTSecret),
-		FrontendOrigin:       frontendOrigin,
-		AllowedOrigins:       splitList(envOr("ALLOWED_ORIGINS", frontendOrigin)),
-		TrustProxyHeaders:    envBoolOr("TRUST_PROXY_HEADERS", false),
-		FrontendInternalURL:  envOr("FRONTEND_INTERNAL_URL", frontendOrigin),
-		InternalRenderSecret: strings.TrimSpace(os.Getenv("INTERNAL_RENDER_SECRET")),
-		OpenAIAPIKey:         strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
-		GeminiAPIKey:         strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
-		OllamaBaseURL:        strings.TrimSpace(os.Getenv("OLLAMA_BASE_URL")),
+	var cfg Config
+	if err := env.Parse(&cfg); err != nil {
+		return Config{}, fmt.Errorf("parse environment: %w", err)
+	}
+
+	cfg.AppEnv = strings.ToLower(strings.TrimSpace(cfg.AppEnv))
+	cfg.DBQueryExecMode = strings.ToLower(strings.TrimSpace(cfg.DBQueryExecMode))
+	cfg.Port = strings.TrimSpace(cfg.Port)
+	cfg.DatabaseURL = strings.TrimSpace(cfg.DatabaseURL)
+	cfg.DatabaseDirectURL = strings.TrimSpace(cfg.DatabaseDirectURL)
+	cfg.FrontendOrigin = strings.TrimSpace(cfg.FrontendOrigin)
+	cfg.FrontendInternalURL = strings.TrimSpace(cfg.FrontendInternalURL)
+	cfg.InternalRenderSecret = strings.TrimSpace(cfg.InternalRenderSecret)
+	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
+	cfg.GeminiAPIKey = strings.TrimSpace(cfg.GeminiAPIKey)
+	cfg.OllamaBaseURL = strings.TrimSpace(cfg.OllamaBaseURL)
+
+	// Variables that are set but blank (compose passes "${VAR:-}") fall back to
+	// their defaults, as they always have.
+	if cfg.Port == "" {
+		cfg.Port = "8080"
+	}
+	if n, err := strconv.Atoi(cfg.Port); err != nil || n < 1 || n > 65535 {
+		return Config{}, fmt.Errorf("invalid PORT %q: must be a number between 1 and 65535", cfg.Port)
+	}
+	if cfg.DatabaseURL == "" {
+		cfg.DatabaseURL = "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"
+	}
+	if cfg.JWTSecret = strings.TrimSpace(cfg.JWTSecret); cfg.JWTSecret == "" {
+		cfg.JWTSecret = insecureDefaultJWTSecret
+	}
+	if cfg.AppEnv == "" {
+		cfg.AppEnv = "development"
+	}
+	if cfg.DBQueryExecMode == "" {
+		cfg.DBQueryExecMode = "auto"
+	}
+	if cfg.FrontendOrigin == "" {
+		cfg.FrontendOrigin = "http://localhost:3000"
+	}
+	cfg.AllowedOrigins = trimList(cfg.AllowedOrigins)
+	if len(cfg.AllowedOrigins) == 0 {
+		cfg.AllowedOrigins = []string{cfg.FrontendOrigin}
+	}
+	if cfg.FrontendInternalURL == "" {
+		cfg.FrontendInternalURL = cfg.FrontendOrigin
 	}
 
 	switch cfg.DBQueryExecMode {
@@ -85,43 +115,12 @@ func (c Config) MigrationDatabaseURL() string {
 	return c.DatabaseURL
 }
 
-func envOr(key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		return v
-	}
-	return fallback
-}
-
-func splitList(raw string) []string {
-	out := make([]string, 0)
-	for _, part := range strings.Split(raw, ",") {
+func trimList(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, part := range in {
 		if p := strings.TrimSpace(part); p != "" {
 			out = append(out, p)
 		}
 	}
 	return out
-}
-
-func envBoolOr(key string, fallback bool) bool {
-	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
-	switch v {
-	case "true", "1", "yes", "on":
-		return true
-	case "false", "0", "no", "off":
-		return false
-	default:
-		return fallback
-	}
-}
-
-func envInt32Or(key string, fallback int32) int32 {
-	v := strings.TrimSpace(os.Getenv(key))
-	if v == "" {
-		return fallback
-	}
-	n, err := strconv.ParseInt(v, 10, 32)
-	if err != nil {
-		return fallback
-	}
-	return int32(n)
 }

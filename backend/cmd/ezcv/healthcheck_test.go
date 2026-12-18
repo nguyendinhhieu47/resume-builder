@@ -38,8 +38,8 @@ func TestHealthcheck(t *testing.T) {
 			if got := healthcheck(context.Background(), portOf(t, srv), srv.Client()); got != tc.want {
 				t.Errorf("healthcheck = %d, want %d", got, tc.want)
 			}
-			if gotPath != "/api/v1/health" {
-				t.Errorf("path = %q, want /api/v1/health", gotPath)
+			if gotPath != "/readyz" {
+				t.Errorf("path = %q, want /readyz", gotPath)
 			}
 		})
 	}

@@ -134,3 +134,48 @@ func TestLoadOriginsAndProxyTrust(t *testing.T) {
 		t.Fatalf("unexpected parse: %v trust=%v", cfg.AllowedOrigins, cfg.TrustProxyHeaders)
 	}
 }
+
+func TestLoad_InvalidIntFails(t *testing.T) {
+	for _, key := range []string{"DB_MAX_CONNS", "DB_MIN_CONNS"} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "abc")
+			if _, err := Load(); err == nil {
+				t.Fatalf("expected error for malformed %s", key)
+			}
+		})
+	}
+}
+
+func TestLoad_InvalidBoolFails(t *testing.T) {
+	for _, key := range []string{"AUTO_MIGRATE", "TRUST_PROXY_HEADERS"} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "maybe")
+			if _, err := Load(); err == nil {
+				t.Fatalf("expected error for malformed %s", key)
+			}
+		})
+	}
+}
+
+func TestLoad_InvalidPortFails(t *testing.T) {
+	t.Setenv("PORT", "eighty")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected error for malformed PORT")
+	}
+}
+
+func TestLoad_ServerlessPoolDefaults(t *testing.T) {
+	t.Setenv("DB_MAX_CONNS", "")
+	t.Setenv("DB_MIN_CONNS", "")
+	t.Setenv("AUTO_MIGRATE", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DBMaxConns != 3 || cfg.DBMinConns != 0 {
+		t.Fatalf("pool defaults = %d/%d, want 3/0", cfg.DBMaxConns, cfg.DBMinConns)
+	}
+	if cfg.AutoMigrate {
+		t.Fatal("AutoMigrate must default to false")
+	}
+}

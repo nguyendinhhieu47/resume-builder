@@ -3,6 +3,7 @@ module github.com/nguyendinhhieu47/resume-builder/backend
 go 1.25.0
 
 require (
+	github.com/caarlos0/env/v11 v11.4.0
 	github.com/go-chi/chi/v5 v5.2.1
 	github.com/golang-jwt/jwt/v5 v5.3.1
 	github.com/google/uuid v1.6.0
