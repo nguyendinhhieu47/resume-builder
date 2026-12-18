@@ -94,7 +94,7 @@ func (c *Client) RenderPDF(ctx context.Context, doc docdomain.Document, locale s
 	if err != nil {
 		return nil, errs.Internal("PDF_RENDER_UNAVAILABLE", "PDF renderer service is unreachable", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	respBytes, readErr := io.ReadAll(io.LimitReader(resp.Body, maxPDFResponseBytes+1))
 	if readErr != nil {

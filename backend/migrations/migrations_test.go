@@ -124,7 +124,7 @@ func TestUpOnLegacySchema(t *testing.T) {
 	pool := pgtest.NewEmpty(t)
 
 	for _, name := range []string{"0001_init.up.sql", "0002_guest_and_mcp.up.sql", "0003_supabase_rls_lockdown.up.sql"} {
-		legacy, err := os.ReadFile(filepath.Join("testdata", "legacy", name))
+		legacy, err := os.ReadFile(filepath.Join("testdata", "legacy", name)) //nolint:gosec // fixed fixture names from the literal list above
 		if err != nil {
 			t.Fatalf("read legacy %s: %v", name, err)
 		}

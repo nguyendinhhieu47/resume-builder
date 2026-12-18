@@ -1,6 +1,7 @@
 package ratelimit
 
 import (
+	"context"
 	"net/http/httptest"
 	"testing"
 	"time"
@@ -31,7 +32,7 @@ func TestLimiterWindowAndEviction(t *testing.T) {
 }
 
 func TestClientIP(t *testing.T) {
-	req := httptest.NewRequest("GET", "/", nil)
+	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	req.RemoteAddr = "203.0.113.10:54321"
 	if got := ClientIP(req); got != "203.0.113.10" {
 		t.Fatalf("expected 203.0.113.10, got %s", got)
@@ -61,7 +62,7 @@ func TestLimiterBoundedCapacityEviction(t *testing.T) {
 }
 
 func TestClientIP_TrustedUsesXRealIP(t *testing.T) {
-	req := httptest.NewRequest("GET", "/", nil)
+	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	req.RemoteAddr = "10.0.0.5:1234"
 	req.Header.Set("X-Real-IP", "203.0.113.7")
 	req.Header.Set("X-Forwarded-For", "1.1.1.1, 198.51.100.2")
@@ -81,7 +82,7 @@ func TestClientIP_TrustedUsesXRealIP(t *testing.T) {
 }
 
 func TestClientIP_UntrustedIgnoresHeaders(t *testing.T) {
-	req := httptest.NewRequest("GET", "/", nil)
+	req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
 	req.RemoteAddr = "10.0.0.5:1234"
 	req.Header.Set("X-Real-IP", "6.6.6.6")
 	req.Header.Set("X-Forwarded-For", "6.6.6.6")

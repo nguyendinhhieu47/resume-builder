@@ -8,6 +8,7 @@ import (
 	"github.com/caarlos0/env/v11"
 )
 
+//nolint:gosec // dev-only placeholder; production startup validation rejects it
 const insecureDefaultJWTSecret = "dev-insecure-jwt-secret-change-in-production-32b"
 
 type Config struct {

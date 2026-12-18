@@ -22,7 +22,7 @@ func (f *fakePinger) Ping(context.Context) error {
 func get(t *testing.T, p Pinger, path string) *httptest.ResponseRecorder {
 	t.Helper()
 	rec := httptest.NewRecorder()
-	Routes(p).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	Routes(p).ServeHTTP(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, path, nil))
 	return rec
 }
 

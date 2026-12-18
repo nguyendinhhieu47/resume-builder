@@ -5,13 +5,96 @@ package infra_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/infra"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres/pgtest"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
+
+func insertUser(t *testing.T, pool *pgxpool.Pool, email, username string) uuid.UUID {
+	t.Helper()
+	var id uuid.UUID
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO users (email, username, password_hash, name) VALUES ($1, $2, 'x', 'U') RETURNING id`,
+		email, username,
+	).Scan(&id); err != nil {
+		t.Fatalf("insert user %s: %v", username, err)
+	}
+	return id
+}
+
+func createDoc(t *testing.T, repo *infra.PostgresDocumentRepo, userID uuid.UUID, slug string) domain.Document {
+	t.Helper()
+	doc, err := repo.Create(context.Background(), domain.Document{
+		UserID: userID, DocType: domain.DocTypeResume, Title: slug, Slug: slug,
+		TemplateID: "t", Status: domain.StatusDraft,
+		DesignConfig: json.RawMessage(`{}`), Content: json.RawMessage(`{}`),
+	})
+	if err != nil {
+		t.Fatalf("create doc %s: %v", slug, err)
+	}
+	return doc
+}
+
+func TestDocumentRepo_GetByIDScopedToOwner(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	owner := insertUser(t, pool, "owner@example.com", "owner")
+	other := insertUser(t, pool, "other@example.com", "other")
+	repo := infra.NewPostgresDocumentRepo(pool)
+	doc := createDoc(t, repo, owner, "cv")
+
+	got, err := repo.GetByID(ctx, owner, doc.ID)
+	if err != nil || got.ID != doc.ID {
+		t.Fatalf("owner GetByID = %v, %v; want doc %s", got.ID, err, doc.ID)
+	}
+
+	_, err = repo.GetByID(ctx, other, doc.ID)
+	var appErr *errs.Error
+	if !errors.As(err, &appErr) || appErr.Kind != errs.KindNotFound {
+		t.Fatalf("other user GetByID err = %v; want NotFound", err)
+	}
+}
+
+func TestDocumentRepo_ListActiveExcludesTrashed(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	owner := insertUser(t, pool, "owner@example.com", "owner")
+	repo := infra.NewPostgresDocumentRepo(pool)
+	keep := createDoc(t, repo, owner, "keep")
+	trashed := createDoc(t, repo, owner, "trashed")
+	if err := repo.SoftDelete(ctx, owner, trashed.ID); err != nil {
+		t.Fatalf("soft delete: %v", err)
+	}
+
+	active, err := repo.ListByUser(ctx, owner, false)
+	if err != nil {
+		t.Fatalf("list active: %v", err)
+	}
+	if len(active) != 1 || active[0].ID != keep.ID {
+		t.Fatalf("active = %d docs, want only %s", len(active), keep.ID)
+	}
+	summaries, err := repo.ListSummariesByUser(ctx, owner, false)
+	if err != nil {
+		t.Fatalf("list summaries: %v", err)
+	}
+	if len(summaries) != 1 || summaries[0].ID != keep.ID {
+		t.Fatalf("active summaries = %d, want only %s", len(summaries), keep.ID)
+	}
+	n, err := repo.CountActiveByUser(ctx, owner)
+	if err != nil || n != 1 {
+		t.Fatalf("CountActiveByUser = %d, %v; want 1", n, err)
+	}
+	trashList, err := repo.ListByUser(ctx, owner, true)
+	if err != nil || len(trashList) != 1 || trashList[0].ID != trashed.ID {
+		t.Fatalf("trash list = %v, %v; want only %s", trashList, err, trashed.ID)
+	}
+}
 
 func TestPrune_KeepsNewest(t *testing.T) {
 	ctx := context.Background()

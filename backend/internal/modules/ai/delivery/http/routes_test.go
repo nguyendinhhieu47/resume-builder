@@ -1,6 +1,7 @@
 package httpdelivery
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -56,7 +57,7 @@ func signToken(t *testing.T, userID uuid.UUID, guest bool) string {
 }
 
 func postAssist(h http.Handler, token string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/ai/assist", strings.NewReader(`{"action":"improve","text":"x"}`))
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/ai/assist", strings.NewReader(`{"action":"improve","text":"x"}`))
 	req.Header.Set("Content-Type", "application/json")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)

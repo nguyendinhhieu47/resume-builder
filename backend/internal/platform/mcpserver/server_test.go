@@ -286,7 +286,7 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("anon connect failed: %v", err)
 	}
-	defer anonSession.Close()
+	defer func() { _ = anonSession.Close() }()
 
 	tplRes, err := anonSession.CallTool(context.Background(), &mcp.CallToolParams{Name: "list_templates"})
 	if err != nil || tplRes.IsError {
@@ -298,13 +298,13 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	}
 
 	// 2. Invalid bearer token returns HTTP 401.
-	badReq, _ := http.NewRequest(http.MethodPost, srv.URL, strings.NewReader(`{}`))
+	badReq, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, srv.URL, strings.NewReader(`{}`))
 	badReq.Header.Set("Authorization", "Bearer ezcv_pair_invalid")
 	badResp, err := http.DefaultClient.Do(badReq)
 	if err != nil {
 		t.Fatalf("bad token request failed: %v", err)
 	}
-	badResp.Body.Close()
+	_ = badResp.Body.Close()
 	if badResp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expected 401 for invalid agent token, got %d", badResp.StatusCode)
 	}
@@ -330,7 +330,7 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("agent connect failed: %v", err)
 	}
-	defer agentSession.Close()
+	defer func() { _ = agentSession.Close() }()
 
 	// list_documents returns only doc1
 	listRes, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{Name: "list_documents"})

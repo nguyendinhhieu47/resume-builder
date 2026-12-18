@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
@@ -70,6 +71,8 @@ func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggest
 	return domain.SynthesizeHeuristic(cmd.Spec), nil
 }
 
+const baseURLLookupTimeout = 5 * time.Second
+
 // resolveSafeBaseURL prevents SSRF against internal Docker services, loopback, and cloud metadata IPs.
 func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string, error) {
 	raw := strings.TrimRight(strings.TrimSpace(clientURL), "/")
@@ -97,12 +100,14 @@ func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string,
 		return raw, nil
 	}
 
-	ips, lookupErr := net.LookupIP(host)
+	lookupCtx, cancel := context.WithTimeout(context.Background(), baseURLLookupTimeout)
+	defer cancel()
+	ips, lookupErr := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
 	if lookupErr != nil || len(ips) == 0 {
 		return "", errs.Validation("UNSAFE_BASE_URL", "AI baseUrl host could not be resolved")
 	}
-	for _, ip := range ips {
-		if safehttp.IsBlockedIP(ip) {
+	for _, addr := range ips {
+		if safehttp.IsBlockedIP(addr.IP) {
 			return "", errs.Validation("UNSAFE_BASE_URL", "Resolved private IP address is not allowed in baseUrl")
 		}
 	}

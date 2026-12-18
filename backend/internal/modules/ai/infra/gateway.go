@@ -63,7 +63,7 @@ func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, ba
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
@@ -110,7 +110,7 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, apiKey, mode
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		return "", fmt.Errorf("gemini status %d", resp.StatusCode)
@@ -214,7 +214,7 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 	if err != nil {
 		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream request failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream status %d", resp.StatusCode)
@@ -294,7 +294,7 @@ func (g *HTTPCompletionGateway) CompleteStructuredJSON(ctx context.Context, req 
 	if err != nil {
 		return nil, fmt.Errorf("structured completion request failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("upstream status %d", resp.StatusCode)

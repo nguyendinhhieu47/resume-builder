@@ -52,14 +52,14 @@ var curatedTemplates = []TemplateInfo{
 }
 
 type DocumentSummaryDTO struct {
-	ID         string  `json:"id"`
-	DocType    string  `json:"docType"`
-	Title      string  `json:"title"`
-	Slug       string  `json:"slug"`
-	TemplateID string  `json:"templateId"`
-	Status     string  `json:"status"`
-	AtsScore   *int    `json:"atsScore,omitempty"`
-	UpdatedAt  string  `json:"updatedAt"`
+	ID         string `json:"id"`
+	DocType    string `json:"docType"`
+	Title      string `json:"title"`
+	Slug       string `json:"slug"`
+	TemplateID string `json:"templateId"`
+	Status     string `json:"status"`
+	AtsScore   *int   `json:"atsScore,omitempty"`
+	UpdatedAt  string `json:"updatedAt"`
 }
 
 type DocumentDTO struct {

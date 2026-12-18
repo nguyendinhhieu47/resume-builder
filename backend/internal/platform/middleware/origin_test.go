@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,8 +15,8 @@ func originGuardServer(allowed ...string) http.Handler {
 }
 
 func cookieRequest(method string) *http.Request {
-	req := httptest.NewRequest(method, "/api/v1/documents", nil)
-	req.AddCookie(&http.Cookie{Name: "access_token", Value: "x"})
+	req := httptest.NewRequestWithContext(context.Background(), method, "/api/v1/documents", nil)
+	req.AddCookie(&http.Cookie{Name: "access_token", Value: "x"}) //nolint:gosec // request-side test cookie; Secure/HttpOnly are response attributes
 	return req
 }
 
@@ -81,7 +82,7 @@ func TestOriginGuard_GETUnaffected(t *testing.T) {
 }
 
 func TestOriginGuard_NoCookieSkipsCheck(t *testing.T) {
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/api/v1/auth/login", nil)
 	req.Header.Set("Origin", "https://evil.example")
 	rec := httptest.NewRecorder()
 	originGuardServer("https://ezcv.app").ServeHTTP(rec, req)

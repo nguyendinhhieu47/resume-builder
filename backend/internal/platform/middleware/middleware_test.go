@@ -106,7 +106,7 @@ func TestRequireAuthWithUserCheck(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/documents", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/documents", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)
@@ -138,7 +138,7 @@ func TestRequireAuthWithUserCheck(t *testing.T) {
 			w.WriteHeader(http.StatusOK)
 		}))
 
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/documents", nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/api/v1/documents", nil)
 		req.Header.Set("Authorization", "Bearer "+token)
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, req)

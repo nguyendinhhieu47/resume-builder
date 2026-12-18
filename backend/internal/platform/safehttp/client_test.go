@@ -1,6 +1,7 @@
 package safehttp
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/http"
@@ -37,6 +38,14 @@ func TestIsBlockedIP(t *testing.T) {
 	}
 }
 
+func get(c *http.Client, url string) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.Do(req)
+}
+
 func okServer() *httptest.Server {
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -48,7 +57,10 @@ func TestSafeClient_BlocksLoopbackAtDial(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient(Options{Timeout: 5 * time.Second})
-	_, err := c.Get(srv.URL)
+	resp, err := get(c, srv.URL)
+	if err == nil {
+		_ = resp.Body.Close()
+	}
 	if !errors.Is(err, ErrBlockedDestination) {
 		t.Fatalf("err = %v, want ErrBlockedDestination", err)
 	}
@@ -59,11 +71,11 @@ func TestSafeClient_AllowHostBypassesIPCheck(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient(Options{Timeout: 5 * time.Second, AllowHosts: []string{"127.0.0.1"}})
-	resp, err := c.Get(srv.URL)
+	resp, err := get(c, srv.URL)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want 200", resp.StatusCode)
 	}
@@ -76,11 +88,11 @@ func TestSafeClient_DoesNotFollowRedirects(t *testing.T) {
 	defer srv.Close()
 
 	c := NewClient(Options{Timeout: 5 * time.Second, AllowHosts: []string{"127.0.0.1"}})
-	resp, err := c.Get(srv.URL)
+	resp, err := get(c, srv.URL)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusFound {
 		t.Fatalf("status = %d, want 302", resp.StatusCode)
 	}

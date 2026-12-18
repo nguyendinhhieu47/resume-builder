@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"strconv"
 	"testing"
 	"time"
 
@@ -186,7 +187,7 @@ func (i *stubIssuer) IssueAccessToken(uid uuid.UUID, role string, isAnon bool, _
 }
 func (i *stubIssuer) GenerateRefreshToken() (string, string, error) {
 	i.seq++
-	raw := "rt-" + string(rune('a'+i.seq))
+	raw := "rt-" + strconv.Itoa(i.seq)
 	return raw, "hash:" + raw, nil
 }
 func (i *stubIssuer) HashRefreshToken(raw string) string { return "hash:" + raw }

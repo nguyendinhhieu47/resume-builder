@@ -39,7 +39,7 @@ func TestList_SummaryViewOmitsContent(t *testing.T) {
 	h := NewHandler(app.NewService(uow.Noop{}, repo, nil, nil))
 
 	call := func(url string) map[string]any {
-		req := httptest.NewRequest(http.MethodGet, url, nil)
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)
 		req = req.WithContext(middleware.WithUserID(req.Context(), uid))
 		rec := httptest.NewRecorder()
 		h.List(rec, req)

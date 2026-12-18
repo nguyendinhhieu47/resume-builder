@@ -18,7 +18,7 @@ func intPtrToInt32Ptr(v *int) *int32 {
 	if v == nil {
 		return nil
 	}
-	out := int32(*v)
+	out := int32(*v) //nolint:gosec // ATS score is validated to 0-100 before it reaches the repo
 	return &out
 }
 
@@ -337,7 +337,7 @@ func (r *PostgresVersionRepo) Create(ctx context.Context, v domain.DocumentVersi
 func (r *PostgresVersionRepo) Prune(ctx context.Context, docID uuid.UUID, keep int) (int64, error) {
 	removed, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).PruneDocumentVersions(ctx, sqlcgen.PruneDocumentVersionsParams{
 		DocumentID: docID,
-		Keep:       int32(keep),
+		Keep:       int32(keep), //nolint:gosec // keep is the small constant version retention limit
 	})
 	if err != nil {
 		return 0, errs.Internal("DB_PRUNE_VERSIONS", "Failed to prune document versions", err)
