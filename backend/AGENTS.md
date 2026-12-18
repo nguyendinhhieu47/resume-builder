@@ -6,9 +6,10 @@ Dependencies point strictly inward: `delivery/http` -> `app` -> `domain` <- `inf
 
 ```text
 backend/
+├── api/index.go                         # Vercel Go runtime entrypoint (package handler): builds app.New once per instance
 ├── cmd/ezcv/                            # Single binary: `ezcv api | migrate up | migrate status | healthcheck | version`
 │   ├── main.go                          # Subcommand dispatch (unknown command -> exit 2 with usage)
-│   └── api.go                           # Composition Root ONLY (DI wiring, router, server lifecycle)
+│   └── api.go                           # Process lifecycle ONLY (signals, http.Server, graceful shutdown) around app.New
 ├── sqlc.yaml                            # Per-module sqlc configuration (schema -> infra/sqlcgen)
 ├── internal/
 │   ├── shared/                          # Pure Go Shared Kernel (NO net/http, pgx, or OS env imports)
@@ -23,7 +24,8 @@ backend/
 │   │   ├── buildinfo/                   # Version/Commit/BuiltAt injected with -ldflags -X
 │   │   ├── httpx/                       # DecodeJSON (2MB MaxBytesReader), WriteJSON, WriteError ({code,message,traceId}), TraceID
 │   │   └── middleware/                  # JWT RequireAuth, StructuredLogger (log/slog, failures only), CORS
-│   ├── wiring/                          # Cross-module assembly outside cmd/ (mcpserver)
+│   ├── wiring/                          # Cross-module assembly outside cmd/ (app, mcpserver, maintenance)
+│   │   └── app/                         # Composition Root: app.New(ctx, cfg, logger) -> pool, repos, services, router
 │   ├── archtest/                        # go test enforcing the dependency rules below
 │   └── modules/<context>/               # Bounded Contexts (identity, document, tracker, agentaccess, ai)
 │       ├── contract/                    # The ONLY package other modules may import (aliases/forwarders over domain)
@@ -39,7 +41,13 @@ backend/
 2. `internal/modules/X/**` never imports `internal/modules/Y/**` except `internal/modules/Y/contract`.
 3. `internal/modules/*/{domain,app}` never import `internal/platform/**`, `net/http`, `github.com/jackc/pgx/**` or `github.com/go-chi/**` (read the caller via `shared/auth`, not `platform/middleware`).
 4. `internal/modules/*/contract` imports only its own module's `domain`, `internal/shared/**` and the standard library.
-5. `cmd/**` and `internal/wiring/**` are unrestricted.
+5. `cmd/**`, `api/**` and `internal/wiring/**` are unrestricted.
+
+### Serverless Entrypoint (Vercel Go runtime)
+- `cmd/ezcv api` and `api/index.go` share `wiring/app.New`; add routes and dependencies there only, never in either entrypoint.
+- `app.New` must stay cold-start safe: one `ConnectWithRetry` with its default attempts, migrations only when `cfg.AutoMigrate`, and no goroutines, tickers or background loops (instances freeze between requests and scale to zero). Scheduled work goes through `POST /api/v1/internal/jobs/maintenance`.
+- The runtime builds every non-test `.go` file in `api/` as its own function: keep `api/` to `index.go` and its tests.
+- Package-level state is per instance: compile heavy things lazily (as `document/domain` does with its JSON Schemas), never in `init()`.
 
 ### Layer Prohibitions
 - **`domain/`**: Pure Go business rules and consumer/domain interfaces. NEVER import `pgx`, `chi`, `net/http`, `os`, or add HTTP-specific coupling.
@@ -74,7 +82,7 @@ backend/
 2. Implement Use Case in `internal/modules/<ctx>/app/service.go` (injecting `uow.UnitOfWork` + domain ports).
 3. Implement SQL adapter in `internal/modules/<ctx>/infra/`: add queries to `queries.sql`, wire into `backend/sqlc.yaml`, generate `infra/sqlcgen/`, call `sqlcgen.New(postgres.Executor(ctx, r.pool))` in `postgres_repo.go`, and return non-nil empty slices (`make([]T, 0)`).
 4. Create DTOs + `chi` handlers in `internal/modules/<ctx>/delivery/http/`.
-5. Wire dependencies in `cmd/ezcv/api.go`.
+5. Wire dependencies in `internal/wiring/app/app.go`.
 6. Write unit tests in `app/*_test.go` using in-memory mocks + `uow.Noop{}` (or a rollback-recording mock `UnitOfWork`; see `app/user_scope_test.go` for asserting the user scope).
 
 ## 5. Database Migrations (goose)
