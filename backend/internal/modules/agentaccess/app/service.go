@@ -55,24 +55,31 @@ func NewService(uow uow.UnitOfWork, tokens domain.TokenRepository, audits domain
 	}
 }
 
-func (s *Service) CreatePairing(ctx context.Context, userID uuid.UUID, isGuest bool, cmd CreatePairingCommand) (IssuedToken, error) {
-	if cmd.DocumentID != nil && *cmd.DocumentID != uuid.Nil && s.docOwner != nil {
-		owned, err := s.docOwner.IsDocumentOwnedBy(ctx, userID, *cmd.DocumentID)
-		if err != nil {
-			return IssuedToken{}, err
-		}
-		if !owned {
-			return IssuedToken{}, errs.NotFound("DOCUMENT_NOT_FOUND", "Target document was not found")
-		}
-	}
-	now := s.nowFn()
-	tok, raw, err := domain.NewPairToken(userID, cmd.Name, cmd.Scopes, cmd.DocumentID, now)
-	if err != nil {
-		return IssuedToken{}, err
-	}
+// User-facing use cases run inside s.uow.WithinUserTransaction (reads
+// included), so Postgres row-level security backs the user_id filters.
+// AuthenticateToken and RecordClientName belong to bearer-token
+// authentication, before a user is known, and stay unscoped.
 
-	var saved domain.AgentToken
-	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+func (s *Service) CreatePairing(ctx context.Context, userID uuid.UUID, isGuest bool, cmd CreatePairingCommand) (IssuedToken, error) {
+	var (
+		saved domain.AgentToken
+		raw   string
+	)
+	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
+		if cmd.DocumentID != nil && *cmd.DocumentID != uuid.Nil && s.docOwner != nil {
+			owned, ownErr := s.docOwner.IsDocumentOwnedBy(txCtx, userID, *cmd.DocumentID)
+			if ownErr != nil {
+				return ownErr
+			}
+			if !owned {
+				return errs.NotFound("DOCUMENT_NOT_FOUND", "Target document was not found")
+			}
+		}
+		tok, rawToken, tokErr := domain.NewPairToken(userID, cmd.Name, cmd.Scopes, cmd.DocumentID, s.nowFn())
+		if tokErr != nil {
+			return tokErr
+		}
+		raw = rawToken
 		if isGuest {
 			active, countErr := s.tokens.CountActiveByKind(txCtx, userID, domain.KindPair)
 			if countErr != nil {
@@ -98,7 +105,9 @@ func (s *Service) CreatePairing(ctx context.Context, userID uuid.UUID, isGuest b
 }
 
 func (s *Service) ListPairings(ctx context.Context, userID uuid.UUID) ([]domain.AgentToken, error) {
-	return s.tokens.ListByUserAndKind(ctx, userID, domain.KindPair)
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.AgentToken, error) {
+		return s.tokens.ListByUserAndKind(txCtx, userID, domain.KindPair)
+	})
 }
 
 func (s *Service) CreatePAT(ctx context.Context, userID uuid.UUID, isGuest bool, cmd CreatePATCommand) (IssuedToken, error) {
@@ -110,7 +119,9 @@ func (s *Service) CreatePAT(ctx context.Context, userID uuid.UUID, isGuest bool,
 	if err != nil {
 		return IssuedToken{}, err
 	}
-	saved, err := s.tokens.Create(ctx, tok)
+	saved, err := uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) (domain.AgentToken, error) {
+		return s.tokens.Create(txCtx, tok)
+	})
 	if err != nil {
 		return IssuedToken{}, err
 	}
@@ -118,11 +129,15 @@ func (s *Service) CreatePAT(ctx context.Context, userID uuid.UUID, isGuest bool,
 }
 
 func (s *Service) ListPATs(ctx context.Context, userID uuid.UUID) ([]domain.AgentToken, error) {
-	return s.tokens.ListByUserAndKind(ctx, userID, domain.KindPAT)
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.AgentToken, error) {
+		return s.tokens.ListByUserAndKind(txCtx, userID, domain.KindPAT)
+	})
 }
 
 func (s *Service) RevokeToken(ctx context.Context, userID, tokenID uuid.UUID) error {
-	return s.tokens.Revoke(ctx, userID, tokenID)
+	return s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
+		return s.tokens.Revoke(txCtx, userID, tokenID)
+	})
 }
 
 // tokenTouchInterval bounds how often AuthenticateToken writes token usage.
@@ -182,7 +197,10 @@ func (s *Service) RecordAudit(ctx context.Context, entry domain.AuditLog) {
 	if entry.Status == "" {
 		entry.Status = "ok"
 	}
-	_, _ = s.audits.Create(ctx, entry)
+	_ = s.uow.WithinUserTransaction(ctx, entry.UserID, func(txCtx context.Context) error {
+		_, err := s.audits.Create(txCtx, entry)
+		return err
+	})
 }
 
 // ListAuditLogsSince returns audit entries strictly newer than since, oldest
@@ -198,5 +216,7 @@ func (s *Service) ListAuditLogs(ctx context.Context, userID uuid.UUID, limit int
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
-	return s.audits.ListByUser(ctx, userID, limit)
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.AuditLog, error) {
+		return s.audits.ListByUser(txCtx, userID, limit)
+	})
 }

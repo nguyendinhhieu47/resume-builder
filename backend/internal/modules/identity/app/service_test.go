@@ -31,6 +31,11 @@ func (u *recordingUoW) WithinTransaction(ctx context.Context, fn func(ctx contex
 	return nil
 }
 
+// WithinUserTransaction fails: identity is a system path and must stay unscoped.
+func (u *recordingUoW) WithinUserTransaction(context.Context, uuid.UUID, func(ctx context.Context) error) error {
+	return errors.New("identity use cases must not open a user-scoped transaction")
+}
+
 type memUserRepo struct {
 	byEmail map[string]domain.User
 	byID    map[uuid.UUID]domain.User

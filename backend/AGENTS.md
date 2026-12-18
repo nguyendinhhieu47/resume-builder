@@ -15,10 +15,10 @@ backend/
 │   │   ├── auth/                        # Principal + context helpers (WithPrincipal, UserIDFromContext, HasScope...)
 │   │   ├── errs/                        # Domain/App error taxonomy (Validation, NotFound, Conflict, Forbidden...)
 │   │   ├── netguard/                    # IsBlockedIP: private/loopback/metadata ranges (SSRF checks)
-│   │   └── uow/                         # UnitOfWork interface + Noop test helper
+│   │   └── uow/                         # UnitOfWork interface (WithinTransaction / WithinUserTransaction) + Noop test helper
 │   ├── platform/                        # Shared technical infrastructure
 │   │   ├── config/                      # Centralized env loading & startup validation
-│   │   ├── postgres/                    # DBTX, TxManager (pgx.Tx + SAVEPOINT), Executor(ctx, pool)
+│   │   ├── postgres/                    # DBTX, TxManager (pgx.Tx + SAVEPOINT + per-user RLS scope), Executor(ctx, pool)
 │   │   │   └── pgtest/                  # Integration-test harness: pgtest.New(t) -> fresh migrated database
 │   │   ├── buildinfo/                   # Version/Commit/BuiltAt injected with -ldflags -X
 │   │   ├── httpx/                       # DecodeJSON (2MB MaxBytesReader), WriteJSON, WriteError ({code,message,traceId}), TraceID
@@ -50,7 +50,9 @@ backend/
 ## 2. Transaction & Concurrency Rules (Unit of Work)
 
 - **Atomic Writes**: Any use case performing multiple writes or a Read-Modify-Write cycle MUST execute inside `s.uow.WithinTransaction(ctx, func(txCtx context.Context) error { ... })`.
-- **Context Propagation**: Inside `WithinTransaction`, ALWAYS pass `txCtx` (never the outer `ctx`) to every repository method.
+- **User Scope (Row-Level Security)**: Every user-facing use case of a user-owned module (document, tracker, agentaccess), reads included, runs inside `s.uow.WithinUserTransaction(ctx, userID, fn)` (or the `uow.InUserTransaction` helper for single-value results). `TxManager` then runs `SET LOCAL ROLE ezcv_user_scope` and `set_config('app.user_id', ..., true)`, so the Postgres policies from migration `0007` hide and protect every other user's rows on `users`, `documents`, `document_versions`, `job_applications`, `agent_tokens`, `agent_audit_logs`. Both settings are transaction-local, which keeps them safe on the Supabase transaction pooler. Nested calls reuse the transaction via `SAVEPOINT` and must carry the same user (a different user, or a user scope inside an unscoped transaction, is an error); `WithinTransaction` nested inside a user scope stays scoped. The user-keyed repository queries keep their `user_id` filters: RLS is defence in depth, not a replacement.
+- **System Paths Stay Unscoped**: identity (login, refresh tokens, guest merge/`TransferOwnership`), the public share read, agent token authentication (`AuthenticateToken`, `RecordClientName`), rate limits, idempotency keys and the maintenance job use `WithinTransaction` or the pool directly and run as the table owner, which bypasses RLS (no `FORCE ROW LEVEL SECURITY`). Never grant `ezcv_user_scope` on their tables (`refresh_tokens`, `rate_limit_counters`, `idempotency_keys`); a new user-owned table needs its own grant and policy in a migration.
+- **Context Propagation**: Inside `WithinTransaction` / `WithinUserTransaction`, ALWAYS pass `txCtx` (never the outer `ctx`) to every repository method.
 - **Repository Executor**: Every Postgres repository query MUST obtain its queries via `sqlcgen.New(postgres.Executor(ctx, r.pool))` instead of passing `r.pool` directly so active transactions and nested `SAVEPOINT`s enlist automatically.
 - **Row-Level Locking**: Partial updates (`PATCH`) on mutable aggregates MUST call `GetByIDForUpdate` (`SELECT ... FOR UPDATE`) inside `WithinTransaction` to prevent Lost Update race conditions.
 - **Keep Transactions Short**: Run CPU-intensive work (`bcrypt` password hashing) and external network calls (LLM/HTTP gateways) **outside** `WithinTransaction` so DB locks are held minimally.
@@ -73,13 +75,14 @@ backend/
 3. Implement SQL adapter in `internal/modules/<ctx>/infra/`: add queries to `queries.sql`, wire into `backend/sqlc.yaml`, generate `infra/sqlcgen/`, call `sqlcgen.New(postgres.Executor(ctx, r.pool))` in `postgres_repo.go`, and return non-nil empty slices (`make([]T, 0)`).
 4. Create DTOs + `chi` handlers in `internal/modules/<ctx>/delivery/http/`.
 5. Wire dependencies in `cmd/ezcv/api.go`.
-6. Write unit tests in `app/*_test.go` using in-memory mocks + `uow.Noop{}` (or a rollback-recording mock `UnitOfWork`).
+6. Write unit tests in `app/*_test.go` using in-memory mocks + `uow.Noop{}` (or a rollback-recording mock `UnitOfWork`; see `app/user_scope_test.go` for asserting the user scope).
 
 ## 5. Database Migrations (goose)
 
 - Files live in `migrations/` as `NNNN_name.sql` with `-- +goose Up` / `-- +goose Down` sections; wrap `DO $$ ... $$` blocks in `-- +goose StatementBegin` / `-- +goose StatementEnd`. Take the next free number; never edit or renumber a migration that has been applied anywhere.
 - Statements stay idempotent (`IF NOT EXISTS`, guarded `DO` blocks): databases created before goose have the 0001-0003 schema but no `goose_db_version` table.
 - Expand/contract: never drop or rename a column/table in the same migration that the deployed code stops reading it.
+- Roles are cluster-wide: guard `CREATE ROLE` / `GRANT role` against concurrent creation (see `0007`) and never drop a shared role in a Down section. The migrating user must be the user the API connects as (on Supabase both are `postgres`), because `0007` grants it `ezcv_user_scope`.
 - Apply with `ezcv migrate up` (CI `migrate.yml` on `main`, compose `migrate` service locally). It connects with `DATABASE_DIRECT_URL` when set, else `DATABASE_URL`, and holds a Postgres advisory lock. `ezcv api` migrates on startup only when `AUTO_MIGRATE=true` (default `false`).
 - Postgres-backed tests carry `//go:build integration` and get a fresh migrated database from `pgtest.New(t)` (needs Docker).
 
