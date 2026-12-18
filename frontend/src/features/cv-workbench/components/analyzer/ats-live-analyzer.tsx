@@ -22,7 +22,8 @@ import {
 } from 'lucide-react';
 import { InfoTooltip } from '@/components';
 import type { AiProvider, AiReviewResponse } from '@/contracts/ai.contract';
-import { readScopedJson, WORKSPACE_KEYS } from '@/lib/workspace-store';
+import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
+import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { JdMatcherForm } from '../editor/jd-matcher-form';
@@ -37,6 +38,14 @@ interface StoredAiSettings {
   apiKey?: string;
   model?: string;
   baseUrl?: string;
+}
+
+/** Reads persisted AI settings and attaches the in-memory BYOK key (migrating any legacy persisted key). */
+function readAiConfig(): StoredAiSettings {
+  const saved = readScopedJson<StoredAiSettings>(WORKSPACE_KEYS.aiSettings, {});
+  const { settings, migrated } = migrateLegacyApiKey(saved);
+  if (migrated) writeScopedJson(WORKSPACE_KEYS.aiSettings, settings);
+  return { ...settings, apiKey: getByokKey(saved.provider ?? 'builtin') };
 }
 
 export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
@@ -101,7 +110,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
   const runAiReview = useCallback(async () => {
     setReviewLoading(true);
     setReviewError(null);
-    const aiCfg = readScopedJson<StoredAiSettings>(WORKSPACE_KEYS.aiSettings, {});
+    const aiCfg = readAiConfig();
 
     try {
       await ensureSession();
@@ -134,7 +143,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
   // Auto-run AI review once when switching to Audit tab if external AI is configured
   useEffect(() => {
     if (activeTab !== 'audit' || hasAutoRunRef.current) return;
-    const aiCfg = readScopedJson<StoredAiSettings>(WORKSPACE_KEYS.aiSettings, {});
+    const aiCfg = readAiConfig();
     const hasExternalAi =
       (aiCfg.provider === 'openai' || aiCfg.provider === 'gemini') &&
       Boolean(aiCfg.apiKey?.trim()) ||

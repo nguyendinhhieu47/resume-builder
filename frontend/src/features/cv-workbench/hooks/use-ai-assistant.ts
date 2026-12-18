@@ -28,6 +28,14 @@ import {
 import type { UseCvBuilderReturn } from './use-cv-builder';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import {
+  clearByokKeys,
+  getByokKey,
+  migrateLegacyApiKey,
+  setByokKey,
+  stripPersistedApiKey,
+} from '@/lib/ai/byok-key-store';
+import { registerWorkspaceCleanupHook } from '@/lib/workspace/storage';
+import {
   applyContentPatchToCv,
   applyDesignPatchToCv,
 } from '../lib/ai-proposal-applier';
@@ -47,6 +55,9 @@ const DEFAULT_SETTINGS: AiSettingsState = {
 };
 
 const MAX_HISTORY_PER_DOC = 40;
+
+// BYOK keys live in memory only; drop them whenever workspace data is cleared.
+registerWorkspaceCleanupHook(clearByokKeys);
 
 let msgSeq = 0;
 function nextMsgId(prefix: string): string {
@@ -90,9 +101,12 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         WORKSPACE_KEYS.aiSettings,
         {}
       );
+      const { settings: persisted, migrated } = migrateLegacyApiKey(savedSettings);
+      if (migrated) writeScopedJson(WORKSPACE_KEYS.aiSettings, persisted);
+      const provider = savedSettings.provider ?? 'builtin';
       setSettings({
-        provider: savedSettings.provider ?? 'builtin',
-        apiKey: savedSettings.apiKey ?? '',
+        provider,
+        apiKey: getByokKey(provider),
         model: savedSettings.model ?? '',
         baseUrl: savedSettings.baseUrl ?? '',
       });
@@ -138,7 +152,12 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const updateSettings = useCallback((patch: Partial<AiSettingsState>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      writeScopedJson(WORKSPACE_KEYS.aiSettings, next);
+      if (patch.apiKey !== undefined) {
+        setByokKey(next.provider, patch.apiKey);
+      } else if (patch.provider !== undefined) {
+        next.apiKey = getByokKey(next.provider);
+      }
+      writeScopedJson(WORKSPACE_KEYS.aiSettings, stripPersistedApiKey(next));
       return next;
     });
   }, []);

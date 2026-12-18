@@ -28,6 +28,7 @@ import {
   WORKSPACE_KEYS,
   writeScopedJson,
 } from '@/lib/workspace-store';
+import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import {
@@ -188,8 +189,10 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
         WORKSPACE_KEYS.aiSettings,
         {}
       );
+      const { settings: persisted, migrated } = migrateLegacyApiKey(cfg);
+      if (migrated) writeScopedJson(WORKSPACE_KEYS.aiSettings, persisted);
       if (cfg.provider) provider = cfg.provider;
-      if (cfg.apiKey) apiKey = cfg.apiKey;
+      apiKey = getByokKey(provider);
 
       await ensureSession();
       const res = await fetch('/api/proxy/ai/assist', {
