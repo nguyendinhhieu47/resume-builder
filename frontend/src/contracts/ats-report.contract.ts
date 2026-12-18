@@ -9,7 +9,6 @@
  * how well they will perform when processed by automated screening systems.
  *
  * @see src/features/ats-analyzer/ for ATS analysis UI components
- * @see src/lib/sse-client.ts for real-time analysis progress streaming
  */
 
 import { z } from 'zod';
