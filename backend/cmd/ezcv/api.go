@@ -26,6 +26,7 @@ import (
 	dochttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/delivery/http"
 	docdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 	docinfra "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/infra"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/infra/pdfrender"
 
 	idapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/app"
 	idhttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/delivery/http"
@@ -39,15 +40,14 @@ import (
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/health"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/mcpserver"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/pdfrender"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/wiring/maintenance"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/wiring/mcpserver"
 )
 
 type guestTransferAdapter struct {
@@ -223,9 +223,10 @@ func runAPI(ctx context.Context) int {
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
 	r.Use(middleware.TrustedRealIP(cfg.TrustProxyHeaders))
+	// Logger wraps Recoverer so recovered panics are logged as failed (500) requests.
+	r.Use(middleware.StructuredLogger(logger))
 	r.Use(chimw.Recoverer)
 	r.Use(middleware.SecurityHeaders(strings.EqualFold(cfg.AppEnv, "production")))
-	r.Use(middleware.StructuredLogger(logger))
 	r.Use(middleware.CORS(cfg.FrontendOrigin))
 
 	r.Get("/healthz", health.Healthz)

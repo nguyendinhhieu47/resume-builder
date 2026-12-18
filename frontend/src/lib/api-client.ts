@@ -18,13 +18,22 @@ export class ApiError extends Error {
   status: number;
   code: string;
   details?: unknown;
+  /** Backend request id (x-vercel-id or request id) for support and log correlation. */
+  traceId?: string;
 
-  constructor(status: number, code: string, message: string, details?: unknown) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details?: unknown,
+    traceId?: string
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.details = details;
+    this.traceId = traceId;
   }
 }
 
@@ -174,7 +183,10 @@ export async function apiClient<T>(
         response.status,
         errorPayload.code || 'UNKNOWN_ERROR',
         errorPayload.message || response.statusText,
-        errorPayload.details
+        errorPayload.details,
+        typeof errorPayload.traceId === 'string' && errorPayload.traceId
+          ? errorPayload.traceId
+          : undefined
       );
     }
 

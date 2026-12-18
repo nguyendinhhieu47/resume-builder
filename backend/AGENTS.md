@@ -12,22 +12,34 @@ backend/
 ├── sqlc.yaml                            # Per-module sqlc configuration (schema -> infra/sqlcgen)
 ├── internal/
 │   ├── shared/                          # Pure Go Shared Kernel (NO net/http, pgx, or OS env imports)
+│   │   ├── auth/                        # Principal + context helpers (WithPrincipal, UserIDFromContext, HasScope...)
 │   │   ├── errs/                        # Domain/App error taxonomy (Validation, NotFound, Conflict, Forbidden...)
+│   │   ├── netguard/                    # IsBlockedIP: private/loopback/metadata ranges (SSRF checks)
 │   │   └── uow/                         # UnitOfWork interface + Noop test helper
 │   ├── platform/                        # Shared technical infrastructure
 │   │   ├── config/                      # Centralized env loading & startup validation
 │   │   ├── postgres/                    # DBTX, TxManager (pgx.Tx + SAVEPOINT), Executor(ctx, pool)
 │   │   │   └── pgtest/                  # Integration-test harness: pgtest.New(t) -> fresh migrated database
 │   │   ├── buildinfo/                   # Version/Commit/BuiltAt injected with -ldflags -X
-│   │   ├── httpx/                       # DecodeJSON (2MB MaxBytesReader), WriteJSON, WriteError
-│   │   └── middleware/                  # JWT RequireAuth, StructuredLogger (log/slog), CORS
+│   │   ├── httpx/                       # DecodeJSON (2MB MaxBytesReader), WriteJSON, WriteError ({code,message,traceId}), TraceID
+│   │   └── middleware/                  # JWT RequireAuth, StructuredLogger (log/slog, failures only), CORS
+│   ├── wiring/                          # Cross-module assembly outside cmd/ (mcpserver)
+│   ├── archtest/                        # go test enforcing the dependency rules below
 │   └── modules/<context>/               # Bounded Contexts (identity, document, tracker, agentaccess, ai)
+│       ├── contract/                    # The ONLY package other modules may import (aliases/forwarders over domain)
 │       ├── domain/                      # Aggregates, Value Objects, Invariants, Repository/Gateway interfaces
 │       ├── app/                         # Application Services (Use Cases) orchestrating domain + uow.UnitOfWork
 │       ├── infra/                       # Postgres repos (queries.sql + sqlcgen/ + postgres_repo.go) & external gateways
 │       └── delivery/                    # Request/Response DTOs + Chi HTTP handlers & MCP tools
 └── migrations/                          # goose SQL migrations (embedded), applied with `ezcv migrate up`
 ```
+
+### Dependency Rules (enforced by `internal/archtest`, part of `go test ./...`)
+1. `internal/platform/**` and `internal/shared/**` never import `internal/modules/**` or `internal/wiring/**`.
+2. `internal/modules/X/**` never imports `internal/modules/Y/**` except `internal/modules/Y/contract`.
+3. `internal/modules/*/{domain,app}` never import `internal/platform/**`, `net/http`, `github.com/jackc/pgx/**` or `github.com/go-chi/**` (read the caller via `shared/auth`, not `platform/middleware`).
+4. `internal/modules/*/contract` imports only its own module's `domain`, `internal/shared/**` and the standard library.
+5. `cmd/**` and `internal/wiring/**` are unrestricted.
 
 ### Layer Prohibitions
 - **`domain/`**: Pure Go business rules and consumer/domain interfaces. NEVER import `pgx`, `chi`, `net/http`, `os`, or add HTTP-specific coupling.
@@ -47,12 +59,12 @@ backend/
 
 - **Domain Errors Only**: Return `*errs.Error` (`errs.Validation`, `errs.Unauthorized`, `errs.Forbidden`, `errs.NotFound`, `errs.Conflict`, `errs.Internal`).
 - **Infra Error Mapping**: In `infra/`, map `pgx.ErrNoRows` -> `errs.NotFound(...)` and `postgres.IsUniqueViolation(err)` -> `errs.Conflict(...)`. Wrap unexpected DB/IO failures with `errs.Internal(code, safeClientMsg, err)`.
-- **Zero Error Leakage**: NEVER send raw `err.Error()` from `pgx` or upstream services to clients. Always render errors via `httpx.WriteError(w, r, err)` (which logs `500` causes via `log/slog`).
+- **Zero Error Leakage**: NEVER send raw `err.Error()` from `pgx` or upstream services to clients. Always render errors via `httpx.WriteError(w, r, err)` (which logs `500` causes via `log/slog`). Error bodies are `{code, message, traceId}`; `traceId` is `x-vercel-id` when present, else the chi request id.
 - **Safe Payloads & Outbound Calls**:
   - Always decode JSON via `httpx.DecodeJSON` or `httpx.DecodeOptionalJSON` (`2MB` `http.MaxBytesReader`).
   - Read env vars ONLY in `internal/platform/config` (never call `os.Getenv` in handlers/services).
   - Validate user-supplied URLs against private/loopback/metadata IPs (SSRF) and escape path/query params (`url.PathEscape` / `url.QueryEscape`).
-- **Logging**: Use structured `log/slog` (`slog.InfoContext` / `slog.ErrorContext`), never `fmt.Println` or `log.Printf`.
+- **Logging**: Use structured `log/slog` (`slog.InfoContext` / `slog.ErrorContext`), never `fmt.Println` or `log.Printf`. `StructuredLogger` logs successful requests at Debug and each failure (status >= 400) as one `request failed` line (WARN 4xx / ERROR 5xx) with `traceId`, `status`, `method`, `route`, `durationMs`.
 
 ## 4. Adding a New Feature / Bounded Context
 

@@ -123,6 +123,18 @@ test('a 404 with mock mode off throws ApiError instead of falling back to mockDa
   );
 });
 
+test('an error body traceId is exposed on ApiError', async () => {
+  await inBrowser(
+    () => json(404, { code: 'NOT_FOUND', message: 'gone', traceId: 'fra1::abc' }),
+    async () => {
+      await assert.rejects(
+        apiClient('/documents/1'),
+        (err: unknown) => err instanceof ApiError && err.traceId === 'fra1::abc'
+      );
+    }
+  );
+});
+
 test('a 401 refreshes via /api/auth/refresh and retries once', async () => {
   let documentCalls = 0;
   await inBrowser(

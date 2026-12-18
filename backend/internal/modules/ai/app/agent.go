@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
-	docdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 )
 
 const (
@@ -580,6 +579,3 @@ func nonEmptyStr(v, fallback string) string {
 	}
 	return fallback
 }
-
-// Keep unused import check happy when docdomain constants are used across files.
-var _ = docdomain.DocTypeResume

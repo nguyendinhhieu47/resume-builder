@@ -12,12 +12,11 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
-	agentapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/app"
-	agentdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/domain"
+	agentcontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/contract"
 	docapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
@@ -27,7 +26,7 @@ type PDFRenderer interface {
 
 type Dependencies struct {
 	Docs        *docapp.Service
-	Agents      *agentapp.Service
+	Agents      agentcontract.AuditRecorder
 	Broker      *realtime.Broker
 	PDFRenderer PDFRenderer
 }
@@ -169,7 +168,7 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		Description: "List resumes and cover letters accessible to the current token.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in listIn) (*mcp.CallToolResult, listOut, error) {
-		p, err := requireScope(ctx, agentdomain.ScopeDocsRead, nil)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsRead, nil)
 		if err != nil {
 			return nil, listOut{}, err
 		}
@@ -208,7 +207,7 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		if err != nil || docID == uuid.Nil {
 			return nil, DocumentDTO{}, errs.Validation("INVALID_ID", "id must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentdomain.ScopeDocsRead, &docID)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsRead, &docID)
 		if err != nil {
 			return nil, DocumentDTO{}, err
 		}
@@ -234,7 +233,7 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		if err != nil || docID == uuid.Nil {
 			return nil, versionsOut{}, errs.Validation("INVALID_ID", "documentId must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentdomain.ScopeDocsRead, &docID)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsRead, &docID)
 		if err != nil {
 			return nil, versionsOut{}, err
 		}
@@ -282,7 +281,7 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		if err != nil || docID == uuid.Nil {
 			return nil, exportPdfOut{}, errs.Validation("INVALID_ID", "id must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentdomain.ScopeDocsRead, &docID)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsRead, &docID)
 		if err != nil {
 			return nil, exportPdfOut{}, err
 		}
@@ -373,7 +372,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		Name:        "create_document",
 		Description: "Create a new resume or cover letter validated against the EzCV content schema.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, DocumentDTO, error) {
-		p, err := requireScope(ctx, agentdomain.ScopeDocsWrite, nil)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsWrite, nil)
 		if err != nil {
 			return nil, DocumentDTO{}, err
 		}
@@ -439,7 +438,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		if err != nil || docID == uuid.Nil {
 			return nil, writeOut{}, errs.Validation("INVALID_ID", "documentId must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentdomain.ScopeDocsWrite, &docID)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsWrite, &docID)
 		if err != nil {
 			return nil, writeOut{}, err
 		}
@@ -499,7 +498,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		if err != nil || docID == uuid.Nil {
 			return nil, writeOut{}, errs.Validation("INVALID_ID", "documentId must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentdomain.ScopeDocsWrite, &docID)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsWrite, &docID)
 		if err != nil {
 			return nil, writeOut{}, err
 		}
@@ -553,7 +552,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		if err != nil || docID == uuid.Nil {
 			return nil, writeOut{}, errs.Validation("INVALID_ID", "documentId must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentdomain.ScopeDocsWrite, &docID)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsWrite, &docID)
 		if err != nil {
 			return nil, writeOut{}, err
 		}
@@ -599,7 +598,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		if err != nil || verID == uuid.Nil {
 			return nil, writeOut{}, errs.Validation("INVALID_VERSION_ID", "versionId must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentdomain.ScopeDocsWrite, &docID)
+		p, err := requireScope(ctx, agentcontract.ScopeDocsWrite, &docID)
 		if err != nil {
 			return nil, writeOut{}, err
 		}
@@ -704,21 +703,21 @@ func registerPrompts(s *mcp.Server) {
 	})
 }
 
-func requireScope(ctx context.Context, scope string, docID *uuid.UUID) (middleware.AuthPrincipal, error) {
-	p, ok := middleware.PrincipalFromContext(ctx)
+func requireScope(ctx context.Context, scope string, docID *uuid.UUID) (auth.Principal, error) {
+	p, ok := auth.PrincipalFromContext(ctx)
 	if !ok || p.UserID == uuid.Nil {
-		return middleware.AuthPrincipal{}, errs.Unauthorized("AUTH_REQUIRED", "Authentication token is required for this tool")
+		return auth.Principal{}, errs.Unauthorized("AUTH_REQUIRED", "Authentication token is required for this tool")
 	}
-	if !middleware.HasScope(ctx, scope) {
-		return middleware.AuthPrincipal{}, errs.Forbidden("INSUFFICIENT_SCOPE", "Token lacks required scope: "+scope, nil)
+	if !auth.HasScope(ctx, scope) {
+		return auth.Principal{}, errs.Forbidden("INSUFFICIENT_SCOPE", "Token lacks required scope: "+scope, nil)
 	}
 	if docID != nil && p.DocumentID != nil && *p.DocumentID != *docID {
-		return middleware.AuthPrincipal{}, errs.Forbidden("DOCUMENT_SCOPE_MISMATCH", "This pairing token is scoped to a specific document", nil)
+		return auth.Principal{}, errs.Forbidden("DOCUMENT_SCOPE_MISMATCH", "This pairing token is scoped to a specific document", nil)
 	}
 	return p, nil
 }
 
-func resolveClientName(p middleware.AuthPrincipal, req *mcp.CallToolRequest) string {
+func resolveClientName(p auth.Principal, req *mcp.CallToolRequest) string {
 	if req != nil && req.Session != nil {
 		if initParams := req.Session.InitializeParams(); initParams != nil && initParams.ClientInfo != nil && strings.TrimSpace(initParams.ClientInfo.Name) != "" {
 			return strings.TrimSpace(initParams.ClientInfo.Name)
@@ -730,12 +729,12 @@ func resolveClientName(p middleware.AuthPrincipal, req *mcp.CallToolRequest) str
 	return "MCP Agent"
 }
 
-func recordAudit(ctx context.Context, agents *agentapp.Service, p middleware.AuthPrincipal, req *mcp.CallToolRequest, toolName string, targetID, versionID *uuid.UUID, status string) {
+func recordAudit(ctx context.Context, agents agentcontract.AuditRecorder, p auth.Principal, req *mcp.CallToolRequest, toolName string, targetID, versionID *uuid.UUID, status string) {
 	if agents == nil {
 		return
 	}
 	client := resolveClientName(p, req)
-	agents.RecordAudit(ctx, agentdomain.AuditLog{
+	agents.RecordAudit(ctx, agentcontract.AuditLog{
 		UserID:     p.UserID,
 		TokenID:    p.TokenID,
 		ClientName: &client,

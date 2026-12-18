@@ -12,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	agentapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/app"
+	agentcontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/contract"
 	aiapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/app"
 	aimcp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/delivery/mcp"
 	docapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
@@ -61,15 +62,20 @@ func NewHandler(deps Dependencies) http.Handler {
 			"Prefer patch_document_content for section or personalInfo field updates; both patch_document_content and update_document_content require expectedUpdatedAt and reject stale writes with CONFLICT_STALE_DOCUMENT.",
 	})
 
+	// Leave the recorder a nil interface (not a typed nil) when no agent service is wired.
+	var auditor agentcontract.AuditRecorder
+	if deps.Agents != nil {
+		auditor = deps.Agents
+	}
 	docmcp.Register(server, docmcp.Dependencies{
 		Docs:        deps.Docs,
-		Agents:      deps.Agents,
+		Agents:      auditor,
 		Broker:      deps.Broker,
 		PDFRenderer: deps.PDFRenderer,
 	})
 	trackermcp.Register(server, trackermcp.Dependencies{
 		Tracker: deps.Tracker,
-		Agents:  deps.Agents,
+		Agents:  auditor,
 	})
 	aimcp.Register(server, deps.AI)
 

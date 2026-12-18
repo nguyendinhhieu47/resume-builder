@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/domain"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
@@ -126,18 +126,18 @@ func (s *Service) RevokeToken(ctx context.Context, userID, tokenID uuid.UUID) er
 }
 
 // AuthenticateToken implements middleware.AgentTokenAuthenticator for ezcv_pair_* and ezcv_pat_* bearer tokens.
-func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (middleware.AuthPrincipal, error) {
+func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (auth.Principal, error) {
 	clean := strings.TrimSpace(rawToken)
 	if clean == "" {
-		return middleware.AuthPrincipal{}, errs.Unauthorized("UNAUTHORIZED", "Missing agent token")
+		return auth.Principal{}, errs.Unauthorized("UNAUTHORIZED", "Missing agent token")
 	}
 	tok, owner, err := s.tokens.GetByHashWithOwner(ctx, domain.HashToken(clean))
 	if err != nil {
-		return middleware.AuthPrincipal{}, errs.Unauthorized("UNAUTHORIZED", "Invalid agent token")
+		return auth.Principal{}, errs.Unauthorized("UNAUTHORIZED", "Invalid agent token")
 	}
 	now := s.nowFn()
 	if !tok.IsActive(now) {
-		return middleware.AuthPrincipal{}, errs.Unauthorized("TOKEN_EXPIRED", "Agent token is expired or revoked")
+		return auth.Principal{}, errs.Unauthorized("TOKEN_EXPIRED", "Agent token is expired or revoked")
 	}
 	nextExp := tok.NextSlidingExpiry(now)
 	_ = s.tokens.TouchUsage(ctx, tok.ID, now, nextExp)
@@ -147,7 +147,7 @@ func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (middl
 		clientName = *tok.ClientName
 	}
 	tid := tok.ID
-	return middleware.AuthPrincipal{
+	return auth.Principal{
 		UserID:      tok.UserID,
 		Role:        owner.Role,
 		IsAnonymous: owner.IsAnonymous,

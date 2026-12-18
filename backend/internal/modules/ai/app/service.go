@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/netguard"
 )
 
 type AssistCommand struct {
@@ -94,7 +94,7 @@ func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string,
 	}
 
 	if ip := net.ParseIP(host); ip != nil {
-		if safehttp.IsBlockedIP(ip) {
+		if netguard.IsBlockedIP(ip) {
 			return "", errs.Validation("UNSAFE_BASE_URL", "Private IP addresses are not allowed in baseUrl")
 		}
 		return raw, nil
@@ -107,7 +107,7 @@ func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string,
 		return "", errs.Validation("UNSAFE_BASE_URL", "AI baseUrl host could not be resolved")
 	}
 	for _, addr := range ips {
-		if safehttp.IsBlockedIP(addr.IP) {
+		if netguard.IsBlockedIP(addr.IP) {
 			return "", errs.Validation("UNSAFE_BASE_URL", "Resolved private IP address is not allowed in baseUrl")
 		}
 	}

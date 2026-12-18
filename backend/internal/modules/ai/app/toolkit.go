@@ -7,7 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
-	docdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
+	doccontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/contract"
 )
 
 type TemplateMeta struct {
@@ -222,11 +222,11 @@ func (st *agentSessionState) executeTool(call domain.ToolCall) (string, *domain.
 		if err != nil {
 			return `{"error":"failed to serialize patch"}`, nil
 		}
-		merged, err := docdomain.MergeContentPatch(st.workingContent, patchRaw)
+		merged, err := doccontract.MergeContentPatch(st.workingContent, patchRaw)
 		if err != nil {
 			return fmt.Sprintf(`{"error":%q}`, err.Error()), nil
 		}
-		if err := docdomain.ValidateContent(docdomain.DocTypeResume, merged); err != nil {
+		if err := doccontract.ValidateContent(doccontract.DocTypeResume, merged); err != nil {
 			return fmt.Sprintf(`{"error":%q,"hint":"Fix invalid fields or missing required fields/UUIDs and retry patch_cv_content."}`, err.Error()), nil
 		}
 
@@ -333,7 +333,7 @@ func (st *agentSessionState) executeTool(call domain.ToolCall) (string, *domain.
 			return `{"error":"content object is required"}`, nil
 		}
 		contentRaw, _ := json.Marshal(args.Content)
-		if err := docdomain.ValidateContent(docdomain.DocTypeCoverLetter, contentRaw); err != nil {
+		if err := doccontract.ValidateContent(doccontract.DocTypeCoverLetter, contentRaw); err != nil {
 			return fmt.Sprintf(`{"error":%q,"hint":"Ensure sender.fullName and recipient objects are valid."}`, err.Error()), nil
 		}
 		tpl := strings.TrimSpace(args.TemplateID)
