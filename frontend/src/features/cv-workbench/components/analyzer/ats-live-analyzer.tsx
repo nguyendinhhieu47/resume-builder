@@ -23,6 +23,7 @@ import {
 import { InfoTooltip } from '@/components';
 import type { AiProvider, AiReviewResponse } from '@/contracts/ai.contract';
 import { readScopedJson, WORKSPACE_KEYS } from '@/lib/workspace-store';
+import { ensureSession } from '@/lib/auth/ensure-session';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { JdMatcherForm } from '../editor/jd-matcher-form';
 import styles from './ats-live-analyzer.module.css';
@@ -103,6 +104,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
     const aiCfg = readScopedJson<StoredAiSettings>(WORKSPACE_KEYS.aiSettings, {});
 
     try {
+      await ensureSession();
       const res = await fetch('/api/proxy/ai/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

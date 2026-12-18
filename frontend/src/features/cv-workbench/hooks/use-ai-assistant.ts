@@ -26,6 +26,7 @@ import {
   writeScopedJson,
 } from '@/lib/workspace-store';
 import type { UseCvBuilderReturn } from './use-cv-builder';
+import { ensureSession } from '@/lib/auth/ensure-session';
 import {
   applyContentPatchToCv,
   applyDesignPatchToCv,
@@ -208,6 +209,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       const currentSettings = settingsRef.current;
 
       try {
+        await ensureSession();
         const res = await fetch('/api/proxy/ai/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },

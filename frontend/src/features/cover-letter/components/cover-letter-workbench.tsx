@@ -29,6 +29,7 @@ import {
   writeScopedJson,
 } from '@/lib/workspace-store';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
+import { ensureSession } from '@/lib/auth/ensure-session';
 import {
   downloadCoverLetterPdf,
   exportCoverLetterJson,
@@ -190,6 +191,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
       if (cfg.provider) provider = cfg.provider;
       if (cfg.apiKey) apiKey = cfg.apiKey;
 
+      await ensureSession();
       const res = await fetch('/api/proxy/ai/assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

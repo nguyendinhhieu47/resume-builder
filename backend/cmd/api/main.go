@@ -208,8 +208,10 @@ func main() {
 	go runGuestCleanupLoop(ctx, logger, identitySvc)
 
 	// ── HTTP & MCP Transport Handlers ────────────────────────────────────────
-	aiLimiter := ratelimit.NewLimiter(30, time.Minute)
-	aiChatLimiter := ratelimit.NewLimiter(15, time.Minute)
+	aiLimiters := aihttp.Limiters{
+		Assist: ratelimit.NewLimiter(30, time.Minute),
+		Chat:   ratelimit.NewLimiter(15, time.Minute),
+	}
 
 	identityHandler := idhttp.NewHandler(identitySvc, cfg.JWTSecret, checkUserExists, idhttp.RateLimiters{
 		Guest:      ratelimit.NewLimiter(5, time.Hour),
@@ -274,32 +276,13 @@ func main() {
 			})
 		})
 
-		api.Post("/ai/assist", func(w http.ResponseWriter, r *http.Request) {
-			if !aiLimiter.Allow(ratelimit.ClientIP(r)) {
-				httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "AI assist rate limit exceeded"))
-				return
-			}
-			aiHandler.Assist(w, r)
-		})
-		api.Post("/ai/chat", func(w http.ResponseWriter, r *http.Request) {
-			if !aiChatLimiter.Allow(ratelimit.ClientIP(r)) {
-				httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "AI chat rate limit exceeded"))
-				return
-			}
-			aiHandler.Chat(w, r)
-		})
-		api.Post("/ai/review", func(w http.ResponseWriter, r *http.Request) {
-			if !aiChatLimiter.Allow(ratelimit.ClientIP(r)) {
-				httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "AI review rate limit exceeded"))
-				return
-			}
-			aiHandler.Review(w, r)
-		})
 		api.Get("/public/{username}/{slug}", documentHandler.GetPublic)
 		api.Mount("/auth", identityHandler.Routes())
 
 		api.Group(func(priv chi.Router) {
 			priv.Use(middleware.RequireAuthWithUserCheck(cfg.JWTSecret, checkUserExists))
+
+			priv.Mount("/ai", aiHandler.Routes(aiLimiters))
 
 			priv.Get("/events", realtime.EventsHandler(eventBroker))
 			priv.Get("/cv/active", documentHandler.ActiveResume)
