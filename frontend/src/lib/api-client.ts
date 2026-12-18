@@ -62,7 +62,8 @@ async function trySilentClientRefresh(): Promise<boolean> {
     })
       .then(async (res) => {
         if (res.ok) return true;
-        // Another tab refreshed first and already set fresh cookies: retry instead of failing.
+        // Another tab just rotated this token. The retry usually succeeds because that tab has
+        // normally stored fresh cookies by now; a lost race costs one failed call.
         const body = await res.json().catch(() => ({}));
         return isConcurrentRefreshFailure((body as { code?: unknown }).code);
       })

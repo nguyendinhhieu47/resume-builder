@@ -236,7 +236,9 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 		consumed, consumeErr := s.tokens.Consume(txCtx, s.issuer.HashRefreshToken(clean), now)
 		if consumeErr != nil {
 			if errs.IsKind(consumeErr, errs.KindNotFound) {
-				return errs.Unauthorized("INVALID_TOKEN", "Refresh token expired or invalid")
+				// Missing, expired or revoked: the session is dead. Distinct from the
+				// grace-window INVALID_TOKEN so clients know whether to clear cookies.
+				return errs.Unauthorized("SESSION_EXPIRED", "Refresh session expired or revoked")
 			}
 			return consumeErr
 		}

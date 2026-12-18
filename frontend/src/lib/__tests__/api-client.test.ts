@@ -92,6 +92,25 @@ test('a refresh 401 INVALID_TOKEN (concurrent tab) retries the original request 
   );
 });
 
+test('a refresh 401 SESSION_EXPIRED (dead session) does not retry and throws once', async () => {
+  await inBrowser(
+    (url) =>
+      url === '/api/auth/refresh'
+        ? json(401, { code: 'SESSION_EXPIRED' })
+        : json(401, { code: 'UNAUTHORIZED' }),
+    async (calls) => {
+      await assert.rejects(
+        apiClient('/documents/d1'),
+        (err: unknown) => err instanceof ApiError && err.status === 401
+      );
+      assert.deepEqual(
+        calls.map((c) => c.url),
+        ['/api/v1/documents/d1', '/api/auth/refresh']
+      );
+    }
+  );
+});
+
 test('a 404 with mock mode off throws ApiError instead of falling back to mockData', async () => {
   await inBrowser(
     () => json(404, { code: 'NOT_FOUND', message: 'gone' }),

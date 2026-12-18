@@ -48,6 +48,7 @@ sql:
       - "migrations/0001_init.sql"
       - "migrations/0002_guest_and_mcp.sql"
       - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
     queries: "internal/modules/tracker/infra/queries.sql"
     gen:
       go:
@@ -77,6 +78,7 @@ sql:
       - "migrations/0001_init.sql"
       - "migrations/0002_guest_and_mcp.sql"
       - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
     queries: "internal/modules/agentaccess/infra/queries.sql"
     gen:
       go:
@@ -91,6 +93,7 @@ sql:
       - "migrations/0001_init.sql"
       - "migrations/0002_guest_and_mcp.sql"
       - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
     queries: "internal/modules/document/infra/queries.sql"
     gen:
       go:

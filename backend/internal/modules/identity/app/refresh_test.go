@@ -37,6 +37,12 @@ func requireCode(t *testing.T, err error, code string) {
 	}
 }
 
+func TestRefresh_UnknownOrExpiredTokenIsSessionExpired(t *testing.T) {
+	svc, _, _, _ := newRefreshFixture(t)
+	_, err := svc.Refresh(context.Background(), "never-issued")
+	requireCode(t, err, "SESSION_EXPIRED")
+}
+
 func TestRefresh_RotatesWithinFamily(t *testing.T) {
 	svc, tokens, _, first := newRefreshFixture(t)
 	familyBefore := tokens.families["hash:"+first.RefreshToken]

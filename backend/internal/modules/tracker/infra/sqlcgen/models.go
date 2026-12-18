@@ -91,11 +91,13 @@ type JobApplication struct {
 }
 
 type RefreshToken struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	TokenHash string
-	ExpiresAt time.Time
-	CreatedAt time.Time
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  string
+	ExpiresAt  time.Time
+	CreatedAt  time.Time
+	FamilyID   uuid.UUID
+	ConsumedAt *time.Time
 }
 
 type User struct {
