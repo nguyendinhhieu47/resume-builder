@@ -73,6 +73,25 @@ test('a 401 with mock mode off throws ApiError instead of falling back to mockDa
   );
 });
 
+test('a refresh 401 INVALID_TOKEN (concurrent tab) retries the original request once', async () => {
+  let documentCalls = 0;
+  await inBrowser(
+    (url) => {
+      if (url === '/api/auth/refresh') return json(401, { code: 'INVALID_TOKEN' });
+      documentCalls += 1;
+      return documentCalls === 1 ? json(401, { code: 'UNAUTHORIZED' }) : json(200, { id: 'd1' });
+    },
+    async (calls) => {
+      const data = await apiClient<{ id: string }>('/documents/d1');
+      assert.deepEqual(data, { id: 'd1' });
+      assert.deepEqual(
+        calls.map((c) => c.url),
+        ['/api/v1/documents/d1', '/api/auth/refresh', '/api/v1/documents/d1']
+      );
+    }
+  );
+});
+
 test('a 404 with mock mode off throws ApiError instead of falling back to mockData', async () => {
   await inBrowser(
     () => json(404, { code: 'NOT_FOUND', message: 'gone' }),

@@ -7,6 +7,7 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 import { AuthResponseSchema } from '@/contracts/auth.contract';
+import { isConcurrentRefreshFailure } from '@/lib/auth/refresh-failure';
 import { backendClientIpHeaders, isSameOriginRequest } from '@/lib/auth/security-helpers';
 import { setAuthCookies, clearAuthCookies } from '@/lib/auth/session';
 import { ALLOW_OFFLINE_MOCK_AUTH, backendApiUrl } from '@/lib/env.server';
@@ -49,6 +50,14 @@ export async function POST(request: Request) {
           return NextResponse.json(
             { code: 'RATE_LIMITED', message: 'Too many token refresh attempts; please wait' },
             { status: 429 }
+          );
+        }
+        const upstreamBody = await upstream.json().catch(() => ({}));
+        if (isConcurrentRefreshFailure((upstreamBody as { code?: unknown }).code)) {
+          // Another tab rotated this token moments ago and already set fresh cookies; keep them.
+          return NextResponse.json(
+            { code: 'INVALID_TOKEN', message: 'Token was refreshed concurrently' },
+            { status: 401 }
           );
         }
         await clearAuthCookies();

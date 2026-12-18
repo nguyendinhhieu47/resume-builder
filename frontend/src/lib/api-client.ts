@@ -10,6 +10,7 @@
 
 import { z } from 'zod';
 
+import { isConcurrentRefreshFailure } from './auth/refresh-failure.ts';
 import { backendApiUrl } from './backend-url.ts';
 import { RETRY_DELAYS_MS, defaultSleep, shouldRetry } from './retry-policy.ts';
 
@@ -59,7 +60,12 @@ async function trySilentClientRefresh(): Promise<boolean> {
       credentials: 'include',
       cache: 'no-store',
     })
-      .then((res) => res.ok)
+      .then(async (res) => {
+        if (res.ok) return true;
+        // Another tab refreshed first and already set fresh cookies: retry instead of failing.
+        const body = await res.json().catch(() => ({}));
+        return isConcurrentRefreshFailure((body as { code?: unknown }).code);
+      })
       .catch(() => false)
       .finally(() => {
         refreshInFlight = null;
