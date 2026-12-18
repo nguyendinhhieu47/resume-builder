@@ -168,3 +168,33 @@ func TestPairingGuestLimitsAndAuth(t *testing.T) {
 		t.Fatalf("expected 2nd pairing slot after revoke, got %v", err)
 	}
 }
+
+func TestAuthenticateToken_ThrottlesTouch(t *testing.T) {
+	repo := newMemAgentTokenRepo()
+	svc := NewService(uow.Noop{}, repo, &memAuditRepo{})
+	now := time.Now().UTC()
+	svc.nowFn = func() time.Time { return now }
+
+	issued, err := svc.CreatePAT(context.Background(), uuid.New(), false, CreatePATCommand{Name: "Laptop"})
+	if err != nil {
+		t.Fatalf("create PAT: %v", err)
+	}
+	authenticate := func() {
+		t.Helper()
+		if _, err := svc.AuthenticateToken(context.Background(), issued.RawToken); err != nil {
+			t.Fatalf("authenticate: %v", err)
+		}
+	}
+
+	authenticate() // never used before: touches
+	now = now.Add(10 * time.Second)
+	authenticate() // within a minute: skipped
+	if len(repo.touched) != 1 {
+		t.Fatalf("expected 1 touch within the minute, got %d", len(repo.touched))
+	}
+	now = now.Add(time.Minute)
+	authenticate()
+	if len(repo.touched) != 2 {
+		t.Fatalf("expected touch after a minute, got %d", len(repo.touched))
+	}
+}

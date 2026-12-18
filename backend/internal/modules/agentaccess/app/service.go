@@ -125,6 +125,9 @@ func (s *Service) RevokeToken(ctx context.Context, userID, tokenID uuid.UUID) er
 	return s.tokens.Revoke(ctx, userID, tokenID)
 }
 
+// tokenTouchInterval bounds how often AuthenticateToken writes token usage.
+const tokenTouchInterval = time.Minute
+
 // AuthenticateToken implements middleware.AgentTokenAuthenticator for ezcv_pair_* and ezcv_pat_* bearer tokens.
 func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (auth.Principal, error) {
 	clean := strings.TrimSpace(rawToken)
@@ -139,8 +142,10 @@ func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (auth.
 	if !tok.IsActive(now) {
 		return auth.Principal{}, errs.Unauthorized("TOKEN_EXPIRED", "Agent token is expired or revoked")
 	}
-	nextExp := tok.NextSlidingExpiry(now)
-	_ = s.tokens.TouchUsage(ctx, tok.ID, now, nextExp)
+	// Throttled: one usage write per token per minute is enough for last-used and sliding expiry.
+	if tok.LastUsedAt == nil || now.Sub(*tok.LastUsedAt) >= tokenTouchInterval {
+		_ = s.tokens.TouchUsage(ctx, tok.ID, now, tok.NextSlidingExpiry(now))
+	}
 
 	clientName := ""
 	if tok.ClientName != nil {

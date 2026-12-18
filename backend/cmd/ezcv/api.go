@@ -154,7 +154,8 @@ func runAPI(ctx context.Context) int {
 	}
 	docOwnerCheck := docOwnerCheckerAdapter{docs: docRepo}
 
-	checkUserExists := func(ctx context.Context, userID uuid.UUID) (bool, error) {
+	// Per-instance optimisation only: positives are cached for 30s, so a deleted user is rejected within that bound.
+	checkUserExists := middleware.CachedUserExists(func(ctx context.Context, userID uuid.UUID) (bool, error) {
 		_, getErr := userRepo.GetByID(ctx, userID)
 		if getErr == nil {
 			return true, nil
@@ -164,7 +165,7 @@ func runAPI(ctx context.Context) int {
 			return false, nil
 		}
 		return false, getErr
-	}
+	}, 30*time.Second, 10_000, time.Now)
 
 	// ── Application Services (DDD Use Cases) ─────────────────────────────────
 	identitySvc := idapp.NewService(txManager, userRepo, refreshTokenRepo, hasher, tokenIssuer, guestTransfer)
