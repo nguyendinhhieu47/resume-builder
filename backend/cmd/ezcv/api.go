@@ -41,6 +41,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/health"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/idempotency"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/mcpserver"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"

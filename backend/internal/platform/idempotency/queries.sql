@@ -1,7 +1,10 @@
 -- name: ClaimKey :execrows
 INSERT INTO idempotency_keys (user_id, key, request_hash)
 VALUES ($1, $2, $3)
-ON CONFLICT (user_id, key) DO NOTHING;
+ON CONFLICT (user_id, key) DO UPDATE SET created_at = now()
+WHERE idempotency_keys.status_code = 0
+  AND idempotency_keys.request_hash = EXCLUDED.request_hash
+  AND idempotency_keys.created_at < sqlc.arg(stale_before)::timestamptz;
 
 -- name: GetKey :one
 SELECT request_hash, status_code, response_body, content_type

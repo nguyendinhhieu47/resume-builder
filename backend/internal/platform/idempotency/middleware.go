@@ -101,10 +101,7 @@ func Middleware(store Store) func(http.Handler) http.Handler {
 
 func replay(w http.ResponseWriter, r *http.Request, existing Record, hash []byte) {
 	if !bytes.Equal(existing.RequestHash, hash) {
-		httpx.WriteJSON(w, http.StatusUnprocessableEntity, map[string]any{
-			"code":    "IDEMPOTENCY_KEY_REUSED",
-			"message": "This Idempotency-Key was already used with a different request",
-		})
+		httpx.WriteError(w, r, errs.Unprocessable("IDEMPOTENCY_KEY_REUSED", "This Idempotency-Key was already used with a different request"))
 		return
 	}
 	if existing.StatusCode == 0 {

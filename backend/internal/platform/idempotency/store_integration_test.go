@@ -98,3 +98,48 @@ func TestStore_ReleaseAndDeleteOlderThan(t *testing.T) {
 		t.Fatalf("deleted = %d, want 1", n)
 	}
 }
+
+func TestStore_StaleInProgressClaimCanBeTakenOver(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	store := idempotency.NewPGStore(pool)
+	user := uuid.New()
+
+	if claimed, _, err := store.Claim(ctx, user, "k", []byte("h")); err != nil || !claimed {
+		t.Fatalf("first claim = %v, %v", claimed, err)
+	}
+	// Fresh in-progress claim: no takeover.
+	if claimed, _, err := store.Claim(ctx, user, "k", []byte("h")); err != nil || claimed {
+		t.Fatalf("fresh claim taken over = %v, %v", claimed, err)
+	}
+
+	backdate := func() {
+		t.Helper()
+		if _, err := pool.Exec(ctx, "UPDATE idempotency_keys SET created_at = now() - interval '10 minutes'"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Stale claim, different hash: still refused.
+	backdate()
+	if claimed, existing, err := store.Claim(ctx, user, "k", []byte("other")); err != nil || claimed || string(existing.RequestHash) != "h" {
+		t.Fatalf("different hash = %v, %+v, %v", claimed, existing, err)
+	}
+
+	// Stale claim, same hash: taken over exactly once.
+	if claimed, _, err := store.Claim(ctx, user, "k", []byte("h")); err != nil || !claimed {
+		t.Fatalf("stale takeover = %v, %v", claimed, err)
+	}
+	if claimed, _, err := store.Claim(ctx, user, "k", []byte("h")); err != nil || claimed {
+		t.Fatalf("takeover must refresh the claim, got claimed=%v err=%v", claimed, err)
+	}
+
+	// A completed record is never taken over, however old.
+	if err := store.Complete(ctx, user, "k", idempotency.Record{StatusCode: 201}); err != nil {
+		t.Fatal(err)
+	}
+	backdate()
+	if claimed, existing, err := store.Claim(ctx, user, "k", []byte("h")); err != nil || claimed || existing.StatusCode != 201 {
+		t.Fatalf("completed record = %v, %+v, %v", claimed, existing, err)
+	}
+}

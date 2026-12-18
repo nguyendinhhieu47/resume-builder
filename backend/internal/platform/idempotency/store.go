@@ -16,6 +16,11 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/idempotency/sqlcgen"
 )
 
+// StaleClaimAfter is how long an in-progress claim blocks retries. It exceeds
+// the 300 s function limit, so an older claim belongs to a dead instance and a
+// retry with the same request hash may take it over.
+const StaleClaimAfter = 5 * time.Minute
+
 // Record is what is stored for a key. StatusCode 0 means the request was
 // claimed and has not finished yet.
 type Record struct {
@@ -51,12 +56,12 @@ func NewPGStore(pool *pgxpool.Pool) *PGStore {
 }
 
 // Claim inserts the key with status 0. Losing the insert race returns the
-// winner's record.
+// winner's record; a stale in-progress claim with the same hash is taken over.
 func (s *PGStore) Claim(ctx context.Context, userID uuid.UUID, key string, requestHash []byte) (bool, Record, error) {
 	// The row can vanish between the failed insert and the read (a 5xx
 	// release), so retry the pair once.
 	for range 2 {
-		n, err := s.q.ClaimKey(ctx, sqlcgen.ClaimKeyParams{UserID: userID, Key: key, RequestHash: requestHash})
+		n, err := s.q.ClaimKey(ctx, sqlcgen.ClaimKeyParams{UserID: userID, Key: key, RequestHash: requestHash, StaleBefore: time.Now().Add(-StaleClaimAfter)})
 		if err != nil {
 			return false, Record{}, fmt.Errorf("claim idempotency key: %w", err)
 		}

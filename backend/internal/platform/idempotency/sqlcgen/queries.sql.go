@@ -15,17 +15,26 @@ import (
 const claimKey = `-- name: ClaimKey :execrows
 INSERT INTO idempotency_keys (user_id, key, request_hash)
 VALUES ($1, $2, $3)
-ON CONFLICT (user_id, key) DO NOTHING
+ON CONFLICT (user_id, key) DO UPDATE SET created_at = now()
+WHERE idempotency_keys.status_code = 0
+  AND idempotency_keys.request_hash = EXCLUDED.request_hash
+  AND idempotency_keys.created_at < $4::timestamptz
 `
 
 type ClaimKeyParams struct {
 	UserID      uuid.UUID
 	Key         string
 	RequestHash []byte
+	StaleBefore time.Time
 }
 
 func (q *Queries) ClaimKey(ctx context.Context, arg ClaimKeyParams) (int64, error) {
-	result, err := q.db.Exec(ctx, claimKey, arg.UserID, arg.Key, arg.RequestHash)
+	result, err := q.db.Exec(ctx, claimKey,
+		arg.UserID,
+		arg.Key,
+		arg.RequestHash,
+		arg.StaleBefore,
+	)
 	if err != nil {
 		return 0, err
 	}
