@@ -19,12 +19,12 @@ import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import { useShallowQueryParam } from '@/lib/url-state';
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
 import {
-  type StoredDocumentRecord,
+  type StoredDocumentSummary,
   fetchJobApplications,
   createJobApplication,
   updateJobApplicationItem,
   deleteJobApplicationItem,
-  fetchWorkspaceDocuments,
+  fetchWorkspaceDocumentSummaries,
 } from '@/lib/workspace-store';
 import styles from './job-tracker-view.module.css';
 
@@ -46,7 +46,7 @@ export function JobTrackerView() {
   );
 
   const [items, setItems] = useState<JobApplication[]>([]);
-  const [docs, setDocs] = useState<StoredDocumentRecord[]>([]);
+  const [docs, setDocs] = useState<StoredDocumentSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useShallowQueryParam('view', {
     defaultValue: 'kanban',
@@ -74,7 +74,7 @@ export function JobTrackerView() {
         try {
           const [apps, workspaceDocs] = await Promise.all([
             fetchJobApplications(),
-            fetchWorkspaceDocuments(false),
+            fetchWorkspaceDocumentSummaries(),
           ]);
           if (!active) return;
           setItems(apps);

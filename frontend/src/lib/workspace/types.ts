@@ -22,6 +22,9 @@ export type StoredDocumentRecord = {
   updatedAt: string;
 };
 
+/** List-view projection returned by `GET /documents?view=summary` (no CV content or design). */
+export type StoredDocumentSummary = Omit<StoredDocumentRecord, 'content' | 'designConfig'>;
+
 export interface ClientUserCookie {
   id: string;
   username?: string;

@@ -68,6 +68,10 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID, includeTrashed boo
 	return s.docs.ListByUser(ctx, userID, includeTrashed)
 }
 
+func (s *Service) ListSummaries(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+	return s.docs.ListSummariesByUser(ctx, userID, includeTrashed)
+}
+
 func (s *Service) Create(ctx context.Context, params domain.NewDocumentParams, isGuest ...bool) (domain.Document, error) {
 	guest := len(isGuest) > 0 && isGuest[0]
 	if params.LinkedResumeID != nil && *params.LinkedResumeID != uuid.Nil {
@@ -228,7 +232,7 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 			}
 		}
 		if cmd.AutoSnapshotLabel != nil {
-			snap, snapErr := s.versions.Create(txCtx, domain.NewSnapshot(doc, cmd.AutoSnapshotLabel))
+			snap, snapErr := s.snapshot(txCtx, doc, cmd.AutoSnapshotLabel)
 			if snapErr != nil {
 				return snapErr
 			}
@@ -320,7 +324,7 @@ func (s *Service) CreateVersion(ctx context.Context, userID, docID uuid.UUID, la
 		if getErr != nil {
 			return getErr
 		}
-		ver, createErr := s.versions.Create(txCtx, domain.NewSnapshot(doc, label))
+		ver, createErr := s.snapshot(txCtx, doc, label)
 		if createErr != nil {
 			return createErr
 		}
@@ -347,7 +351,7 @@ func (s *Service) RestoreVersion(ctx context.Context, userID, docID, versionID u
 			return verErr
 		}
 		if snapLabel != nil {
-			snap, snapErr := s.versions.Create(txCtx, domain.NewSnapshot(doc, snapLabel))
+			snap, snapErr := s.snapshot(txCtx, doc, snapLabel)
 			if snapErr != nil {
 				return snapErr
 			}
@@ -376,4 +380,17 @@ func (s *Service) GetPublic(ctx context.Context, username, slug, password string
 		doc.ViewCount++
 	}
 	return doc, nil
+}
+
+// snapshot stores a version and prunes history beyond MaxVersionsPerDocument.
+// It must run inside the caller's transaction so insert and prune are atomic.
+func (s *Service) snapshot(ctx context.Context, doc domain.Document, label *string) (domain.DocumentVersion, error) {
+	ver, err := s.versions.Create(ctx, domain.NewSnapshot(doc, label))
+	if err != nil {
+		return domain.DocumentVersion{}, err
+	}
+	if _, err := s.versions.Prune(ctx, doc.ID, domain.MaxVersionsPerDocument); err != nil {
+		return domain.DocumentVersion{}, err
+	}
+	return ver, nil
 }

@@ -48,6 +48,9 @@ func (r *stubDocRepo) ListByUser(_ context.Context, uid uuid.UUID, _ bool) ([]do
 	}
 	return out, nil
 }
+func (r *stubDocRepo) ListSummariesByUser(ctx context.Context, uid uuid.UUID, includeTrashed bool) ([]docdomain.Document, error) {
+	return r.ListByUser(ctx, uid, includeTrashed)
+}
 func (r *stubDocRepo) CountActiveByUser(_ context.Context, uid uuid.UUID) (int, error) {
 	c := 0
 	for _, d := range r.docs {
@@ -107,6 +110,7 @@ func (r *stubVerRepo) Create(_ context.Context, v docdomain.DocumentVersion) (do
 	r.versions = append(r.versions, v)
 	return v, nil
 }
+func (r *stubVerRepo) Prune(context.Context, uuid.UUID, int) (int64, error) { return 0, nil }
 func (r *stubVerRepo) ListByDocument(_ context.Context, docID uuid.UUID) ([]docdomain.DocumentVersion, error) {
 	var out []docdomain.DocumentVersion
 	for _, v := range r.versions {

@@ -61,6 +61,14 @@ func toDomainDocument(row sqlcgen.Document) domain.Document {
 	}
 }
 
+// toDomainSummary maps a summary row; Content and DesignConfig stay nil on purpose.
+func toDomainSummary(row sqlcgen.Document) domain.Document {
+	doc := toDomainDocument(row)
+	doc.Content = nil
+	doc.DesignConfig = nil
+	return doc
+}
+
 func toDomainVersion(row sqlcgen.DocumentVersion) domain.DocumentVersion {
 	return domain.DocumentVersion{
 		ID:           row.ID,
@@ -113,6 +121,39 @@ func (r *PostgresDocumentRepo) ListByUser(ctx context.Context, userID uuid.UUID,
 	out := make([]domain.Document, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, toDomainDocument(row))
+	}
+	return out, nil
+}
+
+func (r *PostgresDocumentRepo) ListSummariesByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+	q := sqlcgen.New(postgres.Executor(ctx, r.pool))
+	out := make([]domain.Document, 0)
+	if includeTrashed {
+		rows, err := q.ListTrashedDocumentSummariesByUser(ctx, userID)
+		if err != nil {
+			return nil, errs.Internal("DB_LIST_DOCUMENTS", "Failed to list documents", err)
+		}
+		for _, row := range rows {
+			out = append(out, toDomainSummary(sqlcgen.Document{
+				ID: row.ID, UserID: row.UserID, DocType: row.DocType, LinkedResumeID: row.LinkedResumeID,
+				Title: row.Title, Slug: row.Slug, TemplateID: row.TemplateID, Status: row.Status, AtsScore: row.AtsScore,
+				IsPublic: row.IsPublic, SharePasswordHash: row.SharePasswordHash, ViewCount: row.ViewCount,
+				DownloadCount: row.DownloadCount, DeletedAt: row.DeletedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+			}))
+		}
+		return out, nil
+	}
+	rows, err := q.ListActiveDocumentSummariesByUser(ctx, userID)
+	if err != nil {
+		return nil, errs.Internal("DB_LIST_DOCUMENTS", "Failed to list documents", err)
+	}
+	for _, row := range rows {
+		out = append(out, toDomainSummary(sqlcgen.Document{
+			ID: row.ID, UserID: row.UserID, DocType: row.DocType, LinkedResumeID: row.LinkedResumeID,
+			Title: row.Title, Slug: row.Slug, TemplateID: row.TemplateID, Status: row.Status, AtsScore: row.AtsScore,
+			IsPublic: row.IsPublic, SharePasswordHash: row.SharePasswordHash, ViewCount: row.ViewCount,
+			DownloadCount: row.DownloadCount, DeletedAt: row.DeletedAt, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		}))
 	}
 	return out, nil
 }
@@ -291,6 +332,17 @@ func (r *PostgresVersionRepo) Create(ctx context.Context, v domain.DocumentVersi
 		return domain.DocumentVersion{}, errs.Internal("DB_CREATE_VERSION", "Failed to save document version", err)
 	}
 	return toDomainVersion(row), nil
+}
+
+func (r *PostgresVersionRepo) Prune(ctx context.Context, docID uuid.UUID, keep int) (int64, error) {
+	removed, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).PruneDocumentVersions(ctx, sqlcgen.PruneDocumentVersionsParams{
+		DocumentID: docID,
+		Keep:       int32(keep),
+	})
+	if err != nil {
+		return 0, errs.Internal("DB_PRUNE_VERSIONS", "Failed to prune document versions", err)
+	}
+	return removed, nil
 }
 
 func (r *PostgresVersionRepo) ListByDocument(ctx context.Context, docID uuid.UUID) ([]domain.DocumentVersion, error) {

@@ -8,6 +8,7 @@ package sqlcgen
 import (
 	"context"
 	"encoding/json"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -343,6 +344,72 @@ func (q *Queries) IncrementDocumentViewCount(ctx context.Context, id uuid.UUID) 
 	return err
 }
 
+const listActiveDocumentSummariesByUser = `-- name: ListActiveDocumentSummariesByUser :many
+SELECT
+    id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,
+    is_public, share_password_hash, view_count, download_count,
+    deleted_at, created_at, updated_at
+FROM documents
+WHERE user_id = $1 AND deleted_at IS NULL
+ORDER BY updated_at DESC
+`
+
+type ListActiveDocumentSummariesByUserRow struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	DocType           string
+	LinkedResumeID    *uuid.UUID
+	Title             string
+	Slug              string
+	TemplateID        string
+	Status            string
+	AtsScore          *int32
+	IsPublic          bool
+	SharePasswordHash *string
+	ViewCount         int32
+	DownloadCount     int32
+	DeletedAt         *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) ListActiveDocumentSummariesByUser(ctx context.Context, userID uuid.UUID) ([]ListActiveDocumentSummariesByUserRow, error) {
+	rows, err := q.db.Query(ctx, listActiveDocumentSummariesByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListActiveDocumentSummariesByUserRow{}
+	for rows.Next() {
+		var i ListActiveDocumentSummariesByUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.DocType,
+			&i.LinkedResumeID,
+			&i.Title,
+			&i.Slug,
+			&i.TemplateID,
+			&i.Status,
+			&i.AtsScore,
+			&i.IsPublic,
+			&i.SharePasswordHash,
+			&i.ViewCount,
+			&i.DownloadCount,
+			&i.DeletedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listActiveDocumentsByUser = `-- name: ListActiveDocumentsByUser :many
 SELECT
     id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,
@@ -461,6 +528,72 @@ func (q *Queries) ListDocumentsForOwnershipTransfer(ctx context.Context, userID 
 	return items, nil
 }
 
+const listTrashedDocumentSummariesByUser = `-- name: ListTrashedDocumentSummariesByUser :many
+SELECT
+    id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,
+    is_public, share_password_hash, view_count, download_count,
+    deleted_at, created_at, updated_at
+FROM documents
+WHERE user_id = $1 AND deleted_at IS NOT NULL AND deleted_at > NOW() - INTERVAL '30 days'
+ORDER BY deleted_at DESC
+`
+
+type ListTrashedDocumentSummariesByUserRow struct {
+	ID                uuid.UUID
+	UserID            uuid.UUID
+	DocType           string
+	LinkedResumeID    *uuid.UUID
+	Title             string
+	Slug              string
+	TemplateID        string
+	Status            string
+	AtsScore          *int32
+	IsPublic          bool
+	SharePasswordHash *string
+	ViewCount         int32
+	DownloadCount     int32
+	DeletedAt         *time.Time
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+func (q *Queries) ListTrashedDocumentSummariesByUser(ctx context.Context, userID uuid.UUID) ([]ListTrashedDocumentSummariesByUserRow, error) {
+	rows, err := q.db.Query(ctx, listTrashedDocumentSummariesByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTrashedDocumentSummariesByUserRow{}
+	for rows.Next() {
+		var i ListTrashedDocumentSummariesByUserRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.DocType,
+			&i.LinkedResumeID,
+			&i.Title,
+			&i.Slug,
+			&i.TemplateID,
+			&i.Status,
+			&i.AtsScore,
+			&i.IsPublic,
+			&i.SharePasswordHash,
+			&i.ViewCount,
+			&i.DownloadCount,
+			&i.DeletedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTrashedDocumentsByUser = `-- name: ListTrashedDocumentsByUser :many
 SELECT
     id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,
@@ -508,6 +641,30 @@ func (q *Queries) ListTrashedDocumentsByUser(ctx context.Context, userID uuid.UU
 		return nil, err
 	}
 	return items, nil
+}
+
+const pruneDocumentVersions = `-- name: PruneDocumentVersions :execrows
+DELETE FROM document_versions AS dv
+WHERE dv.id IN (
+    SELECT v.id
+    FROM document_versions AS v
+    WHERE v.document_id = $1
+    ORDER BY v.created_at DESC, v.id DESC
+    OFFSET $2
+)
+`
+
+type PruneDocumentVersionsParams struct {
+	DocumentID uuid.UUID
+	Keep       int32
+}
+
+func (q *Queries) PruneDocumentVersions(ctx context.Context, arg PruneDocumentVersionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, pruneDocumentVersions, arg.DocumentID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const restoreDocument = `-- name: RestoreDocument :one

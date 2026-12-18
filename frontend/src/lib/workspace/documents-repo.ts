@@ -9,6 +9,7 @@ import {
   makeSlug,
   readClientUserCookie,
   type StoredDocumentRecord,
+  type StoredDocumentSummary,
 } from './types';
 import {
   isGuestOwnedDocument,
@@ -105,6 +106,24 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
   }
   const all = getLocalDocuments();
   return includeTrash ? all.filter((d) => Boolean(d.deletedAt)) : all.filter((d) => !d.deletedAt);
+}
+
+/**
+ * Lightweight active-document list for pickers that never read CV content.
+ * Does not touch the local mirror (summaries must not overwrite full records).
+ */
+export async function fetchWorkspaceDocumentSummaries(): Promise<StoredDocumentSummary[]> {
+  if (hasActiveClientSession()) {
+    try {
+      const data = await apiClient<{ items: StoredDocumentSummary[] }>('/documents?view=summary', {
+        cache: 'no-store',
+      });
+      if (Array.isArray(data.items)) return data.items;
+    } catch {
+      // Fall through to local mirror when offline
+    }
+  }
+  return getLocalDocuments().filter((d) => !d.deletedAt);
 }
 
 export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {

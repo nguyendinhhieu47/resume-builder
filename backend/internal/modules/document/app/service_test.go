@@ -32,6 +32,14 @@ func (r *memDocRepo) ListByUser(_ context.Context, userID uuid.UUID, _ bool) ([]
 	}
 	return out, nil
 }
+func (r *memDocRepo) ListSummariesByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+	docs, _ := r.ListByUser(ctx, userID, includeTrashed)
+	for i := range docs {
+		docs[i].Content = nil
+		docs[i].DesignConfig = nil
+	}
+	return docs, nil
+}
 func (r *memDocRepo) CountActiveByUser(_ context.Context, userID uuid.UUID) (int, error) {
 	c := 0
 	for _, d := range r.docs {
@@ -96,12 +104,17 @@ func (r *memDocRepo) IncrementViewCount(_ context.Context, docID uuid.UUID) erro
 
 type memVerRepo struct {
 	created []domain.DocumentVersion
+	pruned  []int
 }
 
 func (r *memVerRepo) Create(_ context.Context, v domain.DocumentVersion) (domain.DocumentVersion, error) {
 	v.ID = uuid.New()
 	r.created = append(r.created, v)
 	return v, nil
+}
+func (r *memVerRepo) Prune(_ context.Context, _ uuid.UUID, keep int) (int64, error) {
+	r.pruned = append(r.pruned, keep)
+	return 0, nil
 }
 func (r *memVerRepo) ListByDocument(context.Context, uuid.UUID) ([]domain.DocumentVersion, error) {
 	return r.created, nil
@@ -337,5 +350,33 @@ func TestDocumentLinkedResumeOwnershipAndSharePasswordLimit(t *testing.T) {
 		SharePassword: &tooLong,
 	}); !errs.IsKind(pwErr, errs.KindValidation) {
 		t.Fatalf("expected KindValidation for >72 byte share password, got %v", pwErr)
+	}
+}
+
+func TestCreateVersion_PrunesBeyondLimit(t *testing.T) {
+	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
+	vers := &memVerRepo{}
+	svc := NewService(uow.Noop{}, repo, vers, stubHasher{})
+	uid := uuid.New()
+	doc, err := svc.Create(context.Background(), domain.NewDocumentParams{UserID: uid, Title: "CV"})
+	if err != nil {
+		t.Fatalf("create failed: %v", err)
+	}
+	if _, err := svc.CreateVersion(context.Background(), uid, doc.ID, nil); err != nil {
+		t.Fatalf("create version failed: %v", err)
+	}
+	if domain.MaxVersionsPerDocument != 50 {
+		t.Fatalf("MaxVersionsPerDocument = %d, want 50", domain.MaxVersionsPerDocument)
+	}
+	if len(vers.pruned) != 1 || vers.pruned[0] != domain.MaxVersionsPerDocument {
+		t.Fatalf("pruned = %v, want one call with keep=%d", vers.pruned, domain.MaxVersionsPerDocument)
+	}
+
+	label := "auto"
+	if _, _, err := svc.UpdateWithSnapshot(context.Background(), uid, doc.ID, UpdateCommand{AutoSnapshotLabel: &label}); err != nil {
+		t.Fatalf("update with snapshot failed: %v", err)
+	}
+	if len(vers.pruned) != 2 {
+		t.Fatalf("auto snapshot must prune too, prune calls = %d, want 2", len(vers.pruned))
 	}
 }

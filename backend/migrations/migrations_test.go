@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -19,8 +20,25 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/migrations"
 )
 
-// latestVersion is the highest migration version in this directory.
-const latestVersion = 3
+// migrationFiles are the NNNN_name.sql files in this directory; latestVersion is the
+// highest NNNN, so adding a migration never requires touching this test.
+var migrationFiles, latestVersion = discoverMigrations()
+
+func discoverMigrations() ([]string, int64) {
+	files, err := filepath.Glob("[0-9][0-9][0-9][0-9]_*.sql")
+	if err != nil || len(files) == 0 {
+		panic("no migration files found")
+	}
+	var latest int64
+	for _, f := range files {
+		v, err := strconv.ParseInt(f[:4], 10, 64)
+		if err != nil {
+			panic(err)
+		}
+		latest = max(latest, v)
+	}
+	return files, latest
+}
 
 func openDB(t *testing.T, pool *pgxpool.Pool) *sql.DB {
 	t.Helper()
@@ -94,8 +112,8 @@ func TestUpIsRepeatable(t *testing.T) {
 	if err := pool.QueryRow(ctx, "SELECT count(*) FROM goose_db_version WHERE version_id > 0").Scan(&rows); err != nil {
 		t.Fatalf("count goose rows: %v", err)
 	}
-	if rows != latestVersion {
-		t.Fatalf("goose history rows = %d, want %d", rows, latestVersion)
+	if rows != len(migrationFiles) {
+		t.Fatalf("goose history rows = %d, want %d", rows, len(migrationFiles))
 	}
 }
 

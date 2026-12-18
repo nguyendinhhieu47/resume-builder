@@ -7,6 +7,24 @@ FROM documents
 WHERE user_id = $1 AND deleted_at IS NULL
 ORDER BY updated_at DESC;
 
+-- name: ListActiveDocumentSummariesByUser :many
+SELECT
+    id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,
+    is_public, share_password_hash, view_count, download_count,
+    deleted_at, created_at, updated_at
+FROM documents
+WHERE user_id = $1 AND deleted_at IS NULL
+ORDER BY updated_at DESC;
+
+-- name: ListTrashedDocumentSummariesByUser :many
+SELECT
+    id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,
+    is_public, share_password_hash, view_count, download_count,
+    deleted_at, created_at, updated_at
+FROM documents
+WHERE user_id = $1 AND deleted_at IS NOT NULL AND deleted_at > NOW() - INTERVAL '30 days'
+ORDER BY deleted_at DESC;
+
 -- name: ListTrashedDocumentsByUser :many
 SELECT
     id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,
@@ -142,3 +160,13 @@ SELECT id, document_id, label, template_id, design_config, content, created_at
 FROM document_versions
 WHERE id = $1 AND document_id = $2
 LIMIT 1;
+
+-- name: PruneDocumentVersions :execrows
+DELETE FROM document_versions AS dv
+WHERE dv.id IN (
+    SELECT v.id
+    FROM document_versions AS v
+    WHERE v.document_id = sqlc.arg(document_id)
+    ORDER BY v.created_at DESC, v.id DESC
+    OFFSET sqlc.arg(keep)
+);
