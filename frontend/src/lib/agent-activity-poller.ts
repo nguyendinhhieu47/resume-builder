@@ -95,11 +95,13 @@ export function createActivityPoller(opts: ActivityPollerOptions): { start(): vo
   let since: string | undefined;
   let lastEventAt = 0;
   let unsubscribe: (() => void) | null = null;
+  let failing = false;
 
   const scheduleNext = () => {
     if (!running) return;
     const gen = generation;
-    const delay = now() - lastEventAt >= idleAfterMs ? idleIntervalMs : intervalMs;
+    const idle = now() - lastEventAt >= idleAfterMs;
+    const delay = failing || idle ? idleIntervalMs : intervalMs;
     schedule(() => {
       if (gen === generation) void tick();
     }, delay);
@@ -111,11 +113,13 @@ export function createActivityPoller(opts: ActivityPollerOptions): { start(): vo
     inFlight = true;
     try {
       const page = await opts.fetchActivity(since);
+      failing = false;
       since = page.nextSince;
       if (page.items.length > 0) lastEventAt = now();
       for (const item of page.items) opts.onEvent(item);
     } catch {
-      // Transient failure: keep the cursor and retry on the next tick.
+      // Persistent failure: keep the cursor and back off to the idle interval until a success.
+      failing = true;
     } finally {
       inFlight = false;
     }

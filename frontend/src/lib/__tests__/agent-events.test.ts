@@ -126,6 +126,33 @@ test('does not poll while hidden and resumes immediately when visible', async ()
   h.poller.stop();
 });
 
+test('backs off to the max interval on persistent errors and resets on success', async () => {
+  const clock = 0;
+  const timers: { cb: () => void; ms: number }[] = [];
+  let fail = true;
+  const poller = createActivityPoller({
+    fetchActivity: async () => {
+      if (fail) throw new Error('boom');
+      return { items: [], nextSince: 'cursor' };
+    },
+    onEvent: () => {},
+    now: () => clock,
+    schedule: (cb, ms) => timers.push({ cb, ms }),
+    isVisible: () => true,
+    subscribeVisibility: () => () => {},
+  });
+  const flush = () => new Promise((r) => setImmediate(r));
+  poller.start();
+  await flush();
+  assert.equal(timers.at(-1)?.ms, 30000);
+
+  fail = false;
+  timers.at(-1)?.cb();
+  await flush();
+  assert.equal(timers.at(-1)?.ms, 5000);
+  poller.stop();
+});
+
 test('stop prevents further polling', async () => {
   const h = harness([{ items: [], nextSince: 'cursor' }]);
   h.poller.start();

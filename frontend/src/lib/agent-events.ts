@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { AgentActivityPageSchema, AgentAuditListSchema, type AgentEventPayload } from '@/contracts/agent.contract';
+import { AgentActivityBaselineSchema, AgentActivityPageSchema, type AgentEventPayload } from '@/contracts/agent.contract';
 import { apiClient } from '@/lib/api-client';
 import {
   activityToEvent,
@@ -21,10 +21,11 @@ const PAGE_LIMIT = 50;
 async function fetchActivityPage(since?: string): Promise<AgentActivityPage> {
   if (!since) {
     const res = await apiClient('/agent/activity?limit=1', {
-      schema: AgentAuditListSchema,
+      schema: AgentActivityBaselineSchema,
       cache: 'no-store',
     });
-    return { items: [], nextSince: res.items[0]?.createdAt ?? new Date().toISOString() };
+    // The server supplies the baseline cursor; the client clock is never used.
+    return { items: [], nextSince: res.cursor };
   }
   return apiClient(`/agent/activity?since=${encodeURIComponent(since)}&limit=${PAGE_LIMIT}`, {
     schema: AgentActivityPageSchema,

@@ -38,6 +38,11 @@ export const AgentAuditListSchema = z.object({
   items: z.array(AgentAuditLogSchema),
 });
 
+export const AgentActivityBaselineSchema = z.object({
+  items: z.array(AgentAuditLogSchema),
+  cursor: z.string(),
+});
+
 export const AgentActivityPageSchema = z.object({
   items: z.array(AgentAuditLogSchema),
   nextSince: z.string(),

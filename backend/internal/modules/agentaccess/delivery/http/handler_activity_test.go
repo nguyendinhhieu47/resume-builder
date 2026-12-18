@@ -50,6 +50,7 @@ type activityResponse struct {
 		ToolName string `json:"toolName"`
 	} `json:"items"`
 	NextSince *string `json:"nextSince"`
+	Cursor    *string `json:"cursor"`
 }
 
 func getActivity(t *testing.T, h *Handler, uid uuid.UUID, query url.Values) (int, activityResponse) {
@@ -110,6 +111,39 @@ func TestListActivity_WithoutSinceKeepsLegacyShape(t *testing.T) {
 	code, got := getActivity(t, h, uid, url.Values{})
 	if code != http.StatusOK || len(got.Items) != 1 || got.NextSince != nil {
 		t.Fatalf("code=%d got=%+v", code, got)
+	}
+}
+
+func TestListActivity_CursorIsServerDerived(t *testing.T) {
+	uid := uuid.New()
+	newest := time.Date(2026, 12, 18, 10, 0, 5, 0, time.UTC)
+	audits := &memAudits{logs: []domain.AuditLog{
+		{UserID: uid, ToolName: "old", CreatedAt: newest.Add(-time.Minute)},
+		{UserID: uid, ToolName: "new", CreatedAt: newest},
+	}}
+	h := NewHandler(app.NewService(uow.Noop{}, nil, audits))
+
+	// Baseline with rows: newest entry's createdAt.
+	_, got := getActivity(t, h, uid, url.Values{"limit": {"1"}})
+	if got.Cursor == nil || *got.Cursor != "2026-12-18T10:00:05Z" {
+		t.Fatalf("baseline cursor = %v", got.Cursor)
+	}
+
+	// Baseline with no rows: server now, not empty.
+	before := time.Now().UTC().Add(-time.Second)
+	_, empty := getActivity(t, h, uuid.New(), url.Values{})
+	if empty.Cursor == nil {
+		t.Fatal("cursor must be present for a user with no rows")
+	}
+	ts, err := time.Parse(time.RFC3339Nano, *empty.Cursor)
+	if err != nil || ts.Before(before) {
+		t.Fatalf("cursor %v should be server now (err=%v)", *empty.Cursor, err)
+	}
+
+	// Empty since page echoes the request's since.
+	_, echoed := getActivity(t, h, uid, url.Values{"since": {"2030-01-01T00:00:00Z"}})
+	if echoed.Cursor == nil || *echoed.Cursor != "2030-01-01T00:00:00Z" {
+		t.Fatalf("cursor = %v", echoed.Cursor)
 	}
 }
 

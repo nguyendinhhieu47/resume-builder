@@ -211,12 +211,20 @@ func (h *Handler) ListActivity(w http.ResponseWriter, r *http.Request) {
 		dtos[i] = toAuditDTO(l)
 	}
 	resp := map[string]any{"items": dtos}
+	// cursor is always server-derived (never the client clock): the newest
+	// returned entry, else the request's since, else the server's current time.
+	cursor := time.Now().UTC().Format(time.RFC3339Nano)
+	switch {
+	case len(logs) > 0 && rawSince != "":
+		cursor = logs[len(logs)-1].CreatedAt.UTC().Format(time.RFC3339Nano)
+	case len(logs) > 0:
+		cursor = logs[0].CreatedAt.UTC().Format(time.RFC3339Nano) // newest first
+	case rawSince != "":
+		cursor = rawSince
+	}
+	resp["cursor"] = cursor
 	if rawSince != "" {
-		nextSince := rawSince
-		if n := len(logs); n > 0 {
-			nextSince = logs[n-1].CreatedAt.UTC().Format(time.RFC3339Nano)
-		}
-		resp["nextSince"] = nextSince
+		resp["nextSince"] = cursor
 	}
 	httpx.WriteJSON(w, http.StatusOK, resp)
 }
