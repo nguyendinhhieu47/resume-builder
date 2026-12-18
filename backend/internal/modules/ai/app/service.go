@@ -46,58 +46,23 @@ func (s *Service) SetLogger(logger *slog.Logger) {
 }
 
 func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggestion, error) {
-	provider := strings.ToLower(strings.TrimSpace(cmd.Provider))
-	apiKey := strings.TrimSpace(cmd.APIKey)
-	if apiKey == "" {
-		switch provider {
-		case "openai":
-			apiKey = s.defaults.OpenAIAPIKey
-		case "gemini":
-			apiKey = s.defaults.GeminiAPIKey
-		}
+	prov, err := resolveProvider(s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
+	if err != nil {
+		return domain.Suggestion{}, err
 	}
 
 	prompt := domain.BuildPrompt(cmd.Spec)
 
-	switch provider {
-	case "openai":
-		if apiKey != "" {
-			baseURL, err := resolveSafeBaseURL(cmd.BaseURL, "https://api.openai.com/v1", s.defaults.OllamaBaseURL)
-			if err != nil {
-				return domain.Suggestion{}, err
-			}
-			model := cmd.Model
-			if strings.TrimSpace(model) == "" {
-				model = "gpt-4o-mini"
-			}
-			if out, callErr := s.gateway.CompleteOpenAICompatible(ctx, baseURL, apiKey, model, prompt); callErr == nil && strings.TrimSpace(out) != "" {
-				return domain.Suggestion{Result: strings.TrimSpace(out), Provider: "openai"}, nil
-			}
+	if prov.Enabled {
+		var out string
+		var callErr error
+		if prov.Name == "gemini" {
+			out, callErr = s.gateway.CompleteGemini(ctx, prov.APIKey, prov.Model, prompt)
+		} else {
+			out, callErr = s.gateway.CompleteOpenAICompatible(ctx, prov.BaseURL, prov.APIKey, prov.Model, prompt)
 		}
-
-	case "ollama":
-		// Ollama only runs against an administrator-configured OLLAMA_BASE_URL or a validated public HTTPS endpoint.
-		defaultOllama := strings.TrimRight(s.defaults.OllamaBaseURL, "/")
-		baseURL, err := resolveSafeBaseURL(cmd.BaseURL, defaultOllama, defaultOllama)
-		if err == nil && baseURL != "" {
-			model := cmd.Model
-			if strings.TrimSpace(model) == "" {
-				model = "llama3.2"
-			}
-			if out, callErr := s.gateway.CompleteOpenAICompatible(ctx, baseURL, apiKey, model, prompt); callErr == nil && strings.TrimSpace(out) != "" {
-				return domain.Suggestion{Result: strings.TrimSpace(out), Provider: "ollama"}, nil
-			}
-		}
-
-	case "gemini":
-		if apiKey != "" {
-			model := cmd.Model
-			if strings.TrimSpace(model) == "" {
-				model = "gemini-2.5-flash"
-			}
-			if out, callErr := s.gateway.CompleteGemini(ctx, apiKey, model, prompt); callErr == nil && strings.TrimSpace(out) != "" {
-				return domain.Suggestion{Result: strings.TrimSpace(out), Provider: "gemini"}, nil
-			}
+		if callErr == nil && strings.TrimSpace(out) != "" {
+			return domain.Suggestion{Result: strings.TrimSpace(out), Provider: prov.Name}, nil
 		}
 	}
 

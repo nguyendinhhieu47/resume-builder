@@ -15,14 +15,16 @@ import (
 )
 
 type HTTPCompletionGateway struct {
-	client *http.Client
+	client        *http.Client
+	geminiBaseURL string
 }
 
 var _ domain.CompletionGateway = (*HTTPCompletionGateway)(nil)
 
 func NewHTTPCompletionGateway() *HTTPCompletionGateway {
 	return &HTTPCompletionGateway{
-		client: &http.Client{Timeout: 60 * time.Second},
+		client:        &http.Client{Timeout: 60 * time.Second},
+		geminiBaseURL: "https://generativelanguage.googleapis.com",
 	}
 }
 
@@ -75,9 +77,9 @@ func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, ba
 
 func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, apiKey, model, prompt string) (string, error) {
 	endpoint := fmt.Sprintf(
-		"https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
+		"%s/v1beta/models/%s:generateContent",
+		strings.TrimRight(g.geminiBaseURL, "/"),
 		url.PathEscape(model),
-		url.QueryEscape(apiKey),
 	)
 	payload := map[string]any{
 		"contents": []map[string]any{
@@ -94,6 +96,7 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, apiKey, mode
 		return "", err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("x-goog-api-key", apiKey)
 
 	resp, err := g.client.Do(httpReq)
 	if err != nil {
