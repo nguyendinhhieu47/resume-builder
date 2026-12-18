@@ -15,7 +15,7 @@ import {
   RegisterRequestSchema,
 } from '@/contracts/auth.contract';
 import { backendClientIpHeaders } from '@/lib/auth/security-helpers';
-import { setAuthCookies, clearAuthCookies } from '@/lib/auth/session';
+import { setAuthCookies } from '@/lib/auth/session';
 import { ALLOW_OFFLINE_MOCK_AUTH, backendApiUrl } from '@/lib/env.server';
 import { sanitizeInternalRedirect } from '@/lib/redirect';
 import { loadMockAuth } from '@/mocks';
@@ -177,25 +177,4 @@ export async function registerAction(params: RegisterActionParams): Promise<Auth
   );
 
   redirect(sanitizeInternalRedirect(params.redirectTo, '/dashboard'));
-}
-
-export async function logoutAction(): Promise<void> {
-  const cookieStore = await cookies();
-  const accessToken = cookieStore.get('access_token')?.value;
-  if (accessToken) {
-    try {
-      await fetch(`${backendApiUrl()}/auth/logout`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          ...backendClientIpHeaders(await nextHeaders()),
-        },
-        cache: 'no-store',
-      });
-    } catch {
-      // Clear local cookies even if backend is unreachable
-    }
-  }
-  await clearAuthCookies();
-  redirect('/login');
 }
