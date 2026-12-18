@@ -227,7 +227,8 @@ export async function updateWorkspaceDocument(
   }>,
   options?: { keepalive?: boolean }
 ): Promise<StoredDocumentRecord | null> {
-  await ensureSession();
+  // The unload/keepalive path must fire immediately; never await a session refresh there.
+  if (!options?.keepalive) await ensureSession();
   const targetId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
     try {
