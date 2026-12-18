@@ -32,11 +32,11 @@ func TestResolveProvider_ServerKeyUsesFixedEndpoint(t *testing.T) {
 }
 
 func TestResolveProvider_ClientKeyMayUseCustomBaseURL(t *testing.T) {
-	got, err := resolveProvider(ProviderDefaults{OpenAIAPIKey: "srv-key"}, "openai", "user-key", "", "https://llm.example.com/v1")
+	got, err := resolveProvider(ProviderDefaults{OpenAIAPIKey: "srv-key"}, "openai", "user-key", "", "https://8.8.8.8/v1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.BaseURL != "https://llm.example.com/v1" || got.APIKey != "user-key" || !got.ClientSupplied {
+	if got.BaseURL != "https://8.8.8.8/v1" || got.APIKey != "user-key" || !got.ClientSupplied {
 		t.Fatalf("unexpected resolution: %+v", got)
 	}
 }
@@ -66,4 +66,9 @@ func TestResolveProvider_NoKeyFallsBackToBuiltin(t *testing.T) {
 	if got.Name != "builtin" || got.Enabled {
 		t.Fatalf("unexpected resolution: %+v", got)
 	}
+}
+
+func TestResolveSafeBaseURL_RejectsUnresolvableHost(t *testing.T) {
+	_, err := resolveSafeBaseURL("https://does-not-exist.invalid", "", "")
+	requireValidationCode(t, err, "UNSAFE_BASE_URL")
 }

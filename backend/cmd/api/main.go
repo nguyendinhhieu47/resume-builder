@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"strings"
@@ -46,6 +47,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 	"github.com/nguyendinhhieu47/resume-builder/backend/migrations"
 )
@@ -162,7 +164,13 @@ func main() {
 	appRepo := trackerinfra.NewPostgresApplicationRepo(pool)
 	agentTokenRepo := agentinfra.NewPostgresTokenRepo(pool)
 	agentAuditRepo := agentinfra.NewPostgresAuditRepo(pool)
-	aiGateway := aiinfra.NewHTTPCompletionGateway()
+	var aiAllowHosts []string
+	if u, parseErr := url.Parse(cfg.OllamaBaseURL); parseErr == nil && u.Hostname() != "" {
+		aiAllowHosts = append(aiAllowHosts, u.Hostname())
+	}
+	aiUntrusted := safehttp.NewClient(safehttp.Options{Timeout: 60 * time.Second, AllowHosts: aiAllowHosts})
+	aiTrusted := &http.Client{Timeout: 60 * time.Second}
+	aiGateway := aiinfra.NewHTTPCompletionGateway(aiTrusted, aiUntrusted)
 	eventBroker := realtime.NewBroker()
 
 	guestTransfer := guestTransferAdapter{

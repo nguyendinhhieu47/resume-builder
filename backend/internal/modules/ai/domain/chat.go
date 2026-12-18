@@ -85,11 +85,13 @@ type ReviewResult struct {
 }
 
 type ToolCompletionRequest struct {
-	BaseURL  string
-	APIKey   string
-	Model    string
-	Messages []ChatMessage
-	Tools    []ToolDefinition
+	BaseURL string
+	// ClientSupplied marks a client-chosen BaseURL; such requests go through the SSRF-safe client.
+	ClientSupplied bool
+	APIKey         string
+	Model          string
+	Messages       []ChatMessage
+	Tools          []ToolDefinition
 }
 
 type ToolCompletionResponse struct {
@@ -105,9 +107,10 @@ type TokenUsage struct {
 }
 
 type StructuredJSONRequest struct {
-	BaseURL      string
-	APIKey       string
-	Model        string
-	SystemPrompt string
-	UserPrompt   string
+	BaseURL        string
+	ClientSupplied bool
+	APIKey         string
+	Model          string
+	SystemPrompt   string
+	UserPrompt     string
 }

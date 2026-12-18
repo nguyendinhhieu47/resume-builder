@@ -18,7 +18,7 @@ func TestCompleteGemini_KeyInHeaderNotURL(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	g := NewHTTPCompletionGateway()
+	g := NewHTTPCompletionGateway(http.DefaultClient, http.DefaultClient)
 	g.geminiBaseURL = srv.URL
 
 	out, err := g.CompleteGemini(context.Background(), "k", "gemini-2.5-flash", "prompt")

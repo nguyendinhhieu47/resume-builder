@@ -146,7 +146,7 @@ func (stubAppRepo) Create(_ context.Context, a trackerdomain.JobApplication) (tr
 func (stubAppRepo) Save(_ context.Context, a trackerdomain.JobApplication) (trackerdomain.JobApplication, error) {
 	return a, nil
 }
-func (stubAppRepo) Delete(context.Context, uuid.UUID, uuid.UUID) error              { return nil }
+func (stubAppRepo) Delete(context.Context, uuid.UUID, uuid.UUID) error            { return nil }
 func (stubAppRepo) TransferOwnership(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
 type stubAgentTokenRepo struct {
@@ -182,8 +182,8 @@ func (r *stubAgentTokenRepo) SetClientNameIfEmpty(_ context.Context, id uuid.UUI
 	r.tokens[id] = t
 	return nil
 }
-func (r *stubAgentTokenRepo) Revoke(context.Context, uuid.UUID, uuid.UUID) error      { return nil }
-func (r *stubAgentTokenRepo) RevokeAllByUser(context.Context, uuid.UUID) error        { return nil }
+func (r *stubAgentTokenRepo) Revoke(context.Context, uuid.UUID, uuid.UUID) error { return nil }
+func (r *stubAgentTokenRepo) RevokeAllByUser(context.Context, uuid.UUID) error   { return nil }
 
 type stubAuditRepo struct {
 	logs []agentdomain.AuditLog
@@ -200,7 +200,7 @@ func (r *stubAuditRepo) ListByUser(context.Context, uuid.UUID, int) ([]agentdoma
 
 type stubAIGateway struct{}
 
-func (stubAIGateway) CompleteOpenAICompatible(context.Context, string, string, string, string) (string, error) {
+func (stubAIGateway) CompleteOpenAICompatible(context.Context, string, string, string, string, bool) (string, error) {
 	return "", nil
 }
 func (stubAIGateway) CompleteGemini(context.Context, string, string, string) (string, error) {

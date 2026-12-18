@@ -120,11 +120,12 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 	for step := 1; step <= maxAgentSteps; step++ {
 		steps = step
 		resp, callErr := s.gateway.CompleteWithTools(loopCtx, domain.ToolCompletionRequest{
-			BaseURL:  prov.BaseURL,
-			APIKey:   prov.APIKey,
-			Model:    prov.Model,
-			Messages: messages,
-			Tools:    tools,
+			BaseURL:        prov.BaseURL,
+			ClientSupplied: prov.ClientSupplied,
+			APIKey:         prov.APIKey,
+			Model:          prov.Model,
+			Messages:       messages,
+			Tools:          tools,
 		})
 		if callErr != nil {
 			s.logger.ErrorContext(ctx, "ai tool completion failed",
@@ -186,11 +187,12 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 		if dupDetected || step == maxAgentSteps {
 			// Ask once for a clean final summary without tools if loop hit cap
 			summaryResp, sumErr := s.gateway.CompleteWithTools(loopCtx, domain.ToolCompletionRequest{
-				BaseURL:  prov.BaseURL,
-				APIKey:   prov.APIKey,
-				Model:    prov.Model,
-				Messages: messages,
-				Tools:    nil,
+				BaseURL:        prov.BaseURL,
+				ClientSupplied: prov.ClientSupplied,
+				APIKey:         prov.APIKey,
+				Model:          prov.Model,
+				Messages:       messages,
+				Tools:          nil,
 			})
 			if sumErr == nil && strings.TrimSpace(summaryResp.Content) != "" {
 				finalReply = strings.TrimSpace(summaryResp.Content)

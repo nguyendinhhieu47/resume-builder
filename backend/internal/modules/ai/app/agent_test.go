@@ -17,7 +17,7 @@ type scriptedGateway struct {
 	calls        int
 }
 
-func (g *scriptedGateway) CompleteOpenAICompatible(context.Context, string, string, string, string) (string, error) {
+func (g *scriptedGateway) CompleteOpenAICompatible(context.Context, string, string, string, string, bool) (string, error) {
 	return "", nil
 }
 func (g *scriptedGateway) CompleteGemini(context.Context, string, string, string) (string, error) {

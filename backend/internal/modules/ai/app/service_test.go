@@ -12,7 +12,7 @@ import (
 
 type noopGateway struct{}
 
-func (noopGateway) CompleteOpenAICompatible(context.Context, string, string, string, string) (string, error) {
+func (noopGateway) CompleteOpenAICompatible(context.Context, string, string, string, string, bool) (string, error) {
 	return "mocked completion", nil
 }
 func (noopGateway) CompleteGemini(context.Context, string, string, string) (string, error) {

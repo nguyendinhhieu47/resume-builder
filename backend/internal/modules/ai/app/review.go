@@ -88,11 +88,12 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 	defer cancel()
 
 	rawJSON, callErr := s.gateway.CompleteStructuredJSON(reviewCtx, domain.StructuredJSONRequest{
-		BaseURL:      prov.BaseURL,
-		APIKey:       prov.APIKey,
-		Model:        prov.Model,
-		SystemPrompt: sysPrompt,
-		UserPrompt:   userPrompt,
+		BaseURL:        prov.BaseURL,
+		ClientSupplied: prov.ClientSupplied,
+		APIKey:         prov.APIKey,
+		Model:          prov.Model,
+		SystemPrompt:   sysPrompt,
+		UserPrompt:     userPrompt,
 	})
 	if callErr != nil {
 		s.logger.WarnContext(ctx, "ai review fell back to ats_only",

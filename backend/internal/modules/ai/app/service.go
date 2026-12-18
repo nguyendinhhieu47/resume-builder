@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
@@ -59,7 +60,7 @@ func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggest
 		if prov.Name == "gemini" {
 			out, callErr = s.gateway.CompleteGemini(ctx, prov.APIKey, prov.Model, prompt)
 		} else {
-			out, callErr = s.gateway.CompleteOpenAICompatible(ctx, prov.BaseURL, prov.APIKey, prov.Model, prompt)
+			out, callErr = s.gateway.CompleteOpenAICompatible(ctx, prov.BaseURL, prov.APIKey, prov.Model, prompt, prov.ClientSupplied)
 		}
 		if callErr == nil && strings.TrimSpace(out) != "" {
 			return domain.Suggestion{Result: strings.TrimSpace(out), Provider: prov.Name}, nil
@@ -90,17 +91,19 @@ func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string,
 	}
 
 	if ip := net.ParseIP(host); ip != nil {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		if safehttp.IsBlockedIP(ip) {
 			return "", errs.Validation("UNSAFE_BASE_URL", "Private IP addresses are not allowed in baseUrl")
 		}
+		return raw, nil
 	}
 
 	ips, lookupErr := net.LookupIP(host)
-	if lookupErr == nil {
-		for _, ip := range ips {
-			if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
-				return "", errs.Validation("UNSAFE_BASE_URL", "Resolved private IP address is not allowed in baseUrl")
-			}
+	if lookupErr != nil || len(ips) == 0 {
+		return "", errs.Validation("UNSAFE_BASE_URL", "AI baseUrl host could not be resolved")
+	}
+	for _, ip := range ips {
+		if safehttp.IsBlockedIP(ip) {
+			return "", errs.Validation("UNSAFE_BASE_URL", "Resolved private IP address is not allowed in baseUrl")
 		}
 	}
 
