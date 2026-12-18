@@ -180,10 +180,21 @@ type UserRepository interface {
 	DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error)
 }
 
+// ConsumedRefreshToken describes a refresh token that was just presented.
+// PreviouslyConsumedAt is nil on first use and holds the first-use time on replay.
+type ConsumedRefreshToken struct {
+	UserID               uuid.UUID
+	FamilyID             uuid.UUID
+	PreviouslyConsumedAt *time.Time
+}
+
 type RefreshTokenRepository interface {
-	Save(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error
-	Consume(ctx context.Context, tokenHash string) (uuid.UUID, error)
+	Save(ctx context.Context, userID, familyID uuid.UUID, tokenHash string, expiresAt time.Time) error
+	// Consume locks the token row, marks it consumed (only if not already) and returns
+	// the prior consumed_at. NotFound if the token is missing or expired.
+	Consume(ctx context.Context, tokenHash string, now time.Time) (ConsumedRefreshToken, error)
 	RevokeAllByUser(ctx context.Context, userID uuid.UUID) error
+	DeleteExpired(ctx context.Context, now time.Time) (int64, error)
 }
 
 // GuestDataTransfer abstracts cross-context ownership migration when a guest logs into an existing account.

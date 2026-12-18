@@ -13,16 +13,35 @@ import (
 )
 
 const consumeRefreshToken = `-- name: ConsumeRefreshToken :one
-DELETE FROM refresh_tokens
-WHERE token_hash = $1 AND expires_at > NOW()
-RETURNING user_id
+UPDATE refresh_tokens AS rt
+SET consumed_at = COALESCE(old.consumed_at, $2::timestamptz)
+FROM (
+    SELECT cur.id, cur.consumed_at
+    FROM refresh_tokens AS cur
+    WHERE cur.token_hash = $1 AND cur.expires_at > $2::timestamptz
+    FOR UPDATE
+) AS old
+WHERE rt.id = old.id
+RETURNING rt.user_id, rt.family_id, old.consumed_at AS previously_consumed_at
 `
 
-func (q *Queries) ConsumeRefreshToken(ctx context.Context, tokenHash string) (uuid.UUID, error) {
-	row := q.db.QueryRow(ctx, consumeRefreshToken, tokenHash)
-	var user_id uuid.UUID
-	err := row.Scan(&user_id)
-	return user_id, err
+type ConsumeRefreshTokenParams struct {
+	TokenHash string
+	Now       time.Time
+}
+
+type ConsumeRefreshTokenRow struct {
+	UserID               uuid.UUID
+	FamilyID             uuid.UUID
+	PreviouslyConsumedAt *time.Time
+}
+
+// Locks the row, stamps consumed_at only on first use and returns the prior value.
+func (q *Queries) ConsumeRefreshToken(ctx context.Context, arg ConsumeRefreshTokenParams) (ConsumeRefreshTokenRow, error) {
+	row := q.db.QueryRow(ctx, consumeRefreshToken, arg.TokenHash, arg.Now)
+	var i ConsumeRefreshTokenRow
+	err := row.Scan(&i.UserID, &i.FamilyID, &i.PreviouslyConsumedAt)
+	return i, err
 }
 
 const createUser = `-- name: CreateUser :one
@@ -77,6 +96,19 @@ WHERE is_anonymous = TRUE AND last_seen_at < $1
 
 func (q *Queries) DeleteAnonymousInactiveUsers(ctx context.Context, lastSeenAt time.Time) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteAnonymousInactiveUsers, lastSeenAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteExpiredRefreshTokens = `-- name: DeleteExpiredRefreshTokens :execrows
+DELETE FROM refresh_tokens
+WHERE expires_at <= $1
+`
+
+func (q *Queries) DeleteExpiredRefreshTokens(ctx context.Context, expiresAt time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredRefreshTokens, expiresAt)
 	if err != nil {
 		return 0, err
 	}
@@ -194,18 +226,24 @@ func (q *Queries) RevokeAllRefreshTokensByUser(ctx context.Context, userID uuid.
 }
 
 const saveRefreshToken = `-- name: SaveRefreshToken :exec
-INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
-VALUES ($1, $2, $3)
+INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
+VALUES ($1, $2, $3, $4)
 `
 
 type SaveRefreshTokenParams struct {
 	UserID    uuid.UUID
+	FamilyID  uuid.UUID
 	TokenHash string
 	ExpiresAt time.Time
 }
 
 func (q *Queries) SaveRefreshToken(ctx context.Context, arg SaveRefreshTokenParams) error {
-	_, err := q.db.Exec(ctx, saveRefreshToken, arg.UserID, arg.TokenHash, arg.ExpiresAt)
+	_, err := q.db.Exec(ctx, saveRefreshToken,
+		arg.UserID,
+		arg.FamilyID,
+		arg.TokenHash,
+		arg.ExpiresAt,
+	)
 	return err
 }
 

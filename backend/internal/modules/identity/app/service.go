@@ -14,6 +14,9 @@ import (
 const (
 	refreshTokenTTL      = 30 * 24 * time.Hour
 	guestRefreshTokenTTL = 90 * 24 * time.Hour
+	// refreshReuseGrace is how long after first use a replayed refresh token is
+	// treated as a concurrent refresh rather than token theft.
+	refreshReuseGrace = 10 * time.Second
 )
 
 type RegisterCommand struct {
@@ -77,7 +80,7 @@ func (s *Service) StartGuest(ctx context.Context) (AuthSession, error) {
 		if createErr != nil {
 			return createErr
 		}
-		issued, tokenErr := s.issueSessionInTx(txCtx, created)
+		issued, tokenErr := s.issueSessionInTx(txCtx, created, uuid.New())
 		if tokenErr != nil {
 			return tokenErr
 		}
@@ -129,7 +132,7 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 				if revErr := s.tokens.RevokeAllByUser(txCtx, upgraded.ID); revErr != nil {
 					return revErr
 				}
-				issued, tokenErr := s.issueSessionInTx(txCtx, upgraded)
+				issued, tokenErr := s.issueSessionInTx(txCtx, upgraded, uuid.New())
 				if tokenErr != nil {
 					return tokenErr
 				}
@@ -149,7 +152,7 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 		if createErr != nil {
 			return createErr
 		}
-		issued, tokenErr := s.issueSessionInTx(txCtx, created)
+		issued, tokenErr := s.issueSessionInTx(txCtx, created, uuid.New())
 		if tokenErr != nil {
 			return tokenErr
 		}
@@ -202,7 +205,7 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 		}
 
 		_ = s.users.Touch(txCtx, user.ID)
-		issued, tokenErr := s.issueSessionInTx(txCtx, user)
+		issued, tokenErr := s.issueSessionInTx(txCtx, user, uuid.New())
 		if tokenErr != nil {
 			return tokenErr
 		}
@@ -214,6 +217,12 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 
 // Refresh rotates a refresh token atomically inside a UnitOfWork:
 // if saving the new token fails, consuming the previous token rolls back cleanly.
+//
+// A token that was already consumed is a replay. Within refreshReuseGrace of the
+// first use it is treated as a concurrent refresh (e.g. two tabs) and merely
+// rejected; later it signals theft, so every session of the user is revoked.
+// The revoke must survive, hence the callback returns nil and the error is
+// produced after the transaction commits.
 func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSession, error) {
 	clean := strings.TrimSpace(rawRefreshToken)
 	if clean == "" {
@@ -221,16 +230,28 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 	}
 
 	var session AuthSession
+	reused := false
 	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
-		uid, consumeErr := s.tokens.Consume(txCtx, s.issuer.HashRefreshToken(clean))
+		now := time.Now().UTC()
+		consumed, consumeErr := s.tokens.Consume(txCtx, s.issuer.HashRefreshToken(clean), now)
 		if consumeErr != nil {
 			if errs.IsKind(consumeErr, errs.KindNotFound) {
 				return errs.Unauthorized("INVALID_TOKEN", "Refresh token expired or invalid")
 			}
 			return consumeErr
 		}
+		if consumed.PreviouslyConsumedAt != nil {
+			if now.Sub(*consumed.PreviouslyConsumedAt) <= refreshReuseGrace {
+				return errs.Unauthorized("INVALID_TOKEN", "Refresh token expired or invalid")
+			}
+			if revokeErr := s.tokens.RevokeAllByUser(txCtx, consumed.UserID); revokeErr != nil {
+				return revokeErr
+			}
+			reused = true
+			return nil
+		}
 
-		user, userErr := s.users.GetByID(txCtx, uid)
+		user, userErr := s.users.GetByID(txCtx, consumed.UserID)
 		if userErr != nil {
 			if errs.IsKind(userErr, errs.KindNotFound) {
 				return errs.Unauthorized("USER_NOT_FOUND", "User not found")
@@ -239,14 +260,20 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 		}
 
 		_ = s.users.Touch(txCtx, user.ID)
-		issued, issueErr := s.issueSessionInTx(txCtx, user)
+		issued, issueErr := s.issueSessionInTx(txCtx, user, consumed.FamilyID)
 		if issueErr != nil {
 			return issueErr
 		}
 		session = issued
 		return nil
 	})
-	return session, err
+	if err != nil {
+		return AuthSession{}, err
+	}
+	if reused {
+		return AuthSession{}, errs.Unauthorized("TOKEN_REUSED", "Refresh token was already used; please sign in again")
+	}
+	return session, nil
 }
 
 func (s *Service) GetProfile(ctx context.Context, userID uuid.UUID) (domain.User, error) {
@@ -262,7 +289,7 @@ func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Dura
 	return s.users.DeleteAnonymousInactive(ctx, cutoff)
 }
 
-func (s *Service) issueSessionInTx(ctx context.Context, user domain.User) (AuthSession, error) {
+func (s *Service) issueSessionInTx(ctx context.Context, user domain.User, familyID uuid.UUID) (AuthSession, error) {
 	now := time.Now().UTC()
 	role := user.Role
 	if role == "" {
@@ -284,7 +311,7 @@ func (s *Service) issueSessionInTx(ctx context.Context, user domain.User) (AuthS
 	if user.IsAnonymous {
 		ttl = guestRefreshTokenTTL
 	}
-	if err := s.tokens.Save(ctx, user.ID, refreshHash, now.Add(ttl)); err != nil {
+	if err := s.tokens.Save(ctx, user.ID, familyID, refreshHash, now.Add(ttl)); err != nil {
 		return AuthSession{}, err
 	}
 	return AuthSession{

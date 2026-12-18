@@ -108,34 +108,54 @@ func (r *memUserRepo) DeleteAnonymousInactive(_ context.Context, before time.Tim
 
 type memTokenRepo struct {
 	tokens   map[string]uuid.UUID
+	families map[string]uuid.UUID
+	consumed map[string]time.Time
+	revokes  int
 	failSave bool
 }
 
-func (r *memTokenRepo) Save(_ context.Context, uid uuid.UUID, hash string, _ time.Time) error {
+func (r *memTokenRepo) Save(_ context.Context, uid, familyID uuid.UUID, hash string, _ time.Time) error {
 	if r.failSave {
 		return errs.Internal("DB_DOWN", "simulated token save failure", errors.New("connection reset"))
 	}
+	if r.families == nil {
+		r.families = make(map[string]uuid.UUID)
+	}
 	r.tokens[hash] = uid
+	r.families[hash] = familyID
 	return nil
 }
 
-func (r *memTokenRepo) Consume(_ context.Context, hash string) (uuid.UUID, error) {
+func (r *memTokenRepo) Consume(_ context.Context, hash string, now time.Time) (domain.ConsumedRefreshToken, error) {
 	uid, ok := r.tokens[hash]
 	if !ok {
-		return uuid.Nil, errs.NotFound("INVALID_TOKEN", "not found")
+		return domain.ConsumedRefreshToken{}, errs.NotFound("INVALID_TOKEN", "not found")
 	}
-	delete(r.tokens, hash)
-	return uid, nil
+	if r.consumed == nil {
+		r.consumed = make(map[string]time.Time)
+	}
+	out := domain.ConsumedRefreshToken{UserID: uid, FamilyID: r.families[hash]}
+	if prior, seen := r.consumed[hash]; seen {
+		out.PreviouslyConsumedAt = &prior
+	} else {
+		r.consumed[hash] = now
+	}
+	return out, nil
 }
 
 func (r *memTokenRepo) RevokeAllByUser(_ context.Context, userID uuid.UUID) error {
+	r.revokes++
 	for h, uid := range r.tokens {
 		if uid == userID {
 			delete(r.tokens, h)
+			delete(r.families, h)
+			delete(r.consumed, h)
 		}
 	}
 	return nil
 }
+
+func (r *memTokenRepo) DeleteExpired(_ context.Context, _ time.Time) (int64, error) { return 0, nil }
 
 type stubTransfer struct {
 	transfers [][2]uuid.UUID
