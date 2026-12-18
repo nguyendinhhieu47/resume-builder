@@ -40,6 +40,7 @@ import (
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/health"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/idempotency"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
@@ -256,6 +257,7 @@ func runAPI(ctx context.Context) int {
 
 		api.Group(func(priv chi.Router) {
 			priv.Use(middleware.RequireAuthWithUserCheck(cfg.JWTSecret, checkUserExists))
+			idem := idempotency.Middleware(idempotency.NewPGStore(pool))
 
 			priv.Mount("/ai", aiHandler.Routes(aiLimiters))
 
@@ -263,20 +265,20 @@ func runAPI(ctx context.Context) int {
 			priv.Get("/cv/active", documentHandler.ActiveResume)
 
 			priv.Get("/documents", documentHandler.List)
-			priv.Post("/documents", documentHandler.Create)
-			priv.Post("/documents/import", documentHandler.Import)
+			priv.With(idem).Post("/documents", documentHandler.Create)
+			priv.With(idem).Post("/documents/import", documentHandler.Import)
 			priv.Get("/documents/{id}", documentHandler.Get)
 			priv.Patch("/documents/{id}", documentHandler.Update)
 			priv.Delete("/documents/{id}", documentHandler.Delete)
 			priv.Post("/documents/{id}/restore", documentHandler.Restore)
-			priv.Post("/documents/{id}/duplicate", documentHandler.Duplicate)
+			priv.With(idem).Post("/documents/{id}/duplicate", documentHandler.Duplicate)
 
 			priv.Get("/documents/{id}/versions", documentHandler.ListVersions)
 			priv.Post("/documents/{id}/versions", documentHandler.CreateVersion)
 			priv.Post("/documents/{id}/versions/{versionId}/restore", documentHandler.RestoreVersion)
 
 			priv.Get("/applications", trackerHandler.List)
-			priv.Post("/applications", trackerHandler.Create)
+			priv.With(idem).Post("/applications", trackerHandler.Create)
 			priv.Patch("/applications/{id}", trackerHandler.Update)
 			priv.Delete("/applications/{id}", trackerHandler.Delete)
 

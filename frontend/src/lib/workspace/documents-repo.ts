@@ -162,9 +162,12 @@ export async function createWorkspaceDocument(params: {
       designConfig: params.designConfig ?? {},
       content: params.content,
     };
+    // One key per user action: the 401 re-send and the transport retry reuse it.
+    const idempotencyKey = crypto.randomUUID();
     try {
       const created = await apiClient<StoredDocumentRecord>('/documents', {
         method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: requestBody,
       });
       return upsertLocalDocument(created);
@@ -175,6 +178,7 @@ export async function createWorkspaceDocument(params: {
           if (hasActiveClientSession()) {
             const retried = await apiClient<StoredDocumentRecord>('/documents', {
               method: 'POST',
+              headers: { 'Idempotency-Key': idempotencyKey },
               body: requestBody,
             });
             return upsertLocalDocument(retried);
@@ -318,7 +322,7 @@ export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocu
     try {
       const dup = await apiClient<StoredDocumentRecord>(
         `/documents/${encodeURIComponent(id)}/duplicate`,
-        { method: 'POST' }
+        { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } }
       );
       return upsertLocalDocument(dup);
     } catch (err) {

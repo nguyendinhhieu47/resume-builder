@@ -82,7 +82,7 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
           }));
           const res = await fetch('/api/v1/documents/import', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
             credentials: 'include',
             body: JSON.stringify({ items: payload }),
           });
