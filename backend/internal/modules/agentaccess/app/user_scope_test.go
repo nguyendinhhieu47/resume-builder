@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/domain"
@@ -66,6 +67,10 @@ func TestService_UserMethodsRunInUserScope(t *testing.T) {
 			return nil
 		},
 		"ListAuditLogs": func(svc *Service, _ uuid.UUID) error { _, err := svc.ListAuditLogs(ctx, uid, 10); return err },
+		"ListAuditLogsSince": func(svc *Service, _ uuid.UUID) error {
+			_, err := svc.ListAuditLogsSince(ctx, uid, time.Now().Add(-time.Hour), 10)
+			return err
+		},
 	}
 	for name, call := range cases {
 		t.Run(name, func(t *testing.T) {

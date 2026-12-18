@@ -209,7 +209,9 @@ func (s *Service) ListAuditLogsSince(ctx context.Context, userID uuid.UUID, sinc
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
-	return s.audits.ListByUserSince(ctx, userID, since, limit)
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.AuditLog, error) {
+		return s.audits.ListByUserSince(txCtx, userID, since, limit)
+	})
 }
 
 func (s *Service) ListAuditLogs(ctx context.Context, userID uuid.UUID, limit int) ([]domain.AuditLog, error) {

@@ -180,6 +180,9 @@ func TestRLS_UserPathsWorkUnderScope(t *testing.T) {
 	if logs := must(s.agents.ListAuditLogs(ctx, alice, 10))(t, "list audit logs"); len(logs) != 1 {
 		t.Fatalf("ListAuditLogs = %d, want 1", len(logs))
 	}
+	if logs := must(s.agents.ListAuditLogsSince(ctx, alice, now.Add(-time.Hour), 10))(t, "list audit logs since"); len(logs) != 1 {
+		t.Fatalf("ListAuditLogsSince = %d, want 1", len(logs))
+	}
 	if err := s.agents.RevokeToken(ctx, alice, pat.Token.ID); err != nil {
 		t.Fatalf("RevokeToken: %v", err)
 	}
