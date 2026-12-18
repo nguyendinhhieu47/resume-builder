@@ -138,7 +138,7 @@ func NewHandler(deps Dependencies) http.Handler {
 }
 
 type mcpLimits struct {
-	store ratelimit.Store
+	store           ratelimit.Store
 	pat, pair, anon ratelimit.Policy
 }
 
