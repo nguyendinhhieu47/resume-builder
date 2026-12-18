@@ -36,7 +36,7 @@ func Load() (Config, error) {
 		Port:                 envOr("PORT", "8080"),
 		DatabaseURL:          envOr("DATABASE_URL", "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"),
 		DatabaseDirectURL:    strings.TrimSpace(os.Getenv("DATABASE_DIRECT_URL")),
-		AutoMigrate:          envBoolOr("AUTO_MIGRATE", true),
+		AutoMigrate:          envBoolOr("AUTO_MIGRATE", false),
 		DBMaxConns:           envInt32Or("DB_MAX_CONNS", 10),
 		DBMinConns:           envInt32Or("DB_MIN_CONNS", 1),
 		DBQueryExecMode:      strings.ToLower(envOr("DB_QUERY_EXEC_MODE", "auto")),
@@ -73,6 +73,16 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// MigrationDatabaseURL is the connection string migrations run on:
+// DATABASE_DIRECT_URL when set (a session-capable connection that can hold the
+// migration advisory lock), else DATABASE_URL.
+func (c Config) MigrationDatabaseURL() string {
+	if c.DatabaseDirectURL != "" {
+		return c.DatabaseDirectURL
+	}
+	return c.DatabaseURL
 }
 
 func envOr(key, fallback string) string {

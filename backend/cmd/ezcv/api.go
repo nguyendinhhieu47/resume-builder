@@ -7,9 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -49,7 +47,6 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
-	"github.com/nguyendinhhieu47/resume-builder/backend/migrations"
 )
 
 type guestTransferAdapter struct {
@@ -88,18 +85,18 @@ func (a guestTransferAdapter) TransferOwnership(ctx context.Context, fromUserID,
 	return nil
 }
 
-func main() {
+// runAPI serves the HTTP API until ctx is cancelled and returns the process
+// exit code. Migrations run first only when AUTO_MIGRATE=true; otherwise they
+// are applied out of band with `ezcv migrate up`.
+func runAPI(ctx context.Context) int {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	slog.SetDefault(logger)
 
 	cfg, err := config.Load()
 	if err != nil {
 		logger.Error("invalid server configuration", "err", err)
-		os.Exit(1)
+		return 1
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	poolOpts := postgres.PoolOptions{
 		MaxConns:      cfg.DBMaxConns,
@@ -111,41 +108,16 @@ func main() {
 	if err != nil {
 		cancelStartup()
 		logger.Error("failed to connect to PostgreSQL", "err", err)
-		os.Exit(1)
+		return 1
 	}
 	if cfg.AutoMigrate {
-		if cfg.DatabaseDirectURL != "" && cfg.DatabaseDirectURL != cfg.DatabaseURL {
-			migPool, migConnErr := postgres.ConnectWithRetry(
-				startupCtx,
-				cfg.DatabaseDirectURL,
-				5,
-				postgres.PoolOptions{
-					MaxConns:      2,
-					MinConns:      0,
-					QueryExecMode: "simple_protocol",
-				},
-			)
-			if migConnErr != nil {
-				cancelStartup()
-				pool.Close()
-				logger.Error("failed to connect direct migration database", "err", migConnErr)
-				os.Exit(1)
-			}
-			migErr := migrations.Apply(startupCtx, migPool)
-			migPool.Close()
-			if migErr != nil {
-				cancelStartup()
-				pool.Close()
-				logger.Error("failed to apply database migrations", "err", migErr)
-				os.Exit(1)
-			}
-		} else if migErr := migrations.Apply(startupCtx, pool); migErr != nil {
+		if migErr := migrateUp(startupCtx, cfg.MigrationDatabaseURL()); migErr != nil {
 			cancelStartup()
 			pool.Close()
 			logger.Error("failed to apply database migrations", "err", migErr)
-			os.Exit(1)
+			return 1
 		}
-		logger.Info("database connected and migrations verified")
+		logger.Info("database connected and migrations applied")
 	} else {
 		logger.Info("database connected (auto-migrate disabled)")
 	}
@@ -326,19 +298,26 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
+	serveErr := make(chan error, 1)
 	go func() {
 		logger.Info("ezcv api listening", "port", cfg.Port, "env", cfg.AppEnv)
-		if serveErr := srv.ListenAndServe(); serveErr != nil && serveErr != http.ErrServerClosed {
-			logger.Error("http server stopped unexpectedly", "err", serveErr)
-			os.Exit(1)
-		}
+		serveErr <- srv.ListenAndServe()
 	}()
 
-	<-ctx.Done()
+	select {
+	case err := <-serveErr:
+		if !errors.Is(err, http.ErrServerClosed) {
+			logger.Error("http server stopped unexpectedly", "err", err)
+			return 1
+		}
+		return 0
+	case <-ctx.Done():
+	}
 	logger.Info("shutting down ezcv api gracefully")
 	shutCtx, cancelShut := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancelShut()
 	_ = srv.Shutdown(shutCtx)
+	return 0
 }
 
 func runGuestCleanupLoop(ctx context.Context, logger *slog.Logger, identitySvc *idapp.Service) {

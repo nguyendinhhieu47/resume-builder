@@ -1,0 +1,48 @@
+name: Migrate
+
+# Applies pending goose migrations to the production database. Runs when a
+# migration lands on main, or by hand. Migrations are expand/contract, so they
+# may run before or after the matching deploy.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/migrations/**"
+  workflow_dispatch:
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Migrate production database
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_DIRECT_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Require DATABASE_DIRECT_URL
+        run: |
+          if [ -z "$DATABASE_DIRECT_URL" ]; then
+            echo "::error::The DATABASE_DIRECT_URL repository secret is not set."
+            exit 1
+          fi
+
+      - name: Apply migrations
+        run: go run ./cmd/ezcv migrate up
+
+      - name: Migration status
+        run: go run ./cmd/ezcv migrate status

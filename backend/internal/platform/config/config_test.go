@@ -81,6 +81,34 @@ func TestLoadSupabaseDatabaseSettings(t *testing.T) {
 	}
 }
 
+func TestLoadAutoMigrateDefaultsFalse(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("AUTO_MIGRATE", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AutoMigrate {
+		t.Fatal("expected AutoMigrate default false")
+	}
+
+	t.Setenv("AUTO_MIGRATE", "true")
+	if cfg, err = Load(); err != nil || !cfg.AutoMigrate {
+		t.Fatalf("expected AutoMigrate=true, got %v (err %v)", cfg.AutoMigrate, err)
+	}
+}
+
+func TestMigrationDatabaseURL(t *testing.T) {
+	cfg := Config{DatabaseURL: "postgres://pooled", DatabaseDirectURL: ""}
+	if got := cfg.MigrationDatabaseURL(); got != "postgres://pooled" {
+		t.Fatalf("without DATABASE_DIRECT_URL: got %q, want DATABASE_URL", got)
+	}
+	cfg.DatabaseDirectURL = "postgres://direct"
+	if got := cfg.MigrationDatabaseURL(); got != "postgres://direct" {
+		t.Fatalf("with DATABASE_DIRECT_URL: got %q, want it", got)
+	}
+}
+
 func TestLoadOriginsAndProxyTrust(t *testing.T) {
 	t.Setenv("FRONTEND_ORIGIN", "https://ezcv.app")
 	t.Setenv("ALLOWED_ORIGINS", "")

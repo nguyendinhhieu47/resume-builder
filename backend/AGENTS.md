@@ -6,7 +6,9 @@ Dependencies point strictly inward: `delivery/http` -> `app` -> `domain` <- `inf
 
 ```text
 backend/
-├── cmd/api/main.go                      # Composition Root ONLY (DI wiring, router, server lifecycle)
+├── cmd/ezcv/                            # Single binary: `ezcv api | migrate up | migrate status | healthcheck | version`
+│   ├── main.go                          # Subcommand dispatch (unknown command -> exit 2 with usage)
+│   └── api.go                           # Composition Root ONLY (DI wiring, router, server lifecycle)
 ├── sqlc.yaml                            # Per-module sqlc configuration (schema -> infra/sqlcgen)
 ├── internal/
 │   ├── shared/                          # Pure Go Shared Kernel (NO net/http, pgx, or OS env imports)
@@ -15,6 +17,8 @@ backend/
 │   ├── platform/                        # Shared technical infrastructure
 │   │   ├── config/                      # Centralized env loading & startup validation
 │   │   ├── postgres/                    # DBTX, TxManager (pgx.Tx + SAVEPOINT), Executor(ctx, pool)
+│   │   │   └── pgtest/                  # Integration-test harness: pgtest.New(t) -> fresh migrated database
+│   │   ├── buildinfo/                   # Version/Commit/BuiltAt injected with -ldflags -X
 │   │   ├── httpx/                       # DecodeJSON (2MB MaxBytesReader), WriteJSON, WriteError
 │   │   └── middleware/                  # JWT RequireAuth, StructuredLogger (log/slog), CORS
 │   └── modules/<context>/               # Bounded Contexts (identity, document, tracker, agentaccess, ai)
@@ -22,7 +26,7 @@ backend/
 │       ├── app/                         # Application Services (Use Cases) orchestrating domain + uow.UnitOfWork
 │       ├── infra/                       # Postgres repos (queries.sql + sqlcgen/ + postgres_repo.go) & external gateways
 │       └── delivery/                    # Request/Response DTOs + Chi HTTP handlers & MCP tools
-└── migrations/                          # Idempotent embedded SQL migrations
+└── migrations/                          # goose SQL migrations (embedded), applied with `ezcv migrate up`
 ```
 
 ### Layer Prohibitions
@@ -56,16 +60,25 @@ backend/
 2. Implement Use Case in `internal/modules/<ctx>/app/service.go` (injecting `uow.UnitOfWork` + domain ports).
 3. Implement SQL adapter in `internal/modules/<ctx>/infra/`: add queries to `queries.sql`, wire into `backend/sqlc.yaml`, generate `infra/sqlcgen/`, call `sqlcgen.New(postgres.Executor(ctx, r.pool))` in `postgres_repo.go`, and return non-nil empty slices (`make([]T, 0)`).
 4. Create DTOs + `chi` handlers in `internal/modules/<ctx>/delivery/http/`.
-5. Wire dependencies in `cmd/api/main.go`.
+5. Wire dependencies in `cmd/ezcv/api.go`.
 6. Write unit tests in `app/*_test.go` using in-memory mocks + `uow.Noop{}` (or a rollback-recording mock `UnitOfWork`).
 
-## 5. Mandatory Verification Before Completion
+## 5. Database Migrations (goose)
+
+- Files live in `migrations/` as `NNNN_name.sql` with `-- +goose Up` / `-- +goose Down` sections; wrap `DO $$ ... $$` blocks in `-- +goose StatementBegin` / `-- +goose StatementEnd`. Take the next free number; never edit or renumber a migration that has been applied anywhere.
+- Statements stay idempotent (`IF NOT EXISTS`, guarded `DO` blocks): databases created before goose have the 0001-0003 schema but no `goose_db_version` table.
+- Expand/contract: never drop or rename a column/table in the same migration that the deployed code stops reading it.
+- Apply with `ezcv migrate up` (CI `migrate.yml` on `main`, compose `migrate` service locally). It connects with `DATABASE_DIRECT_URL` when set, else `DATABASE_URL`, and holds a Postgres advisory lock. `ezcv api` migrates on startup only when `AUTO_MIGRATE=true` (default `false`).
+- Postgres-backed tests carry `//go:build integration` and get a fresh migrated database from `pgtest.New(t)` (needs Docker).
+
+## 6. Mandatory Verification Before Completion
 
 ```bash
 cd backend
-go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate   # Whenever queries.sql or migrations/*.up.sql change
+go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate   # Whenever queries.sql or migrations/*.sql change
 go vet ./...
 go test ./...
-go build ./cmd/api
+go test -tags=integration ./...                              # Whenever SQL or migrations change (needs Docker)
+go build ./...
 ```
 If Docker containers are running, rebuild and verify health (`docker compose up --build -d backend` -> `GET /api/v1/health`).
