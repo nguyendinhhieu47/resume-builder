@@ -51,6 +51,10 @@ Bộ tài liệu này được viết ở mức **tổng quan nghiệp vụ & k�
 | :--- | :--- |
 | [01. Tổng quan sản phẩm & nghiệp vụ](docs/01-product-overview.md) | Đối tượng dùng, bản đồ màn hình, quy tắc Guest/User, Trash 30 ngày, đa ngôn ngữ, Avatar, Job Tracker |
 | [02. Kiến trúc tổng thể & cấu trúc thư mục](docs/02-architecture.md) | Sơ đồ hệ thống, ranh giới Frontend Feature-Sliced + BFF và Backend 4-layer DDD + Unit of Work |
-| [03. Các luồng chạy cốt lõi](docs/03-core-flows.md) | Auth & nâng cấp Guest, Preview PDF 2 chiều, tải font CJK, chấm điểm ATS/AI, đồng bộ MCP & SSE |
+| [03. Các luồng chạy cốt lõi](docs/03-core-flows.md) | Auth & nâng cấp Guest, Preview PDF 2 chiều, tải font CJK, chấm điểm ATS/AI, đồng bộ MCP & activity polling |
 | [04. Mô hình dữ liệu & bản đồ API](docs/04-data-and-api.md) | Sơ đồ 7 bảng PostgreSQL, nhóm endpoint `/api/v1/*`, Next.js BFF `/api/*` và danh sách MCP Tools |
-| [05. Hướng dẫn chạy Local, Biến môi trường & Triển khai](docs/05-dev-and-deploy.md) | 3 cách chạy dev/prod, bảng biến môi trường, kiểm tra CI và lưu ý vận hành |
+| [05. Hướng dẫn chạy Local, Biến môi trường & Triển khai](docs/05-dev-and-deploy.md) | 3 cách chạy dev, bảng biến môi trường, kiểm tra CI, **hướng dẫn triển khai Vercel (`vercel.json`)** và lưu ý vận hành |
+
+## Triển khai
+
+Production chạy trên một project Vercel (Next.js + Go service, cấu hình ở `vercel.json`) với Supabase Postgres và Cloudflare chỉ làm DNS. Xem [docs/05-dev-and-deploy.md](docs/05-dev-and-deploy.md), mục 6, kèm cổng kiểm tra bắt buộc trước khi tin cậy production.

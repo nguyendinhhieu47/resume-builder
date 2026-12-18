@@ -105,3 +105,11 @@ go test -tags=integration ./...                              # Whenever SQL or m
 go build ./...
 ```
 If Docker containers are running, rebuild and verify health (`docker compose up --build -d backend` -> `GET /api/v1/health`).
+
+## 7. Deployment (Vercel Services)
+
+- The root `vercel.json` runs this module as the native Go service `backend` with entrypoint `api/index.go` (package `handler`, `func Handler`); `cmd/ezcv` and the `Dockerfile` stay maintained for local compose and as the container fallback. See `docs/05-dev-and-deploy.md` section 6 for the guide and the owner verification gate.
+- Instances scale to zero and run concurrently: never rely on in-process state across requests (rate limits, idempotency and maintenance state live in Postgres). A per-instance cache is allowed only as an optimisation with a bounded TTL.
+- Migrate first, then deploy. A new app version that needs a migration (for example `0008` idempotency keys) must not serve traffic before it is applied.
+- Production env: `TRUST_PROXY_HEADERS=true`, `ALLOWED_ORIGINS` (replaces the default list), `CRON_SECRET` (>= 16 chars, startup fails without it in staging/production) and `DATABASE_URL` on the Supabase transaction pooler. The API must connect as the role that ran the migrations (`0007` grants `ezcv_user_scope` to it).
+- Cron and schedule times are UTC.

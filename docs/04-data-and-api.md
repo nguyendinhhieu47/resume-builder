@@ -86,13 +86,13 @@ erDiagram
 
 ---
 
-## 2. Bản đồ API Backend (`backend/cmd/api/main.go`)
+## 2. Bản đồ API Backend (`backend/cmd/ezcv/api.go`)
 
 ### A. REST API (`/api/v1/*`)
 
 | Nhóm | Endpoint tiêu biểu | Chức năng chính | Xác thực |
 | :--- | :--- | :--- | :--- |
-| **Hệ thống & Công khai** | `GET /health` | Kiểm tra DB, kiến trúc & trạng thái MCP | Công khai |
+| **Hệ thống & Công khai** | `GET /health` | Readiness: ping DB, trả `{"status":"ok"}` (hoặc 503 `{"status":"unavailable"}`); cũng có `/healthz`, `/readyz` | Công khai |
 | | `GET /public/{username}/{slug}` | Đọc CV chia sẻ công khai (mật khẩu chỉ gửi qua header `X-Share-Password`; limit `60/phút/IP` đọc & `10/15 phút/(IP+username+slug)` thử mật khẩu) | Công khai (Rate limit) |
 | | `POST /ai/assist` | Gợi ý viết lại bullet XYZ, tailor summary, viết cover letter (`30 req/phút/IP`) | Công khai (Rate limit) |
 | **Xác thực (`identity`)** | `POST /auth/guest` | Khởi tạo phiên Guest ẩn danh | Công khai (`5 req/giờ/IP`) |
@@ -107,8 +107,7 @@ erDiagram
 | **Job Tracker (`tracker`)** | `GET`, `POST /applications`, `PATCH`, `DELETE /applications/{id}` | CRUD hồ sơ ứng tuyển theo 5 giai đoạn Kanban (kiểm tra sở hữu `resumeId` / `coverLetterId`) | JWT + DB User Check |
 | **AI Agent & Realtime** | `POST`, `GET`, `DELETE /agent/pairings` | Tạo/xem/ngắt kết nối Pairing Token (kiểm tra sở hữu `documentId`) trong CV Builder | JWT + DB User Check |
 | | `POST`, `GET`, `DELETE /me/tokens` | Tạo/xem/thu hồi Personal Access Token (PAT) | JWT + DB User Check |
-| | `GET /agent/activity` | Xem nhật ký AI Agent đã sửa tài liệu nào | JWT + DB User Check |
-| | `GET /events` | Luồng Server-Sent Events (SSE) đẩy thông báo khi AI Agent kết nối hoặc cập nhật CV | JWT + DB User Check |
+| | `GET /agent/activity?since=` | Client polling (thay luồng SSE `/events` cũ) để biết Agent vừa sửa CV; trả `nextSince` làm cursor | JWT + DB User Check |
 
 ---
 
@@ -116,8 +115,8 @@ erDiagram
 
 | Route Next.js | Nhiệm vụ |
 | :--- | :--- |
-| `/api/auth/{guest,login,logout,refresh}` | Quản lý phiên đăng nhập bằng **HttpOnly Cookie**, kiểm tra CSRF (`isSameOriginRequest`), truyền `X-Forwarded-For` về Go backend và giữ nguyên mã lỗi `429 RATE_LIMITED`. |
-| `/api/proxy/[...path]` | Proxy sang Go `/api/v1/*`: kiểm tra CSRF (`403 CSRF_FORBIDDEN`), giới hạn allowlist `/auth/*` chỉ cho `GET /auth/me` & `GET /auth/guest/summary` (`403 FORBIDDEN_PROXY_PATH`), đính Bearer JWT từ cookie và forward `X-Forwarded-For`. |
+| `/api/auth/{guest,logout,refresh}` | Quản lý phiên bằng **HttpOnly Cookie**, kiểm tra Origin cùng origin, truyền IP client về Go backend và giữ nguyên mã lỗi `429 RATE_LIMITED`. Đăng nhập/đăng ký không còn là route mà là Server Action gọi thẳng `POST /api/v1/auth/{login,register}`. |
+| `/api/v1/*`, `/mcp` | Không phải route Next.js: trình duyệt gọi Go cùng origin (Vercel Services rewrite; local dùng `BACKEND_REWRITE_ORIGIN`). Request dùng cookie bị kiểm tra Origin theo `ALLOWED_ORIGINS` (`403` nếu sai), request Bearer (PAT/MCP) được bỏ qua. |
 | `/api/fonts/[pack]` | Tải theo nhu cầu các file TTF đầy đủ của **Noto Sans SC / TC / JP / KR** từ CDN, kiểm tra tính hợp lệ (`>= 500 KB`, header TrueType) và cache trên RAM server để trình duyệt tải cho `@formepdf` WASM. |
 | `/api/internal/render-pdf` | Endpoint nội bộ (bảo vệ bằng `X-Internal-Render-Token` HMAC) render CV/Cover Letter bằng `@formepdf` WASM phía server để phục vụ tool MCP `export_document_pdf`. |
 
@@ -138,7 +137,7 @@ Endpoint `/mcp` chạy chuẩn Streamable HTTP (cần header Bearer token cho th
 ## 5. Tóm tắt Cơ chế Bảo mật & Xác thực (Security Hardening)
 
 - **JWT & Edge/Server Verification**: Backend phát hành access token **30 phút** (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`, có `jti`). Cả Go middleware, Next.js Edge Proxy (`proxy.ts`) và `dal.ts` đều xác thực chữ ký và đầy đủ claims thay vì tin cookie `ezcv_user`.
-- **Chống CSRF & khóa bề mặt Proxy**: Mọi request ghi (`POST/PUT/PATCH/DELETE`) tới `/api/auth/*` và `/api/proxy/*` bị từ chối (`403 CSRF_FORBIDDEN`) nếu `Sec-Fetch-Site: cross-site`, `Origin: null` hoặc khác host; các luồng đăng nhập/đăng ký/refresh không thể gọi vòng qua `/api/proxy/auth/*`.
-- **Trusted Proxy IP & Bounded Rate Limiting**: Middleware `TrustedRealIP` chỉ tin `X-Forwarded-For` / `X-Real-IP` khi peer là proxy nội bộ (loopback/Docker private/link-local). Bộ đếm `ratelimit.Limiter` giới hạn trần `10.000` bucket để tránh phình bộ nhớ dưới tải bất thường.
+- **Chống CSRF**: Request ghi (`POST/PUT/PATCH/DELETE`) tới `/api/v1/*` xác thực bằng cookie bị Go từ chối nếu `Origin` (hoặc `Referer`) không nằm trong `ALLOWED_ORIGINS`; route `/api/auth/*` kiểm tra same-origin phía Next.
+- **Trusted Proxy IP & Bounded Rate Limiting**: Middleware `TrustedRealIP` chỉ tin header forwarding khi `TRUST_PROXY_HEADERS=true` (bật trên Vercel). Bộ đếm rate limit lưu trong Postgres nên dùng chung giữa các instance serverless.
 - **Chống IDOR & Bảo vệ bí mật**: Xác minh quyền sở hữu tài liệu trên `linkedResumeId` (`document`), `documentId` (`agentaccess`), `resumeId`/`coverLetterId` (`tracker`); không truyền mật khẩu chia sẻ qua URL query hay lưu plaintext trên Web Storage.
 - **Security Headers**: Cả Go backend và `next.config.ts` gắn `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Content-Security-Policy` và bật `Strict-Transport-Security` trên môi trường HTTPS/production.

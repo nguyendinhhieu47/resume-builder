@@ -23,8 +23,8 @@ sequenceDiagram
     BFF-->>U: Set HttpOnly cookies
 
     Note over U,BFF: Khi Guest quyết định lưu tài khoản
-    U->>BFF: POST /api/auth/login hoặc register (gửi kèm cookie Guest)
-    BFF->>API: Gọi /auth/login hoặc /auth/register (mergeGuest=true)
+    U->>BFF: Server Action login/register (gửi kèm cookie Guest)
+    BFF->>API: Server gọi POST /api/v1/auth/login hoặc /auth/register (mergeGuest=true)
     API->>DB: Unit of Work: chuyển documents & job_applications từ Guest → User, thu hồi token Guest
     API-->>BFF: Token của tài khoản chính thức
     BFF-->>U: Ghi đè HttpOnly cookies mới
@@ -34,7 +34,7 @@ sequenceDiagram
   - Nếu người dùng đăng nhập qua `/login` khi đang có bản nháp Guest, màn hình sẽ hỏi có giữ và gộp dữ liệu Guest hiện tại vào tài khoản hay không (dựa vào `GET /api/v1/auth/guest/summary`).
   - Access Token JWT có thời hạn ngắn **30 phút** (`iss: ezcv-api`, `aud: ezcv-web`, có `jti`), trong khi cookie `access_token` và `ezcv_user` giữ thời hạn theo phiên `refresh_token` khi bật Remember Me để `apiClient` tự động silent-refresh qua `POST /api/auth/refresh`.
   - Mọi route bảo vệ và `/auth/{logout,me,guest/summary}` đều dùng `RequireAuthWithUserCheck`: nếu DB không còn `user_id` (stale session sau reset DB), API trả `401 SESSION_INVALID`, frontend tự động xóa phiên cũ và khởi tạo phiên mới thay vì lưu dữ liệu vào UUID ma cục bộ.
-  - Toàn bộ route BFF thay đổi trạng thái (`/api/auth/*`, `/api/proxy/*`) đều kiểm tra CSRF (`isSameOriginRequest`), chặn proxy mutation vào `/auth/*` và bảo vệ brute-force theo IP & email kèm kiểm tra bcrypt thời gian hằng số cho email không tồn tại.
+  - Các route BFF còn lại (`/api/auth/{guest,logout,refresh}`) và mọi request ghi dùng cookie tới `/api/v1/*` đều bị kiểm tra Origin (`ALLOWED_ORIGINS`, middleware `OriginGuard` ở Go; request mang Bearer token được bỏ qua). Đăng nhập/đăng ký là Server Action gọi thẳng Go, có chống brute-force theo IP & email và kiểm tra bcrypt thời gian hằng số cho email không tồn tại.
 
 ---
 
@@ -45,7 +45,7 @@ sequenceDiagram
 ```mermaid
 flowchart LR
     Editor["Form Editor / Design Panel / Builder Toolbar"] -->|"Cập nhật state + Undo/Redo"| Hook["useCvBuilder"]
-    Hook -->|"Debounce auto-save"| Store["workspace-store (localStorage + /api/proxy/documents)"]
+    Hook -->|"Debounce auto-save"| Store["workspace-store (localStorage + /api/v1/documents)"]
     Hook -->|"Build cây @formepdf + PageMap"| Engine["resume-pdf-document.tsx + forme-client.ts (WASM)"]
     Engine -->|"PDF Blob + tọa độ từng khối/trường"| Canvas["PdfLiveCanvas (pdfjs-dist + PdfPageOverlay)"]
     Canvas -->|"Click vào chữ hoặc vùng block trên PDF"| Inline["Sửa inline / Composite Popover"]
@@ -86,7 +86,7 @@ flowchart TD
    - Chế độ **X-Ray (`Alt+X`)** hiển thị thứ tự đọc từ trên xuống dưới mà máy quét ATS đọc được từ PDF.
 2. **AI Tailor & viết lại câu**:
    - Người dùng chọn engine trong panel `AI Tailor` hoặc Cover Letter Builder: **Built-in XYZ** (mặc định, tức thời không cần key), **OpenAI**, **Gemini**, hoặc **Ollama Local**.
-   - Yêu cầu đi qua `/api/proxy/ai/assist` → Go `POST /api/v1/ai/assist` (giới hạn 30 request/phút/IP; nếu backend offline sẽ tự fallback sang gợi ý cục bộ ở client).
+   - Yêu cầu đi qua `/api/v1/ai/assist` (cùng origin, tới thẳng Go; yêu cầu đăng nhập, kể cả phiên Guest; giới hạn theo rate limit lưu trong Postgres; nếu backend offline sẽ tự fallback sang gợi ý cục bộ ở client).
 
 ---
 
@@ -109,7 +109,7 @@ sequenceDiagram
     MCP->>API: Kiểm tra quyền + expectedUpdatedAt
     Note over API: Tự tạo Snapshot trước khi ghi + Lưu audit log + Kiểm tra xung đột
     API-->>MCP: Thành công (hoặc CONFLICT_STALE_DOCUMENT nếu web vừa sửa)
-    API-->>U: Phát sự kiện SSE (/api/v1/events) báo có cập nhật từ Agent
+    U->>API: Polling GET /api/v1/agent/activity?since= phát hiện cập nhật từ Agent
     U-->>U: Hiện thông báo áp dụng bản mới hoặc giữ bản nháp đang gõ
 ```
 
@@ -133,7 +133,7 @@ flowchart TD
     Raw --> Parser
     Embedded -->|"Khớp 100% schema"| Review["normalize-cv.ts + review-import.ts: Chuẩn hóa & rà soát cảnh báo"]
     Parser --> Review
-    Review -->|"Người dùng xác nhận Lưu"| Save["POST /api/proxy/documents → PostgreSQL"]
+    Review -->|"Người dùng xác nhận Lưu"| Save["POST /api/v1/documents → PostgreSQL"]
     Save --> Builder["Chuyển thẳng sang /cv-builder?doc=id để sửa tiếp & auto-save"]
 ```
 
