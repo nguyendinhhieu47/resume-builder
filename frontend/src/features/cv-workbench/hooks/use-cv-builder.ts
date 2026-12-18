@@ -45,6 +45,7 @@ import {
 } from '@/lib/workspace-store';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
 import { buildUnloadPatch } from '../lib/unload-patch';
+import { pickNewerDraft, type DraftRecord } from '../lib/draft-recovery';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
 import type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
@@ -321,6 +322,7 @@ export function useCvBuilder(
   // The CV the current ATS score was computed from (evaluation reads the deferred value).
   const atsScoredCvRef = useRef(deferredCv);
   const mirrorTimerRef = useRef<number | null>(null);
+  const pendingMirrorRef = useRef<CvDetail | null>(null);
   const serverUpdatedAtRef = useRef<string | null>(null);
   const inFlightSaveRef = useRef(false);
   const saveSeqRef = useRef(0);
@@ -333,21 +335,35 @@ export function useCvBuilder(
     atsScoredCvRef.current = deferredCv;
   }, [dirty, cv, atsResult.score, deferredCv]);
 
+  const flushMirror = useCallback(() => {
+    if (mirrorTimerRef.current !== null) {
+      window.clearTimeout(mirrorTimerRef.current);
+      mirrorTimerRef.current = null;
+    }
+    const pending = pendingMirrorRef.current;
+    if (!pending) return;
+    pendingMirrorRef.current = null;
+    const record: DraftRecord = { ...pending, draftSavedAt: new Date().toISOString() };
+    writeScopedJson(WORKSPACE_KEYS.activeDraft, record);
+  }, []);
+
+  const scheduleMirror = useCallback(
+    (snapshotCv: CvDetail) => {
+      pendingMirrorRef.current = snapshotCv;
+      if (mirrorTimerRef.current !== null) window.clearTimeout(mirrorTimerRef.current);
+      mirrorTimerRef.current = window.setTimeout(flushMirror, LOCAL_MIRROR_DEBOUNCE_MS);
+    },
+    [flushMirror]
+  );
+
   const flushSaveToServer = useCallback(
     async (snapshotCv: CvDetail, score: number, opts?: { keepalive?: boolean }) => {
       if (opts?.keepalive) {
         // Unload path: write the mirror now (the debounce timer may never fire).
-        if (mirrorTimerRef.current !== null) {
-          window.clearTimeout(mirrorTimerRef.current);
-          mirrorTimerRef.current = null;
-        }
-        writeScopedJson(WORKSPACE_KEYS.activeDraft, snapshotCv);
+        pendingMirrorRef.current = snapshotCv;
+        flushMirror();
       } else {
-        if (mirrorTimerRef.current !== null) window.clearTimeout(mirrorTimerRef.current);
-        mirrorTimerRef.current = window.setTimeout(() => {
-          mirrorTimerRef.current = null;
-          writeScopedJson(WORKSPACE_KEYS.activeDraft, snapshotCv);
-        }, LOCAL_MIRROR_DEBOUNCE_MS);
+        scheduleMirror(snapshotCv);
       }
 
       if (!activeDocumentId) {
@@ -367,7 +383,7 @@ export function useCvBuilder(
       let body: typeof patch | null = patch;
       if (opts?.keepalive) {
         body = buildUnloadPatch(patch) as typeof patch | null;
-        // Too large for keepalive: rely on the local mirror written above.
+        // Too large for keepalive: rely on the local mirror, recovered on next load.
         if (!body) return;
       }
 
@@ -404,7 +420,7 @@ export function useCvBuilder(
         }
       }
     },
-    [activeDocumentId]
+    [activeDocumentId, flushMirror, scheduleMirror]
   );
 
   useAgentEvents({
@@ -483,18 +499,25 @@ export function useCvBuilder(
     const raf = requestAnimationFrame(() => {
       void (async () => {
         let hydratedCv: CvDetail | undefined;
+        let recoveredDraft = false;
+        const recover = (serverCv: CvDetail): CvDetail => {
+          const picked = pickNewerDraft(
+            serverCv,
+            readScopedJson<DraftRecord | null>(WORKSPACE_KEYS.activeDraft, null)
+          );
+          recoveredDraft = picked.useLocal;
+          return normalizeLegacyPersonalLinks(picked.cv);
+        };
         try {
           if (documentId && initialDocument && initialDocument.id === documentId) {
             // The page already fetched this document on the server; do not fetch it again.
             serverUpdatedAtRef.current = initialDocument.updatedAt;
-            hydratedCv = normalizeLegacyPersonalLinks(initialDocument);
+            hydratedCv = recover(initialDocument);
           } else if (documentId) {
             const doc = await fetchWorkspaceDocumentById(documentId);
             if (doc) {
               serverUpdatedAtRef.current = doc.updatedAt;
-              hydratedCv = normalizeLegacyPersonalLinks(
-                toCvDetail(doc, initialCv ?? SAMPLE_CV_DATA)
-              );
+              hydratedCv = recover(toCvDetail(doc, initialCv ?? SAMPLE_CV_DATA));
             }
           } else {
             const parsed = readScopedJson<CvDetail | null>(WORKSPACE_KEYS.activeDraft, null);
@@ -516,7 +539,7 @@ export function useCvBuilder(
         } catch {
           // Ignore malformed local cache
         }
-        setCv({ __op: 'hydrate', cv: hydratedCv });
+        setCv({ __op: 'hydrate', cv: hydratedCv, dirty: recoveredDraft });
       })();
     });
     return () => cancelAnimationFrame(raf);
@@ -542,6 +565,7 @@ export function useCvBuilder(
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const flushNow = () => {
+      flushMirror();
       if (!dirtyRef.current || !activeDocumentId) return;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
@@ -556,11 +580,13 @@ export function useCvBuilder(
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', flushNow);
+    window.addEventListener('beforeunload', flushMirror);
     return () => {
+      window.removeEventListener('beforeunload', flushMirror);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', flushNow);
     };
-  }, [activeDocumentId, flushSaveToServer]);
+  }, [activeDocumentId, flushSaveToServer, flushMirror]);
 
   const flushSaveToServerRef = useRef(flushSaveToServer);
   useEffect(() => {
@@ -569,6 +595,7 @@ export function useCvBuilder(
 
   useEffect(() => {
     return () => {
+      flushMirror();
       if (!dirtyRef.current) return;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
@@ -576,7 +603,7 @@ export function useCvBuilder(
       }
       void flushSaveToServerRef.current(cvRef.current, atsScoreRef.current, { keepalive: true });
     };
-  }, []);
+  }, [flushMirror]);
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
