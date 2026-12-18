@@ -80,3 +80,29 @@ func TestLoadSupabaseDatabaseSettings(t *testing.T) {
 		t.Fatal("expected error for invalid DB_QUERY_EXEC_MODE, got nil")
 	}
 }
+
+func TestLoadOriginsAndProxyTrust(t *testing.T) {
+	t.Setenv("FRONTEND_ORIGIN", "https://ezcv.app")
+	t.Setenv("ALLOWED_ORIGINS", "")
+	t.Setenv("TRUST_PROXY_HEADERS", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.AllowedOrigins) != 1 || cfg.AllowedOrigins[0] != "https://ezcv.app" {
+		t.Fatalf("expected AllowedOrigins to default to FRONTEND_ORIGIN, got %v", cfg.AllowedOrigins)
+	}
+	if cfg.TrustProxyHeaders {
+		t.Fatal("expected TrustProxyHeaders default false")
+	}
+
+	t.Setenv("ALLOWED_ORIGINS", " https://a.example , https://b.example,")
+	t.Setenv("TRUST_PROXY_HEADERS", "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.AllowedOrigins) != 2 || cfg.AllowedOrigins[1] != "https://b.example" || !cfg.TrustProxyHeaders {
+		t.Fatalf("unexpected parse: %v trust=%v", cfg.AllowedOrigins, cfg.TrustProxyHeaders)
+	}
+}

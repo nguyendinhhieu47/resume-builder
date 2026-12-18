@@ -93,56 +93,29 @@ func (l *Limiter) evictOldestLocked() {
 	}
 }
 
-// IsTrustedProxyIP reports whether ip belongs to loopback, private (Docker/RFC1918), or link-local ranges.
-func IsTrustedProxyIP(ip net.IP) bool {
-	if ip == nil {
-		return false
-	}
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
-}
-
 // ClientIP extracts the normalized client IP from r.RemoteAddr (populated by TrustedRealIP middleware).
 func ClientIP(r *http.Request) string {
 	return normalizeHostIP(r.RemoteAddr)
 }
 
-// ClientIPFromRequest resolves the client IP while honoring forwarding headers only from trusted proxies.
-func ClientIPFromRequest(r *http.Request) string {
-	peer := normalizeHostIP(r.RemoteAddr)
-	if peer == "unknown" {
-		return "unknown"
-	}
-	peerIP := net.ParseIP(peer)
-	if !IsTrustedProxyIP(peerIP) {
-		return peer
-	}
-
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		var fallback string
+// ClientIPFromRequest resolves the client IP. Forwarding headers are honored only when
+// trustProxyHeaders is true (the deployment sits behind a proxy that sets them): X-Real-IP
+// first, then the right-most valid X-Forwarded-For entry, then RemoteAddr.
+func ClientIPFromRequest(r *http.Request, trustProxyHeaders bool) string {
+	if trustProxyHeaders {
+		if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
+			if ip := net.ParseIP(normalizeHostIP(v)); ip != nil {
+				return ip.String()
+			}
+		}
+		parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
 		for i := len(parts) - 1; i >= 0; i-- {
-			candidate := normalizeHostIP(parts[i])
-			ip := net.ParseIP(candidate)
-			if ip == nil {
-				continue
-			}
-			fallback = ip.String()
-			if !IsTrustedProxyIP(ip) {
-				return fallback
+			if ip := net.ParseIP(normalizeHostIP(parts[i])); ip != nil {
+				return ip.String()
 			}
 		}
-		if fallback != "" {
-			return fallback
-		}
 	}
-
-	if realIP := normalizeHostIP(r.Header.Get("X-Real-IP")); realIP != "unknown" {
-		if ip := net.ParseIP(realIP); ip != nil {
-			return ip.String()
-		}
-	}
-
-	return peer
+	return normalizeHostIP(r.RemoteAddr)
 }
 
 func normalizeHostIP(raw string) string {

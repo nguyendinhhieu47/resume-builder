@@ -247,7 +247,7 @@ func main() {
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
-	r.Use(middleware.TrustedRealIP())
+	r.Use(middleware.TrustedRealIP(cfg.TrustProxyHeaders))
 	r.Use(chimw.Recoverer)
 	r.Use(middleware.SecurityHeaders(strings.EqualFold(cfg.AppEnv, "production")))
 	r.Use(middleware.StructuredLogger(logger))
@@ -257,6 +257,7 @@ func main() {
 	r.With(middleware.RequireAgentAuth(cfg.JWTSecret, agentSvc)).Handle("/mcp", mcpHandler)
 
 	r.Route("/api/v1", func(api chi.Router) {
+		api.Use(middleware.OriginGuard(cfg.AllowedOrigins))
 		api.Get("/health", func(w http.ResponseWriter, r *http.Request) {
 			pingCtx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 			defer cancel()

@@ -257,11 +257,11 @@ func CORS(origin string) func(http.Handler) http.Handler {
 	}
 }
 
-// TrustedRealIP normalizes r.RemoteAddr using forwarding headers only when the peer is a trusted proxy.
-func TrustedRealIP() func(http.Handler) http.Handler {
+// TrustedRealIP normalizes r.RemoteAddr, honoring forwarding headers only when trust is true.
+func TrustedRealIP(trust bool) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if ip := ratelimit.ClientIPFromRequest(r); ip != "" && ip != "unknown" {
+			if ip := ratelimit.ClientIPFromRequest(r, trust); ip != "" && ip != "unknown" {
 				r.RemoteAddr = net.JoinHostPort(ip, "0")
 			}
 			next.ServeHTTP(w, r)

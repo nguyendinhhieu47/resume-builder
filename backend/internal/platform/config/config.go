@@ -20,6 +20,8 @@ type Config struct {
 	DBQueryExecMode      string
 	JWTSecret            string
 	FrontendOrigin       string
+	AllowedOrigins       []string
+	TrustProxyHeaders    bool
 	FrontendInternalURL  string
 	InternalRenderSecret string
 	OpenAIAPIKey         string
@@ -40,6 +42,8 @@ func Load() (Config, error) {
 		DBQueryExecMode:      strings.ToLower(envOr("DB_QUERY_EXEC_MODE", "auto")),
 		JWTSecret:            envOr("JWT_SECRET", insecureDefaultJWTSecret),
 		FrontendOrigin:       frontendOrigin,
+		AllowedOrigins:       splitList(envOr("ALLOWED_ORIGINS", frontendOrigin)),
+		TrustProxyHeaders:    envBoolOr("TRUST_PROXY_HEADERS", false),
 		FrontendInternalURL:  envOr("FRONTEND_INTERNAL_URL", frontendOrigin),
 		InternalRenderSecret: strings.TrimSpace(os.Getenv("INTERNAL_RENDER_SECRET")),
 		OpenAIAPIKey:         strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
@@ -76,6 +80,16 @@ func envOr(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func splitList(raw string) []string {
+	out := make([]string, 0)
+	for _, part := range strings.Split(raw, ",") {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 func envBoolOr(key string, fallback bool) bool {
