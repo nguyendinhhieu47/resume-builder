@@ -19,10 +19,7 @@ export const BACKEND_API_URL = (
 export const ALLOW_OFFLINE_MOCK_AUTH =
   !IS_PRODUCTION && process.env.NEXT_PUBLIC_USE_MOCK === 'true';
 
-export function getJwtSecretBytes(): Uint8Array {
-  const secret = process.env.JWT_SECRET || process.env.JWT_SECRET_KEY || '';
-  return new TextEncoder().encode(secret);
-}
+export { getJwtSecretBytes } from '@/lib/auth/jwt-secret';
 
 /**
  * Prevents Open Redirect vulnerabilities by ensuring redirect targets are relative app paths.

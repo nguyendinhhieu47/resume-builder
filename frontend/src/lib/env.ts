@@ -13,7 +13,7 @@
  * ```
  *
  * Environment Variable Categories:
- * - Server-only: Never exposed to browser (JWT_SECRET_KEY)
+ * - Server-only: Never exposed to browser (JWT_SECRET)
  * - Public: Prefixed with NEXT_PUBLIC_ and available client-side
  *
  * @see https://nextjs.org/docs/app/building-your-application/configuring/environment-variables
@@ -26,9 +26,9 @@ import { z } from 'zod';
  * These are NEVER exposed to the browser and contain sensitive secrets.
  */
 const serverSchema = z.object({
-  JWT_SECRET_KEY: z
+  JWT_SECRET: z
     .string()
-    .min(16, 'JWT_SECRET_KEY must be at least 16 characters for security'),
+    .min(16, 'JWT_SECRET must be at least 16 characters for security'),
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),

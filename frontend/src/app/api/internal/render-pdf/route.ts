@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { getJwtSecretBytes } from '@/lib/auth/jwt-secret';
 import {
   deriveInternalRenderToken,
   verifyInternalRenderToken,
@@ -17,7 +18,7 @@ const MAX_RENDER_PAYLOAD_BYTES = 2 * 1024 * 1024;
 export async function POST(request: Request) {
   const expectedToken = deriveInternalRenderToken(
     process.env.INTERNAL_RENDER_SECRET || '',
-    process.env.JWT_SECRET || process.env.JWT_SECRET_KEY || ''
+    new TextDecoder().decode(getJwtSecretBytes())
   );
   if (!expectedToken) {
     return NextResponse.json(

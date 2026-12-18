@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/features/cv-workbench/lib/__tests__/cv-state.test.ts src/features/cv-workbench/lib/__tests__/ai-proposal-applier.test.ts src/features/cv-workbench/lib/__tests__/workbench-url-state.test.ts src/features/cv-workbench/lib/__tests__/multilingual-cv.test.ts src/features/agent-integrations/lib/__tests__/config-snippets.test.ts src/i18n/__tests__/i18n-parity.test.ts src/lib/workspace/__tests__/storage-isolation.test.ts src/lib/cv-import/__tests__/cv-import.test.ts src/lib/auth/__tests__/security-helpers.test.ts src/lib/pdf-engine/__tests__/internal-render-helpers.test.ts"
+    "test": "node --experimental-strip-types --test src/features/cv-workbench/lib/__tests__/cv-state.test.ts src/features/cv-workbench/lib/__tests__/ai-proposal-applier.test.ts src/features/cv-workbench/lib/__tests__/workbench-url-state.test.ts src/features/cv-workbench/lib/__tests__/multilingual-cv.test.ts src/features/agent-integrations/lib/__tests__/config-snippets.test.ts src/i18n/__tests__/i18n-parity.test.ts src/lib/workspace/__tests__/storage-isolation.test.ts src/lib/cv-import/__tests__/cv-import.test.ts src/lib/auth/__tests__/security-helpers.test.ts src/lib/pdf-engine/__tests__/internal-render-helpers.test.ts src/lib/security/__tests__/csp.test.ts"
   },
   "dependencies": {
     "@formepdf/core": "^0.28.0",
