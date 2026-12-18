@@ -26,6 +26,7 @@ type Config struct {
 	TrustProxyHeaders    bool     `env:"TRUST_PROXY_HEADERS" envDefault:"false"`
 	FrontendInternalURL  string   `env:"FRONTEND_INTERNAL_URL"`
 	InternalRenderSecret string   `env:"INTERNAL_RENDER_SECRET"`
+	CronSecret           string   `env:"CRON_SECRET"`
 	OpenAIAPIKey         string   `env:"OPENAI_API_KEY"`
 	GeminiAPIKey         string   `env:"GEMINI_API_KEY"`
 	OllamaBaseURL        string   `env:"OLLAMA_BASE_URL"`
@@ -47,6 +48,7 @@ func Load() (Config, error) {
 	cfg.FrontendOrigin = strings.TrimSpace(cfg.FrontendOrigin)
 	cfg.FrontendInternalURL = strings.TrimSpace(cfg.FrontendInternalURL)
 	cfg.InternalRenderSecret = strings.TrimSpace(cfg.InternalRenderSecret)
+	cfg.CronSecret = strings.TrimSpace(cfg.CronSecret)
 	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
 	cfg.GeminiAPIKey = strings.TrimSpace(cfg.GeminiAPIKey)
 	cfg.OllamaBaseURL = strings.TrimSpace(cfg.OllamaBaseURL)
@@ -100,6 +102,9 @@ func Load() (Config, error) {
 		}
 		if strings.Contains(cfg.DatabaseURL, "@localhost") || strings.Contains(cfg.DatabaseURL, "@postgres:") {
 			return Config{}, fmt.Errorf("DATABASE_URL must not point to a local database in %s", cfg.AppEnv)
+		}
+		if len(cfg.CronSecret) < 16 {
+			return Config{}, fmt.Errorf("CRON_SECRET must be set to at least 16 characters in %s", cfg.AppEnv)
 		}
 	}
 

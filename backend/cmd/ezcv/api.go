@@ -47,6 +47,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/wiring/maintenance"
 )
 
 type guestTransferAdapter struct {
@@ -176,9 +177,6 @@ func runAPI(ctx context.Context) int {
 	})
 	aiSvc.SetLogger(logger)
 
-	// Background cleanup for inactive anonymous guest accounts (> 90 days)
-	go runGuestCleanupLoop(ctx, logger, identitySvc)
-
 	// ── HTTP & MCP Transport Handlers ────────────────────────────────────────
 	rateStore := ratelimit.NewPGStore(pool)
 	aiLimiters := aihttp.Limiters{
@@ -235,6 +233,16 @@ func runAPI(ctx context.Context) int {
 
 	// Remote MCP Streamable HTTP endpoint (supports PAT, pair token, JWT, or public stateless tools)
 	r.With(middleware.RequireAgentAuth(cfg.JWTSecret, agentSvc)).Handle("/mcp", mcpHandler)
+
+	// Scheduler-driven maintenance (replaces the in-process guest cleanup loop).
+	// Authenticates with its own Bearer secret, so it lives outside the
+	// cookie/JWT group and the origin guard.
+	r.Method(http.MethodPost, "/api/v1/internal/jobs/maintenance", maintenance.Handler(cfg.CronSecret, maintenance.Deps{
+		Guests:        identitySvc,
+		RefreshTokens: refreshTokenRepo,
+		Idempotency:   nil, // wired when the idempotency store lands (Task 17)
+		RateLimits:    rateStore,
+	}))
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.OriginGuard(cfg.AllowedOrigins))
@@ -311,27 +319,6 @@ func runAPI(ctx context.Context) int {
 	defer cancelShut()
 	_ = srv.Shutdown(shutCtx)
 	return 0
-}
-
-func runGuestCleanupLoop(ctx context.Context, logger *slog.Logger, identitySvc *idapp.Service) {
-	ticker := time.NewTicker(6 * time.Hour)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			cleanCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
-			deleted, err := identitySvc.CleanupInactiveGuests(cleanCtx, 90*24*time.Hour)
-			cancel()
-			if err != nil {
-				logger.Error("guest cleanup failed", "err", err)
-			} else if deleted > 0 {
-				logger.Info("cleaned up inactive guest accounts", "deleted", deleted)
-			}
-		}
-	}
 }
 
 type docOwnerCheckerAdapter struct {

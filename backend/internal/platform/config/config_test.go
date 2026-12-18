@@ -17,6 +17,7 @@ func TestLoadRejectsInsecureJWTSecretInProduction(t *testing.T) {
 	}
 
 	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef-strong-secret")
+	t.Setenv("CRON_SECRET", "cron-secret-0123456789")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("expected valid production config, got error: %v", err)
@@ -40,6 +41,7 @@ func TestLoadAppEnvValidation(t *testing.T) {
 	}
 
 	t.Setenv("DATABASE_URL", "postgres://postgres.stg:pw@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres")
+	t.Setenv("CRON_SECRET", "cron-secret-0123456789")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("expected valid staging config, got %v", err)
@@ -177,5 +179,40 @@ func TestLoad_ServerlessPoolDefaults(t *testing.T) {
 	}
 	if cfg.AutoMigrate {
 		t.Fatal("AutoMigrate must default to false")
+	}
+}
+
+func TestLoadCronSecret(t *testing.T) {
+	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef-strong-secret")
+	t.Setenv("DATABASE_URL", "postgres://postgres.proj:pw@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres")
+
+	for _, appEnv := range []string{"staging", "production"} {
+		t.Setenv("APP_ENV", appEnv)
+		t.Setenv("CRON_SECRET", "")
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s: expected error when CRON_SECRET is unset", appEnv)
+		}
+		t.Setenv("CRON_SECRET", "short-secret")
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s: expected error when CRON_SECRET is shorter than 16 chars", appEnv)
+		}
+		t.Setenv("CRON_SECRET", "  0123456789abcdef  ")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("%s: expected valid config, got %v", appEnv, err)
+		}
+		if cfg.CronSecret != "0123456789abcdef" {
+			t.Fatalf("%s: CronSecret = %q, want trimmed value", appEnv, cfg.CronSecret)
+		}
+	}
+
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("CRON_SECRET", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("development must not require CRON_SECRET: %v", err)
+	}
+	if cfg.CronSecret != "" {
+		t.Fatalf("CronSecret = %q, want empty", cfg.CronSecret)
 	}
 }
