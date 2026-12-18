@@ -13,17 +13,28 @@ import Link from 'next/link';
 
 import { CrosshairCard } from '@/components';
 import { RegisterForm, RegisterGuestHint } from '@/features/auth';
+import { sanitizeInternalRedirect } from '@/lib/redirect';
 
 export const metadata: Metadata = {
   title: 'Create Account',
   description: 'Create an account to save your CVs, track applications, and access them from any device.',
 };
 
-export default function RegisterPage() {
+interface RegisterPageProps {
+  searchParams: Promise<{ redirectTo?: string | string[] }>;
+}
+
+export default async function RegisterPage({ searchParams }: RegisterPageProps) {
+  const { redirectTo } = await searchParams;
+  const target = sanitizeInternalRedirect(
+    typeof redirectTo === 'string' ? redirectTo : undefined,
+    '/dashboard'
+  );
+
   return (
     <div style={{ width: '100%', maxWidth: '380px', margin: '0 auto' }}>
       <CrosshairCard title="Create Account" headerAction={<RegisterGuestHint />}>
-        <RegisterForm />
+        <RegisterForm redirectTo={target} />
 
         <div
           style={{

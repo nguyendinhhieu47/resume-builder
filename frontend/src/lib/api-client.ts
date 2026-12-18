@@ -2,25 +2,34 @@
  * @file api-client.ts
  * @description Unified HTTP client for Server Components and Client Components
  * with runtime Zod validation, request timeouts, and deduplicated silent 401 token refresh.
+ *
+ * Browsers call the Go API same-origin at `/api/v1` (cookies sent automatically, no
+ * `Authorization` header). Server-side callers hit `backendApiUrl()` and forward the
+ * user's `access_token` cookie as `Authorization: Bearer`.
  */
 
 import { z } from 'zod';
 
+import { backendApiUrl } from './backend-url.ts';
+
 export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-    public details?: unknown
-  ) {
+  status: number;
+  code: string;
+  details?: unknown;
+
+  constructor(status: number, code: string, message: string, details?: unknown) {
     super(message);
     this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 
 export interface FetchOptions<T> extends Omit<RequestInit, 'body'> {
   body?: unknown;
   schema?: z.ZodType<T>;
+  /** Used only when NEXT_PUBLIC_USE_MOCK=true outside production; never a silent error fallback. */
   mockData?: () => Promise<T>;
   timeoutMs?: number;
   skipAuthRefresh?: boolean;
@@ -30,15 +39,12 @@ export interface FetchOptions<T> extends Omit<RequestInit, 'body'> {
   };
 }
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === 'true';
+/** Same-origin Go API prefix used by the browser. */
+export const CLIENT_API_BASE_URL = '/api/v1';
 
-const SERVER_BASE_URL = (
-  process.env.BACKEND_INTERNAL_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:8080/api/v1'
-).replace(/\/+$/, '');
-
-const CLIENT_BASE_URL = '/api/proxy';
+function isMockEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_USE_MOCK === 'true' && process.env.NODE_ENV !== 'production';
+}
 
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -73,7 +79,7 @@ export async function apiClient<T>(
     ...restConfig
   } = options;
 
-  if (USE_MOCK && mockData) {
+  if (mockData && isMockEnabled()) {
     const rawMock = await mockData();
     return schema ? schema.parse(rawMock) : rawMock;
   }
@@ -81,57 +87,48 @@ export async function apiClient<T>(
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
+  const isBrowser = typeof window !== 'undefined';
   const requestHeaders = new Headers(headers);
   if (body !== undefined && !(body instanceof FormData)) {
     requestHeaders.set('Content-Type', 'application/json');
   }
 
-  if (typeof window === 'undefined') {
+  if (!isBrowser) {
     const { cookies } = await import('next/headers');
-    const cookieStore = await cookies();
-    const cookieHeader = cookieStore.toString();
-    if (cookieHeader) {
-      requestHeaders.set('Cookie', cookieHeader);
+    const accessToken = (await cookies()).get('access_token')?.value;
+    if (accessToken) {
+      requestHeaders.set('Authorization', `Bearer ${accessToken}`);
     }
   }
 
-  const resolvedBaseUrl = typeof window === 'undefined' ? SERVER_BASE_URL : CLIENT_BASE_URL;
+  const url = `${isBrowser ? CLIENT_API_BASE_URL : backendApiUrl()}${endpoint}`;
   const serializedBody =
     body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined;
+  const init: RequestInit = {
+    ...restConfig,
+    headers: requestHeaders,
+    body: serializedBody,
+    credentials: 'include',
+    signal: controller.signal,
+  };
 
   try {
-    let response = await fetch(`${resolvedBaseUrl}${endpoint}`, {
-      ...restConfig,
-      headers: requestHeaders,
-      body: serializedBody,
-      credentials: 'include',
-      signal: controller.signal,
-    });
+    let response = await fetch(url, init);
 
     // Silent token rotation when access_token expires on the client
     if (
       response.status === 401 &&
-      typeof window !== 'undefined' &&
+      isBrowser &&
       !skipAuthRefresh &&
       !endpoint.startsWith('/auth/')
     ) {
       const refreshed = await trySilentClientRefresh();
       if (refreshed) {
-        response = await fetch(`${resolvedBaseUrl}${endpoint}`, {
-          ...restConfig,
-          headers: requestHeaders,
-          body: serializedBody,
-          credentials: 'include',
-          signal: controller.signal,
-        });
+        response = await fetch(url, init);
       }
     }
 
     if (!response.ok) {
-      if (mockData && (response.status === 401 || response.status === 404)) {
-        const fallback = await mockData();
-        return schema ? schema.parse(fallback) : fallback;
-      }
       const errorPayload = await response.json().catch(() => ({}));
       throw new ApiError(
         response.status,
@@ -143,12 +140,6 @@ export async function apiClient<T>(
 
     const data = await response.json();
     return schema ? schema.parse(data) : (data as T);
-  } catch (err) {
-    if (mockData && !(err instanceof ApiError) && !(err instanceof z.ZodError)) {
-      const fallback = await mockData();
-      return schema ? schema.parse(fallback) : fallback;
-    }
-    throw err;
   } finally {
     clearTimeout(timeoutId);
   }

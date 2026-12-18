@@ -1,14 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {
-  extractForwardedClientIp,
-  isSameOriginRequest,
-  validateProxyPath,
-} from '../security-helpers.ts';
+import { backendClientIpHeaders, isSameOriginRequest } from '../security-helpers.ts';
 
 test('isSameOriginRequest allows safe methods and matching origins', () => {
-  const getReq = new Request('http://localhost:3000/api/proxy/documents', {
+  const getReq = new Request('http://localhost:3000/api/v1/documents', {
     method: 'GET',
     headers: { origin: 'https://evil.example', 'sec-fetch-site': 'cross-site' },
   });
@@ -26,7 +22,7 @@ test('isSameOriginRequest allows safe methods and matching origins', () => {
 });
 
 test('isSameOriginRequest rejects cross-site, null origin, and mismatched origin', () => {
-  const crossSite = new Request('http://localhost:3000/api/proxy/documents', {
+  const crossSite = new Request('http://localhost:3000/api/v1/documents', {
     method: 'POST',
     headers: {
       host: 'localhost:3000',
@@ -49,23 +45,31 @@ test('isSameOriginRequest rejects cross-site, null origin, and mismatched origin
   assert.equal(isSameOriginRequest(mismatchReferer), false);
 });
 
-test('validateProxyPath allows document routes and read-only auth profile routes only', () => {
-  assert.equal(validateProxyPath(['documents', '123'], 'PATCH'), '/documents/123');
-  assert.equal(validateProxyPath(['auth', 'me'], 'GET'), '/auth/me');
-  assert.equal(validateProxyPath(['auth', 'guest', 'summary'], 'GET'), '/auth/guest/summary');
-
-  assert.equal(validateProxyPath(['auth', 'login'], 'POST'), null);
-  assert.equal(validateProxyPath(['auth', 'register'], 'POST'), null);
-  assert.equal(validateProxyPath(['auth', 'refresh'], 'POST'), null);
-  assert.equal(validateProxyPath(['auth', 'guest'], 'POST'), null);
-  assert.equal(validateProxyPath(['auth', 'me'], 'POST'), null);
-  assert.equal(validateProxyPath(['documents', '..'], 'GET'), null);
+test('backendClientIpHeaders forwards x-real-ip as X-Real-IP only when proxy headers are trusted', () => {
+  const headers = new Headers({ 'x-real-ip': '203.0.113.10', 'x-forwarded-for': '198.51.100.7' });
+  assert.deepEqual(backendClientIpHeaders(headers, { TRUST_PROXY_HEADERS: 'true' }), {
+    'X-Real-IP': '203.0.113.10',
+  });
+  assert.deepEqual(
+    backendClientIpHeaders(new Headers({ 'x-real-ip': '2001:db8::1' }), { TRUST_PROXY_HEADERS: 'true' }),
+    { 'X-Real-IP': '2001:db8::1' }
+  );
 });
 
-test('extractForwardedClientIp sanitizes headers', () => {
-  const valid = new Headers({ 'x-forwarded-for': '203.0.113.10, 172.18.0.2' });
-  assert.equal(extractForwardedClientIp(valid), '203.0.113.10, 172.18.0.2');
-
-  const dirty = new Headers({ 'x-forwarded-for': '203.0.113.10; inject=bad' });
-  assert.equal(extractForwardedClientIp(dirty), null);
+test('backendClientIpHeaders sends nothing when untrusted, missing, or malformed', () => {
+  const headers = new Headers({ 'x-real-ip': '203.0.113.10' });
+  assert.deepEqual(backendClientIpHeaders(headers, {}), {});
+  assert.deepEqual(backendClientIpHeaders(headers, { TRUST_PROXY_HEADERS: 'false' }), {});
+  assert.deepEqual(
+    backendClientIpHeaders(new Headers({ 'x-forwarded-for': '203.0.113.10' }), { TRUST_PROXY_HEADERS: 'true' }),
+    {}
+  );
+  assert.deepEqual(
+    backendClientIpHeaders(new Headers({ 'x-real-ip': '203.0.113.10, 10.0.0.1' }), { TRUST_PROXY_HEADERS: 'true' }),
+    {}
+  );
+  assert.deepEqual(
+    backendClientIpHeaders(new Headers({ 'x-real-ip': '1.2.3.4; inject=bad' }), { TRUST_PROXY_HEADERS: 'true' }),
+    {}
+  );
 });

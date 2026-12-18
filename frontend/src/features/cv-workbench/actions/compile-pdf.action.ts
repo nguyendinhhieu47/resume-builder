@@ -37,7 +37,7 @@ export async function compilePdfAction(cvId: string): Promise<CompilePdfResult> 
 
     return {
       success: true,
-      pdfUrl: `/api/proxy/cv/${cvId}/export.pdf`,
+      pdfUrl: `/api/v1/cv/${cvId}/export.pdf`,
     };
   } catch (error) {
     const message = error instanceof Error ? error.message : 'PDF compilation failed';

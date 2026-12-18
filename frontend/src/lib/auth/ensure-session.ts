@@ -80,7 +80,7 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
             designConfig: d.designConfig ?? {},
             content: d.content,
           }));
-          const res = await fetch('/api/proxy/documents/import', {
+          const res = await fetch('/api/v1/documents/import', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'include',

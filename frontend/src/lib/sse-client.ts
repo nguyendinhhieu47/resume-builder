@@ -33,8 +33,8 @@
 /** Whether UI-First mock mode is enabled. */
 const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === 'true';
 
-/** SSE endpoint base URL. */
-const SSE_BASE_URL = process.env.NEXT_PUBLIC_SSE_URL || 'http://localhost:8080/api/v1/events';
+/** SSE endpoint base URL (same-origin Go API). */
+const SSE_BASE_URL = '/api/v1/events';
 
 /**
  * Configuration options for creating an SSE connection.

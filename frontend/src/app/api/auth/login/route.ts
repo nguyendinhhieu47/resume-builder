@@ -7,9 +7,9 @@ import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 import { AuthResponseSchema, LoginRequestSchema } from '@/contracts/auth.contract';
-import { extractForwardedClientIp, isSameOriginRequest } from '@/lib/auth/security-helpers';
+import { backendClientIpHeaders, isSameOriginRequest } from '@/lib/auth/security-helpers';
 import { setAuthCookies } from '@/lib/auth/session';
-import { ALLOW_OFFLINE_MOCK_AUTH, BACKEND_API_URL } from '@/lib/env.server';
+import { ALLOW_OFFLINE_MOCK_AUTH, backendApiUrl } from '@/lib/env.server';
 import { loadMockAuth } from '@/mocks';
 
 export async function POST(request: Request) {
@@ -36,18 +36,17 @@ export async function POST(request: Request) {
 
     const cookieStore = await cookies();
     const currentAccessToken = cookieStore.get('access_token')?.value;
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const clientIp = extractForwardedClientIp(request.headers);
-    if (clientIp) {
-      headers['X-Forwarded-For'] = clientIp;
-    }
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...backendClientIpHeaders(request.headers),
+    };
     if (currentAccessToken) {
       headers.Authorization = `Bearer ${currentAccessToken}`;
     }
 
     let authData;
     try {
-      const upstream = await fetch(`${BACKEND_API_URL}/auth/login`, {
+      const upstream = await fetch(`${backendApiUrl()}/auth/login`, {
         method: 'POST',
         headers,
         body: JSON.stringify({

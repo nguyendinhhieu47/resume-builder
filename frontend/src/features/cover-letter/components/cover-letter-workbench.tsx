@@ -195,7 +195,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
       apiKey = getByokKey(provider);
 
       await ensureSession();
-      const res = await fetch('/api/proxy/ai/assist', {
+      const res = await fetch('/api/v1/ai/assist', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

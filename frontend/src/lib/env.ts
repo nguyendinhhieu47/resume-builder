@@ -9,7 +9,7 @@
  * Usage:
  * ```ts
  * import { env } from '@/lib/env';
- * const apiUrl = env.NEXT_PUBLIC_API_URL;
+ * const useMock = env.NEXT_PUBLIC_USE_MOCK;
  * ```
  *
  * Environment Variable Categories:
@@ -43,14 +43,6 @@ const publicSchema = z.object({
     .string()
     .default('false')
     .transform((val) => val === 'true'),
-  NEXT_PUBLIC_API_URL: z
-    .string()
-    .url('NEXT_PUBLIC_API_URL must be a valid URL')
-    .default('http://localhost:8080/api/v1'),
-  NEXT_PUBLIC_SSE_URL: z
-    .string()
-    .url('NEXT_PUBLIC_SSE_URL must be a valid URL')
-    .default('http://localhost:8080/api/v1/events'),
 });
 
 /**

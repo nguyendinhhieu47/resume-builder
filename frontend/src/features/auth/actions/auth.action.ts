@@ -14,13 +14,10 @@ import {
   LoginRequestSchema,
   RegisterRequestSchema,
 } from '@/contracts/auth.contract';
-import { extractForwardedClientIp } from '@/lib/auth/security-helpers';
+import { backendClientIpHeaders } from '@/lib/auth/security-helpers';
 import { setAuthCookies, clearAuthCookies } from '@/lib/auth/session';
-import {
-  ALLOW_OFFLINE_MOCK_AUTH,
-  BACKEND_API_URL,
-  sanitizeInternalRedirect,
-} from '@/lib/env.server';
+import { ALLOW_OFFLINE_MOCK_AUTH, backendApiUrl } from '@/lib/env.server';
+import { sanitizeInternalRedirect } from '@/lib/redirect';
 import { loadMockAuth } from '@/mocks';
 
 export interface LoginActionParams {
@@ -52,16 +49,15 @@ async function callBackendAuth(
     const cookieStore = await cookies();
     const requestHeaders = await nextHeaders();
     const currentToken = cookieStore.get('access_token')?.value;
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    const clientIp = extractForwardedClientIp(requestHeaders);
-    if (clientIp) {
-      headers['X-Forwarded-For'] = clientIp;
-    }
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...backendClientIpHeaders(requestHeaders),
+    };
     if (currentToken) {
       headers.Authorization = `Bearer ${currentToken}`;
     }
 
-    const res = await fetch(`${BACKEND_API_URL}${path}`, {
+    const res = await fetch(`${backendApiUrl()}${path}`, {
       method: 'POST',
       headers,
       body: JSON.stringify(payload),
@@ -188,9 +184,12 @@ export async function logoutAction(): Promise<void> {
   const accessToken = cookieStore.get('access_token')?.value;
   if (accessToken) {
     try {
-      await fetch(`${BACKEND_API_URL}/auth/logout`, {
+      await fetch(`${backendApiUrl()}/auth/logout`, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${accessToken}` },
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          ...backendClientIpHeaders(await nextHeaders()),
+        },
         cache: 'no-store',
       });
     } catch {

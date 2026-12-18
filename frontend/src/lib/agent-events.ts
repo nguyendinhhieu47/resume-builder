@@ -29,7 +29,7 @@ export function useAgentEvents({ enabled = true, onEvent }: UseAgentEventsOption
       return;
     }
 
-    const source = new EventSource('/api/proxy/events', { withCredentials: true });
+    const source = new EventSource('/api/v1/events', { withCredentials: true });
 
     const handleMessage = (evt: MessageEvent) => {
       try {

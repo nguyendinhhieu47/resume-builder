@@ -1,0 +1,105 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { ApiError, apiClient } from '../api-client.ts';
+
+interface RecordedCall {
+  url: string;
+  init: RequestInit | undefined;
+}
+
+type Responder = (url: string, init: RequestInit | undefined) => Response;
+
+const g = globalThis as unknown as { window?: unknown; fetch: typeof fetch };
+
+async function inBrowser<T>(responder: Responder, fn: (calls: RecordedCall[]) => Promise<T>) {
+  const prevWindow = g.window;
+  const prevFetch = g.fetch;
+  const calls: RecordedCall[] = [];
+  g.window = {};
+  g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    calls.push({ url, init });
+    return responder(url, init);
+  }) as typeof fetch;
+  try {
+    return await fn(calls);
+  } finally {
+    g.fetch = prevFetch;
+    if (prevWindow === undefined) delete g.window;
+    else g.window = prevWindow;
+  }
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  });
+}
+
+test('browser requests go same-origin to /api/v1 with cookies and no Authorization header', async () => {
+  await inBrowser(
+    () => json(200, { ok: true }),
+    async (calls) => {
+      const data = await apiClient<{ ok: boolean }>('/documents', { method: 'GET' });
+      assert.deepEqual(data, { ok: true });
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].url, '/api/v1/documents');
+      assert.equal(calls[0].init?.credentials, 'include');
+      assert.equal(new Headers(calls[0].init?.headers).get('Authorization'), null);
+    }
+  );
+});
+
+test('a 401 with mock mode off throws ApiError instead of falling back to mockData', async () => {
+  await inBrowser(
+    () => json(401, { code: 'UNAUTHORIZED', message: 'Missing token' }),
+    async (calls) => {
+      await assert.rejects(
+        apiClient('/documents', { mockData: async () => ({ fake: true }) }),
+        (err: unknown) => {
+          assert.ok(err instanceof ApiError);
+          assert.equal(err.status, 401);
+          assert.equal(err.code, 'UNAUTHORIZED');
+          return true;
+        }
+      );
+      assert.deepEqual(
+        calls.map((c) => c.url),
+        ['/api/v1/documents', '/api/auth/refresh']
+      );
+    }
+  );
+});
+
+test('a 404 with mock mode off throws ApiError instead of falling back to mockData', async () => {
+  await inBrowser(
+    () => json(404, { code: 'NOT_FOUND', message: 'gone' }),
+    async () => {
+      await assert.rejects(
+        apiClient('/documents/1', { mockData: async () => ({ fake: true }) }),
+        (err: unknown) => err instanceof ApiError && err.status === 404
+      );
+    }
+  );
+});
+
+test('a 401 refreshes via /api/auth/refresh and retries once', async () => {
+  let documentCalls = 0;
+  await inBrowser(
+    (url) => {
+      if (url === '/api/auth/refresh') return json(200, { success: true });
+      documentCalls += 1;
+      return documentCalls === 1 ? json(401, { code: 'UNAUTHORIZED' }) : json(200, { id: 'd1' });
+    },
+    async (calls) => {
+      const data = await apiClient<{ id: string }>('/documents/d1');
+      assert.deepEqual(data, { id: 'd1' });
+      assert.deepEqual(
+        calls.map((c) => c.url),
+        ['/api/v1/documents/d1', '/api/auth/refresh', '/api/v1/documents/d1']
+      );
+    }
+  );
+});

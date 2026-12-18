@@ -7,9 +7,24 @@ import createNextIntlPlugin from 'next-intl/plugin';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
+/**
+ * Local/compose only: the browser calls the Go API same-origin at /api/v1 (and agents at /mcp),
+ * so Next forwards those paths to the backend when BACKEND_REWRITE_ORIGIN is set at build time.
+ * On Vercel it is unset because Services route these paths before Next.
+ */
+const backendRewriteOrigin = process.env.BACKEND_REWRITE_ORIGIN?.trim().replace(/\/+$/, '');
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+
+  async rewrites() {
+    if (!backendRewriteOrigin) return [];
+    return [
+      { source: '/api/v1/:path*', destination: `${backendRewriteOrigin}/api/v1/:path*` },
+      { source: '/mcp', destination: `${backendRewriteOrigin}/mcp` },
+    ];
+  },
 
   experimental: {
     agentUpgrade: 'security',

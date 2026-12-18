@@ -37,7 +37,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
         const headers: Record<string, string> = {};
         if (pwd) headers['X-Share-Password'] = pwd;
         const res = await fetch(
-          `/api/proxy/public/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`,
+          `/api/v1/public/${encodeURIComponent(username)}/${encodeURIComponent(slug)}`,
           { headers, cache: 'no-store' }
         );
         if (res.status === 403) {

@@ -40,16 +40,6 @@ async function verifyAccessToken(token: string | undefined): Promise<VerifiedEdg
   }
 }
 
-function resolveConnectOrigins(): string[] {
-  const raw = process.env.NEXT_PUBLIC_API_URL;
-  if (!raw) return [];
-  try {
-    return [new URL(raw).origin];
-  } catch {
-    return [];
-  }
-}
-
 function generateNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
 }
@@ -95,7 +85,8 @@ export async function proxy(request: NextRequest) {
   const csp = buildCsp({
     nonce,
     isDev: process.env.NODE_ENV !== 'production',
-    connectOrigins: resolveConnectOrigins(),
+    // The Go API is same-origin at /api/v1, so connect-src 'self' covers it.
+    connectOrigins: [],
   });
 
   const requestHeaders = new Headers(request.headers);

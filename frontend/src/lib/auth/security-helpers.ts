@@ -1,24 +1,11 @@
 /**
- * Pure security utilities for BFF route handlers and Server Actions.
+ * Pure security utilities for `/api/auth/*` route handlers and Server Actions.
  * Intentionally free of Next.js runtime/server-only imports so Node's native test runner can execute tests directly.
  */
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-const ALLOWED_TOP_SEGMENTS = new Set([
-  'health',
-  'ai',
-  'public',
-  'auth',
-  'cv',
-  'documents',
-  'applications',
-  'agent',
-  'events',
-  'me',
-]);
-
-const IP_HEADER_CHARS = /^[0-9a-fA-F:.,\s]+$/;
+const SINGLE_IP = /^[0-9a-fA-F:.]{2,45}$/;
 
 function resolveExpectedHost(request: Request): string | null {
   const forwardedHost = request.headers.get('x-forwarded-host');
@@ -81,54 +68,16 @@ export function isSameOriginRequest(request: Request): boolean {
 }
 
 /**
- * Validates and normalizes catch-all BFF proxy paths, enforcing strict allowlisting on `/auth/*`.
+ * Headers that pass the real client IP to the Go API on server-side calls, so per-client rate
+ * limits survive the Next.js hop. Only the Vercel-set `x-real-ip` is read, and only when
+ * `TRUST_PROXY_HEADERS=true`; otherwise nothing is sent and the backend sees the server's IP.
  */
-export function validateProxyPath(segments: string[], method: string): string | null {
-  if (segments.length === 0 || !ALLOWED_TOP_SEGMENTS.has(segments[0])) {
-    return null;
-  }
-
-  for (const seg of segments) {
-    if (
-      !seg ||
-      seg === '.' ||
-      seg === '..' ||
-      seg.includes('/') ||
-      seg.includes('\\') ||
-      seg.includes('\0')
-    ) {
-      return null;
-    }
-  }
-
-  if (segments[0] === 'auth') {
-    if (method.toUpperCase() !== 'GET') {
-      return null;
-    }
-    const isMe = segments.length === 2 && segments[1] === 'me';
-    const isGuestSummary =
-      segments.length === 3 && segments[1] === 'guest' && segments[2] === 'summary';
-    if (!isMe && !isGuestSummary) {
-      return null;
-    }
-  }
-
-  return '/' + segments.map((s) => encodeURIComponent(s)).join('/');
-}
-
-/**
- * Extracts a sanitized client IP header value to preserve per-client rate limiting across BFF hops.
- */
-export function extractForwardedClientIp(
-  headers: Pick<Headers, 'get'>
-): string | null {
-  const xff = headers.get('x-forwarded-for')?.trim();
-  if (xff && IP_HEADER_CHARS.test(xff)) {
-    return xff;
-  }
+export function backendClientIpHeaders(
+  headers: Pick<Headers, 'get'>,
+  env: Record<string, string | undefined> = process.env
+): Record<string, string> {
+  if (env.TRUST_PROXY_HEADERS !== 'true') return {};
   const realIp = headers.get('x-real-ip')?.trim();
-  if (realIp && IP_HEADER_CHARS.test(realIp)) {
-    return realIp;
-  }
-  return null;
+  if (!realIp || !SINGLE_IP.test(realIp)) return {};
+  return { 'X-Real-IP': realIp };
 }

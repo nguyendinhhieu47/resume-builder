@@ -9,9 +9,9 @@
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
-import { extractForwardedClientIp, isSameOriginRequest } from '@/lib/auth/security-helpers';
+import { backendClientIpHeaders, isSameOriginRequest } from '@/lib/auth/security-helpers';
 import { clearAuthCookies } from '@/lib/auth/session';
-import { BACKEND_API_URL } from '@/lib/env.server';
+import { backendApiUrl } from '@/lib/env.server';
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
@@ -26,12 +26,11 @@ export async function POST(request: Request) {
 
   if (accessToken) {
     try {
-      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      const clientIp = extractForwardedClientIp(request.headers);
-      if (clientIp) {
-        headers['X-Forwarded-For'] = clientIp;
-      }
-      await fetch(`${BACKEND_API_URL}/auth/logout`, {
+      const headers: Record<string, string> = {
+        Authorization: `Bearer ${accessToken}`,
+        ...backendClientIpHeaders(request.headers),
+      };
+      await fetch(`${backendApiUrl()}/auth/logout`, {
         method: 'POST',
         headers,
         cache: 'no-store',

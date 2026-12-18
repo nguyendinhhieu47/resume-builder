@@ -229,7 +229,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
 
       try {
         await ensureSession();
-        const res = await fetch('/api/proxy/ai/chat', {
+        const res = await fetch('/api/v1/ai/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,

@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 
 import { AuthResponseSchema } from '@/contracts/auth.contract';
-import { extractForwardedClientIp, isSameOriginRequest } from '@/lib/auth/security-helpers';
+import { backendClientIpHeaders, isSameOriginRequest } from '@/lib/auth/security-helpers';
 import { setAuthCookies } from '@/lib/auth/session';
-import { BACKEND_API_URL } from '@/lib/env.server';
+import { backendApiUrl } from '@/lib/env.server';
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {
@@ -23,13 +23,9 @@ export async function POST(request: Request) {
       // Optional JSON body
     }
 
-    const headers: Record<string, string> = {};
-    const clientIp = extractForwardedClientIp(request.headers);
-    if (clientIp) {
-      headers['X-Forwarded-For'] = clientIp;
-    }
+    const headers: Record<string, string> = backendClientIpHeaders(request.headers);
 
-    const upstream = await fetch(`${BACKEND_API_URL}/auth/guest`, {
+    const upstream = await fetch(`${backendApiUrl()}/auth/guest`, {
       method: 'POST',
       headers,
       cache: 'no-store',

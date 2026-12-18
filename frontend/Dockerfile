@@ -6,7 +6,10 @@ COPY package.json package-lock.json ./
 RUN npm ci
 
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+# Build-time only: bakes the /api/v1 and /mcp rewrites to the Go backend into the build (compose).
+ARG BACKEND_REWRITE_ORIGIN=
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    BACKEND_REWRITE_ORIGIN=$BACKEND_REWRITE_ORIGIN
 RUN npm run build
 
 # ── Stage 2: Minimal Non-Root Production Runner ─────────────────────────────

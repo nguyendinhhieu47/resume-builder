@@ -79,6 +79,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # Browser calls /api/v1 and /mcp same-origin; Next rewrites them to the backend container.
+        BACKEND_REWRITE_ORIGIN: http://backend:8080
     container_name: ezcv-frontend
     restart: unless-stopped
     depends_on:
@@ -86,8 +89,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      BACKEND_INTERNAL_URL: http://backend:8080/api/v1
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+      BACKEND_ORIGIN: http://backend:8080
       NEXT_PUBLIC_USE_MOCK: "false"
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
