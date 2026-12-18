@@ -41,7 +41,6 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/health"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/idempotency"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/mcpserver"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
@@ -237,13 +236,15 @@ func runAPI(ctx context.Context) int {
 	// Remote MCP Streamable HTTP endpoint (supports PAT, pair token, JWT, or public stateless tools)
 	r.With(middleware.RequireAgentAuth(cfg.JWTSecret, agentSvc)).Handle("/mcp", mcpHandler)
 
+	idemStore := idempotency.NewPGStore(pool)
+
 	// Scheduler-driven maintenance (replaces the in-process guest cleanup loop).
 	// Authenticates with its own Bearer secret, so it lives outside the
 	// cookie/JWT group and the origin guard.
 	r.Method(http.MethodPost, "/api/v1/internal/jobs/maintenance", maintenance.Handler(cfg.CronSecret, maintenance.Deps{
 		Guests:        identitySvc,
 		RefreshTokens: refreshTokenRepo,
-		Idempotency:   nil, // wired when the idempotency store lands (Task 17)
+		Idempotency:   idemStore,
 		RateLimits:    rateStore,
 	}))
 
@@ -258,7 +259,7 @@ func runAPI(ctx context.Context) int {
 
 		api.Group(func(priv chi.Router) {
 			priv.Use(middleware.RequireAuthWithUserCheck(cfg.JWTSecret, checkUserExists))
-			idem := idempotency.Middleware(idempotency.NewPGStore(pool))
+			idem := idempotency.Middleware(idemStore)
 
 			priv.Mount("/ai", aiHandler.Routes(aiLimiters))
 
