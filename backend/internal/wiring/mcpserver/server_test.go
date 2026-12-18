@@ -22,7 +22,6 @@ import (
 	trackerapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/app"
 	trackerdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
@@ -201,6 +200,9 @@ func (r *stubAuditRepo) Create(_ context.Context, l agentdomain.AuditLog) (agent
 func (r *stubAuditRepo) ListByUser(context.Context, uuid.UUID, int) ([]agentdomain.AuditLog, error) {
 	return r.logs, nil
 }
+func (r *stubAuditRepo) ListByUserSince(context.Context, uuid.UUID, time.Time, int) ([]agentdomain.AuditLog, error) {
+	return r.logs, nil
+}
 
 type stubAIGateway struct{}
 
@@ -239,7 +241,6 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	tokRepo := &stubAgentTokenRepo{tokens: make(map[uuid.UUID]agentdomain.AgentToken)}
 	auditRepo := &stubAuditRepo{}
 	agentSvc := agentapp.NewService(uow.Noop{}, tokRepo, auditRepo)
-	broker := realtime.NewBroker()
 
 	pdfRenderer := &stubPDFRenderer{pdfBytes: []byte("%PDF-1.7\n%ezcv-test\n%%EOF")}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -248,7 +249,6 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 		Tracker:        trackerSvc,
 		AI:             aiSvc,
 		Agents:         agentSvc,
-		Broker:         broker,
 		PDFRenderer:    pdfRenderer,
 		FrontendOrigin: "http://localhost:3000",
 		AppEnv:         "test",
@@ -317,9 +317,6 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create pairing failed: %v", err)
 	}
-
-	eventsCh, cancelEvents := broker.Subscribe(guestID)
-	defer cancelEvents()
 
 	authHTTP := &http.Client{Transport: bearerRoundTripper{token: issued.RawToken, base: http.DefaultTransport}}
 	agentClient := mcp.NewClient(&mcp.Implementation{Name: "claude-code", Version: "1.0"}, nil)
@@ -509,23 +506,15 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 		t.Fatalf("expected patched skills applied, got %+v", verified.Skills)
 	}
 
-	// Verify realtime events received (agent.connected + document.updated)
+	// Verify the write tools recorded audit entries that activity polling serves.
 	sawUpdated := false
-	deadline := time.After(time.Second)
-loop:
-	for {
-		select {
-		case ev := <-eventsCh:
-			if ev.Type == "document.updated" && ev.DocumentID == doc1.ID.String() {
-				sawUpdated = true
-				break loop
-			}
-		case <-deadline:
-			break loop
+	for _, l := range auditRepo.logs {
+		if l.ToolName == "patch_document_content" && l.Status == "ok" && l.TargetID != nil && *l.TargetID == doc1.ID && l.ClientName != nil {
+			sawUpdated = true
 		}
 	}
 	if !sawUpdated {
-		t.Fatal("expected document.updated SSE event to be published")
+		t.Fatal("expected patch_document_content audit entry with documentId and clientName for activity polling")
 	}
 
 	// Verify export_document_pdf enforces document scoping and returns EmbeddedResource + audit log.

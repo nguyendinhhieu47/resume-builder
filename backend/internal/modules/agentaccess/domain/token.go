@@ -203,4 +203,6 @@ type TokenRepository interface {
 type AuditRepository interface {
 	Create(ctx context.Context, log AuditLog) (AuditLog, error)
 	ListByUser(ctx context.Context, userID uuid.UUID, limit int) ([]AuditLog, error)
+	// ListByUserSince returns entries strictly newer than since, oldest first.
+	ListByUserSince(ctx context.Context, userID uuid.UUID, since time.Time, limit int) ([]AuditLog, error)
 }

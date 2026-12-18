@@ -66,3 +66,10 @@ FROM agent_audit_logs
 WHERE user_id = $1
 ORDER BY created_at DESC
 LIMIT $2;
+
+-- name: ListAgentAuditLogsByUserSince :many
+SELECT id, user_id, token_id, client_name, tool_name, target_id, version_id, status, created_at
+FROM agent_audit_logs
+WHERE user_id = $1 AND created_at > $2
+ORDER BY created_at ASC
+LIMIT $3;

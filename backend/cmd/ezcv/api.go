@@ -44,7 +44,6 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/safehttp"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/wiring/maintenance"
@@ -145,7 +144,6 @@ func runAPI(ctx context.Context) int {
 	aiUntrusted := safehttp.NewClient(safehttp.Options{Timeout: 60 * time.Second, AllowHosts: aiAllowHosts})
 	aiTrusted := &http.Client{Timeout: 60 * time.Second}
 	aiGateway := aiinfra.NewHTTPCompletionGateway(aiTrusted, aiUntrusted)
-	eventBroker := realtime.NewBroker()
 
 	guestTransfer := guestTransferAdapter{
 		docs:        docRepo,
@@ -215,7 +213,6 @@ func runAPI(ctx context.Context) int {
 		Tracker:        trackerSvc,
 		AI:             aiSvc,
 		Agents:         agentSvc,
-		Broker:         eventBroker,
 		PDFRenderer:    pdfRenderer,
 		FrontendOrigin: cfg.FrontendOrigin,
 		AppEnv:         cfg.AppEnv,
@@ -264,7 +261,6 @@ func runAPI(ctx context.Context) int {
 
 			priv.Mount("/ai", aiHandler.Routes(aiLimiters))
 
-			priv.Get("/events", realtime.EventsHandler(eventBroker))
 			priv.Get("/cv/active", documentHandler.ActiveResume)
 
 			priv.Get("/documents", documentHandler.List)

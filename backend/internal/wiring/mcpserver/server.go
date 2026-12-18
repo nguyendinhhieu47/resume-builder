@@ -22,7 +22,6 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
@@ -31,7 +30,6 @@ type Dependencies struct {
 	Tracker        *trackerapp.Service
 	AI             *aiapp.Service
 	Agents         *agentapp.Service
-	Broker         *realtime.Broker
 	PDFRenderer    docmcp.PDFRenderer
 	FrontendOrigin string
 	AppEnv         string
@@ -70,7 +68,6 @@ func NewHandler(deps Dependencies) http.Handler {
 	docmcp.Register(server, docmcp.Dependencies{
 		Docs:        deps.Docs,
 		Agents:      auditor,
-		Broker:      deps.Broker,
 		PDFRenderer: deps.PDFRenderer,
 	})
 	trackermcp.Register(server, trackermcp.Dependencies{
@@ -119,14 +116,6 @@ func NewHandler(deps Dependencies) http.Handler {
 					clientName := strings.TrimSpace(env.Params.ClientInfo.Name)
 					if clientName != "" && p.TokenID != nil && deps.Agents != nil {
 						deps.Agents.RecordClientName(r.Context(), *p.TokenID, clientName)
-					}
-					if clientName != "" && p.UserID != [16]byte{} && deps.Broker != nil {
-						deps.Broker.Publish(p.UserID, realtime.Event{
-							Type:       "agent.connected",
-							Source:     "mcp",
-							ClientName: clientName,
-							Timestamp:  time.Now().UTC().Format(time.RFC3339Nano),
-						})
 					}
 				}
 				r.Body = io.NopCloser(bytes.NewReader(bodyBytes))

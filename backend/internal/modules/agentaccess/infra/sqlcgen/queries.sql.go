@@ -226,6 +226,50 @@ func (q *Queries) ListAgentAuditLogsByUser(ctx context.Context, arg ListAgentAud
 	return items, nil
 }
 
+const listAgentAuditLogsByUserSince = `-- name: ListAgentAuditLogsByUserSince :many
+SELECT id, user_id, token_id, client_name, tool_name, target_id, version_id, status, created_at
+FROM agent_audit_logs
+WHERE user_id = $1 AND created_at > $2
+ORDER BY created_at ASC
+LIMIT $3
+`
+
+type ListAgentAuditLogsByUserSinceParams struct {
+	UserID    uuid.UUID
+	CreatedAt time.Time
+	Limit     int32
+}
+
+func (q *Queries) ListAgentAuditLogsByUserSince(ctx context.Context, arg ListAgentAuditLogsByUserSinceParams) ([]AgentAuditLog, error) {
+	rows, err := q.db.Query(ctx, listAgentAuditLogsByUserSince, arg.UserID, arg.CreatedAt, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AgentAuditLog{}
+	for rows.Next() {
+		var i AgentAuditLog
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.TokenID,
+			&i.ClientName,
+			&i.ToolName,
+			&i.TargetID,
+			&i.VersionID,
+			&i.Status,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAgentTokensByUserAndKind = `-- name: ListAgentTokensByUserAndKind :many
 SELECT
     id, user_id, kind, name, token_prefix, token_hash, scopes, document_id,

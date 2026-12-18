@@ -205,6 +205,22 @@ func (r *PostgresAuditRepo) Create(ctx context.Context, log domain.AuditLog) (do
 	return toDomainAuditLog(row), nil
 }
 
+func (r *PostgresAuditRepo) ListByUserSince(ctx context.Context, userID uuid.UUID, since time.Time, limit int) ([]domain.AuditLog, error) {
+	rows, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).ListAgentAuditLogsByUserSince(ctx, sqlcgen.ListAgentAuditLogsByUserSinceParams{
+		UserID:    userID,
+		CreatedAt: since,
+		Limit:     int32(limit), //nolint:gosec // limit is a small page size bounded by the caller
+	})
+	if err != nil {
+		return nil, errs.Internal("DB_LIST_AUDITS", "Failed to list audit logs", err)
+	}
+	out := make([]domain.AuditLog, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, toDomainAuditLog(row))
+	}
+	return out, nil
+}
+
 func (r *PostgresAuditRepo) ListByUser(ctx context.Context, userID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	rows, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).ListAgentAuditLogsByUser(ctx, sqlcgen.ListAgentAuditLogsByUserParams{
 		UserID: userID,

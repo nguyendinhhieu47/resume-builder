@@ -185,6 +185,15 @@ func (s *Service) RecordAudit(ctx context.Context, entry domain.AuditLog) {
 	_, _ = s.audits.Create(ctx, entry)
 }
 
+// ListAuditLogsSince returns audit entries strictly newer than since, oldest
+// first, so clients can poll for new agent activity with an indexed cursor.
+func (s *Service) ListAuditLogsSince(ctx context.Context, userID uuid.UUID, since time.Time, limit int) ([]domain.AuditLog, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	return s.audits.ListByUserSince(ctx, userID, since, limit)
+}
+
 func (s *Service) ListAuditLogs(ctx context.Context, userID uuid.UUID, limit int) ([]domain.AuditLog, error) {
 	if limit <= 0 || limit > 100 {
 		limit = 30

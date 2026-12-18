@@ -15,7 +15,6 @@ import (
 	agentcontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/contract"
 	docapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
-	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/realtime"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
@@ -27,7 +26,6 @@ type PDFRenderer interface {
 type Dependencies struct {
 	Docs        *docapp.Service
 	Agents      agentcontract.AuditRecorder
-	Broker      *realtime.Broker
 	PDFRenderer PDFRenderer
 }
 
@@ -480,7 +478,6 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, writeOut{}, err
 		}
 		recordAudit(ctx, deps.Agents, p, req, "update_document_content", &docID, snapID, "ok")
-		publishDocEvent(deps.Broker, p.UserID, updated, snapID, client, "update_document_content")
 		return nil, writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}, nil
 	})
 
@@ -534,7 +531,6 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, writeOut{}, err
 		}
 		recordAudit(ctx, deps.Agents, p, req, "patch_document_content", &docID, snapID, "ok")
-		publishDocEvent(deps.Broker, p.UserID, updated, snapID, client, "patch_document_content")
 		return nil, writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}, nil
 	})
 
@@ -578,7 +574,6 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, writeOut{}, err
 		}
 		recordAudit(ctx, deps.Agents, p, req, "update_document_design", &docID, snapID, "ok")
-		publishDocEvent(deps.Broker, p.UserID, updated, snapID, client, "update_document_design")
 		return nil, writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}, nil
 	})
 
@@ -610,7 +605,6 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, writeOut{}, err
 		}
 		recordAudit(ctx, deps.Agents, p, req, "restore_version", &docID, snapID, "ok")
-		publishDocEvent(deps.Broker, p.UserID, restored, snapID, client, "restore_version")
 		return nil, writeOut{Document: toDocumentDTO(restored), VersionID: uuidPtrStr(snapID)}, nil
 	})
 }
@@ -745,22 +739,6 @@ func recordAudit(ctx context.Context, agents agentcontract.AuditRecorder, p auth
 	})
 }
 
-func publishDocEvent(broker *realtime.Broker, userID uuid.UUID, doc domain.Document, snapID *uuid.UUID, clientName, toolName string) {
-	if broker == nil {
-		return
-	}
-	broker.Publish(userID, realtime.Event{
-		Type:       "document.updated",
-		DocumentID: doc.ID.String(),
-		VersionID:  derefStr(uuidPtrStr(snapID)),
-		Source:     "mcp",
-		ClientName: clientName,
-		ToolName:   toolName,
-		UpdatedAt:  doc.UpdatedAt.UTC().Format(time.RFC3339Nano),
-		Timestamp:  time.Now().UTC().Format(time.RFC3339Nano),
-	})
-}
-
 func parseOptionalTime(raw *string) (*time.Time, error) {
 	if raw == nil || strings.TrimSpace(*raw) == "" {
 		return nil, nil
@@ -814,9 +792,3 @@ func uuidPtrStr(id *uuid.UUID) *string {
 	return &s
 }
 
-func derefStr(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
-}

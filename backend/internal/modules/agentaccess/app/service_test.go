@@ -120,6 +120,15 @@ func (r *memAuditRepo) Create(_ context.Context, l domain.AuditLog) (domain.Audi
 func (r *memAuditRepo) ListByUser(_ context.Context, userID uuid.UUID, _ int) ([]domain.AuditLog, error) {
 	return r.logs, nil
 }
+func (r *memAuditRepo) ListByUserSince(_ context.Context, userID uuid.UUID, since time.Time, limit int) ([]domain.AuditLog, error) {
+	out := []domain.AuditLog{}
+	for _, l := range r.logs {
+		if l.UserID == userID && l.CreatedAt.After(since) && len(out) < limit {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
 
 func TestPairingGuestLimitsAndAuth(t *testing.T) {
 	repo := newMemAgentTokenRepo()
