@@ -11,6 +11,7 @@
 import { z } from 'zod';
 
 import { backendApiUrl } from './backend-url.ts';
+import { RETRY_DELAYS_MS, defaultSleep, shouldRetry } from './retry-policy.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -33,6 +34,8 @@ export interface FetchOptions<T> extends Omit<RequestInit, 'body'> {
   mockData?: () => Promise<T>;
   timeoutMs?: number;
   skipAuthRefresh?: boolean;
+  /** Delay between retry attempts; injectable so tests do not wait. */
+  sleep?: (ms: number) => Promise<void>;
   next?: {
     revalidate?: number | false;
     tags?: string[];
@@ -75,6 +78,7 @@ export async function apiClient<T>(
     mockData,
     timeoutMs = 10000,
     skipAuthRefresh = false,
+    sleep = defaultSleep,
     headers,
     ...restConfig
   } = options;
@@ -83,9 +87,6 @@ export async function apiClient<T>(
     const rawMock = await mockData();
     return schema ? schema.parse(rawMock) : rawMock;
   }
-
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   const isBrowser = typeof window !== 'undefined';
   const requestHeaders = new Headers(headers);
@@ -109,11 +110,43 @@ export async function apiClient<T>(
     headers: requestHeaders,
     body: serializedBody,
     credentials: 'include',
-    signal: controller.signal,
+  };
+
+  // Each attempt gets its own timeout; the timer of the last attempt also covers reading the body.
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const hasIdempotencyKey = requestHeaders.has('Idempotency-Key');
+
+  const fetchWithRetry = async (): Promise<Response> => {
+    for (let attempt = 0; ; attempt++) {
+      const controller = new AbortController();
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      let response: Response;
+      try {
+        response = await fetch(url, { ...init, signal: controller.signal });
+      } catch (err) {
+        const aborted = err instanceof Error && err.name === 'AbortError';
+        if (
+          !aborted &&
+          shouldRetry({ method, networkError: true, hasIdempotencyKey, attempt })
+        ) {
+          await sleep(RETRY_DELAYS_MS[attempt]);
+          continue;
+        }
+        throw err;
+      }
+      if (shouldRetry({ method, status: response.status, networkError: false, hasIdempotencyKey, attempt })) {
+        await response.body?.cancel().catch(() => {});
+        await sleep(RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      return response;
+    }
   };
 
   try {
-    let response = await fetch(url, init);
+    let response = await fetchWithRetry();
 
     // Silent token rotation when access_token expires on the client
     if (
@@ -124,7 +157,7 @@ export async function apiClient<T>(
     ) {
       const refreshed = await trySilentClientRefresh();
       if (refreshed) {
-        response = await fetch(url, init);
+        response = await fetchWithRetry();
       }
     }
 

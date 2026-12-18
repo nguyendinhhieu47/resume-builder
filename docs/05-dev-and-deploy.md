@@ -150,3 +150,16 @@ go build ./cmd/api
 - `compose.yml` bắt buộc khai báo `APP_ENV`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_ORIGIN` thông qua `--env-file` (không dùng fallback ngầm để tránh chạy nhầm môi trường).
 - Backend chỉ chấp nhận `APP_ENV` trong `development | staging | production`; `staging` và `production` bắt buộc `JWT_SECRET` >= 32 ký tự và `DATABASE_URL` không trỏ về host local.
 - Đặt `COOKIE_SECURE=false` chỉ khi chạy local qua `http://localhost:3000`; `staging` và `production` luôn đặt `COOKIE_SECURE=true` và sử dụng `JWT_SECRET` hoàn toàn tách biệt. Migration trên staging/production chạy qua CI hoặc Supabase MCP (`AUTO_MIGRATE=false`).
+
+---
+
+## 8. Uptime, keep-alive and backups
+
+- **Supabase Free tự tạm dừng (pause)** sau khoảng 7 ngày không có hoạt động và phải được khôi phục thủ công từ dashboard Supabase. Lịch bảo trì chạy mỗi 6 giờ cùng với một uptime monitor giúp project luôn có hoạt động, nhưng Supabase **không đảm bảo** điều này; gói Pro không còn cơ chế pause.
+- **Uptime monitor (miễn phí)**: tạo monitor trên UptimeRobot hoặc Better Stack gọi `GET https://<domain>/api/v1/readyz` mỗi 5 phút, cảnh báo sau 2 lần thất bại liên tiếp. Request định kỳ này cũng giữ các instance Vercel luôn "ấm", giảm cold start. Phía client, `apiClient` tự thử lại tối đa 2 lần (chờ 500 ms rồi 1500 ms) với lỗi 502/503/504 hoặc lỗi mạng, chỉ cho `GET`/`HEAD` hoặc request mang `Idempotency-Key`.
+- **Backup hằng tuần**: workflow `.github/workflows/backup.yml` chạy theo cron `0 19 * * 0` (và có thể chạy tay bằng `workflow_dispatch`), dùng `pg_dump --format=custom` qua secret `DATABASE_DIRECT_URL`, mã hoá AES256 bằng secret `BACKUP_PASSPHRASE` và chỉ upload `ezcv.dump.gpg` làm artifact (giữ 30 ngày). Workflow thất bại nếu thiếu một trong hai secret.
+- **Khôi phục từ backup**: tải artifact `ezcv-backup`, rồi chạy:
+
+```bash
+gpg --decrypt ezcv.dump.gpg > ezcv.dump && pg_restore --clean --if-exists --no-owner -d "$DATABASE_DIRECT_URL" ezcv.dump
+```

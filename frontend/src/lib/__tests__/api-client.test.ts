@@ -103,3 +103,122 @@ test('a 401 refreshes via /api/auth/refresh and retries once', async () => {
     }
   );
 });
+
+const noSleep = async () => {};
+
+test('a GET returning 503 then 200 resolves with the 200 body after one retry', async () => {
+  let n = 0;
+  const delays: number[] = [];
+  await inBrowser(
+    () => {
+      n += 1;
+      return n === 1 ? json(503, { code: 'UNAVAILABLE' }) : json(200, { ok: true });
+    },
+    async (calls) => {
+      const data = await apiClient<{ ok: boolean }>('/documents', {
+        sleep: async (ms) => {
+          delays.push(ms);
+        },
+      });
+      assert.deepEqual(data, { ok: true });
+      assert.equal(calls.length, 2);
+      assert.deepEqual(delays, [500]);
+    }
+  );
+});
+
+test('a GET returning 503 forever stops after the retry budget and throws ApiError', async () => {
+  await inBrowser(
+    () => json(503, { code: 'UNAVAILABLE', message: 'cold' }),
+    async (calls) => {
+      await assert.rejects(
+        apiClient('/documents', { sleep: noSleep }),
+        (err: unknown) => err instanceof ApiError && err.status === 503
+      );
+      assert.equal(calls.length, 3);
+    }
+  );
+});
+
+test('a POST 503 without Idempotency-Key is not retried', async () => {
+  await inBrowser(
+    () => json(503, { code: 'UNAVAILABLE' }),
+    async (calls) => {
+      await assert.rejects(
+        apiClient('/documents', { method: 'POST', body: { a: 1 }, sleep: noSleep }),
+        (err: unknown) => err instanceof ApiError && err.status === 503
+      );
+      assert.equal(calls.length, 1);
+    }
+  );
+});
+
+test('a POST 503 with Idempotency-Key is retried with the same key', async () => {
+  let n = 0;
+  await inBrowser(
+    () => {
+      n += 1;
+      return n === 1 ? json(503, {}) : json(200, { id: 'd1' });
+    },
+    async (calls) => {
+      const data = await apiClient<{ id: string }>('/documents', {
+        method: 'POST',
+        body: { a: 1 },
+        headers: { 'Idempotency-Key': 'k1' },
+        sleep: noSleep,
+      });
+      assert.deepEqual(data, { id: 'd1' });
+      assert.equal(calls.length, 2);
+      for (const c of calls) {
+        assert.equal(new Headers(c.init?.headers).get('Idempotency-Key'), 'k1');
+      }
+    }
+  );
+});
+
+test('a network error on GET is retried', async () => {
+  let n = 0;
+  await inBrowser(
+    () => {
+      n += 1;
+      if (n === 1) throw new TypeError('fetch failed');
+      return json(200, { ok: true });
+    },
+    async (calls) => {
+      const data = await apiClient<{ ok: boolean }>('/documents', { sleep: noSleep });
+      assert.deepEqual(data, { ok: true });
+      assert.equal(calls.length, 2);
+    }
+  );
+});
+
+test('an AbortError is not retried', async () => {
+  await inBrowser(
+    () => {
+      throw new DOMException('aborted', 'AbortError');
+    },
+    async (calls) => {
+      await assert.rejects(
+        apiClient('/documents', { sleep: noSleep }),
+        (err: unknown) => err instanceof DOMException && err.name === 'AbortError'
+      );
+      assert.equal(calls.length, 1);
+    }
+  );
+});
+
+test('a 401 is never a retry case', async () => {
+  await inBrowser(
+    () => json(401, { code: 'UNAUTHORIZED' }),
+    async (calls) => {
+      await assert.rejects(
+        apiClient('/documents', { sleep: noSleep }),
+        (err: unknown) => err instanceof ApiError && err.status === 401
+      );
+      assert.deepEqual(
+        calls.map((c) => c.url),
+        ['/api/v1/documents', '/api/auth/refresh']
+      );
+    }
+  );
+});
