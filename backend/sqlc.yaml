@@ -102,3 +102,15 @@ sql:
         sql_package: "pgx/v5"
         emit_pointers_for_null_types: true
         emit_empty_slices: true
+
+  - engine: "postgresql"
+    schema:
+      - "migrations/0005_rate_limit_counters.sql"
+    queries: "internal/platform/ratelimit/queries.sql"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/platform/ratelimit/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true

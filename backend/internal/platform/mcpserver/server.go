@@ -35,6 +35,8 @@ type Dependencies struct {
 	FrontendOrigin string
 	AppEnv         string
 	Logger         *slog.Logger
+	// RateLimitStore backs the MCP rate limits; nil disables them.
+	RateLimitStore ratelimit.Store
 }
 
 type jsonRPCEnvelope struct {
@@ -79,9 +81,12 @@ func NewHandler(deps Dependencies) http.Handler {
 		DisableLocalhostProtection: deps.AppEnv != "production",
 	})
 
-	patLimiter := ratelimit.NewLimiter(60, time.Minute)
-	pairLimiter := ratelimit.NewLimiter(30, time.Minute)
-	anonLimiter := ratelimit.NewLimiter(20, time.Minute)
+	limits := mcpLimits{
+		store: deps.RateLimitStore,
+		pat:   ratelimit.Policy{Name: "mcp_pat", Limit: 60, Window: time.Minute},
+		pair:  ratelimit.Policy{Name: "mcp_pair", Limit: 30, Window: time.Minute},
+		anon:  ratelimit.Policy{Name: "mcp_anon", Limit: 20, Window: time.Minute},
+	}
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isAllowedOrigin(r.Header.Get("Origin"), deps.FrontendOrigin, deps.AppEnv) {
@@ -90,7 +95,7 @@ func NewHandler(deps Dependencies) http.Handler {
 		}
 
 		p, _ := middleware.PrincipalFromContext(r.Context())
-		if !allowRateLimit(p, r, patLimiter, pairLimiter, anonLimiter) {
+		if !limits.allow(p, r) {
 			httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "MCP rate limit exceeded; slow down requests"))
 			return
 		}
@@ -126,18 +131,24 @@ func NewHandler(deps Dependencies) http.Handler {
 	})
 }
 
-func allowRateLimit(p middleware.AuthPrincipal, r *http.Request, pat, pair, anon *ratelimit.Limiter) bool {
+type mcpLimits struct {
+	store ratelimit.Store
+	pat, pair, anon ratelimit.Policy
+}
+
+func (l mcpLimits) allow(p middleware.AuthPrincipal, r *http.Request) bool {
+	ctx := r.Context()
 	if p.TokenID != nil {
 		key := "tok:" + p.TokenID.String()
 		if p.AuthType == "pair" {
-			return pair.Allow(key)
+			return l.pair.Permit(ctx, l.store, key)
 		}
-		return pat.Allow(key)
+		return l.pat.Permit(ctx, l.store, key)
 	}
 	if p.UserID != [16]byte{} {
-		return pat.Allow("usr:" + p.UserID.String())
+		return l.pat.Permit(ctx, l.store, "usr:"+p.UserID.String())
 	}
-	return anon.Allow("ip:" + ratelimit.ClientIP(r))
+	return l.anon.Permit(ctx, l.store, "ip:"+ratelimit.ClientIP(r))
 }
 
 func isAllowedOrigin(origin, frontendOrigin, appEnv string) bool {

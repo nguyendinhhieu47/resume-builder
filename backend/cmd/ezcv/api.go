@@ -180,21 +180,25 @@ func runAPI(ctx context.Context) int {
 	go runGuestCleanupLoop(ctx, logger, identitySvc)
 
 	// ── HTTP & MCP Transport Handlers ────────────────────────────────────────
+	rateStore := ratelimit.NewPGStore(pool)
 	aiLimiters := aihttp.Limiters{
-		Assist: ratelimit.NewLimiter(30, time.Minute),
-		Chat:   ratelimit.NewLimiter(15, time.Minute),
+		Store:  rateStore,
+		Assist: ratelimit.Policy{Name: "ai_assist", Limit: 30, Window: time.Minute},
+		Chat:   ratelimit.Policy{Name: "ai_chat", Limit: 15, Window: time.Minute},
 	}
 
 	identityHandler := idhttp.NewHandler(identitySvc, cfg.JWTSecret, checkUserExists, idhttp.RateLimiters{
-		Guest:      ratelimit.NewLimiter(5, time.Hour),
-		LoginIP:    ratelimit.NewLimiter(10, 15*time.Minute),
-		LoginEmail: ratelimit.NewLimiter(8, 15*time.Minute),
-		RegisterIP: ratelimit.NewLimiter(5, 15*time.Minute),
-		RefreshIP:  ratelimit.NewLimiter(30, 15*time.Minute),
+		Store:      rateStore,
+		Guest:      ratelimit.Policy{Name: "guest", Limit: 5, Window: time.Hour},
+		LoginIP:    ratelimit.Policy{Name: "login_ip", Limit: 10, Window: 15 * time.Minute},
+		LoginEmail: ratelimit.Policy{Name: "login_email", Limit: 8, Window: 15 * time.Minute},
+		RegisterIP: ratelimit.Policy{Name: "register_ip", Limit: 5, Window: 15 * time.Minute},
+		RefreshIP:  ratelimit.Policy{Name: "refresh_ip", Limit: 30, Window: 15 * time.Minute},
 	})
 	documentHandler := dochttp.NewHandler(documentSvc, dochttp.PublicLimiters{
-		Read:          ratelimit.NewLimiter(60, time.Minute),
-		SharePassword: ratelimit.NewLimiter(10, 15*time.Minute),
+		Store:         rateStore,
+		Read:          ratelimit.Policy{Name: "public_read", Limit: 60, Window: time.Minute},
+		SharePassword: ratelimit.Policy{Name: "share_password", Limit: 10, Window: 15 * time.Minute},
 	})
 	trackerHandler := trackerhttp.NewHandler(trackerSvc)
 	agentHandler := agenthttp.NewHandler(agentSvc)
@@ -206,6 +210,7 @@ func runAPI(ctx context.Context) int {
 	)
 
 	mcpHandler := mcpserver.NewHandler(mcpserver.Dependencies{
+		RateLimitStore: rateStore,
 		Docs:           documentSvc,
 		Tracker:        trackerSvc,
 		AI:             aiSvc,

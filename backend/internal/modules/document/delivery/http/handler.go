@@ -153,9 +153,11 @@ func toVersionDTO(v domain.DocumentVersion) VersionDTO {
 	}
 }
 
+// PublicLimiters holds the public share endpoint policies. A nil Store disables them.
 type PublicLimiters struct {
-	Read          *ratelimit.Limiter
-	SharePassword *ratelimit.Limiter
+	Store         ratelimit.Store
+	Read          ratelimit.Policy
+	SharePassword ratelimit.Policy
 }
 
 type Handler struct {
@@ -449,13 +451,13 @@ func (h *Handler) GetPublic(w http.ResponseWriter, r *http.Request) {
 	username := chi.URLParam(r, "username")
 	slug := chi.URLParam(r, "slug")
 	ip := ratelimit.ClientIP(r)
-	if h.publicLimiter.Read != nil && !h.publicLimiter.Read.Allow(ip) {
+	if !h.publicLimiter.Read.Permit(r.Context(), h.publicLimiter.Store, ip) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many requests; please try again later"))
 		return
 	}
 	password := r.Header.Get("X-Share-Password")
-	if password != "" && h.publicLimiter.SharePassword != nil {
-		if !h.publicLimiter.SharePassword.Allow(ip + ":" + username + ":" + slug) {
+	if password != "" {
+		if !h.publicLimiter.SharePassword.Permit(r.Context(), h.publicLimiter.Store, ip+":"+username+":"+slug) {
 			httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many share password attempts; please try again later"))
 			return
 		}

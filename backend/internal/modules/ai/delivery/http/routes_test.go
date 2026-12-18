@@ -24,8 +24,9 @@ func newTestRouter(assistLimit int) http.Handler {
 	r.Group(func(priv chi.Router) {
 		priv.Use(middleware.RequireAuth(testSecret))
 		priv.Mount("/ai", h.Routes(Limiters{
-			Assist: ratelimit.NewLimiter(assistLimit, time.Minute),
-			Chat:   ratelimit.NewLimiter(15, time.Minute),
+			Store:  ratelimit.NewMemoryStore(),
+			Assist: ratelimit.Policy{Name: "ai_assist", Limit: assistLimit, Window: time.Minute},
+			Chat:   ratelimit.Policy{Name: "ai_chat", Limit: 15, Window: time.Minute},
 		}))
 	})
 	return r
