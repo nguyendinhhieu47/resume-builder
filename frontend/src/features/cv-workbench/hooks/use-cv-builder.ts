@@ -7,7 +7,7 @@
 
 'use client';
 
-import { useState, useReducer, useMemo, useCallback, useEffect, useRef } from 'react';
+import { useState, useReducer, useMemo, useDeferredValue, useCallback, useEffect, useRef } from 'react';
 import { ApiError } from '@/lib/api-client';
 import type { AiFocusContext } from '@/contracts/ai.contract';
 import type {
@@ -305,7 +305,11 @@ export function useCvBuilder(
   const [aiFocusContext, setAiFocusContext] = useState<AiFocusContext | null>(null);
   const [pendingAiPrompt, setPendingAiPrompt] = useState<PendingAiPrompt | null>(null);
 
-  const atsResult = useMemo(() => evaluateAtsCompliance(cv, targetJd), [cv, targetJd]);
+  const deferredCv = useDeferredValue(cv);
+  const atsResult = useMemo(
+    () => evaluateAtsCompliance(deferredCv, targetJd),
+    [deferredCv, targetJd],
+  );
 
   const dirtyRef = useRef(dirty);
   const cvRef = useRef(cv);

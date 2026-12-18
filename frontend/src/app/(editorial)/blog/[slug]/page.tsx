@@ -12,7 +12,7 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import { getLocale } from 'next-intl/server';
 
-import { ARTICLES, ArticleDetailPage, getArticleById } from '@/features/blog';
+import { ARTICLES, ArticleDetailPage, getArticleById, getArticles } from '@/features/blog';
 
 interface BlogPostPageProps {
   params: Promise<{
@@ -49,5 +49,17 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     notFound();
   }
 
-  return <ArticleDetailPage article={article} />;
+  const allArticles = getArticles(locale);
+  const currentIndex = allArticles.findIndex((a) => a.id === article.id);
+  const prev = currentIndex > 0 ? allArticles[currentIndex - 1] : null;
+  const next =
+    currentIndex >= 0 && currentIndex < allArticles.length - 1 ? allArticles[currentIndex + 1] : null;
+
+  return (
+    <ArticleDetailPage
+      article={article}
+      prevArticle={prev && { id: prev.id, index: prev.index }}
+      nextArticle={next && { id: next.id, index: next.index }}
+    />
+  );
 }

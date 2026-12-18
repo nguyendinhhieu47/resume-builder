@@ -27,7 +27,8 @@ const jetbrainsMono = JetBrains_Mono({
 import '@/styles/globals.css';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
-import { AmbientBackground } from '@/components/ghost-fibers';
+import { AmbientBackgroundLazy } from '@/components/ambient-background-lazy';
+import { pickMessages } from '@/i18n/pick-messages';
 
 export const metadata: Metadata = {
   title: {
@@ -53,9 +54,9 @@ export default async function RootLayout({
   return (
     <html lang={locale} className={`${inter.className} ${jetbrainsMono.className}`}>
       <body>
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider locale={locale} messages={pickMessages(messages, ['common'])}>
           <Suspense fallback={null}>
-            <AmbientBackground />
+            <AmbientBackgroundLazy />
           </Suspense>
           <div className="app-layout">
             <Header />

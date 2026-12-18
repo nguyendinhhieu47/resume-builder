@@ -8,6 +8,8 @@
 
 import React from 'react';
 
+import { ScopedIntlProvider } from '@/i18n/scoped-intl-provider';
+
 import styles from './auth-layout.module.css';
 
 /**
@@ -22,8 +24,10 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className={styles.authWrapper}>
-      <div className={styles.authCard}>{children}</div>
-    </div>
+    <ScopedIntlProvider namespaces={['workspace']}>
+      <div className={styles.authWrapper}>
+        <div className={styles.authCard}>{children}</div>
+      </div>
+    </ScopedIntlProvider>
   );
 }
