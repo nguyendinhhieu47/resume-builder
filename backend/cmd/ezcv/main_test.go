@@ -70,3 +70,37 @@ func TestRun_MigrateUnreachableDatabaseDoesNotLeakPassword(t *testing.T) {
 		}
 	}
 }
+
+// The compose `migrate` service passes only the database settings: in
+// production, `ezcv migrate` must get past configuration to the database
+// instead of failing on API-only secrets such as CRON_SECRET.
+func TestRun_MigrateProductionNeedsNoAPISecrets(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("JWT_SECRET", "")
+	t.Setenv("CRON_SECRET", "")
+	t.Setenv("DATABASE_URL", "postgres://user:pw@db.example.invalid:6543/db")
+	t.Setenv("DATABASE_DIRECT_URL", "postgres://user:pw@127.0.0.1:1/db?connect_timeout=1")
+	var out, errb bytes.Buffer
+	if code := run(context.Background(), []string{"migrate", "status"}, &out, &errb); code != 1 {
+		t.Fatalf("code = %d, want 1 (unreachable database); stderr %q", code, errb.String())
+	}
+	for _, setting := range []string{"CRON_SECRET", "JWT_SECRET"} {
+		if strings.Contains(errb.String(), setting) {
+			t.Errorf("migrate failed on %s, want a database error: %q", setting, errb.String())
+		}
+	}
+}
+
+func TestRun_HealthcheckProductionNeedsNoAPISecrets(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("JWT_SECRET", "")
+	t.Setenv("CRON_SECRET", "")
+	t.Setenv("PORT", "1")
+	var out, errb bytes.Buffer
+	if code := run(context.Background(), []string{"healthcheck"}, &out, &errb); code != 1 {
+		t.Fatalf("code = %d, want 1 (nothing listens on port 1)", code)
+	}
+	if errb.Len() != 0 {
+		t.Errorf("healthcheck failed on configuration: %q", errb.String())
+	}
+}

@@ -10,9 +10,10 @@ import (
 )
 
 // runMigrate applies pending migrations ("up") or prints their state
-// ("status") on DATABASE_DIRECT_URL, falling back to DATABASE_URL.
+// ("status") on DATABASE_DIRECT_URL, falling back to DATABASE_URL. It loads
+// only the database settings, so a migration job needs no API secrets.
 func runMigrate(ctx context.Context, sub string, stdout, stderr io.Writer) int {
-	cfg, err := config.Load()
+	cfg, err := config.LoadDatabase()
 	if err != nil {
 		writeError(stderr, "migrate "+sub, err)
 		return 1

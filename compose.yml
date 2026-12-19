@@ -25,6 +25,7 @@ services:
       retries: 10
 
   # One-shot schema migration (goose). The backend starts only after it exits 0.
+  # `ezcv migrate` reads only APP_ENV and the database URLs (no API secrets).
   migrate:
     build:
       context: ./backend
@@ -40,7 +41,6 @@ services:
       APP_ENV: ${APP_ENV:?APP_ENV is required (development|staging|production)}
       DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
 
   backend:
     build:

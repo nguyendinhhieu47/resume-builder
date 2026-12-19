@@ -216,3 +216,73 @@ func TestLoadCronSecret(t *testing.T) {
 		t.Fatalf("CronSecret = %q, want empty", cfg.CronSecret)
 	}
 }
+
+// productionEnvWithoutAPISecrets is what the compose `migrate` service passes:
+// the database settings, without JWT_SECRET or CRON_SECRET.
+func productionEnvWithoutAPISecrets(t *testing.T) {
+	t.Helper()
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://postgres.proj:pw@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres")
+	t.Setenv("DATABASE_DIRECT_URL", "postgres://postgres.proj:pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres")
+	t.Setenv("JWT_SECRET", "")
+	t.Setenv("CRON_SECRET", "")
+}
+
+func TestLoadDatabase_IgnoresAPIOnlySettings(t *testing.T) {
+	productionEnvWithoutAPISecrets(t)
+
+	if _, err := Load(); err == nil {
+		t.Fatal("Load must keep rejecting a production config without API secrets")
+	}
+	db, err := LoadDatabase()
+	if err != nil {
+		t.Fatalf("LoadDatabase must not require API-only settings: %v", err)
+	}
+	if db.AppEnv != "production" {
+		t.Fatalf("AppEnv = %q, want production", db.AppEnv)
+	}
+	if got := db.MigrationDatabaseURL(); got != "postgres://postgres.proj:pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres" {
+		t.Fatalf("MigrationDatabaseURL = %q, want DATABASE_DIRECT_URL", got)
+	}
+}
+
+func TestLoadDatabase_Validation(t *testing.T) {
+	productionEnvWithoutAPISecrets(t)
+	t.Setenv("DATABASE_DIRECT_URL", "")
+	t.Setenv("DATABASE_URL", "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable")
+	if _, err := LoadDatabase(); err == nil {
+		t.Fatal("expected error when production points DATABASE_URL at a local database")
+	}
+
+	t.Setenv("APP_ENV", "qa")
+	if _, err := LoadDatabase(); err == nil {
+		t.Fatal("expected error for unknown APP_ENV")
+	}
+
+	t.Setenv("APP_ENV", "")
+	t.Setenv("DATABASE_URL", "")
+	db, err := LoadDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if db.AppEnv != "development" || db.MigrationDatabaseURL() != "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable" {
+		t.Fatalf("unexpected development defaults: %+v", db)
+	}
+}
+
+func TestLoadPort(t *testing.T) {
+	productionEnvWithoutAPISecrets(t)
+	t.Setenv("PORT", "")
+	port, err := LoadPort()
+	if err != nil || port != "8080" {
+		t.Fatalf("LoadPort() = %q, %v; want 8080 without API settings", port, err)
+	}
+	t.Setenv("PORT", " 9090 ")
+	if port, err = LoadPort(); err != nil || port != "9090" {
+		t.Fatalf("LoadPort() = %q, %v; want 9090", port, err)
+	}
+	t.Setenv("PORT", "eighty")
+	if _, err = LoadPort(); err == nil {
+		t.Fatal("expected error for malformed PORT")
+	}
+}
