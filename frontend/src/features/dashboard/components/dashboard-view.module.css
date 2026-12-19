@@ -387,6 +387,14 @@
   background: var(--bg-elevated);
 }
 
+.startModeHint {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+
 .modalFooter {
   display: flex;
   justify-content: flex-end;

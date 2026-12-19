@@ -292,7 +292,7 @@ const CSS =
   ".sgf-g:hover .sgf-up{transform:translate(5px,-1.5px)}" +
   ".sgf-g:hover .sgf-dn{transform:translate(-5px,1.5px)}" +
   ".sgf-sh polygon{transition:none}" +
-  "@container (max-width: 760px){.sgf-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sgf-top>:first-child,.sgf-top>.sgf-copy{grid-column:1 / -1}.sgf-copy{order:3}.sgf-form{max-width:360px}}" +
+  "@container (max-width: 760px){.sgf-top{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sgf-top>:first-child,.sgf-top>.sgf-copy{grid-column:1 / -1}.sgf-copy{order:3}.sgf-form{max-width:360px}.sgf-spacer{display:none}}" +
   "@container (max-width: 420px){.sgf-top{grid-template-columns:minmax(0,1fr)}}" +
   "@media (prefers-reduced-motion: reduce){.sgf .sgf-rise,.sgf .sgf-fade,.sgf .sgf-half,.sgf .sgf-link svg,.sgf .sgf-link::after,.sgf .sgf-field::after,.sgf .sgf-go svg{transition:none!important}.sgf .sgf-field,.sgf .sgf-flip{animation:none!important}.sgf[data-in='false'] .sgf-rise{transform:none}.sgf[data-in='false'] .sgf-fade{opacity:1;translate:none}}"
 
@@ -571,6 +571,8 @@ export default function ShutterGlyphFooter({
       <style>{CSS}</style>
 
       <div className="sgf-top">
+        {/* Without a real subscribe handler the form could only fake success, so it is not shown. */}
+        {onSubscribe ? (
         <form className="sgf-form sgf-fade" style={delay(1)} onSubmit={submit} noValidate>
           <label htmlFor={"sgf-email-" + uid} className="sgf-lede" style={{ display: "block" }}>
             {signupLabel}
@@ -620,6 +622,9 @@ export default function ShutterGlyphFooter({
             {message}
           </p>
         </form>
+        ) : (
+          <div className="sgf-spacer" aria-hidden="true" />
+        )}
 
         {socials.length > 0 && (
           <nav aria-label={socialAriaLabel}>

@@ -39,13 +39,6 @@
     "card3Heading": "兼顾 HR 阅读与机器解析",
     "card3Desc": "规范的栏目结构与写作提示帮助招聘官快速抓住核心优势，同时避免 ATS 解析错位。"
   },
-  "deepDives": {
-    "sectionNumber": "03",
-    "sectionTitle": "指南与笔记",
-    "sectionBadge": "简历技巧与系统博客",
-    "postLabel": "文章",
-    "read": "阅读"
-  },
   "features": {
     "sectionNumber": "01",
     "sectionTitle": "全方位求职工具",
@@ -110,59 +103,39 @@
     "heroDesc": "关于简历结构优化、ATS 解析原理以及 EzCV 客户端渲染架构的实战分享。"
   },
   "blogPage": {
-    "fallbackNotice": "提示：技术长文目前提供英文与越南语原版。",
+    "fallbackNotice": "提示：指南正文目前提供英文与越南语版本。",
     "hero": {
-      "sectionNumber": "01",
-      "sectionBarLeft": "文章与指南",
-      "sectionBarRight": "实战心得与案例分析",
-      "watermark": "文章",
-      "title": "实用",
-      "titleAccent": "求职指南。",
-      "desc": "关于简历排版、ATS 筛选解析器及软件工程架构的深度文章。",
-      "ctaExplore": "浏览文章"
+      "title": "简历",
+      "titleAccent": "写作指南。",
+      "desc": "如何安排简历结构、写出亮眼的成果、通过 ATS 筛选，并针对每个职位调整简历。"
+    },
+    "categories": {
+      "basics": "基础",
+      "ats": "ATS 与职位匹配",
+      "writing": "写作"
     },
     "filterBar": {
-      "all": "全部文章",
-      "sysDesign": "系统与架构",
-      "atsCore": "简历与 ATS",
-      "bareMetal": "底层与性能",
-      "searchPlaceholder": "搜索文章...",
-      "searchAria": "搜索文章",
-      "showingSummary": "显示 {visible} / {total} 篇文章",
-      "showingCount": "共显示 {count} 篇文章"
+      "all": "全部指南",
+      "categoriesAria": "指南分类",
+      "searchPlaceholder": "搜索指南...",
+      "searchAria": "搜索指南",
+      "showingSummary": "显示 {visible} / {total} 篇指南",
+      "empty": "没有符合搜索条件的指南。"
     },
-    "grid": {
-      "sectionNumber": "02",
-      "sectionBarLeft": "精选文章",
-      "sectionBarRight": "指南与案例研究",
-      "readTimeSuffix": "阅读",
-      "readFullArticle": "阅读全文"
+    "card": {
+      "readMinutes": "阅读约 {minutes} 分钟"
     },
     "detail": {
-      "backToArticles": "← 返回文章列表",
-      "backNav": "返回文章",
-      "articleBadge": "文章",
-      "figureCaption": "图 {index}：系统流程",
-      "articleNumber": "文章 #{id}",
-      "benchmarkTitle": "交互式性能对比：Kafka vs Redpanda",
-      "benchmarkDesc": "拖动下方吞吐量滑块，对比内存占用与延迟表现：",
-      "prevArticle": "← 上一篇 [{index}]",
-      "nextArticle": "下一篇 [{index}] →"
-    },
-    "rfcs": {
-      "sectionNumber": "04",
-      "sectionBarLeft": "参考规范与技术文档",
-      "sectionBarRight": "开源仓库 · 文档下载",
-      "cardTitle": "参考资料",
-      "cardSubtitle": "开放系统设计与文档结构规范",
-      "artifactsBadge": "{count} 份文件",
-      "thId": "编号",
-      "thTitle": "标题与简介",
-      "thDomain": "主题",
-      "thFormat": "格式",
-      "thSize": "大小",
-      "thAction": "操作",
-      "download": "下载"
+      "backNav": "返回指南列表",
+      "breadcrumbAria": "指南导航",
+      "pagerAria": "上一篇与下一篇",
+      "prevArticle": "上一篇",
+      "nextArticle": "下一篇",
+      "ctaTitle": "马上实践",
+      "ctaDesc": "新建一份简历，按本指南逐个部分完善。",
+      "ctaButton": "创建简历",
+      "errorTitle": "无法显示这篇指南。",
+      "errorRetry": "重试"
     }
   }
 }

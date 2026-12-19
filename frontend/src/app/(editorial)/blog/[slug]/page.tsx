@@ -1,10 +1,10 @@
 /**
  * @file page.tsx
- * @description Dynamic blog article detail page in (editorial) Route Group.
+ * @description Resume-writing guide detail page in the (editorial) route group.
  *
- * 100% Server Component in the Thin Routing Layer.
- * Resolves article from `ARTICLES` dataset by id or slug, sets up SEO metadata,
- * and renders the interactive `ArticleDetailPage` feature component.
+ * Thin server route: resolves the guide by slug in the reader's locale (English
+ * when the locale has no translation), sets SEO metadata, and renders the
+ * `ArticleDetailPage` feature component.
  */
 
 import type { Metadata } from 'next';
@@ -12,7 +12,12 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import { getLocale } from 'next-intl/server';
 
-import { ARTICLES, ArticleDetailPage, getArticleById, getArticles } from '@/features/blog';
+import {
+  ARTICLE_SLUGS,
+  ArticleDetailPage,
+  getAdjacentArticles,
+  getArticleBySlug,
+} from '@/features/blog';
 
 interface BlogPostPageProps {
   params: Promise<{
@@ -20,46 +25,39 @@ interface BlogPostPageProps {
   }>;
 }
 
-export async function generateStaticParams() {
-  return ARTICLES.map((article) => ({
-    slug: article.id,
-  }));
+export const dynamicParams = false;
+
+export function generateStaticParams() {
+  return ARTICLE_SLUGS.map((slug) => ({ slug }));
 }
 
-export async function generateMetadata({
-  params,
-}: BlogPostPageProps): Promise<Metadata> {
+export async function generateMetadata({ params }: BlogPostPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const locale = await getLocale();
-  const article = getArticleById(slug, locale) || getArticleById(slug, 'en') || ARTICLES[0];
-  const isVi = locale === 'vi';
+  const article = getArticleBySlug(slug, await getLocale());
+  if (!article) return {};
 
   return {
-    title: `${article.title} — ${isVi ? 'Phân Tích Kỹ Thuật' : 'Engineering Deep Dive'}`,
+    title: article.title,
     description: article.excerpt,
+    openGraph: {
+      type: 'article',
+      title: article.title,
+      description: article.excerpt,
+      publishedTime: article.publishedAt,
+    },
   };
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const { slug } = await params;
   const locale = await getLocale();
-  const article = getArticleById(slug, locale) || getArticleById(slug, 'en');
+  const article = getArticleBySlug(slug, locale);
 
   if (!article) {
     notFound();
   }
 
-  const allArticles = getArticles(locale);
-  const currentIndex = allArticles.findIndex((a) => a.id === article.id);
-  const prev = currentIndex > 0 ? allArticles[currentIndex - 1] : null;
-  const next =
-    currentIndex >= 0 && currentIndex < allArticles.length - 1 ? allArticles[currentIndex + 1] : null;
+  const { prev, next } = getAdjacentArticles(article.slug, locale);
 
-  return (
-    <ArticleDetailPage
-      article={article}
-      prevArticle={prev && { id: prev.id, index: prev.index }}
-      nextArticle={next && { id: next.id, index: next.index }}
-    />
-  );
+  return <ArticleDetailPage article={article} prevArticle={prev} nextArticle={next} />;
 }

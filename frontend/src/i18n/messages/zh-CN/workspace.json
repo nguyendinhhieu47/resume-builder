@@ -85,7 +85,14 @@
     "importErrorPdfEmpty": "未在此 PDF 中检测到可选中文本（可能是扫描图片）。请尝试使用粘贴文本标签页。",
     "importErrorDocx": "无法读取此 DOCX 文件。",
     "importErrorEmpty": "请粘贴文本或选择包含简历内容的文件。",
-    "importErrorGeneric": "无法导入简历，请重试。"
+    "importErrorGeneric": "无法导入简历，请重试。",
+    "startModeLabel": "起始方式",
+    "startBlank": "空白简历",
+    "startBlankHint": "只保留板块框架，从零开始撰写。",
+    "startSample": "从示例简历开始",
+    "startSampleHint": "预填所选行业的示例内容，直接修改即可。",
+    "blankResumeTitle": "新简历",
+    "emptyWorkspaceTitle": "你还没有简历"
   },
   "applications": {
     "title": "求职进度追踪",

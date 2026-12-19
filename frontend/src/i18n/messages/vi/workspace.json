@@ -85,7 +85,14 @@
     "importErrorPdfEmpty": "Không trích xuất được chữ từ PDF này (có thể là PDF dạng ảnh scan). Hãy chuyển sang tab Dán nội dung.",
     "importErrorDocx": "Không thể đọc nội dung tệp DOCX này.",
     "importErrorEmpty": "Vui lòng dán hoặc chọn tệp có nội dung CV.",
-    "importErrorGeneric": "Không thể nhập CV. Vui lòng thử lại."
+    "importErrorGeneric": "Không thể nhập CV. Vui lòng thử lại.",
+    "startModeLabel": "Bắt đầu từ",
+    "startBlank": "CV trống",
+    "startBlankHint": "Tự viết từ đầu, chỉ có khung các mục.",
+    "startSample": "Từ CV mẫu",
+    "startSampleHint": "Điền sẵn nội dung mẫu theo ngành để bạn sửa lại.",
+    "blankResumeTitle": "CV mới",
+    "emptyWorkspaceTitle": "Bạn chưa có CV nào"
   },
   "applications": {
     "title": "Theo dõi ứng tuyển",

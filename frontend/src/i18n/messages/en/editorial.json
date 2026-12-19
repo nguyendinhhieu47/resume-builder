@@ -39,13 +39,6 @@
     "card3Heading": "Easy for people & parsers to read",
     "card3Desc": "Structured layouts and simple writing prompts help recruiters scan your strengths quickly and avoid formatting issues."
   },
-  "deepDives": {
-    "sectionNumber": "03",
-    "sectionTitle": "Guides & Notes",
-    "sectionBadge": "Resume & System Blog",
-    "postLabel": "Article",
-    "read": "Read"
-  },
   "features": {
     "sectionNumber": "01",
     "sectionTitle": "Everything You Need",
@@ -112,57 +105,37 @@
   "blogPage": {
     "fallbackNotice": "",
     "hero": {
-      "sectionNumber": "01",
-      "sectionBarLeft": "ARTICLES & GUIDES",
-      "sectionBarRight": "PRACTICAL NOTES & CASE STUDIES",
-      "watermark": "ARTICLES",
-      "title": "Helpful",
+      "title": "Resume writing",
       "titleAccent": "guides.",
-      "desc": "Practical articles on resume structure, applicant tracking parsers, and software architecture.",
-      "ctaExplore": "Explore Articles"
+      "desc": "How to structure a resume, write achievements that stand out, pass applicant tracking systems, and tailor each application to the job."
+    },
+    "categories": {
+      "basics": "Basics",
+      "ats": "ATS & job match",
+      "writing": "Writing"
     },
     "filterBar": {
-      "all": "All Articles",
-      "sysDesign": "Systems & Architecture",
-      "atsCore": "Resume & ATS",
-      "bareMetal": "Infrastructure",
-      "searchPlaceholder": "Search articles...",
-      "searchAria": "Search articles",
-      "showingSummary": "Showing {visible} of {total} articles",
-      "showingCount": "Showing {count} articles"
+      "all": "All guides",
+      "categoriesAria": "Guide categories",
+      "searchPlaceholder": "Search guides...",
+      "searchAria": "Search guides",
+      "showingSummary": "Showing {visible} of {total} guides",
+      "empty": "No guides match your search."
     },
-    "grid": {
-      "sectionNumber": "02",
-      "sectionBarLeft": "FEATURED ARTICLES",
-      "sectionBarRight": "GUIDES & CASE STUDIES",
-      "readTimeSuffix": "READ",
-      "readFullArticle": "Read Full Article"
+    "card": {
+      "readMinutes": "{minutes} min read"
     },
     "detail": {
-      "backToArticles": "← Back to All Articles",
-      "backNav": "Back to Articles",
-      "articleBadge": "ARTICLE",
-      "figureCaption": "FIGURE {index}: SYSTEM FLOW",
-      "articleNumber": "ARTICLE #{id}",
-      "benchmarkTitle": "Interactive Benchmark: Kafka vs Redpanda",
-      "benchmarkDesc": "Drag the throughput slider below to compare memory footprint and latency behavior:",
-      "prevArticle": "← Previous Article [{index}]",
-      "nextArticle": "Next Article [{index}] →"
-    },
-    "rfcs": {
-      "sectionNumber": "04",
-      "sectionBarLeft": "SPECIFICATIONS & REFERENCE NOTES",
-      "sectionBarRight": "PUBLIC REPOSITORIES · DOWNLOADS",
-      "cardTitle": "Reference Notes",
-      "cardSubtitle": "Open system designs and document specifications",
-      "artifactsBadge": "{count} FILES",
-      "thId": "ID",
-      "thTitle": "Title & Description",
-      "thDomain": "Topic",
-      "thFormat": "Format",
-      "thSize": "Size",
-      "thAction": "Action",
-      "download": "Download"
+      "backNav": "Back to guides",
+      "breadcrumbAria": "Guide navigation",
+      "pagerAria": "Previous and next guides",
+      "prevArticle": "Previous guide",
+      "nextArticle": "Next guide",
+      "ctaTitle": "Put it into practice",
+      "ctaDesc": "Start a new resume and apply this guide section by section.",
+      "ctaButton": "Create a resume",
+      "errorTitle": "This guide could not be displayed.",
+      "errorRetry": "Try again"
     }
   }
 }

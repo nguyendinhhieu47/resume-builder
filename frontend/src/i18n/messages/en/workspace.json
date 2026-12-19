@@ -85,7 +85,14 @@
     "importErrorPdfEmpty": "No selectable text found in this PDF (it may be a scanned image). Try the Paste Text tab instead.",
     "importErrorDocx": "Could not read this DOCX file.",
     "importErrorEmpty": "Please paste text or choose a file with CV content.",
-    "importErrorGeneric": "Could not import CV. Please try again."
+    "importErrorGeneric": "Could not import CV. Please try again.",
+    "startModeLabel": "Start from",
+    "startBlank": "Blank resume",
+    "startBlankHint": "Write from scratch with only the section outline.",
+    "startSample": "Sample resume",
+    "startSampleHint": "Pre-filled example content for your field, ready to edit.",
+    "blankResumeTitle": "New Resume",
+    "emptyWorkspaceTitle": "You have no resumes yet"
   },
   "applications": {
     "title": "Job Tracker",

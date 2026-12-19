@@ -39,13 +39,6 @@
     "card3Heading": "채용 담당자와 시스템 모두 읽기 쉬운 구조",
     "card3Desc": "정돈된 레이아웃과 작성 가이드를 통해 채용 담당자가 핵심 강점을 빠르게 파악하고 서식 오류를 방지할 수 있습니다."
   },
-  "deepDives": {
-    "sectionNumber": "03",
-    "sectionTitle": "가이드 & 노트",
-    "sectionBadge": "이력서 & 시스템 블로그",
-    "postLabel": "아티클",
-    "read": "읽기"
-  },
   "features": {
     "sectionNumber": "01",
     "sectionTitle": "이력서 작성에 필요한 모든 것",
@@ -110,59 +103,39 @@
     "heroDesc": "읽기 쉬운 이력서 작성법, ATS의 PDF 파싱 원리, EzCV의 클라이언트 렌더링 구조에 대한 실용적인 글들입니다."
   },
   "blogPage": {
-    "fallbackNotice": "안내: 심층 기술 아티클 본문은 현재 영어와 베트남어로 제공됩니다.",
+    "fallbackNotice": "안내: 가이드 본문은 현재 영어와 베트남어로 제공됩니다.",
     "hero": {
-      "sectionNumber": "01",
-      "sectionBarLeft": "아티클 & 가이드",
-      "sectionBarRight": "실전 노트 & 사례 연구",
-      "watermark": "아티클",
-      "title": "유용한",
-      "titleAccent": "가이드 모음.",
-      "desc": "이력서 구조화, ATS 파서 동작 방식, 소프트웨어 아키텍처에 관한 실용적인 글입니다.",
-      "ctaExplore": "아티클 둘러보기"
+      "title": "이력서",
+      "titleAccent": "작성 가이드.",
+      "desc": "이력서 구성, 돋보이는 성과 작성법, ATS(지원자 추적 시스템) 대응, 공고별 맞춤화까지 다룹니다."
+    },
+    "categories": {
+      "basics": "기본",
+      "ats": "ATS & 공고 매칭",
+      "writing": "작성법"
     },
     "filterBar": {
-      "all": "전체 아티클",
-      "sysDesign": "시스템 & 아키텍처",
-      "atsCore": "이력서 & ATS",
-      "bareMetal": "인프라 & 성능",
-      "searchPlaceholder": "아티클 검색...",
-      "searchAria": "아티클 검색",
-      "showingSummary": "총 {total}편 중 {visible}편 표시",
-      "showingCount": "{count}편의 아티클 표시 중"
+      "all": "전체 가이드",
+      "categoriesAria": "가이드 카테고리",
+      "searchPlaceholder": "가이드 검색...",
+      "searchAria": "가이드 검색",
+      "showingSummary": "전체 {total}개 중 {visible}개 표시",
+      "empty": "검색과 일치하는 가이드가 없습니다."
     },
-    "grid": {
-      "sectionNumber": "02",
-      "sectionBarLeft": "주요 아티클",
-      "sectionBarRight": "가이드 & 사례 분석",
-      "readTimeSuffix": "읽기",
-      "readFullArticle": "전체 글 읽기"
+    "card": {
+      "readMinutes": "{minutes}분 분량"
     },
     "detail": {
-      "backToArticles": "← 전체 아티클 목록으로",
-      "backNav": "아티클 목록",
-      "articleBadge": "아티클",
-      "figureCaption": "그림 {index}: 시스템 흐름도",
-      "articleNumber": "아티클 #{id}",
-      "benchmarkTitle": "인터랙티브 벤치마크: Kafka vs Redpanda",
-      "benchmarkDesc": "아래 처리량 슬라이더를 드래그하여 메모리 사용량과 지연 시간 변화를 비교해 보세요:",
-      "prevArticle": "← 이전 글 [{index}]",
-      "nextArticle": "다음 글 [{index}] →"
-    },
-    "rfcs": {
-      "sectionNumber": "04",
-      "sectionBarLeft": "명세서 & 참고 자료",
-      "sectionBarRight": "공개 저장소 · 다운로드",
-      "cardTitle": "참고 문서",
-      "cardSubtitle": "오픈 시스템 설계 및 문서 구조 사양",
-      "artifactsBadge": "{count}개 파일",
-      "thId": "ID",
-      "thTitle": "제목 및 설명",
-      "thDomain": "주제",
-      "thFormat": "형식",
-      "thSize": "크기",
-      "thAction": "작업",
-      "download": "다운로드"
+      "backNav": "가이드 목록으로",
+      "breadcrumbAria": "가이드 탐색",
+      "pagerAria": "이전 및 다음 가이드",
+      "prevArticle": "이전 가이드",
+      "nextArticle": "다음 가이드",
+      "ctaTitle": "바로 적용해 보세요",
+      "ctaDesc": "새 이력서를 만들고 이 가이드를 섹션별로 적용해 보세요.",
+      "ctaButton": "이력서 만들기",
+      "errorTitle": "이 가이드를 표시할 수 없습니다.",
+      "errorRetry": "다시 시도"
     }
   }
 }
