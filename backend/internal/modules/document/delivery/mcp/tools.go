@@ -791,4 +791,3 @@ func uuidPtrStr(id *uuid.UUID) *string {
 	s := id.String()
 	return &s
 }
-

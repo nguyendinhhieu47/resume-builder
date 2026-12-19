@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestLoadRejectsInsecureJWTSecretInProduction(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
@@ -241,8 +244,8 @@ func TestLoadDatabase_IgnoresAPIOnlySettings(t *testing.T) {
 	if db.AppEnv != "production" {
 		t.Fatalf("AppEnv = %q, want production", db.AppEnv)
 	}
-	if got := db.MigrationDatabaseURL(); got != "postgres://postgres.proj:pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres" {
-		t.Fatalf("MigrationDatabaseURL = %q, want DATABASE_DIRECT_URL", got)
+	if got, want := db.MigrationDatabaseURL(), os.Getenv("DATABASE_DIRECT_URL"); got != want {
+		t.Fatalf("MigrationDatabaseURL = %q, want DATABASE_DIRECT_URL %q", got, want)
 	}
 }
 
@@ -265,7 +268,7 @@ func TestLoadDatabase_Validation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if db.AppEnv != "development" || db.MigrationDatabaseURL() != "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable" {
+	if db.AppEnv != "development" || db.MigrationDatabaseURL() != defaultDatabaseURL {
 		t.Fatalf("unexpected development defaults: %+v", db)
 	}
 }

@@ -12,7 +12,8 @@ import (
 const insecureDefaultJWTSecret = "dev-insecure-jwt-secret-change-in-production-32b"
 
 const (
-	defaultPort        = "8080"
+	defaultPort = "8080"
+	//nolint:gosec // local docker-compose database; staging/production reject local database URLs
 	defaultDatabaseURL = "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"
 )
 
