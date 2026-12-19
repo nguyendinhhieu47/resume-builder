@@ -31,10 +31,14 @@ type Config struct {
 	TrustProxyHeaders    bool     `env:"TRUST_PROXY_HEADERS" envDefault:"false"`
 	FrontendInternalURL  string   `env:"FRONTEND_INTERNAL_URL"`
 	InternalRenderSecret string   `env:"INTERNAL_RENDER_SECRET"`
-	CronSecret           string   `env:"CRON_SECRET"`
-	OpenAIAPIKey         string   `env:"OPENAI_API_KEY"`
-	GeminiAPIKey         string   `env:"GEMINI_API_KEY"`
-	OllamaBaseURL        string   `env:"OLLAMA_BASE_URL"`
+	// VercelAutomationBypassSecret is the Vercel system variable that exists
+	// once "Protection Bypass for Automation" is enabled; the PDF render call
+	// to FRONTEND_INTERNAL_URL sends it so protected preview deployments answer.
+	VercelAutomationBypassSecret string `env:"VERCEL_AUTOMATION_BYPASS_SECRET"`
+	CronSecret                   string `env:"CRON_SECRET"`
+	OpenAIAPIKey                 string `env:"OPENAI_API_KEY"`
+	GeminiAPIKey                 string `env:"GEMINI_API_KEY"`
+	OllamaBaseURL                string `env:"OLLAMA_BASE_URL"`
 }
 
 // Database is the subset of the configuration `ezcv migrate` needs. It does
@@ -59,6 +63,7 @@ func Load() (Config, error) {
 	cfg.FrontendOrigin = strings.TrimSpace(cfg.FrontendOrigin)
 	cfg.FrontendInternalURL = strings.TrimSpace(cfg.FrontendInternalURL)
 	cfg.InternalRenderSecret = strings.TrimSpace(cfg.InternalRenderSecret)
+	cfg.VercelAutomationBypassSecret = strings.TrimSpace(cfg.VercelAutomationBypassSecret)
 	cfg.CronSecret = strings.TrimSpace(cfg.CronSecret)
 	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
 	cfg.GeminiAPIKey = strings.TrimSpace(cfg.GeminiAPIKey)

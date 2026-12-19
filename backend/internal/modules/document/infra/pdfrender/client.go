@@ -38,7 +38,16 @@ func DeriveInternalSecret(internalSecret, jwtSecret string) string {
 type Client struct {
 	baseURL    string
 	token      string
+	bypass     string
 	httpClient *http.Client
+}
+
+// WithProtectionBypass makes the client send secret as the
+// x-vercel-protection-bypass header, so a Vercel deployment behind Deployment
+// Protection (previews by default) serves the render call. Empty disables it.
+func (c *Client) WithProtectionBypass(secret string) *Client {
+	c.bypass = strings.TrimSpace(secret)
+	return c
 }
 
 func NewClient(frontendBaseURL, internalToken string) *Client {
@@ -89,6 +98,9 @@ func (c *Client) RenderPDF(ctx context.Context, doc docdomain.Document, locale s
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Internal-Render-Token", c.token)
+	if c.bypass != "" {
+		req.Header.Set("x-vercel-protection-bypass", c.bypass)
+	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

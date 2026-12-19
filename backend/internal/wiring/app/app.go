@@ -176,7 +176,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	pdfRenderer := pdfrender.NewClient(
 		cfg.FrontendInternalURL,
 		pdfrender.DeriveInternalSecret(cfg.InternalRenderSecret, cfg.JWTSecret),
-	)
+	).WithProtectionBypass(cfg.VercelAutomationBypassSecret)
 
 	mcpHandler := mcpserver.NewHandler(mcpserver.Dependencies{
 		RateLimitStore: rateStore,
@@ -218,7 +218,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	}))
 
 	r.Route("/api/v1", func(api chi.Router) {
-		api.Use(middleware.OriginGuard(cfg.AllowedOrigins))
+		api.Use(middleware.OriginGuard(cfg.AllowedOrigins, cfg.TrustProxyHeaders))
 		api.Get("/health", health.Readyz(pool)) // alias of /readyz
 		api.Get("/healthz", health.Healthz)
 		api.Get("/readyz", health.Readyz(pool))

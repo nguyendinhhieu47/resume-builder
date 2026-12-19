@@ -286,3 +286,14 @@ func TestLoadPort(t *testing.T) {
 		t.Fatal("expected error for malformed PORT")
 	}
 }
+
+func TestLoadVercelAutomationBypassSecret(t *testing.T) {
+	t.Setenv("VERCEL_AUTOMATION_BYPASS_SECRET", "  bypass-0123  ")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.VercelAutomationBypassSecret != "bypass-0123" {
+		t.Fatalf("VercelAutomationBypassSecret = %q, want trimmed value", cfg.VercelAutomationBypassSecret)
+	}
+}

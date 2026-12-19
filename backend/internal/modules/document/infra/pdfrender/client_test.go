@@ -61,6 +61,25 @@ func TestRenderPDFClient(t *testing.T) {
 		}
 	})
 
+	t.Run("sends the Vercel protection bypass only when configured", func(t *testing.T) {
+		var got []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			got = append(got, r.Header.Get("x-vercel-protection-bypass"))
+			_, _ = w.Write([]byte("%PDF-1.7\n%stub\n%%EOF"))
+		}))
+		defer srv.Close()
+
+		if _, err := NewClient(srv.URL, expectedToken).RenderPDF(context.Background(), doc, ""); err != nil {
+			t.Fatalf("RenderPDF without bypass: %v", err)
+		}
+		if _, err := NewClient(srv.URL, expectedToken).WithProtectionBypass(" bypass-secret ").RenderPDF(context.Background(), doc, ""); err != nil {
+			t.Fatalf("RenderPDF with bypass: %v", err)
+		}
+		if len(got) != 2 || got[0] != "" || got[1] != "bypass-secret" {
+			t.Fatalf("x-vercel-protection-bypass headers = %q, want [\"\" \"bypass-secret\"]", got)
+		}
+	})
+
 	t.Run("rejects non-200 status and non-PDF body", func(t *testing.T) {
 		errSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusUnauthorized)
