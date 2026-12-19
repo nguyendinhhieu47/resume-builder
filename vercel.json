@@ -11,7 +11,6 @@
     },
     "backend": {
       "root": "backend",
-      "framework": "go",
       "entrypoint": "api/index.go",
       "functions": { "api/index.go": { "maxDuration": 300 } }
     }
