@@ -20,10 +20,10 @@ rule_exists() {
   vc rules inspect "$1" >/dev/null 2>&1
 }
 
-# rate_rule <name> <path-condition-json> <method|""> <requests> <window-seconds>
-# Every rate limit starts in log mode; tighten after reviewing traffic.
+# rate_rule <name> <path-condition-json> <method|""> <requests> <window-seconds> [<extra-condition-json>]
+# Conditions are ANDed. Every rate limit starts in log mode; tighten after reviewing traffic.
 rate_rule() {
-  local name="$1" path_cond="$2" method="$3" requests="$4" window="$5"
+  local name="$1" path_cond="$2" method="$3" requests="$4" window="$5" extra_cond="${6:-}"
   if rule_exists "$name"; then
     echo "skip   : '$name' already exists"
     return 0
@@ -31,6 +31,9 @@ rate_rule() {
   local args=(rules add "$name" --condition "$path_cond")
   if [[ -n "$method" ]]; then
     args+=(--condition "{\"type\":\"method\",\"op\":\"eq\",\"value\":\"$method\"}")
+  fi
+  if [[ -n "$extra_cond" ]]; then
+    args+=(--condition "$extra_cond")
   fi
   args+=(
     --action rate_limit
@@ -44,14 +47,21 @@ rate_rule() {
   vc "${args[@]}"
 }
 
-# Browsers hit the Next.js auth routes; API clients hit the backend paths. Same limits for both.
-LOGIN='{"type":"path","op":"inc","value":["/api/auth/login","/api/v1/auth/login"]}'
-REGISTER='{"type":"path","op":"inc","value":["/api/auth/register","/api/v1/auth/register"]}'
+# Browsers log in and register through Next.js Server Actions: a POST to the page path
+# (/login, /register) carrying the `next-action` header. API clients POST to the backend
+# paths. Same limits for both. Guest sessions start at the Next.js route /api/auth/guest.
+LOGIN_API='{"type":"path","op":"eq","value":"/api/v1/auth/login"}'
+REGISTER_API='{"type":"path","op":"eq","value":"/api/v1/auth/register"}'
+LOGIN_PAGE='{"type":"path","op":"eq","value":"/login"}'
+REGISTER_PAGE='{"type":"path","op":"eq","value":"/register"}'
+SERVER_ACTION='{"type":"header","key":"next-action","op":"ex"}'
 GUEST='{"type":"path","op":"inc","value":["/api/auth/guest","/api/v1/auth/guest"]}'
 
-rate_rule "ezcv-rl-auth-login"    "$LOGIN"    POST 20 60
-rate_rule "ezcv-rl-auth-register" "$REGISTER" POST 10 60
-rate_rule "ezcv-rl-auth-guest"    "$GUEST"    POST 10 3600
+rate_rule "ezcv-rl-auth-login"           "$LOGIN_API"     POST 20 60
+rate_rule "ezcv-rl-auth-login-action"    "$LOGIN_PAGE"    POST 20 60 "$SERVER_ACTION"
+rate_rule "ezcv-rl-auth-register"        "$REGISTER_API"  POST 10 60
+rate_rule "ezcv-rl-auth-register-action" "$REGISTER_PAGE" POST 10 60 "$SERVER_ACTION"
+rate_rule "ezcv-rl-auth-guest"           "$GUEST"         POST 10 3600
 rate_rule "ezcv-rl-ai"  '{"type":"path","op":"pre","value":"/api/v1/ai/"}' "" 60 60
 rate_rule "ezcv-rl-mcp" '{"type":"path","op":"pre","value":"/mcp"}'        "" 120 60
 
