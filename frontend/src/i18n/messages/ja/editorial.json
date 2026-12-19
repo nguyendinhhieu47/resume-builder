@@ -39,13 +39,6 @@
     "card3Heading": "採用担当者にも ATS にも読みやすい",
     "card3Desc": "論理的なセクション構成と記述ガイドにより、採用担当者が強みを素早く把握でき、システム解析の崩れも防ぎます。"
   },
-  "deepDives": {
-    "sectionNumber": "03",
-    "sectionTitle": "ガイド & ノート",
-    "sectionBadge": "履歴書・システムブログ",
-    "postLabel": "記事",
-    "read": "読む"
-  },
   "features": {
     "sectionNumber": "01",
     "sectionTitle": "必要な機能をすべて搭載",
@@ -110,59 +103,39 @@
     "heroDesc": "伝わる履歴書の書き方、ATS の PDF 解析仕組み、および EzCV の技術構成についての実践的ノート。"
   },
   "blogPage": {
-    "fallbackNotice": "注記：技術記事の本文は現在、英語およびベトナム語で提供しています。",
+    "fallbackNotice": "注記：ガイドの本文は現在、英語とベトナム語で提供しています。",
     "hero": {
-      "sectionNumber": "01",
-      "sectionBarLeft": "記事 & ガイド",
-      "sectionBarRight": "実践ノート & ケーススタディ",
-      "watermark": "記事",
-      "title": "役立つ",
-      "titleAccent": "キャリアガイド。",
-      "desc": "履歴書の構成法、ATS パーサーの仕組み、ソフトウェア設計に関する実践記事。",
-      "ctaExplore": "記事を探す"
+      "title": "履歴書の",
+      "titleAccent": "書き方ガイド。",
+      "desc": "履歴書の構成、伝わる実績の書き方、ATS（応募者追跡システム）対策、求人ごとの最適化までを解説します。"
+    },
+    "categories": {
+      "basics": "基本",
+      "ats": "ATS と求人適合",
+      "writing": "書き方"
     },
     "filterBar": {
-      "all": "すべての記事",
-      "sysDesign": "システム & 設計",
-      "atsCore": "履歴書 & ATS",
-      "bareMetal": "インフラ & 性能",
-      "searchPlaceholder": "記事を検索...",
-      "searchAria": "記事を検索",
+      "all": "すべてのガイド",
+      "categoriesAria": "ガイドのカテゴリ",
+      "searchPlaceholder": "ガイドを検索...",
+      "searchAria": "ガイドを検索",
       "showingSummary": "{total} 件中 {visible} 件を表示",
-      "showingCount": "{count} 件の記事を表示中"
+      "empty": "検索に一致するガイドはありません。"
     },
-    "grid": {
-      "sectionNumber": "02",
-      "sectionBarLeft": "注目の記事",
-      "sectionBarRight": "ガイド & ケーススタディ",
-      "readTimeSuffix": "読了目安",
-      "readFullArticle": "全文を読む"
+    "card": {
+      "readMinutes": "{minutes} 分で読めます"
     },
     "detail": {
-      "backToArticles": "← 記事一覧へ戻る",
-      "backNav": "記事一覧へ",
-      "articleBadge": "記事",
-      "figureCaption": "図 {index}：システムフロー",
-      "articleNumber": "記事 #{id}",
-      "benchmarkTitle": "インタラクティブ比較：Kafka vs Redpanda",
-      "benchmarkDesc": "下のスループットスライダーを動かしてメモリ使用量と遅延を比較できます：",
-      "prevArticle": "← 前の記事 [{index}]",
-      "nextArticle": "次の記事 [{index}] →"
-    },
-    "rfcs": {
-      "sectionNumber": "04",
-      "sectionBarLeft": "仕様書 & リファレンスノート",
-      "sectionBarRight": "公開リポジトリ · ダウンロード",
-      "cardTitle": "リファレンスノート",
-      "cardSubtitle": "公開システム設計とドキュメント仕様",
-      "artifactsBadge": "{count} ファイル",
-      "thId": "ID",
-      "thTitle": "タイトル & 説明",
-      "thDomain": "トピック",
-      "thFormat": "形式",
-      "thSize": "サイズ",
-      "thAction": "操作",
-      "download": "ダウンロード"
+      "backNav": "ガイド一覧へ戻る",
+      "breadcrumbAria": "ガイドのナビゲーション",
+      "pagerAria": "前後のガイド",
+      "prevArticle": "前のガイド",
+      "nextArticle": "次のガイド",
+      "ctaTitle": "実践してみましょう",
+      "ctaDesc": "新しい履歴書を作成し、このガイドをセクションごとに当てはめてみてください。",
+      "ctaButton": "履歴書を作成",
+      "errorTitle": "このガイドを表示できませんでした。",
+      "errorRetry": "再試行"
     }
   }
 }

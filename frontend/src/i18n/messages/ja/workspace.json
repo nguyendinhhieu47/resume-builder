@@ -85,7 +85,14 @@
     "importErrorPdfEmpty": "この PDF から選択可能なテキストが見つかりませんでした（スキャン画像の可能性があります）。テキスト貼り付けタブをお試しください。",
     "importErrorDocx": "この DOCX ファイルを読み込めませんでした。",
     "importErrorEmpty": "テキストを貼り付けるか、履歴書内容のあるファイルを選択してください。",
-    "importErrorGeneric": "履歴書をインポートできませんでした。もう一度お試しください。"
+    "importErrorGeneric": "履歴書をインポートできませんでした。もう一度お試しください。",
+    "startModeLabel": "作成方法",
+    "startBlank": "白紙の履歴書",
+    "startBlankHint": "セクションの枠だけから自分で書き始めます。",
+    "startSample": "サンプルから作成",
+    "startSampleHint": "職種別のサンプル内容が入った状態から編集します。",
+    "blankResumeTitle": "新しい履歴書",
+    "emptyWorkspaceTitle": "まだ履歴書がありません"
   },
   "applications": {
     "title": "応募トラッカー",

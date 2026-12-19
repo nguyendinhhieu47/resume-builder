@@ -666,6 +666,55 @@ export function buildUniqueHeaderContacts(content: CvContent): string[] {
   return out;
 }
 
+function createPresetDesignConfig(industry: IndustryPresetId, docLang?: AppLocale): DesignConfig {
+  return {
+    paperSize: 'a4',
+    fontSize: 10.5,
+    lineHeight: 0.62,
+    marginMm: 16,
+    industry,
+    ...(docLang ? { documentLanguage: docLang } : {}),
+    sectionOrder: [...getIndustryPreset(industry).sectionOrder],
+  };
+}
+
+/**
+ * Creates an empty resume: the general section layout with every field blank, so the user
+ * writes from scratch instead of deleting sample content.
+ */
+export function createBlankCv(docLang?: AppLocale): {
+  templateId: string;
+  designConfig: DesignConfig;
+  content: CvContent;
+} {
+  return {
+    templateId: getIndustryPreset('general').defaultTemplateId,
+    designConfig: createPresetDesignConfig('general', docLang),
+    content: {
+      personalInfo: {
+        fullName: '',
+        title: '',
+        email: '',
+        phone: '',
+        location: '',
+        website: '',
+        summary: '',
+      },
+      profiles: [],
+      experience: [],
+      education: [],
+      skills: [],
+      projects: [],
+      languages: [],
+      certifications: [],
+      awards: [],
+      interests: [],
+      volunteer: [],
+      references: [],
+    },
+  };
+}
+
 /**
  * Generates realistic, industry-tailored & language-localized starter CV content when creating a new resume.
  */
@@ -679,15 +728,7 @@ export function createStarterCvForIndustry(
   content: CvContent;
 } {
   const preset = getIndustryPreset(industry);
-  const designConfig: DesignConfig = {
-    paperSize: 'a4',
-    fontSize: 10.5,
-    lineHeight: 0.62,
-    marginMm: 16,
-    industry,
-    ...(docLang ? { documentLanguage: docLang } : {}),
-    sectionOrder: [...preset.sectionOrder],
-  };
+  const designConfig = createPresetDesignConfig(industry, docLang);
 
   if (docLang && docLang !== 'en') {
     const localized = createLocalizedStarterContent(industry, docLang);

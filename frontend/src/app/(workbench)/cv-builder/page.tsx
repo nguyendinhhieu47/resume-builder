@@ -9,6 +9,7 @@
 
 import type { Metadata } from 'next';
 import React from 'react';
+import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
 import { ZodError } from 'zod';
@@ -43,13 +44,10 @@ interface CvBuilderPageProps {
 
 /**
  * Loads the server copy of a document, or the starter CV when there is none the server can serve
- * (no id, guest without a session, local-only document, backend unreachable). The workbench then
+ * (guest without a session, local-only document, backend unreachable). The workbench then
  * hydrates the real document from the local workspace on the client.
  */
-async function loadInitialCv(
-  id?: string
-): Promise<{ cv: CvDetail; serverDocument?: CvDetail }> {
-  if (!id) return { cv: await loadMockCvDetail() };
+async function loadInitialCv(id: string): Promise<{ cv: CvDetail; serverDocument?: CvDetail }> {
   try {
     const doc = await apiClient(`/documents/${encodeURIComponent(id)}`, {
       schema: CvDetailSchema,
@@ -67,7 +65,12 @@ async function loadInitialCv(
 
 export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps) {
   const params = await searchParams;
-  const { cv: initialCv, serverDocument } = await loadInitialCv(params?.id);
+  if (!params?.id) {
+    // No document to open: create one instead of showing a sample CV that is never saved.
+    const template = params?.template ? `&template=${encodeURIComponent(params.template)}` : '';
+    redirect(`/dashboard?create=1${template}`);
+  }
+  const { cv: initialCv, serverDocument } = await loadInitialCv(params.id);
 
   const cv = params?.template
     ? { ...initialCv, templateId: params.template }

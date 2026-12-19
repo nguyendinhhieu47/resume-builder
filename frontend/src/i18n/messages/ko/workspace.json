@@ -85,7 +85,14 @@
     "importErrorPdfEmpty": "이 PDF에서 선택 가능한 텍스트를 찾을 수 없습니다(스캔 이미지일 수 있음). 텍스트 붙여넣기 탭을 이용해 보세요.",
     "importErrorDocx": "이 DOCX 파일을 읽을 수 없습니다.",
     "importErrorEmpty": "텍스트를 붙여넣거나 이력서 내용이 포함된 파일을 선택하세요.",
-    "importErrorGeneric": "이력서를 가져올 수 없습니다. 다시 시도해 주세요."
+    "importErrorGeneric": "이력서를 가져올 수 없습니다. 다시 시도해 주세요.",
+    "startModeLabel": "시작 방법",
+    "startBlank": "빈 이력서",
+    "startBlankHint": "섹션 틀만 있는 상태에서 직접 작성합니다.",
+    "startSample": "샘플 이력서",
+    "startSampleHint": "직무별 예시 내용이 채워진 상태에서 수정합니다.",
+    "blankResumeTitle": "새 이력서",
+    "emptyWorkspaceTitle": "아직 이력서가 없습니다"
   },
   "applications": {
     "title": "지원 현황 트래커",

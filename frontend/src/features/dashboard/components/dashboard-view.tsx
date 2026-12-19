@@ -14,14 +14,8 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { PillTabs } from '@/components/pill-tabs';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
-import type { IndustryPresetId } from '@/contracts/cv.contract';
-import {
-  LOCALE_META,
-  SUPPORTED_LOCALES,
-  resolveDocumentLanguage,
-  type DocumentLanguage,
-} from '@/i18n/locales';
-import { createStarterCvForIndustry, getIndustryCopy } from '@/lib/resume-presets';
+import { resolveDocumentLanguage } from '@/i18n/locales';
+import { createBlankCv, createStarterCvForIndustry } from '@/lib/resume-presets';
 import { ApiError } from '@/lib/api-client';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import { detectCjkFontPack, warmPdfEngine } from '@/lib/pdf-engine/forme-client';
@@ -39,6 +33,7 @@ import {
 } from '@/lib/workspace-store';
 import { DocumentCard } from './document-card';
 import { ImportCvModal } from './import-cv-modal';
+import { NewResumeModal, type NewResumeChoice } from './new-resume-modal';
 import styles from './dashboard-view.module.css';
 
 type DocFilter = 'all' | 'resume' | 'cover_letter' | 'trash';
@@ -83,8 +78,6 @@ export function DashboardView() {
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [newResumeModalOpen, setNewResumeModalOpen] = useState(false);
-  const [selectedIndustry, setSelectedIndustry] = useState<IndustryPresetId>('general');
-  const [selectedDocLang, setSelectedDocLang] = useState<DocumentLanguage>('auto');
   const [preselectedTemplateId, setPreselectedTemplateId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
@@ -112,25 +105,8 @@ export function DashboardView() {
   const reloadAll = useCallback(async () => {
     setLoading(true);
     try {
-      let active = await fetchWorkspaceDocuments(false);
+      const active = await fetchWorkspaceDocuments(false);
       const trash = await fetchWorkspaceDocuments(true);
-
-      // Seed initial multi-industry starter CV in workspace if empty on first visit
-      if (active.length === 0 && trash.length === 0) {
-        const starter = createStarterCvForIndustry(
-          'general',
-          resolveDocumentLanguage('auto', locale)
-        );
-        const seeded = await createWorkspaceDocument({
-          docType: 'resume',
-          title: starter.title,
-          templateId: starter.templateId,
-          designConfig: starter.designConfig,
-          content: starter.content,
-        });
-        active = [seeded];
-      }
-
       setDocs(active);
       setTrashedDocs(trash);
     } catch (err) {
@@ -142,7 +118,7 @@ export function DashboardView() {
     } finally {
       setLoading(false);
     }
-  }, [locale, router]);
+  }, [router]);
 
   useEffect(() => {
     const id = window.requestAnimationFrame(() => {
@@ -174,20 +150,23 @@ export function DashboardView() {
     setNewResumeModalOpen(true);
   };
 
-  const handleConfirmCreateResume = async (industry: IndustryPresetId) => {
+  const handleConfirmCreateResume = async ({ mode, industry, docLang }: NewResumeChoice) => {
     const chosenTemplateId = preselectedTemplateId;
-    const docLang = resolveDocumentLanguage(selectedDocLang, locale);
+    const resolvedDocLang = resolveDocumentLanguage(docLang, locale);
     setNewResumeModalOpen(false);
     setPreselectedTemplateId(null);
-    const starter = createStarterCvForIndustry(industry, docLang);
     const resumeCount = docs.filter((d) => d.docType === 'resume').length + 1;
+    const draft =
+      mode === 'blank'
+        ? { ...createBlankCv(resolvedDocLang), title: t('blankResumeTitle') }
+        : createStarterCvForIndustry(industry, resolvedDocLang);
     try {
       const created = await createWorkspaceDocument({
         docType: 'resume',
-        title: `${starter.title} (${resumeCount})`,
-        templateId: chosenTemplateId || starter.templateId,
-        designConfig: starter.designConfig,
-        content: starter.content,
+        title: `${draft.title} (${resumeCount})`,
+        templateId: chosenTemplateId || draft.templateId,
+        designConfig: draft.designConfig,
+        content: draft.content,
       });
       router.push(`/cv-builder?id=${created.id}`);
     } catch (err) {
@@ -300,6 +279,9 @@ export function DashboardView() {
       return matchType && matchQuery;
     });
   }, [docs, trashedDocs, filter, search]);
+
+  /** No active documents at all, as opposed to a search or tab filter matching nothing. */
+  const isWorkspaceEmpty = docs.length === 0 && !search.trim();
 
   const tabItems = useMemo(
     () => [
@@ -451,11 +433,25 @@ export function DashboardView() {
       ) : visibleItems.length === 0 ? (
         <div className={styles.emptyState}>
           <strong>
-            {filter === 'trash' ? t('trashEmpty') : t('noDocsFound')}
+            {filter === 'trash'
+              ? t('trashEmpty')
+              : isWorkspaceEmpty
+                ? t('emptyWorkspaceTitle')
+                : t('noDocsFound')}
           </strong>
           <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
             {filter === 'trash' ? t('trashHint') : t('emptyHint')}
           </span>
+          {isWorkspaceEmpty && filter !== 'trash' ? (
+            <button
+              type="button"
+              className="btn btn--primary prism-rim prism-rim--pill"
+              onClick={handleCreateResume}
+            >
+              <Plus size={15} />
+              <span>{t('newResume')}</span>
+            </button>
+          ) : null}
         </div>
       ) : (
         <div className={layout === 'grid' ? styles.grid : styles.list}>
@@ -498,93 +494,12 @@ export function DashboardView() {
         />
       )}
 
-      {/* New Resume Industry Selector Modal */}
       {newResumeModalOpen && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={handleCloseNewResumeModal}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className={`${styles.modalCard} ${styles.modalCardWide}`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 style={{ margin: 0 }}>{t('modalNewTitle')}</h3>
-            {preselectedTemplateId ? (
-              <div>
-                <span className={styles.pillBadge}>
-                  {t('templateChip', { templateId: preselectedTemplateId })}
-                </span>
-              </div>
-            ) : null}
-
-            <div className={styles.modalSection}>
-              <span className={styles.modalSectionLabel}>{t('docLanguageLabel')}</span>
-              <div className={styles.langPillRow}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDocLang('auto')}
-                  className={`${styles.langPill} ${selectedDocLang === 'auto' ? styles.langPillActive : ''}`}
-                >
-                  Auto ({LOCALE_META[resolveDocumentLanguage('auto', locale)].nativeLabel})
-                </button>
-                {SUPPORTED_LOCALES.map((code) => {
-                  const active = selectedDocLang === code;
-                  return (
-                    <button
-                      key={code}
-                      type="button"
-                      onClick={() => setSelectedDocLang(code)}
-                      className={`${styles.langPill} ${active ? styles.langPillActive : ''}`}
-                    >
-                      {LOCALE_META[code].nativeLabel}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className={styles.modalSection}>
-              <span className={styles.modalSectionLabel}>{t('industryLabel')}</span>
-              <div className={styles.industryGrid}>
-                {(['general', 'business', 'creative', 'tech', 'academic'] as IndustryPresetId[]).map(
-                  (ind) => {
-                    const copy = getIndustryCopy(ind, locale);
-                    const active = selectedIndustry === ind;
-                    return (
-                      <button
-                        key={ind}
-                        type="button"
-                        onClick={() => setSelectedIndustry(ind)}
-                        className={`${styles.industryOption} ${active ? styles.industryOptionActive : ''}`}
-                      >
-                        {copy.label}
-                      </button>
-                    );
-                  }
-                )}
-              </div>
-            </div>
-
-            <div className={styles.modalFooter}>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={handleCloseNewResumeModal}
-              >
-                {t('cancel')}
-              </button>
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={() => void handleConfirmCreateResume(selectedIndustry)}
-              >
-                {t('createAndOpen')}
-              </button>
-            </div>
-          </div>
-        </div>
+        <NewResumeModal
+          preselectedTemplateId={preselectedTemplateId}
+          onClose={handleCloseNewResumeModal}
+          onConfirm={(choice) => void handleConfirmCreateResume(choice)}
+        />
       )}
 
       {/* Rename Modal */}

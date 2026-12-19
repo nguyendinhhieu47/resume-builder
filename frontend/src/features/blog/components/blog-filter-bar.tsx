@@ -6,15 +6,18 @@ import { Search } from 'lucide-react';
 import { PillTabs } from '@/components/pill-tabs';
 
 interface BlogFilterBarProps {
+  /** 'all' followed by the article categories, in display order. */
+  filters: readonly string[];
   activeCategory: string;
-  onSelectCategory: (cat: string) => void;
+  onSelectCategory: (category: string) => void;
   searchQuery: string;
-  onSearchChange: (q: string) => void;
+  onSearchChange: (query: string) => void;
   visibleCount: number;
   totalCount: number;
 }
 
 export function BlogFilterBar({
+  filters,
   activeCategory,
   onSelectCategory,
   searchQuery,
@@ -22,23 +25,21 @@ export function BlogFilterBar({
   visibleCount,
   totalCount,
 }: BlogFilterBarProps) {
-  const t = useTranslations('editorial.blogPage.filterBar');
+  const t = useTranslations('editorial.blogPage');
 
-  const categories = [
-    { id: 'all', label: t('all') },
-    { id: 'sys-design', label: t('sysDesign') },
-    { id: 'ats-core', label: t('atsCore') },
-    { id: 'bare-metal', label: t('bareMetal') },
-  ];
+  const items = filters.map((id) => ({
+    id,
+    label: id === 'all' ? t('filterBar.all') : t(`categories.${id}`),
+  }));
 
   return (
     <div className="blog-toolbar-wrap">
       <div className="blog-filter-bar">
         <PillTabs
-          items={categories}
+          items={items}
           value={activeCategory}
           onChange={onSelectCategory}
-          ariaLabel="Blog categories"
+          ariaLabel={t('filterBar.categoriesAria')}
         />
 
         <label className="blog-search-box">
@@ -46,16 +47,16 @@ export function BlogFilterBar({
           <input
             type="search"
             className="blog-search-box__input"
-            placeholder={t('searchPlaceholder')}
+            placeholder={t('filterBar.searchPlaceholder')}
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
-            aria-label={t('searchAria')}
+            aria-label={t('filterBar.searchAria')}
           />
         </label>
       </div>
 
-      <div className="blog-count-line" id="filter-summary-count">
-        {t('showingSummary', { visible: visibleCount, total: totalCount })}
+      <div className="blog-count-line" aria-live="polite">
+        {t('filterBar.showingSummary', { visible: visibleCount, total: totalCount })}
       </div>
     </div>
   );

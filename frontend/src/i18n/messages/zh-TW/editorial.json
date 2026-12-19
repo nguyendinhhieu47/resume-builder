@@ -39,13 +39,6 @@
     "card3Heading": "兼顧人資閱讀與系統解析",
     "card3Desc": "規範的欄位結構與寫作提示幫助招募人員快速掌握亮點，同時避免 ATS 解析錯誤。"
   },
-  "deepDives": {
-    "sectionNumber": "03",
-    "sectionTitle": "指南與筆記",
-    "sectionBadge": "履歷技巧與系統專欄",
-    "postLabel": "文章",
-    "read": "閱讀"
-  },
   "features": {
     "sectionNumber": "01",
     "sectionTitle": "全方位求職工具",
@@ -110,59 +103,39 @@
     "heroDesc": "分享履歷結構設計、ATS 解析原理以及 EzCV 瀏覽器端渲染架構的實戰心得。"
   },
   "blogPage": {
-    "fallbackNotice": "提示：深度技術長文目前提供英文與越南語原版。",
+    "fallbackNotice": "提示：指南內文目前提供英文與越南語版本。",
     "hero": {
-      "sectionNumber": "01",
-      "sectionBarLeft": "文章與指南",
-      "sectionBarRight": "實戰筆記與案例研究",
-      "watermark": "文章",
-      "title": "實用",
-      "titleAccent": "求職指南。",
-      "desc": "關於履歷結構、ATS 篩選解析器與軟體工程架構的深度文章。",
-      "ctaExplore": "瀏覽文章"
+      "title": "履歷",
+      "titleAccent": "寫作指南。",
+      "desc": "如何安排履歷結構、寫出亮眼的成果、通過 ATS 篩選，並針對每個職缺調整履歷。"
+    },
+    "categories": {
+      "basics": "基礎",
+      "ats": "ATS 與職缺匹配",
+      "writing": "寫作"
     },
     "filterBar": {
-      "all": "全部文章",
-      "sysDesign": "系統與架構",
-      "atsCore": "履歷與 ATS",
-      "bareMetal": "底層與效能",
-      "searchPlaceholder": "搜尋文章...",
-      "searchAria": "搜尋文章",
-      "showingSummary": "顯示 {visible} / {total} 篇文章",
-      "showingCount": "共顯示 {count} 篇文章"
+      "all": "全部指南",
+      "categoriesAria": "指南分類",
+      "searchPlaceholder": "搜尋指南...",
+      "searchAria": "搜尋指南",
+      "showingSummary": "顯示 {visible} / {total} 篇指南",
+      "empty": "沒有符合搜尋條件的指南。"
     },
-    "grid": {
-      "sectionNumber": "02",
-      "sectionBarLeft": "精選文章",
-      "sectionBarRight": "指南與案例分析",
-      "readTimeSuffix": "閱讀",
-      "readFullArticle": "閱讀全文"
+    "card": {
+      "readMinutes": "閱讀約 {minutes} 分鐘"
     },
     "detail": {
-      "backToArticles": "← 返回文章列表",
-      "backNav": "返回文章",
-      "articleBadge": "文章",
-      "figureCaption": "圖 {index}：系統流程",
-      "articleNumber": "文章 #{id}",
-      "benchmarkTitle": "互動式效能基準：Kafka vs Redpanda",
-      "benchmarkDesc": "拖動下方吞吐量滑桿，比較記憶體佔用與延遲表現：",
-      "prevArticle": "← 上一篇 [{index}]",
-      "nextArticle": "下一篇 [{index}] →"
-    },
-    "rfcs": {
-      "sectionNumber": "04",
-      "sectionBarLeft": "參考規範與技術文件",
-      "sectionBarRight": "開源儲存庫 · 檔案下載",
-      "cardTitle": "參考資料",
-      "cardSubtitle": "開放系統設計與文件結構規範",
-      "artifactsBadge": "{count} 份檔案",
-      "thId": "編號",
-      "thTitle": "標題與簡介",
-      "thDomain": "主題",
-      "thFormat": "格式",
-      "thSize": "大小",
-      "thAction": "操作",
-      "download": "下載"
+      "backNav": "返回指南列表",
+      "breadcrumbAria": "指南導覽",
+      "pagerAria": "上一篇與下一篇",
+      "prevArticle": "上一篇",
+      "nextArticle": "下一篇",
+      "ctaTitle": "馬上實踐",
+      "ctaDesc": "建立一份新履歷，依本指南逐一完善各個區塊。",
+      "ctaButton": "建立履歷",
+      "errorTitle": "無法顯示這篇指南。",
+      "errorRetry": "重試"
     }
   }
 }

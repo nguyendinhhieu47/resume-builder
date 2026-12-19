@@ -85,7 +85,14 @@
     "importErrorPdfEmpty": "無法從此 PDF 擷取可選取文字（可能是掃描影像）。請改用貼上文字分頁。",
     "importErrorDocx": "無法讀取此 DOCX 檔案。",
     "importErrorEmpty": "請貼上文字或選擇包含履歷內容的檔案。",
-    "importErrorGeneric": "無法匯入履歷，請再試一次。"
+    "importErrorGeneric": "無法匯入履歷，請再試一次。",
+    "startModeLabel": "起始方式",
+    "startBlank": "空白履歷",
+    "startBlankHint": "只保留區塊框架，從零開始撰寫。",
+    "startSample": "從範例履歷開始",
+    "startSampleHint": "預先填入所選產業的範例內容，直接修改即可。",
+    "blankResumeTitle": "新履歷",
+    "emptyWorkspaceTitle": "你還沒有任何履歷"
   },
   "applications": {
     "title": "求職進度追蹤",
