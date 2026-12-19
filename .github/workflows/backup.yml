@@ -1,7 +1,14 @@
 name: Backup
 
 # Weekly encrypted logical backup of the production database. The artifact holds
-# only the AES256-encrypted dump; restore steps are in docs/05-dev-and-deploy.md.
+# only the AES256-encrypted dump; restore steps are in docs/05-dev-and-deploy.md
+# (section 8), together with deploy/postgres/user-scope-grants.sql.
+#
+# The dump covers only the app's `public` schema: Supabase-owned schemas (auth,
+# storage, realtime, extensions, graphql, vault, ...) are managed by Supabase and
+# cannot be dropped or recreated by `postgres` on restore. Privileges are kept
+# (no --no-privileges) so the GRANTs to ezcv_user_scope from migration 0007 come
+# back with the tables; ownership is not (--no-owner), the restoring user owns all.
 on:
   schedule:
     # Sunday 19:00 UTC = Monday 02:00 Asia/Ho_Chi_Minh (UTC+7); brief-specified value
@@ -45,7 +52,7 @@ jobs:
           sudo apt-get install -y postgresql-client-17
 
       - name: Dump database
-        run: pg_dump --format=custom --no-owner --no-privileges "$DATABASE_DIRECT_URL" -f ezcv.dump
+        run: pg_dump --format=custom --no-owner --schema=public "$DATABASE_DIRECT_URL" -f ezcv.dump
 
       - name: Encrypt dump and remove plaintext
         run: |
