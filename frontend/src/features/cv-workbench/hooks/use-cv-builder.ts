@@ -45,6 +45,7 @@ import {
 } from '@/lib/workspace-store';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
 import { buildUnloadPatch } from '../lib/unload-patch';
+import { selectUnloadMirror } from '../lib/unload-mirror';
 import { pickNewerDraft, type DraftRecord } from '../lib/draft-recovery';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
@@ -347,6 +348,16 @@ export function useCvBuilder(
     writeScopedJson(WORKSPACE_KEYS.activeDraft, record);
   }, []);
 
+  // Unload path: an edit made within the autosave debounce is only in cvRef, so mirror it too.
+  const flushMirrorForUnload = useCallback(() => {
+    pendingMirrorRef.current = selectUnloadMirror(
+      dirtyRef.current,
+      pendingMirrorRef.current,
+      cvRef.current
+    );
+    flushMirror();
+  }, [flushMirror]);
+
   const scheduleMirror = useCallback(
     (snapshotCv: CvDetail) => {
       pendingMirrorRef.current = snapshotCv;
@@ -565,7 +576,7 @@ export function useCvBuilder(
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const flushNow = () => {
-      flushMirror();
+      flushMirrorForUnload();
       if (!dirtyRef.current || !activeDocumentId) return;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
@@ -580,13 +591,13 @@ export function useCvBuilder(
     };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', flushNow);
-    window.addEventListener('beforeunload', flushMirror);
+    window.addEventListener('beforeunload', flushMirrorForUnload);
     return () => {
-      window.removeEventListener('beforeunload', flushMirror);
+      window.removeEventListener('beforeunload', flushMirrorForUnload);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', flushNow);
     };
-  }, [activeDocumentId, flushSaveToServer, flushMirror]);
+  }, [activeDocumentId, flushSaveToServer, flushMirrorForUnload]);
 
   const flushSaveToServerRef = useRef(flushSaveToServer);
   useEffect(() => {
@@ -595,7 +606,7 @@ export function useCvBuilder(
 
   useEffect(() => {
     return () => {
-      flushMirror();
+      flushMirrorForUnload();
       if (!dirtyRef.current) return;
       if (saveTimerRef.current !== null) {
         window.clearTimeout(saveTimerRef.current);
@@ -603,7 +614,7 @@ export function useCvBuilder(
       }
       void flushSaveToServerRef.current(cvRef.current, atsScoreRef.current, { keepalive: true });
     };
-  }, [flushMirror]);
+  }, [flushMirrorForUnload]);
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
