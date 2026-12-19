@@ -195,9 +195,13 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	r.Use(middleware.TrustedRealIP(cfg.TrustProxyHeaders))
 	// Logger wraps Recoverer so recovered panics are logged as failed (500) requests.
 	r.Use(middleware.StructuredLogger(logger))
-	r.Use(chimw.Recoverer)
+	r.Use(middleware.Recoverer)
 	r.Use(middleware.SecurityHeaders(strings.EqualFold(cfg.AppEnv, "production")))
 	r.Use(middleware.CORS(cfg.FrontendOrigin))
+	// JSON {code, message, traceId} for unknown routes and methods; chi copies
+	// these to every mounted sub-router.
+	r.NotFound(middleware.NotFound)
+	r.MethodNotAllowed(middleware.MethodNotAllowed)
 
 	r.Get("/healthz", health.Healthz)
 	r.Get("/readyz", health.Readyz(pool))

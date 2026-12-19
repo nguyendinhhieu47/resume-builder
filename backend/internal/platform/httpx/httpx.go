@@ -93,6 +93,10 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		status = http.StatusTooManyRequests
 	case errs.KindUnprocessable:
 		status = http.StatusUnprocessableEntity
+	case errs.KindMethodNotAllowed:
+		status = http.StatusMethodNotAllowed
+	case errs.KindUnavailable:
+		status = http.StatusServiceUnavailable
 	case errs.KindInternal:
 		status = http.StatusInternalServerError
 		slog.ErrorContext(r.Context(), "application internal error",

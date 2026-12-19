@@ -33,8 +33,19 @@ func TestHandler_RejectsMissingOrWrongSecret(t *testing.T) {
 		t.Fatal("maintenance must not run on rejected requests")
 	}
 
-	if rec := do(Handler("", Deps{RateLimits: rl}), "Bearer "); rec.Code != http.StatusServiceUnavailable {
+	rec := do(Handler("", Deps{RateLimits: rl}), "Bearer ")
+	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("unset secret: status = %d, want 503", rec.Code)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body["code"] != "MAINTENANCE_DISABLED" {
+		t.Errorf("unset secret: body = %v, want code MAINTENANCE_DISABLED", body)
+	}
+	if _, ok := body["traceId"]; !ok {
+		t.Errorf("unset secret: body = %v, want a traceId", body)
 	}
 }
 

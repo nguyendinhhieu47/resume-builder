@@ -27,3 +27,29 @@ func TestWriteError_UnprocessableMapsTo422(t *testing.T) {
 		t.Fatalf("body = %v", body)
 	}
 }
+
+func TestWriteError_MethodNotAllowedAndUnavailable(t *testing.T) {
+	cases := []struct {
+		err  error
+		want int
+	}{
+		{errs.MethodNotAllowed("METHOD_NOT_ALLOWED", "no"), http.StatusMethodNotAllowed},
+		{errs.Unavailable("MAINTENANCE_DISABLED", "off"), http.StatusServiceUnavailable},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/x", nil)
+		req.Header.Set("x-vercel-id", "sin1::trace")
+		rec := httptest.NewRecorder()
+		httpx.WriteError(rec, req, tc.err)
+		if rec.Code != tc.want {
+			t.Fatalf("%v: status = %d, want %d", tc.err, rec.Code, tc.want)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body["traceId"] != "sin1::trace" {
+			t.Fatalf("%v: body = %v, want traceId", tc.err, body)
+		}
+	}
+}

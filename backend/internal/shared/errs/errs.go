@@ -17,6 +17,8 @@ const (
 	KindConflict
 	KindTooManyRequests
 	KindUnprocessable
+	KindMethodNotAllowed
+	KindUnavailable
 )
 
 // Error is a structured domain/application error with a machine-readable Code and optional metadata.
@@ -65,6 +67,17 @@ func Unprocessable(code, message string) *Error {
 
 func TooManyRequests(code, message string) *Error {
 	return &Error{Kind: KindTooManyRequests, Code: code, Message: message}
+}
+
+// MethodNotAllowed reports a request method the target route does not serve.
+func MethodNotAllowed(code, message string) *Error {
+	return &Error{Kind: KindMethodNotAllowed, Code: code, Message: message}
+}
+
+// Unavailable reports a capability that is temporarily or deliberately off,
+// such as an endpoint whose secret is not configured.
+func Unavailable(code, message string) *Error {
+	return &Error{Kind: KindUnavailable, Code: code, Message: message}
 }
 
 func Internal(code, message string, cause error) *Error {

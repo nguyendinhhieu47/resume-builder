@@ -20,10 +20,7 @@ const runTimeout = 60 * time.Second
 func Handler(secret string, d Deps) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if secret == "" {
-			httpx.WriteJSON(w, http.StatusServiceUnavailable, map[string]any{
-				"code":    "MAINTENANCE_DISABLED",
-				"message": "Maintenance endpoint is not configured",
-			})
+			httpx.WriteError(w, r, errs.Unavailable("MAINTENANCE_DISABLED", "Maintenance endpoint is not configured"))
 			return
 		}
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
