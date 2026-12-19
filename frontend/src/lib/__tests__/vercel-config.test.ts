@@ -9,7 +9,10 @@ interface Rewrite {
 
 interface VercelConfig {
   rewrites: Rewrite[];
-  services: Record<string, { root?: string; entrypoint?: string; runtime?: string }>;
+  services: Record<
+    string,
+    { root?: string; entrypoint?: string; runtime?: string; framework?: string; buildCommand?: string }
+  >;
   schedules: Record<string, { schedule: string; path: string; requestMethod?: string }>;
 }
 
@@ -40,10 +43,18 @@ test('the catch-all rewrite is last and targets the frontend', () => {
   assert.equal(last.destination.service, 'frontend');
 });
 
-test('the backend service is the native Go entrypoint without a container runtime', () => {
+test('the backend service runs `ezcv api` as a native Go server without a container runtime', () => {
   const backend = config.services.backend;
-  assert.equal(backend.entrypoint, 'api/index.go');
+  assert.equal(backend.framework, 'go');
+  assert.equal(backend.entrypoint, 'cmd/ezcv/main.go');
+  // Vercel starts the binary without arguments, so the build bakes in the `api` command.
+  assert.match(backend.buildCommand ?? '', /-X main\.defaultCommand=api/);
+  assert.match(backend.buildCommand ?? '', /-o "\$VERCEL_OUTPUT_FILE" \.\/cmd\/ezcv$/);
   assert.equal('runtime' in backend, false);
+});
+
+test('the frontend service pins Next.js because its root also holds a Dockerfile', () => {
+  assert.equal(config.services.frontend.framework, 'nextjs');
 });
 
 test('the maintenance schedule posts to the maintenance endpoint', () => {

@@ -22,8 +22,22 @@ commands:
   version          print build information
 `
 
+// defaultCommand is the command run when the binary gets no arguments. It is
+// empty in normal builds and set with -ldflags "-X main.defaultCommand=api" for
+// the Vercel Go service, which starts the binary without arguments.
+var defaultCommand string
+
 func main() {
-	os.Exit(execute(os.Args[1:], os.Stdout, os.Stderr))
+	os.Exit(execute(withDefaultCommand(os.Args[1:], defaultCommand), os.Stdout, os.Stderr))
+}
+
+// withDefaultCommand returns args, or the default command when args is empty
+// and a default is set.
+func withDefaultCommand(args []string, def string) []string {
+	if len(args) == 0 && def != "" {
+		return []string{def}
+	}
+	return args
 }
 
 // execute runs the command under a context cancelled by SIGINT or SIGTERM and

@@ -6,7 +6,7 @@ Dependencies point strictly inward: `delivery/http` -> `app` -> `domain` <- `inf
 
 ```text
 backend/
-├── api/index.go                         # Vercel Go runtime entrypoint (package handler): builds app.New once per instance
+├── api/index.go                         # Go function handler (package handler) around app.New; NOT used by Vercel Services (see §7)
 ├── cmd/ezcv/                            # Single binary: `ezcv api | migrate up | migrate status | healthcheck | version`
 │   ├── main.go                          # Subcommand dispatch (unknown command -> exit 2 with usage)
 │   └── api.go                           # Process lifecycle ONLY (signals, http.Server, graceful shutdown) around app.New
@@ -44,7 +44,7 @@ backend/
 5. `cmd/**`, `api/**` and `internal/wiring/**` are unrestricted.
 
 ### Serverless Entrypoint (Vercel Go runtime)
-- `cmd/ezcv api` and `api/index.go` share `wiring/app.New`; add routes and dependencies there only, never in either entrypoint.
+- `cmd/ezcv api` (what Vercel runs) and `api/index.go` share `wiring/app.New`; add routes and dependencies there only, never in either entrypoint.
 - `app.New` must stay cold-start safe: one `ConnectWithRetry` with its default attempts, migrations only when `cfg.AutoMigrate`, and no goroutines, tickers or background loops (instances freeze between requests and scale to zero). Scheduled work goes through `POST /api/v1/internal/jobs/maintenance`.
 - The runtime builds every non-test `.go` file in `api/` as its own function: keep `api/` to `index.go` and its tests.
 - Package-level state is per instance: compile heavy things lazily (as `document/domain` does with its JSON Schemas), never in `init()`.
@@ -108,7 +108,7 @@ If Docker containers are running, rebuild and verify health (`docker compose up 
 
 ## 7. Deployment (Vercel Services)
 
-- The root `vercel.json` runs this module as the native Go service `backend` with entrypoint `api/index.go` (package `handler`, `func Handler`); `cmd/ezcv` and the `Dockerfile` stay maintained for local compose and as the container fallback. See `docs/05-dev-and-deploy.md` section 6 for the guide and the owner verification gate.
+- The root `vercel.json` runs this module as the Go service `backend` on the Go server preset: `buildCommand` builds `./cmd/ezcv` into `$VERCEL_OUTPUT_FILE` with `-X main.defaultCommand=api`, because Vercel starts the binary without arguments and expects it to listen on `$PORT`. Vercel Services do not use the `api/index.go` function handler (pointing the entrypoint at it fails with `exec format error`). The `Dockerfile` stays maintained for local compose and as the container fallback. See `docs/05-dev-and-deploy.md` section 6 for the guide and the owner verification gate.
 - Instances scale to zero and run concurrently: never rely on in-process state across requests (rate limits, idempotency and maintenance state live in Postgres). A per-instance cache is allowed only as an optimisation with a bounded TTL.
 - Migrate first, then deploy. A new app version that needs a migration (for example `0008` idempotency keys) must not serve traffic before it is applied.
 - Production env: `TRUST_PROXY_HEADERS=true` (on both services), `ALLOWED_ORIGINS` (extra origins beyond same-origin requests, which `OriginGuard` always accepts; replaces the default list), `CRON_SECRET` (>= 16 chars, startup fails without it in staging/production) and `DATABASE_URL` on the Supabase transaction pooler. The API must connect as the role that ran the migrations (`0007` grants `ezcv_user_scope` to it).

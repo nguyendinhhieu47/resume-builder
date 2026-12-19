@@ -11,8 +11,9 @@
     },
     "backend": {
       "root": "backend",
-      "entrypoint": "api/index.go",
-      "functions": { "api/index.go": { "maxDuration": 300 } }
+      "framework": "go",
+      "entrypoint": "cmd/ezcv/main.go",
+      "buildCommand": "go build -trimpath -ldflags \"-s -w -X main.defaultCommand=api\" -o \"$VERCEL_OUTPUT_FILE\" ./cmd/ezcv"
     }
   },
   "rewrites": [

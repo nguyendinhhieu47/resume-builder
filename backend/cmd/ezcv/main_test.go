@@ -104,3 +104,24 @@ func TestRun_HealthcheckProductionNeedsNoAPISecrets(t *testing.T) {
 		t.Errorf("healthcheck failed on configuration: %q", errb.String())
 	}
 }
+
+func TestWithDefaultCommand(t *testing.T) {
+	cases := []struct {
+		name string
+		args []string
+		def  string
+		want []string
+	}{
+		{"no default keeps empty args", nil, "", nil},
+		{"default fills empty args", nil, "api", []string{"api"}},
+		{"explicit args win over the default", []string{"migrate", "up"}, "api", []string{"migrate", "up"}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := withDefaultCommand(c.args, c.def)
+			if strings.Join(got, " ") != strings.Join(c.want, " ") || len(got) != len(c.want) {
+				t.Errorf("withDefaultCommand(%v, %q) = %v, want %v", c.args, c.def, got, c.want)
+			}
+		})
+	}
+}

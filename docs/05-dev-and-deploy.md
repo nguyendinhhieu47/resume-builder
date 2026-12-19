@@ -150,14 +150,14 @@ Trình duyệt / AI Agent
 Cloudflare (CHỈ DNS, proxy status = "DNS only", không bật đám mây cam)
         |
 Vercel project duy nhất  (vercel.json ở thư mục gốc, Services - beta)
-  |-- /api/v1/*, /mcp, /mcp/*  --> service "backend"  (Go native, backend/api/index.go)
+  |-- /api/v1/*, /mcp, /mcp/*  --> service "backend"  (Go server preset, binary `ezcv api`)
   |-- mọi đường dẫn còn lại   --> service "frontend" (Next.js 16)
   |-- Schedules: "maintenance" (0 */6 * * * UTC) --> POST /api/v1/internal/jobs/maintenance
         |
 Supabase Postgres (Transaction pooler :6543 cho app; Session pooler :5432 cho migrate/backup)
 ```
 
-Frontend nhận `BACKEND_ORIGIN` qua service binding. Backend gọi ngược `/api/internal/render-pdf` của frontend qua `FRONTEND_INTERNAL_URL` (= origin công khai), được bảo vệ bằng `INTERNAL_RENDER_SECRET` (so sánh constant-time) và rule Firewall ở mục 6.7. `vercel.json` đặt `"regions": ["sin1"]` (Singapore) để gần project Supabase `ap-southeast-1`; **đổi lại nếu Supabase của bạn ở region khác**. `maxDuration` 300 giây là trần của gói Hobby (Pro có thể nâng tới 800).
+Frontend nhận `BACKEND_ORIGIN` qua service binding. Backend gọi ngược `/api/internal/render-pdf` của frontend qua `FRONTEND_INTERNAL_URL` (= origin công khai), được bảo vệ bằng `INTERNAL_RENDER_SECRET` (so sánh constant-time) và rule Firewall ở mục 6.7. `vercel.json` đặt `"regions": ["sin1"]` (Singapore) để gần project Supabase `ap-southeast-1`; **đổi lại nếu Supabase của bạn ở region khác**. `maxDuration` mặc định 300 giây, cũng là trần của gói Hobby (Pro có thể nâng tới 800). Thực tế lần deploy đầu cho thấy service Go vẫn chạy ở `hkg1` dù `regions` là `sin1`: đặt thêm *Project, Settings, Functions, Function Region* = `sin1`.
 
 ### 6.2 Cloudflare DNS
 
@@ -237,13 +237,15 @@ vercel schedules invoke maintenance   # chạy ngay một lần (owner)
 
 ### 6.9 Cổng kiểm tra của chủ dự án (chạy trước khi tin cậy production)
 
-Services và Schedules đều ở trạng thái **beta**; service Go native chưa được kiểm chứng trong repo này. Hãy làm theo thứ tự:
+Services và Schedules đều ở trạng thái **beta**. Hãy làm theo thứ tự:
 
-1. `vercel link`, rồi `vercel build`: phải thành công với service Go native (`backend/api/index.go`, package `handler`, hàm `Handler`). Kiểm tra bốn điểm của builder:
+0. **Cách Vercel chạy service Go** (đã kiểm chứng ở lần deploy đầu, 2026-12-19): trong Services, Vercel luôn chạy Go theo **Go server preset**: build một binary rồi khởi động nó **không kèm tham số**, binary phải lắng nghe trên `$PORT`. Kiểu hàm `api/index.go` (`package handler`) **không** được dùng; trỏ entrypoint vào đó sẽ lỗi `fork/exec ./user-server: exec format error`. Vì vậy service `backend` đặt `"framework": "go"`, `"entrypoint": "cmd/ezcv/main.go"` và `buildCommand` build `./cmd/ezcv` vào `$VERCEL_OUTPUT_FILE` với `-X main.defaultCommand=api`, nên binary chạy `ezcv api` khi không có tham số. Service `frontend` đặt `"framework": "nextjs"` vì thư mục của nó còn có `Dockerfile` (nếu không, build lỗi `MULTIPLE_FRAMEWORKS_SERVICE`). Khi `ezcv api` khởi động lỗi (sai config, DB không kết nối được sau 3 lần thử), process thoát và request đó nhận 500 `FUNCTION_INVOCATION_FAILED`; request kế tiếp khởi động instance mới.
+
+1. `vercel link`, rồi `vercel build`: phải thành công với service Go (xem bước 0). Kiểm tra bốn điểm của builder:
    - **Toolchain**: builder có xử lý `toolchain go1.26.12` trong `go.mod` không. Nếu nó cài Go 1.25.x với `GOTOOLCHAIN=auto` thì sẽ tải 1.26.12 trong lúc build. Hai lựa chọn: để `auto` (cần mạng khi build, build bằng 1.26.12) hoặc đặt env `GOTOOLCHAIN=local` (không tải, nhưng build bằng 1.25.x).
-   - **Bố cục build**: builder biên dịch `api/` tại chỗ ở chế độ module (import `internal/...` phải resolve được) và bỏ qua `api/index_test.go`.
+   - **Bố cục build**: `buildCommand` của service chạy trong `backend/` với Go toolchain trên PATH và `GOOS=linux` (import `internal/...` resolve theo module).
    - **Giữ nguyên path**: rewrite phải chuyển **path gốc** (ví dụ `/api/v1/documents`, `/mcp`) tới hàm, không phải `/api/index`, vì router chi khớp theo path gốc.
-   - **Khởi tạo và cold start**: nếu init lỗi, `api/index.go` trả 503 `UNAVAILABLE` và thử lại ở request kế tiếp; `app.New` thử kết nối DB tối đa 3 lần, tối đa khoảng 9,75 giây (3 lần ping, mỗi lần tối đa 3 giây, cộng 250 ms và 500 ms chờ giữa các lần). Project Supabase Free đang bị pause cần được đánh thức (restore) trước khi request thành công, nên request đầu sau thời gian dài không dùng có thể nhận 503.
+   - **Khởi tạo và cold start**: nếu init lỗi, `ezcv api` thoát (xem bước 0) và request kế tiếp khởi động lại; `app.New` thử kết nối DB tối đa 3 lần, tối đa khoảng 9,75 giây (3 lần ping, mỗi lần tối đa 3 giây, cộng 250 ms và 500 ms chờ giữa các lần). Project Supabase Free đang bị pause cần được đánh thức (restore) trước khi request thành công, nên request đầu sau thời gian dài không dùng có thể nhận 503.
 2. Deploy **preview** và smoke test: `GET /api/v1/healthz` qua URL preview trả 200 với JSON của backend (xác nhận path được giữ nguyên); đăng nhập guest; sửa CV trong builder; **chat AI nhận token dần dần (streaming, không phải một cục ở cuối)**; MCP `tools/list` bằng PAT; xuất PDF; `vercel schedules invoke maintenance`. Chuẩn bị cho preview:
    - **CSRF**: không cần thêm URL preview vào `ALLOWED_ORIGINS`. Backend chấp nhận request cookie có `Origin` trùng host của chính request (`X-Forwarded-Host` khi `TRUST_PROXY_HEADERS=true`). Nếu sửa CV vẫn trả 403 `CSRF_FORBIDDEN`, Vercel không chuyển host công khai qua `X-Forwarded-Host` tới service Go: ghi lại và tạm thêm origin preview vào `ALLOWED_ORIGINS` (scope Preview).
    - **Xuất PDF trên preview**: backend gọi `FRONTEND_INTERNAL_URL` (một origin cố định), không đi qua binding. Đặt `FRONTEND_INTERNAL_URL` scope Preview thành một domain ổn định của môi trường preview (ví dụ domain staging gán cho một nhánh), có cùng `INTERNAL_RENDER_SECRET`. Deployment Protection (mặc định bật cho preview, kể cả custom domain của preview) sẽ trả 401 cho lời gọi này: vào *Project, Settings, Deployment Protection, Protection Bypass for Automation*, tạo secret. Vercel tự cấp biến hệ thống `VERCEL_AUTOMATION_BYPASS_SECRET` cho deployment, và backend gửi nó trong header `x-vercel-protection-bypass`. Deploy lại preview sau khi tạo secret. Không tắt Deployment Protection cho production.
@@ -259,7 +261,7 @@ Services và Schedules đều ở trạng thái **beta**; service Go native chư
 4. **Trace id**: ở lần preview đầu tiên, xác nhận service Go nhận header `x-vercel-id` (gây lỗi cố ý, ví dụ `GET /api/v1/khong-ton-tai` trả 404 JSON, so `traceId` trong JSON lỗi với `x-vercel-id` ở response và Vercel logs). Nếu header không tới Go, `traceId` sẽ rơi về request id nội bộ và không khớp log Vercel.
 5. Xác nhận `pg_has_role` ở mục 6.5 và `GET /api/v1/readyz` trả 200.
 
-**Phương án dự phòng** nếu service Go native bị từ chối hoặc không stream: đổi service backend trong `vercel.json` thành `"runtime": "container", "entrypoint": "Dockerfile"` (Dockerfile vẫn được duy trì cho trường hợp này và cho compose), đặt env Vercel `PORT=8080`, và thêm binding `{ "type": "service", "service": "frontend", "format": "url", "env": "FRONTEND_INTERNAL_URL" }` vào service backend. Khi đó cập nhật cả `frontend/src/lib/__tests__/vercel-config.test.ts` cho khớp.
+**Phương án dự phòng** nếu service Go bị từ chối hoặc không stream: đổi service backend trong `vercel.json` thành `"runtime": "container", "entrypoint": "Dockerfile"` (Dockerfile vẫn được duy trì cho trường hợp này và cho compose), đặt env Vercel `PORT=8080`, và thêm binding `{ "type": "service", "service": "frontend", "format": "url", "env": "FRONTEND_INTERNAL_URL" }` vào service backend. Khi đó cập nhật cả `frontend/src/lib/__tests__/vercel-config.test.ts` cho khớp.
 
 ### 6.10 Giới hạn cần biết
 
