@@ -1,6 +1,9 @@
 package config
 
-import "testing"
+import (
+	"os"
+	"testing"
+)
 
 func TestLoadRejectsInsecureJWTSecretInProduction(t *testing.T) {
 	t.Setenv("APP_ENV", "production")
@@ -17,6 +20,7 @@ func TestLoadRejectsInsecureJWTSecretInProduction(t *testing.T) {
 	}
 
 	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef-strong-secret")
+	t.Setenv("CRON_SECRET", "cron-secret-0123456789")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("expected valid production config, got error: %v", err)
@@ -40,6 +44,7 @@ func TestLoadAppEnvValidation(t *testing.T) {
 	}
 
 	t.Setenv("DATABASE_URL", "postgres://postgres.stg:pw@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres")
+	t.Setenv("CRON_SECRET", "cron-secret-0123456789")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatalf("expected valid staging config, got %v", err)
@@ -78,5 +83,220 @@ func TestLoadSupabaseDatabaseSettings(t *testing.T) {
 	t.Setenv("DB_QUERY_EXEC_MODE", "invalid_mode")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error for invalid DB_QUERY_EXEC_MODE, got nil")
+	}
+}
+
+func TestLoadAutoMigrateDefaultsFalse(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("AUTO_MIGRATE", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.AutoMigrate {
+		t.Fatal("expected AutoMigrate default false")
+	}
+
+	t.Setenv("AUTO_MIGRATE", "true")
+	if cfg, err = Load(); err != nil || !cfg.AutoMigrate {
+		t.Fatalf("expected AutoMigrate=true, got %v (err %v)", cfg.AutoMigrate, err)
+	}
+}
+
+func TestMigrationDatabaseURL(t *testing.T) {
+	cfg := Config{DatabaseURL: "postgres://pooled", DatabaseDirectURL: ""}
+	if got := cfg.MigrationDatabaseURL(); got != "postgres://pooled" {
+		t.Fatalf("without DATABASE_DIRECT_URL: got %q, want DATABASE_URL", got)
+	}
+	cfg.DatabaseDirectURL = "postgres://direct"
+	if got := cfg.MigrationDatabaseURL(); got != "postgres://direct" {
+		t.Fatalf("with DATABASE_DIRECT_URL: got %q, want it", got)
+	}
+}
+
+func TestLoadOriginsAndProxyTrust(t *testing.T) {
+	t.Setenv("FRONTEND_ORIGIN", "https://ezcv.app")
+	t.Setenv("ALLOWED_ORIGINS", "")
+	t.Setenv("TRUST_PROXY_HEADERS", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.AllowedOrigins) != 1 || cfg.AllowedOrigins[0] != "https://ezcv.app" {
+		t.Fatalf("expected AllowedOrigins to default to FRONTEND_ORIGIN, got %v", cfg.AllowedOrigins)
+	}
+	if cfg.TrustProxyHeaders {
+		t.Fatal("expected TrustProxyHeaders default false")
+	}
+
+	t.Setenv("ALLOWED_ORIGINS", " https://a.example , https://b.example,")
+	t.Setenv("TRUST_PROXY_HEADERS", "true")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.AllowedOrigins) != 2 || cfg.AllowedOrigins[1] != "https://b.example" || !cfg.TrustProxyHeaders {
+		t.Fatalf("unexpected parse: %v trust=%v", cfg.AllowedOrigins, cfg.TrustProxyHeaders)
+	}
+}
+
+func TestLoad_InvalidIntFails(t *testing.T) {
+	for _, key := range []string{"DB_MAX_CONNS", "DB_MIN_CONNS"} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "abc")
+			if _, err := Load(); err == nil {
+				t.Fatalf("expected error for malformed %s", key)
+			}
+		})
+	}
+}
+
+func TestLoad_InvalidBoolFails(t *testing.T) {
+	for _, key := range []string{"AUTO_MIGRATE", "TRUST_PROXY_HEADERS"} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv(key, "maybe")
+			if _, err := Load(); err == nil {
+				t.Fatalf("expected error for malformed %s", key)
+			}
+		})
+	}
+}
+
+func TestLoad_InvalidPortFails(t *testing.T) {
+	t.Setenv("PORT", "eighty")
+	if _, err := Load(); err == nil {
+		t.Fatal("expected error for malformed PORT")
+	}
+}
+
+func TestLoad_ServerlessPoolDefaults(t *testing.T) {
+	t.Setenv("DB_MAX_CONNS", "")
+	t.Setenv("DB_MIN_CONNS", "")
+	t.Setenv("AUTO_MIGRATE", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.DBMaxConns != 3 || cfg.DBMinConns != 0 {
+		t.Fatalf("pool defaults = %d/%d, want 3/0", cfg.DBMaxConns, cfg.DBMinConns)
+	}
+	if cfg.AutoMigrate {
+		t.Fatal("AutoMigrate must default to false")
+	}
+}
+
+func TestLoadCronSecret(t *testing.T) {
+	t.Setenv("JWT_SECRET", "0123456789abcdef0123456789abcdef-strong-secret")
+	t.Setenv("DATABASE_URL", "postgres://postgres.proj:pw@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres")
+
+	for _, appEnv := range []string{"staging", "production"} {
+		t.Setenv("APP_ENV", appEnv)
+		t.Setenv("CRON_SECRET", "")
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s: expected error when CRON_SECRET is unset", appEnv)
+		}
+		t.Setenv("CRON_SECRET", "short-secret")
+		if _, err := Load(); err == nil {
+			t.Fatalf("%s: expected error when CRON_SECRET is shorter than 16 chars", appEnv)
+		}
+		t.Setenv("CRON_SECRET", "  0123456789abcdef  ")
+		cfg, err := Load()
+		if err != nil {
+			t.Fatalf("%s: expected valid config, got %v", appEnv, err)
+		}
+		if cfg.CronSecret != "0123456789abcdef" {
+			t.Fatalf("%s: CronSecret = %q, want trimmed value", appEnv, cfg.CronSecret)
+		}
+	}
+
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("CRON_SECRET", "")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("development must not require CRON_SECRET: %v", err)
+	}
+	if cfg.CronSecret != "" {
+		t.Fatalf("CronSecret = %q, want empty", cfg.CronSecret)
+	}
+}
+
+// productionEnvWithoutAPISecrets is what the compose `migrate` service passes:
+// the database settings, without JWT_SECRET or CRON_SECRET.
+func productionEnvWithoutAPISecrets(t *testing.T) {
+	t.Helper()
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "postgres://postgres.proj:pw@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres")
+	t.Setenv("DATABASE_DIRECT_URL", "postgres://postgres.proj:pw@aws-0-ap-southeast-1.pooler.supabase.com:5432/postgres")
+	t.Setenv("JWT_SECRET", "")
+	t.Setenv("CRON_SECRET", "")
+}
+
+func TestLoadDatabase_IgnoresAPIOnlySettings(t *testing.T) {
+	productionEnvWithoutAPISecrets(t)
+
+	if _, err := Load(); err == nil {
+		t.Fatal("Load must keep rejecting a production config without API secrets")
+	}
+	db, err := LoadDatabase()
+	if err != nil {
+		t.Fatalf("LoadDatabase must not require API-only settings: %v", err)
+	}
+	if db.AppEnv != "production" {
+		t.Fatalf("AppEnv = %q, want production", db.AppEnv)
+	}
+	if got, want := db.MigrationDatabaseURL(), os.Getenv("DATABASE_DIRECT_URL"); got != want {
+		t.Fatalf("MigrationDatabaseURL = %q, want DATABASE_DIRECT_URL %q", got, want)
+	}
+}
+
+func TestLoadDatabase_Validation(t *testing.T) {
+	productionEnvWithoutAPISecrets(t)
+	t.Setenv("DATABASE_DIRECT_URL", "")
+	t.Setenv("DATABASE_URL", "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable")
+	if _, err := LoadDatabase(); err == nil {
+		t.Fatal("expected error when production points DATABASE_URL at a local database")
+	}
+
+	t.Setenv("APP_ENV", "qa")
+	if _, err := LoadDatabase(); err == nil {
+		t.Fatal("expected error for unknown APP_ENV")
+	}
+
+	t.Setenv("APP_ENV", "")
+	t.Setenv("DATABASE_URL", "")
+	db, err := LoadDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if db.AppEnv != "development" || db.MigrationDatabaseURL() != defaultDatabaseURL {
+		t.Fatalf("unexpected development defaults: %+v", db)
+	}
+}
+
+func TestLoadPort(t *testing.T) {
+	productionEnvWithoutAPISecrets(t)
+	t.Setenv("PORT", "")
+	port, err := LoadPort()
+	if err != nil || port != "8080" {
+		t.Fatalf("LoadPort() = %q, %v; want 8080 without API settings", port, err)
+	}
+	t.Setenv("PORT", " 9090 ")
+	if port, err = LoadPort(); err != nil || port != "9090" {
+		t.Fatalf("LoadPort() = %q, %v; want 9090", port, err)
+	}
+	t.Setenv("PORT", "eighty")
+	if _, err = LoadPort(); err == nil {
+		t.Fatal("expected error for malformed PORT")
+	}
+}
+
+func TestLoadVercelAutomationBypassSecret(t *testing.T) {
+	t.Setenv("VERCEL_AUTOMATION_BYPASS_SECRET", "  bypass-0123  ")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.VercelAutomationBypassSecret != "bypass-0123" {
+		t.Fatalf("VercelAutomationBypassSecret = %q, want trimmed value", cfg.VercelAutomationBypassSecret)
 	}
 }

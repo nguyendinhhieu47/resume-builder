@@ -7,10 +7,16 @@
 
 import React from 'react';
 
+import { ScopedIntlProvider } from '@/i18n/scoped-intl-provider';
+
 export default function EditorialLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return <div data-density="spacious">{children}</div>;
+  return (
+    <ScopedIntlProvider namespaces={['editorial']}>
+      <div data-density="spacious">{children}</div>
+    </ScopedIntlProvider>
+  );
 }

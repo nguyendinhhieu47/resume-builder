@@ -24,12 +24,33 @@ services:
       timeout: 5s
       retries: 10
 
+  # One-shot schema migration (goose). The backend starts only after it exits 0.
+  # `ezcv migrate` reads only APP_ENV and the database URLs (no API secrets).
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ezcv-migrate
+    command: ["ezcv", "migrate", "up"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:?APP_ENV is required (development|staging|production)}
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL is required}
+      DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
+
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: ezcv-backend
     restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     environment:
       PORT: "8080"
       APP_ENV: ${APP_ENV:?APP_ENV is required (development|staging|production)}
@@ -40,6 +61,7 @@ services:
       DB_MIN_CONNS: ${DB_MIN_CONNS:-1}
       DB_QUERY_EXEC_MODE: ${DB_QUERY_EXEC_MODE:-auto}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      CRON_SECRET: ${CRON_SECRET:-}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:?FRONTEND_ORIGIN is required}
       FRONTEND_INTERNAL_URL: http://frontend:3000
       INTERNAL_RENDER_SECRET: ${INTERNAL_RENDER_SECRET:-}
@@ -49,7 +71,7 @@ services:
     ports:
       - "8080:8080"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/api/v1/health || exit 1"]
+      test: ["CMD", "ezcv", "healthcheck"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -58,6 +80,9 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
+      args:
+        # Browser calls /api/v1 and /mcp same-origin; Next rewrites them to the backend container.
+        BACKEND_REWRITE_ORIGIN: http://backend:8080
     container_name: ezcv-frontend
     restart: unless-stopped
     depends_on:
@@ -65,8 +90,7 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
-      BACKEND_INTERNAL_URL: http://backend:8080/api/v1
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api/v1}
+      BACKEND_ORIGIN: http://backend:8080
       NEXT_PUBLIC_USE_MOCK: "false"
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}

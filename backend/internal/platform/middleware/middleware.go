@@ -5,15 +5,16 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
@@ -22,24 +23,8 @@ const (
 	JWTAudience = "ezcv-web"
 )
 
-type ctxKey string
-
-const (
-	userIDKey    ctxKey = "auth_user_id"
-	principalKey ctxKey = "auth_principal"
-)
-
-// AuthPrincipal captures the authenticated caller (human JWT, agent PAT/pair token, or anonymous).
-type AuthPrincipal struct {
-	UserID      uuid.UUID
-	Role        string
-	IsAnonymous bool
-	AuthType    string // "jwt", "pat", "pair", "anonymous"
-	TokenID     *uuid.UUID
-	ClientName  string
-	Scopes      []string
-	DocumentID  *uuid.UUID
-}
+// AuthPrincipal captures the authenticated caller; it lives in shared/auth so modules can read it.
+type AuthPrincipal = auth.Principal
 
 type AgentTokenAuthenticator interface {
 	AuthenticateToken(ctx context.Context, rawToken string) (AuthPrincipal, error)
@@ -49,13 +34,6 @@ type jwtClaims struct {
 	Role        string `json:"role,omitempty"`
 	IsAnonymous bool   `json:"anon,omitempty"`
 	jwt.RegisteredClaims
-}
-
-var fullUserScopes = []string{
-	"documents:read",
-	"documents:write",
-	"applications:read",
-	"applications:write",
 }
 
 func extractBearerOrCookie(r *http.Request) string {
@@ -105,7 +83,7 @@ func parseJWTPrincipal(tokenStr, secret string) (AuthPrincipal, bool) {
 		Role:        role,
 		IsAnonymous: claims.IsAnonymous || role == "guest",
 		AuthType:    "jwt",
-		Scopes:      fullUserScopes,
+		Scopes:      auth.FullUserScopes(),
 	}, true
 }
 
@@ -187,56 +165,34 @@ func RequireAgentAuth(jwtSecret string, authenticator AgentTokenAuthenticator) f
 	}
 }
 
+// The helpers below forward to shared/auth and are kept for delivery-layer callers.
+
 func WithPrincipal(ctx context.Context, p AuthPrincipal) context.Context {
-	ctx = context.WithValue(ctx, principalKey, p)
-	if p.UserID != uuid.Nil {
-		ctx = context.WithValue(ctx, userIDKey, p.UserID)
-	}
-	return ctx
+	return auth.WithPrincipal(ctx, p)
 }
 
 func PrincipalFromContext(ctx context.Context) (AuthPrincipal, bool) {
-	p, ok := ctx.Value(principalKey).(AuthPrincipal)
-	return p, ok
+	return auth.PrincipalFromContext(ctx)
 }
 
 func WithUserID(ctx context.Context, uid uuid.UUID) context.Context {
-	ctx = context.WithValue(ctx, userIDKey, uid)
-	if _, ok := PrincipalFromContext(ctx); !ok && uid != uuid.Nil {
-		ctx = context.WithValue(ctx, principalKey, AuthPrincipal{
-			UserID:   uid,
-			Role:     "user",
-			AuthType: "jwt",
-			Scopes:   fullUserScopes,
-		})
-	}
-	return ctx
+	return auth.WithUserID(ctx, uid)
 }
 
 func UserIDFromContext(ctx context.Context) (uuid.UUID, bool) {
-	v, ok := ctx.Value(userIDKey).(uuid.UUID)
-	return v, ok && v != uuid.Nil
+	return auth.UserIDFromContext(ctx)
 }
 
 func IsAnonymousFromContext(ctx context.Context) bool {
-	p, ok := PrincipalFromContext(ctx)
-	return ok && p.IsAnonymous
+	return auth.IsAnonymous(ctx)
 }
 
 func HasScope(ctx context.Context, scope string) bool {
-	p, ok := PrincipalFromContext(ctx)
-	if !ok || p.UserID == uuid.Nil {
-		return false
-	}
-	return slices.Contains(p.Scopes, scope)
+	return auth.HasScope(ctx, scope)
 }
 
 func ScopedDocumentID(ctx context.Context) *uuid.UUID {
-	p, ok := PrincipalFromContext(ctx)
-	if !ok {
-		return nil
-	}
-	return p.DocumentID
+	return auth.ScopedDocumentID(ctx)
 }
 
 func CORS(origin string) func(http.Handler) http.Handler {
@@ -245,7 +201,7 @@ func CORS(origin string) func(http.Handler) http.Handler {
 			w.Header().Set("Access-Control-Allow-Origin", origin)
 			w.Header().Set("Vary", "Origin")
 			w.Header().Set("Access-Control-Allow-Credentials", "true")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Share-Password, Mcp-Session-Id")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Share-Password, Mcp-Session-Id, Idempotency-Key")
 			w.Header().Set("Access-Control-Expose-Headers", "Mcp-Session-Id")
 			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS")
 			if r.Method == http.MethodOptions {
@@ -257,11 +213,14 @@ func CORS(origin string) func(http.Handler) http.Handler {
 	}
 }
 
-// TrustedRealIP normalizes r.RemoteAddr using forwarding headers only when the peer is a trusted proxy.
-func TrustedRealIP() func(http.Handler) http.Handler {
+// TrustedRealIP normalizes r.RemoteAddr, honoring forwarding headers only when trust is
+// true. With trust, a client IP forwarded by the frontend and signed with forwardKey (see
+// ratelimit.ForwardedClientIP) wins over X-Real-IP, which Vercel rewrites on the
+// frontend-to-backend binding hop.
+func TrustedRealIP(trust bool, forwardKey string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if ip := ratelimit.ClientIPFromRequest(r); ip != "" && ip != "unknown" {
+			if ip := ratelimit.ClientIPFromRequestWithKey(r, trust, forwardKey); ip != "" && ip != "unknown" {
 				r.RemoteAddr = net.JoinHostPort(ip, "0")
 			}
 			next.ServeHTTP(w, r)
@@ -289,20 +248,46 @@ func SecurityHeaders(isProd bool) func(http.Handler) http.Handler {
 	}
 }
 
+// StructuredLogger logs successful requests at Debug and every failed request (status >= 400)
+// as one "request failed" line: WARN for 4xx, ERROR for 5xx.
 func StructuredLogger(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
 			ww := chimw.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r)
-			logger.InfoContext(r.Context(), "http_request",
-				"requestId", chimw.GetReqID(r.Context()),
+
+			status := ww.Status()
+			if status == 0 {
+				status = http.StatusOK // handler wrote nothing; net/http sends 200
+			}
+			level, msg := slog.LevelDebug, "request completed"
+			switch {
+			case status >= http.StatusInternalServerError:
+				level, msg = slog.LevelError, "request failed"
+			case status >= http.StatusBadRequest:
+				level, msg = slog.LevelWarn, "request failed"
+			}
+			if !logger.Enabled(r.Context(), level) {
+				return
+			}
+			logger.Log(r.Context(), level, msg,
+				"traceId", httpx.TraceID(r),
+				"status", status,
 				"method", r.Method,
-				"path", r.URL.Path,
-				"status", ww.Status(),
-				"bytes", ww.BytesWritten(),
+				"route", routePattern(r),
 				"durationMs", time.Since(start).Milliseconds(),
 			)
 		})
 	}
+}
+
+// routePattern returns the matched chi route pattern (low cardinality), or the raw path when unmatched.
+func routePattern(r *http.Request) string {
+	if rctx := chi.RouteContext(r.Context()); rctx != nil {
+		if p := rctx.RoutePattern(); p != "" {
+			return p
+		}
+	}
+	return r.URL.Path
 }

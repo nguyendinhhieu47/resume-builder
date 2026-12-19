@@ -13,7 +13,6 @@ export * from './footer';
 export * from './marquee-bar';
 export * from './category-icon';
 export * from './language-switcher';
-export * from './ghost-fibers';
 export * from './pill-tabs';
 export * from './skeleton';
 export * from './lazy-preview-image';

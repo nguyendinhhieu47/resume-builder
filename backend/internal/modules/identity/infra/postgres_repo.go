@@ -165,9 +165,10 @@ func NewPostgresRefreshTokenRepo(pool *pgxpool.Pool) *PostgresRefreshTokenRepo {
 	return &PostgresRefreshTokenRepo{pool: pool}
 }
 
-func (r *PostgresRefreshTokenRepo) Save(ctx context.Context, userID uuid.UUID, tokenHash string, expiresAt time.Time) error {
+func (r *PostgresRefreshTokenRepo) Save(ctx context.Context, userID, familyID uuid.UUID, tokenHash string, expiresAt time.Time) error {
 	err := sqlcgen.New(postgres.Executor(ctx, r.pool)).SaveRefreshToken(ctx, sqlcgen.SaveRefreshTokenParams{
 		UserID:    userID,
+		FamilyID:  familyID,
 		TokenHash: tokenHash,
 		ExpiresAt: expiresAt,
 	})
@@ -177,15 +178,30 @@ func (r *PostgresRefreshTokenRepo) Save(ctx context.Context, userID uuid.UUID, t
 	return nil
 }
 
-func (r *PostgresRefreshTokenRepo) Consume(ctx context.Context, tokenHash string) (uuid.UUID, error) {
-	userID, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).ConsumeRefreshToken(ctx, tokenHash)
+func (r *PostgresRefreshTokenRepo) Consume(ctx context.Context, tokenHash string, now time.Time) (domain.ConsumedRefreshToken, error) {
+	row, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).ConsumeRefreshToken(ctx, sqlcgen.ConsumeRefreshTokenParams{
+		TokenHash: tokenHash,
+		Now:       now,
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
-		return uuid.Nil, errs.NotFound("INVALID_TOKEN", "Refresh token expired or invalid")
+		return domain.ConsumedRefreshToken{}, errs.NotFound("INVALID_TOKEN", "Refresh token expired or invalid")
 	}
 	if err != nil {
-		return uuid.Nil, errs.Internal("DB_CONSUME_REFRESH_TOKEN", "Failed to consume refresh token", err)
+		return domain.ConsumedRefreshToken{}, errs.Internal("DB_CONSUME_REFRESH_TOKEN", "Failed to consume refresh token", err)
 	}
-	return userID, nil
+	return domain.ConsumedRefreshToken{
+		UserID:               row.UserID,
+		FamilyID:             row.FamilyID,
+		PreviouslyConsumedAt: row.PreviouslyConsumedAt,
+	}, nil
+}
+
+func (r *PostgresRefreshTokenRepo) DeleteExpired(ctx context.Context, now time.Time) (int64, error) {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteExpiredRefreshTokens(ctx, now)
+	if err != nil {
+		return 0, errs.Internal("DB_DELETE_EXPIRED_REFRESH_TOKENS", "Failed to delete expired refresh tokens", err)
+	}
+	return n, nil
 }
 
 func (r *PostgresRefreshTokenRepo) RevokeAllByUser(ctx context.Context, userID uuid.UUID) error {

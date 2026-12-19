@@ -231,6 +231,9 @@ func (d Document) AuthorizePublicAccess(password string, verifier SharePasswordH
 	return nil
 }
 
+// MaxVersionsPerDocument bounds the stored version history of one document.
+const MaxVersionsPerDocument = 50
+
 // DocumentVersion is an immutable snapshot entity belonging to a Document aggregate.
 type DocumentVersion struct {
 	ID           uuid.UUID
@@ -314,6 +317,8 @@ type SharePasswordHasher interface {
 
 type DocumentRepository interface {
 	ListByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]Document, error)
+	// ListSummariesByUser is ListByUser without Content and DesignConfig (list views).
+	ListSummariesByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]Document, error)
 	CountActiveByUser(ctx context.Context, userID uuid.UUID) (int, error)
 	GetLatestActiveResume(ctx context.Context, userID uuid.UUID) (Document, error)
 	GetByID(ctx context.Context, userID, docID uuid.UUID) (Document, error)
@@ -329,6 +334,8 @@ type DocumentRepository interface {
 
 type VersionRepository interface {
 	Create(ctx context.Context, version DocumentVersion) (DocumentVersion, error)
+	// Prune deletes all but the newest keep versions of a document and returns how many were removed.
+	Prune(ctx context.Context, documentID uuid.UUID, keep int) (int64, error)
 	ListByDocument(ctx context.Context, docID uuid.UUID) ([]DocumentVersion, error)
 	GetByID(ctx context.Context, docID, versionID uuid.UUID) (DocumentVersion, error)
 }

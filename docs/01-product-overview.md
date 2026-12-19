@@ -63,4 +63,4 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 6. **Nhập CV có sẵn & Khôi phục nguyên bản (CV Import)**:
    - Tại `/dashboard`, nút **Nhập CV** hỗ trợ các định dạng `PDF`, `DOCX`, `JSON` (JSON Resume / EzCV), `TXT` và `MD`.
    - Với file **PDF được xuất từ chính EzCV**, `@formepdf/core` đã nhúng kèm dữ liệu có cấu trúc (`forme-data.json`), nên hệ thống khôi phục chính xác **100% schema gốc** (mục, ngày tháng, kỹ năng, `templateId`, `designConfig`) mà không mất mát thông tin.
-   - Với PDF/DOCX từ bên ngoài, bộ phân tích theo tọa độ trang (`pdfjs-dist` + dựng lại dòng/cột) và parser đa ngôn ngữ trích xuất về schema chuẩn, hiển thị màn hình rà soát/cảnh báo trước khi lưu thẳng vào PostgreSQL qua `POST /api/proxy/documents` và mở ngay `/cv-builder`.
+   - Với PDF/DOCX từ bên ngoài, bộ phân tích theo tọa độ trang (`pdfjs-dist` + dựng lại dòng/cột) và parser đa ngôn ngữ trích xuất về schema chuẩn, hiển thị màn hình rà soát/cảnh báo trước khi lưu thẳng vào PostgreSQL qua `POST /api/v1/documents` và mở ngay `/cv-builder`.

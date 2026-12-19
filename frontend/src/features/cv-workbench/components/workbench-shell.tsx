@@ -40,6 +40,8 @@ const AiAssistantPanel = dynamic(
 
 export interface WorkbenchShellProps {
   cv?: CvDetail;
+  /** Document already fetched by the server page; spares the hook a duplicate GET. */
+  initialDocument?: CvDetail;
   documentId?: string;
   initialUrlParams?: WorkbenchUrlParams;
 }
@@ -49,10 +51,15 @@ const DEFAULT_RATIO = 50;
 const MIN_RATIO = 25;
 const MAX_RATIO = 75;
 
-export function WorkbenchShell({ cv, documentId, initialUrlParams }: WorkbenchShellProps) {
+export function WorkbenchShell({
+  cv,
+  initialDocument,
+  documentId,
+  initialUrlParams,
+}: WorkbenchShellProps) {
   const router = useRouter();
   const tWorkbench = useTranslations('workbench');
-  const builder = useCvBuilder(cv, documentId, initialUrlParams);
+  const builder = useCvBuilder(cv, documentId, initialUrlParams, initialDocument);
   const { viewMode, toggleXray, undo, redo } = builder;
 
   const stageRef = useRef<HTMLDivElement>(null);

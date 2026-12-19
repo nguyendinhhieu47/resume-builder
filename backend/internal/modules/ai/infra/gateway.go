@@ -9,24 +9,34 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 )
 
 type HTTPCompletionGateway struct {
-	client *http.Client
+	trusted       *http.Client // fixed provider endpoints and the admin Ollama URL
+	untrusted     *http.Client // client-supplied base URLs (SSRF-safe)
+	geminiBaseURL string
 }
 
 var _ domain.CompletionGateway = (*HTTPCompletionGateway)(nil)
 
-func NewHTTPCompletionGateway() *HTTPCompletionGateway {
+func NewHTTPCompletionGateway(trusted, untrusted *http.Client) *HTTPCompletionGateway {
 	return &HTTPCompletionGateway{
-		client: &http.Client{Timeout: 60 * time.Second},
+		trusted:       trusted,
+		untrusted:     untrusted,
+		geminiBaseURL: "https://generativelanguage.googleapis.com",
 	}
 }
 
-func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, baseURL, apiKey, model, prompt string) (string, error) {
+func (g *HTTPCompletionGateway) clientFor(clientSupplied bool) *http.Client {
+	if clientSupplied {
+		return g.untrusted
+	}
+	return g.trusted
+}
+
+func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, baseURL, apiKey, model, prompt string, clientSupplied bool) (string, error) {
 	payload := map[string]any{
 		"model": model,
 		"messages": []map[string]string{
@@ -49,11 +59,11 @@ func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, ba
 		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
 	}
 
-	resp, err := g.client.Do(httpReq)
+	resp, err := g.clientFor(clientSupplied).Do(httpReq)
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
@@ -75,9 +85,9 @@ func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, ba
 
 func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, apiKey, model, prompt string) (string, error) {
 	endpoint := fmt.Sprintf(
-		"https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s",
+		"%s/v1beta/models/%s:generateContent",
+		strings.TrimRight(g.geminiBaseURL, "/"),
 		url.PathEscape(model),
-		url.QueryEscape(apiKey),
 	)
 	payload := map[string]any{
 		"contents": []map[string]any{
@@ -94,12 +104,13 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, apiKey, mode
 		return "", err
 	}
 	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("x-goog-api-key", apiKey)
 
-	resp, err := g.client.Do(httpReq)
+	resp, err := g.clientFor(false).Do(httpReq)
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		return "", fmt.Errorf("gemini status %d", resp.StatusCode)
@@ -199,11 +210,11 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
 	}
 
-	resp, err := g.client.Do(httpReq)
+	resp, err := g.clientFor(req.ClientSupplied).Do(httpReq)
 	if err != nil {
 		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream request failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream status %d", resp.StatusCode)
@@ -279,11 +290,11 @@ func (g *HTTPCompletionGateway) CompleteStructuredJSON(ctx context.Context, req 
 		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
 	}
 
-	resp, err := g.client.Do(httpReq)
+	resp, err := g.clientFor(req.ClientSupplied).Do(httpReq)
 	if err != nil {
 		return nil, fmt.Errorf("structured completion request failed")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	if resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("upstream status %d", resp.StatusCode)

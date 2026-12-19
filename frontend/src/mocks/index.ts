@@ -9,7 +9,7 @@
 
 import type { AuthResponse } from '@/contracts/auth.contract';
 import type { CvDetail } from '@/contracts/cv.contract';
-import type { AtsReport, AtsProgressEvent } from '@/contracts/ats-report.contract';
+import type { AtsReport } from '@/contracts/ats-report.contract';
 import type { TelemetryDashboard } from '@/contracts/telemetry.contract';
 
 /**
@@ -46,25 +46,4 @@ export async function loadMockAtsReport(): Promise<AtsReport> {
 export async function loadMockTelemetry(): Promise<TelemetryDashboard> {
   const data = await import('./telemetry.mock.json');
   return data.default as unknown as TelemetryDashboard;
-}
-
-/**
- * Async generator that simulates a live stream of ATS progress events.
- * Used by SSE client mock mode.
- *
- * @yields AtsProgressEvent items across the analysis lifecycle
- */
-export async function* generateMockAtsEvents(): AsyncIterable<AtsProgressEvent> {
-  const stages: Array<{ stage: AtsProgressEvent['stage']; percentage: number; message: string }> = [
-    { stage: 'parsing', percentage: 20, message: 'Parsing AST and semantic structure...' },
-    { stage: 'keyword-extraction', percentage: 50, message: 'Extracting industry terms & competencies...' },
-    { stage: 'scoring', percentage: 80, message: 'Evaluating ATS heuristics & density...' },
-    { stage: 'generating-suggestions', percentage: 95, message: 'Formulating targeted recommendations...' },
-    { stage: 'complete', percentage: 100, message: 'Analysis complete.' },
-  ];
-
-  for (const item of stages) {
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    yield item;
-  }
 }

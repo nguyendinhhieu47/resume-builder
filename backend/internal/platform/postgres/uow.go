@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,7 +29,14 @@ type DBTX interface {
 	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
 }
 
-type txKey struct{}
+type (
+	txKey    struct{}
+	scopeKey struct{}
+)
+
+// UserScopeRole is the Postgres role user-scoped transactions switch to
+// (created by migration 0007, which grants it to the migrating user).
+const UserScopeRole = "ezcv_user_scope"
 
 // TxManager implements uow.UnitOfWork backed by PostgreSQL transactions (with SAVEPOINT support for nested calls).
 type TxManager struct {
@@ -43,13 +51,45 @@ func NewTxManager(pool *pgxpool.Pool) *TxManager {
 
 // WithinTransaction starts a new transaction or a nested SAVEPOINT if a transaction already exists in ctx.
 // Commits when fn returns nil; rolls back on error or panic (and re-panics).
-func (m *TxManager) WithinTransaction(ctx context.Context, fn func(ctx context.Context) error) (err error) {
+// Nested inside WithinUserTransaction it stays restricted to that user.
+func (m *TxManager) WithinTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	return m.run(ctx, uuid.Nil, fn)
+}
+
+// WithinUserTransaction is WithinTransaction restricted to userID's rows. A new
+// transaction switches to UserScopeRole and sets app.user_id, both
+// transaction-local (SET LOCAL / set_config(..., true)), so nothing outlives the
+// transaction on a pooled or Supavisor-multiplexed connection. Nested calls
+// reuse the transaction via a SAVEPOINT and must carry the same user. Entering
+// a user scope inside an unscoped transaction is an error: the role switch
+// would outlive the savepoint and silently scope the rest of the outer work.
+func (m *TxManager) WithinUserTransaction(ctx context.Context, userID uuid.UUID, fn func(ctx context.Context) error) error {
+	if userID == uuid.Nil {
+		return errors.New("user-scoped transaction requires a user id")
+	}
+	return m.run(ctx, userID, fn)
+}
+
+// run begins a transaction (or a SAVEPOINT inside the one in ctx) and runs fn
+// in it. A non-nil userID asks for a user-scoped transaction.
+func (m *TxManager) run(ctx context.Context, userID uuid.UUID, fn func(ctx context.Context) error) (err error) {
 	if m.pool == nil {
 		return errors.New("database pool is not initialized")
 	}
 
+	parentTx, nested := ctx.Value(txKey{}).(pgx.Tx)
+	if nested && userID != uuid.Nil {
+		scopedTo, scoped := ctx.Value(scopeKey{}).(uuid.UUID)
+		if !scoped {
+			return errors.New("cannot start a user-scoped transaction inside an unscoped one")
+		}
+		if scopedTo != userID {
+			return errors.New("nested user-scoped transaction belongs to a different user")
+		}
+	}
+
 	var tx pgx.Tx
-	if parentTx, ok := ctx.Value(txKey{}).(pgx.Tx); ok {
+	if nested {
 		// pgx.Tx.Begin creates a PostgreSQL SAVEPOINT pseudo-nested transaction.
 		tx, err = parentTx.Begin(ctx)
 	} else {
@@ -70,6 +110,12 @@ func (m *TxManager) WithinTransaction(ctx context.Context, fn func(ctx context.C
 	}()
 
 	txCtx := context.WithValue(ctx, txKey{}, tx)
+	if !nested && userID != uuid.Nil {
+		if err = enterUserScope(ctx, tx, userID); err != nil {
+			return err
+		}
+		txCtx = context.WithValue(txCtx, scopeKey{}, userID)
+	}
 	if err = fn(txCtx); err != nil {
 		return err
 	}
@@ -77,6 +123,17 @@ func (m *TxManager) WithinTransaction(ctx context.Context, fn func(ctx context.C
 	if commitErr := tx.Commit(ctx); commitErr != nil {
 		err = fmt.Errorf("commit transaction: %w", commitErr)
 		return err
+	}
+	return nil
+}
+
+// enterUserScope switches tx to UserScopeRole and userID in one round trip.
+func enterUserScope(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
+	batch := &pgx.Batch{}
+	batch.Queue("SET LOCAL ROLE " + UserScopeRole)
+	batch.Queue("SELECT set_config('app.user_id', $1, true)", userID.String())
+	if err := tx.SendBatch(ctx, batch).Close(); err != nil {
+		return fmt.Errorf("enter user scope: %w", err)
 	}
 	return nil
 }
@@ -164,7 +221,7 @@ func BuildPoolConfig(databaseURL string, opts PoolOptions) (*pgxpool.Config, err
 	poolCfg.MaxConns = maxConns
 	poolCfg.MinConns = minConns
 	poolCfg.MaxConnLifetime = 30 * time.Minute
-	poolCfg.MaxConnIdleTime = 5 * time.Minute
+	poolCfg.MaxConnIdleTime = 1 * time.Minute
 	poolCfg.HealthCheckPeriod = 1 * time.Minute
 	poolCfg.ConnConfig.ConnectTimeout = 10 * time.Second
 
@@ -174,7 +231,7 @@ func BuildPoolConfig(databaseURL string, opts PoolOptions) (*pgxpool.Config, err
 // ConnectWithRetry establishes and verifies a PostgreSQL connection pool with bounded backoff.
 func ConnectWithRetry(ctx context.Context, databaseURL string, maxAttempts int, opts ...PoolOptions) (*pgxpool.Pool, error) {
 	if maxAttempts <= 0 {
-		maxAttempts = 10
+		maxAttempts = 3
 	}
 	var poolOpts PoolOptions
 	if len(opts) > 0 {
@@ -199,11 +256,14 @@ func ConnectWithRetry(ctx context.Context, databaseURL string, maxAttempts int, 
 		if lastErr == nil {
 			return pool, nil
 		}
+		if attempt == maxAttempts {
+			break // no point backing off after the last attempt
+		}
 		select {
 		case <-ctx.Done():
 			pool.Close()
 			return nil, ctx.Err()
-		case <-time.After(time.Duration(attempt) * 500 * time.Millisecond):
+		case <-time.After(time.Duration(attempt) * 250 * time.Millisecond):
 		}
 	}
 

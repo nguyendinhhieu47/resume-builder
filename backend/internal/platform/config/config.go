@@ -2,49 +2,103 @@ package config
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 	"strings"
+
+	"github.com/caarlos0/env/v11"
 )
 
+//nolint:gosec // dev-only placeholder; production startup validation rejects it
 const insecureDefaultJWTSecret = "dev-insecure-jwt-secret-change-in-production-32b"
 
+const (
+	defaultPort = "8080"
+	//nolint:gosec // local docker-compose database; staging/production reject local database URLs
+	defaultDatabaseURL = "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"
+)
+
 type Config struct {
-	AppEnv               string
-	Port                 string
-	DatabaseURL          string
-	DatabaseDirectURL    string
-	AutoMigrate          bool
-	DBMaxConns           int32
-	DBMinConns           int32
-	DBQueryExecMode      string
-	JWTSecret            string
-	FrontendOrigin       string
-	FrontendInternalURL  string
-	InternalRenderSecret string
-	OpenAIAPIKey         string
-	GeminiAPIKey         string
-	OllamaBaseURL        string
+	AppEnv               string   `env:"APP_ENV" envDefault:"development"`
+	Port                 string   `env:"PORT" envDefault:"8080"`
+	DatabaseURL          string   `env:"DATABASE_URL" envDefault:"postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"`
+	DatabaseDirectURL    string   `env:"DATABASE_DIRECT_URL"`
+	AutoMigrate          bool     `env:"AUTO_MIGRATE" envDefault:"false"`
+	DBMaxConns           int32    `env:"DB_MAX_CONNS" envDefault:"3"`
+	DBMinConns           int32    `env:"DB_MIN_CONNS" envDefault:"0"`
+	DBQueryExecMode      string   `env:"DB_QUERY_EXEC_MODE" envDefault:"auto"`
+	JWTSecret            string   `env:"JWT_SECRET" envDefault:"dev-insecure-jwt-secret-change-in-production-32b"`
+	FrontendOrigin       string   `env:"FRONTEND_ORIGIN" envDefault:"http://localhost:3000"`
+	AllowedOrigins       []string `env:"ALLOWED_ORIGINS" envSeparator:","`
+	TrustProxyHeaders    bool     `env:"TRUST_PROXY_HEADERS" envDefault:"false"`
+	FrontendInternalURL  string   `env:"FRONTEND_INTERNAL_URL"`
+	InternalRenderSecret string   `env:"INTERNAL_RENDER_SECRET"`
+	// VercelAutomationBypassSecret is the Vercel system variable that exists
+	// once "Protection Bypass for Automation" is enabled; the PDF render call
+	// to FRONTEND_INTERNAL_URL sends it so protected preview deployments answer.
+	VercelAutomationBypassSecret string `env:"VERCEL_AUTOMATION_BYPASS_SECRET"`
+	CronSecret                   string `env:"CRON_SECRET"`
+	OpenAIAPIKey                 string `env:"OPENAI_API_KEY"`
+	GeminiAPIKey                 string `env:"GEMINI_API_KEY"`
+	OllamaBaseURL                string `env:"OLLAMA_BASE_URL"`
 }
 
+// Database is the subset of the configuration `ezcv migrate` needs. It does
+// not read or validate API-only settings (JWT_SECRET, CRON_SECRET, ...), so a
+// one-shot migration job runs with only the database variables.
+type Database struct {
+	AppEnv            string `env:"APP_ENV" envDefault:"development"`
+	DatabaseURL       string `env:"DATABASE_URL" envDefault:"postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"`
+	DatabaseDirectURL string `env:"DATABASE_DIRECT_URL"`
+}
+
+// Load reads the full API configuration from the environment and applies the
+// strict staging/production checks. Malformed numbers and booleans are errors
+// rather than silent fallbacks.
 func Load() (Config, error) {
-	frontendOrigin := envOr("FRONTEND_ORIGIN", "http://localhost:3000")
-	cfg := Config{
-		AppEnv:               strings.ToLower(envOr("APP_ENV", "development")),
-		Port:                 envOr("PORT", "8080"),
-		DatabaseURL:          envOr("DATABASE_URL", "postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"),
-		DatabaseDirectURL:    strings.TrimSpace(os.Getenv("DATABASE_DIRECT_URL")),
-		AutoMigrate:          envBoolOr("AUTO_MIGRATE", true),
-		DBMaxConns:           envInt32Or("DB_MAX_CONNS", 10),
-		DBMinConns:           envInt32Or("DB_MIN_CONNS", 1),
-		DBQueryExecMode:      strings.ToLower(envOr("DB_QUERY_EXEC_MODE", "auto")),
-		JWTSecret:            envOr("JWT_SECRET", insecureDefaultJWTSecret),
-		FrontendOrigin:       frontendOrigin,
-		FrontendInternalURL:  envOr("FRONTEND_INTERNAL_URL", frontendOrigin),
-		InternalRenderSecret: strings.TrimSpace(os.Getenv("INTERNAL_RENDER_SECRET")),
-		OpenAIAPIKey:         strings.TrimSpace(os.Getenv("OPENAI_API_KEY")),
-		GeminiAPIKey:         strings.TrimSpace(os.Getenv("GEMINI_API_KEY")),
-		OllamaBaseURL:        strings.TrimSpace(os.Getenv("OLLAMA_BASE_URL")),
+	var cfg Config
+	if err := env.Parse(&cfg); err != nil {
+		return Config{}, fmt.Errorf("parse environment: %w", err)
+	}
+
+	cfg.DBQueryExecMode = strings.ToLower(strings.TrimSpace(cfg.DBQueryExecMode))
+	cfg.FrontendOrigin = strings.TrimSpace(cfg.FrontendOrigin)
+	cfg.FrontendInternalURL = strings.TrimSpace(cfg.FrontendInternalURL)
+	cfg.InternalRenderSecret = strings.TrimSpace(cfg.InternalRenderSecret)
+	cfg.VercelAutomationBypassSecret = strings.TrimSpace(cfg.VercelAutomationBypassSecret)
+	cfg.CronSecret = strings.TrimSpace(cfg.CronSecret)
+	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
+	cfg.GeminiAPIKey = strings.TrimSpace(cfg.GeminiAPIKey)
+	cfg.OllamaBaseURL = strings.TrimSpace(cfg.OllamaBaseURL)
+
+	port, err := normalizePort(cfg.Port)
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.Port = port
+
+	db := Database{AppEnv: cfg.AppEnv, DatabaseURL: cfg.DatabaseURL, DatabaseDirectURL: cfg.DatabaseDirectURL}
+	if err := db.normalize(); err != nil {
+		return Config{}, err
+	}
+	cfg.AppEnv, cfg.DatabaseURL, cfg.DatabaseDirectURL = db.AppEnv, db.DatabaseURL, db.DatabaseDirectURL
+
+	// Variables that are set but blank (compose passes "${VAR:-}") fall back to
+	// their defaults, as they always have.
+	if cfg.JWTSecret = strings.TrimSpace(cfg.JWTSecret); cfg.JWTSecret == "" {
+		cfg.JWTSecret = insecureDefaultJWTSecret
+	}
+	if cfg.DBQueryExecMode == "" {
+		cfg.DBQueryExecMode = "auto"
+	}
+	if cfg.FrontendOrigin == "" {
+		cfg.FrontendOrigin = "http://localhost:3000"
+	}
+	cfg.AllowedOrigins = trimList(cfg.AllowedOrigins)
+	if len(cfg.AllowedOrigins) == 0 {
+		cfg.AllowedOrigins = []string{cfg.FrontendOrigin}
+	}
+	if cfg.FrontendInternalURL == "" {
+		cfg.FrontendInternalURL = cfg.FrontendOrigin
 	}
 
 	switch cfg.DBQueryExecMode {
@@ -53,51 +107,103 @@ func Load() (Config, error) {
 		return Config{}, fmt.Errorf("invalid DB_QUERY_EXEC_MODE %q: must be one of auto, simple_protocol, exec, cache_statement", cfg.DBQueryExecMode)
 	}
 
-	switch cfg.AppEnv {
-	case "development", "staging", "production":
-	default:
-		return Config{}, fmt.Errorf("invalid APP_ENV %q: must be one of development, staging, production", cfg.AppEnv)
-	}
-
-	if cfg.AppEnv == "staging" || cfg.AppEnv == "production" {
+	if isStrictEnv(cfg.AppEnv) {
 		if cfg.JWTSecret == "" || cfg.JWTSecret == insecureDefaultJWTSecret || len(cfg.JWTSecret) < 32 {
 			return Config{}, fmt.Errorf("JWT_SECRET must be explicitly set to at least 32 characters in %s", cfg.AppEnv)
 		}
-		if strings.Contains(cfg.DatabaseURL, "@localhost") || strings.Contains(cfg.DatabaseURL, "@postgres:") {
-			return Config{}, fmt.Errorf("DATABASE_URL must not point to a local database in %s", cfg.AppEnv)
+		if len(cfg.CronSecret) < 16 {
+			return Config{}, fmt.Errorf("CRON_SECRET must be set to at least 16 characters in %s", cfg.AppEnv)
 		}
 	}
 
 	return cfg, nil
 }
 
-func envOr(key, fallback string) string {
-	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
-		return v
+// LoadDatabase reads only what `ezcv migrate` needs (APP_ENV, DATABASE_URL,
+// DATABASE_DIRECT_URL), with the same defaults and the same "no local database
+// in staging/production" check as Load. API-only settings are not required.
+func LoadDatabase() (Database, error) {
+	var db Database
+	if err := env.Parse(&db); err != nil {
+		return Database{}, fmt.Errorf("parse environment: %w", err)
 	}
-	return fallback
+	if err := db.normalize(); err != nil {
+		return Database{}, err
+	}
+	return db, nil
 }
 
-func envBoolOr(key string, fallback bool) bool {
-	v := strings.TrimSpace(strings.ToLower(os.Getenv(key)))
-	switch v {
-	case "true", "1", "yes", "on":
-		return true
-	case "false", "0", "no", "off":
-		return false
+// LoadPort reads only PORT (default 8080), for `ezcv healthcheck`.
+func LoadPort() (string, error) {
+	var p struct {
+		Port string `env:"PORT" envDefault:"8080"`
+	}
+	if err := env.Parse(&p); err != nil {
+		return "", fmt.Errorf("parse environment: %w", err)
+	}
+	return normalizePort(p.Port)
+}
+
+// MigrationDatabaseURL is the connection string migrations run on:
+// DATABASE_DIRECT_URL when set (a session-capable connection that can hold the
+// migration advisory lock), else DATABASE_URL.
+func (c Config) MigrationDatabaseURL() string {
+	return Database{DatabaseURL: c.DatabaseURL, DatabaseDirectURL: c.DatabaseDirectURL}.MigrationDatabaseURL()
+}
+
+// MigrationDatabaseURL is DATABASE_DIRECT_URL when set, else DATABASE_URL.
+func (d Database) MigrationDatabaseURL() string {
+	if d.DatabaseDirectURL != "" {
+		return d.DatabaseDirectURL
+	}
+	return d.DatabaseURL
+}
+
+// normalize trims the values, applies the defaults to blank ones and validates
+// APP_ENV and, in staging/production, that DATABASE_URL is not a local database.
+func (d *Database) normalize() error {
+	d.AppEnv = strings.ToLower(strings.TrimSpace(d.AppEnv))
+	d.DatabaseURL = strings.TrimSpace(d.DatabaseURL)
+	d.DatabaseDirectURL = strings.TrimSpace(d.DatabaseDirectURL)
+	if d.AppEnv == "" {
+		d.AppEnv = "development"
+	}
+	if d.DatabaseURL == "" {
+		d.DatabaseURL = defaultDatabaseURL
+	}
+
+	switch d.AppEnv {
+	case "development", "staging", "production":
 	default:
-		return fallback
+		return fmt.Errorf("invalid APP_ENV %q: must be one of development, staging, production", d.AppEnv)
 	}
+	if isStrictEnv(d.AppEnv) && (strings.Contains(d.DatabaseURL, "@localhost") || strings.Contains(d.DatabaseURL, "@postgres:")) {
+		return fmt.Errorf("DATABASE_URL must not point to a local database in %s", d.AppEnv)
+	}
+	return nil
 }
 
-func envInt32Or(key string, fallback int32) int32 {
-	v := strings.TrimSpace(os.Getenv(key))
-	if v == "" {
-		return fallback
+func isStrictEnv(appEnv string) bool {
+	return appEnv == "staging" || appEnv == "production"
+}
+
+func normalizePort(raw string) (string, error) {
+	port := strings.TrimSpace(raw)
+	if port == "" {
+		port = defaultPort
 	}
-	n, err := strconv.ParseInt(v, 10, 32)
-	if err != nil {
-		return fallback
+	if n, err := strconv.Atoi(port); err != nil || n < 1 || n > 65535 {
+		return "", fmt.Errorf("invalid PORT %q: must be a number between 1 and 65535", port)
 	}
-	return int32(n)
+	return port, nil
+}
+
+func trimList(in []string) []string {
+	out := make([]string, 0, len(in))
+	for _, part := range in {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

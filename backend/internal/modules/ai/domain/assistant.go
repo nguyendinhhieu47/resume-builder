@@ -24,7 +24,7 @@ type Suggestion struct {
 
 // CompletionGateway abstracts external LLM completion APIs (OpenAI, Ollama, Gemini).
 type CompletionGateway interface {
-	CompleteOpenAICompatible(ctx context.Context, baseURL, apiKey, model, prompt string) (string, error)
+	CompleteOpenAICompatible(ctx context.Context, baseURL, apiKey, model, prompt string, clientSupplied bool) (string, error)
 	CompleteGemini(ctx context.Context, apiKey, model, prompt string) (string, error)
 	CompleteWithTools(ctx context.Context, req ToolCompletionRequest) (ToolCompletionResponse, error)
 	CompleteStructuredJSON(ctx context.Context, req StructuredJSONRequest) (json.RawMessage, error)

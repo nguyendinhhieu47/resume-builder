@@ -2,43 +2,62 @@
  * @file api-client.ts
  * @description Unified HTTP client for Server Components and Client Components
  * with runtime Zod validation, request timeouts, and deduplicated silent 401 token refresh.
+ *
+ * Browsers call the Go API same-origin at `/api/v1` (cookies sent automatically, no
+ * `Authorization` header). Server-side callers hit `backendApiUrl()` and forward the
+ * user's `access_token` cookie as `Authorization: Bearer`.
  */
 
 import { z } from 'zod';
 
+import { isConcurrentRefreshFailure } from './auth/refresh-failure.ts';
+import { backendApiUrl } from './backend-url.ts';
+import { RETRY_DELAYS_MS, defaultSleep, shouldRetry } from './retry-policy.ts';
+
 export class ApiError extends Error {
+  status: number;
+  code: string;
+  details?: unknown;
+  /** Backend request id (x-vercel-id or request id) for support and log correlation. */
+  traceId?: string;
+
   constructor(
-    public status: number,
-    public code: string,
+    status: number,
+    code: string,
     message: string,
-    public details?: unknown
+    details?: unknown,
+    traceId?: string
   ) {
     super(message);
     this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+    this.details = details;
+    this.traceId = traceId;
   }
 }
 
 export interface FetchOptions<T> extends Omit<RequestInit, 'body'> {
   body?: unknown;
   schema?: z.ZodType<T>;
+  /** Used only when NEXT_PUBLIC_USE_MOCK=true outside production; never a silent error fallback. */
   mockData?: () => Promise<T>;
   timeoutMs?: number;
   skipAuthRefresh?: boolean;
+  /** Delay between retry attempts; injectable so tests do not wait. */
+  sleep?: (ms: number) => Promise<void>;
   next?: {
     revalidate?: number | false;
     tags?: string[];
   };
 }
 
-const USE_MOCK = process.env.NEXT_PUBLIC_USE_MOCK === 'true';
+/** Same-origin Go API prefix used by the browser. */
+export const CLIENT_API_BASE_URL = '/api/v1';
 
-const SERVER_BASE_URL = (
-  process.env.BACKEND_INTERNAL_URL ||
-  process.env.NEXT_PUBLIC_API_URL ||
-  'http://localhost:8080/api/v1'
-).replace(/\/+$/, '');
-
-const CLIENT_BASE_URL = '/api/proxy';
+function isMockEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_USE_MOCK === 'true' && process.env.NODE_ENV !== 'production';
+}
 
 let refreshInFlight: Promise<boolean> | null = null;
 
@@ -50,7 +69,13 @@ async function trySilentClientRefresh(): Promise<boolean> {
       credentials: 'include',
       cache: 'no-store',
     })
-      .then((res) => res.ok)
+      .then(async (res) => {
+        if (res.ok) return true;
+        // Another tab just rotated this token. The retry usually succeeds because that tab has
+        // normally stored fresh cookies by now; a lost race costs one failed call.
+        const body = await res.json().catch(() => ({}));
+        return isConcurrentRefreshFailure((body as { code?: unknown }).code);
+      })
       .catch(() => false)
       .finally(() => {
         refreshInFlight = null;
@@ -69,86 +94,104 @@ export async function apiClient<T>(
     mockData,
     timeoutMs = 10000,
     skipAuthRefresh = false,
+    sleep = defaultSleep,
     headers,
     ...restConfig
   } = options;
 
-  if (USE_MOCK && mockData) {
+  if (mockData && isMockEnabled()) {
     const rawMock = await mockData();
     return schema ? schema.parse(rawMock) : rawMock;
   }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
+  const isBrowser = typeof window !== 'undefined';
   const requestHeaders = new Headers(headers);
   if (body !== undefined && !(body instanceof FormData)) {
     requestHeaders.set('Content-Type', 'application/json');
   }
 
-  if (typeof window === 'undefined') {
+  if (!isBrowser) {
     const { cookies } = await import('next/headers');
-    const cookieStore = await cookies();
-    const cookieHeader = cookieStore.toString();
-    if (cookieHeader) {
-      requestHeaders.set('Cookie', cookieHeader);
+    const accessToken = (await cookies()).get('access_token')?.value;
+    if (accessToken) {
+      requestHeaders.set('Authorization', `Bearer ${accessToken}`);
     }
   }
 
-  const resolvedBaseUrl = typeof window === 'undefined' ? SERVER_BASE_URL : CLIENT_BASE_URL;
+  const url = `${isBrowser ? CLIENT_API_BASE_URL : backendApiUrl()}${endpoint}`;
   const serializedBody =
     body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined;
+  const init: RequestInit = {
+    ...restConfig,
+    headers: requestHeaders,
+    body: serializedBody,
+    credentials: 'include',
+  };
+
+  // Each attempt gets its own timeout; the timer of the last attempt also covers reading the body.
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const method = (init.method ?? 'GET').toUpperCase();
+  const hasIdempotencyKey = requestHeaders.has('Idempotency-Key');
+
+  const fetchWithRetry = async (): Promise<Response> => {
+    for (let attempt = 0; ; attempt++) {
+      const controller = new AbortController();
+      clearTimeout(timeoutId);
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+      let response: Response;
+      try {
+        response = await fetch(url, { ...init, signal: controller.signal });
+      } catch (err) {
+        const aborted = err instanceof Error && err.name === 'AbortError';
+        if (
+          !aborted &&
+          shouldRetry({ method, networkError: true, hasIdempotencyKey, attempt })
+        ) {
+          await sleep(RETRY_DELAYS_MS[attempt]);
+          continue;
+        }
+        throw err;
+      }
+      if (shouldRetry({ method, status: response.status, networkError: false, hasIdempotencyKey, attempt })) {
+        await response.body?.cancel().catch(() => {});
+        await sleep(RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      return response;
+    }
+  };
 
   try {
-    let response = await fetch(`${resolvedBaseUrl}${endpoint}`, {
-      ...restConfig,
-      headers: requestHeaders,
-      body: serializedBody,
-      credentials: 'include',
-      signal: controller.signal,
-    });
+    let response = await fetchWithRetry();
 
     // Silent token rotation when access_token expires on the client
     if (
       response.status === 401 &&
-      typeof window !== 'undefined' &&
+      isBrowser &&
       !skipAuthRefresh &&
       !endpoint.startsWith('/auth/')
     ) {
       const refreshed = await trySilentClientRefresh();
       if (refreshed) {
-        response = await fetch(`${resolvedBaseUrl}${endpoint}`, {
-          ...restConfig,
-          headers: requestHeaders,
-          body: serializedBody,
-          credentials: 'include',
-          signal: controller.signal,
-        });
+        response = await fetchWithRetry();
       }
     }
 
     if (!response.ok) {
-      if (mockData && (response.status === 401 || response.status === 404)) {
-        const fallback = await mockData();
-        return schema ? schema.parse(fallback) : fallback;
-      }
       const errorPayload = await response.json().catch(() => ({}));
       throw new ApiError(
         response.status,
         errorPayload.code || 'UNKNOWN_ERROR',
         errorPayload.message || response.statusText,
-        errorPayload.details
+        errorPayload.details,
+        typeof errorPayload.traceId === 'string' && errorPayload.traceId
+          ? errorPayload.traceId
+          : undefined
       );
     }
 
     const data = await response.json();
     return schema ? schema.parse(data) : (data as T);
-  } catch (err) {
-    if (mockData && !(err instanceof ApiError) && !(err instanceof z.ZodError)) {
-      const fallback = await mockData();
-      return schema ? schema.parse(fallback) : fallback;
-    }
-    throw err;
   } finally {
     clearTimeout(timeoutId);
   }

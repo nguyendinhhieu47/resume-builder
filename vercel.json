@@ -1,0 +1,32 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": ["sin1"],
+  "services": {
+    "frontend": {
+      "root": "frontend",
+      "framework": "nextjs",
+      "bindings": [
+        { "type": "service", "service": "backend", "format": "url", "env": "BACKEND_ORIGIN" }
+      ]
+    },
+    "backend": {
+      "root": "backend",
+      "framework": "go",
+      "entrypoint": "cmd/ezcv/main.go",
+      "buildCommand": "go build -trimpath -ldflags \"-s -w -X main.defaultCommand=api\" -o \"$VERCEL_OUTPUT_FILE\" ./cmd/ezcv"
+    }
+  },
+  "rewrites": [
+    { "source": "/api/v1/(.*)", "destination": { "service": "backend" } },
+    { "source": "/mcp", "destination": { "service": "backend" } },
+    { "source": "/mcp/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
+  ],
+  "schedules": {
+    "maintenance": {
+      "schedule": "0 */6 * * *",
+      "path": "/api/v1/internal/jobs/maintenance",
+      "requestMethod": "POST"
+    }
+  }
+}

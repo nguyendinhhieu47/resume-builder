@@ -45,9 +45,10 @@ overrides:
 sql:
   - engine: "postgresql"
     schema:
-      - "migrations/0001_init.up.sql"
-      - "migrations/0002_guest_and_mcp.up.sql"
-      - "migrations/0003_supabase_rls_lockdown.up.sql"
+      - "migrations/0001_init.sql"
+      - "migrations/0002_guest_and_mcp.sql"
+      - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
     queries: "internal/modules/tracker/infra/queries.sql"
     gen:
       go:
@@ -59,9 +60,10 @@ sql:
 
   - engine: "postgresql"
     schema:
-      - "migrations/0001_init.up.sql"
-      - "migrations/0002_guest_and_mcp.up.sql"
-      - "migrations/0003_supabase_rls_lockdown.up.sql"
+      - "migrations/0001_init.sql"
+      - "migrations/0002_guest_and_mcp.sql"
+      - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
     queries: "internal/modules/identity/infra/queries.sql"
     gen:
       go:
@@ -73,9 +75,10 @@ sql:
 
   - engine: "postgresql"
     schema:
-      - "migrations/0001_init.up.sql"
-      - "migrations/0002_guest_and_mcp.up.sql"
-      - "migrations/0003_supabase_rls_lockdown.up.sql"
+      - "migrations/0001_init.sql"
+      - "migrations/0002_guest_and_mcp.sql"
+      - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
     queries: "internal/modules/agentaccess/infra/queries.sql"
     gen:
       go:
@@ -87,14 +90,39 @@ sql:
 
   - engine: "postgresql"
     schema:
-      - "migrations/0001_init.up.sql"
-      - "migrations/0002_guest_and_mcp.up.sql"
-      - "migrations/0003_supabase_rls_lockdown.up.sql"
+      - "migrations/0001_init.sql"
+      - "migrations/0002_guest_and_mcp.sql"
+      - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
     queries: "internal/modules/document/infra/queries.sql"
     gen:
       go:
         package: "sqlcgen"
         out: "internal/modules/document/infra/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+
+  - engine: "postgresql"
+    schema:
+      - "migrations/0005_rate_limit_counters.sql"
+    queries: "internal/platform/ratelimit/queries.sql"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/platform/ratelimit/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+
+  - engine: "postgresql"
+    schema:
+      - "migrations/0008_idempotency_keys.sql"
+    queries: "internal/platform/idempotency/queries.sql"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/platform/idempotency/sqlcgen"
         sql_package: "pgx/v5"
         emit_pointers_for_null_types: true
         emit_empty_slices: true

@@ -9,6 +9,7 @@ import {
   makeSlug,
   readClientUserCookie,
   type StoredDocumentRecord,
+  type StoredDocumentSummary,
 } from './types';
 import {
   isGuestOwnedDocument,
@@ -107,6 +108,24 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
   return includeTrash ? all.filter((d) => Boolean(d.deletedAt)) : all.filter((d) => !d.deletedAt);
 }
 
+/**
+ * Lightweight active-document list for pickers that never read CV content.
+ * Does not touch the local mirror (summaries must not overwrite full records).
+ */
+export async function fetchWorkspaceDocumentSummaries(): Promise<StoredDocumentSummary[]> {
+  if (hasActiveClientSession()) {
+    try {
+      const data = await apiClient<{ items: StoredDocumentSummary[] }>('/documents?view=summary', {
+        cache: 'no-store',
+      });
+      if (Array.isArray(data.items)) return data.items;
+    } catch {
+      // Fall through to local mirror when offline
+    }
+  }
+  return getLocalDocuments().filter((d) => !d.deletedAt);
+}
+
 export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {
   if (hasActiveClientSession()) {
     try {
@@ -143,9 +162,12 @@ export async function createWorkspaceDocument(params: {
       designConfig: params.designConfig ?? {},
       content: params.content,
     };
+    // One key per user action: the 401 re-send and the transport retry reuse it.
+    const idempotencyKey = crypto.randomUUID();
     try {
       const created = await apiClient<StoredDocumentRecord>('/documents', {
         method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey },
         body: requestBody,
       });
       return upsertLocalDocument(created);
@@ -156,6 +178,7 @@ export async function createWorkspaceDocument(params: {
           if (hasActiveClientSession()) {
             const retried = await apiClient<StoredDocumentRecord>('/documents', {
               method: 'POST',
+              headers: { 'Idempotency-Key': idempotencyKey },
               body: requestBody,
             });
             return upsertLocalDocument(retried);
@@ -208,7 +231,8 @@ export async function updateWorkspaceDocument(
   }>,
   options?: { keepalive?: boolean }
 ): Promise<StoredDocumentRecord | null> {
-  await ensureSession();
+  // The unload/keepalive path must fire immediately; never await a session refresh there.
+  if (!options?.keepalive) await ensureSession();
   const targetId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
     try {
@@ -298,7 +322,7 @@ export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocu
     try {
       const dup = await apiClient<StoredDocumentRecord>(
         `/documents/${encodeURIComponent(id)}/duplicate`,
-        { method: 'POST' }
+        { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } }
       );
       return upsertLocalDocument(dup);
     } catch (err) {

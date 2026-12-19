@@ -1,6 +1,7 @@
 package ratelimit
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"strings"
@@ -8,97 +9,54 @@ import (
 	"time"
 )
 
-type bucket struct {
-	count   int
-	resetAt time.Time
+// Store counts hits per key in fixed windows. Implementations must be safe for
+// concurrent use; the Postgres store is shared by every serverless instance.
+type Store interface {
+	// Hit records one hit for key in the window containing now and returns the
+	// number of hits in that window, including this one.
+	Hit(ctx context.Context, key string, window time.Duration, now time.Time) (count int, err error)
 }
 
-const defaultMaxBuckets = 10_000
-
-// Limiter is a thread-safe fixed-window rate limiter with stale-entry eviction.
-type Limiter struct {
-	mu         sync.Mutex
-	limit      int
-	window     time.Duration
-	maxBuckets int
-	buckets    map[string]bucket
-	ops        int
-	nowFn      func() time.Time
+type memEntry struct {
+	windowStart time.Time
+	window      time.Duration
+	count       int
 }
 
-func NewLimiter(limit int, window time.Duration) *Limiter {
-	if limit <= 0 {
-		limit = 60
-	}
-	if window <= 0 {
-		window = time.Minute
-	}
-	return &Limiter{
-		limit:      limit,
-		window:     window,
-		maxBuckets: defaultMaxBuckets,
-		buckets:    make(map[string]bucket),
-		nowFn:      time.Now,
-	}
+type memoryStore struct {
+	mu      sync.Mutex
+	entries map[string]memEntry
+	ops     int
 }
 
-// Allow reports whether key has remaining quota in the current window.
-func (l *Limiter) Allow(key string) bool {
-	if key == "" {
-		key = "unknown"
-	}
-	now := l.nowFn()
+// NewMemoryStore returns an in-process Store for tests and local development.
+// It is not shared across instances, so production wiring must use NewPGStore.
+func NewMemoryStore() Store {
+	return &memoryStore{entries: make(map[string]memEntry)}
+}
 
-	l.mu.Lock()
-	defer l.mu.Unlock()
+func (m *memoryStore) Hit(_ context.Context, key string, window time.Duration, now time.Time) (int, error) {
+	start := now.Truncate(window)
 
-	l.ops++
-	if l.ops%256 == 0 || (l.maxBuckets > 0 && len(l.buckets) >= l.maxBuckets) {
-		for k, b := range l.buckets {
-			if !now.Before(b.resetAt) {
-				delete(l.buckets, k)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	m.ops++
+	if m.ops%256 == 0 {
+		for k, e := range m.entries {
+			if !now.Before(e.windowStart.Add(e.window)) {
+				delete(m.entries, k)
 			}
 		}
 	}
 
-	b, ok := l.buckets[key]
-	if !ok || !now.Before(b.resetAt) {
-		if !ok && l.maxBuckets > 0 && len(l.buckets) >= l.maxBuckets {
-			l.evictOldestLocked()
-		}
-		l.buckets[key] = bucket{count: 1, resetAt: now.Add(l.window)}
-		return true
+	e, ok := m.entries[key]
+	if !ok || !e.windowStart.Equal(start) {
+		e = memEntry{windowStart: start, window: window}
 	}
-	if b.count >= l.limit {
-		return false
-	}
-	b.count++
-	l.buckets[key] = b
-	return true
-}
-
-func (l *Limiter) evictOldestLocked() {
-	var oldestKey string
-	var oldestReset time.Time
-	first := true
-	for k, b := range l.buckets {
-		if first || b.resetAt.Before(oldestReset) {
-			oldestKey = k
-			oldestReset = b.resetAt
-			first = false
-		}
-	}
-	if oldestKey != "" {
-		delete(l.buckets, oldestKey)
-	}
-}
-
-// IsTrustedProxyIP reports whether ip belongs to loopback, private (Docker/RFC1918), or link-local ranges.
-func IsTrustedProxyIP(ip net.IP) bool {
-	if ip == nil {
-		return false
-	}
-	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast()
+	e.count++
+	m.entries[key] = e
+	return e.count, nil
 }
 
 // ClientIP extracts the normalized client IP from r.RemoteAddr (populated by TrustedRealIP middleware).
@@ -106,43 +64,24 @@ func ClientIP(r *http.Request) string {
 	return normalizeHostIP(r.RemoteAddr)
 }
 
-// ClientIPFromRequest resolves the client IP while honoring forwarding headers only from trusted proxies.
-func ClientIPFromRequest(r *http.Request) string {
-	peer := normalizeHostIP(r.RemoteAddr)
-	if peer == "unknown" {
-		return "unknown"
-	}
-	peerIP := net.ParseIP(peer)
-	if !IsTrustedProxyIP(peerIP) {
-		return peer
-	}
-
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		parts := strings.Split(xff, ",")
-		var fallback string
+// ClientIPFromRequest resolves the client IP. Forwarding headers are honored only when
+// trustProxyHeaders is true (the deployment sits behind a proxy that sets them): X-Real-IP
+// first, then the right-most valid X-Forwarded-For entry, then RemoteAddr.
+func ClientIPFromRequest(r *http.Request, trustProxyHeaders bool) string {
+	if trustProxyHeaders {
+		if v := strings.TrimSpace(r.Header.Get("X-Real-IP")); v != "" {
+			if ip := net.ParseIP(normalizeHostIP(v)); ip != nil {
+				return ip.String()
+			}
+		}
+		parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
 		for i := len(parts) - 1; i >= 0; i-- {
-			candidate := normalizeHostIP(parts[i])
-			ip := net.ParseIP(candidate)
-			if ip == nil {
-				continue
-			}
-			fallback = ip.String()
-			if !IsTrustedProxyIP(ip) {
-				return fallback
+			if ip := net.ParseIP(normalizeHostIP(parts[i])); ip != nil {
+				return ip.String()
 			}
 		}
-		if fallback != "" {
-			return fallback
-		}
 	}
-
-	if realIP := normalizeHostIP(r.Header.Get("X-Real-IP")); realIP != "unknown" {
-		if ip := net.ParseIP(realIP); ip != nil {
-			return ip.String()
-		}
-	}
-
-	return peer
+	return normalizeHostIP(r.RemoteAddr)
 }
 
 func normalizeHostIP(raw string) string {

@@ -120,6 +120,15 @@ func (r *memAuditRepo) Create(_ context.Context, l domain.AuditLog) (domain.Audi
 func (r *memAuditRepo) ListByUser(_ context.Context, userID uuid.UUID, _ int) ([]domain.AuditLog, error) {
 	return r.logs, nil
 }
+func (r *memAuditRepo) ListByUserSince(_ context.Context, userID uuid.UUID, since time.Time, limit int) ([]domain.AuditLog, error) {
+	out := []domain.AuditLog{}
+	for _, l := range r.logs {
+		if l.UserID == userID && l.CreatedAt.After(since) && len(out) < limit {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
 
 func TestPairingGuestLimitsAndAuth(t *testing.T) {
 	repo := newMemAgentTokenRepo()
@@ -166,5 +175,35 @@ func TestPairingGuestLimitsAndAuth(t *testing.T) {
 	}
 	if _, err := svc.CreatePairing(context.Background(), guestID, true, CreatePairingCommand{Name: "Replacement"}); err != nil {
 		t.Fatalf("expected 2nd pairing slot after revoke, got %v", err)
+	}
+}
+
+func TestAuthenticateToken_ThrottlesTouch(t *testing.T) {
+	repo := newMemAgentTokenRepo()
+	svc := NewService(uow.Noop{}, repo, &memAuditRepo{})
+	now := time.Now().UTC()
+	svc.nowFn = func() time.Time { return now }
+
+	issued, err := svc.CreatePAT(context.Background(), uuid.New(), false, CreatePATCommand{Name: "Laptop"})
+	if err != nil {
+		t.Fatalf("create PAT: %v", err)
+	}
+	authenticate := func() {
+		t.Helper()
+		if _, err := svc.AuthenticateToken(context.Background(), issued.RawToken); err != nil {
+			t.Fatalf("authenticate: %v", err)
+		}
+	}
+
+	authenticate() // never used before: touches
+	now = now.Add(10 * time.Second)
+	authenticate() // within a minute: skipped
+	if len(repo.touched) != 1 {
+		t.Fatalf("expected 1 touch within the minute, got %d", len(repo.touched))
+	}
+	now = now.Add(time.Minute)
+	authenticate()
+	if len(repo.touched) != 2 {
+		t.Fatalf("expected touch after a minute, got %d", len(repo.touched))
 	}
 }

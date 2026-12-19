@@ -7,8 +7,10 @@ export interface ClientSnippet {
   code: string;
 }
 
+/** MCP lives same-origin with the site (`/mcp`), next to the Go API at `/api/v1`. */
 export function resolveMcpEndpointUrl(apiBase?: string): string {
-  const raw = (apiBase || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080/api/v1').trim();
+  const siteOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000';
+  const raw = (apiBase || `${siteOrigin}/api/v1`).trim();
   try {
     const u = new URL(raw);
     return `${u.origin}/mcp`;

@@ -1,12 +1,16 @@
+# syntax=docker/dockerfile:1
 # ── Stage 1: Install Dependencies & Build Next.js Standalone ────────────────
 FROM node:22-alpine AS builder
 
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm npm ci
 
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+# Build-time only: bakes the /api/v1 and /mcp rewrites to the Go backend into the build (compose).
+ARG BACKEND_REWRITE_ORIGIN=
+ENV NEXT_TELEMETRY_DISABLED=1 \
+    BACKEND_REWRITE_ORIGIN=$BACKEND_REWRITE_ORIGIN
 RUN npm run build
 
 # ── Stage 2: Minimal Non-Root Production Runner ─────────────────────────────

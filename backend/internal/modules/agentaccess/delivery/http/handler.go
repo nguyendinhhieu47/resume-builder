@@ -2,6 +2,8 @@ package httpdelivery
 
 import (
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -174,7 +176,32 @@ func (h *Handler) RevokePAT(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) ListActivity(w http.ResponseWriter, r *http.Request) {
 	uid, _ := middleware.UserIDFromContext(r.Context())
-	logs, err := h.service.ListAuditLogs(r.Context(), uid, 30)
+	q := r.URL.Query()
+	rawSince := strings.TrimSpace(q.Get("since"))
+	limit := 30
+	if rawLimit := strings.TrimSpace(q.Get("limit")); rawLimit != "" {
+		n, convErr := strconv.Atoi(rawLimit)
+		if convErr != nil || n < 1 || n > 100 {
+			httpx.WriteError(w, r, errs.Validation("INVALID_LIMIT", "limit must be between 1 and 100"))
+			return
+		}
+		limit = n
+	}
+
+	var (
+		logs []domain.AuditLog
+		err  error
+	)
+	if rawSince == "" {
+		logs, err = h.service.ListAuditLogs(r.Context(), uid, limit)
+	} else {
+		since, parseErr := time.Parse(time.RFC3339Nano, rawSince)
+		if parseErr != nil {
+			httpx.WriteError(w, r, errs.Validation("INVALID_SINCE", "since must be an RFC3339 timestamp"))
+			return
+		}
+		logs, err = h.service.ListAuditLogsSince(r.Context(), uid, since, limit)
+	}
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
@@ -183,7 +210,23 @@ func (h *Handler) ListActivity(w http.ResponseWriter, r *http.Request) {
 	for i, l := range logs {
 		dtos[i] = toAuditDTO(l)
 	}
-	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": dtos})
+	resp := map[string]any{"items": dtos}
+	// cursor is always server-derived (never the client clock): the newest
+	// returned entry, else the request's since, else the server's current time.
+	cursor := time.Now().UTC().Format(time.RFC3339Nano)
+	switch {
+	case len(logs) > 0 && rawSince != "":
+		cursor = logs[len(logs)-1].CreatedAt.UTC().Format(time.RFC3339Nano)
+	case len(logs) > 0:
+		cursor = logs[0].CreatedAt.UTC().Format(time.RFC3339Nano) // newest first
+	case rawSince != "":
+		cursor = rawSince
+	}
+	resp["cursor"] = cursor
+	if rawSince != "" {
+		resp["nextSince"] = cursor
+	}
+	httpx.WriteJSON(w, http.StatusOK, resp)
 }
 
 func (h *Handler) revoke(w http.ResponseWriter, r *http.Request) {

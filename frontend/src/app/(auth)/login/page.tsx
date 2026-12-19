@@ -9,17 +9,28 @@ import Link from 'next/link';
 
 import { CrosshairCard } from '@/components';
 import { LoginForm } from '@/features/auth';
+import { sanitizeInternalRedirect } from '@/lib/redirect';
 
 export const metadata: Metadata = {
   title: 'Sign In',
   description: 'Sign in to access your saved CVs and history.',
 };
 
-export default function LoginPage() {
+interface LoginPageProps {
+  searchParams: Promise<{ redirectTo?: string | string[] }>;
+}
+
+export default async function LoginPage({ searchParams }: LoginPageProps) {
+  const { redirectTo } = await searchParams;
+  const target = sanitizeInternalRedirect(
+    typeof redirectTo === 'string' ? redirectTo : undefined,
+    '/dashboard'
+  );
+
   return (
     <div style={{ width: '100%', maxWidth: '380px', margin: '0 auto' }}>
       <CrosshairCard title="Sign In">
-        <LoginForm />
+        <LoginForm redirectTo={target} />
 
         <div
           style={{

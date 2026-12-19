@@ -1,0 +1,68 @@
+name: Backup
+
+# Weekly encrypted logical backup of the production database. The artifact holds
+# only the AES256-encrypted dump; restore steps are in docs/05-dev-and-deploy.md
+# (section 8), together with deploy/postgres/user-scope-grants.sql.
+#
+# The dump covers only the app's `public` schema: Supabase-owned schemas (auth,
+# storage, realtime, extensions, graphql, vault, ...) are managed by Supabase and
+# cannot be dropped or recreated by `postgres` on restore. Privileges are kept
+# (no --no-privileges) so the GRANTs to ezcv_user_scope from migration 0007 come
+# back with the tables; ownership is not (--no-owner), the restoring user owns all.
+on:
+  schedule:
+    # Sunday 19:00 UTC = Monday 02:00 Asia/Ho_Chi_Minh (UTC+7); brief-specified value
+    - cron: "0 19 * * 0"
+  workflow_dispatch:
+
+concurrency:
+  group: backup-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    name: Dump and encrypt production database
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DATABASE_DIRECT_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+    steps:
+      - name: Require secrets
+        run: |
+          if [ -z "$DATABASE_DIRECT_URL" ]; then
+            echo "::error::DATABASE_DIRECT_URL secret is empty"
+            exit 1
+          fi
+          if [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::BACKUP_PASSPHRASE secret is empty"
+            exit 1
+          fi
+
+      - name: Install postgresql-client-17
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          . /etc/os-release
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client-17
+
+      - name: Dump database
+        run: pg_dump --format=custom --no-owner --schema=public "$DATABASE_DIRECT_URL" -f ezcv.dump
+
+      - name: Encrypt dump and remove plaintext
+        run: |
+          gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$BACKUP_PASSPHRASE" ezcv.dump
+          rm -f ezcv.dump
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezcv-backup
+          path: ezcv.dump.gpg
+          retention-days: 30
+          if-no-files-found: error

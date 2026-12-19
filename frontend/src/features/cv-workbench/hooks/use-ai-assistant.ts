@@ -26,10 +26,20 @@ import {
   writeScopedJson,
 } from '@/lib/workspace-store';
 import type { UseCvBuilderReturn } from './use-cv-builder';
+import { ensureSession } from '@/lib/auth/ensure-session';
+import {
+  clearByokKeys,
+  getByokKey,
+  migrateLegacyApiKey,
+  setByokKey,
+  stripPersistedApiKey,
+} from '@/lib/ai/byok-key-store';
+import { registerWorkspaceCleanupHook } from '@/lib/workspace/storage';
 import {
   applyContentPatchToCv,
   applyDesignPatchToCv,
 } from '../lib/ai-proposal-applier';
+import { createDeltaBuffer, type DeltaBuffer } from '../lib/delta-buffer';
 
 export interface AiSettingsState {
   provider: AiProvider;
@@ -46,6 +56,9 @@ const DEFAULT_SETTINGS: AiSettingsState = {
 };
 
 const MAX_HISTORY_PER_DOC = 40;
+
+// BYOK keys live in memory only; drop them whenever workspace data is cleared.
+registerWorkspaceCleanupHook(clearByokKeys);
 
 let msgSeq = 0;
 function nextMsgId(prefix: string): string {
@@ -65,14 +78,11 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const [activeTool, setActiveTool] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const deltaBufferRef = useRef<DeltaBuffer | null>(null);
   const messagesRef = useRef<AiChatMessage[]>(messages);
   const settingsRef = useRef<AiSettingsState>(settings);
   const sendingRef = useRef<boolean>(sending);
   const hydratedRef = useRef(false);
-
-  useEffect(() => {
-    messagesRef.current = messages;
-  }, [messages]);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -89,9 +99,12 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         WORKSPACE_KEYS.aiSettings,
         {}
       );
+      const { settings: persisted, migrated } = migrateLegacyApiKey(savedSettings);
+      if (migrated) writeScopedJson(WORKSPACE_KEYS.aiSettings, persisted);
+      const provider = savedSettings.provider ?? 'builtin';
       setSettings({
-        provider: savedSettings.provider ?? 'builtin',
-        apiKey: savedSettings.apiKey ?? '',
+        provider,
+        apiKey: getByokKey(provider),
         model: savedSettings.model ?? '',
         baseUrl: savedSettings.baseUrl ?? '',
       });
@@ -101,6 +114,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         {}
       );
       const docMessages = Array.isArray(historyMap[docKey]) ? historyMap[docKey] : [];
+      messagesRef.current = docMessages;
       setMessages(docMessages);
       hydratedRef.current = true;
     });
@@ -123,13 +137,14 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     [docKey]
   );
 
+  // The ref is the synchronous source of truth, so persisting never happens inside a setState
+  // updater. Streaming events pass `persist: false`; sendMessage persists once when it settles.
   const updateMessages = useCallback(
-    (updater: (prev: AiChatMessage[]) => AiChatMessage[]) => {
-      setMessages((prev) => {
-        const next = updater(prev);
-        persistMessages(next);
-        return next;
-      });
+    (updater: (prev: AiChatMessage[]) => AiChatMessage[], persist = true) => {
+      const next = updater(messagesRef.current);
+      messagesRef.current = next;
+      setMessages(next);
+      if (persist) persistMessages(next);
     },
     [persistMessages]
   );
@@ -137,7 +152,12 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const updateSettings = useCallback((patch: Partial<AiSettingsState>) => {
     setSettings((prev) => {
       const next = { ...prev, ...patch };
-      writeScopedJson(WORKSPACE_KEYS.aiSettings, next);
+      if (patch.apiKey !== undefined) {
+        setByokKey(next.provider, patch.apiKey);
+      } else if (patch.provider !== undefined) {
+        next.apiKey = getByokKey(next.provider);
+      }
+      writeScopedJson(WORKSPACE_KEYS.aiSettings, stripPersistedApiKey(next));
       return next;
     });
   }, []);
@@ -151,6 +171,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   }, [updateMessages]);
 
   const stopGenerating = useCallback(() => {
+    deltaBufferRef.current?.flushNow();
     abortRef.current?.abort();
     abortRef.current = null;
     setSending(false);
@@ -198,7 +219,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         content: m.text,
       }));
 
-      updateMessages((prev) => [...prev, userMsg, assistantPlaceholder]);
+      updateMessages((prev) => [...prev, userMsg, assistantPlaceholder], false);
       setSending(true);
       setLiveStatus('Thinking...');
       setActiveTool(null);
@@ -206,9 +227,16 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       const controller = new AbortController();
       abortRef.current = controller;
       const currentSettings = settingsRef.current;
+      const patchAssistant = (patch: (m: AiChatMessage) => AiChatMessage) =>
+        updateMessages((prev) => prev.map((m) => (m.id === assistantId ? patch(m) : m)), false);
+      const deltaBuffer = createDeltaBuffer((text) =>
+        patchAssistant((m) => ({ ...m, text: m.text + text }))
+      );
+      deltaBufferRef.current = deltaBuffer;
 
       try {
-        const res = await fetch('/api/proxy/ai/chat', {
+        await ensureSession();
+        const res = await fetch('/api/v1/ai/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
@@ -254,6 +282,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         let buffer = '';
 
         const handleEvent = (ev: AiChatEvent) => {
+          if (ev.type !== 'delta') deltaBuffer.flushNow();
           switch (ev.type) {
             case 'status':
               if (ev.message) setLiveStatus(ev.message);
@@ -261,31 +290,17 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
             case 'tool_start':
               if (ev.toolName) {
                 setActiveTool(ev.toolName);
-                updateMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? {
-                          ...m,
-                          toolSteps: Array.from(
-                            new Set([...(m.toolSteps ?? []), ev.toolName!])
-                          ),
-                        }
-                      : m
-                  )
-                );
+                patchAssistant((m) => ({
+                  ...m,
+                  toolSteps: Array.from(new Set([...(m.toolSteps ?? []), ev.toolName!])),
+                }));
               }
               break;
             case 'tool_done':
               setActiveTool(null);
               break;
             case 'delta':
-              if (ev.delta) {
-                updateMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId ? { ...m, text: m.text + ev.delta } : m
-                  )
-                );
-              }
+              if (ev.delta) deltaBuffer.push(ev.delta);
               break;
             case 'proposal':
               if (ev.proposal) {
@@ -293,28 +308,16 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
                   ...ev.proposal,
                   status: 'pending',
                 };
-                updateMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? { ...m, proposals: [...(m.proposals ?? []), prop] }
-                      : m
-                  )
-                );
+                patchAssistant((m) => ({ ...m, proposals: [...(m.proposals ?? []), prop] }));
               }
               break;
             case 'error':
               if (ev.error) {
-                updateMessages((prev) =>
-                  prev.map((m) =>
-                    m.id === assistantId
-                      ? {
-                          ...m,
-                          text: m.text ? `${m.text}\n\n${ev.error}` : ev.error!,
-                          stopped: true,
-                        }
-                      : m
-                  )
-                );
+                patchAssistant((m) => ({
+                  ...m,
+                  text: m.text ? `${m.text}\n\n${ev.error}` : ev.error!,
+                  stopped: true,
+                }));
               }
               break;
             case 'done':
@@ -352,15 +355,15 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         if ((err as Error)?.name !== 'AbortError') {
           const message =
             err instanceof Error && err.message ? err.message : 'Unable to reach AI Assistant.';
-          updateMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantId
-                ? { ...m, text: m.text || message, stopped: true }
-                : m
-            )
-          );
+          deltaBuffer.flushNow();
+          patchAssistant((m) => ({ ...m, text: m.text || message, stopped: true }));
         }
       } finally {
+        // On abort stopGenerating/clearHistory already settled the message; do not append late text.
+        if (!controller.signal.aborted) deltaBuffer.flushNow();
+        if (deltaBufferRef.current === deltaBuffer) deltaBufferRef.current = null;
+        // Persist once per turn (done, error or abort), outside any setState updater.
+        persistMessages(messagesRef.current);
         abortRef.current = null;
         setSending(false);
         setLiveStatus(null);
@@ -377,6 +380,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       builder.renderedPageCount,
       builder.targetJd,
       locale,
+      persistMessages,
       updateMessages,
     ]
   );

@@ -26,6 +26,10 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm test
+      - name: Check exported JSON schemas are up to date
+        run: |
+          node scripts/export-schemas.mjs
+          git diff --exit-code -- ../backend/internal/modules/document/domain/schemas src/contracts
       - run: npm run build
 
   backend:
@@ -39,14 +43,38 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # Covers every sqlc.yaml block: internal/modules/*/infra/sqlcgen and
+      # internal/platform/{ratelimit,idempotency}/sqlcgen, including new files.
       - name: Check sqlc generated code
         run: |
           go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
-          git diff --exit-code internal/modules
+          git diff --exit-code -- internal
+          untracked="$(git ls-files --others --exclude-standard -- internal)"
+          if [ -n "$untracked" ]; then
+            echo "::error::sqlc generated files that are not committed:"
+            echo "$untracked"
+            exit 1
+          fi
+
+      - uses: golangci/golangci-lint-action@v9
+        with:
+          version: v2.16.0
+          working-directory: backend
 
       - run: go vet ./...
-      - run: go test ./...
-      - run: go build ./cmd/api
+      - run: go vet -tags=integration ./...
+      - run: go test -race ./...
+      # Postgres-backed tests (pgtest starts postgres:17-alpine through Docker).
+      - run: go test -race -tags=integration ./...
+
+      # Known: GO-2026-6974 (otel/trace), GO-2026-6354/6355 (x/crypto/ssh) are only fixed in
+      # versions that require `go 1.26.0`, which the go.mod constraint forbids for now.
+      # Non-blocking until the go directive moves to 1.26; remove continue-on-error then.
+      - name: govulncheck
+        continue-on-error: true
+        run: go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+
+      - run: go build ./cmd/ezcv

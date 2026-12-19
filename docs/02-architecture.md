@@ -18,11 +18,11 @@ flowchart LR
         EdgeProxy["Edge Proxy (proxy.ts JWT Verify)"]
         SSR["App Router Pages & DAL (verifySession)"]
         AuthBFF["Auth Cookies BFF (/api/auth/*)"]
-        Proxy["API Proxy (/api/proxy/* + CSRF + Allowlist)"]
+        Rewrite["Vercel rewrite /api/v1/* + /mcp (cùng origin)"]
         FontProxy["CJK Font Proxy (/api/fonts/[pack])"]
     end
 
-    subgraph Backend["Go API Server (port 8080)"]
+    subgraph Backend["Go API Server (Vercel Go service hoặc container :8080)"]
         HTTP["REST API (/api/v1/*) + SecurityHeaders + TrustedRealIP"]
         MCP["MCP Endpoint (/mcp)"]
         DDD["5 DDD Modules + Unit of Work"]
@@ -37,11 +37,11 @@ flowchart LR
     UI --> EdgeProxy
     EdgeProxy --> SSR
     UI <--> AuthBFF
-    UI <--> Proxy
+    UI <--> Rewrite
     WASM -->|"Tải lazy khi cần CJK"| FontProxy
     FontProxy -->|"Fetch & cache RAM"| CDN
     AuthBFF -->|"X-Forwarded-For"| HTTP
-    Proxy -->|"CSRF Check + HttpOnly JWT"| HTTP
+    Rewrite -->|"Origin check + HttpOnly cookie JWT"| HTTP
     Agents -->|"Bearer PAT / Pair Token"| MCP
     HTTP --> DDD
     MCP --> DDD
@@ -51,7 +51,7 @@ flowchart LR
 ### 3 quyết định kiến trúc cốt lõi cần nhớ
 
 1. **Next.js đóng vai trò BFF (Backend-for-Frontend) & Edge Guard giữ phiên đăng nhập**:
-   - Browser không tự giữ JWT thô trong `localStorage`; các route `/api/auth/*` và `/api/proxy/*` giữ JWT trong **HttpOnly cookies**, tự kiểm tra CSRF (`Origin` / `Sec-Fetch-Site`), giới hạn allowlist `/auth/*`, chuyển tiếp IP thật của client (`X-Forwarded-For`) và tự động refresh khi access token hết hạn.
+   - Browser không tự giữ JWT thô trong `localStorage`; JWT nằm trong **HttpOnly cookies** do các route `/api/auth/{guest,logout,refresh}` và Server Action đăng nhập/đăng ký đặt; trình duyệt gọi Go API trực tiếp cùng origin qua `/api/v1/*`, Go kiểm tra Origin (cùng host với request, hoặc nằm trong `ALLOWED_ORIGINS`) với request dùng cookie và `apiClient` tự refresh khi access token hết hạn.
    - `proxy.ts` ở tầng Edge và `dal.ts` ở Server Component đều xác thực chữ ký HMAC-SHA256 (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`) trực tiếp thay vì tin cookie JSON phía client; mật khẩu chia sẻ CV không bao giờ lưu plaintext ở Web Storage.
 2. **PDF render & khôi phục dữ liệu bằng WASM (`@formepdf/core`)**:
    - Toàn bộ 32 mẫu CV và Cover Letter được render bằng `@formepdf/core` (Rust/WASM) + `pdfjs-dist` ngay tại trình duyệt (với bản đồ tọa độ `PageMap` sửa inline và nhúng `forme-data.json` để import lossless).
@@ -67,7 +67,7 @@ Frontend tổ chức theo mô hình **Feature-Sliced + Thin Routing Layer** (đ�
 
 | Thư mục       | Vai trò chính                                                                                                                                                                                                                                                       | Ghi chú ranh giới                                                                                          |
 | :-------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- |
-| `app/`        | Các trang App Router (`page.tsx`, `loading.tsx`) và API routes BFF (`api/auth/*`, `api/proxy/*`, `api/fonts/[pack]`), kèm `proxy.ts` ở gốc `src/` để kiểm tra JWT trên Edge.                                                                                                                                      | Server Component mỏng: xử lý metadata, kiểm tra session rồi nhường UI cho `features/`.               |
+| `app/`        | Các trang App Router (`page.tsx`, `loading.tsx`) và API routes BFF (`api/auth/{guest,logout,refresh}`, `api/fonts/[pack]`, `api/internal/render-pdf`), kèm `proxy.ts` ở gốc `src/` để kiểm tra JWT trên Edge.                                                                                                                                      | Server Component mỏng: xử lý metadata, kiểm tra session rồi nhường UI cho `features/`.               |
 | `features/`   | 11 module nghiệp vụ độc lập: `cv-workbench`, `cover-letter`, `dashboard`, `job-tracker`, `agent-integrations`, `auth`, `public-viewer`, `portfolio`, `blog`, `ats-analyzer`, `system-visualizers`.                                          | Feature chỉ giao tiếp với feature khác qua file barrel `index.ts`; không import ngược vào `app/`. |
 | `components/` | UI dùng chung toàn app: `language-switcher`, `pdf-live-canvas`, `skeleton`, `lazy-preview-image`, `workspace-shell`, `header`, `footer`, `pill-tabs`, `info-tooltip`.                                                                              | **Không** import từ `features/` hoặc `app/`.                                                    |
 | `lib/`        | Tiện ích cốt lõi: `pdf-engine/` (WASM engine, 32 specs, `embedData`), `cv-import/` (đọc PDF/DOCX/JSON/TXT/MD, tách `forme-data.json`, dựng bố cục tọa độ & rà soát import), `auth/` (`dal.ts`, `session.ts`, `security-helpers.ts`), `workspace/` (repo client, đồng bộ session & chặn ID giả), `resume-presets.ts`, `starter-cv-locales.ts`, `api-client.ts`, `url-state.ts`. | Tầng nền dùng chung; không import `features/` hay `app/`.                                             |
@@ -82,11 +82,11 @@ Backend viết bằng **Go 1.25** theo kiến trúc **4-Layer DDD + Unit of Work
 
 ```text
 backend/
-├── cmd/api/main.go             # Composition Root: khởi tạo DB, UoW, 5 module, HTTP router & MCP
-├── migrations/                 # SQL migrations nhúng vào binary & tự chạy khi khởi động
+├── cmd/ezcv                    # Entrypoint: subcommand api / migrate up|status / healthcheck / version; Composition Root: khởi tạo DB, UoW, 5 module, HTTP router & MCP
+├── migrations/                 # Migration goose nhúng vào binary, áp bằng `ezcv migrate up`
 └── internal/
     ├── shared/                 # Kiểu lỗi chuẩn (errs), phân trang dùng chung
-    ├── platform/               # Hạ tầng cắt ngang: config, postgres (TxManager), middleware (TrustedRealIP, SecurityHeaders, JWT iss/aud/exp, RequireAuthWithUserCheck), mcpserver, realtime (SSE), ratelimit (giới hạn 10.000 bucket & TrustedProxy IP), httpx
+    ├── platform/               # Hạ tầng cắt ngang: config, postgres (TxManager), middleware (TrustedRealIP, SecurityHeaders, JWT iss/aud/exp, RequireAuthWithUserCheck), mcpserver, ratelimit (bộ đếm lưu trong Postgres & TrustedProxy IP), idempotency, httpx
     └── modules/                # 5 Bounded Context độc lập:
         ├── identity/           # User, Guest ẩn danh, JWT 30m / Refresh token, constant-time login check, dọn Guest 90 ngày, gộp dữ liệu Guest→User
         ├── document/           # CV & Cover Letter, kiểm tra quyền sở hữu LinkedResumeID, Trash 30 ngày, Snapshot lịch sử, Public Share (header-only), Schema/ATS MCP

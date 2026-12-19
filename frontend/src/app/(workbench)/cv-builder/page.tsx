@@ -11,8 +11,10 @@ import type { Metadata } from 'next';
 import React from 'react';
 import { getTranslations } from 'next-intl/server';
 
-import { CvDetailSchema } from '@/contracts/cv.contract';
-import { apiClient } from '@/lib/api-client';
+import { ZodError } from 'zod';
+
+import { CvDetailSchema, type CvDetail } from '@/contracts/cv.contract';
+import { ApiError, apiClient } from '@/lib/api-client';
 import { loadMockCvDetail } from '@/mocks';
 import { WorkbenchShell } from '@/features/cv-workbench';
 
@@ -39,17 +41,33 @@ interface CvBuilderPageProps {
   }>;
 }
 
+/**
+ * Loads the server copy of a document, or the starter CV when there is none the server can serve
+ * (no id, guest without a session, local-only document, backend unreachable). The workbench then
+ * hydrates the real document from the local workspace on the client.
+ */
+async function loadInitialCv(
+  id?: string
+): Promise<{ cv: CvDetail; serverDocument?: CvDetail }> {
+  if (!id) return { cv: await loadMockCvDetail() };
+  try {
+    const doc = await apiClient(`/documents/${encodeURIComponent(id)}`, {
+      schema: CvDetailSchema,
+      mockData: loadMockCvDetail,
+      next: { tags: ['cv-detail'] },
+    });
+    // Mock mode returns the starter CV; only a document with the requested id is a server copy.
+    return { cv: doc, serverDocument: doc.id === id ? doc : undefined };
+  } catch (err) {
+    if (err instanceof ZodError) throw err;
+    if (err instanceof ApiError && err.status !== 401 && err.status !== 404) throw err;
+    return { cv: await loadMockCvDetail() };
+  }
+}
+
 export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps) {
   const params = await searchParams;
-  const endpoint = params?.id
-    ? `/documents/${encodeURIComponent(params.id)}`
-    : '/cv/active';
-
-  const initialCv = await apiClient(endpoint, {
-    schema: CvDetailSchema,
-    mockData: loadMockCvDetail,
-    next: { tags: ['cv-detail'] },
-  });
+  const { cv: initialCv, serverDocument } = await loadInitialCv(params?.id);
 
   const cv = params?.template
     ? { ...initialCv, templateId: params.template }
@@ -59,6 +77,7 @@ export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps
     <main className={styles.workspace}>
       <WorkbenchShell
         cv={cv}
+        initialDocument={serverDocument}
         documentId={params?.id}
         initialUrlParams={{
           tab: params?.tab,

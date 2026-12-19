@@ -1,0 +1,167 @@
+package mcpserver
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+	agentapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/app"
+	agentcontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/contract"
+	aiapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/app"
+	aimcp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/delivery/mcp"
+	docapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
+	docmcp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/delivery/mcp"
+	trackerapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/app"
+	trackermcp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/delivery/mcp"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+type Dependencies struct {
+	Docs           *docapp.Service
+	Tracker        *trackerapp.Service
+	AI             *aiapp.Service
+	Agents         *agentapp.Service
+	PDFRenderer    docmcp.PDFRenderer
+	FrontendOrigin string
+	AppEnv         string
+	Logger         *slog.Logger
+	// RateLimitStore backs the MCP rate limits; nil disables them.
+	RateLimitStore ratelimit.Store
+}
+
+type jsonRPCEnvelope struct {
+	Method string `json:"method"`
+	Params struct {
+		ClientInfo *struct {
+			Name string `json:"name"`
+		} `json:"clientInfo"`
+	} `json:"params"`
+}
+
+func NewHandler(deps Dependencies) http.Handler {
+	server := mcp.NewServer(&mcp.Implementation{
+		Name:    "ezcv",
+		Version: "1.0.0",
+	}, &mcp.ServerOptions{
+		Logger: deps.Logger,
+		Instructions: "EzCV MCP server. Authenticated tokens can read/update resumes, cover letters, export PDFs (export_document_pdf), inspect version history, and manage job applications. " +
+			"Unauthenticated requests may use stateless tools (get_content_schema, validate_cv_content, list_templates, analyze_ats, rewrite_bullet). " +
+			"IMPORTANT: Users can edit documents manually in the web editor between MCP calls. " +
+			"Always call get_document immediately before modifying a document to read the user's latest manual edits and current updatedAt. " +
+			"Prefer patch_document_content for section or personalInfo field updates; both patch_document_content and update_document_content require expectedUpdatedAt and reject stale writes with CONFLICT_STALE_DOCUMENT.",
+	})
+
+	// Leave the recorder a nil interface (not a typed nil) when no agent service is wired.
+	var auditor agentcontract.AuditRecorder
+	if deps.Agents != nil {
+		auditor = deps.Agents
+	}
+	docmcp.Register(server, docmcp.Dependencies{
+		Docs:        deps.Docs,
+		Agents:      auditor,
+		PDFRenderer: deps.PDFRenderer,
+	})
+	trackermcp.Register(server, trackermcp.Dependencies{
+		Tracker: deps.Tracker,
+		Agents:  auditor,
+	})
+	aimcp.Register(server, deps.AI)
+
+	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
+		return server
+	}, &mcp.StreamableHTTPOptions{
+		Stateless:                  true,
+		Logger:                     deps.Logger,
+		DisableLocalhostProtection: deps.AppEnv != "production",
+	})
+
+	limits := mcpLimits{
+		store: deps.RateLimitStore,
+		pat:   ratelimit.Policy{Name: "mcp_pat", Limit: 60, Window: time.Minute},
+		pair:  ratelimit.Policy{Name: "mcp_pair", Limit: 30, Window: time.Minute},
+		anon:  ratelimit.Policy{Name: "mcp_anon", Limit: 20, Window: time.Minute},
+	}
+
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !isAllowedOrigin(r.Header.Get("Origin"), deps.FrontendOrigin, deps.AppEnv) {
+			httpx.WriteError(w, r, errs.Forbidden("FORBIDDEN_ORIGIN", "Origin not allowed for MCP endpoint", nil))
+			return
+		}
+
+		p, _ := middleware.PrincipalFromContext(r.Context())
+		if !limits.allow(p, r) {
+			httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "MCP rate limit exceeded; slow down requests"))
+			return
+		}
+
+		// Clear write deadline for streamable SSE responses on /mcp.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
+
+		// Capture clientInfo.name on stateless initialize POSTs and record it on the token.
+		if r.Method == http.MethodPost && r.Body != nil {
+			limited := io.LimitReader(r.Body, httpx.DefaultMaxBodyBytes)
+			bodyBytes, readErr := io.ReadAll(limited)
+			if readErr == nil {
+				var env jsonRPCEnvelope
+				if json.Unmarshal(bodyBytes, &env) == nil && env.Method == "initialize" && env.Params.ClientInfo != nil {
+					clientName := strings.TrimSpace(env.Params.ClientInfo.Name)
+					if clientName != "" && p.TokenID != nil && deps.Agents != nil {
+						deps.Agents.RecordClientName(r.Context(), *p.TokenID, clientName)
+					}
+				}
+				r.Body = io.NopCloser(bytes.NewReader(bodyBytes))
+			}
+		}
+
+		streamable.ServeHTTP(w, r)
+	})
+}
+
+type mcpLimits struct {
+	store           ratelimit.Store
+	pat, pair, anon ratelimit.Policy
+}
+
+func (l mcpLimits) allow(p middleware.AuthPrincipal, r *http.Request) bool {
+	ctx := r.Context()
+	if p.TokenID != nil {
+		key := "tok:" + p.TokenID.String()
+		if p.AuthType == "pair" {
+			return l.pair.Permit(ctx, l.store, key)
+		}
+		return l.pat.Permit(ctx, l.store, key)
+	}
+	if p.UserID != [16]byte{} {
+		return l.pat.Permit(ctx, l.store, "usr:"+p.UserID.String())
+	}
+	return l.anon.Permit(ctx, l.store, "ip:"+ratelimit.ClientIP(r))
+}
+
+func isAllowedOrigin(origin, frontendOrigin, appEnv string) bool {
+	clean := strings.TrimSpace(origin)
+	if clean == "" {
+		// CLI agents and non-browser MCP clients do not send Origin headers.
+		return true
+	}
+	if strings.EqualFold(clean, strings.TrimRight(frontendOrigin, "/")) {
+		return true
+	}
+	if appEnv != "production" {
+		if u, err := url.Parse(clean); err == nil {
+			h := strings.ToLower(u.Hostname())
+			if h == "localhost" || h == "127.0.0.1" || h == "::1" {
+				return true
+			}
+		}
+	}
+	return false
+}

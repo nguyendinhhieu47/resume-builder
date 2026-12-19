@@ -8,6 +8,8 @@
 
 import React from 'react';
 
+import { ScopedIntlProvider } from '@/i18n/scoped-intl-provider';
+
 import styles from './workbench-layout.module.css';
 
 /**
@@ -22,12 +24,14 @@ export default function WorkbenchLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div
-      className={styles.workbenchWrapper}
-      data-density="compact"
-      data-viewport="100dvh"
-    >
-      {children}
-    </div>
+    <ScopedIntlProvider namespaces={['workbench', 'workspace']}>
+      <div
+        className={styles.workbenchWrapper}
+        data-density="compact"
+        data-viewport="100dvh"
+      >
+        {children}
+      </div>
+    </ScopedIntlProvider>
   );
 }

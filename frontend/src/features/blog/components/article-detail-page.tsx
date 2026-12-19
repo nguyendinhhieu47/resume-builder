@@ -1,33 +1,32 @@
 'use client';
 
 import React, { useEffect } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import { type Article, getArticles } from '../lib/blog-data';
+import { useTranslations } from 'next-intl';
+import type { Article } from '../lib/blog-data';
 import { BenchmarkSimulator } from './benchmark-simulator';
 import { CategoryIcon } from '@/components/category-icon';
 
 export interface ArticleDetailPageProps {
   article: Article;
+  /** Neighbouring articles, resolved by the server page so this client bundle skips the article dataset. */
+  prevArticle?: Pick<Article, 'id' | 'index'> | null;
+  nextArticle?: Pick<Article, 'id' | 'index'> | null;
   onBack?: () => void;
   onNavigateArticle?: (id: string) => void;
 }
 
 export function ArticleDetailPage({
   article,
+  prevArticle = null,
+  nextArticle = null,
   onBack,
   onNavigateArticle,
 }: ArticleDetailPageProps) {
-  const locale = useLocale();
   const t = useTranslations('editorial.blogPage.detail');
-  const allArticles = getArticles(locale);
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [article.id]);
-
-  const currentIndex = allArticles.findIndex((a) => a.id === article.id);
-  const prevArticle = currentIndex > 0 ? allArticles[currentIndex - 1] : null;
-  const nextArticle = currentIndex < allArticles.length - 1 ? allArticles[currentIndex + 1] : null;
 
   const renderCardGraphic = (id: string) => {
     switch (id) {

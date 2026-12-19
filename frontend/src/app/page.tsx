@@ -11,6 +11,7 @@ import React from 'react';
 import { getTranslations } from 'next-intl/server';
 
 import { PortfolioPage } from '@/features/portfolio';
+import { ScopedIntlProvider } from '@/i18n/scoped-intl-provider';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common.metadata');
@@ -21,5 +22,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function HomePage() {
-  return <PortfolioPage />;
+  return (
+    <ScopedIntlProvider namespaces={['editorial']}>
+      <PortfolioPage />
+    </ScopedIntlProvider>
+  );
 }

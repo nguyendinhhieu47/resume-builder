@@ -64,6 +64,27 @@ type DocumentDTO struct {
 	UpdatedAt        time.Time       `json:"updatedAt"`
 }
 
+// DocumentSummaryDTO is the list-view projection: DocumentDTO without content and designConfig.
+type DocumentSummaryDTO struct {
+	ID               uuid.UUID  `json:"id"`
+	UserID           uuid.UUID  `json:"userId"`
+	OwnerUsername    string     `json:"ownerUsername,omitempty"`
+	DocType          string     `json:"docType"`
+	LinkedResumeID   *uuid.UUID `json:"linkedResumeId,omitempty"`
+	Title            string     `json:"title"`
+	Slug             string     `json:"slug"`
+	TemplateID       string     `json:"templateId"`
+	Status           string     `json:"status"`
+	AtsScore         *int       `json:"atsScore"`
+	IsPublic         bool       `json:"isPublic"`
+	HasSharePassword bool       `json:"hasSharePassword"`
+	ViewCount        int        `json:"viewCount"`
+	DownloadCount    int        `json:"downloadCount"`
+	DeletedAt        *time.Time `json:"deletedAt,omitempty"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	UpdatedAt        time.Time  `json:"updatedAt"`
+}
+
 type VersionDTO struct {
 	ID           uuid.UUID       `json:"id"`
 	DocumentID   uuid.UUID       `json:"documentId"`
@@ -98,6 +119,28 @@ func toDocumentDTO(d domain.Document) DocumentDTO {
 	}
 }
 
+func toDocumentSummaryDTO(d domain.Document) DocumentSummaryDTO {
+	return DocumentSummaryDTO{
+		ID:               d.ID,
+		UserID:           d.UserID,
+		OwnerUsername:    d.OwnerUsername,
+		DocType:          string(d.DocType),
+		LinkedResumeID:   d.LinkedResumeID,
+		Title:            d.Title,
+		Slug:             d.Slug,
+		TemplateID:       d.TemplateID,
+		Status:           string(d.Status),
+		AtsScore:         d.AtsScore,
+		IsPublic:         d.IsPublic,
+		HasSharePassword: d.HasSharePassword(),
+		ViewCount:        d.ViewCount,
+		DownloadCount:    d.DownloadCount,
+		DeletedAt:        d.DeletedAt,
+		CreatedAt:        d.CreatedAt,
+		UpdatedAt:        d.UpdatedAt,
+	}
+}
+
 func toVersionDTO(v domain.DocumentVersion) VersionDTO {
 	return VersionDTO{
 		ID:           v.ID,
@@ -110,9 +153,11 @@ func toVersionDTO(v domain.DocumentVersion) VersionDTO {
 	}
 }
 
+// PublicLimiters holds the public share endpoint policies. A nil Store disables them.
 type PublicLimiters struct {
-	Read          *ratelimit.Limiter
-	SharePassword *ratelimit.Limiter
+	Store         ratelimit.Store
+	Read          ratelimit.Policy
+	SharePassword ratelimit.Policy
 }
 
 type Handler struct {
@@ -144,20 +189,39 @@ func (h *Handler) ActiveResume(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) List(w http.ResponseWriter, r *http.Request) {
 	uid, _ := middleware.UserIDFromContext(r.Context())
 	trash := r.URL.Query().Get("trash") == "true"
-	docs, err := h.service.List(r.Context(), uid, trash)
+	summary := r.URL.Query().Get("view") == "summary"
+	var (
+		docs []domain.Document
+		err  error
+	)
+	if summary {
+		docs, err = h.service.ListSummaries(r.Context(), uid, trash)
+	} else {
+		docs, err = h.service.List(r.Context(), uid, trash)
+	}
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	items := make([]DocumentDTO, len(docs))
-	for i, d := range docs {
-		items[i] = toDocumentDTO(d)
+	var items any
+	if summary {
+		out := make([]DocumentSummaryDTO, len(docs))
+		for i, d := range docs {
+			out[i] = toDocumentSummaryDTO(d)
+		}
+		items = out
+	} else {
+		out := make([]DocumentDTO, len(docs))
+		for i, d := range docs {
+			out[i] = toDocumentDTO(d)
+		}
+		items = out
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{
 		"items":    items,
-		"total":    len(items),
+		"total":    len(docs),
 		"page":     1,
-		"pageSize": len(items),
+		"pageSize": len(docs),
 	})
 }
 
@@ -387,13 +451,13 @@ func (h *Handler) GetPublic(w http.ResponseWriter, r *http.Request) {
 	username := chi.URLParam(r, "username")
 	slug := chi.URLParam(r, "slug")
 	ip := ratelimit.ClientIP(r)
-	if h.publicLimiter.Read != nil && !h.publicLimiter.Read.Allow(ip) {
+	if !h.publicLimiter.Read.Permit(r.Context(), h.publicLimiter.Store, ip) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many requests; please try again later"))
 		return
 	}
 	password := r.Header.Get("X-Share-Password")
-	if password != "" && h.publicLimiter.SharePassword != nil {
-		if !h.publicLimiter.SharePassword.Allow(ip + ":" + username + ":" + slug) {
+	if password != "" {
+		if !h.publicLimiter.SharePassword.Permit(r.Context(), h.publicLimiter.Store, ip+":"+username+":"+slug) {
 			httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many share password attempts; please try again later"))
 			return
 		}

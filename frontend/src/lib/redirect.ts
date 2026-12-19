@@ -1,0 +1,26 @@
+/**
+ * @file redirect.ts
+ * @description Open-redirect guard for post-auth navigation targets. Pure (no server-only import)
+ * so login/register pages, Server Actions and Node's test runner can all use it.
+ */
+
+const CONTROL_CHARS = /[\u0000-\u001F\u007F]/;
+const INTERNAL_ORIGIN = 'http://internal.invalid';
+
+/**
+ * Returns `target` only when it is a same-app relative path; otherwise `fallback`.
+ * Control characters are rejected because browsers strip them (`/\t/evil.com` → `//evil.com`).
+ */
+export function sanitizeInternalRedirect(target?: string, fallback = '/dashboard'): string {
+  if (!target || CONTROL_CHARS.test(target)) return fallback;
+  const trimmed = target.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+    return fallback;
+  }
+  try {
+    if (new URL(trimmed, INTERNAL_ORIGIN).origin !== INTERNAL_ORIGIN) return fallback;
+  } catch {
+    return fallback;
+  }
+  return trimmed;
+}

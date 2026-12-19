@@ -6,9 +6,11 @@ import (
 	"net"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/netguard"
 )
 
 type AssistCommand struct {
@@ -46,63 +48,30 @@ func (s *Service) SetLogger(logger *slog.Logger) {
 }
 
 func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggestion, error) {
-	provider := strings.ToLower(strings.TrimSpace(cmd.Provider))
-	apiKey := strings.TrimSpace(cmd.APIKey)
-	if apiKey == "" {
-		switch provider {
-		case "openai":
-			apiKey = s.defaults.OpenAIAPIKey
-		case "gemini":
-			apiKey = s.defaults.GeminiAPIKey
-		}
+	prov, err := resolveProvider(s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
+	if err != nil {
+		return domain.Suggestion{}, err
 	}
 
 	prompt := domain.BuildPrompt(cmd.Spec)
 
-	switch provider {
-	case "openai":
-		if apiKey != "" {
-			baseURL, err := resolveSafeBaseURL(cmd.BaseURL, "https://api.openai.com/v1", s.defaults.OllamaBaseURL)
-			if err != nil {
-				return domain.Suggestion{}, err
-			}
-			model := cmd.Model
-			if strings.TrimSpace(model) == "" {
-				model = "gpt-4o-mini"
-			}
-			if out, callErr := s.gateway.CompleteOpenAICompatible(ctx, baseURL, apiKey, model, prompt); callErr == nil && strings.TrimSpace(out) != "" {
-				return domain.Suggestion{Result: strings.TrimSpace(out), Provider: "openai"}, nil
-			}
+	if prov.Enabled {
+		var out string
+		var callErr error
+		if prov.Name == "gemini" {
+			out, callErr = s.gateway.CompleteGemini(ctx, prov.APIKey, prov.Model, prompt)
+		} else {
+			out, callErr = s.gateway.CompleteOpenAICompatible(ctx, prov.BaseURL, prov.APIKey, prov.Model, prompt, prov.ClientSupplied)
 		}
-
-	case "ollama":
-		// Ollama only runs against an administrator-configured OLLAMA_BASE_URL or a validated public HTTPS endpoint.
-		defaultOllama := strings.TrimRight(s.defaults.OllamaBaseURL, "/")
-		baseURL, err := resolveSafeBaseURL(cmd.BaseURL, defaultOllama, defaultOllama)
-		if err == nil && baseURL != "" {
-			model := cmd.Model
-			if strings.TrimSpace(model) == "" {
-				model = "llama3.2"
-			}
-			if out, callErr := s.gateway.CompleteOpenAICompatible(ctx, baseURL, apiKey, model, prompt); callErr == nil && strings.TrimSpace(out) != "" {
-				return domain.Suggestion{Result: strings.TrimSpace(out), Provider: "ollama"}, nil
-			}
-		}
-
-	case "gemini":
-		if apiKey != "" {
-			model := cmd.Model
-			if strings.TrimSpace(model) == "" {
-				model = "gemini-2.5-flash"
-			}
-			if out, callErr := s.gateway.CompleteGemini(ctx, apiKey, model, prompt); callErr == nil && strings.TrimSpace(out) != "" {
-				return domain.Suggestion{Result: strings.TrimSpace(out), Provider: "gemini"}, nil
-			}
+		if callErr == nil && strings.TrimSpace(out) != "" {
+			return domain.Suggestion{Result: strings.TrimSpace(out), Provider: prov.Name}, nil
 		}
 	}
 
 	return domain.SynthesizeHeuristic(cmd.Spec), nil
 }
+
+const baseURLLookupTimeout = 5 * time.Second
 
 // resolveSafeBaseURL prevents SSRF against internal Docker services, loopback, and cloud metadata IPs.
 func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string, error) {
@@ -125,17 +94,21 @@ func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string,
 	}
 
 	if ip := net.ParseIP(host); ip != nil {
-		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
+		if netguard.IsBlockedIP(ip) {
 			return "", errs.Validation("UNSAFE_BASE_URL", "Private IP addresses are not allowed in baseUrl")
 		}
+		return raw, nil
 	}
 
-	ips, lookupErr := net.LookupIP(host)
-	if lookupErr == nil {
-		for _, ip := range ips {
-			if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified() {
-				return "", errs.Validation("UNSAFE_BASE_URL", "Resolved private IP address is not allowed in baseUrl")
-			}
+	lookupCtx, cancel := context.WithTimeout(context.Background(), baseURLLookupTimeout)
+	defer cancel()
+	ips, lookupErr := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
+	if lookupErr != nil || len(ips) == 0 {
+		return "", errs.Validation("UNSAFE_BASE_URL", "AI baseUrl host could not be resolved")
+	}
+	for _, addr := range ips {
+		if netguard.IsBlockedIP(addr.IP) {
+			return "", errs.Validation("UNSAFE_BASE_URL", "Resolved private IP address is not allowed in baseUrl")
 		}
 	}
 

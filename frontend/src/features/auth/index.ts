@@ -13,7 +13,7 @@ export type { RegisterFormProps } from './components/register-form';
 
 export { RegisterGuestHint } from './components/register-guest-hint';
 
-export { loginAction, registerAction, logoutAction } from './actions/auth.action';
+export { loginAction, registerAction } from './actions/auth.action';
 export type {
   LoginActionParams,
   RegisterActionParams,

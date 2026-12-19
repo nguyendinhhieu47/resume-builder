@@ -59,13 +59,25 @@ DELETE FROM users
 WHERE is_anonymous = TRUE AND last_seen_at < $1;
 
 -- name: SaveRefreshToken :exec
-INSERT INTO refresh_tokens (user_id, token_hash, expires_at)
-VALUES ($1, $2, $3);
+INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
+VALUES ($1, $2, $3, $4);
 
 -- name: ConsumeRefreshToken :one
+-- Locks the row, stamps consumed_at only on first use and returns the prior value.
+UPDATE refresh_tokens AS rt
+SET consumed_at = COALESCE(old.consumed_at, sqlc.arg(now)::timestamptz)
+FROM (
+    SELECT cur.id, cur.consumed_at
+    FROM refresh_tokens AS cur
+    WHERE cur.token_hash = $1 AND cur.expires_at > sqlc.arg(now)::timestamptz
+    FOR UPDATE
+) AS old
+WHERE rt.id = old.id
+RETURNING rt.user_id, rt.family_id, old.consumed_at AS previously_consumed_at;
+
+-- name: DeleteExpiredRefreshTokens :execrows
 DELETE FROM refresh_tokens
-WHERE token_hash = $1 AND expires_at > NOW()
-RETURNING user_id;
+WHERE expires_at <= $1;
 
 -- name: RevokeAllRefreshTokensByUser :exec
 DELETE FROM refresh_tokens

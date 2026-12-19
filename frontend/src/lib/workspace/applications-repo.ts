@@ -53,6 +53,7 @@ export async function createJobApplication(
     try {
       const created = await apiClient<JobApplication>('/applications', {
         method: 'POST',
+        headers: { 'Idempotency-Key': crypto.randomUUID() },
         body: { ...input, contacts: [] },
       });
       saveLocalApplications([created, ...getLocalApplications().filter((a) => a.id !== created.id)]);

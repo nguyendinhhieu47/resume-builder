@@ -1,0 +1,58 @@
+name: Migrate
+
+# Applies pending goose migrations to the production database.
+#
+# Migrations must be applied BEFORE the app version that needs them serves
+# traffic. Vercel builds and auto-promotes main at the same time as this job
+# runs on the push, so the push trigger alone races the deploy. For a PR that
+# adds a migration, run this workflow by hand BEFORE merging: Actions > Migrate >
+# Run workflow, "Use workflow from" = the PR branch, wait for it to succeed, then
+# merge (docs/05-dev-and-deploy.md section 6.5). This is safe because migrations
+# are expand/contract: they never break the version still deployed from main.
+# The push trigger stays as a safety net and is a no-op once applied.
+#
+# workflow_dispatch needs this file on the default branch; until it is there
+# (first merge), run `ezcv migrate up` from the branch checkout instead.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/migrations/**"
+  workflow_dispatch:
+
+concurrency:
+  group: migrate-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    name: Migrate production database
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_DIRECT_URL: ${{ secrets.DATABASE_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Require DATABASE_DIRECT_URL
+        run: |
+          if [ -z "$DATABASE_DIRECT_URL" ]; then
+            echo "::error::The DATABASE_DIRECT_URL repository secret is not set."
+            exit 1
+          fi
+
+      - name: Apply migrations
+        run: go run ./cmd/ezcv migrate up
+
+      - name: Migration status
+        run: go run ./cmd/ezcv migrate status

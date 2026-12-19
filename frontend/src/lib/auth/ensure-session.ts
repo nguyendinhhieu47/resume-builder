@@ -17,6 +17,15 @@ import {
   WORKSPACE_KEYS,
   writeScopedJson,
 } from '@/lib/workspace/storage';
+import {
+  payloadFingerprint,
+  resolveImportKey,
+  type PendingImportKey,
+} from '@/lib/auth/import-idempotency';
+
+// The Idempotency-Key of an unfinished guest import run, kept across retries so a lost
+// response is replayed by the server instead of importing the documents twice.
+const PENDING_IMPORT_KEY = 'ezcv_guest_import_key';
 
 export interface GuestMarker {
   guestId: string;
@@ -46,6 +55,7 @@ export function clearGuestMarker(): void {
   try {
     window.localStorage.removeItem(GUEST_MARKER_KEY);
     window.localStorage.removeItem(LOCAL_MIGRATED_KEY);
+    window.localStorage.removeItem(PENDING_IMPORT_KEY);
   } catch {
     // Ignore storage errors
   }
@@ -80,11 +90,19 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
             designConfig: d.designConfig ?? {},
             content: d.content,
           }));
-          const res = await fetch('/api/proxy/documents/import', {
+          const body = JSON.stringify({ items: payload });
+          const run = resolveImportKey(
+            readLocalJson<PendingImportKey | null>(PENDING_IMPORT_KEY, null),
+            currentGuestId,
+            payloadFingerprint(body),
+            () => crypto.randomUUID()
+          );
+          writeLocalJson<PendingImportKey>(PENDING_IMPORT_KEY, run);
+          const res = await fetch('/api/v1/documents/import', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', 'Idempotency-Key': run.key },
             credentials: 'include',
-            body: JSON.stringify({ items: payload }),
+            body,
           });
           if (!res.ok) {
             return;
@@ -101,6 +119,7 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
           }
         }
         window.localStorage.setItem(LOCAL_MIGRATED_KEY, currentGuestId);
+        window.localStorage.removeItem(PENDING_IMPORT_KEY);
       } catch {
         // Retry next time if offline
       } finally {

@@ -53,7 +53,7 @@ export type CvHistoryAction =
   | ((prev: CvDetail) => CvDetail)
   | { __op: 'undo' }
   | { __op: 'redo' }
-  | { __op: 'hydrate'; cv?: CvDetail }
+  | { __op: 'hydrate'; cv?: CvDetail; dirty?: boolean }
   | { __op: 'remoteSync'; cv: CvDetail }
   | { __op: 'markSaved' }
   | { __op: 'coalesce'; key: string; now?: number; updater: (prev: CvDetail) => CvDetail };
@@ -82,7 +82,7 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
           ...state,
           current: action.cv ?? state.current,
           hydrated: true,
-          dirty: false,
+          dirty: action.dirty ?? false,
           lastCoalesceKey: null,
           lastCoalesceAt: undefined,
         };

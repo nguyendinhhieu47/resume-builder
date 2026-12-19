@@ -53,8 +53,14 @@ func NewService(
 	}
 }
 
+// Every use case keyed by a user runs inside s.uow.WithinUserTransaction (reads
+// included), so Postgres row-level security backs the user_id filters in the
+// queries. GetPublic is the only system path here.
+
 func (s *Service) GetActiveResume(ctx context.Context, userID uuid.UUID) (domain.Document, error) {
-	doc, err := s.docs.GetLatestActiveResume(ctx, userID)
+	doc, err := uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) (domain.Document, error) {
+		return s.docs.GetLatestActiveResume(txCtx, userID)
+	})
 	if err != nil {
 		if errs.IsKind(err, errs.KindNotFound) {
 			return domain.Document{}, errs.NotFound("NO_ACTIVE_CV", "No saved CV yet")
@@ -65,46 +71,45 @@ func (s *Service) GetActiveResume(ctx context.Context, userID uuid.UUID) (domain
 }
 
 func (s *Service) List(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
-	return s.docs.ListByUser(ctx, userID, includeTrashed)
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.Document, error) {
+		return s.docs.ListByUser(txCtx, userID, includeTrashed)
+	})
+}
+
+func (s *Service) ListSummaries(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.Document, error) {
+		return s.docs.ListSummariesByUser(txCtx, userID, includeTrashed)
+	})
 }
 
 func (s *Service) Create(ctx context.Context, params domain.NewDocumentParams, isGuest ...bool) (domain.Document, error) {
 	guest := len(isGuest) > 0 && isGuest[0]
-	if params.LinkedResumeID != nil && *params.LinkedResumeID != uuid.Nil {
-		if _, err := s.docs.GetByID(ctx, params.UserID, *params.LinkedResumeID); err != nil {
-			if errs.IsKind(err, errs.KindNotFound) {
-				return domain.Document{}, errs.NotFound("LINKED_RESUME_NOT_FOUND", "Referenced resume was not found")
+	return uow.InUserTransaction(ctx, s.uow, params.UserID, func(txCtx context.Context) (domain.Document, error) {
+		if params.LinkedResumeID != nil && *params.LinkedResumeID != uuid.Nil {
+			if _, getErr := s.docs.GetByID(txCtx, params.UserID, *params.LinkedResumeID); getErr != nil {
+				if errs.IsKind(getErr, errs.KindNotFound) {
+					return domain.Document{}, errs.NotFound("LINKED_RESUME_NOT_FOUND", "Referenced resume was not found")
+				}
+				return domain.Document{}, getErr
 			}
+		}
+		doc, err := domain.NewDocument(params)
+		if err != nil {
 			return domain.Document{}, err
 		}
-	}
-	doc, err := domain.NewDocument(params)
-	if err != nil {
-		return domain.Document{}, err
-	}
-	if !guest {
-		return s.docs.Create(ctx, doc)
-	}
-
-	var created domain.Document
-	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
-		count, countErr := s.docs.CountActiveByUser(txCtx, params.UserID)
-		if countErr != nil {
-			return countErr
+		if guest {
+			count, countErr := s.docs.CountActiveByUser(txCtx, params.UserID)
+			if countErr != nil {
+				return domain.Document{}, countErr
+			}
+			if count >= GuestMaxDocuments {
+				return domain.Document{}, errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
+					"limit": GuestMaxDocuments,
+				})
+			}
 		}
-		if count >= GuestMaxDocuments {
-			return errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
-				"limit": GuestMaxDocuments,
-			})
-		}
-		d, createErr := s.docs.Create(txCtx, doc)
-		if createErr != nil {
-			return createErr
-		}
-		created = d
-		return nil
+		return s.docs.Create(txCtx, doc)
 	})
-	return created, err
 }
 
 func (s *Service) BulkImport(ctx context.Context, userID uuid.UUID, isGuest bool, items []domain.NewDocumentParams) ([]domain.Document, error) {
@@ -112,7 +117,7 @@ func (s *Service) BulkImport(ctx context.Context, userID uuid.UUID, isGuest bool
 		return make([]domain.Document, 0), nil
 	}
 	var imported []domain.Document
-	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
 		existingCount := 0
 		if isGuest {
 			c, countErr := s.docs.CountActiveByUser(txCtx, userID)
@@ -148,7 +153,9 @@ func (s *Service) BulkImport(ctx context.Context, userID uuid.UUID, isGuest bool
 }
 
 func (s *Service) Get(ctx context.Context, userID, docID uuid.UUID) (domain.Document, error) {
-	return s.docs.GetByID(ctx, userID, docID)
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) (domain.Document, error) {
+		return s.docs.GetByID(txCtx, userID, docID)
+	})
 }
 
 // Update locks the target document row inside a UnitOfWork (SELECT ... FOR UPDATE),
@@ -197,7 +204,7 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 
 	var updated domain.Document
 	var snapshotID *uuid.UUID
-	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
 		doc, getErr := s.docs.GetByIDForUpdate(txCtx, userID, docID)
 		if getErr != nil {
 			return getErr
@@ -228,7 +235,7 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 			}
 		}
 		if cmd.AutoSnapshotLabel != nil {
-			snap, snapErr := s.versions.Create(txCtx, domain.NewSnapshot(doc, cmd.AutoSnapshotLabel))
+			snap, snapErr := s.snapshot(txCtx, doc, cmd.AutoSnapshotLabel)
 			if snapErr != nil {
 				return snapErr
 			}
@@ -248,39 +255,33 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 }
 
 func (s *Service) SoftDelete(ctx context.Context, userID, docID uuid.UUID) error {
-	return s.docs.SoftDelete(ctx, userID, docID)
+	return s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
+		return s.docs.SoftDelete(txCtx, userID, docID)
+	})
 }
 
 func (s *Service) Restore(ctx context.Context, userID, docID uuid.UUID, isGuest ...bool) (domain.Document, error) {
 	guest := len(isGuest) > 0 && isGuest[0]
-	if !guest {
-		return s.docs.Restore(ctx, userID, docID)
-	}
-	var restored domain.Document
-	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
-		count, countErr := s.docs.CountActiveByUser(txCtx, userID)
-		if countErr != nil {
-			return countErr
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) (domain.Document, error) {
+		if guest {
+			count, countErr := s.docs.CountActiveByUser(txCtx, userID)
+			if countErr != nil {
+				return domain.Document{}, countErr
+			}
+			if count >= GuestMaxDocuments {
+				return domain.Document{}, errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
+					"limit": GuestMaxDocuments,
+				})
+			}
 		}
-		if count >= GuestMaxDocuments {
-			return errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
-				"limit": GuestMaxDocuments,
-			})
-		}
-		d, restErr := s.docs.Restore(txCtx, userID, docID)
-		if restErr != nil {
-			return restErr
-		}
-		restored = d
-		return nil
+		return s.docs.Restore(txCtx, userID, docID)
 	})
-	return restored, err
 }
 
 func (s *Service) Duplicate(ctx context.Context, userID, docID uuid.UUID, isGuest ...bool) (domain.Document, error) {
 	guest := len(isGuest) > 0 && isGuest[0]
 	var created domain.Document
-	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
 		if guest {
 			count, countErr := s.docs.CountActiveByUser(txCtx, userID)
 			if countErr != nil {
@@ -307,20 +308,22 @@ func (s *Service) Duplicate(ctx context.Context, userID, docID uuid.UUID, isGues
 }
 
 func (s *Service) ListVersions(ctx context.Context, userID, docID uuid.UUID) ([]domain.DocumentVersion, error) {
-	if _, err := s.docs.GetByID(ctx, userID, docID); err != nil {
-		return nil, err
-	}
-	return s.versions.ListByDocument(ctx, docID)
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.DocumentVersion, error) {
+		if _, err := s.docs.GetByID(txCtx, userID, docID); err != nil {
+			return nil, err
+		}
+		return s.versions.ListByDocument(txCtx, docID)
+	})
 }
 
 func (s *Service) CreateVersion(ctx context.Context, userID, docID uuid.UUID, label *string) (domain.DocumentVersion, error) {
 	var created domain.DocumentVersion
-	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
 		doc, getErr := s.docs.GetByID(txCtx, userID, docID)
 		if getErr != nil {
 			return getErr
 		}
-		ver, createErr := s.versions.Create(txCtx, domain.NewSnapshot(doc, label))
+		ver, createErr := s.snapshot(txCtx, doc, label)
 		if createErr != nil {
 			return createErr
 		}
@@ -337,7 +340,7 @@ func (s *Service) RestoreVersion(ctx context.Context, userID, docID, versionID u
 	if len(autoSnapshotLabel) > 0 {
 		snapLabel = autoSnapshotLabel[0]
 	}
-	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
 		doc, docErr := s.docs.GetByIDForUpdate(txCtx, userID, docID)
 		if docErr != nil {
 			return docErr
@@ -347,7 +350,7 @@ func (s *Service) RestoreVersion(ctx context.Context, userID, docID, versionID u
 			return verErr
 		}
 		if snapLabel != nil {
-			snap, snapErr := s.versions.Create(txCtx, domain.NewSnapshot(doc, snapLabel))
+			snap, snapErr := s.snapshot(txCtx, doc, snapLabel)
 			if snapErr != nil {
 				return snapErr
 			}
@@ -376,4 +379,17 @@ func (s *Service) GetPublic(ctx context.Context, username, slug, password string
 		doc.ViewCount++
 	}
 	return doc, nil
+}
+
+// snapshot stores a version and prunes history beyond MaxVersionsPerDocument.
+// It must run inside the caller's transaction so insert and prune are atomic.
+func (s *Service) snapshot(ctx context.Context, doc domain.Document, label *string) (domain.DocumentVersion, error) {
+	ver, err := s.versions.Create(ctx, domain.NewSnapshot(doc, label))
+	if err != nil {
+		return domain.DocumentVersion{}, err
+	}
+	if _, err := s.versions.Prune(ctx, doc.ID, domain.MaxVersionsPerDocument); err != nil {
+		return domain.DocumentVersion{}, err
+	}
+	return ver, nil
 }

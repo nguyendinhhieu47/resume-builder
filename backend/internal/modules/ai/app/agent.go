@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
-	docdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 )
 
 const (
@@ -43,74 +42,6 @@ type ChatResult struct {
 	Steps     int
 }
 
-type resolvedProvider struct {
-	Name    string
-	BaseURL string
-	APIKey  string
-	Model   string
-	Enabled bool
-}
-
-func (s *Service) resolveProviderConfig(providerRaw, apiKeyRaw, modelRaw, baseURLRaw string) (resolvedProvider, error) {
-	provider := strings.ToLower(strings.TrimSpace(providerRaw))
-	if provider == "" {
-		provider = "builtin"
-	}
-	apiKey := strings.TrimSpace(apiKeyRaw)
-	model := strings.TrimSpace(modelRaw)
-
-	switch provider {
-	case "openai":
-		if apiKey == "" {
-			apiKey = strings.TrimSpace(s.defaults.OpenAIAPIKey)
-		}
-		if apiKey == "" {
-			return resolvedProvider{Name: "builtin"}, nil
-		}
-		baseURL, err := resolveSafeBaseURL(baseURLRaw, "https://api.openai.com/v1", s.defaults.OllamaBaseURL)
-		if err != nil {
-			return resolvedProvider{}, err
-		}
-		if model == "" {
-			model = "gpt-4o-mini"
-		}
-		return resolvedProvider{Name: "openai", BaseURL: baseURL, APIKey: apiKey, Model: model, Enabled: true}, nil
-
-	case "gemini":
-		if apiKey == "" {
-			apiKey = strings.TrimSpace(s.defaults.GeminiAPIKey)
-		}
-		if apiKey == "" {
-			return resolvedProvider{Name: "builtin"}, nil
-		}
-		baseURL, err := resolveSafeBaseURL(baseURLRaw, "https://generativelanguage.googleapis.com/v1beta/openai", s.defaults.OllamaBaseURL)
-		if err != nil {
-			return resolvedProvider{}, err
-		}
-		if model == "" {
-			model = "gemini-2.5-flash"
-		}
-		return resolvedProvider{Name: "gemini", BaseURL: baseURL, APIKey: apiKey, Model: model, Enabled: true}, nil
-
-	case "ollama":
-		defaultOllama := strings.TrimRight(s.defaults.OllamaBaseURL, "/")
-		baseURL, err := resolveSafeBaseURL(baseURLRaw, defaultOllama, defaultOllama)
-		if err != nil {
-			return resolvedProvider{}, err
-		}
-		if baseURL == "" {
-			return resolvedProvider{Name: "builtin"}, nil
-		}
-		if model == "" {
-			model = "llama3.2"
-		}
-		return resolvedProvider{Name: "ollama", BaseURL: baseURL, APIKey: apiKey, Model: model, Enabled: true}, nil
-
-	default:
-		return resolvedProvider{Name: "builtin"}, nil
-	}
-}
-
 func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.ChatEvent)) (ChatResult, error) {
 	started := time.Now()
 	safeEmit := func(ev domain.ChatEvent) {
@@ -119,7 +50,7 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 		}
 	}
 
-	prov, err := s.resolveProviderConfig(cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
+	prov, err := resolveProvider(s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
 	if err != nil {
 		safeEmit(domain.ChatEvent{Type: "error", Error: err.Error()})
 		return ChatResult{}, err
@@ -188,11 +119,12 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 	for step := 1; step <= maxAgentSteps; step++ {
 		steps = step
 		resp, callErr := s.gateway.CompleteWithTools(loopCtx, domain.ToolCompletionRequest{
-			BaseURL:  prov.BaseURL,
-			APIKey:   prov.APIKey,
-			Model:    prov.Model,
-			Messages: messages,
-			Tools:    tools,
+			BaseURL:        prov.BaseURL,
+			ClientSupplied: prov.ClientSupplied,
+			APIKey:         prov.APIKey,
+			Model:          prov.Model,
+			Messages:       messages,
+			Tools:          tools,
 		})
 		if callErr != nil {
 			s.logger.ErrorContext(ctx, "ai tool completion failed",
@@ -254,11 +186,12 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 		if dupDetected || step == maxAgentSteps {
 			// Ask once for a clean final summary without tools if loop hit cap
 			summaryResp, sumErr := s.gateway.CompleteWithTools(loopCtx, domain.ToolCompletionRequest{
-				BaseURL:  prov.BaseURL,
-				APIKey:   prov.APIKey,
-				Model:    prov.Model,
-				Messages: messages,
-				Tools:    nil,
+				BaseURL:        prov.BaseURL,
+				ClientSupplied: prov.ClientSupplied,
+				APIKey:         prov.APIKey,
+				Model:          prov.Model,
+				Messages:       messages,
+				Tools:          nil,
 			})
 			if sumErr == nil && strings.TrimSpace(summaryResp.Content) != "" {
 				finalReply = strings.TrimSpace(summaryResp.Content)
@@ -646,6 +579,3 @@ func nonEmptyStr(v, fallback string) string {
 	}
 	return fallback
 }
-
-// Keep unused import check happy when docdomain constants are used across files.
-var _ = docdomain.DocTypeResume

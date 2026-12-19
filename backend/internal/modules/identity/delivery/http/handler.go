@@ -70,12 +70,14 @@ func toUserDTO(u domain.User) UserDTO {
 	}
 }
 
+// RateLimiters holds the auth endpoint policies. A nil Store disables them.
 type RateLimiters struct {
-	Guest      *ratelimit.Limiter
-	LoginIP    *ratelimit.Limiter
-	LoginEmail *ratelimit.Limiter
-	RegisterIP *ratelimit.Limiter
-	RefreshIP  *ratelimit.Limiter
+	Store      ratelimit.Store
+	Guest      ratelimit.Policy
+	LoginIP    ratelimit.Policy
+	LoginEmail ratelimit.Policy
+	RegisterIP ratelimit.Policy
+	RefreshIP  ratelimit.Policy
 }
 
 type Handler struct {
@@ -115,7 +117,7 @@ func (h *Handler) Routes() chi.Router {
 }
 
 func (h *Handler) Guest(w http.ResponseWriter, r *http.Request) {
-	if h.limiters.Guest != nil && !h.limiters.Guest.Allow(ratelimit.ClientIP(r)) {
+	if !h.limiters.Guest.Permit(r.Context(), h.limiters.Store, ratelimit.ClientIP(r)) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many guest sessions created from this IP; please try again later"))
 		return
 	}
@@ -149,7 +151,7 @@ func (h *Handler) GuestSummary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
-	if h.limiters.RegisterIP != nil && !h.limiters.RegisterIP.Allow(ratelimit.ClientIP(r)) {
+	if !h.limiters.RegisterIP.Permit(r.Context(), h.limiters.Store, ratelimit.ClientIP(r)) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many registration attempts; please try again later"))
 		return
 	}
@@ -181,7 +183,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	ip := ratelimit.ClientIP(r)
-	if h.limiters.LoginIP != nil && !h.limiters.LoginIP.Allow(ip) {
+	if !h.limiters.LoginIP.Permit(r.Context(), h.limiters.Store, ip) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many login attempts; please try again later"))
 		return
 	}
@@ -191,7 +193,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	normEmail := strings.ToLower(strings.TrimSpace(req.Email))
-	if normEmail != "" && h.limiters.LoginEmail != nil && !h.limiters.LoginEmail.Allow("email:"+normEmail) {
+	if normEmail != "" && !h.limiters.LoginEmail.Permit(r.Context(), h.limiters.Store, "email:"+normEmail) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many login attempts for this account; please try again later"))
 		return
 	}
@@ -221,7 +223,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
-	if h.limiters.RefreshIP != nil && !h.limiters.RefreshIP.Allow(ratelimit.ClientIP(r)) {
+	if !h.limiters.RefreshIP.Permit(r.Context(), h.limiters.Store, ratelimit.ClientIP(r)) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many token refresh requests; please try again later"))
 		return
 	}
