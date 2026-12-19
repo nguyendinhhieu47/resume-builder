@@ -3,43 +3,28 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Play } from 'lucide-react';
+import { getTemplateById } from '@/features/cv-workbench/lib/templates';
 
 interface HeroSectionProps {
   onNavigate?: (page: 'portfolio' | 'blog', hash?: string) => void;
 }
 
-const SHOWCASE_TEMPLATES = [
-  {
-    id: 'lapras',
-    name: 'Lapras',
-    image: '/templates/jpg/lapras.jpg',
-    variant: 'edge' as const,
-  },
-  {
-    id: 'onyx',
-    name: 'Onyx ATS Standard',
-    image: '/templates/jpg/onyx.jpg',
-    variant: 'side' as const,
-  },
-  {
-    id: 'bronzor',
-    name: 'Bronzor Modern',
-    image: '/templates/jpg/bronzor.jpg',
-    variant: 'center' as const,
-  },
-  {
-    id: 'chikorita',
-    name: 'Chikorita Clean',
-    image: '/templates/jpg/chikorita.jpg',
-    variant: 'side' as const,
-  },
-  {
-    id: 'azurill',
-    name: 'Azurill',
-    image: '/templates/jpg/azurill.jpg',
-    variant: 'edge' as const,
-  },
-];
+/**
+ * Hero cards show EzCV's own templates: names and preview images come from the template catalog
+ * (the same renders the template gallery uses), so the hero never drifts from what users can pick.
+ */
+const SHOWCASE_TEMPLATES = (
+  [
+    { id: 'terminal-noir', variant: 'edge' },
+    { id: 'harvard-ats-clean', variant: 'side' },
+    { id: 'modern-split', variant: 'center' },
+    { id: 'executive-serif', variant: 'side' },
+    { id: 'corporate-clean', variant: 'edge' },
+  ] as const
+).map(({ id, variant }) => {
+  const template = getTemplateById(id);
+  return { id: template.id, name: template.name, image: template.imageUrl, variant };
+});
 
 export function HeroSection({}: HeroSectionProps) {
   const t = useTranslations('editorial.hero');
@@ -86,8 +71,8 @@ export function HeroSection({}: HeroSectionProps) {
                 <Image
                   src={tpl.image}
                   alt={tpl.name}
-                  width={420}
-                  height={540}
+                  width={640}
+                  height={906}
                   sizes="(max-width: 768px) 60vw, 420px"
                   className="hero__cv-img"
                   priority={tpl.variant === 'center'}

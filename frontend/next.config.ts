@@ -31,6 +31,9 @@ const nextConfig: NextConfig = {
   },
 
   images: {
+    // Vercel Services (beta) does not route /_next/image to the Next.js service (it returns 404),
+    // so images are served as the static files they already are (small pre-sized webp previews).
+    unoptimized: true,
     remotePatterns: [],
   },
 };
