@@ -1,49 +1,35 @@
 'use client';
 
-import React, { Suspense, useEffect, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import {
   Briefcase,
   Cpu,
-  Eraser,
   FileText,
   Home,
   LayoutTemplate,
-  LogOut,
   Moon,
-  Shield,
+  MoreHorizontal,
   Sun,
   Trash2,
-  User,
 } from 'lucide-react';
 import { useTheme } from '@/lib/theme';
 import {
-  broadcastAuthEvent,
   getClientSessionSnapshot,
   getServerSessionSnapshot,
   subscribeAuthBroadcast,
   subscribeClientSession,
 } from '@/lib/auth/client-session';
-import {
-  clearAllWorkspaceClientData,
-  clearGuestWorkspaceClientData,
-  isSharedPcMode,
-  setSharedPcMode,
-} from '@/lib/workspace-store';
+import { clearAllWorkspaceClientData, clearGuestWorkspaceClientData } from '@/lib/workspace-store';
 import { LanguageSwitcher } from '../language-switcher';
+import { WorkspaceAccount } from './workspace-account';
+import { WorkspaceMoreSheet } from './workspace-more-sheet';
 import styles from './workspace-shell.module.css';
 
 interface WorkspaceShellProps {
   children: React.ReactNode;
-}
-
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'U';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
 function WorkspaceSidebarContent() {
@@ -57,15 +43,6 @@ function WorkspaceSidebarContent() {
     getClientSessionSnapshot,
     getServerSessionSnapshot
   );
-  const [sharedPc, setSharedPc] = useState(false);
-
-  useEffect(() => {
-    const raf = window.requestAnimationFrame(() => {
-      setSharedPc(isSharedPcMode());
-    });
-    return () => window.cancelAnimationFrame(raf);
-  }, []);
-
   useEffect(() => {
     if (sessionUser && !sessionUser.isAnonymous) {
       clearGuestWorkspaceClientData();
@@ -96,43 +73,6 @@ function WorkspaceSidebarContent() {
   const isTemplatesActive = pathname.startsWith('/dashboard/templates');
   const isTrackerActive = pathname.startsWith('/applications');
   const isIntegrationsActive = pathname.startsWith('/settings');
-
-  const handleLogout = async () => {
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Ignore network errors and clear client session view cleanly
-    }
-    clearAllWorkspaceClientData();
-    broadcastAuthEvent('logout');
-    router.push('/');
-    router.refresh();
-  };
-
-  const handleToggleSharedPc = () => {
-    const next = !sharedPc;
-    setSharedPcMode(next);
-    setSharedPc(next);
-  };
-
-  const handleClearGuestSession = async () => {
-    if (typeof window !== 'undefined' && !window.confirm(t('clearGuestConfirm'))) {
-      return;
-    }
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' });
-    } catch {
-      // Clear local guest state even when offline
-    }
-    clearAllWorkspaceClientData();
-    broadcastAuthEvent('guest-reset');
-    if (pathname === '/dashboard' && !searchParams.toString()) {
-      window.location.reload();
-    } else {
-      router.replace('/dashboard');
-      router.refresh();
-    }
-  };
 
   return (
     <>
@@ -228,66 +168,7 @@ function WorkspaceSidebarContent() {
           </button>
         </div>
 
-        {sessionUser && !sessionUser.isAnonymous ? (
-          <div className={styles.accountBox}>
-            <span className={styles.avatar}>{getInitials(sessionUser.name)}</span>
-            <div className={styles.accountMeta}>
-              <span className={styles.accountName}>{sessionUser.name}</span>
-              <span className={styles.accountSub}>@{sessionUser.username || 'user'}</span>
-            </div>
-            <button
-              type="button"
-              className={styles.iconActionBtn}
-              onClick={() => void handleLogout()}
-              title={t('signOut')}
-              aria-label={t('signOut')}
-            >
-              <LogOut size={13} />
-            </button>
-          </div>
-        ) : (
-          <div>
-            <Link
-              href={sessionUser?.isAnonymous ? '/register' : '/login'}
-              className={styles.accountBox}
-            >
-              <span className={styles.avatar}>
-                <User size={14} />
-              </span>
-              <div className={styles.accountMeta}>
-                <span className={styles.accountName}>{t('guestMode')}</span>
-                <span className={styles.accountSub}>
-                  {sharedPc
-                    ? t('sharedPcActiveHint')
-                    : sessionUser?.isAnonymous
-                      ? t('saveGuestAccount')
-                      : t('signInToSync')}
-                </span>
-              </div>
-            </Link>
-            <div className={styles.guestSafetyRow}>
-              <button
-                type="button"
-                className={`${styles.guestSafetyBtn} ${sharedPc ? styles.guestSafetyBtnActive : ''}`}
-                onClick={handleToggleSharedPc}
-                title={t('sharedPcActiveHint')}
-                aria-pressed={sharedPc}
-              >
-                <Shield size={12} />
-                <span>{t('sharedPcMode')}</span>
-              </button>
-              <button
-                type="button"
-                className={styles.guestSafetyBtn}
-                onClick={() => void handleClearGuestSession()}
-                title={t('clearGuestSession')}
-              >
-                <Eraser size={12} />
-                <span>{t('clearGuestSession')}</span>
-              </button>
-            </div>
-          </div>
-        )}
+        <WorkspaceAccount />
       </aside>
     </>
   );
@@ -298,13 +179,15 @@ function WorkspaceMobileChrome() {
   const searchParams = useSearchParams();
   const t = useTranslations('common.workspace');
   const { theme, toggleTheme, mounted } = useTheme();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const closeMore = useCallback(() => setMoreOpen(false), []);
 
   const tab = searchParams.get('tab');
   const onDashboard = pathname === '/dashboard';
   const isDocsActive = onDashboard && tab !== 'trash';
   const isTemplatesActive = pathname.startsWith('/dashboard/templates');
   const isTrackerActive = pathname.startsWith('/applications');
-  const isIntegrationsActive = pathname.startsWith('/settings');
+  const isMoreActive = pathname.startsWith('/settings') || (onDashboard && tab === 'trash');
 
   return (
     <>
@@ -351,14 +234,19 @@ function WorkspaceMobileChrome() {
           <Briefcase size={18} />
           <span>{t('jobTracker')}</span>
         </Link>
-        <Link
-          href="/settings/integrations"
-          className={`${styles.mobileTab} ${isIntegrationsActive ? styles.mobileTabActive : ''}`}
+        <button
+          type="button"
+          className={`${styles.mobileTab} ${isMoreActive || moreOpen ? styles.mobileTabActive : ''}`}
+          onClick={() => setMoreOpen(true)}
+          aria-haspopup="dialog"
+          aria-expanded={moreOpen}
         >
-          <Cpu size={18} />
-          <span>MCP</span>
-        </Link>
+          <MoreHorizontal size={18} />
+          <span>{t('more')}</span>
+        </button>
       </nav>
+
+      <WorkspaceMoreSheet open={moreOpen} onClose={closeMore} />
     </>
   );
 }

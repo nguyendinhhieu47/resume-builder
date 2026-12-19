@@ -47,6 +47,7 @@ import {
   readInlineFieldValue,
   type HighlightSectionId,
 } from '../../lib/inline-field-binding';
+import { useIsCompactLayout } from '@/lib/use-media-query';
 import { getTemplateById } from '../../lib/templates';
 import { PdfInlineFieldEditor, type CanvasPageRect } from './pdf-inline-field-editor';
 import { PdfPageOverlay } from './pdf-page-overlay';
@@ -183,7 +184,10 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     at: number;
   } | null>(null);
 
+  // Tapping tiny text on a phone-sized page is too imprecise: compact screens edit through the forms.
+  const isCompactLayout = useIsCompactLayout();
   const inlineEditEnabled =
+    !isCompactLayout &&
     (viewMode === 'split' || viewMode === 'preview') &&
     !hoveredTemplateId &&
     !xrayMode &&
@@ -622,7 +626,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
         generatingPreview: tCanvas('generatingPreview'),
       }}
       renderPageOverlay={
-        setSelection && !hoveredTemplateId
+        setSelection && !hoveredTemplateId && !isCompactLayout
           ? ({ pageIndex }) => (
               <PdfPageOverlay
                 pageIndex={pageIndex}

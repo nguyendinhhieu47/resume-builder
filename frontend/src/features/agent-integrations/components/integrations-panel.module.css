@@ -67,6 +67,13 @@
   }
 }
 
+@media (max-width: 640px) {
+  .page {
+    padding: 24px 16px 96px;
+    gap: 20px;
+  }
+}
+
 .input,
 .select {
   background: var(--bg-sunken);

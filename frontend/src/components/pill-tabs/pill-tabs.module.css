@@ -64,6 +64,12 @@
   color: var(--interactive-text);
 }
 
+/* Until the sliding indicator has been measured (server render, slow hydration), the active tab
+   paints its own background so its dark label never sits on the dark track. */
+.tablist:not([data-indicator-ready]) .tabActive {
+  background-color: var(--interactive-bg);
+}
+
 .tablistCompact {
   flex-wrap: nowrap;
   padding: 3px;

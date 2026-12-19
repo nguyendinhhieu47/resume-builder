@@ -488,11 +488,33 @@
   .toolbarWrap {
     padding: 0 var(--p-sp-16);
   }
+  .filterBar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--p-sp-12);
+  }
+  /* One swipeable row of category pills instead of a wrapped block. */
+  .categoryScroller {
+    display: flex;
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .categoryScroller::-webkit-scrollbar {
+    display: none;
+  }
+  .categoryScroller > * {
+    flex-shrink: 0;
+  }
   .searchWrap {
     width: 100%;
+    min-width: 0;
   }
   .templatesGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--p-sp-16) var(--p-sp-12);
     padding: 0 var(--p-sp-16);
   }
   .modalBody {
@@ -501,11 +523,5 @@
   .modalPreviewSide {
     border-right: none;
     border-bottom: 1px solid var(--border-secondary);
-  }
-}
-
-@media (max-width: 440px) {
-  .templatesGrid {
-    grid-template-columns: 1fr;
   }
 }

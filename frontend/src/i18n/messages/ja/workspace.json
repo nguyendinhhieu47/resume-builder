@@ -273,6 +273,7 @@
     "pdfSuccess": "カバーレターの PDF をダウンロードしました！",
     "pdfError": "PDF 出力エラー — 印刷ダイアログを開きます...",
     "wordSuccess": "Word ファイルをダウンロードしました！",
-    "jsonSuccess": "JSON をエクスポートしました！"
+    "jsonSuccess": "JSON をエクスポートしました！",
+    "mobileNavAria": "カバーレターツール"
   }
 }

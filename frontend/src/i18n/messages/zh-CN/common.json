@@ -28,7 +28,9 @@
     "sharedPcMode": "公用电脑模式",
     "sharedPcActiveHint": "仅在当前浏览器会话临时保存",
     "clearGuestSession": "清除访客数据",
-    "clearGuestConfirm": "确定要清除此设备上的所有访客简历与临时数据吗？"
+    "clearGuestConfirm": "确定要清除此设备上的所有访客简历与临时数据吗？",
+    "more": "更多",
+    "close": "关闭"
   },
   "footer": {
     "company": "EzCV · ATS 简历构建器",

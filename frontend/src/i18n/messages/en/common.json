@@ -28,7 +28,9 @@
     "sharedPcMode": "Shared PC",
     "sharedPcActiveHint": "Session-only storage while browser is open",
     "clearGuestSession": "Clear guest data",
-    "clearGuestConfirm": "Remove all guest CVs and temporary data from this browser?"
+    "clearGuestConfirm": "Remove all guest CVs and temporary data from this browser?",
+    "more": "More",
+    "close": "Close"
   },
   "footer": {
     "company": "EzCV · ATS CV Builder",

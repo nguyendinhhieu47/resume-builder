@@ -1124,3 +1124,37 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ── Phones and portrait tablets ──────────────────────────────────────── */
+@media (max-width: 899px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--p-sp-12);
+  }
+
+  .input,
+  .textarea {
+    padding: 10px 12px;
+  }
+
+  .iconBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .accordionTitle {
+    letter-spacing: 0.02em;
+  }
+
+  .accordionDesc {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .drillRow {
+    gap: 8px;
+    padding: 12px;
+  }
+}

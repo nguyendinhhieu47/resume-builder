@@ -635,5 +635,15 @@
       "finance": "Tài chính & Doanh nghiệp",
       "creative": "Sáng tạo & Sản phẩm"
     }
+  },
+  "mobileNav": {
+    "aria": "Công cụ soạn CV",
+    "edit": "Soạn",
+    "templates": "Mẫu",
+    "design": "Thiết kế",
+    "ai": "AI",
+    "check": "Kiểm tra",
+    "preview": "Xem trước",
+    "closePreview": "Đóng xem trước"
   }
 }

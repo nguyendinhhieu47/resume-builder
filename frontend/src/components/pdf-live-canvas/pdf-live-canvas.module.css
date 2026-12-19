@@ -4,6 +4,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* A page zoomed wider than the viewport starts at the left edge instead of overflowing
+     both sides, where the left part could not be scrolled to. */
+  align-items: safe center;
   position: relative;
   background-color: var(--bg-sunken);
   overflow: auto;

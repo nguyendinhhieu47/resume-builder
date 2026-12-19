@@ -273,6 +273,7 @@
     "pdfSuccess": "求職信 PDF 已下載！",
     "pdfError": "PDF 匯出發生錯誤 — 正在開啟列印視窗...",
     "wordSuccess": "Word 文件已下載！",
-    "jsonSuccess": "JSON 已匯出！"
+    "jsonSuccess": "JSON 已匯出！",
+    "mobileNavAria": "求職信工具"
   }
 }

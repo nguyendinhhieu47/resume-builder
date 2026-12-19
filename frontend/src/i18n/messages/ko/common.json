@@ -28,7 +28,9 @@
     "sharedPcMode": "공용 PC 모드",
     "sharedPcActiveHint": "현재 브라우저 세션 동안만 임시 저장",
     "clearGuestSession": "게스트 데이터 삭제",
-    "clearGuestConfirm": "이 기기에서 모든 게스트 이력서와 임시 데이터를 삭제하시겠습니까?"
+    "clearGuestConfirm": "이 기기에서 모든 게스트 이력서와 임시 데이터를 삭제하시겠습니까?",
+    "more": "더보기",
+    "close": "닫기"
   },
   "footer": {
     "company": "EzCV · ATS 이력서 빌더",

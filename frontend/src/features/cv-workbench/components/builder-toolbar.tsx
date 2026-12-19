@@ -223,7 +223,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
               {cv.content.personalInfo.fullName || tWorkbench('experience.untitledRole')}
             </h2>
             <div className={styles.statusRow}>
-              <span>
+              <span className={styles.statusText}>
                 {saveStatus === 'saving'
                   ? tWorkbench('toolbar.saving')
                   : tWorkbench('toolbar.savedLocally')}
@@ -281,7 +281,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
 
           <button
             type="button"
-            className={styles.iconPillBtn}
+            className={`${styles.iconPillBtn} ${styles.wideOnly}`}
             onClick={() => setHistoryModalOpen(true)}
             title={`${tWorkbench('toolbar.history')} (${versions.length})`}
             aria-label={tWorkbench('toolbar.history')}
@@ -306,7 +306,9 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                 title={tWorkbench('toolbar.exportPdf')}
               >
                 <Download size={13} />
-                <span>{isExportingPdf ? 'Compiling...' : tWorkbench('toolbar.exportPdf')}</span>
+                <span className={styles.exportLabel}>
+                  {isExportingPdf ? 'Compiling...' : tWorkbench('toolbar.exportPdf')}
+                </span>
               </button>
               <button
                 type="button"
@@ -464,6 +466,20 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                 </div>
 
                 <div className={styles.moreMenuDivider} />
+
+                {/* On narrow screens the history button moves from the toolbar into this menu. */}
+                <button
+                  type="button"
+                  role="menuitem"
+                  className={`${styles.exportMenuItem} ${styles.compactOnly}`}
+                  onClick={() => {
+                    setMoreMenuOpen(false);
+                    setHistoryModalOpen(true);
+                  }}
+                >
+                  <History size={14} />
+                  <span>{tWorkbench('toolbar.history')}</span>
+                </button>
 
                 <button
                   type="button"

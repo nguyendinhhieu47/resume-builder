@@ -635,5 +635,15 @@
       "finance": "금융·비즈니스",
       "creative": "디자인·프로덕트"
     }
+  },
+  "mobileNav": {
+    "aria": "이력서 도구",
+    "edit": "편집",
+    "templates": "템플릿",
+    "design": "디자인",
+    "ai": "AI",
+    "check": "점검",
+    "preview": "미리보기",
+    "closePreview": "미리보기 닫기"
   }
 }

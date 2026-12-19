@@ -38,6 +38,7 @@ import {
   exportCoverLetterWord,
 } from '../lib/export-cover-letter';
 import styles from './cover-letter-workbench.module.css';
+import { CoverLetterMobileNav, type CoverLetterMobileView } from './cover-letter-mobile-nav';
 
 interface CoverLetterWorkbenchProps {
   documentId?: string;
@@ -81,6 +82,8 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null);
   const [renderingPdf, setRenderingPdf] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // Phones and portrait tablets show one part at a time (see CoverLetterMobileNav).
+  const [mobileView, setMobileView] = useState<CoverLetterMobileView>('edit');
 
   const notify = (msg: string) => {
     setToast(msg);
@@ -426,10 +429,10 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
         </div>
       </header>
 
-      <div className={styles.workspace}>
+      <div className={styles.workspace} data-mobile-view={mobileView}>
         <aside className={styles.editorPane}>
           {/* AI Tailor Card */}
-          <section className={styles.sectionCard}>
+          <section className={`${styles.sectionCard} ${styles.aiCard}`}>
             <h2 className={styles.sectionTitle}>
               <span>{t('aiDraftTitle')}</span>
               <button
@@ -760,7 +763,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
         </aside>
 
         {/* Live PDF.js Cover Letter Preview (100% Identical to Exported PDF) */}
-        <section style={{ height: '100%', overflow: 'hidden' }}>
+        <section className={styles.previewSection}>
           <PdfLiveCanvas
             blob={pdfBlob}
             rendering={renderingPdf}
@@ -777,6 +780,8 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
           />
         </section>
       </div>
+
+      <CoverLetterMobileNav value={mobileView} onChange={setMobileView} />
 
       {toast && <div className={styles.toast}>{toast}</div>}
     </div>

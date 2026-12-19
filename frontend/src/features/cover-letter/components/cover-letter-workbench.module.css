@@ -305,9 +305,124 @@
   animation: ez-toast-in 240ms var(--p-ease-spring);
 }
 
-@media (max-width: 980px) {
+.previewSection {
+  height: 100%;
+  overflow: hidden;
+}
+
+.mobileNav {
+  display: none;
+}
+
+@media (min-width: 900px) and (max-width: 980px) {
   .workspace {
     grid-template-columns: 1fr;
     overflow-y: auto;
   }
+}
+
+/* ── Phones and portrait tablets: one part at a time, bottom bar ───────── */
+@media (max-width: 899px) {
+  .root {
+    height: 100%;
+  }
+
+  .toolbar {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+
+  .leftGroup {
+    min-width: 0;
+  }
+
+  .titleInput {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .statusText {
+    display: none;
+  }
+
+  /* Row 1: back, title, export. Row 2: the two secondary actions, side by side. */
+  .leftGroup {
+    flex: 1 1 55%;
+  }
+
+  .rightGroup {
+    display: contents;
+  }
+
+  .exportWrap {
+    order: 1;
+  }
+
+  .rightGroup > :not(.exportWrap) {
+    order: 2;
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+    min-height: 36px;
+  }
+
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .editorPane {
+    border-right: none;
+    padding: 16px;
+    gap: 16px;
+  }
+
+  .grid2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .workspace[data-mobile-view='edit'] .aiCard,
+  .workspace[data-mobile-view='ai'] .editorPane > :not(.aiCard),
+  .workspace:not([data-mobile-view='preview']) .previewSection,
+  .workspace[data-mobile-view='preview'] .editorPane {
+    display: none;
+  }
+
+  .mobileNav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    flex-shrink: 0;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    background-color: var(--bg-secondary);
+    border-top: 1px solid var(--border-primary);
+  }
+
+  .mobileNavItem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    border: none;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--text-tertiary);
+    font-size: 11px;
+    font-weight: 500;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .mobileNavItem[aria-current='page'] {
+    color: var(--text-primary);
+    font-weight: 700;
+  }
+
+  .mobileNavItem[aria-current='page'] svg {
+    color: var(--signal-accent);
+  }
+}
+
+/* While typing, the on-screen keyboard needs the room. */
+:global(body:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, select):focus)) .mobileNav {
+  display: none;
 }
