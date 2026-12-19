@@ -46,10 +46,18 @@ jobs:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
 
+      # Covers every sqlc.yaml block: internal/modules/*/infra/sqlcgen and
+      # internal/platform/{ratelimit,idempotency}/sqlcgen, including new files.
       - name: Check sqlc generated code
         run: |
           go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate
-          git diff --exit-code internal/modules
+          git diff --exit-code -- internal
+          untracked="$(git ls-files --others --exclude-standard -- internal)"
+          if [ -n "$untracked" ]; then
+            echo "::error::sqlc generated files that are not committed:"
+            echo "$untracked"
+            exit 1
+          fi
 
       - uses: golangci/golangci-lint-action@v9
         with:
