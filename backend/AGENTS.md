@@ -91,7 +91,7 @@ backend/
 - Statements stay idempotent (`IF NOT EXISTS`, guarded `DO` blocks): databases created before goose have the 0001-0003 schema but no `goose_db_version` table.
 - Expand/contract: never drop or rename a column/table in the same migration that the deployed code stops reading it.
 - Roles are cluster-wide: guard `CREATE ROLE` / `GRANT role` against concurrent creation (see `0007`) and never drop a shared role in a Down section. The migrating user must be the user the API connects as (on Supabase both are `postgres`), because `0007` grants it `ezcv_user_scope`.
-- Apply with `ezcv migrate up` (CI `migrate.yml` on `main`, compose `migrate` service locally). It connects with `DATABASE_DIRECT_URL` when set, else `DATABASE_URL`, and holds a Postgres advisory lock. `ezcv api` migrates on startup only when `AUTO_MIGRATE=true` (default `false`).
+- Apply with `ezcv migrate up` (CI `migrate.yml`, run by hand on the PR branch before merging because Vercel auto-promotes `main`; compose `migrate` service locally). It reads only `APP_ENV` and the database URLs (`config.LoadDatabase`), connects with `DATABASE_DIRECT_URL` when set, else `DATABASE_URL`, and holds a Postgres advisory lock. `ezcv api` migrates on startup only when `AUTO_MIGRATE=true` (default `false`).
 - Postgres-backed tests carry `//go:build integration` and get a fresh migrated database from `pgtest.New(t)` (needs Docker).
 
 ## 6. Mandatory Verification Before Completion
@@ -111,5 +111,5 @@ If Docker containers are running, rebuild and verify health (`docker compose up 
 - The root `vercel.json` runs this module as the native Go service `backend` with entrypoint `api/index.go` (package `handler`, `func Handler`); `cmd/ezcv` and the `Dockerfile` stay maintained for local compose and as the container fallback. See `docs/05-dev-and-deploy.md` section 6 for the guide and the owner verification gate.
 - Instances scale to zero and run concurrently: never rely on in-process state across requests (rate limits, idempotency and maintenance state live in Postgres). A per-instance cache is allowed only as an optimisation with a bounded TTL.
 - Migrate first, then deploy. A new app version that needs a migration (for example `0008` idempotency keys) must not serve traffic before it is applied.
-- Production env: `TRUST_PROXY_HEADERS=true`, `ALLOWED_ORIGINS` (replaces the default list), `CRON_SECRET` (>= 16 chars, startup fails without it in staging/production) and `DATABASE_URL` on the Supabase transaction pooler. The API must connect as the role that ran the migrations (`0007` grants `ezcv_user_scope` to it).
+- Production env: `TRUST_PROXY_HEADERS=true` (on both services), `ALLOWED_ORIGINS` (extra origins beyond same-origin requests, which `OriginGuard` always accepts; replaces the default list), `CRON_SECRET` (>= 16 chars, startup fails without it in staging/production) and `DATABASE_URL` on the Supabase transaction pooler. The API must connect as the role that ran the migrations (`0007` grants `ezcv_user_scope` to it).
 - Cron and schedule times are UTC.

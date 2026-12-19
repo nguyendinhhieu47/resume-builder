@@ -51,7 +51,7 @@ flowchart LR
 ### 3 quyết định kiến trúc cốt lõi cần nhớ
 
 1. **Next.js đóng vai trò BFF (Backend-for-Frontend) & Edge Guard giữ phiên đăng nhập**:
-   - Browser không tự giữ JWT thô trong `localStorage`; JWT nằm trong **HttpOnly cookies** do các route `/api/auth/{guest,logout,refresh}` và Server Action đăng nhập/đăng ký đặt; trình duyệt gọi Go API trực tiếp cùng origin qua `/api/v1/*`, Go kiểm tra Origin (`ALLOWED_ORIGINS`) với request dùng cookie và `apiClient` tự refresh khi access token hết hạn.
+   - Browser không tự giữ JWT thô trong `localStorage`; JWT nằm trong **HttpOnly cookies** do các route `/api/auth/{guest,logout,refresh}` và Server Action đăng nhập/đăng ký đặt; trình duyệt gọi Go API trực tiếp cùng origin qua `/api/v1/*`, Go kiểm tra Origin (cùng host với request, hoặc nằm trong `ALLOWED_ORIGINS`) với request dùng cookie và `apiClient` tự refresh khi access token hết hạn.
    - `proxy.ts` ở tầng Edge và `dal.ts` ở Server Component đều xác thực chữ ký HMAC-SHA256 (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`) trực tiếp thay vì tin cookie JSON phía client; mật khẩu chia sẻ CV không bao giờ lưu plaintext ở Web Storage.
 2. **PDF render & khôi phục dữ liệu bằng WASM (`@formepdf/core`)**:
    - Toàn bộ 32 mẫu CV và Cover Letter được render bằng `@formepdf/core` (Rust/WASM) + `pdfjs-dist` ngay tại trình duyệt (với bản đồ tọa độ `PageMap` sửa inline và nhúng `forme-data.json` để import lossless).

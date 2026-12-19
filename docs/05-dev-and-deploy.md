@@ -86,10 +86,11 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `healt
 | `JWT_SECRET` | key dev mặc định | **Bắt buộc** chuỗi ngẫu nhiên >= 32 ký tự ở `staging`/`production`. Frontend dùng chung giá trị này. (Tên cũ `JWT_SECRET_KEY` đã bị bỏ.) |
 | `CRON_SECRET` | *(trống)* | Bearer secret cho `POST /api/v1/internal/jobs/maintenance`. **Bắt buộc >= 16 ký tự ở staging/production, thiếu thì app từ chối khởi động.** Ở development, để trống thì endpoint trả 503. |
 | `FRONTEND_ORIGIN` | `http://localhost:3000` | Origin công khai của site, dùng cho CORS và là giá trị mặc định của `ALLOWED_ORIGINS`/`FRONTEND_INTERNAL_URL`. |
-| `ALLOWED_ORIGINS` | = `FRONTEND_ORIGIN` | Danh sách phân tách bằng dấu phẩy cho kiểm tra CSRF Origin (chỉ áp dụng cho request dùng cookie). **Thay thế** danh sách mặc định, không mở rộng nó: liệt kê đủ mọi origin hợp lệ (ví dụ domain chính và domain staging). |
-| `TRUST_PROXY_HEADERS` | `false` | Đặt `true` trên Vercel để rate limit lấy IP thật từ header của proxy. Mặc định `false` để client không giả mạo `X-Forwarded-For` khi chạy trực tiếp. |
+| `ALLOWED_ORIGINS` | = `FRONTEND_ORIGIN` | Danh sách phân tách bằng dấu phẩy cho kiểm tra CSRF Origin (chỉ áp dụng cho request dùng cookie). Request **cùng origin** (host của `Origin`/`Referer` trùng host của chính request) luôn được chấp nhận, nên URL preview `*.vercel.app` và cặp `www`/apex không cần liệt kê. Biến này **thay thế** danh sách mặc định, không mở rộng nó: liệt kê thêm mọi origin khác cần gọi API bằng cookie. |
+| `TRUST_PROXY_HEADERS` | `false` | Đặt `true` trên Vercel (**cho cả backend và frontend**) để rate limit lấy IP thật từ header của proxy, và để kiểm tra CSRF dùng `X-Forwarded-Host` làm host của request. Mặc định `false` để client không giả mạo `X-Forwarded-For`/`X-Forwarded-Host` khi chạy trực tiếp. |
 | `FRONTEND_INTERNAL_URL` | = `FRONTEND_ORIGIN` | Origin công khai mà backend gọi để render PDF (`/api/internal/render-pdf`). Service Go native không đọc được binding nên dùng URL công khai. |
 | `INTERNAL_RENDER_SECRET` | *(trống)* | Secret chung giữa backend và frontend cho route render PDF (so sánh constant-time). Đặt cùng giá trị ở cả hai. |
+| `VERCEL_AUTOMATION_BYPASS_SECRET` | *(trống)* | Biến hệ thống Vercel tự cấp khi bật *Protection Bypass for Automation*. Nếu có, backend gửi nó trong header `x-vercel-protection-bypass` khi gọi `FRONTEND_INTERNAL_URL`, để render PDF chạy được trên deployment có Deployment Protection (mục 6.9). Không tự đặt tay. |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | *(trống)* | Key/URL mặc định phía server cho AI. |
 
 ### Frontend Next.js
@@ -102,6 +103,7 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `healt
 | `COOKIE_SECURE` | `false` chỉ khi chạy `http://localhost:3000`; `true` ở staging/production để bật cookie `Secure` và `Strict-Transport-Security`. |
 | `JWT_SECRET` | Khớp với backend để Edge Proxy (`proxy.ts`) và DAL (`dal.ts`) xác thực chữ ký JWT (`HS256`, `ezcv-api`/`ezcv-web`). |
 | `INTERNAL_RENDER_SECRET` | Khớp với backend (xem trên). |
+| `TRUST_PROXY_HEADERS` | `true` trên Vercel. Server Next.js (route `/api/auth/guest`, `/api/auth/refresh`, Server Action đăng nhập/đăng ký) chỉ chuyển IP thật của người dùng sang Go API (header `X-Real-IP`, xem `frontend/src/lib/auth/security-helpers.ts`) khi biến này là `true`; nếu thiếu, mọi người dùng chung một khóa rate limit (IP của server). |
 
 ---
 
@@ -130,7 +132,7 @@ go build ./cmd/ezcv
 
 ## 5. Lưu ý vận hành thực tế
 
-- **Migration & `sqlc`**: Migration dùng goose, nằm ở `backend/migrations/*.sql` và áp bằng `ezcv migrate up` (CI `migrate.yml` trên `main`, service `migrate` trong compose). Khi sửa schema hoặc `queries.sql`, chạy lại `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate` trong `backend/`.
+- **Migration & `sqlc`**: Migration dùng goose, nằm ở `backend/migrations/*.sql` và áp bằng `ezcv migrate up` (workflow `migrate.yml` chạy tay **trước khi merge** PR có migration, xem mục 6.5; service `migrate` trong compose). `ezcv migrate` chỉ đọc `APP_ENV`, `DATABASE_URL`, `DATABASE_DIRECT_URL`, không cần `JWT_SECRET`/`CRON_SECRET`. Khi sửa schema hoặc `queries.sql`, chạy lại `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate` trong `backend/`.
 - **Tải font CJK lần đầu (`/api/fonts/[pack]`)**: Lần đầu mở/xuất CV tiếng Trung/Nhật/Hàn, Next.js server tải font từ **jsDelivr** (fallback **GitHub raw**), sau đó cache RAM server và `CacheStorage` của trình duyệt.
 - **Dọn dữ liệu định kỳ**: Không còn goroutine chạy nền. Việc dọn Guest không hoạt động, refresh token hết hạn, khoá idempotency và bộ đếm rate limit nằm ở `POST /api/v1/internal/jobs/maintenance`, được Vercel Schedules gọi mỗi 6 giờ (mục 6.8).
 - **Thông báo từ AI Agent**: Luồng SSE `/events` đã bị thay bằng polling `GET /api/v1/agent/activity?since=` ở client.
@@ -173,15 +175,15 @@ Trong Cloudflare, tạo bản ghi cho domain theo đúng giá trị Vercel hiể
 | `JWT_SECRET` | `openssl rand -base64 48`, >= 32 ký tự, khác nhau giữa các môi trường |
 | `CRON_SECRET` | `openssl rand -base64 32`, >= 16 ký tự |
 | `INTERNAL_RENDER_SECRET` | `openssl rand -base64 32` |
-| `ALLOWED_ORIGINS` | Ví dụ `https://your-domain.com`. Thay thế danh sách mặc định, hãy liệt kê đủ |
+| `ALLOWED_ORIGINS` | Ví dụ `https://your-domain.com`. Request cùng origin luôn được chấp nhận (kể cả URL preview và `www`/apex); chỉ cần liệt kê origin khác. Thay thế danh sách mặc định |
 | `FRONTEND_ORIGIN` | `https://your-domain.com` |
-| `FRONTEND_INTERNAL_URL` | Cùng giá trị với `FRONTEND_ORIGIN` |
-| `TRUST_PROXY_HEADERS` | `true` |
+| `FRONTEND_INTERNAL_URL` | Cùng giá trị với `FRONTEND_ORIGIN` (Preview: domain staging/branch, xem mục 6.9) |
+| `TRUST_PROXY_HEADERS` | `true`, **cho cả hai service** (backend đọc IP thật; frontend chuyển `X-Real-IP` sang backend) |
 | `COOKIE_SECURE` | `true` |
 | `NEXT_PUBLIC_USE_MOCK` | `false` |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | Tuỳ chọn |
 
-Không đặt `AUTO_MIGRATE` (mặc định `false`), `PORT`, `BACKEND_REWRITE_ORIGIN` hay `BACKEND_ORIGIN` (binding tự cấp) trên Vercel. Xác nhận trong dashboard rằng biến cấp project được cả hai service nhìn thấy (frontend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, `COOKIE_SECURE`; backend cần phần còn lại).
+Không đặt `AUTO_MIGRATE` (mặc định `false`), `PORT`, `BACKEND_REWRITE_ORIGIN` hay `BACKEND_ORIGIN` (binding tự cấp) trên Vercel. Xác nhận trong dashboard rằng biến cấp project được cả hai service nhìn thấy: frontend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, `COOKIE_SECURE`, `NEXT_PUBLIC_USE_MOCK` và **`TRUST_PROXY_HEADERS`**; backend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, **`TRUST_PROXY_HEADERS`** và phần còn lại. Thiếu `TRUST_PROXY_HEADERS` ở frontend thì đăng nhập, đăng ký, tạo guest và refresh token đều bị rate limit theo IP của server Next.js (chung cho mọi người dùng): chỉ khoảng 5 phiên guest mỗi giờ cho cả site và 30 lần refresh mỗi 15 phút. Kiểm tra bằng bước 3 của mục 6.9.
 
 ### 6.4 GitHub secrets cho `migrate.yml` và `backup.yml`
 
@@ -196,7 +198,15 @@ Lưu ý múi giờ: mọi cron/schedule đều theo **UTC**. Cron backup `0 19 *
 
 - Luôn **chạy migration trước, rồi mới deploy** bản app mới. Migration theo mô hình expand/contract: không bao giờ xoá hay đổi tên cột/bảng mà bản đang chạy còn đọc trong cùng migration mà bản mới ngừng đọc.
 - Ví dụ cụ thể: migration `0008_idempotency_keys` phải được áp trước khi bản app mới nhận traffic. Nếu chưa, middleware idempotency (fail closed) trả 500 cho mọi request tạo mới có header `Idempotency-Key` (tạo tài liệu, import, nhân bản, tạo application).
-- Workflow `migrate.yml` tự chạy khi migration vào `main`, nhưng deploy Vercel từ `main` cũng chạy song song. Với thay đổi có migration, hãy chạy `migrate.yml` (hoặc `ezcv migrate up`) và xác nhận xong **trước khi** promote deployment.
+- **Vì sao phải chạy trước khi merge**: mặc định Vercel tự promote deployment production từ `main` ngay khi build xong, còn `migrate.yml` (trigger `push` lên `main`) chạy **song song** với build đó. Nếu build xong trước, hoặc job migrate lỗi (ví dụ thiếu secret), bản mới phục vụ traffic trên schema cũ: mọi endpoint tài liệu/tracker/agent trả 500 (thiếu role `ezcv_user_scope` của `0007`), refresh token hỏng (thiếu cột của `0004`), tạo mới có `Idempotency-Key` trả 500 (thiếu bảng của `0008`). Trigger `push` chỉ là lưới an toàn.
+- **Quy trình cho mọi PR có thêm file trong `backend/migrations/`** (chạy được với chế độ auto-promote mặc định):
+  1. Kiểm tra migration tuân thủ expand/contract: bản đang chạy trên `main` vẫn hoạt động đúng với schema mới (chỉ thêm bảng/cột/role/grant, cột mới có `DEFAULT` hoặc nullable).
+  2. **Trước khi merge**, vào *GitHub, Actions, Migrate, Run workflow*, chọn **"Use workflow from" = nhánh của PR**, bấm chạy. Workflow áp migration của nhánh đó lên database production bằng secret `DATABASE_DIRECT_URL`.
+  3. Đợi job xanh và đọc bước *Migration status* trong log: mọi migration của PR phải ở trạng thái `Applied`. Nếu job đỏ, **không merge**; sửa rồi chạy lại.
+  4. Nếu migration có đụng tới role/grant (như `0007`), chạy kiểm tra `pg_has_role` ở dưới.
+  5. Merge PR. Vercel build và promote bản mới; `migrate.yml` chạy lại theo `push` và không làm gì (đã áp).
+  - **Lần merge đầu tiên của nhánh thêm chính `migrate.yml`** (ví dụ nhánh architecture-hardening): GitHub chỉ cho `workflow_dispatch` khi file workflow đã có trên nhánh mặc định, nên thay bước 2 bằng chạy tay từ checkout của nhánh: `cd backend && DATABASE_DIRECT_URL='<Session pooler :5432 URI>' go run ./cmd/ezcv migrate up`, rồi `... migrate status` (không đặt `APP_ENV`, hoặc đặt kèm `DATABASE_URL` thật, vì `APP_ENV=production` từ chối `DATABASE_URL` mặc định trỏ localhost).
+  - Phương án thay thế: tắt tự gán domain production (*Project, Settings, Environments, Production*, bỏ auto-assign custom domains), merge, chờ `migrate.yml` xanh, rồi promote deployment bằng tay. Cách này chậm hơn và dễ quên bước promote, nên quy trình chạy-trước-khi-merge ở trên là mặc định.
 - **Rollback quá migration `0004` (refresh token families)**: bản cũ khi xoay vòng sẽ `DELETE` hàng refresh token, còn bản mới giữ hàng đó lại với `consumed_at` đã đặt (đến khi hết hạn) để phát hiện replay. Nếu rollback app mà giữ nguyên schema, bản cũ sẽ coi các hàng đã `consumed_at` như token còn hiệu lực và chấp nhận lại một lần một token đã bị xoay vòng (mất phát hiện tái sử dụng, và một token bị lộ/đã dùng đăng nhập lại được). Cột `family_id` có `DEFAULT` nên insert của bản cũ vẫn chạy. Cách rollback an toàn: **không chạy migration Down** (Down xoá `consumed_at` nên mọi token đã xoay vòng sống lại); rollback app, rồi chạy `DELETE FROM refresh_tokens WHERE consumed_at IS NOT NULL;` (các token đó đã chết, xoá an toàn). Chấp nhận rằng người dùng có thể phải đăng nhập lại.
 - Dùng pooler session `:5432` cho migration (mục 6.4). Sau lần `migrate up` đầu tiên, xác nhận row-level security (migration `0007`): API phải kết nối bằng **cùng role** chạy migration, vì migration thực hiện `GRANT ezcv_user_scope TO CURRENT_USER`. Trong Supabase SQL editor chạy:
 
@@ -212,7 +222,7 @@ Nếu role của chuỗi kết nối không phải `postgres`, dùng `SELECT pg_
 
 ### 6.7 Firewall (Vercel WAF)
 
-`deploy/vercel/firewall-rules.sh` chỉ tạo rule ở dạng **draft** và đặt rate limit ở chế độ **log**; script không bao giờ publish. Quy trình do chủ dự án làm: chạy script sau `vercel link`, xem log vài ngày, chỉnh ngưỡng, rồi chuyển sang enforce và **tự publish** (`vercel firewall publish`). Rule bảo vệ `/api/internal/render-pdf` (Task 13) cũng nằm trong script này.
+`deploy/vercel/firewall-rules.sh` chỉ tạo rule ở dạng **draft** và đặt rate limit ở chế độ **log**; script không bao giờ publish. Quy trình do chủ dự án làm: chạy script sau `vercel link`, xem log vài ngày, chỉnh ngưỡng, rồi chuyển sang enforce và **tự publish** (`vercel firewall publish`). Rule bảo vệ `/api/internal/render-pdf` (Task 13) cũng nằm trong script này. Đăng nhập/đăng ký từ trình duyệt là Server Action (POST tới `/login`, `/register` kèm header `next-action`), nên script tạo rule riêng cho hai path đó bên cạnh rule cho `/api/v1/auth/*` của API client. Rule đã tạo bởi phiên bản script cũ được giữ nguyên (script bỏ qua tên đã tồn tại); xoá hoặc sửa nó bằng `vercel firewall rules update` nếu muốn điều kiện mới.
 
 ### 6.8 Maintenance (Vercel Schedules)
 
@@ -233,10 +243,21 @@ Services và Schedules đều ở trạng thái **beta**; service Go native chư
    - **Toolchain**: builder có xử lý `toolchain go1.26.12` trong `go.mod` không. Nếu nó cài Go 1.25.x với `GOTOOLCHAIN=auto` thì sẽ tải 1.26.12 trong lúc build. Hai lựa chọn: để `auto` (cần mạng khi build, build bằng 1.26.12) hoặc đặt env `GOTOOLCHAIN=local` (không tải, nhưng build bằng 1.25.x).
    - **Bố cục build**: builder biên dịch `api/` tại chỗ ở chế độ module (import `internal/...` phải resolve được) và bỏ qua `api/index_test.go`.
    - **Giữ nguyên path**: rewrite phải chuyển **path gốc** (ví dụ `/api/v1/documents`, `/mcp`) tới hàm, không phải `/api/index`, vì router chi khớp theo path gốc.
-   - **Khởi tạo và cold start**: nếu init lỗi, `api/index.go` trả 503 `UNAVAILABLE` và thử lại ở request kế tiếp; `app.New` thử kết nối DB tối đa 3 lần, tối đa khoảng 10,5 giây. Project Supabase Free đang bị pause cần được đánh thức (restore) trước khi request thành công, nên request đầu sau thời gian dài không dùng có thể nhận 503.
-2. Deploy **preview** và smoke test: `GET /api/v1/healthz` qua URL preview trả 200 với JSON của backend (xác nhận path được giữ nguyên); đăng nhập guest; sửa CV trong builder; **chat AI nhận token dần dần (streaming, không phải một cục ở cuối)**; MCP `tools/list` bằng PAT; xuất PDF; `vercel schedules invoke maintenance`.
-3. **Trace id**: ở lần preview đầu tiên, xác nhận service Go nhận header `x-vercel-id` (gây lỗi cố ý, so `traceId` trong JSON lỗi với `x-vercel-id` ở response và Vercel logs). Nếu header không tới Go, `traceId` sẽ rơi về request id nội bộ và không khớp log Vercel.
-4. Xác nhận `pg_has_role` ở mục 6.5 và `GET /api/v1/readyz` trả 200.
+   - **Khởi tạo và cold start**: nếu init lỗi, `api/index.go` trả 503 `UNAVAILABLE` và thử lại ở request kế tiếp; `app.New` thử kết nối DB tối đa 3 lần, tối đa khoảng 9,75 giây (3 lần ping, mỗi lần tối đa 3 giây, cộng 250 ms và 500 ms chờ giữa các lần). Project Supabase Free đang bị pause cần được đánh thức (restore) trước khi request thành công, nên request đầu sau thời gian dài không dùng có thể nhận 503.
+2. Deploy **preview** và smoke test: `GET /api/v1/healthz` qua URL preview trả 200 với JSON của backend (xác nhận path được giữ nguyên); đăng nhập guest; sửa CV trong builder; **chat AI nhận token dần dần (streaming, không phải một cục ở cuối)**; MCP `tools/list` bằng PAT; xuất PDF; `vercel schedules invoke maintenance`. Chuẩn bị cho preview:
+   - **CSRF**: không cần thêm URL preview vào `ALLOWED_ORIGINS`. Backend chấp nhận request cookie có `Origin` trùng host của chính request (`X-Forwarded-Host` khi `TRUST_PROXY_HEADERS=true`). Nếu sửa CV vẫn trả 403 `CSRF_FORBIDDEN`, Vercel không chuyển host công khai qua `X-Forwarded-Host` tới service Go: ghi lại và tạm thêm origin preview vào `ALLOWED_ORIGINS` (scope Preview).
+   - **Xuất PDF trên preview**: backend gọi `FRONTEND_INTERNAL_URL` (một origin cố định), không đi qua binding. Đặt `FRONTEND_INTERNAL_URL` scope Preview thành một domain ổn định của môi trường preview (ví dụ domain staging gán cho một nhánh), có cùng `INTERNAL_RENDER_SECRET`. Deployment Protection (mặc định bật cho preview, kể cả custom domain của preview) sẽ trả 401 cho lời gọi này: vào *Project, Settings, Deployment Protection, Protection Bypass for Automation*, tạo secret. Vercel tự cấp biến hệ thống `VERCEL_AUTOMATION_BYPASS_SECRET` cho deployment, và backend gửi nó trong header `x-vercel-protection-bypass`. Deploy lại preview sau khi tạo secret. Không tắt Deployment Protection cho production.
+3. **Khóa rate limit theo từng người dùng** (IP thật qua bước Next.js sang Go): trên preview, tạo phiên guest từ **hai mạng khác nhau** (ví dụ Wi-Fi và 4G, mở cửa sổ ẩn danh rồi vào builder), và đăng nhập sai một lần từ mỗi mạng. Rồi chạy trong Supabase SQL editor của project staging:
+
+   ```sql
+   SELECT key, count FROM rate_limit_counters
+   WHERE key LIKE 'guest:%' OR key LIKE 'login_ip:%'
+   ORDER BY window_start DESC LIMIT 20;
+   ```
+
+   Phải thấy **hai IP client khác nhau** cho mỗi loại khóa, và không phải IP của hạ tầng Vercel. Nếu chỉ có một khóa dùng chung, kiểm tra `TRUST_PROXY_HEADERS=true` ở **cả hai** service (mục 6.3); nếu đã đặt mà vẫn chung, Vercel ghi đè `X-Real-IP` trên lời gọi binding: không đưa lên production trước khi xử lý (ví dụ nới ngưỡng `guest`/`refresh_ip` trong `backend/internal/wiring/app/app.go`).
+4. **Trace id**: ở lần preview đầu tiên, xác nhận service Go nhận header `x-vercel-id` (gây lỗi cố ý, ví dụ `GET /api/v1/khong-ton-tai` trả 404 JSON, so `traceId` trong JSON lỗi với `x-vercel-id` ở response và Vercel logs). Nếu header không tới Go, `traceId` sẽ rơi về request id nội bộ và không khớp log Vercel.
+5. Xác nhận `pg_has_role` ở mục 6.5 và `GET /api/v1/readyz` trả 200.
 
 **Phương án dự phòng** nếu service Go native bị từ chối hoặc không stream: đổi service backend trong `vercel.json` thành `"runtime": "container", "entrypoint": "Dockerfile"` (Dockerfile vẫn được duy trì cho trường hợp này và cho compose), đặt env Vercel `PORT=8080`, và thêm binding `{ "type": "service", "service": "frontend", "format": "url", "env": "FRONTEND_INTERNAL_URL" }` vào service backend. Khi đó cập nhật cả `frontend/src/lib/__tests__/vercel-config.test.ts` cho khớp.
 
@@ -258,7 +279,8 @@ Services và Schedules đều ở trạng thái **beta**; service Go native chư
 
 - Tên container thống nhất là `ezcv-postgres`, `ezcv-backend`, `ezcv-frontend`.
 - `compose.yml` bắt buộc khai báo `APP_ENV`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_ORIGIN` thông qua `--env-file`.
-- `staging` và `production` bắt buộc `JWT_SECRET` >= 32 ký tự, `CRON_SECRET` >= 16 ký tự và `DATABASE_URL` không trỏ về host local, nếu không app từ chối khởi động. `COOKIE_SECURE=true` và `JWT_SECRET` tách biệt giữa các môi trường. Migration staging/production chạy qua CI (`AUTO_MIGRATE=false`).
+- `staging` và `production` bắt buộc `JWT_SECRET` >= 32 ký tự, `CRON_SECRET` >= 16 ký tự và `DATABASE_URL` không trỏ về host local, nếu không `ezcv api` từ chối khởi động. `COOKIE_SECURE=true` và `JWT_SECRET` tách biệt giữa các môi trường. Migration staging/production chạy qua CI (`AUTO_MIGRATE=false`).
+- Service `migrate` của compose chạy `ezcv migrate up`, lệnh này chỉ đọc `APP_ENV`, `DATABASE_URL`, `DATABASE_DIRECT_URL` (vẫn từ chối `DATABASE_URL` local ở staging/production) và không cần secret của API; `ezcv healthcheck` chỉ đọc `PORT`. Vì vậy `docker compose --env-file .env.production up` không còn dừng ở bước migrate khi kiểm tra `CRON_SECRET`; container `backend` vẫn cần đủ `JWT_SECRET` và `CRON_SECRET`.
 
 ---
 
@@ -266,9 +288,27 @@ Services và Schedules đều ở trạng thái **beta**; service Go native chư
 
 - **Supabase Free tự tạm dừng (pause)** sau khoảng 7 ngày không hoạt động và phải khôi phục thủ công từ dashboard. Lịch maintenance mỗi 6 giờ cùng một uptime monitor giúp project luôn có hoạt động, nhưng Supabase **không đảm bảo** điều này; gói Pro không còn pause.
 - **Uptime monitor (miễn phí)**: tạo monitor trên UptimeRobot hoặc Better Stack gọi `GET https://<domain>/api/v1/readyz` mỗi 5 phút, cảnh báo sau 2 lần thất bại liên tiếp. Request định kỳ cũng giữ instance Vercel "ấm". Phía client, `apiClient` tự thử lại tối đa 2 lần (chờ 500 ms rồi 1500 ms) với lỗi 502/503/504 hoặc lỗi mạng, chỉ cho `GET`/`HEAD` hoặc request mang `Idempotency-Key`.
-- **Backup hằng tuần**: workflow `.github/workflows/backup.yml` chạy cron `0 19 * * 0` (UTC; tức 02:00 Thứ Hai giờ ICT) và có thể chạy tay bằng `workflow_dispatch`, dùng `pg_dump --format=custom` qua secret `DATABASE_DIRECT_URL` (Session pooler IPv4, mục 6.4), mã hoá AES256 bằng `BACKUP_PASSPHRASE` và upload `ezcv.dump.gpg` làm artifact (giữ 30 ngày). Workflow thất bại nếu thiếu một trong hai secret.
-- **Khôi phục từ backup**: tải artifact `ezcv-backup`, rồi chạy:
+- **Backup hằng tuần**: workflow `.github/workflows/backup.yml` chạy cron `0 19 * * 0` (UTC; tức 02:00 Thứ Hai giờ ICT) và có thể chạy tay bằng `workflow_dispatch`, dùng `pg_dump --format=custom --no-owner --schema=public` qua secret `DATABASE_DIRECT_URL` (Session pooler IPv4, mục 6.4), mã hoá AES256 bằng `BACKUP_PASSPHRASE` và upload `ezcv.dump.gpg` làm artifact (giữ 30 ngày). Workflow thất bại nếu thiếu một trong hai secret.
+  - Chỉ dump schema `public` của app (kể cả bảng `goose_db_version`). Các schema do Supabase quản lý (`auth`, `storage`, `realtime`, `extensions`, `graphql`, `vault`, `supabase_functions`...) bị loại vì role `postgres` không xoá/tạo lại được chúng khi restore; app không dùng chúng.
+  - Dump **giữ quyền** (không còn `--no-privileges`): các `GRANT ... TO ezcv_user_scope` của migration `0007` đi kèm bảng. Policy RLS luôn nằm trong dump và tham chiếu role `ezcv_user_scope`, nên role này phải tồn tại **trước** khi restore. Bản backup cũ (tạo bằng `--no-privileges`, trước bản sửa này) không có các grant; quy trình dưới đây sửa được cả hai loại.
+- **Khôi phục từ backup** (vào project hiện tại hoặc một project Supabase mới). Dùng `DATABASE_DIRECT_URL` của project đích (Session pooler `:5432`) và cùng role mà API kết nối (`postgres` trên Supabase):
 
 ```bash
-gpg --decrypt ezcv.dump.gpg > ezcv.dump && pg_restore --clean --if-exists --no-owner -d "$DATABASE_DIRECT_URL" ezcv.dump
+# 1. Giải mã
+gpg --decrypt ezcv.dump.gpg > ezcv.dump
+
+# 2. Tạo role ezcv_user_scope và quyền SET ROLE cho user hiện tại (bắt buộc với project mới,
+#    vô hại nếu đã có). Script idempotent, giữ đồng bộ với migration 0007.
+psql "$DATABASE_DIRECT_URL" -v ON_ERROR_STOP=1 -f deploy/postgres/user-scope-grants.sql
+
+# 3. Restore schema public (xoá rồi tạo lại các bảng của app)
+pg_restore --clean --if-exists --no-owner -d "$DATABASE_DIRECT_URL" ezcv.dump
+
+# 4. Chạy lại script: cấp quyền bảng cho ezcv_user_scope (cần cho bản backup cũ) và in kết quả kiểm tra
+psql "$DATABASE_DIRECT_URL" -v ON_ERROR_STOP=1 -f deploy/postgres/user-scope-grants.sql
+
+# 5. Áp các migration mới hơn bản backup (không làm gì nếu đã ở bản mới nhất)
+cd backend && DATABASE_DIRECT_URL="$DATABASE_DIRECT_URL" go run ./cmd/ezcv migrate up && DATABASE_DIRECT_URL="$DATABASE_DIRECT_URL" go run ./cmd/ezcv migrate status
 ```
+
+Bước 4 phải in `can_set_role = t`, `granted_tables = 6`, `policies = 6`. Sau đó `GET /api/v1/readyz` trả 200 và sửa thử một CV (endpoint có scope người dùng) phải thành công; lỗi `permission denied for table ...` hoặc `SET ROLE` nghĩa là bước 2/4 chưa chạy bằng đúng role của API. Khi restore vào project mới, nhớ cập nhật `DATABASE_URL`/`DATABASE_DIRECT_URL` trên Vercel và GitHub secrets. Quy trình này (dump bằng cờ mới, restore vào cluster mới chưa có role, kể cả bản dump cũ `--no-privileges`) đã được kiểm chứng trên Postgres 17 với một role không phải superuser; chưa chạy trên Supabase thật. Nếu restore vào Postgres ngoài Supabase, `pg_restore` có thể báo lỗi `role "anon"/"authenticated"/"service_role" does not exist` cho các grant mặc định của Supabase; các lỗi đó bỏ qua được.

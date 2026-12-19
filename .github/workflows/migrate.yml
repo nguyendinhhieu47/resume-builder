@@ -1,8 +1,18 @@
 name: Migrate
 
-# Applies pending goose migrations to the production database. Runs when a
-# migration lands on main, or by hand. Migrations are expand/contract, so they
-# may run before or after the matching deploy.
+# Applies pending goose migrations to the production database.
+#
+# Migrations must be applied BEFORE the app version that needs them serves
+# traffic. Vercel builds and auto-promotes main at the same time as this job
+# runs on the push, so the push trigger alone races the deploy. For a PR that
+# adds a migration, run this workflow by hand BEFORE merging: Actions > Migrate >
+# Run workflow, "Use workflow from" = the PR branch, wait for it to succeed, then
+# merge (docs/05-dev-and-deploy.md section 6.5). This is safe because migrations
+# are expand/contract: they never break the version still deployed from main.
+# The push trigger stays as a safety net and is a no-op once applied.
+#
+# workflow_dispatch needs this file on the default branch; until it is there
+# (first merge), run `ezcv migrate up` from the branch checkout instead.
 on:
   push:
     branches: [main]
