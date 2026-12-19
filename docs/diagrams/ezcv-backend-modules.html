@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Go backend EzCV: 5 module DDD</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      /* Instrument Serif has no Vietnamese glyphs; Noto Serif carries the whole title so letters never mix families. */
+      --font-serif:    'Noto Serif', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+
+    .frame { max-width: 1320px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+
+    .note {
+      font-family: var(--font-sans);
+      font-size: 0.8rem;
+      line-height: 1.55;
+      color: var(--color-muted);
+      margin-top: 1rem;
+      max-width: 72ch;
+    }
+    .note code { font-family: var(--font-mono); font-size: 0.75rem; }
+
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · EzCV · Go backend</p>
+    <h1>Bên trong Go backend: 5 module DDD</h1>
+
+    <div class="diagram-container">
+      <svg viewBox="0 64 1280 640" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ezcv-backend-modules-title ezcv-backend-modules-desc">
+        <title id="ezcv-backend-modules-title">Go backend EzCV: 5 module DDD</title>
+        <desc id="ezcv-backend-modules-desc">REST router và MCP server đưa request vào năm module identity, agentaccess, document, tracker và ai; bốn module lưu dữ liệu trong PostgreSQL còn module ai gọi nhà cung cấp LLM.</desc>
+        <defs>
+          <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+        </defs>
+
+        <rect x="0" y="64" width="1280" height="640" fill="#f5f5f5"/>
+        <rect x="0" y="64" width="1280" height="640" fill="url(#dots)" opacity="0.55"/>
+
+        <!-- ===== Zone: modules ===== -->
+        <rect x="448" y="80" width="384" height="520" rx="8" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <rect x="524" y="84" width="232" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="640" y="93" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">MODULES · DELIVERY · APP · DOMAIN · INFRA</text>
+
+        <!-- ===== Arrows (behind nodes) ===== -->
+        <!-- REST router mounts every module -->
+        <line x1="352" y1="200" x2="448" y2="200" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- MCP server exposes tools of the modules that carry an MCP chip -->
+        <line x1="352" y1="488" x2="448" y2="488" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- MCP server authenticates agents through agentaccess -->
+        <path d="M 320,448 V 352 Q 320,344 328,344 H 480" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Cross-module dependencies through contract packages -->
+        <line x1="640" y1="184" x2="640" y2="216" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <line x1="640" y1="280" x2="640" y2="312" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <line x1="640" y1="408" x2="640" y2="376" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+
+        <!-- ai -> LLM providers -->
+        <line x1="800" y1="152" x2="960" y2="152" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- document (focal) -> Postgres -->
+        <line x1="800" y1="248" x2="960" y2="248" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <!-- agentaccess, tracker, identity -> Postgres -->
+        <line x1="800" y1="344" x2="960" y2="344" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="800" y1="440" x2="960" y2="440" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <line x1="800" y1="536" x2="960" y2="536" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- ===== Arrow labels ===== -->
+        <rect x="370" y="180" width="60" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="400" y="189" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MOUNT ALL</text>
+
+        <rect x="380" y="468" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="400" y="477" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">TOOLS</text>
+
+        <rect x="356" y="324" width="64" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="388" y="333" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">AGENT AUTH</text>
+
+        <rect x="860" y="132" width="40" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="880" y="141" fill="#2e5aa8" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTPS</text>
+
+        <rect x="840" y="228" width="80" height="12" rx="2" fill="#f5f5f5"/>
+        <text x="880" y="237" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">SQLC · PGX/V5</text>
+
+        <!-- ===== Nodes ===== -->
+        <!-- REST router -->
+        <rect x="64" y="160" width="288" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="160" width="288" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="72" y="168" width="32" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="88" y="177" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text>
+        <text x="208" y="196" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">chi Router</text>
+        <text x="208" y="212" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">/api/v1</text>
+        <text x="208" y="226" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">RealIP · JWT · rate limit · idempotency</text>
+
+        <!-- MCP server -->
+        <rect x="64" y="448" width="288" height="80" rx="6" fill="#f5f5f5"/>
+        <rect x="64" y="448" width="288" height="80" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="72" y="456" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="86" y="465" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MCP</text>
+        <text x="208" y="484" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">MCP Server</text>
+        <text x="208" y="500" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">/mcp · modelcontextprotocol/go-sdk</text>
+        <text x="208" y="514" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">PAT / pairing token · giới hạn tool</text>
+
+        <!-- Module: ai -->
+        <rect x="480" y="120" width="320" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="480" y="120" width="320" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="716" y="128" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="734" y="137" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MCP</text>
+        <rect x="756" y="128" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="774" y="137" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text>
+        <text x="496" y="150" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">ai</text>
+        <text x="496" y="168" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">trợ lý AI · viết lại câu XYZ</text>
+
+        <!-- Module: document (focal) -->
+        <rect x="480" y="216" width="320" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="480" y="216" width="320" height="64" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <rect x="716" y="224" width="36" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+        <text x="734" y="233" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MCP</text>
+        <rect x="756" y="224" width="36" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+        <text x="774" y="233" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text>
+        <text x="496" y="246" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">document</text>
+        <text x="496" y="264" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">CV · cover letter · snapshot · thùng rác 30 ngày</text>
+
+        <!-- Module: agentaccess -->
+        <rect x="480" y="312" width="320" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="480" y="312" width="320" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="756" y="320" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="774" y="329" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text>
+        <text x="496" y="342" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">agentaccess</text>
+        <text x="496" y="360" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">pairing token · PAT · audit log</text>
+
+        <!-- Module: tracker -->
+        <rect x="480" y="408" width="320" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="480" y="408" width="320" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="716" y="416" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="734" y="425" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">MCP</text>
+        <rect x="756" y="416" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="774" y="425" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text>
+        <text x="496" y="438" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">tracker</text>
+        <text x="496" y="456" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">job application · kanban · CSV</text>
+
+        <!-- Module: identity -->
+        <rect x="480" y="504" width="320" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="480" y="504" width="320" height="64" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <rect x="756" y="512" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="774" y="521" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text>
+        <text x="496" y="534" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif">identity</text>
+        <text x="496" y="552" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace">user · guest · JWT 30m · refresh token</text>
+
+        <!-- LLM providers (external) -->
+        <rect x="960" y="120" width="256" height="64" rx="6" fill="#f5f5f5"/>
+        <rect x="960" y="120" width="256" height="64" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <rect x="968" y="128" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+        <text x="982" y="137" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">LLM</text>
+        <text x="1088" y="156" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">LLM Providers</text>
+        <text x="1088" y="172" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">OpenAI · Gemini · Ollama</text>
+
+        <!-- PostgreSQL (store) -->
+        <rect x="960" y="216" width="256" height="352" rx="6" fill="#f5f5f5"/>
+        <rect x="960" y="216" width="256" height="352" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <rect x="968" y="224" width="24" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+        <text x="980" y="233" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">DB</text>
+        <text x="1088" y="376" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">PostgreSQL 17</text>
+        <text x="1088" y="394" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Supabase pooler :6543</text>
+        <text x="1088" y="408" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">TxManager · Unit of Work</text>
+        <text x="1088" y="422" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">RLS · ezcv_user_scope</text>
+
+        <!-- ===== Legend strip ===== -->
+        <line x1="40" y1="648" x2="1240" y2="648" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+        <text x="40" y="676" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">CHÚ GIẢI</text>
+
+        <rect x="112" y="668" width="14" height="10" rx="2" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+        <text x="132" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Module trọng tâm</text>
+
+        <rect x="232" y="668" width="14" height="10" rx="2" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+        <text x="252" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Module / adapter</text>
+
+        <rect x="352" y="668" width="14" height="10" rx="2" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+        <text x="372" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Lưu trữ</text>
+
+        <rect x="428" y="668" width="14" height="10" rx="2" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+        <text x="448" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Bên ngoài</text>
+
+        <rect x="512" y="667" width="30" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+        <text x="527" y="676" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTP</text>
+        <text x="550" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Adapter delivery mà module có</text>
+
+        <line x1="696" y1="673" x2="724" y2="673" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text x="732" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Gọi / truy vấn</text>
+
+        <line x1="816" y1="673" x2="844" y2="673" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text x="852" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">HTTP ra ngoài</text>
+
+        <line x1="928" y1="673" x2="956" y2="673" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text x="964" y="676" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Phụ thuộc qua package contract</text>
+      </svg>
+    </div>
+
+    <p class="note">Mỗi module chia bốn tầng phụ thuộc một chiều vào trong: <code>delivery → app → domain ← infra</code>. Module chỉ dùng nhau qua package <code>contract</code>: <code>ai</code> đọc <code>document</code>, còn <code>document</code> và <code>tracker</code> kiểm tra quyền qua <code>agentaccess</code>. Khi AI agent sửa tài liệu, <code>app</code> mở một transaction (<code>WithinTx</code>) để ghi document, snapshot và audit log cùng lúc. <code>ai</code> không chạm database; nó gọi LLM qua <code>netguard</code>.</p>
+  </div>
+</body>
+</html>
