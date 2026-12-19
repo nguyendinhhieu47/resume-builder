@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -197,10 +198,16 @@ func (s *Service) RecordAudit(ctx context.Context, entry domain.AuditLog) {
 	if entry.Status == "" {
 		entry.Status = "ok"
 	}
-	_ = s.uow.WithinUserTransaction(ctx, entry.UserID, func(txCtx context.Context) error {
+	err := s.uow.WithinUserTransaction(ctx, entry.UserID, func(txCtx context.Context) error {
 		_, err := s.audits.Create(txCtx, entry)
 		return err
 	})
+	if err != nil {
+		// The tool call itself succeeded; a lost audit row only hides it from
+		// the activity feed (and the editor's refresh notice), so log and go on.
+		slog.WarnContext(ctx, "record agent audit log failed",
+			"userId", entry.UserID, "tool", entry.ToolName, "status", entry.Status, "err", err)
+	}
 }
 
 // ListAuditLogsSince returns audit entries strictly newer than since, oldest

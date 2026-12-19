@@ -17,7 +17,8 @@ import (
 )
 
 // initTimeout bounds one cold-start attempt (config, DB connect, optional
-// migrations); the default connect retries need about 11s at worst.
+// migrations); the default connect retries need about 9.75s at worst
+// (3 pings of up to 3s plus 250ms and 500ms back-off).
 const initTimeout = 20 * time.Second
 
 var (

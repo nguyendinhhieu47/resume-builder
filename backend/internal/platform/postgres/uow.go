@@ -256,6 +256,9 @@ func ConnectWithRetry(ctx context.Context, databaseURL string, maxAttempts int, 
 		if lastErr == nil {
 			return pool, nil
 		}
+		if attempt == maxAttempts {
+			break // no point backing off after the last attempt
+		}
 		select {
 		case <-ctx.Done():
 			pool.Close()
