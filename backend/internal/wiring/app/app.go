@@ -192,7 +192,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 
 	r := chi.NewRouter()
 	r.Use(chimw.RequestID)
-	r.Use(middleware.TrustedRealIP(cfg.TrustProxyHeaders))
+	r.Use(middleware.TrustedRealIP(cfg.TrustProxyHeaders, cfg.JWTSecret))
 	// Logger wraps Recoverer so recovered panics are logged as failed (500) requests.
 	r.Use(middleware.StructuredLogger(logger))
 	r.Use(middleware.Recoverer)

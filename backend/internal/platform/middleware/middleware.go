@@ -213,11 +213,14 @@ func CORS(origin string) func(http.Handler) http.Handler {
 	}
 }
 
-// TrustedRealIP normalizes r.RemoteAddr, honoring forwarding headers only when trust is true.
-func TrustedRealIP(trust bool) func(http.Handler) http.Handler {
+// TrustedRealIP normalizes r.RemoteAddr, honoring forwarding headers only when trust is
+// true. With trust, a client IP forwarded by the frontend and signed with forwardKey (see
+// ratelimit.ForwardedClientIP) wins over X-Real-IP, which Vercel rewrites on the
+// frontend-to-backend binding hop.
+func TrustedRealIP(trust bool, forwardKey string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if ip := ratelimit.ClientIPFromRequest(r, trust); ip != "" && ip != "unknown" {
+			if ip := ratelimit.ClientIPFromRequestWithKey(r, trust, forwardKey); ip != "" && ip != "unknown" {
 				r.RemoteAddr = net.JoinHostPort(ip, "0")
 			}
 			next.ServeHTTP(w, r)

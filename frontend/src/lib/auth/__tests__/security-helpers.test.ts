@@ -73,3 +73,35 @@ test('backendClientIpHeaders sends nothing when untrusted, missing, or malformed
     {}
   );
 });
+
+// Shared vectors with backend/internal/platform/ratelimit/forwarded_test.go:
+// hex(HMAC-SHA256(JWT_SECRET, "ezcv-client-ip:v1:" + ip)).
+const FORWARD_KEY = 'test-jwt-secret-0123456789abcdef';
+
+test('backendClientIpHeaders also sends a signed X-EzCV-Client-IP when JWT_SECRET is set', () => {
+  const env = { TRUST_PROXY_HEADERS: 'true', JWT_SECRET: FORWARD_KEY };
+  assert.deepEqual(backendClientIpHeaders(new Headers({ 'x-real-ip': '203.0.113.10' }), env), {
+    'X-Real-IP': '203.0.113.10',
+    'X-EzCV-Client-IP': '203.0.113.10',
+    'X-EzCV-Client-IP-Sig': 'd1db2f747b3309e8f8716672682bb0abccf91ab3ead550373a12c5dab90da852',
+  });
+  assert.deepEqual(backendClientIpHeaders(new Headers({ 'x-real-ip': '2001:db8::1' }), env), {
+    'X-Real-IP': '2001:db8::1',
+    'X-EzCV-Client-IP': '2001:db8::1',
+    'X-EzCV-Client-IP-Sig': '7dc0a7b01f9c43d5aae80ffc09277523a46561268021f844b9359882abdb5430',
+  });
+});
+
+test('backendClientIpHeaders never signs when proxy headers are untrusted or the IP is malformed', () => {
+  assert.deepEqual(
+    backendClientIpHeaders(new Headers({ 'x-real-ip': '203.0.113.10' }), { JWT_SECRET: FORWARD_KEY }),
+    {}
+  );
+  assert.deepEqual(
+    backendClientIpHeaders(new Headers({ 'x-real-ip': '203.0.113.10, 10.0.0.1' }), {
+      TRUST_PROXY_HEADERS: 'true',
+      JWT_SECRET: FORWARD_KEY,
+    }),
+    {}
+  );
+});

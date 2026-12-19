@@ -257,7 +257,7 @@ Services và Schedules đều ở trạng thái **beta**. Hãy làm theo thứ t
    ORDER BY window_start DESC LIMIT 20;
    ```
 
-   Phải thấy **hai IP client khác nhau** cho mỗi loại khóa, và không phải IP của hạ tầng Vercel. Nếu chỉ có một khóa dùng chung, kiểm tra `TRUST_PROXY_HEADERS=true` ở **cả hai** service (mục 6.3); nếu đã đặt mà vẫn chung, Vercel ghi đè `X-Real-IP` trên lời gọi binding: không đưa lên production trước khi xử lý (ví dụ nới ngưỡng `guest`/`refresh_ip` trong `backend/internal/wiring/app/app.go`).
+   Phải thấy **hai IP client khác nhau** cho mỗi loại khóa, và không phải IP của hạ tầng Vercel. Nếu chỉ có một khóa dùng chung, kiểm tra `TRUST_PROXY_HEADERS=true` ở **cả hai** service (mục 6.3); nếu đã đặt mà vẫn chung, kiểm tra `JWT_SECRET` giống nhau ở cả hai service. Lần deploy đầu (2026-12-19) xác nhận Vercel **ghi đè** `X-Real-IP`/`X-Forwarded-For` trên lời gọi binding frontend → backend thành IP egress của frontend (ví dụ khóa `guest:143.13.x.x` dùng chung). Vì vậy frontend gửi thêm `X-EzCV-Client-IP` kèm chữ ký `X-EzCV-Client-IP-Sig` = hex(HMAC-SHA256(`JWT_SECRET`, `"ezcv-client-ip:v1:" + ip`)), và backend chỉ dùng IP đó khi `TRUST_PROXY_HEADERS=true` và chữ ký khớp (`ratelimit.ForwardedClientIP`); người gọi thẳng `/api/v1` không giả được khóa rate limit.
 4. **Trace id**: ở lần preview đầu tiên, xác nhận service Go nhận header `x-vercel-id` (gây lỗi cố ý, ví dụ `GET /api/v1/khong-ton-tai` trả 404 JSON, so `traceId` trong JSON lỗi với `x-vercel-id` ở response và Vercel logs). Nếu header không tới Go, `traceId` sẽ rơi về request id nội bộ và không khớp log Vercel.
 5. Xác nhận `pg_has_role` ở mục 6.5 và `GET /api/v1/readyz` trả 200.
 
