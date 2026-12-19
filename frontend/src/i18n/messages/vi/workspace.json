@@ -273,6 +273,7 @@
     "pdfSuccess": "Đã tải xuống PDF Thư xin việc!",
     "pdfError": "Lỗi xuất PDF — đang mở cửa sổ in dự phòng...",
     "wordSuccess": "Đã tải xuống tài liệu Word!",
-    "jsonSuccess": "Đã xuất file JSON!"
+    "jsonSuccess": "Đã xuất file JSON!",
+    "mobileNavAria": "Công cụ soạn thư"
   }
 }

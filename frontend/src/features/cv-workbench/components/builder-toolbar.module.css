@@ -312,18 +312,73 @@
 
 
 
-@media (max-width: 860px) {
+.compactOnly {
+  display: none !important;
+}
+
+/* Phones and portrait tablets: one row. The mode tabs move to the bottom bar
+   (mobile-workbench-nav) and the history button into the "more" menu. */
+@media (max-width: 899px) {
   .toolbar {
-    flex-wrap: wrap;
+    padding: 8px 12px;
+    gap: 8px;
+    min-height: 56px;
   }
 
-  .centerWrap {
-    order: 3;
-    width: 100%;
+  .leftGroup {
+    flex: 1;
+    gap: 8px;
+  }
+
+  .titleBlock {
+    flex: 1;
+  }
+
+  .resumeTitle {
     max-width: 100%;
-    justify-content: flex-start;
-    overflow-x: auto;
-    padding-bottom: 2px;
+  }
+
+  .centerWrap,
+  .divider,
+  .wideOnly {
+    display: none;
+  }
+
+  .compactOnly {
+    display: flex !important;
+  }
+
+  .rightGroup {
+    gap: 6px;
+  }
+
+  .statusRow {
+    white-space: nowrap;
+  }
+
+  .backBtn,
+  .iconPillBtn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .moreMenu {
+    position: fixed;
+    top: 60px;
+    right: 8px;
+    width: min(300px, calc(100vw - 16px));
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
+  }
+
+  .exportMenu {
+    max-width: calc(100vw - 16px);
+  }
+
+  .modalCard {
+    width: calc(100vw - 24px);
+    max-height: calc(100dvh - 48px);
+    overflow-y: auto;
   }
 }
 
@@ -442,4 +497,17 @@
   color: var(--text-primary);
   background-color: var(--bg-secondary);
   font-weight: var(--p-fw-semibold);
+}
+
+/* Small phones: the export button keeps its icon; its label stays for screen readers. */
+@media (max-width: 479px) {
+  .exportLabel,
+  .statusText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }

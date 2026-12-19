@@ -196,13 +196,38 @@
     margin-bottom: var(--p-sp-40);
   }
 
+  /* Phones: the showcase becomes a horizontal swipe strip. Each card takes most of the
+     width and the next one peeks in from the edge, so the strip reads as swipeable. */
+  .hero__showcase-wrap {
+    margin: 0 calc(-1 * var(--p-sp-16));
+    width: auto;
+  }
+
   .hero__showcase {
-    grid-template-columns: 1fr;
-    gap: 16px;
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--p-sp-16);
+    padding: 4px var(--p-sp-16) 12px;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .hero__showcase::-webkit-scrollbar {
+    display: none;
   }
 
   .hero__cv-card,
   .hero__cv-card--center {
+    flex: 0 0 74%;
     aspect-ratio: 1 / 1.25;
+    scroll-snap-align: start;
+  }
+
+  /* Hover is not available on touch, so names stay visible. */
+  .hero__cv-label {
+    opacity: 1;
+    transform: none;
   }
 }

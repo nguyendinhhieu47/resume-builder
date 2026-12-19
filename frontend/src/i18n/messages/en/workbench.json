@@ -635,5 +635,15 @@
       "finance": "Finance & Corporate",
       "creative": "Creative & Product"
     }
+  },
+  "mobileNav": {
+    "aria": "Resume tools",
+    "edit": "Edit",
+    "templates": "Templates",
+    "design": "Design",
+    "ai": "AI",
+    "check": "Check",
+    "preview": "Preview",
+    "closePreview": "Close preview"
   }
 }

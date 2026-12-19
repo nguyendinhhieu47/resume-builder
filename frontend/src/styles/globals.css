@@ -340,3 +340,13 @@ p {
     padding-right: var(--p-sp-16);
   }
 }
+
+/* Phones and portrait tablets: iOS zooms the page into any text field whose font is
+   smaller than 16px, so text fields never go below that on compact screens. */
+@media (max-width: 899px) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']),
+  textarea,
+  select {
+    font-size: max(16px, 1em) !important;
+  }
+}

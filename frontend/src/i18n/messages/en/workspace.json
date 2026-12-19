@@ -273,6 +273,7 @@
     "pdfSuccess": "Cover Letter PDF downloaded!",
     "pdfError": "PDF export error — opening print fallback...",
     "wordSuccess": "Word document downloaded!",
-    "jsonSuccess": "JSON exported!"
+    "jsonSuccess": "JSON exported!",
+    "mobileNavAria": "Cover letter tools"
   }
 }

@@ -350,3 +350,25 @@
   }
 }
 
+
+/* Phones and portrait tablets: the score and the check actions stack. */
+@media (max-width: 899px) {
+  .analyzerContainer {
+    padding: var(--p-sp-16);
+    border-left: none;
+  }
+
+  .scoreBanner {
+    flex-wrap: wrap;
+    gap: var(--p-sp-12);
+  }
+
+  .scoreBanner > :last-child {
+    width: 100%;
+    align-items: flex-start !important;
+  }
+
+  .scoreBanner > :last-child > div {
+    flex-wrap: wrap;
+  }
+}

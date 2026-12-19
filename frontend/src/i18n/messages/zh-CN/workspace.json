@@ -273,6 +273,7 @@
     "pdfSuccess": "求职信 PDF 已下载！",
     "pdfError": "PDF 导出异常 — 正在打开系统打印窗口...",
     "wordSuccess": "Word 文档已下载！",
-    "jsonSuccess": "JSON 已导出！"
+    "jsonSuccess": "JSON 已导出！",
+    "mobileNavAria": "求职信工具"
   }
 }

@@ -28,7 +28,9 @@
     "sharedPcMode": "Máy dùng chung",
     "sharedPcActiveHint": "Chỉ lưu tạm trong phiên trình duyệt này",
     "clearGuestSession": "Xóa phiên khách",
-    "clearGuestConfirm": "Xóa toàn bộ CV và dữ liệu khách khỏi máy này?"
+    "clearGuestConfirm": "Xóa toàn bộ CV và dữ liệu khách khỏi máy này?",
+    "more": "Thêm",
+    "close": "Đóng"
   },
   "footer": {
     "company": "EzCV · Trình tạo CV chuẩn ATS",

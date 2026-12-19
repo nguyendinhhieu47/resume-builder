@@ -635,5 +635,15 @@
       "finance": "金融與商業",
       "creative": "設計與產品"
     }
+  },
+  "mobileNav": {
+    "aria": "履歷工具",
+    "edit": "編輯",
+    "templates": "範本",
+    "design": "設計",
+    "ai": "AI",
+    "check": "檢查",
+    "preview": "預覽",
+    "closePreview": "關閉預覽"
   }
 }

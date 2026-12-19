@@ -635,5 +635,15 @@
       "finance": "金融与商务",
       "creative": "设计与产品"
     }
+  },
+  "mobileNav": {
+    "aria": "简历工具",
+    "edit": "编辑",
+    "templates": "模板",
+    "design": "设计",
+    "ai": "AI",
+    "check": "检查",
+    "preview": "预览",
+    "closePreview": "关闭预览"
   }
 }

@@ -6,9 +6,11 @@
  * (avoiding synchronous main-thread PNG Base64 encoding and retaining the previous frame until ready).
  */
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { FileText, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react';
+import { COMPACT_LAYOUT_QUERY, matchesMediaQuery } from '@/lib/use-media-query';
 import { A4DocumentSkeleton } from '../skeleton';
+import { MAX_ZOOM, PAGE_CSS_WIDTH, computeFitZoom, minZoomFor } from './fit-zoom';
 import styles from './pdf-live-canvas.module.css';
 
 export interface PdfCanvasPageMetric {
@@ -101,10 +103,51 @@ export function PdfLiveCanvas({
   const activeBitmapsRef = useRef<PageBitmap[]>([]);
   const renderSeqRef = useRef(0);
   const onFrameCommittedRef = useRef(onFrameCommitted);
+  const [fitZoom, setFitZoom] = useState(1);
+  const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
+  const zoomRef = useRef(zoom);
+  const onZoomChangeRef = useRef(onZoomChange);
 
   useEffect(() => {
     onFrameCommittedRef.current = onFrameCommitted;
-  }, [onFrameCommitted]);
+    zoomRef.current = zoom;
+    onZoomChangeRef.current = onZoomChange;
+  }, [onFrameCommitted, zoom, onZoomChange]);
+
+  const setViewportRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      setViewportEl(el);
+      if (viewportRef) viewportRef.current = el;
+    },
+    [viewportRef]
+  );
+
+  // On phones and portrait tablets, shrink the page to the viewport width whenever that width
+  // changes (first shown, rotated). Zooming in afterwards is left alone until the next resize.
+  useEffect(() => {
+    if (!viewportEl || typeof ResizeObserver === 'undefined') return;
+    let lastWidth = 0;
+    const observer = new ResizeObserver((entries) => {
+      // clientWidth includes the viewport padding that computeFitZoom accounts for.
+      const width = (entries[0]?.target as HTMLElement | undefined)?.clientWidth ?? 0;
+      if (width <= 0 || Math.abs(width - lastWidth) < 1) return;
+      lastWidth = width;
+      const fit = computeFitZoom(width);
+      setFitZoom(fit);
+      if (
+        matchesMediaQuery(COMPACT_LAYOUT_QUERY) &&
+        PAGE_CSS_WIDTH * zoomRef.current > width - 32
+      ) {
+        onZoomChangeRef.current(fit);
+      }
+    });
+    observer.observe(viewportEl);
+    return () => observer.disconnect();
+  }, [viewportEl]);
+
+  const minZoom = minZoomFor(fitZoom);
+  const resetZoom = () =>
+    onZoomChange(matchesMediaQuery(COMPACT_LAYOUT_QUERY) ? Math.min(1, fitZoom) : 1);
 
   useEffect(() => {
     return () => {
@@ -184,7 +227,7 @@ export function PdfLiveCanvas({
   const total = Math.max(pages.length, 1);
 
   return (
-    <div ref={viewportRef} className={styles.viewport}>
+    <div ref={setViewportRef} className={styles.viewport}>
       <div className={styles.controls}>
         <div className={styles.pageInfo}>
           <FileText size={13} />
@@ -198,7 +241,7 @@ export function PdfLiveCanvas({
         <button
           type="button"
           className={styles.zoomBtn}
-          onClick={() => onZoomChange(Math.max(0.5, Number((zoom - 0.1).toFixed(2))))}
+          onClick={() => onZoomChange(Math.max(minZoom, Number((zoom - 0.1).toFixed(2))))}
           title={labels?.zoomOut ?? 'Zoom Out'}
         >
           <ZoomOut size={13} />
@@ -207,7 +250,7 @@ export function PdfLiveCanvas({
         <button
           type="button"
           className={styles.zoomBtn}
-          onClick={() => onZoomChange(Math.min(1.6, Number((zoom + 0.1).toFixed(2))))}
+          onClick={() => onZoomChange(Math.min(MAX_ZOOM, Number((zoom + 0.1).toFixed(2))))}
           title={labels?.zoomIn ?? 'Zoom In'}
         >
           <ZoomIn size={13} />
@@ -215,7 +258,7 @@ export function PdfLiveCanvas({
         <button
           type="button"
           className={styles.zoomBtn}
-          onClick={() => onZoomChange(1.0)}
+          onClick={resetZoom}
           title={labels?.resetZoom ?? 'Reset Zoom'}
         >
           <Maximize2 size={12} />

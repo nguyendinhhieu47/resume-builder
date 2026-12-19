@@ -23,7 +23,14 @@
   background-color: var(--bg-secondary);
 }
 
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .metaGroup {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -75,4 +82,40 @@
   border: 1px solid var(--border-primary);
   overflow: hidden;
   background-color: var(--bg-sunken);
+}
+
+@media (max-width: 899px) {
+  .wrapper {
+    padding: var(--p-sp-16) var(--p-sp-12) var(--p-sp-32);
+    gap: var(--p-sp-12);
+  }
+
+  .topBar {
+    padding: 12px 14px;
+    border-radius: var(--p-radius-lg);
+  }
+
+  .metaGroup {
+    width: 100%;
+  }
+
+  .docTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .actions {
+    width: 100%;
+  }
+
+  .actions > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  /* The page fits the phone width, so the frame only needs about one page of height. */
+  .previewFrame {
+    height: max(520px, calc(100dvh - 220px));
+  }
 }

@@ -273,6 +273,7 @@
     "pdfSuccess": "자기소개서 PDF를 다운로드했습니다!",
     "pdfError": "PDF 내보내기 오류 — 인쇄 대화상자를 엽니다...",
     "wordSuccess": "Word 문서를 다운로드했습니다!",
-    "jsonSuccess": "JSON을 내보냈습니다!"
+    "jsonSuccess": "JSON을 내보냈습니다!",
+    "mobileNavAria": "자기소개서 도구"
   }
 }

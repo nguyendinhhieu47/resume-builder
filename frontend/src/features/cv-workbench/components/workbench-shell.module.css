@@ -185,3 +185,30 @@
 .splitterDragging .splitterDot {
   background-color: var(--text-primary);
 }
+
+/* ── Phones and portrait tablets: one pane at a time ─────────────────────
+   The active tool fills the stage; the live preview only shows in preview
+   mode. Inline widths from the splitter are overridden. */
+@media (max-width: 899px) {
+  .stage {
+    height: auto;
+  }
+
+  .splitter {
+    display: none;
+  }
+
+  .paneLeft {
+    width: 100% !important;
+    min-width: 0;
+  }
+
+  .paneRight {
+    display: none;
+  }
+
+  .agentConflictBanner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

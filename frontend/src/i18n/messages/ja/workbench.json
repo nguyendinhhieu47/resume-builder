@@ -635,5 +635,15 @@
       "finance": "金融・ビジネス",
       "creative": "デザイン・プロダクト"
     }
+  },
+  "mobileNav": {
+    "aria": "履歴書ツール",
+    "edit": "編集",
+    "templates": "テンプレート",
+    "design": "デザイン",
+    "ai": "AI",
+    "check": "チェック",
+    "preview": "プレビュー",
+    "closePreview": "プレビューを閉じる"
   }
 }

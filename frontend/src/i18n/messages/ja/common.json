@@ -28,7 +28,9 @@
     "sharedPcMode": "共有PCモード",
     "sharedPcActiveHint": "このブラウザセッション内のみ一時保存",
     "clearGuestSession": "ゲストデータを消去",
-    "clearGuestConfirm": "この端末のゲスト履歴書と一時データをすべて消去しますか？"
+    "clearGuestConfirm": "この端末のゲスト履歴書と一時データをすべて消去しますか？",
+    "more": "その他",
+    "close": "閉じる"
   },
   "footer": {
     "company": "EzCV · ATS 履歴書ビルダー",

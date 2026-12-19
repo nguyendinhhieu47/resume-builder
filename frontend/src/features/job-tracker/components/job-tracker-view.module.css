@@ -314,3 +314,77 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+@media (max-width: 640px) {
+  .page {
+    padding: 20px 16px 88px;
+    gap: 16px;
+  }
+
+  .actionsRow {
+    width: 100%;
+  }
+
+  .actionsRow > * {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+
+  .actionsRow > :last-child {
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  /* Four stats in one compact strip instead of a 2x2 block of tall cards. */
+  .statsGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .statCard {
+    padding: 8px 6px;
+    align-items: center;
+    text-align: center;
+    gap: 2px;
+  }
+
+  .statLabel {
+    font-size: 9px;
+    letter-spacing: 0.02em;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .statVal {
+    font-size: var(--p-fs-lg);
+  }
+
+  .searchWrap {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Columns swipe sideways one at a time; the next column peeks in from the edge. */
+  .kanban {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 84%;
+    gap: 10px;
+    margin: 0 -16px;
+    padding: 0 16px 12px;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 16px;
+    overscroll-behavior-x: contain;
+  }
+
+  .column {
+    scroll-snap-align: start;
+    min-height: 320px;
+  }
+
+  .formGrid {
+    grid-template-columns: 1fr;
+  }
+}

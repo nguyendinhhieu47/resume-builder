@@ -193,6 +193,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
             value={selectedCategory}
             onChange={setSelectedCategory}
             ariaLabel={t('badge')}
+            className={styles.categoryScroller}
           />
 
           <label className={styles.searchWrap}>

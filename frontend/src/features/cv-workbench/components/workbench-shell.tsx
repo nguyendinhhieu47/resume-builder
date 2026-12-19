@@ -19,6 +19,7 @@ import { BuilderToolbar } from './builder-toolbar';
 import { EditorPanel } from './editor/editor-panel';
 import { A4CanvasPreview } from './canvas/a4-canvas-preview';
 import { WorkbenchPanelSkeleton } from './workbench-panel-skeleton';
+import { MobileWorkbenchNav } from './mobile-workbench-nav';
 import styles from './workbench-shell.module.css';
 
 const AtsLiveAnalyzer = dynamic(
@@ -60,7 +61,7 @@ export function WorkbenchShell({
   const router = useRouter();
   const tWorkbench = useTranslations('workbench');
   const builder = useCvBuilder(cv, documentId, initialUrlParams, initialDocument);
-  const { viewMode, toggleXray, undo, redo } = builder;
+  const { viewMode, setViewMode, toggleXray, undo, redo } = builder;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const [splitRatio, setSplitRatio] = useState<number>(DEFAULT_RATIO);
@@ -247,6 +248,9 @@ export function WorkbenchShell({
           <A4CanvasPreview builder={builder} />
         </div>
       </div>
+
+      {/* Phones and portrait tablets: one pane at a time, tools in a bottom bar. */}
+      <MobileWorkbenchNav viewMode={viewMode} onChange={setViewMode} />
     </div>
   );
 }

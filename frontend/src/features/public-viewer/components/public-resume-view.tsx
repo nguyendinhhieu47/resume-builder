@@ -177,7 +177,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className={styles.actions}>
           <Link href="/dashboard?create=1" className="btn btn--secondary">
             {t('backToEzcv')}
           </Link>

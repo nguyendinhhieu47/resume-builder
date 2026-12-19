@@ -104,3 +104,27 @@
   color: var(--text-primary);
   margin-bottom: 4px;
 }
+
+/* Phones and portrait tablets: a fixed card above the bottom bar, so a hint opened
+   near the screen edge is never cut off and the hidden card cannot widen the page. */
+@media (max-width: 899px) {
+  .popover,
+  .sideBottom.alignCenter,
+  .sideTop.alignCenter {
+    position: fixed;
+    top: auto;
+    right: 12px;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    width: auto;
+    max-width: none;
+    transform: translateY(8px);
+  }
+
+  .triggerWrap:hover .popover,
+  .triggerWrap:focus-within .popover,
+  .triggerWrap:hover .alignCenter,
+  .triggerWrap:focus-within .alignCenter {
+    transform: none;
+  }
+}

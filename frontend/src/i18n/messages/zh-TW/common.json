@@ -28,7 +28,9 @@
     "sharedPcMode": "公用電腦模式",
     "sharedPcActiveHint": "僅於此瀏覽器工作階段暫存",
     "clearGuestSession": "清除訪客資料",
-    "clearGuestConfirm": "確定要清除這台裝置上的所有訪客履歷與暫存資料嗎？"
+    "clearGuestConfirm": "確定要清除這台裝置上的所有訪客履歷與暫存資料嗎？",
+    "more": "更多",
+    "close": "關閉"
   },
   "footer": {
     "company": "EzCV · ATS 履歷編輯器",

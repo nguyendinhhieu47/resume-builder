@@ -38,3 +38,6 @@ Thumbs.db
 
 # Vercel CLI link state
 .vercel/
+
+# Brainstorming companion mockups
+.superpowers/

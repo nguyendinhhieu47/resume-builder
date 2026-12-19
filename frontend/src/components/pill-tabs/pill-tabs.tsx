@@ -104,6 +104,7 @@ export function PillTabs<T extends string = string>({
       className={`${styles.tablist}${isCompact ? ` ${styles.tablistCompact}` : ''}${className ? ` ${className}` : ''}`}
       role="tablist"
       aria-label={ariaLabel}
+      data-indicator-ready={rect.ready ? '' : undefined}
     >
       <span
         aria-hidden="true"

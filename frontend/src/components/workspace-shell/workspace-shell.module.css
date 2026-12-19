@@ -381,6 +381,13 @@
   }
 
   .mobileTab {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    cursor: pointer;
+    min-width: 0;
+    padding: 0 2px;
+    text-align: center;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -395,5 +402,116 @@
   .mobileTabActive {
     color: var(--text-primary);
     font-weight: 700;
+  }
+}
+
+/* ── Mobile "more" sheet ─────────────────────────────────────── */
+.sheetLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+
+.sheetBackdrop {
+  position: absolute;
+  inset: 0;
+  border: none;
+  padding: 0;
+  background-color: rgba(0, 0, 0, 0.55);
+  cursor: default;
+  animation: ez-sheet-fade 160ms var(--p-ease-out) both;
+}
+
+.sheetPanel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  padding: 14px 16px calc(18px + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--border-primary);
+  border-radius: 20px 20px 0 0;
+  background-color: var(--bg-primary);
+  outline: none;
+  animation: ez-sheet-up 220ms var(--p-ease-out) both;
+}
+
+.sheetHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sheetTitle {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sheetLinks {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-secondary);
+  border-radius: var(--p-radius);
+  overflow: hidden;
+}
+
+.sheetLink {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 0 14px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+  background-color: var(--bg-secondary);
+}
+
+.sheetLink + .sheetLink {
+  border-top: 1px solid var(--border-secondary);
+}
+
+.sheetLink:active {
+  background-color: var(--bg-card-hover);
+}
+
+.sheetChevron {
+  margin-left: auto;
+  color: var(--text-tertiary);
+}
+
+.sheetPanel .guestSafetyBtn {
+  min-height: 38px;
+  font-size: 12px;
+}
+
+@keyframes ez-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes ez-sheet-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sheetBackdrop,
+  .sheetPanel {
+    animation: none;
   }
 }

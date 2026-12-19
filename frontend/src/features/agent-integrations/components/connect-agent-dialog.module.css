@@ -267,3 +267,14 @@
   border: 1px solid var(--p-status-gap);
   border-radius: var(--p-radius);
 }
+
+@media (max-width: 640px) {
+  .backdrop {
+    padding: 12px;
+  }
+
+  .dialog {
+    padding: 16px;
+    max-height: 92dvh;
+  }
+}
