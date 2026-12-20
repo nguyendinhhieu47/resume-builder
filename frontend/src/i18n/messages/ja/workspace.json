@@ -36,6 +36,17 @@
     "docLanguageLabel": "履歴書の作成言語",
     "docLanguageHint": "PDF の見出し、「現在」表記、および日本語・中国語・韓国語フォントを制御します（UI 言語とは独立）。",
     "industryLabel": "志望分野",
+    "sampleRoleLabel": "応募職種",
+    "sampleRoles": {
+      "sales": "営業",
+      "marketing-content": "マーケティング・コンテンツ",
+      "accounting": "経理",
+      "hr": "人事",
+      "it-helpdesk": "ITヘルプデスク",
+      "customer-service": "カスタマーサービス",
+      "design": "デザイン",
+      "fresh-graduate": "新卒"
+    },
     "templateChip": "テンプレート: {templateId}",
     "cancel": "キャンセル",
     "createAndOpen": "作成してエディタを開く",

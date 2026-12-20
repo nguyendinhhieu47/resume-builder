@@ -1,8 +1,7 @@
 /**
  * @file a4-canvas-preview.tsx
  * @description Live Resume Preview orchestrator resolving Industry Preset + custom section titles
- * for 100% pixel-identical `@formepdf` WASM `<PdfLiveCanvas>`, interactive `<PdfPageOverlay>`,
- * and on-demand `<XrayDomCanvas>`.
+ * for 100% pixel-identical `@formepdf` WASM `<PdfLiveCanvas>` and interactive `<PdfPageOverlay>`.
  */
 
 'use client';
@@ -21,13 +20,13 @@ import {
 } from '@/lib/pdf-engine/page-map';
 import {
   generateResumePdfWithPageMap,
-  TWO_COL_SIDEBAR_KEYS,
   type ActivePdfHighlight,
   type PageMap,
 } from '@/lib/pdf-engine/resume-pdf-document';
 import { isDarkPaperTemplate } from '@/lib/pdf-engine/pdf-theme';
 import { getDocumentPdfLabels } from '@/lib/pdf-engine/pdf-labels';
 import { getTemplateSpec } from '@/lib/pdf-engine/template-specs';
+import { templateSidebarKeys } from '@/lib/pdf-engine/photo-layout';
 import { resolveDocumentLanguage } from '@/i18n/locales';
 import {
   getIndustryCopy,
@@ -56,13 +55,9 @@ const PdfCompositePopover = dynamic(
   () => import('./pdf-composite-popover').then((m) => m.PdfCompositePopover),
   { ssr: false }
 );
-const XrayDomCanvas = dynamic(
-  () => import('./xray-dom-canvas').then((m) => m.XrayDomCanvas),
-  { ssr: false }
-);
 
-type CanvasBuilderProp = Pick<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom' | 'xrayMode'> &
-  Partial<Omit<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom' | 'xrayMode'>>;
+type CanvasBuilderProp = Pick<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom'> &
+  Partial<Omit<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom'>>;
 
 interface A4CanvasPreviewProps {
   builder: CanvasBuilderProp;
@@ -78,10 +73,11 @@ function getSameColumnVisibleSectionKeys(
   if (!pageMap) return [];
   const spec = getTemplateSpec(cv.templateId || 'harvard-ats-clean');
   const isTwoCol = spec.columns === 2;
-  const targetSidebar = isTwoCol && TWO_COL_SIDEBAR_KEYS.has(sectionKey);
+  const sidebarKeys = templateSidebarKeys(spec);
+  const targetSidebar = isTwoCol && sidebarKeys.has(sectionKey);
   const ordered = resolveEffectiveSectionOrder(cv.designConfig);
   return ordered.filter((k) => {
-    if (isTwoCol && TWO_COL_SIDEBAR_KEYS.has(k) !== targetSidebar) return false;
+    if (isTwoCol && sidebarKeys.has(k) !== targetSidebar) return false;
     if (k === 'summary') {
       return (
         pageMap.nodes.some((n) => n.key === 'header-summary') ||
@@ -146,7 +142,6 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     cv: baseCv,
     zoom,
     setZoom,
-    xrayMode,
     hoveredTemplateId,
     selection = null,
     setSelection,
@@ -190,7 +185,6 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     !isCompactLayout &&
     (viewMode === 'split' || viewMode === 'preview') &&
     !hoveredTemplateId &&
-    !xrayMode &&
     Boolean(builder.applyInlinePatch);
 
   const effectiveActiveFieldKey = inlineEditEnabled ? activeFieldKey : null;
@@ -302,7 +296,6 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
   );
 
   useEffect(() => {
-    if (xrayMode) return;
     let cancelled = false;
     const timer = window.setTimeout(() => {
       setIsRenderingPdf(true);
@@ -332,10 +325,10 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [cv, pdfLabels, activeHighlight, xrayMode]);
+  }, [cv, pdfLabels, activeHighlight]);
 
   useEffect(() => {
-    if (!selection || !displayedPageMap || xrayMode || effectiveActiveFieldKey) return;
+    if (!selection || !displayedPageMap || effectiveActiveFieldKey) return;
     const viewport = viewportRef.current;
     if (!viewport) return;
 
@@ -350,7 +343,7 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     });
 
     return () => window.cancelAnimationFrame(rafId);
-  }, [selection, displayedPageMap, xrayMode, effectiveActiveFieldKey]);
+  }, [selection, displayedPageMap, effectiveActiveFieldKey]);
 
   const handleBlockSelect = useCallback(
     (next: EditorSelection) => {
@@ -592,18 +585,6 @@ export function A4CanvasPreview({ builder }: A4CanvasPreviewProps) {
     }),
     [tCanvas]
   );
-
-  if (xrayMode) {
-    return (
-      <XrayDomCanvas
-        cv={cv}
-        zoom={zoom}
-        setZoom={setZoom}
-        selection={selection}
-        onSelect={setSelection ? (next) => setSelection(next) : undefined}
-      />
-    );
-  }
 
   const darkPaper = isDarkPaperTemplate(cv.templateId);
   const fullBuilder = inlineEditEnabled ? (builder as UseCvBuilderReturn) : null;

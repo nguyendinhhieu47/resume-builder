@@ -1,11 +1,20 @@
 /**
  * @file templates.ts
- * @description Comprehensive catalog of 32 resume templates:
- * 8 classic EzCV layouts, 18 Reactive Resume ports, and 6 original creative EzCV Studio templates.
+ * @description Comprehensive catalog of 46 resume templates:
+ * 8 classic EzCV layouts, 18 Reactive Resume ports, 6 original creative EzCV Studio templates,
+ * and 14 photo templates (`templates-photo.ts`).
  */
 
+import { PHOTO_TEMPLATES } from './templates-photo.ts';
+
 export type TemplateIndustry = 'all' | 'engineering' | 'executive' | 'finance' | 'creative';
-export type TemplateCategory = 'ats-standard' | 'engineering' | 'executive' | 'modern' | 'creative';
+export type TemplateCategory =
+  | 'ats-standard'
+  | 'engineering'
+  | 'executive'
+  | 'modern'
+  | 'creative'
+  | 'photo';
 
 export interface CvTemplate {
   id: string;
@@ -15,7 +24,7 @@ export interface CvTemplate {
   categoryLabel: string;
   industry: 'engineering' | 'executive' | 'finance' | 'creative';
   industryLabel: string;
-  collection?: 'classic' | 'reactive-resume' | 'creative';
+  collection?: 'classic' | 'reactive-resume' | 'creative' | 'photo';
   description: string;
   bestFor: string;
   fontFamily: 'serif' | 'sans' | 'mono';
@@ -29,6 +38,8 @@ export interface CvTemplate {
   features: string[];
   themeColor: string;
   imageUrl: string;
+  /** Localised feature bullets (`common.photoTemplates.features.<key>`); photo templates only. */
+  featureKeys?: string[];
 }
 
 export const RESUME_TEMPLATES: CvTemplate[] = [
@@ -928,6 +939,9 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     ],
     themeColor: '#c2410c',
     imageUrl: '/templates/previews/nordic-pastel.webp',},
+
+  /* ── 14 photo templates ──────────────────────────────────────────── */
+  ...PHOTO_TEMPLATES,
 ];
 
 export function getTemplateById(id: string): CvTemplate {

@@ -195,7 +195,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
 
       <div className={styles.previewFrame}>
         <A4CanvasPreview
-          builder={{ cv, zoom, setZoom, xrayMode: false }}
+          builder={{ cv, zoom, setZoom }}
         />
       </div>
     </div>

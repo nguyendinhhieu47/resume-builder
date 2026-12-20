@@ -1,0 +1,138 @@
+import type { CvContent } from '@/contracts/cv.contract';
+import type { ResumePdfLabels } from './pdf-theme.ts';
+
+export type ContactKind =
+  | 'phone'
+  | 'email'
+  | 'dob'
+  | 'gender'
+  | 'location'
+  | 'website'
+  | 'linkedin'
+  | 'github'
+  | 'profile';
+
+export interface ContactItem {
+  kind: ContactKind;
+  value: string;
+  /** Localised field label, used by labelled-block contact layouts ("Điện thoại"). */
+  label: string;
+}
+
+export function normalizeUrlKey(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/^www\./, '')
+    .replace(/\/+$/, '');
+}
+
+function kindForNetwork(network: string | undefined): ContactKind {
+  const n = (network || '').trim().toLowerCase();
+  if (n === 'linkedin') return 'linkedin';
+  if (n === 'github') return 'github';
+  return 'profile';
+}
+
+function genderValue(gender: string | undefined, labels: ResumePdfLabels): string {
+  if (gender === 'male') return labels.genderMale ?? 'Male';
+  if (gender === 'female') return labels.genderFemale ?? 'Female';
+  if (gender === 'other') return labels.genderOther ?? 'Other';
+  return '';
+}
+
+/**
+ * Typed header contacts.
+ * - `photo`: phone, email, date of birth, gender, address, website, profiles.
+ * - `legacy`: the order existing templates have always used (email, phone, location, website,
+ *   legacy links, profiles), then date of birth and gender.
+ */
+export function buildContactItems(
+  content: CvContent,
+  labels: ResumePdfLabels,
+  order: 'photo' | 'legacy' = 'legacy'
+): ContactItem[] {
+  const pi = content.personalInfo;
+  const seenUrlKeys = new Set<string>();
+  const basic = (kind: ContactKind, raw: string | undefined, label: string): ContactItem | null => {
+    const value = raw?.trim();
+    if (!value) return null;
+    if (value.includes('.') || value.startsWith('http')) seenUrlKeys.add(normalizeUrlKey(value));
+    return { kind, value, label };
+  };
+
+  const phone = () => basic('phone', pi.phone, labels.phoneLabel ?? 'Phone');
+  const email = () => basic('email', pi.email, labels.emailLabel ?? 'Email');
+  const location = () => basic('location', pi.location, labels.addressLabel ?? 'Address');
+  const website = () => basic('website', pi.website, labels.websiteLabel ?? 'Website');
+  const dob = (): ContactItem | null => {
+    const value = pi.dateOfBirth?.trim();
+    return value ? { kind: 'dob', value, label: labels.dobLabel ?? 'Date of birth' } : null;
+  };
+  const gender = (): ContactItem | null => {
+    const value = genderValue(pi.gender, labels);
+    return value ? { kind: 'gender', value, label: labels.genderLabel ?? 'Gender' } : null;
+  };
+
+  const links = (): ContactItem[] => {
+    const out: ContactItem[] = [];
+    const legacy: [ContactKind, string | undefined][] = [
+      ['linkedin', pi.linkedin],
+      ['github', pi.github],
+    ];
+    for (const [kind, raw] of legacy) {
+      const value = raw?.trim();
+      if (value && !seenUrlKeys.has(normalizeUrlKey(value))) {
+        seenUrlKeys.add(normalizeUrlKey(value));
+        out.push({ kind, value, label: kind === 'linkedin' ? 'LinkedIn' : 'GitHub' });
+      }
+    }
+    for (const p of content.profiles || []) {
+      if (p.hidden) continue;
+      const urlKey = p.url ? normalizeUrlKey(p.url) : '';
+      if (urlKey && seenUrlKeys.has(urlKey)) continue;
+      if (urlKey) seenUrlKeys.add(urlKey);
+      const formatted =
+        p.username && p.network ? `${p.network}: @${p.username.replace(/^@/, '')}` : p.url || p.network;
+      if (formatted?.trim()) {
+        out.push({ kind: kindForNetwork(p.network), value: formatted.trim(), label: p.network || 'Profile' });
+      }
+    }
+    return out;
+  };
+
+  const ordered =
+    order === 'photo'
+      ? [phone(), email(), dob(), gender(), location(), website(), ...links()]
+      : [email(), phone(), location(), website(), ...links(), dob(), gender()];
+  return ordered.filter((item): item is ContactItem => item !== null);
+}
+
+const LONG_TOKEN = 24;
+const MAX_CHUNK = 20;
+const BREAK_AFTER = new Set(['/', '-', '.', '_', '?', '&', '=', '#', '+']);
+
+/**
+ * Splits a contact value with a long unbroken word (typically a URL) into pieces that end
+ * after URL punctuation, at most 20 characters each. The PDF draws the pieces as a wrapping
+ * row, so the column can break the line without inserting any character into the text;
+ * the layout engine would otherwise widen the column to fit the whole word.
+ */
+export function splitBreakableChunks(value: string): string[] {
+  if (!value.split(/\s+/).some((token) => token.length > LONG_TOKEN)) return [value];
+  const chunks: string[] = [];
+  let current = '';
+  for (let i = 0; i < value.length; i++) {
+    const ch = value[i];
+    current += ch;
+    const next = value[i + 1];
+    const endsAtBreak = BREAK_AFTER.has(ch) && next !== undefined && !BREAK_AFTER.has(next);
+    if (endsAtBreak || current.length >= MAX_CHUNK) {
+      chunks.push(current);
+      current = '';
+    }
+  }
+  if (current) chunks.push(current);
+  return chunks;
+}

@@ -518,10 +518,15 @@
     padding: 0 var(--p-sp-16);
   }
   .modalBody {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .modalPreviewSide {
     border-right: none;
     border-bottom: 1px solid var(--border-secondary);
+    padding: var(--p-sp-20);
+  }
+  .modalInfoSide {
+    padding: var(--p-sp-20);
+    min-width: 0;
   }
 }

@@ -15,7 +15,7 @@ import { ARTICLE_CATEGORIES, getArticles } from '../lib/blog-data';
 
 const BLOG_FILTERS = ['all', ...ARTICLE_CATEGORIES] as const;
 
-export function BlogPage() {
+export function BlogPage({ initialCategory }: { initialCategory?: string | string[] } = {}) {
   const locale = useLocale();
   const t = useTranslations('editorial.blogPage');
   const fallbackNotice = t('fallbackNotice');
@@ -23,6 +23,7 @@ export function BlogPage() {
   const [selectedCategory, setSelectedCategory] = useShallowQueryParam('category', {
     defaultValue: 'all',
     allowedValues: BLOG_FILTERS,
+    initialValue: initialCategory,
   });
   const [searchQuery, setSearchQuery] = useState<string>('');
 

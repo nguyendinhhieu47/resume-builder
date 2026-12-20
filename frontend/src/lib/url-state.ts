@@ -62,8 +62,14 @@ function getClientSearch(): string {
   return window.location.search;
 }
 
-function getServerSearch(): string {
-  return '';
+/**
+ * Search string the server render (and hydration) should see. Pages pass the query value
+ * they received so the first paint already shows it instead of the default.
+ */
+export function serverSearchSnapshot(key: string, initial: string | string[] | undefined): string {
+  const value = Array.isArray(initial) ? initial[0] : initial;
+  if (!value) return '';
+  return `?${new URLSearchParams({ [key]: value }).toString()}`;
 }
 
 /**
@@ -72,9 +78,11 @@ function getServerSearch(): string {
  */
 export function useShallowQueryParam<T extends string>(
   key: string,
-  options: { defaultValue: T; allowedValues: readonly T[] }
+  options: { defaultValue: T; allowedValues: readonly T[]; initialValue?: string | string[] }
 ): [T, (next: T) => void] {
-  const { defaultValue, allowedValues } = options;
+  const { defaultValue, allowedValues, initialValue } = options;
+  const serverSearch = serverSearchSnapshot(key, initialValue);
+  const getServerSearch = useCallback(() => serverSearch, [serverSearch]);
   const search = useSyncExternalStore(subscribeUrlSearch, getClientSearch, getServerSearch);
   const value = parseAllowedQueryParam(search, key, defaultValue, allowedValues);
 

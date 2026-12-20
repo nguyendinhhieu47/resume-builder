@@ -11,6 +11,7 @@ import type {
   CvContent,
   DesignConfig,
   EducationEntry,
+  Gender,
   ExperienceEntry,
   InterestEntry,
   LanguageEntry,
@@ -203,6 +204,10 @@ function extractHandle(rawUrl: string): string {
 
 function isSkillProficiency(raw: unknown): raw is Skill['proficiency'] {
   return raw === 'beginner' || raw === 'intermediate' || raw === 'advanced' || raw === 'expert';
+}
+
+function isGender(raw: unknown): raw is Gender {
+  return raw === 'male' || raw === 'female' || raw === 'other';
 }
 
 export function sanitizeImportedCvContent(raw: unknown): CvContent {
@@ -479,6 +484,8 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
       ...(asOptionalString(pi.summary) ? { summary: asOptionalString(pi.summary) } : {}),
       ...(asOptionalString(pi.objective) ? { objective: asOptionalString(pi.objective) } : {}),
       ...(asOptionalString(pi.avatar) ? { avatar: asOptionalString(pi.avatar) } : {}),
+      ...(asOptionalString(pi.dateOfBirth) ? { dateOfBirth: asOptionalString(pi.dateOfBirth) } : {}),
+      ...(isGender(pi.gender) ? { gender: pi.gender } : {}),
     },
     profiles,
     experience,

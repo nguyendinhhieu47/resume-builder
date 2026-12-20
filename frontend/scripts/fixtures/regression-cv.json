@@ -1,0 +1,194 @@
+{
+  "title": "Senior Software Engineer CV",
+  "designConfig": {
+    "documentLanguage": "en"
+  },
+  "content": {
+    "personalInfo": {
+      "fullName": "Alex Mercer",
+      "title": "Senior Full-Stack & Cloud Engineer | Go, TypeScript & PostgreSQL",
+      "email": "alex.mercer@example.com",
+      "phone": "+1 (555) 019-2834",
+      "location": "San Francisco, CA",
+      "website": "https://alexmercer.dev",
+      "summary": "Software Engineer with 7+ years designing resilient cloud APIs and interactive web platforms. Proven track record scaling distributed services to 120k RPS, cutting infrastructure costs by 35%, and leading agile engineering squads."
+    },
+    "profiles": [
+      {
+        "id": "016392bc-5b2d-4b8c-845e-adadaccf512b",
+        "network": "GitHub",
+        "username": "alexmercer",
+        "url": "https://github.com/alexmercer",
+        "hidden": false
+      },
+      {
+        "id": "997598cc-1dc3-4be0-8817-cfafaeac0323",
+        "network": "LinkedIn",
+        "username": "alexmercer",
+        "url": "https://linkedin.com/in/alexmercer",
+        "hidden": false
+      }
+    ],
+    "skills": [
+      {
+        "id": "95c2ca61-6ea3-49c9-8c8c-f41ce770e544",
+        "name": "Backend & Cloud",
+        "category": "Engineering",
+        "keywords": [
+          "Go",
+          "TypeScript",
+          "Next.js",
+          "PostgreSQL",
+          "Docker",
+          "AWS"
+        ],
+        "hidden": false
+      }
+    ],
+    "experience": [
+      {
+        "id": "c8a94294-0985-4e37-8c9c-3f063d188d61",
+        "company": "CloudScale Systems",
+        "position": "Senior Backend Engineer",
+        "location": "San Francisco, CA",
+        "startDate": "2022-04",
+        "endDate": null,
+        "isCurrentRole": true,
+        "hidden": false,
+        "highlights": [
+          "Architected event-driven Go & PostgreSQL services handling 120k req/s with 99.99% uptime.",
+          "Reduced P95 API latency by 42% through query indexing and Redis read-through caching."
+        ]
+      },
+      {
+        "id": "c8a94294-0985-4e37-8c9c-3f063d188d61-b0",
+        "company": "CloudScale Systems",
+        "position": "Senior Backend Engineer",
+        "location": "San Francisco, CA",
+        "startDate": "2022-04",
+        "endDate": null,
+        "isCurrentRole": true,
+        "hidden": false,
+        "highlights": [
+          "Architected event-driven Go & PostgreSQL services handling 120k req/s with 99.99% uptime.",
+          "Reduced P95 API latency by 42% through query indexing and Redis read-through caching."
+        ]
+      },
+      {
+        "id": "c8a94294-0985-4e37-8c9c-3f063d188d61-c0",
+        "company": "CloudScale Systems",
+        "position": "Senior Backend Engineer",
+        "location": "San Francisco, CA",
+        "startDate": "2022-04",
+        "endDate": null,
+        "isCurrentRole": true,
+        "hidden": false,
+        "highlights": [
+          "Architected event-driven Go & PostgreSQL services handling 120k req/s with 99.99% uptime.",
+          "Reduced P95 API latency by 42% through query indexing and Redis read-through caching."
+        ]
+      },
+      {
+        "id": "c8a94294-0985-4e37-8c9c-3f063d188d61-d0",
+        "company": "CloudScale Systems",
+        "position": "Senior Backend Engineer",
+        "location": "San Francisco, CA",
+        "startDate": "2022-04",
+        "endDate": null,
+        "isCurrentRole": true,
+        "hidden": false,
+        "highlights": [
+          "Architected event-driven Go & PostgreSQL services handling 120k req/s with 99.99% uptime.",
+          "Reduced P95 API latency by 42% through query indexing and Redis read-through caching."
+        ]
+      },
+      {
+        "id": "c8a94294-0985-4e37-8c9c-3f063d188d61-b0-d1",
+        "company": "CloudScale Systems",
+        "position": "Senior Backend Engineer",
+        "location": "San Francisco, CA",
+        "startDate": "2022-04",
+        "endDate": null,
+        "isCurrentRole": true,
+        "hidden": false,
+        "highlights": [
+          "Architected event-driven Go & PostgreSQL services handling 120k req/s with 99.99% uptime.",
+          "Reduced P95 API latency by 42% through query indexing and Redis read-through caching."
+        ]
+      },
+      {
+        "id": "c8a94294-0985-4e37-8c9c-3f063d188d61-c0-d2",
+        "company": "CloudScale Systems",
+        "position": "Senior Backend Engineer",
+        "location": "San Francisco, CA",
+        "startDate": "2022-04",
+        "endDate": null,
+        "isCurrentRole": true,
+        "hidden": false,
+        "highlights": [
+          "Architected event-driven Go & PostgreSQL services handling 120k req/s with 99.99% uptime.",
+          "Reduced P95 API latency by 42% through query indexing and Redis read-through caching."
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "id": "0b061c17-b54b-4dbb-9d52-547bb0a72dd2",
+        "name": "EzCV Client-Side WASM PDF Engine",
+        "description": "Zero-latency browser PDF compiler with live high-DPI canvas preview.",
+        "url": "https://github.com/alexmercer/ezcv",
+        "technologies": [
+          "Rust WASM",
+          "TypeScript",
+          "React 19"
+        ],
+        "highlights": [
+          "Delivered 100% pixel-identical PDF preview and 20ms in-memory document compilation."
+        ],
+        "hidden": false
+      },
+      {
+        "id": "0b061c17-b54b-4dbb-9d52-547bb0a72dd2-b0",
+        "name": "EzCV Client-Side WASM PDF Engine",
+        "description": "Zero-latency browser PDF compiler with live high-DPI canvas preview.",
+        "url": "https://github.com/alexmercer/ezcv",
+        "technologies": [
+          "Rust WASM",
+          "TypeScript",
+          "React 19"
+        ],
+        "highlights": [
+          "Delivered 100% pixel-identical PDF preview and 20ms in-memory document compilation."
+        ],
+        "hidden": false
+      }
+    ],
+    "education": [
+      {
+        "id": "7ab4630b-0656-418b-814c-5f8b28e7da9d",
+        "institution": "University of California, Berkeley",
+        "degree": "B.S. in Computer Science",
+        "field": "Computer Systems",
+        "startDate": "2015-09",
+        "endDate": "2019-05",
+        "gpa": "3.8 / 4.0",
+        "highlights": [],
+        "hidden": false
+      }
+    ],
+    "languages": [
+      {
+        "id": "aa29cecc-d971-44ad-8956-f937ce5759d8",
+        "language": "English",
+        "fluency": "native",
+        "certification": "",
+        "hidden": false
+      }
+    ],
+    "certifications": [],
+    "awards": [],
+    "interests": [],
+    "volunteer": [],
+    "references": []
+  }
+}

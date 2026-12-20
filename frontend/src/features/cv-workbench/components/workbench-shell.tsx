@@ -61,7 +61,7 @@ export function WorkbenchShell({
   const router = useRouter();
   const tWorkbench = useTranslations('workbench');
   const builder = useCvBuilder(cv, documentId, initialUrlParams, initialDocument);
-  const { viewMode, setViewMode, toggleXray, undo, redo } = builder;
+  const { viewMode, setViewMode, undo, redo } = builder;
 
   const stageRef = useRef<HTMLDivElement>(null);
   const [splitRatio, setSplitRatio] = useState<number>(DEFAULT_RATIO);
@@ -97,14 +97,9 @@ export function WorkbenchShell({
     }
   }, []);
 
-  // Keyboard shortcuts: Alt+X (X-Ray), Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Y or Shift+Z (Redo)
+  // Keyboard shortcuts: Ctrl/Cmd+Z (Undo), Ctrl/Cmd+Y or Shift+Z (Redo)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.altKey && (e.key === 'x' || e.key === 'X')) {
-        e.preventDefault();
-        toggleXray();
-        return;
-      }
       const target = e.target as HTMLElement | null;
       const inEditable =
         target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
@@ -120,7 +115,7 @@ export function WorkbenchShell({
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [toggleXray, undo, redo]);
+  }, [undo, redo]);
 
   // Pointer drag logic for vertical splitter
   const handlePointerDown = useCallback((e: React.PointerEvent) => {

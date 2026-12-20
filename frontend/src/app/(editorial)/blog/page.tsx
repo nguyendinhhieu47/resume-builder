@@ -20,6 +20,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function BlogListingPage() {
-  return <BlogPage />;
+export default async function BlogListingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { category } = await searchParams;
+  return <BlogPage initialCategory={category} />;
 }

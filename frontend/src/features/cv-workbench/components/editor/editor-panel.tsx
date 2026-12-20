@@ -171,6 +171,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     { id: 'pills', label: tDesign('skillPills') },
     { id: 'bars', label: tDesign('skillBars') },
     { id: 'dots', label: tDesign('skillDots') },
+    { id: 'stars', label: tDesign('skillStars') },
   ];
 
   const effectiveBodyOrder = resolveEffectiveSectionOrder(cv.designConfig).filter(

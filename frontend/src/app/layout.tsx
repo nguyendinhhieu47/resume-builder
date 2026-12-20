@@ -6,6 +6,7 @@
  * sets up default SEO metadata, hosts the persistent Header and Footer.
  */
 
+import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import React, { Suspense } from 'react';
 import { Inter, JetBrains_Mono } from 'next/font/google';
@@ -43,6 +44,10 @@ export const metadata: Metadata = {
   },
 };
 
+/** Applies the saved theme before first paint (no dark flash for light-theme users). */
+const THEME_BOOTSTRAP_SCRIPT =
+  "try{var t=localStorage.getItem('theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}";
+
 export default async function RootLayout({
   children,
 }: {
@@ -50,9 +55,20 @@ export default async function RootLayout({
 }) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
-    <html lang={locale} className={`${inter.className} ${jetbrainsMono.className}`}>
+    // The theme script below sets data-theme before React hydrates, so the attribute
+    // differs from the server HTML by design.
+    <html
+      lang={locale}
+      className={`${inter.className} ${jetbrainsMono.className}`}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
+      <head>
+        <script nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+      </head>
       <body>
         <NextIntlClientProvider locale={locale} messages={pickMessages(messages, ['common'])}>
           <Suspense fallback={null}>

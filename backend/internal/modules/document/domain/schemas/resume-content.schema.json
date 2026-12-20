@@ -47,6 +47,17 @@
         },
         "avatar": {
           "type": "string"
+        },
+        "dateOfBirth": {
+          "type": "string"
+        },
+        "gender": {
+          "type": "string",
+          "enum": [
+            "male",
+            "female",
+            "other"
+          ]
         }
       },
       "required": [

@@ -36,6 +36,17 @@
     "docLanguageLabel": "Ngôn ngữ viết CV",
     "docLanguageHint": "Quyết định tiêu đề mục PDF, chữ \"Hiện tại\" và font CJK (độc lập với ngôn ngữ web).",
     "industryLabel": "Ngành nghề mục tiêu",
+    "sampleRoleLabel": "Vị trí ứng tuyển",
+    "sampleRoles": {
+      "sales": "Kinh doanh",
+      "marketing-content": "Marketing – Nội dung",
+      "accounting": "Kế toán",
+      "hr": "Nhân sự",
+      "it-helpdesk": "IT hỗ trợ",
+      "customer-service": "Chăm sóc khách hàng",
+      "design": "Thiết kế",
+      "fresh-graduate": "Sinh viên mới tốt nghiệp"
+    },
     "templateChip": "Mẫu: {templateId}",
     "cancel": "Hủy",
     "createAndOpen": "Tạo & Mở trình soạn thảo",

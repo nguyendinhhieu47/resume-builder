@@ -7,14 +7,10 @@ import {
   type ResumePdfLabels,
 } from '@/lib/pdf-engine/resume-pdf-document';
 import { buildUniqueHeaderContacts } from '@/lib/resume-presets';
+import { toFileSlug } from '@/lib/file-slug';
 
 function safeSlug(cv: CvDetail): string {
-  const raw = cv.content.personalInfo.fullName || cv.title || 'resume';
-  const slug = raw
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || 'resume';
+  return toFileSlug(cv.content.personalInfo.fullName || cv.title || '', 'resume');
 }
 
 function triggerBlobDownload(blob: Blob, filename: string): void {

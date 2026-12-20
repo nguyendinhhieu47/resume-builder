@@ -395,9 +395,9 @@ test('page-map parses semantic keys, collects nested source locations, and extra
   );
 });
 
-test('all 32 templates have valid specs, palettes, dark-paper flags, and color helpers', () => {
-  assert.equal(RESUME_TEMPLATES.length, 32);
-  assert.equal(ALL_TEMPLATE_SPEC_IDS.length, 32);
+test('all 46 templates have valid specs, palettes, dark-paper flags, and color helpers', () => {
+  assert.equal(RESUME_TEMPLATES.length, 46);
+  assert.equal(ALL_TEMPLATE_SPEC_IDS.length, 46);
 
   const hexRe = /^#[0-9a-fA-F]{6}$/;
   for (const tpl of RESUME_TEMPLATES) {

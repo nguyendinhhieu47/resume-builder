@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- EzCV original illustrated portrait (fictional person) -->
+  <rect width="256" height="256" fill="#e6def3"/>
+  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#9d86c9"/>
+  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#ceab8f"/>
+  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#ceab8f"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#ceab8f"/>
+  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#f0c7a6"/>
+  <circle cx="104" cy="134" r="7" fill="#e07a6a" opacity="0.18"/><circle cx="152" cy="134" r="7" fill="#e07a6a" opacity="0.18"/>
+  <ellipse cx="112" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/><ellipse cx="144" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/>
+  <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#5a3426" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M128 124 Q123 136 130 138" stroke="#ceab8f" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M115 150 Q128 160 141 150" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M80 118 C74 70 100 48 130 48 C162 48 184 70 176 116 C172 100 168 92 162 86 C148 98 120 100 104 92 C94 100 86 106 80 118 Z" fill="#5a3426"/>
+</svg>

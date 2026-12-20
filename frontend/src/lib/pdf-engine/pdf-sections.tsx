@@ -11,7 +11,7 @@ import {
   renderSkillPills,
   renderTimelineEntry,
 } from './pdf-primitives';
-import type { PdfPalette, ResumePdfLabels } from './pdf-theme';
+import { readableSidebarInk, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
 import {
   isLightHex,
   mixHex,
@@ -113,14 +113,15 @@ function resolveSectionTheme(
   }
 
   const darkSidebar = spec.sidebarStyle === 'solid-dark' || spec.isDarkPaper;
+  const titleInk = readableSidebarInk(spec.id, palette.secTitleInk, sBg);
   return {
     bodyInk: sInk,
     subInk: sSub,
-    secTitleInk: palette.secTitleInk,
+    secTitleInk: titleInk,
     secRule: palette.secRule,
     pillBg: isSolid ? palette.accentSoft : palette.pillBg,
     pillInk: isSolid ? sInk : palette.pillInk,
-    barFill: palette.secTitleInk,
+    barFill: titleInk,
     barTrack: darkSidebar ? mixHex(sBg, '#ffffff', 0.82) : mixHex(sBg, '#09090b', 0.88),
     bgColor: sBg,
   };
@@ -414,6 +415,7 @@ export function buildResumePdfSections({
       fieldKey: titleFieldKey,
       fontCategory,
       bgColor: theme.bgColor,
+      secondAccent: spec.secondAccent,
     });
 
     if (spec.layoutMode === 'ruled-grid') {
@@ -902,7 +904,13 @@ export function buildResumePdfSections({
       keySuffix: eduId,
       header: (
         <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          <View
+            style={{
+              flexDirection: eduInSidebar ? 'column' : 'row',
+              justifyContent: 'space-between',
+              gap: eduInSidebar ? 1 : 8,
+            }}
+          >
             {tagPdfField(
               pdfFieldKeys.itemField('education', eduId, 'degreeField'),
               {
@@ -919,7 +927,7 @@ export function buildResumePdfSections({
                   fontSize: baseFs,
                   fontWeight: 'bold',
                   color: eduTheme.bodyInk,
-                  flex: 1,
+                  flex: eduInSidebar ? undefined : 1,
                 }}
               >
                 {edu.degree}
@@ -943,7 +951,11 @@ export function buildResumePdfSections({
             )}
           </View>
           <View
-            style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}
+            style={{
+              flexDirection: eduInSidebar ? 'column' : 'row',
+              justifyContent: 'space-between',
+              marginTop: 1,
+            }}
           >
             {tagPdfField(
               pdfFieldKeys.itemField('education', eduId, 'institution'),
@@ -1010,7 +1022,8 @@ export function buildResumePdfSections({
   const skillInSidebar = isTwoCol && sidebarKeys.has('skills');
   const effectiveSkillStyle = skillStyleOverride ?? spec.skillStyle;
   const isVisualSkillGrid =
-    (effectiveSkillStyle === 'bars' || effectiveSkillStyle === 'dots') && !skillInSidebar;
+    (effectiveSkillStyle === 'bars' || effectiveSkillStyle === 'dots' || effectiveSkillStyle === 'stars') &&
+    !skillInSidebar;
   const isCompactSkillGrid =
     (effectiveSkillStyle === 'compact-grid' && !skillInSidebar) || isVisualSkillGrid;
 
@@ -1023,7 +1036,7 @@ export function buildResumePdfSections({
           ? [sk.category || 'Competency']
           : [];
 
-    if (effectiveSkillStyle === 'bars' || effectiveSkillStyle === 'dots') {
+    if (effectiveSkillStyle === 'bars' || effectiveSkillStyle === 'dots' || effectiveSkillStyle === 'stars') {
       const resolved = resolveSkillLevel(sk);
       const visualNode =
         effectiveSkillStyle === 'bars'
@@ -1049,6 +1062,7 @@ export function buildResumePdfSections({
               subInk: skillTheme.subInk,
               barFill: skillTheme.barFill,
               barTrack: skillTheme.barTrack,
+              shape: effectiveSkillStyle === 'stars' ? 'star' : 'dot',
             });
 
       return tagPdfNode(

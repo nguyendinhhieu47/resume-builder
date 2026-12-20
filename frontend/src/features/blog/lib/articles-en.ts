@@ -88,7 +88,7 @@ export const ARTICLES_EN: Article[] = [
 
       <div class="schematic-callout">
         <div class="schematic-callout__label">CHECK IT IN EZCV</div>
-        EzCV templates export PDFs with a real text layer. Press <code>Alt+X</code> in the editor to turn on X-Ray and see the order in which a resume parser walks through each line.
+        EzCV templates export PDFs with a real text layer. Open the <strong>Check</strong> tab in the editor to see how your resume scores and what to fix before you apply.
       </div>
 
       <h3>In short</h3>

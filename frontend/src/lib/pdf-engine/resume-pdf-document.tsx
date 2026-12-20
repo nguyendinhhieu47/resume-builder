@@ -23,26 +23,23 @@ import {
 } from './forme-client';
 import { getDocumentPdfLabels } from './pdf-labels';
 import { type PageMap } from './page-map';
+import { buildContactItems } from './contact-items';
 import { buildResumeHeader } from './pdf-headers';
+import { buildPhotoResumeHeader } from './pdf-headers-photo';
 import { buildResumePdfSections, type ActivePdfHighlight } from './pdf-sections';
 import {
   defaultFontCategoryForTemplate,
   resolvePdfPalette,
   type ResumePdfLabels,
 } from './pdf-theme';
+import { computeSidebarStripe, encodeStripePng } from './sidebar-stripe';
 import { getTemplateSpec } from './template-specs';
+import { isPhotoHeaderStyle, resolveTwoColGapPt, templateSidebarKeys } from './photo-layout';
 
 export type { ResumePdfLabels } from './pdf-theme';
 export type { PageMap, PageMapNode, PageMapFieldNode, PageMapFieldTarget, PageMapTarget, PdfFieldStyleMeta } from './page-map';
 export type { ActivePdfHighlight } from './pdf-sections';
 
-export const TWO_COL_SIDEBAR_KEYS = new Set<ResumeSectionOrderKey>([
-  'skills',
-  'languages',
-  'certifications',
-  'awards',
-  'interests',
-]);
 
 export interface ResumeFormeTreeProps {
   cv: CvDetail;
@@ -82,7 +79,7 @@ export function buildResumeFormeDocument({
   const marginMm = design?.marginMm ?? spec.defaultMarginMm;
   const marginPt = Math.round(marginMm * 2.83465);
   const fullContentWidthPt = pageWidthPt - marginPt * 2;
-  const twoColGapPt = 14;
+  const twoColGapPt = resolveTwoColGapPt(spec);
   const mainWidthPt =
     (fullContentWidthPt - twoColGapPt) * ((100 - spec.sidebarWidthPct) / 100);
   const sideOuterWidthPt =
@@ -96,21 +93,22 @@ export function buildResumeFormeDocument({
 
   const { personalInfo } = cv.content;
 
-  const contacts = buildUniqueHeaderContacts(cv.content);
   const orderedKeys = resolveEffectiveSectionOrder(design);
+  const sidebarKeys = templateSidebarKeys(spec);
 
   const sectionIndexMap = new Map<ResumeSectionOrderKey, number>();
   orderedKeys.forEach((k, idx) => sectionIndexMap.set(k, idx + 1));
 
   const docLabels = getDocumentPdfLabels(docLang);
   const effectiveLabels: ResumePdfLabels = { ...docLabels, ...labels };
+  const contacts = buildUniqueHeaderContacts(cv.content, effectiveLabels);
 
   const sections = buildResumePdfSections({
     content: cv.content,
     spec,
     skillStyleOverride: design?.skillStyle,
     isTwoCol,
-    sidebarKeys: TWO_COL_SIDEBAR_KEYS,
+    sidebarKeys,
     sectionIndexMap,
     baseFs,
     subFs,
@@ -124,11 +122,11 @@ export function buildResumeFormeDocument({
   });
 
   const mainChildren = orderedKeys
-    .filter((k) => !TWO_COL_SIDEBAR_KEYS.has(k))
+    .filter((k) => !sidebarKeys.has(k))
     .map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>);
 
   const sideChildren = orderedKeys
-    .filter((k) => TWO_COL_SIDEBAR_KEYS.has(k))
+    .filter((k) => sidebarKeys.has(k))
     .map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>);
 
   const renderMainHeader = spec.headerPlacement === 'main-only' && isTwoCol;
@@ -138,10 +136,26 @@ export function buildResumeFormeDocument({
   const sideWidthPct = `${spec.sidebarWidthPct}%`;
   const mainWidthPct = `${100 - spec.sidebarWidthPct}%`;
 
+  const sidebarBleed = Boolean(spec.sidebarBleed && isTwoCol);
   const hasSidebarBox =
-    spec.sidebarStyle === 'tinted' ||
-    spec.sidebarStyle === 'solid-primary' ||
-    spec.sidebarStyle === 'solid-dark';
+    !sidebarBleed &&
+    (spec.sidebarStyle === 'tinted' ||
+      spec.sidebarStyle === 'solid-primary' ||
+      spec.sidebarStyle === 'solid-dark');
+  const pageBackgroundImage = sidebarBleed
+    ? encodeStripePng({
+        pageWidthPt,
+        ...computeSidebarStripe({
+          pageWidthPt,
+          marginPt,
+          sidebarWidthPct: spec.sidebarWidthPct,
+          gapPt: twoColGapPt,
+          side: sidebarRight ? 'right' : 'left',
+        }),
+        stripeHex: palette.sidebarBg || palette.pageBg,
+        pageHex: palette.pageBg,
+      })
+    : undefined;
 
   const sidebarBorderStyle =
     spec.sidebarStyle === 'bordered'
@@ -155,9 +169,51 @@ export function buildResumeFormeDocument({
     (hasSidebarBox ? 22 : 0) -
     (spec.sidebarStyle === 'bordered' ? 12 : 0);
 
+  const isPhotoHeader = isPhotoHeaderStyle(spec.headerStyle);
+  const topMarginPt = spec.pageTopBarWidth ? Math.max(marginPt, 32) : marginPt;
+  const photoHeaderBase = {
+    cv,
+    spec,
+    palette,
+    contactItems: isPhotoHeader ? buildContactItems(cv.content, effectiveLabels, 'photo') : [],
+    baseFs,
+    fontCategory,
+  };
+  const photoTopHeader = isPhotoHeader
+    ? buildPhotoResumeHeader({
+        ...photoHeaderBase,
+        part: 'top',
+        availableWidthPt: fullContentWidthPt,
+        bleed: { top: topMarginPt, left: marginPt, right: marginPt },
+      })
+    : null;
+  const photoSideHeader =
+    isPhotoHeader && isTwoCol
+      ? buildPhotoResumeHeader({
+          ...photoHeaderBase,
+          part: 'sidebar',
+          availableWidthPt: sidebarInnerWidthPt,
+          bleed: {
+            top: photoTopHeader ? 0 : topMarginPt,
+            left: sidebarRight ? twoColGapPt / 2 : marginPt,
+            right: sidebarRight ? marginPt : twoColGapPt / 2,
+          },
+        })
+      : null;
+  const photoMainHeader =
+    isPhotoHeader && isTwoCol
+      ? buildPhotoResumeHeader({
+          ...photoHeaderBase,
+          part: 'main',
+          availableWidthPt: mainWidthPt,
+          bleed: { top: 0, left: 0, right: 0 },
+        })
+      : null;
+
   const mainColumn = (
     <View style={{ width: mainWidthPct }}>
-      {renderMainHeader
+      {isPhotoHeader ? photoMainHeader : null}
+      {!isPhotoHeader && renderMainHeader
         ? buildResumeHeader({
             cv,
             spec,
@@ -187,7 +243,8 @@ export function buildResumeFormeDocument({
         ...sidebarBorderStyle,
       }}
     >
-      {renderSidebarHeader
+      {isPhotoHeader ? photoSideHeader : null}
+      {!isPhotoHeader && renderSidebarHeader
         ? buildResumeHeader({
             cv,
             spec,
@@ -223,12 +280,14 @@ export function buildResumeFormeDocument({
       <Page
         size={paperSize}
         margin={{
-          top: spec.pageTopBarWidth ? Math.max(marginPt, 32) : marginPt,
+          top: topMarginPt,
           right: marginPt,
           bottom: marginPt + 14,
           left: marginPt,
         }}
-        style={{ backgroundColor: palette.pageBg }}
+        style={pageBackgroundImage ? undefined : { backgroundColor: palette.pageBg }}
+        backgroundImage={pageBackgroundImage}
+        backgroundSize={pageBackgroundImage ? 'fill' : undefined}
       >
         {spec.pageTopBarWidth ? (
           <Fixed
@@ -243,7 +302,8 @@ export function buildResumeFormeDocument({
           </Fixed>
         ) : null}
 
-        {renderFullWidthHeader
+        {isPhotoHeader ? photoTopHeader : null}
+        {!isPhotoHeader && renderFullWidthHeader
           ? buildResumeHeader({
               cv,
               spec,
@@ -257,7 +317,7 @@ export function buildResumeFormeDocument({
           : null}
 
         {isTwoCol ? (
-          <View style={{ flexDirection: 'row', gap: 14, alignItems: 'flex-start' }}>
+          <View style={{ flexDirection: 'row', gap: twoColGapPt, alignItems: 'flex-start' }}>
             {sidebarRight ? (
               <>
                 {mainColumn}
@@ -282,10 +342,11 @@ export function buildResumeFormeDocument({
           position="footer"
           style={{
             paddingTop: 6,
-            borderTopWidth: 0.6,
+            // A rule would cut across a full-height sidebar; keep the number off its colour.
+            borderTopWidth: sidebarBleed ? 0 : 0.6,
             borderColor: palette.chromeRule,
             flexDirection: 'row',
-            justifyContent: 'flex-end',
+            justifyContent: sidebarBleed && sidebarRight ? 'flex-start' : 'flex-end',
           }}
         >
           <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>

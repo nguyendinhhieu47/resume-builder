@@ -37,6 +37,9 @@ export interface ClientUserCookie {
 export function makeSlug(title: string): string {
   const base =
     title
+      .replace(/[đĐ]/g, 'd')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, '') || 'document';
