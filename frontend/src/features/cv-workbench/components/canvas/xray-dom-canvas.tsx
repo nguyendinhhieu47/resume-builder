@@ -678,10 +678,7 @@ export function XrayDomCanvas({
 
               <footer className={styles.cvPageNumberFooter}>
                 <span>
-                  {personalInfo.fullName || 'Candidate'} — {tCanvas('confidentialResume')}
-                </span>
-                <span>
-                  {currentTemplate.name} · Page {pIdx + 1} of {pages.length}
+                  Page {pIdx + 1} of {pages.length}
                 </span>
               </footer>
             </div>

@@ -95,7 +95,6 @@ export function buildResumeFormeDocument({
   const lineH = spec.defaultLineHeight;
 
   const { personalInfo } = cv.content;
-  const tplDisplayName = labels.templateName || tpl;
 
   const contacts = buildUniqueHeaderContacts(cv.content);
   const orderedKeys = resolveEffectiveSectionOrder(design);
@@ -286,15 +285,10 @@ export function buildResumeFormeDocument({
             borderTopWidth: 0.6,
             borderColor: palette.chromeRule,
             flexDirection: 'row',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-end',
           }}
         >
           <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>
-            {personalInfo.fullName || effectiveLabels.candidateFallback || 'Candidate'} —{' '}
-            {effectiveLabels.confidentialResume || 'Confidential Resume'}
-          </Text>
-          <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>
-            {tplDisplayName} ·{' '}
             {(effectiveLabels.pagePattern || 'Page {page} of {total}')
               .replace('{page}', '{{pageNumber}}')
               .replace('{total}', '{{totalPages}}')}
