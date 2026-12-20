@@ -44,7 +44,7 @@ test('sanitizeServerAvatarDataUri blocks external URLs and SVG while allowing sa
 });
 
 test('buildSafePdfFilename normalizes unicode, slashes, and falls back safely', () => {
-  assert.equal(buildSafePdfFilename('Nguyễn Đình Hiếu CV', 'resume'), 'nguyen-inh-hieu-cv.pdf');
+  assert.equal(buildSafePdfFilename('Nguyễn Đình Hiếu CV', 'resume'), 'nguyen-dinh-hieu-cv.pdf');
   assert.equal(buildSafePdfFilename('../../etc/passwd', 'cover_letter'), 'etc-passwd.pdf');
   assert.equal(buildSafePdfFilename('---', 'cover_letter'), 'cover-letter.pdf');
   assert.equal(buildSafePdfFilename('', 'resume'), 'resume.pdf');

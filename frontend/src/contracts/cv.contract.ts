@@ -200,6 +200,9 @@ export const ResumeSectionOrderKeySchema = z.enum([
  * COMPOSITE CV SCHEMAS
  * ========================================================================= */
 
+export const GenderSchema = z.enum(['male', 'female', 'other']);
+export type Gender = z.infer<typeof GenderSchema>;
+
 /**
  * Schema for the complete CV content structure.
  * Combines all section schemas into a unified document model.
@@ -219,6 +222,9 @@ export const CvContentSchema = z.object({
     summary: z.string().optional(),
     objective: z.string().optional(),
     avatar: z.string().optional(),
+    /** Free text, shown as typed (e.g. "18/12/1997"). */
+    dateOfBirth: z.string().optional(),
+    gender: GenderSchema.optional(),
   }),
   profiles: z.array(ProfileEntrySchema).optional().default([]),
   experience: z.array(ExperienceEntrySchema),
@@ -261,6 +267,7 @@ export const SkillDisplayStyleSchema = z.enum([
   'compact-grid',
   'bars',
   'dots',
+  'stars',
 ]);
 
 export const DocumentLanguageSchema = z.enum([

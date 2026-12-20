@@ -77,6 +77,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
     { id: 'pills', label: t('skillPills') },
     { id: 'bars', label: t('skillBars') },
     { id: 'dots', label: t('skillDots') },
+    { id: 'stars', label: t('skillStars') },
   ];
 
   return (

@@ -88,7 +88,7 @@ export const ARTICLES_VI: Article[] = [
 
       <div class="schematic-callout">
         <div class="schematic-callout__label">KIỂM TRA TRONG EZCV</div>
-        Các mẫu CV của EzCV xuất PDF có lớp chữ thật. Nhấn <code>Alt+X</code> trong trình soạn thảo để bật chế độ X-Ray và xem thứ tự mà trình đọc CV sẽ đi qua từng dòng.
+        Các mẫu CV của EzCV xuất PDF có lớp chữ thật. Mở thẻ <strong>Kiểm tra</strong> trong trình soạn thảo để xem điểm CV và những chỗ cần sửa trước khi nộp.
       </div>
 
       <h3>Tóm lại</h3>

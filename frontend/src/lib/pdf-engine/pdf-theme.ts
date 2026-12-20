@@ -7,6 +7,8 @@
 import type { AppLocale } from '../../i18n/locales.ts';
 import type { PdfFontCategory } from './forme-client';
 import { getTemplateSpec, isLightHex, mixHex } from './template-specs.ts';
+import { ensureContrast } from './template-colors.ts';
+import { isPhotoTemplate } from './template-specs-photo.ts';
 
 export interface ResumePdfLabels {
   docLang?: AppLocale;
@@ -29,6 +31,15 @@ export interface ResumePdfLabels {
   curriculumVitae?: string;
   pagePattern?: string;
   candidateFallback?: string;
+  genderMale?: string;
+  genderFemale?: string;
+  genderOther?: string;
+  phoneLabel?: string;
+  emailLabel?: string;
+  dobLabel?: string;
+  genderLabel?: string;
+  addressLabel?: string;
+  websiteLabel?: string;
   fluency?: Partial<Record<'native' | 'fluent' | 'professional' | 'intermediate' | 'elementary', string>>;
 }
 
@@ -51,6 +62,14 @@ export interface PdfPalette {
   sidebarSubInk?: string;
   pillBg: string;
   pillInk: string;
+}
+
+/**
+ * Ink placed on a sidebar, raised to 3:1 against it on photo templates so a very dark
+ * or very light picked colour stays readable. Older templates keep their exact output.
+ */
+export function readableSidebarInk(templateId: string, ink: string, sidebarBg: string): string {
+  return isPhotoTemplate(templateId) ? ensureContrast(ink, sidebarBg) : ink;
 }
 
 export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette {
@@ -99,12 +118,20 @@ export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette
     }
   }
 
+  // Photo templates put titles, icons and dates in this colour on the sidebar, so a
+  // picked colour must stay readable there (older templates keep their exact output).
+  if (sidebarSubInk && sidebarBg) sidebarSubInk = readableSidebarInk(spec.id, sidebarSubInk, sidebarBg);
+
+  // A picked colour is used as text for the name and section titles; a near-white or
+  // near-black pick would vanish against the page, so it is pushed to 3:1 there.
+  // Without a pick the template's own colours are kept exactly.
   const nameInk =
     spec.headerStyle === 'solid-band'
       ? headerInk || '#ffffff'
       : hasCustom && customColor
-        ? customColor
+        ? ensureContrast(customColor, headerBg || base.pageBg)
         : base.nameInk;
+  const secTitleInk = hasCustom ? ensureContrast(accent, base.pageBg) : accent;
 
   return {
     pageBg: base.pageBg,
@@ -115,7 +142,7 @@ export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette
     chromeRule: base.chromeRule,
     nameInk,
     hdrRule: accent,
-    secTitleInk: accent,
+    secTitleInk,
     secRule: hasCustom && customColor ? (spec.isDarkPaper ? customColor : mixHex(customColor, '#ffffff', 0.38)) : base.rule,
     accentSoft,
     headerBg,

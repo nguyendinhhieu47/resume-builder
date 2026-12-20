@@ -44,6 +44,7 @@ export interface PdfCompositePopoverProps {
 
 function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
   const t = useTranslations('workbench.canvas');
+  const tBasics = useTranslations('workbench.basics');
   const { personalInfo, profiles = [] } = builder.cv.content;
   return (
     <>
@@ -82,6 +83,31 @@ function ContactsPopoverBody({ builder }: { builder: UseCvBuilderReturn }) {
             value={personalInfo.website ?? ''}
             onChange={(e) => builder.updatePersonalInfo('website', e.target.value)}
           />
+        </div>
+      </div>
+
+      <div className={styles.gridTwo}>
+        <div className={styles.field}>
+          <label className={styles.label}>{tBasics('dateOfBirth')}</label>
+          <input
+            className={styles.input}
+            value={personalInfo.dateOfBirth ?? ''}
+            placeholder={tBasics('dateOfBirthPlaceholder')}
+            onChange={(e) => builder.updatePersonalInfo('dateOfBirth', e.target.value)}
+          />
+        </div>
+        <div className={styles.field}>
+          <label className={styles.label}>{tBasics('gender')}</label>
+          <select
+            className={styles.input}
+            value={personalInfo.gender ?? ''}
+            onChange={(e) => builder.updatePersonalInfo('gender', e.target.value)}
+          >
+            <option value="">{tBasics('genderUnset')}</option>
+            <option value="male">{tBasics('genderMale')}</option>
+            <option value="female">{tBasics('genderFemale')}</option>
+            <option value="other">{tBasics('genderOther')}</option>
+          </select>
         </div>
       </div>
 

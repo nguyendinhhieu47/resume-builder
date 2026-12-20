@@ -50,6 +50,7 @@ export function buildSafePdfFilename(
   docType: 'resume' | 'cover_letter'
 ): string {
   const clean = slugOrTitle
+    .replace(/[đĐ]/g, 'd')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()

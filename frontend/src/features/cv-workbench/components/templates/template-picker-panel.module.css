@@ -414,3 +414,18 @@
     gap: var(--p-sp-12);
   }
 }
+
+.dropdownGroup {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.emptyState {
+  margin: 0;
+  padding: var(--p-sp-16);
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}

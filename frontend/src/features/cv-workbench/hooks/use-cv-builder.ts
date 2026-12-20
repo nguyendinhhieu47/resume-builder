@@ -70,6 +70,7 @@ import {
   patchSectionItemById,
   prependSectionItem,
   removeSectionItemById,
+  setPersonalInfoField,
   toggleSectionItemHiddenById,
 } from '../lib/cv-collection-mutators';
 
@@ -126,8 +127,6 @@ export interface UseCvBuilderReturn {
   setViewMode: (mode: BuilderViewMode) => void;
   hoveredTemplateId: string | null;
   setHoveredTemplateId: (id: string | null) => void;
-  xrayMode: boolean;
-  toggleXray: () => void;
   zoom: number;
   setZoom: (zoom: number) => void;
   targetJd: string;
@@ -304,7 +303,6 @@ export function useCvBuilder(
     cvContent: cv.content,
   });
   const [hoveredTemplateId, setHoveredTemplateId] = useState<string | null>(null);
-  const [xrayMode, setXrayMode] = useState<boolean>(false);
   const [zoom, setZoom] = useState<number>(1.0);
   const [targetJd, setTargetJd] = useState<string>('');
   const [renderedPageCount, setRenderedPageCount] = useState<number>(1);
@@ -618,7 +616,6 @@ export function useCvBuilder(
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
-  const toggleXray = useCallback(() => setXrayMode((prev) => !prev), []);
 
   const createVersionSnapshot = useCallback(
     (label?: string) => {
@@ -887,7 +884,7 @@ export function useCvBuilder(
       ...prev,
       content: {
         ...prev.content,
-        personalInfo: { ...prev.content.personalInfo, [field]: value },
+        personalInfo: setPersonalInfoField(prev.content.personalInfo, field, value),
       },
     }));
   }, []);
@@ -1329,8 +1326,6 @@ export function useCvBuilder(
     setViewMode,
     hoveredTemplateId,
     setHoveredTemplateId,
-    xrayMode,
-    toggleXray,
     zoom,
     setZoom,
     targetJd,

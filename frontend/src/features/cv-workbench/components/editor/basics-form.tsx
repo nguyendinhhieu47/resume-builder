@@ -210,6 +210,31 @@ export function BasicsForm({
       </div>
 
       <div className={styles.fieldGroup}>
+        <label className={styles.label}>{t('dateOfBirth')}</label>
+        <input
+          type="text"
+          className={styles.input}
+          value={info.dateOfBirth ?? ''}
+          onChange={(e) => updatePersonalInfo('dateOfBirth', e.target.value)}
+          placeholder={t('dateOfBirthPlaceholder')}
+        />
+      </div>
+
+      <div className={styles.fieldGroup}>
+        <label className={styles.label}>{t('gender')}</label>
+        <select
+          className={styles.input}
+          value={info.gender ?? ''}
+          onChange={(e) => updatePersonalInfo('gender', e.target.value)}
+        >
+          <option value="">{t('genderUnset')}</option>
+          <option value="male">{t('genderMale')}</option>
+          <option value="female">{t('genderFemale')}</option>
+          <option value="other">{t('genderOther')}</option>
+        </select>
+      </div>
+
+      <div className={styles.fieldGroup}>
         <label className={styles.label}>{t('location')}</label>
         <input
           type="text"

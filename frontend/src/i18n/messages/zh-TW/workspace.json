@@ -36,6 +36,17 @@
     "docLanguageLabel": "履歷撰寫語言",
     "docLanguageHint": "控制 PDF 區塊標題、「至今」字樣與中日韓字型（與網頁介面語言獨立）。",
     "industryLabel": "目標領域",
+    "sampleRoleLabel": "應徵職位",
+    "sampleRoles": {
+      "sales": "業務",
+      "marketing-content": "行銷與內容",
+      "accounting": "會計",
+      "hr": "人力資源",
+      "it-helpdesk": "IT 技術支援",
+      "customer-service": "客戶服務",
+      "design": "設計",
+      "fresh-graduate": "應屆畢業生"
+    },
     "templateChip": "範本：{templateId}",
     "cancel": "取消",
     "createAndOpen": "建立並開啟編輯器",

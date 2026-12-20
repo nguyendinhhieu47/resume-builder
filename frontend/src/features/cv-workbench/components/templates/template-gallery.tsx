@@ -19,10 +19,13 @@ import { PillTabs } from '@/components/pill-tabs';
 import { LazyPreviewImage } from '@/components/lazy-preview-image';
 import { useShallowQueryParam } from '@/lib/url-state';
 import { RESUME_TEMPLATES, type CvTemplate, type TemplateCategory } from '../../lib/templates';
+import { useTemplateDisplay } from '../../hooks/use-template-display';
 import styles from './template-gallery.module.css';
 
 export interface TemplateGalleryProps {
   variant?: 'public' | 'workspace';
+  /** `?category=` the page was opened with, so the first render already shows that group. */
+  initialCategory?: string | string[];
 }
 
 type FilterCategory = 'all' | TemplateCategory;
@@ -34,7 +37,18 @@ const FILTER_CATEGORIES: readonly FilterCategory[] = [
   'creative',
   'engineering',
   'executive',
+  'photo',
 ];
+
+const CATEGORY_LABEL_KEYS: Record<FilterCategory, string> = {
+  all: 'catAll',
+  'ats-standard': 'catAtsStandard',
+  modern: 'catModern',
+  creative: 'catCreative',
+  engineering: 'catEngineering',
+  executive: 'catExecutive',
+  photo: 'catPhoto',
+};
 
 interface CategoryTabItem {
   id: FilterCategory;
@@ -45,11 +59,13 @@ interface CategoryTabItem {
 
 function StaticTemplatePreview({
   template,
+  name,
   large = false,
   priority = false,
   eager = false,
 }: {
   template: CvTemplate;
+  name: string;
   large?: boolean;
   priority?: boolean;
   eager?: boolean;
@@ -59,7 +75,7 @@ function StaticTemplatePreview({
       style={
         large
           ? {
-              width: '320px',
+              width: '100%',
               maxWidth: '320px',
               aspectRatio: '1 / 1.414',
               borderRadius: '6px',
@@ -81,7 +97,7 @@ function StaticTemplatePreview({
       <LazyPreviewImage
         src={template.imageUrl || '/templates/previews/harvard-ats-clean.webp'}
         fallbackSrc="/templates/previews/harvard-ats-clean.webp"
-        alt={`${template.name} resume template preview`}
+        alt={`${name} resume template preview`}
         priority={large || priority}
         eager={large || eager}
         style={{
@@ -93,50 +109,30 @@ function StaticTemplatePreview({
   );
 }
 
-export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
+export function TemplateGallery({ variant = 'public', initialCategory }: TemplateGalleryProps) {
   const router = useRouter();
   const t = useTranslations('editorial.templates');
   const [selectedCategory, setSelectedCategory] = useShallowQueryParam('category', {
     defaultValue: 'all',
     allowedValues: FILTER_CATEGORIES,
+    initialValue: initialCategory,
   });
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [inspectingTemplate, setInspectingTemplate] = useState<CvTemplate | null>(null);
 
+  const display = useTemplateDisplay();
+
   const categoryTabs: CategoryTabItem[] = useMemo(
-    () => [
-      { id: 'all', index: '00', label: t('catAll'), count: RESUME_TEMPLATES.length },
-      {
-        id: 'ats-standard',
-        index: '01',
-        label: t('catAtsStandard'),
-        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'ats-standard').length,
-      },
-      {
-        id: 'modern',
-        index: '02',
-        label: t('catModern'),
-        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'modern').length,
-      },
-      {
-        id: 'creative',
-        index: '03',
-        label: t('catCreative'),
-        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'creative').length,
-      },
-      {
-        id: 'engineering',
-        index: '04',
-        label: t('catEngineering'),
-        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'engineering').length,
-      },
-      {
-        id: 'executive',
-        index: '05',
-        label: t('catExecutive'),
-        count: RESUME_TEMPLATES.filter((tpl) => tpl.category === 'executive').length,
-      },
-    ],
+    () =>
+      FILTER_CATEGORIES.map((id, idx) => ({
+        id,
+        index: String(idx).padStart(2, '0'),
+        label: t(CATEGORY_LABEL_KEYS[id] as never),
+        count:
+          id === 'all'
+            ? RESUME_TEMPLATES.length
+            : RESUME_TEMPLATES.filter((tpl) => tpl.category === id).length,
+      })),
     [t]
   );
 
@@ -147,23 +143,26 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
         selectedCategory === 'all' ? true : tpl.category === selectedCategory;
 
       const q = searchQuery.toLowerCase().trim();
+      const text = display(tpl);
       const matchSearch =
         !q ||
+        text.name.toLowerCase().includes(q) ||
+        text.subtitle.toLowerCase().includes(q) ||
+        text.description.toLowerCase().includes(q) ||
+        text.bestFor.toLowerCase().includes(q) ||
         tpl.name.toLowerCase().includes(q) ||
-        tpl.subtitle.toLowerCase().includes(q) ||
-        tpl.description.toLowerCase().includes(q) ||
-        tpl.bestFor.toLowerCase().includes(q) ||
-        tpl.tags.some((t) => t.toLowerCase().includes(q));
+        tpl.tags.some((tag) => tag.toLowerCase().includes(q));
 
       return matchCategory && matchSearch;
     });
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, display]);
 
   const handleSelectTemplate = (templateId: string) => {
     router.push(`/dashboard?template=${encodeURIComponent(templateId)}`);
   };
 
   const isWorkspace = variant === 'workspace';
+  const inspectText = inspectingTemplate ? display(inspectingTemplate) : null;
 
   return (
     <div
@@ -246,6 +245,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
               <div className={styles.schematicCanvas}>
                 <StaticTemplatePreview
                   template={tpl}
+                  name={display(tpl).name}
                   priority={idx < 3}
                   eager={idx < 6}
                 />
@@ -253,11 +253,15 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
             </div>
 
             <div className={styles.cardBody}>
-              <h2 className={styles.cardTitle}>{tpl.name}</h2>
+              <h2 className={styles.cardTitle}>{display(tpl).name}</h2>
               <div className={styles.cardMeta}>
                 <span>{tpl.columns === 1 ? t('oneCol') : t('twoCol')}</span>
                 <span className={styles.cardMetaDivider}>·</span>
-                <span>{t('atsVerified', { score: tpl.atsScore })}</span>
+                <span>
+                  {tpl.category === 'photo' && tpl.atsSafe
+                    ? t('atsReadable')
+                    : t('atsVerified', { score: tpl.atsScore })}
+                </span>
               </div>
             </div>
           </article>
@@ -265,7 +269,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
       </main>
 
       {/* ── Quick Inspect Modal ─────────────────────────────────── */}
-      {inspectingTemplate && (
+      {inspectingTemplate && inspectText && (
         <div
           className={styles.modalBackdrop}
           onClick={() => setInspectingTemplate(null)}
@@ -278,7 +282,7 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
           >
             <div className={styles.modalHeaderBar}>
               <div className={styles.modalTitleGroup}>
-                <span>{inspectingTemplate.name}</span>
+                <span>{inspectText.name}</span>
               </div>
 
               <button
@@ -292,13 +296,15 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
 
             <div className={styles.modalBody}>
               <div className={styles.modalPreviewSide}>
-                <StaticTemplatePreview template={inspectingTemplate} large />
+                <StaticTemplatePreview template={inspectingTemplate} name={inspectText.name} large />
               </div>
 
               <div className={styles.modalInfoSide}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
                   <span className={styles.modalStatusBadge}>
-                    {t('atsVerified', { score: inspectingTemplate.atsScore })}
+                    {inspectingTemplate.category === 'photo' && inspectingTemplate.atsSafe
+                      ? t('atsReadable')
+                      : t('atsVerified', { score: inspectingTemplate.atsScore })}
                   </span>
                   <span style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
                     {inspectingTemplate.columns === 1 ? t('oneCol') : t('twoColHybrid')}
@@ -306,23 +312,23 @@ export function TemplateGallery({ variant = 'public' }: TemplateGalleryProps) {
                 </div>
 
                 <h3 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-primary)' }}>
-                  {inspectingTemplate.name}
+                  {inspectText.name}
                 </h3>
                 <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                  {inspectingTemplate.subtitle}
+                  {inspectText.subtitle}
                 </div>
 
                 <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 20px 0' }}>
-                  {inspectingTemplate.description}
+                  {inspectText.description}
                 </p>
 
                 <div className={styles.bestForBlock}>
                   <div className={styles.bestForLabel}>{t('targetRoles')}</div>
-                  <div className={styles.bestForText}>{inspectingTemplate.bestFor}</div>
+                  <div className={styles.bestForText}>{inspectText.bestFor}</div>
                 </div>
 
                 <ul className={styles.featureList}>
-                  {inspectingTemplate.features.map((feat, fIdx) => (
+                  {inspectText.features.map((feat, fIdx) => (
                     <li key={fIdx} className={styles.featureItem}>
                       <span className={styles.featureSquare} />
                       <span>{feat}</span>

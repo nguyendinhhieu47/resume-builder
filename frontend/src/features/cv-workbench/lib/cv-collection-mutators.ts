@@ -85,3 +85,18 @@ export function toggleSectionItemHiddenById<K extends ArraySectionKey>(
     },
   };
 }
+
+type PersonalInfo = CvContent['personalInfo'];
+
+/**
+ * Sets one personal-info field. `gender` only accepts the schema's values; the empty option
+ * (or anything else) removes it so the saved CV still validates.
+ */
+export function setPersonalInfoField(info: PersonalInfo, field: string, value: string): PersonalInfo {
+  if (field === 'gender') {
+    const { gender: _previous, ...rest } = info;
+    void _previous;
+    return value === 'male' || value === 'female' || value === 'other' ? { ...rest, gender: value } : rest;
+  }
+  return { ...info, [field]: value };
+}

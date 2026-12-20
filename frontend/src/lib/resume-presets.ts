@@ -17,6 +17,8 @@ import type {
 } from '@/contracts/cv.contract';
 import { normalizeLocale, type AppLocale } from '../i18n/locales.ts';
 import { ALL_PDF_LABELS_BY_LOCALE } from './pdf-engine/pdf-labels.ts';
+import { buildContactItems, normalizeUrlKey } from './pdf-engine/contact-items.ts';
+import type { ResumePdfLabels } from './pdf-engine/pdf-theme.ts';
 import {
   CJK_INDUSTRY_COPY_OVERRIDES,
   createLocalizedStarterContent,
@@ -548,15 +550,6 @@ export function resolveSectionHeading(
   return defaultTranslatedLabel;
 }
 
-function normalizeUrlKey(raw: string): string {
-  return raw
-    .trim()
-    .toLowerCase()
-    .replace(/^https?:\/\//, '')
-    .replace(/^www\./, '')
-    .replace(/\/+$/, '');
-}
-
 function extractHandleFromUrl(url: string): string {
   const clean = url.trim().replace(/\/+$/, '');
   const parts = clean.split('/').filter(Boolean);
@@ -618,52 +611,11 @@ export function normalizeLegacyPersonalLinks(cv: CvDetail): CvDetail {
 }
 
 /**
- * Produces a clean, deduplicated list of contact strings for PDF, X-Ray, Markdown, and Word headers.
+ * Produces a clean, deduplicated list of contact strings for PDF, Markdown, and Word headers.
  */
-export function buildUniqueHeaderContacts(content: CvContent): string[] {
-  const { personalInfo } = content;
-  const out: string[] = [];
-  const seenUrlKeys = new Set<string>();
-
-  const pushBasic = (val?: string) => {
-    const trimmed = val?.trim();
-    if (!trimmed) return;
-    out.push(trimmed);
-    if (trimmed.includes('.') || trimmed.startsWith('http')) {
-      seenUrlKeys.add(normalizeUrlKey(trimmed));
-    }
-  };
-
-  pushBasic(personalInfo.email);
-  pushBasic(personalInfo.phone);
-  pushBasic(personalInfo.location);
-  pushBasic(personalInfo.website);
-
-  // Gracefully handle unmigrated legacy links if passed directly
-  for (const legacy of [personalInfo.linkedin, personalInfo.github]) {
-    const trimmed = legacy?.trim();
-    if (trimmed && !seenUrlKeys.has(normalizeUrlKey(trimmed))) {
-      seenUrlKeys.add(normalizeUrlKey(trimmed));
-      out.push(trimmed);
-    }
-  }
-
-  for (const p of content.profiles || []) {
-    if (p.hidden) continue;
-    const urlKey = p.url ? normalizeUrlKey(p.url) : '';
-    if (urlKey && seenUrlKeys.has(urlKey)) continue;
-    if (urlKey) seenUrlKeys.add(urlKey);
-
-    const formatted =
-      p.username && p.network
-        ? `${p.network}: @${p.username.replace(/^@/, '')}`
-        : p.url || p.network;
-    if (formatted?.trim()) {
-      out.push(formatted.trim());
-    }
-  }
-
-  return out;
+/** Header contacts as plain strings, in the order existing templates use. */
+export function buildUniqueHeaderContacts(content: CvContent, labels?: ResumePdfLabels): string[] {
+  return buildContactItems(content, labels ?? {}, 'legacy').map((item) => item.value);
 }
 
 function createPresetDesignConfig(industry: IndustryPresetId, docLang?: AppLocale): DesignConfig {

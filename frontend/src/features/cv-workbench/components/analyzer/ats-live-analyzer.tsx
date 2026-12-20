@@ -15,7 +15,6 @@ import {
   Lightbulb,
   Zap,
   Target,
-  Radio,
   Sparkles,
   Loader2,
   Wand2,
@@ -219,23 +218,6 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '6px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              style={{
-                fontSize: '11px',
-                padding: '3px 8px',
-                color: builder.xrayMode ? 'var(--p-status-nominal)' : 'inherit',
-                borderColor: builder.xrayMode ? 'var(--p-status-nominal)' : 'var(--border-primary)',
-              }}
-              onClick={builder.toggleXray}
-              title={t('xrayTitle')}
-              id="check-xray-toggle-btn"
-            >
-              <Radio size={12} />
-              <span>{builder.xrayMode ? t('ocrActive') : t('xray')}</span>
-            </button>
-
             <div className="badge badge--neutral" style={{ fontSize: '11px' }}>
               {t('harvardFormat')}
             </div>

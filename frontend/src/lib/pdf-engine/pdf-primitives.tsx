@@ -6,10 +6,12 @@
  */
 
 import React from 'react';
-import { View, Text } from '@formepdf/react';
+import { Svg, View, Text } from '@formepdf/react';
 import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, tagPdfField, type PdfFieldStyleMeta } from './page-map';
+import { isPhotoHeadingStyle, renderPhotoHeading } from './pdf-headings-photo';
 import { isLightHex, type TemplateHeadingStyle } from './template-specs';
+import { starPolygonPoints } from './photo-shapes';
 
 export interface SectionHeadingProps {
   title: string;
@@ -28,6 +30,8 @@ export interface SectionHeadingProps {
   fieldKey?: string;
   fontCategory?: PdfFontCategory;
   bgColor?: string;
+  /** Fixed second colour (two-tone templates), used by `underline-short`. */
+  secondAccent?: string;
 }
 
 export function SectionHeading({
@@ -46,6 +50,7 @@ export function SectionHeading({
   fieldKey,
   fontCategory = 'sans',
   bgColor = '#ffffff',
+  secondAccent,
 }: SectionHeadingProps): React.ReactElement {
   const topMargin = insideCard ? 0 : isCompact ? 6 : 9;
   const isTerminal = headingStyle === 'terminal' || tpl === 'terminal-noir';
@@ -110,6 +115,19 @@ export function SectionHeading({
       </View>
     );
   };
+
+  if (isPhotoHeadingStyle(headingStyle)) {
+    return renderPhotoHeading({
+      style: headingStyle,
+      secFs,
+      secRule,
+      secTitleInk,
+      bgColor: bgColor ?? '#ffffff',
+      topMargin,
+      secondAccent,
+      renderTitle: renderFormattedTitle,
+    });
+  }
 
   if (headingStyle === 'solid-bar') {
     const barBg = secTitleInk;
@@ -570,6 +588,7 @@ export function renderSkillDots({
   subInk,
   barFill,
   barTrack,
+  shape = 'dot',
 }: {
   name: string;
   keywords: string[];
@@ -580,9 +599,11 @@ export function renderSkillDots({
   subInk: string;
   barFill: string;
   barTrack: string;
+  shape?: 'dot' | 'star';
 }): React.ReactElement {
   const headingLabel = name || keywords[0] || 'Competency';
   const subText = keywords.join(', ');
+  const starSize = 7.5;
 
   return (
     <View wrap={false}>
@@ -604,8 +625,13 @@ export function renderSkillDots({
         >
           {headingLabel}
         </Text>
-        <View style={{ flexDirection: 'row', gap: 2.5, alignItems: 'center' }}>
-          {[0, 1, 2, 3, 4].map((dotIdx) => (
+        <View style={{ flexDirection: 'row', gap: shape === 'star' ? 1.5 : 2.5, alignItems: 'center' }}>
+          {[0, 1, 2, 3, 4].map((dotIdx) =>
+            shape === 'star' ? (
+              <Svg key={dotIdx} width={starSize} height={starSize} viewBox="0 0 20 20">
+                <polygon points={starPolygonPoints(10, 10, 10)} fill={dotIdx < level ? barFill : barTrack} />
+              </Svg>
+            ) : (
             <View
               key={dotIdx}
               style={{
@@ -615,7 +641,8 @@ export function renderSkillDots({
                 backgroundColor: dotIdx < level ? barFill : barTrack,
               }}
             />
-          ))}
+            )
+          )}
         </View>
       </View>
       {subText ? (

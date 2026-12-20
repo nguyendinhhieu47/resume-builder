@@ -4,12 +4,18 @@
  * for all 32 EzCV templates: 8 classic EzCV layouts, 18 Reactive Resume ports,
  * and 6 original creative designs.
  *
- * Pure TypeScript module (zero React/DOM/`@/` imports) so both Next.js and Node tests
+ * Pure TypeScript module (zero React/DOM/`@/` runtime imports) so both Next.js and Node tests
  * can import it directly.
  */
 
+import type { ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import { lightColors } from './template-colors.ts';
+import { PHOTO_TEMPLATE_SPECS } from './template-specs-photo.ts';
+
+export { isLightHex, lightColors, mixHex } from './template-colors.ts';
+
 export type TemplateLayoutMode = 'single' | 'two-col' | 'labeled-rows' | 'ruled-grid';
-export type TemplateHeaderPlacement = 'full-width' | 'main-only' | 'sidebar-only';
+export type TemplateHeaderPlacement = 'full-width' | 'main-only' | 'sidebar-only' | 'split';
 export type TemplateHeaderStyle =
   | 'classic-centered'
   | 'classic-left'
@@ -20,7 +26,16 @@ export type TemplateHeaderStyle =
   | 'split-row'
   | 'boxed-grid'
   | 'terminal'
-  | 'swiss-bold';
+  | 'swiss-bold'
+  | 'photo-sidebar-block'
+  | 'photo-sidebar-stack'
+  | 'photo-split'
+  | 'photo-band-overlap'
+  | 'photo-band-photo-left'
+  | 'photo-row'
+  | 'photo-two-weight'
+  | 'photo-centered'
+  | 'photo-diagonal';
 
 export type TemplateSidebarStyle =
   | 'none'
@@ -41,10 +56,16 @@ export type TemplateHeadingStyle =
   | 'pill-badge'
   | 'numbered'
   | 'terminal'
-  | 'clean';
+  | 'clean'
+  | 'pill-rule'
+  | 'dot-badge'
+  | 'trailing-rule'
+  | 'underline-short';
 
 export type TemplateSectionDecoration = 'none' | 'timeline' | 'card' | 'grid-cells';
-export type TemplateSkillStyle = 'inline' | 'pills' | 'compact-grid' | 'bars' | 'dots';
+export type TemplateSkillStyle = 'inline' | 'pills' | 'compact-grid' | 'bars' | 'dots' | 'stars';
+export type TemplateContactStyle = 'inline' | 'icon-rows' | 'labelled' | 'icon-inline';
+export type TemplateAvatarShape = 'circle' | 'rounded' | 'square';
 export type TemplateSummaryStyle = 'normal' | 'standfirst' | 'tinted-card' | 'left-quote';
 
 export type SkillProficiencyKey = 'beginner' | 'intermediate' | 'advanced' | 'expert';
@@ -136,59 +157,17 @@ export interface TemplateStyleSpec {
   defaultMarginMm: number;
   defaultBaseFontSize: number;
   colors: TemplateColors;
-}
-
-const HEX6_RE = /^#[0-9a-fA-F]{6}$/;
-
-function parseHexRgb(hex: string): [number, number, number] {
-  const normalized = HEX6_RE.test(hex) ? hex.slice(1) : '111827';
-  return [
-    parseInt(normalized.slice(0, 2), 16),
-    parseInt(normalized.slice(2, 4), 16),
-    parseInt(normalized.slice(4, 6), 16),
-  ];
-}
-
-function toHexByte(n: number): string {
-  return Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0');
-}
-
-/** Smoothly mixes two 6-digit hex colors (`weightA` in [0, 1]). */
-export function mixHex(hexA: string, hexB: string, weightA: number): string {
-  const [r1, g1, b1] = parseHexRgb(hexA);
-  const [r2, g2, b2] = parseHexRgb(hexB);
-  const w = Math.max(0, Math.min(1, weightA));
-  return `#${toHexByte(r1 * w + r2 * (1 - w))}${toHexByte(g1 * w + g2 * (1 - w))}${toHexByte(b1 * w + b2 * (1 - w))}`;
-}
-
-/** Returns true when `hex` has high relative luminance so dark ink reads best on it. */
-export function isLightHex(hex: string): boolean {
-  const [r, g, b] = parseHexRgb(hex);
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-  return lum > 0.62;
-}
-
-const LIGHT_PAPER_BASE = {
-  pageBg: '#ffffff',
-  bodyInk: '#111827',
-  subInk: '#4b5563',
-  contactInk: '#374151',
-  chromeInk: '#6b7280',
-  chromeRule: '#e5e7eb',
-};
-
-function lightColors(
-  accent: string,
-  overrides: Partial<TemplateColors> = {}
-): TemplateColors {
-  return {
-    ...LIGHT_PAPER_BASE,
-    nameInk: accent,
-    accent,
-    accentSoft: mixHex(accent, '#ffffff', 0.12),
-    rule: mixHex(accent, '#ffffff', 0.35),
-    ...overrides,
-  };
+  /** Sidebar colour painted as a full-height page background stripe (every page, to the edge). */
+  sidebarBleed?: boolean;
+  /** Sections placed in the side column; defaults to the shared two-column list. */
+  sidebarSectionKeys?: ResumeSectionOrderKey[];
+  contactStyle?: TemplateContactStyle;
+  defaultAvatarShape?: TemplateAvatarShape;
+  avatarSizePt?: number;
+  /** Fixed second colour (two-tone templates); not changed by the user's colour pick. */
+  secondAccent?: string;
+  /** Upper-case, letter-spaced name in `photo-split` main headers. */
+  nameUppercase?: boolean;
 }
 
 export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
@@ -965,6 +944,7 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
       sidebarSubInk: '#9a3412',
     },
   },
+  ...PHOTO_TEMPLATE_SPECS,
 };
 
 export const ALL_TEMPLATE_SPEC_IDS = Object.keys(TEMPLATE_SPECS);

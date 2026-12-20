@@ -1,6 +1,6 @@
 /**
  * @file template-picker-panel.tsx
- * @description In-workbench CV Template Selector panel with search, column & industry filters,
+ * @description In-workbench CV Template Selector panel with search, column & industry and style filters,
  * instant pre-rendered static thumbnails, and hover-to-preview on the live A4 canvas.
  */
 
@@ -13,27 +13,104 @@ import {
   ChevronDown,
   LayoutTemplate,
   Briefcase,
+  Palette,
   Search,
   X,
 } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { LazyPreviewImage } from '@/components/lazy-preview-image';
 import { RESUME_TEMPLATES, type TemplateIndustry } from '../../lib/templates';
+import {
+  TEMPLATE_STYLE_FILTERS,
+  filterTemplates,
+  type TemplateFilterState,
+  type TemplateStyleFilter,
+} from '../../lib/template-filter';
+import { useTemplateDisplay } from '../../hooks/use-template-display';
 import styles from './template-picker-panel.module.css';
 
 interface TemplatePickerPanelProps {
   builder: UseCvBuilderReturn;
 }
 
+const STYLE_LABEL_KEYS: Record<TemplateStyleFilter, string> = {
+  all: 'styles.all',
+  'ats-standard': 'styles.atsStandard',
+  modern: 'styles.modern',
+  creative: 'styles.creative',
+  engineering: 'styles.engineering',
+  executive: 'styles.executive',
+  photo: 'styles.photo',
+};
+
+interface FilterDropdownProps<T extends string> {
+  icon: React.ReactNode;
+  buttonLabel: string;
+  value: T;
+  options: { id: T; label: string }[];
+  onChange: (id: T) => void;
+}
+
+function FilterDropdown<T extends string>({ icon, buttonLabel, value, options, onChange }: FilterDropdownProps<T>) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [open]);
+
+  return (
+    <div className={styles.industryDropdownWrap} ref={ref}>
+      <button
+        type="button"
+        className={styles.industryDropdownBtn}
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        aria-haspopup="listbox"
+      >
+        {icon}
+        <span>{buttonLabel}</span>
+        <ChevronDown size={11} />
+      </button>
+
+      {open && (
+        <div className={styles.industryMenu} role="listbox">
+          {options.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              role="option"
+              aria-selected={value === opt.id}
+              className={`${styles.industryMenuItem} ${value === opt.id ? styles.industryMenuItemActive : ''}`}
+              onClick={() => {
+                onChange(opt.id);
+                setOpen(false);
+              }}
+            >
+              <span>{opt.label}</span>
+              {value === opt.id && <Check size={12} style={{ color: 'var(--signal-accent)' }} />}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
   const { cv, setTemplate, setHoveredTemplateId } = builder;
   const t = useTranslations('workbench.templatePicker');
+  const display = useTemplateDisplay();
 
-  const [columnFilter, setColumnFilter] = useState<'all' | 1 | 2>('all');
+  const [columnFilter, setColumnFilter] = useState<TemplateFilterState['columns']>('all');
   const [industryFilter, setIndustryFilter] = useState<TemplateIndustry>('all');
+  const [styleFilter, setStyleFilter] = useState<TemplateStyleFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [isIndustryMenuOpen, setIsIndustryMenuOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const industryOptions = useMemo(
     () => [
@@ -46,47 +123,35 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
     [t]
   );
 
-  useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setIsIndustryMenuOpen(false);
-      }
-    };
-    if (isIndustryMenuOpen) {
-      document.addEventListener('mousedown', handleOutsideClick);
-    }
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [isIndustryMenuOpen]);
+  const styleOptions = useMemo(
+    () => TEMPLATE_STYLE_FILTERS.map((id) => ({ id, label: t(STYLE_LABEL_KEYS[id] as never) })),
+    [t]
+  );
 
   useEffect(() => {
     return () => setHoveredTemplateId(null);
   }, [setHoveredTemplateId]);
 
-  const filteredTemplates = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return RESUME_TEMPLATES.filter((tpl) => {
-      const matchCol = columnFilter === 'all' ? true : tpl.columns === columnFilter;
-      const matchInd = industryFilter === 'all' ? true : tpl.industry === industryFilter;
-      const matchSearch =
-        !q ||
-        tpl.name.toLowerCase().includes(q) ||
-        tpl.badge.toLowerCase().includes(q) ||
-        tpl.industryLabel.toLowerCase().includes(q) ||
-        tpl.subtitle.toLowerCase().includes(q) ||
-        tpl.tags.some((tag) => tag.toLowerCase().includes(q));
-      return matchCol && matchInd && matchSearch;
-    });
-  }, [columnFilter, industryFilter, searchQuery]);
+  const filteredTemplates = useMemo(
+    () =>
+      filterTemplates(
+        RESUME_TEMPLATES,
+        { columns: columnFilter, industry: industryFilter, style: styleFilter, query: searchQuery },
+        (tpl) => {
+          const text = display(tpl);
+          return [text.name, text.bestFor];
+        }
+      ),
+    [columnFilter, industryFilter, styleFilter, searchQuery, display]
+  );
 
   const activeTemplate = useMemo(
     () => RESUME_TEMPLATES.find((tpl) => tpl.id === cv.templateId) || RESUME_TEMPLATES[0],
     [cv.templateId]
   );
 
-  const selectedIndustryLabel = useMemo(() => {
-    const found = industryOptions.find((opt) => opt.id === industryFilter);
-    return found ? found.label : t('industries.all');
-  }, [industryFilter, industryOptions, t]);
+  const labelOf = <T extends string>(options: { id: T; label: string }[], id: T) =>
+    options.find((opt) => opt.id === id)?.label ?? options[0].label;
 
   return (
     <div className={styles.panelRoot}>
@@ -99,7 +164,7 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
 
           <div className={styles.activeTemplateBadge}>
             <span className={styles.activeDot} />
-            <span>{t('active', { name: activeTemplate.name })}</span>
+            <span>{t('active', { name: display(activeTemplate).name })}</span>
           </div>
         </div>
       </div>
@@ -150,48 +215,37 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
           </button>
         </div>
 
-        <div className={styles.industryDropdownWrap} ref={dropdownRef}>
-          <button
-            type="button"
-            className={styles.industryDropdownBtn}
-            onClick={() => setIsIndustryMenuOpen((prev) => !prev)}
-            aria-expanded={isIndustryMenuOpen}
-            aria-haspopup="listbox"
-          >
-            <Briefcase size={12} />
-            <span>{t('industryPrefix', { label: selectedIndustryLabel })}</span>
-            <ChevronDown size={11} />
-          </button>
-
-          {isIndustryMenuOpen && (
-            <div className={styles.industryMenu} role="listbox">
-              {industryOptions.map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="option"
-                  aria-selected={industryFilter === opt.id}
-                  className={`${styles.industryMenuItem} ${industryFilter === opt.id ? styles.industryMenuItemActive : ''}`}
-                  onClick={() => {
-                    setIndustryFilter(opt.id);
-                    setIsIndustryMenuOpen(false);
-                  }}
-                >
-                  <span>{opt.label}</span>
-                  {industryFilter === opt.id && (
-                    <Check size={12} style={{ color: 'var(--signal-accent)' }} />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
+        <div className={styles.dropdownGroup}>
+          <FilterDropdown
+            icon={<Palette size={12} />}
+            buttonLabel={t('stylePrefix', { label: labelOf(styleOptions, styleFilter) })}
+            value={styleFilter}
+            options={styleOptions}
+            onChange={setStyleFilter}
+          />
+          <FilterDropdown
+            icon={<Briefcase size={12} />}
+            buttonLabel={t('industryPrefix', { label: labelOf(industryOptions, industryFilter) })}
+            value={industryFilter}
+            options={industryOptions}
+            onChange={setIndustryFilter}
+          />
         </div>
       </div>
+
+      {filteredTemplates.length === 0 ? <p className={styles.emptyState}>{t('noResults')}</p> : null}
 
       <div className={styles.gridScrollArea}>
         <div className={styles.cardsGrid}>
           {filteredTemplates.map((tpl, idx) => {
             const isSelected = cv.templateId === tpl.id;
+            const name = display(tpl).name;
+            const subline =
+              tpl.category === 'photo'
+                ? tpl.atsSafe
+                  ? t('atsReadable')
+                  : display(tpl).bestFor
+                : `${tpl.badge} · ${tpl.industryLabel}`;
             return (
               <button
                 key={tpl.id}
@@ -202,12 +256,12 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
                 onMouseLeave={() => setHoveredTemplateId(null)}
                 onFocus={() => setHoveredTemplateId(tpl.id)}
                 onBlur={() => setHoveredTemplateId(null)}
-                title={t('selectTemplate', { name: tpl.name })}
+                title={t('selectTemplate', { name })}
               >
                 <div className={`${styles.cardThumbnail} prism-rim prism-rim--inset`}>
                   <LazyPreviewImage
                     src={tpl.imageUrl}
-                    alt={`${tpl.name} template preview`}
+                    alt={`${name} template preview`}
                     eager={idx < 8}
                     imgClassName={styles.cardImage}
                   />
@@ -224,10 +278,8 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
                 </div>
 
                 <div className={styles.cardMeta}>
-                  <span className={styles.cardName}>{tpl.name}</span>
-                  <span className={styles.cardIndustry}>
-                    {tpl.badge} · {tpl.industryLabel}
-                  </span>
+                  <span className={styles.cardName}>{name}</span>
+                  <span className={styles.cardIndustry}>{subline}</span>
                 </div>
               </button>
             );

@@ -19,6 +19,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function TemplatesPage() {
-  return <TemplateGallery variant="public" />;
+export default async function TemplatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { category } = await searchParams;
+  return <TemplateGallery variant="public" initialCategory={category} />;
 }

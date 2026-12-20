@@ -11,6 +11,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default function WorkspaceTemplatesPage() {
-  return <TemplateGallery variant="workspace" />;
+export default async function WorkspaceTemplatesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const { category } = await searchParams;
+  return <TemplateGallery variant="workspace" initialCategory={category} />;
 }
