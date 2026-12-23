@@ -6,4 +6,6 @@ export {
   WRITING_THRESHOLDS,
   type LexiconKind,
 } from './lexicon.ts';
-export { lintText } from './lint.ts';
+export { countExportPlaceholders, lintCvContent, lintText } from './lint.ts';
+export { WRITING_EXAMPLES, WRITING_RULES, type WritingExample, type WritingRule, type WritingRuleId } from './rules.ts';
+export { buildWritingRulesPrompt, type WritingPromptLang, type WritingPromptMode } from './prompt.ts';

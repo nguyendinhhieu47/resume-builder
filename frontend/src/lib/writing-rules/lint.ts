@@ -101,3 +101,69 @@ export function lintText(text: string, field: LintField): WritingFinding[] {
     return true;
   });
 }
+
+type Entry = Record<string, unknown>;
+
+interface FieldText {
+  text: string;
+  field: LintField;
+  path: string;
+  itemId?: string;
+  hidden: boolean;
+}
+
+const BULLET_SECTIONS: readonly { key: string; field: LintField }[] = [
+  { key: 'experience', field: 'bullet' },
+  { key: 'projects', field: 'bullet' },
+  { key: 'volunteer', field: 'bullet' },
+  { key: 'education', field: 'educationBullet' },
+];
+
+function asEntry(v: unknown): Entry | null {
+  return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Entry) : null;
+}
+
+/** Every linted text field of a CV content object, with its location. Skips malformed values. */
+function collectFields(content: unknown): FieldText[] {
+  const root = asEntry(content);
+  if (!root) return [];
+  const out: FieldText[] = [];
+
+  const summary = asEntry(root.personalInfo)?.summary;
+  if (typeof summary === 'string') {
+    out.push({ text: summary, field: 'summary', path: 'personalInfo.summary', hidden: false });
+  }
+
+  for (const { key, field } of BULLET_SECTIONS) {
+    const list = root[key];
+    if (!Array.isArray(list)) continue;
+    list.forEach((raw, i) => {
+      const entry = asEntry(raw);
+      if (!entry) return;
+      const itemId = typeof entry.id === 'string' && entry.id ? entry.id : undefined;
+      const hidden = entry.hidden === true;
+      if (key === 'projects' && typeof entry.description === 'string') {
+        out.push({ text: entry.description, field: 'projectDescription', path: `projects[${i}].description`, itemId, hidden });
+      }
+      if (!Array.isArray(entry.highlights)) return;
+      entry.highlights.forEach((h, j) => {
+        if (typeof h === 'string') out.push({ text: h, field, path: `${key}[${i}].highlights[${j}]`, itemId, hidden });
+      });
+    });
+  }
+  return out;
+}
+
+/** Lints every in-scope field of a CV content object, tagging findings with `path` and `itemId`. */
+export function lintCvContent(content: unknown): WritingFinding[] {
+  return collectFields(content).flatMap(({ text, field, path, itemId }) =>
+    lintText(text, field).map((f) => (itemId ? { ...f, path, itemId } : { ...f, path })),
+  );
+}
+
+/** Unfilled `[placeholder]` count in fields that will be exported (hidden entries excluded). */
+export function countExportPlaceholders(content: unknown): number {
+  return collectFields(content)
+    .filter((f) => !f.hidden)
+    .reduce((n, { text, field }) => n + lintText(text, field).filter((f) => f.code === 'placeholder').length, 0);
+}
