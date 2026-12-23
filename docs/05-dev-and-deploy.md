@@ -37,6 +37,8 @@ Phù hợp nhất khi phát triển giao diện Next.js (hot reload nhanh):
 ```bash
 # Terminal 1: Khởi động PostgreSQL 17 + Go Backend
 docker compose -f compose.dev.yml up --build
+# Muốn bật AI (GEMINI_API_KEY, OPENAI_API_KEY trong .env.local) thì thêm --env-file:
+#   docker compose -f compose.dev.yml --env-file .env.local up --build
 
 # Terminal 2: Khởi động Next.js dev server
 cd frontend

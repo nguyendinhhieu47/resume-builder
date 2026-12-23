@@ -9,6 +9,9 @@ import (
 const (
 	openAIDefaultBaseURL = "https://api.openai.com/v1"
 	geminiDefaultBaseURL = "https://generativelanguage.googleapis.com/v1beta/openai"
+	// geminiDefaultModel must be served to newly created API keys: Google answers
+	// 404 for gemini-2.5-flash on keys made after its retirement.
+	geminiDefaultModel = "gemini-3.5-flash-lite"
 )
 
 type resolvedProvider struct {
@@ -38,7 +41,7 @@ func resolveProvider(defaults ProviderDefaults, providerRaw, apiKeyRaw, modelRaw
 	case "openai":
 		return resolveKeyedProvider("openai", openAIDefaultBaseURL, "gpt-4o-mini", defaults.OpenAIAPIKey, adminURL, apiKey, model, clientURL)
 	case "gemini":
-		return resolveKeyedProvider("gemini", geminiDefaultBaseURL, "gemini-2.5-flash", defaults.GeminiAPIKey, adminURL, apiKey, model, clientURL)
+		return resolveKeyedProvider("gemini", geminiDefaultBaseURL, geminiDefaultModel, defaults.GeminiAPIKey, adminURL, apiKey, model, clientURL)
 
 	case "ollama":
 		baseURL, err := resolveSafeBaseURL(clientURL, adminURL, adminURL)

@@ -21,7 +21,7 @@ func TestCompleteGemini_KeyInHeaderNotURL(t *testing.T) {
 	g := NewHTTPCompletionGateway(http.DefaultClient, http.DefaultClient)
 	g.geminiBaseURL = srv.URL
 
-	out, err := g.CompleteGemini(context.Background(), "k", "gemini-2.5-flash", "prompt")
+	out, err := g.CompleteGemini(context.Background(), "k", "gemini-3.5-flash-lite", "prompt")
 	if err != nil || out != "hi" {
 		t.Fatalf("out=%q err=%v", out, err)
 	}
@@ -31,7 +31,7 @@ func TestCompleteGemini_KeyInHeaderNotURL(t *testing.T) {
 	if gotHeader != "k" {
 		t.Fatalf("x-goog-api-key = %q, want k", gotHeader)
 	}
-	if gotPath != "/v1beta/models/gemini-2.5-flash:generateContent" {
+	if gotPath != "/v1beta/models/gemini-3.5-flash-lite:generateContent" {
 		t.Fatalf("unexpected path %q", gotPath)
 	}
 }

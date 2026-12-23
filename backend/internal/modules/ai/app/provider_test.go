@@ -72,3 +72,14 @@ func TestResolveSafeBaseURL_RejectsUnresolvableHost(t *testing.T) {
 	_, err := resolveSafeBaseURL("https://does-not-exist.invalid", "", "")
 	requireValidationCode(t, err, "UNSAFE_BASE_URL")
 }
+
+func TestResolveProvider_GeminiDefaultModelIsAvailableToNewKeys(t *testing.T) {
+	got, err := resolveProvider(ProviderDefaults{GeminiAPIKey: "srv-gem"}, "gemini", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// gemini-2.5-flash answers 404 "no longer available to new users".
+	if got.Model != "gemini-3.5-flash-lite" {
+		t.Fatalf("default gemini model = %q, want gemini-3.5-flash-lite", got.Model)
+	}
+}

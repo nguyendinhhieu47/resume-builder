@@ -180,7 +180,7 @@
     "providerGemini": "Gemini",
     "providerOllama": "Ollama nội bộ",
     "apiKeyPlaceholder": "Nhập {provider} API Key (chỉ lưu trên trình duyệt)...",
-    "modelPlaceholder": "Model ID tùy chọn (VD: gpt-4o-mini, gemini-2.5-flash, llama3.2)",
+    "modelPlaceholder": "Model ID tùy chọn (VD: gpt-4o-mini, gemini-3.5-flash-lite, llama3.2)",
     "targetJdTitle": "Mô tả công việc mục tiêu (JD)",
     "targetJdPlaceholder": "Dán từ khóa / yêu cầu từ JD để AI viết sát với vị trí hơn...",
     "summaryTitle": "Tối ưu Tóm tắt chuyên môn",

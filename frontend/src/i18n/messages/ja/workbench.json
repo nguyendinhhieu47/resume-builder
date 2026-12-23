@@ -180,7 +180,7 @@
     "providerGemini": "Gemini",
     "providerOllama": "ローカル Ollama",
     "apiKeyPlaceholder": "{provider} APIキーを入力 (ブラウザ内のみ保存)...",
-    "modelPlaceholder": "任意モデルID (例: gpt-4o-mini, gemini-2.5-flash, llama3.2)",
+    "modelPlaceholder": "任意モデルID (例: gpt-4o-mini, gemini-3.5-flash-lite, llama3.2)",
     "targetJdTitle": "応募先求人票 (JD) コンテキスト",
     "targetJdPlaceholder": "求人票のキーワードや業務内容を貼り付けると、AI が職務内容に合わせて調整します...",
     "summaryTitle": "職務要約のブラッシュアップ",

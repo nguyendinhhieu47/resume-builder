@@ -180,7 +180,7 @@
     "providerGemini": "Gemini",
     "providerOllama": "Ollama Local",
     "apiKeyPlaceholder": "Enter {provider} API Key (stored locally)...",
-    "modelPlaceholder": "Optional Model ID (e.g. gpt-4o-mini, gemini-2.5-flash, llama3.2)",
+    "modelPlaceholder": "Optional Model ID (e.g. gpt-4o-mini, gemini-3.5-flash-lite, llama3.2)",
     "targetJdTitle": "Target Job Description Context",
     "targetJdPlaceholder": "Paste target JD keywords/responsibilities so rewrites align with the role...",
     "summaryTitle": "Executive Summary Tailor",
