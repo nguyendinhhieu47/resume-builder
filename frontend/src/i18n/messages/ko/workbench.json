@@ -662,5 +662,31 @@
     "check": "점검",
     "preview": "미리보기",
     "closePreview": "미리보기 닫기"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "상투적 표현",
+      "fix": "실제로 한 일과 결과로 바꾸세요."
+    },
+    "weakOpener": {
+      "label": "약한 시작",
+      "fix": "무엇을 했는지 보여주는 강한 동사로 시작하세요."
+    },
+    "firstPerson": {
+      "label": "1인칭",
+      "fix": "\"저/나\"를 빼고 동사로 시작하세요."
+    },
+    "placeholder": {
+      "label": "수치 필요",
+      "fix": "실제 수치를 넣거나 괄호를 삭제하세요."
+    },
+    "aiCliche": {
+      "label": "남용된 단어",
+      "fix": "더 쉽고 구체적인 단어를 쓰세요."
+    },
+    "tooLong": {
+      "label": "너무 김: {count}단어",
+      "fix": "나누거나 핵심 결과만 남기세요(최대 40단어)."
+    }
   }
 }

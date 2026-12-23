@@ -10,6 +10,7 @@ import { Eye, EyeOff, Trash2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { SortableBulletList } from './sortable-bullet-list';
+import { WritingFindingChips } from './writing-finding-chips';
 import styles from './editor.module.css';
 
 interface EducationFormProps {
@@ -176,37 +177,40 @@ export function EducationForm({ builder, embedded = false, entryId }: EducationF
                   reorderEntryHighlights('education', edu.id, fromIdx, toIdx)
                 }
                 renderBullet={(item, bIdx, handleProps) => (
-                  <div className={styles.bulletItem}>
-                    <span
-                      {...handleProps}
-                      className={styles.bulletDragHandle}
-                      title={tSec('dragBullet')}
-                      aria-label={tSec('dragBullet')}
-                    >
-                      •
-                    </span>
-                    <input
-                      type="text"
-                      className={`${styles.input} ${styles.bulletInput}`}
-                      value={item}
-                      onChange={(e) => {
-                        const updated = [...(edu.highlights ?? [])];
-                        updated[bIdx] = e.target.value;
-                        updateEducation(edu.id, { highlights: updated });
-                      }}
-                      placeholder={t('highlightPlaceholder')}
-                    />
-                    <button
-                      type="button"
-                      className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                      onClick={() => {
-                        const updated = (edu.highlights ?? []).filter((_, i) => i !== bIdx);
-                        updateEducation(edu.id, { highlights: updated });
-                      }}
-                      title={t('removeHighlight')}
-                    >
-                      <Trash2 size={13} />
-                    </button>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <div className={styles.bulletItem}>
+                      <span
+                        {...handleProps}
+                        className={styles.bulletDragHandle}
+                        title={tSec('dragBullet')}
+                        aria-label={tSec('dragBullet')}
+                      >
+                        •
+                      </span>
+                      <input
+                        type="text"
+                        className={`${styles.input} ${styles.bulletInput}`}
+                        value={item}
+                        onChange={(e) => {
+                          const updated = [...(edu.highlights ?? [])];
+                          updated[bIdx] = e.target.value;
+                          updateEducation(edu.id, { highlights: updated });
+                        }}
+                        placeholder={t('highlightPlaceholder')}
+                      />
+                      <button
+                        type="button"
+                        className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                        onClick={() => {
+                          const updated = (edu.highlights ?? []).filter((_, i) => i !== bIdx);
+                          updateEducation(edu.id, { highlights: updated });
+                        }}
+                        title={t('removeHighlight')}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                    <WritingFindingChips text={item} field="educationBullet" />
                   </div>
                 )}
               />

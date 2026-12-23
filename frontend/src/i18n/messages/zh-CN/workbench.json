@@ -662,5 +662,31 @@
     "check": "检查",
     "preview": "预览",
     "closePreview": "关闭预览"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "空泛套话",
+      "fix": "换成你具体做了什么以及结果。"
+    },
+    "weakOpener": {
+      "label": "开头无力",
+      "fix": "用一个有力的动词开头，说明你做了什么。"
+    },
+    "firstPerson": {
+      "label": "第一人称",
+      "fix": "去掉“我”，直接以动词开头。"
+    },
+    "placeholder": {
+      "label": "需要填写数据",
+      "fix": "填入真实数据，或删除方括号内容。"
+    },
+    "aiCliche": {
+      "label": "用词过滥",
+      "fix": "换成更朴实、更具体的词。"
+    },
+    "tooLong": {
+      "label": "过长：{count} 个词",
+      "fix": "拆分或只保留核心结果（最多 40 个词）。"
+    }
   }
 }

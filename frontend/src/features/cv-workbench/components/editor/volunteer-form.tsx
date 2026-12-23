@@ -10,6 +10,7 @@ import { useTranslations } from 'next-intl';
 import { Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { SortableBulletList } from './sortable-bullet-list';
+import { WritingFindingChips } from './writing-finding-chips';
 import styles from './editor.module.css';
 
 interface VolunteerFormProps {
@@ -239,30 +240,33 @@ export function VolunteerForm({ builder, embedded = false, entryId }: VolunteerF
                     reorderEntryHighlights('volunteer', vol.id, fromIdx, toIdx)
                   }
                   renderBullet={(bullet, bIdx, handleProps) => (
-                    <div className={styles.bulletItem}>
-                      <span
-                        {...handleProps}
-                        className={styles.bulletDragHandle}
-                        title={tSec('dragBullet')}
-                        aria-label={tSec('dragBullet')}
-                      >
-                        •
-                      </span>
-                      <textarea
-                        className={`${styles.textarea} ${styles.bulletInput}`}
-                        rows={2}
-                        value={bullet}
-                        onChange={(e) => handleHighlightChange(vol.id, bIdx, e.target.value)}
-                        placeholder={t('highlightPlaceholder')}
-                      />
-                      <button
-                        type="button"
-                        className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
-                        onClick={() => handleRemoveHighlight(vol.id, bIdx)}
-                        title={tExp('removeBullet')}
-                      >
-                        <Trash2 size={13} />
-                      </button>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      <div className={styles.bulletItem}>
+                        <span
+                          {...handleProps}
+                          className={styles.bulletDragHandle}
+                          title={tSec('dragBullet')}
+                          aria-label={tSec('dragBullet')}
+                        >
+                          •
+                        </span>
+                        <textarea
+                          className={`${styles.textarea} ${styles.bulletInput}`}
+                          rows={2}
+                          value={bullet}
+                          onChange={(e) => handleHighlightChange(vol.id, bIdx, e.target.value)}
+                          placeholder={t('highlightPlaceholder')}
+                        />
+                        <button
+                          type="button"
+                          className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                          onClick={() => handleRemoveHighlight(vol.id, bIdx)}
+                          title={tExp('removeBullet')}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                      <WritingFindingChips text={bullet} field="bullet" />
                     </div>
                   )}
                 />

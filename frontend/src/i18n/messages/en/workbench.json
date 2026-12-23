@@ -662,5 +662,31 @@
     "check": "Check",
     "preview": "Preview",
     "closePreview": "Close preview"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "Buzzword",
+      "fix": "Replace it with what you did and the result."
+    },
+    "weakOpener": {
+      "label": "Weak opener",
+      "fix": "Start with a strong verb for what you did."
+    },
+    "firstPerson": {
+      "label": "First person",
+      "fix": "Drop \"I/my\"; start with the verb."
+    },
+    "placeholder": {
+      "label": "Needs a number",
+      "fix": "Fill in the real figure or remove the bracket."
+    },
+    "aiCliche": {
+      "label": "Overused word",
+      "fix": "Use a plainer, more specific word."
+    },
+    "tooLong": {
+      "label": "Too long: {count} words",
+      "fix": "Split it or cut to the key result (40 words max)."
+    }
   }
 }

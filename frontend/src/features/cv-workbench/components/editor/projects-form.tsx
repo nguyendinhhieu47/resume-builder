@@ -13,6 +13,7 @@ import { getIndustryCopy } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { auditBulletPoint } from '../../lib/ats-evaluator';
 import { SortableBulletList } from './sortable-bullet-list';
+import { WritingFindingChips } from './writing-finding-chips';
 import styles from './editor.module.css';
 
 interface ProjectsFormProps {
@@ -182,6 +183,7 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
                   placeholder={t('descriptionPlaceholder')}
                   onChange={(e) => updateProject(proj.id, { description: e.target.value })}
                 />
+                <WritingFindingChips text={proj.description || ''} field="projectDescription" />
               </div>
 
               <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
@@ -326,6 +328,7 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
                             </span>
                           </div>
                         ) : null}
+                        <WritingFindingChips text={bullet} field="bullet" />
                       </div>
                     );
                   }}

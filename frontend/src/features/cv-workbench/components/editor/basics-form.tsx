@@ -15,6 +15,7 @@ import { AvatarUploadError, compressAvatarFile } from '../../lib/avatar-utils';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { ProfilesForm } from './profiles-form';
 import styles from './editor.module.css';
+import { WritingFindingChips } from './writing-finding-chips';
 
 interface BasicsFormProps {
   builder: UseCvBuilderReturn;
@@ -330,6 +331,7 @@ export function BasicsForm({
           onChange={(e) => updateSummary(e.target.value)}
           placeholder={industryCopy.summaryPlaceholder}
         />
+        <WritingFindingChips text={summary} field="summary" />
       </div>
 
       {/* Career Objective Field */}

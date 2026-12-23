@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { auditBulletPoint } from '../../lib/ats-evaluator';
 import { SortableBulletList } from './sortable-bullet-list';
+import { WritingFindingChips } from './writing-finding-chips';
 import styles from './editor.module.css';
 
 interface ExperienceFormProps {
@@ -295,6 +296,7 @@ export function ExperienceForm({ builder, embedded = false, entryId }: Experienc
                           ) : null}
                         </div>
                       ) : null}
+                      <WritingFindingChips text={bullet} field="bullet" />
                     </div>
                   );
                 }}

@@ -662,5 +662,31 @@
     "check": "Kiểm tra",
     "preview": "Xem trước",
     "closePreview": "Đóng xem trước"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "Từ sáo rỗng",
+      "fix": "Thay bằng việc bạn đã làm và kết quả cụ thể."
+    },
+    "weakOpener": {
+      "label": "Mở đầu yếu",
+      "fix": "Bắt đầu bằng một động từ mạnh nói rõ bạn đã làm gì."
+    },
+    "firstPerson": {
+      "label": "Ngôi thứ nhất",
+      "fix": "Bỏ \"tôi/mình\", bắt đầu bằng động từ."
+    },
+    "placeholder": {
+      "label": "Cần điền số liệu",
+      "fix": "Điền số liệu thật hoặc xoá phần trong ngoặc."
+    },
+    "aiCliche": {
+      "label": "Từ bị lạm dụng",
+      "fix": "Dùng từ đơn giản, cụ thể hơn."
+    },
+    "tooLong": {
+      "label": "Quá dài: {count} từ",
+      "fix": "Tách ý hoặc rút gọn còn kết quả chính (tối đa 40 từ)."
+    }
   }
 }
