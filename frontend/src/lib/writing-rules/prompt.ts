@@ -24,11 +24,6 @@ const LEXICON_LABEL: Record<WritingPromptLang, Record<LexiconKind, string>> = {
   },
 };
 
-function firstSentence(text: string): string {
-  const end = text.search(/[.!?](\s|$)/);
-  return end === -1 ? text : text.slice(0, end + 1);
-}
-
 /**
  * The writing rules as instructions for an AI writer. `brief` fits a system prompt or MCP server
  * instructions; `full` adds every rule in full, the phrase lists and examples.
@@ -38,7 +33,7 @@ export function buildWritingRulesPrompt(lang: WritingPromptLang, mode: WritingPr
   if (mode === 'brief') {
     return [
       HEADER[lang],
-      ...WRITING_RULES.map((r) => `${r.id} ${r.title[lang]}: ${firstSentence(r.text[lang])}`),
+      ...WRITING_RULES.map((r) => `${r.id} ${r.title[lang]}: ${r.brief[lang]}`),
       `Example: "${example.bad}" -> "${example.good}"`,
     ].join('\n');
   }

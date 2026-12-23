@@ -160,6 +160,10 @@
       "text": {
         "en": "Never invent employers, titles, dates, degrees or numbers, and never inflate a role (\"took part\" never becomes \"led\"). When a number is missing, write a placeholder such as [X%] or [N customers] for the user to fill in.",
         "vi": "Không bịa công ty, chức danh, ngày tháng, bằng cấp hay số liệu, và không thổi phồng vai trò (\"tham gia\" không thành \"dẫn dắt\"). Thiếu số liệu thì để chỗ trống như [X%] hoặc [N khách hàng] cho người dùng tự điền."
+      },
+      "brief": {
+        "en": "Never invent employers, titles, dates, degrees or numbers, or inflate a role; when a number is missing, write a placeholder such as [X%] for the user to fill in.",
+        "vi": "Không bịa công ty, chức danh, ngày tháng, bằng cấp, số liệu hay thổi phồng vai trò; thiếu số liệu thì để chỗ trống như [X%] cho người dùng tự điền."
       }
     },
     {
@@ -171,6 +175,10 @@
       "text": {
         "en": "Use the XYZ shape: accomplished X, measured by Y, by doing Z. Start with an action verb. Quantify when possible but never force it; for roles that are hard to measure, state scope, frequency or scale instead. Keep each bullet to about two lines.",
         "vi": "Viết theo XYZ: đạt kết quả X, đo bằng Y, nhờ làm Z. Mở đầu bằng động từ hành động. Định lượng khi có thể nhưng không ép; nghề khó đo thì nêu phạm vi, tần suất hoặc quy mô. Mỗi gạch đầu dòng tối đa khoảng hai dòng."
+      },
+      "brief": {
+        "en": "XYZ shape (X, measured by Y, by doing Z), start with an action verb, quantify when possible but never force it, about two lines.",
+        "vi": "Viết theo XYZ (X, đo bằng Y, nhờ làm Z), mở đầu bằng động từ hành động, định lượng khi có thể nhưng không ép, khoảng hai dòng."
       }
     },
     {
@@ -182,6 +190,10 @@
       "text": {
         "en": "No self-praise without evidence (buzzwords such as \"passionate\", \"results-driven\", \"năng động\"). No overused AI-flavoured words such as \"spearheaded\", \"leveraged\", \"seamless\". No first person (\"I\", \"my\", \"tôi\") in bullets or the summary.",
         "vi": "Không tự khen khi không có bằng chứng (từ sáo rỗng như \"năng động\", \"nhiệt huyết\", \"passionate\"). Không dùng từ bị lạm dụng kiểu AI như \"spearheaded\", \"leveraged\", \"giải pháp toàn diện\". Không dùng ngôi thứ nhất (\"tôi\", \"mình\", \"I\") trong gạch đầu dòng hay phần tóm tắt."
+      },
+      "brief": {
+        "en": "No buzzwords (\"passionate\", \"năng động\"), no overused AI words (\"spearheaded\", \"leveraged\", \"seamless\"), no first person (\"I\", \"my\", \"tôi\") in bullets or the summary.",
+        "vi": "Không từ sáo rỗng (\"năng động\", \"passionate\"), không từ AI bị lạm dụng (\"spearheaded\", \"leveraged\"), không ngôi thứ nhất (\"tôi\", \"mình\", \"I\") trong gạch đầu dòng hay tóm tắt."
       }
     },
     {
@@ -193,6 +205,10 @@
       "text": {
         "en": "Two to four sentences: target role, years of experience, two or three strengths backed by evidence, and the direction sought. Never generic.",
         "vi": "Hai đến bốn câu: vị trí hướng tới, số năm kinh nghiệm, hai hoặc ba thế mạnh có bằng chứng, và hướng muốn phát triển. Không viết chung chung."
+      },
+      "brief": {
+        "en": "Two to four sentences: target role, years of experience, two or three evidenced strengths, direction sought; never generic.",
+        "vi": "Hai đến bốn câu: vị trí hướng tới, số năm kinh nghiệm, hai ba thế mạnh có bằng chứng, hướng phát triển; không chung chung."
       }
     },
     {
@@ -204,6 +220,10 @@
       "text": {
         "en": "List concrete tools and skills. Add a keyword from the job description only if the candidate really has it.",
         "vi": "Ghi công cụ và kỹ năng cụ thể. Chỉ thêm từ khóa trong mô tả công việc khi ứng viên thật sự có kỹ năng đó."
+      },
+      "brief": {
+        "en": "Concrete tools and skills; add a job-description keyword only if the candidate really has it.",
+        "vi": "Công cụ và kỹ năng cụ thể; chỉ thêm từ khóa trong mô tả công việc khi ứng viên thật sự có."
       }
     },
     {
@@ -215,6 +235,10 @@
       "text": {
         "en": "Write in the CV's own language, change only what was asked, keep every item id, and explain each change in one line.",
         "vi": "Viết bằng ngôn ngữ của CV, chỉ sửa phần được yêu cầu, giữ nguyên id của từng mục, và giải thích mỗi thay đổi trong một dòng."
+      },
+      "brief": {
+        "en": "Write in the CV's own language, change only what was asked, keep every item id, explain each change in one line.",
+        "vi": "Viết bằng ngôn ngữ của CV, chỉ sửa phần được yêu cầu, giữ nguyên id từng mục, giải thích mỗi thay đổi trong một dòng."
       }
     }
   ],
@@ -232,11 +256,11 @@
   ],
   "prompts": {
     "en": {
-      "brief": "CV writing rules (EzCV). Always write in the same language as the CV.\nR1 Honesty: Never invent employers, titles, dates, degrees or numbers, and never inflate a role (\"took part\" never becomes \"led\").\nR2 Bullets: Use the XYZ shape: accomplished X, measured by Y, by doing Z.\nR3 Wording: No self-praise without evidence (buzzwords such as \"passionate\", \"results-driven\", \"năng động\").\nR4 Summary: Two to four sentences: target role, years of experience, two or three strengths backed by evidence, and the direction sought.\nR5 Skills: List concrete tools and skills.\nR6 Editing: Write in the CV's own language, change only what was asked, keep every item id, and explain each change in one line.\nExample: \"Responsible for customer support, passionate team player who works well under pressure\" -> \"Resolved an average of 60 tickets a day by phone and chat, keeping satisfaction at 95% for 6 months\"",
+      "brief": "CV writing rules (EzCV). Always write in the same language as the CV.\nR1 Honesty: Never invent employers, titles, dates, degrees or numbers, or inflate a role; when a number is missing, write a placeholder such as [X%] for the user to fill in.\nR2 Bullets: XYZ shape (X, measured by Y, by doing Z), start with an action verb, quantify when possible but never force it, about two lines.\nR3 Wording: No buzzwords (\"passionate\", \"năng động\"), no overused AI words (\"spearheaded\", \"leveraged\", \"seamless\"), no first person (\"I\", \"my\", \"tôi\") in bullets or the summary.\nR4 Summary: Two to four sentences: target role, years of experience, two or three evidenced strengths, direction sought; never generic.\nR5 Skills: Concrete tools and skills; add a job-description keyword only if the candidate really has it.\nR6 Editing: Write in the CV's own language, change only what was asked, keep every item id, explain each change in one line.\nExample: \"Responsible for customer support, passionate team player who works well under pressure\" -> \"Resolved an average of 60 tickets a day by phone and chat, keeping satisfaction at 95% for 6 months\"",
       "full": "CV writing rules (EzCV). Always write in the same language as the CV.\n\nR1 Honesty: Never invent employers, titles, dates, degrees or numbers, and never inflate a role (\"took part\" never becomes \"led\"). When a number is missing, write a placeholder such as [X%] or [N customers] for the user to fill in.\nR2 Bullets: Use the XYZ shape: accomplished X, measured by Y, by doing Z. Start with an action verb. Quantify when possible but never force it; for roles that are hard to measure, state scope, frequency or scale instead. Keep each bullet to about two lines.\nR3 Wording: No self-praise without evidence (buzzwords such as \"passionate\", \"results-driven\", \"năng động\"). No overused AI-flavoured words such as \"spearheaded\", \"leveraged\", \"seamless\". No first person (\"I\", \"my\", \"tôi\") in bullets or the summary.\nR4 Summary: Two to four sentences: target role, years of experience, two or three strengths backed by evidence, and the direction sought. Never generic.\nR5 Skills: List concrete tools and skills. Add a keyword from the job description only if the candidate really has it.\nR6 Editing: Write in the CV's own language, change only what was asked, keep every item id, and explain each change in one line.\n\nBuzzwords to avoid: năng động; nhiệt huyết; nhiệt tình; chịu được áp lực cao; chịu được áp lực; ham học hỏi; cầu tiến; có tinh thần trách nhiệm; trách nhiệm cao; chăm chỉ; trung thực; cẩn thận; tỉ mỉ; hòa đồng; nhanh nhẹn; tư duy đột phá; làm việc nhóm tốt; giao tiếp tốt; thích nghi nhanh; đam mê; passionate; results-driven; results-oriented; detail-oriented; hard-working; hardworking; team player; self-starter; go-getter; highly motivated; self-motivated; dynamic; think outside the box; proven track record; fast learner; quick learner; excellent communication skills; strong work ethic; rockstar; ninja; guru\nWeak bullet openers to avoid: chịu trách nhiệm; tham gia; hỗ trợ; phụ trách; được giao; làm việc với; thực hiện các công việc; responsible for; helped; assisted; worked on; involved in; participated in; duties included; tasked with\nOverused words to avoid: tận dụng tối đa; giá trị vượt trội; giải pháp toàn diện; đóng vai trò then chốt; góp phần không nhỏ; hệ sinh thái; spearheaded; orchestrated; championed; leveraged; utilized; synergy; cutting-edge; seamless; seamlessly; robust; innovative; pivotal; holistic; game-changer; world-class; state-of-the-art; empowered; delve\nFirst-person words to avoid: tôi; mình; i; my; me\n\nExample (vi): \"Chịu trách nhiệm chăm sóc khách hàng, năng động, chịu được áp lực cao\" -> \"Xử lý trung bình 60 yêu cầu/ngày qua hotline và Zalo, giữ tỷ lệ hài lòng 95% trong 6 tháng\"\nExample (en): \"Responsible for customer support, passionate team player who works well under pressure\" -> \"Resolved an average of 60 tickets a day by phone and chat, keeping satisfaction at 95% for 6 months\""
     },
     "vi": {
-      "brief": "Quy tắc viết CV (EzCV). Luôn viết bằng cùng ngôn ngữ với CV (same language as the CV).\nR1 Trung thực: Không bịa công ty, chức danh, ngày tháng, bằng cấp hay số liệu, và không thổi phồng vai trò (\"tham gia\" không thành \"dẫn dắt\").\nR2 Gạch đầu dòng: Viết theo XYZ: đạt kết quả X, đo bằng Y, nhờ làm Z.\nR3 Từ ngữ: Không tự khen khi không có bằng chứng (từ sáo rỗng như \"năng động\", \"nhiệt huyết\", \"passionate\").\nR4 Tóm tắt: Hai đến bốn câu: vị trí hướng tới, số năm kinh nghiệm, hai hoặc ba thế mạnh có bằng chứng, và hướng muốn phát triển.\nR5 Kỹ năng: Ghi công cụ và kỹ năng cụ thể.\nR6 Cách sửa: Viết bằng ngôn ngữ của CV, chỉ sửa phần được yêu cầu, giữ nguyên id của từng mục, và giải thích mỗi thay đổi trong một dòng.\nExample: \"Chịu trách nhiệm chăm sóc khách hàng, năng động, chịu được áp lực cao\" -> \"Xử lý trung bình 60 yêu cầu/ngày qua hotline và Zalo, giữ tỷ lệ hài lòng 95% trong 6 tháng\"",
+      "brief": "Quy tắc viết CV (EzCV). Luôn viết bằng cùng ngôn ngữ với CV (same language as the CV).\nR1 Trung thực: Không bịa công ty, chức danh, ngày tháng, bằng cấp, số liệu hay thổi phồng vai trò; thiếu số liệu thì để chỗ trống như [X%] cho người dùng tự điền.\nR2 Gạch đầu dòng: Viết theo XYZ (X, đo bằng Y, nhờ làm Z), mở đầu bằng động từ hành động, định lượng khi có thể nhưng không ép, khoảng hai dòng.\nR3 Từ ngữ: Không từ sáo rỗng (\"năng động\", \"passionate\"), không từ AI bị lạm dụng (\"spearheaded\", \"leveraged\"), không ngôi thứ nhất (\"tôi\", \"mình\", \"I\") trong gạch đầu dòng hay tóm tắt.\nR4 Tóm tắt: Hai đến bốn câu: vị trí hướng tới, số năm kinh nghiệm, hai ba thế mạnh có bằng chứng, hướng phát triển; không chung chung.\nR5 Kỹ năng: Công cụ và kỹ năng cụ thể; chỉ thêm từ khóa trong mô tả công việc khi ứng viên thật sự có.\nR6 Cách sửa: Viết bằng ngôn ngữ của CV, chỉ sửa phần được yêu cầu, giữ nguyên id từng mục, giải thích mỗi thay đổi trong một dòng.\nExample: \"Chịu trách nhiệm chăm sóc khách hàng, năng động, chịu được áp lực cao\" -> \"Xử lý trung bình 60 yêu cầu/ngày qua hotline và Zalo, giữ tỷ lệ hài lòng 95% trong 6 tháng\"",
       "full": "Quy tắc viết CV (EzCV). Luôn viết bằng cùng ngôn ngữ với CV (same language as the CV).\n\nR1 Trung thực: Không bịa công ty, chức danh, ngày tháng, bằng cấp hay số liệu, và không thổi phồng vai trò (\"tham gia\" không thành \"dẫn dắt\"). Thiếu số liệu thì để chỗ trống như [X%] hoặc [N khách hàng] cho người dùng tự điền.\nR2 Gạch đầu dòng: Viết theo XYZ: đạt kết quả X, đo bằng Y, nhờ làm Z. Mở đầu bằng động từ hành động. Định lượng khi có thể nhưng không ép; nghề khó đo thì nêu phạm vi, tần suất hoặc quy mô. Mỗi gạch đầu dòng tối đa khoảng hai dòng.\nR3 Từ ngữ: Không tự khen khi không có bằng chứng (từ sáo rỗng như \"năng động\", \"nhiệt huyết\", \"passionate\"). Không dùng từ bị lạm dụng kiểu AI như \"spearheaded\", \"leveraged\", \"giải pháp toàn diện\". Không dùng ngôi thứ nhất (\"tôi\", \"mình\", \"I\") trong gạch đầu dòng hay phần tóm tắt.\nR4 Tóm tắt: Hai đến bốn câu: vị trí hướng tới, số năm kinh nghiệm, hai hoặc ba thế mạnh có bằng chứng, và hướng muốn phát triển. Không viết chung chung.\nR5 Kỹ năng: Ghi công cụ và kỹ năng cụ thể. Chỉ thêm từ khóa trong mô tả công việc khi ứng viên thật sự có kỹ năng đó.\nR6 Cách sửa: Viết bằng ngôn ngữ của CV, chỉ sửa phần được yêu cầu, giữ nguyên id của từng mục, và giải thích mỗi thay đổi trong một dòng.\n\nTừ sáo rỗng cần tránh: năng động; nhiệt huyết; nhiệt tình; chịu được áp lực cao; chịu được áp lực; ham học hỏi; cầu tiến; có tinh thần trách nhiệm; trách nhiệm cao; chăm chỉ; trung thực; cẩn thận; tỉ mỉ; hòa đồng; nhanh nhẹn; tư duy đột phá; làm việc nhóm tốt; giao tiếp tốt; thích nghi nhanh; đam mê; passionate; results-driven; results-oriented; detail-oriented; hard-working; hardworking; team player; self-starter; go-getter; highly motivated; self-motivated; dynamic; think outside the box; proven track record; fast learner; quick learner; excellent communication skills; strong work ethic; rockstar; ninja; guru\nCách mở đầu yếu cần tránh: chịu trách nhiệm; tham gia; hỗ trợ; phụ trách; được giao; làm việc với; thực hiện các công việc; responsible for; helped; assisted; worked on; involved in; participated in; duties included; tasked with\nTừ bị lạm dụng cần tránh: tận dụng tối đa; giá trị vượt trội; giải pháp toàn diện; đóng vai trò then chốt; góp phần không nhỏ; hệ sinh thái; spearheaded; orchestrated; championed; leveraged; utilized; synergy; cutting-edge; seamless; seamlessly; robust; innovative; pivotal; holistic; game-changer; world-class; state-of-the-art; empowered; delve\nTừ ngôi thứ nhất cần tránh: tôi; mình; i; my; me\n\nExample (vi): \"Chịu trách nhiệm chăm sóc khách hàng, năng động, chịu được áp lực cao\" -> \"Xử lý trung bình 60 yêu cầu/ngày qua hotline và Zalo, giữ tỷ lệ hài lòng 95% trong 6 tháng\"\nExample (en): \"Responsible for customer support, passionate team player who works well under pressure\" -> \"Resolved an average of 60 tickets a day by phone and chat, keeping satisfaction at 95% for 6 months\""
     }
   }
