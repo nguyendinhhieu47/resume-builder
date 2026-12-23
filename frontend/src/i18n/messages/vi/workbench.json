@@ -1,5 +1,11 @@
 {
   "toolbar": {
+    "placeholderConfirm": {
+      "title": "Còn số liệu chưa điền",
+      "body": "CV còn {count} chỗ trống như [X%] chưa điền số liệu.",
+      "fixFirst": "Sửa trước",
+      "exportAnyway": "Vẫn xuất"
+    },
     "editorPreview": "Soạn thảo",
     "templates": "Mẫu CV",
     "design": "Thiết kế",

@@ -1,5 +1,11 @@
 {
   "toolbar": {
+    "placeholderConfirm": {
+      "title": "Some numbers are still missing",
+      "body": "Your CV still has {count} unfilled placeholders such as [X%].",
+      "fixFirst": "Fix first",
+      "exportAnyway": "Export anyway"
+    },
     "editorPreview": "Editor",
     "templates": "Templates",
     "design": "Design",

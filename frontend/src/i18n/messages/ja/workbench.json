@@ -1,5 +1,11 @@
 {
   "toolbar": {
+    "placeholderConfirm": {
+      "title": "未入力の数値があります",
+      "body": "CV に [X%] のような未入力の箇所が {count} 件残っています。",
+      "fixFirst": "先に修正",
+      "exportAnyway": "このまま出力"
+    },
     "editorPreview": "編集",
     "templates": "テンプレート",
     "design": "デザイン",

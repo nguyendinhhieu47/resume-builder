@@ -1,5 +1,11 @@
 {
   "toolbar": {
+    "placeholderConfirm": {
+      "title": "아직 채우지 않은 수치가 있습니다",
+      "body": "CV에 [X%]처럼 채우지 않은 자리가 {count}곳 남아 있습니다.",
+      "fixFirst": "먼저 수정",
+      "exportAnyway": "그래도 내보내기"
+    },
     "editorPreview": "편집",
     "templates": "템플릿",
     "design": "디자인",

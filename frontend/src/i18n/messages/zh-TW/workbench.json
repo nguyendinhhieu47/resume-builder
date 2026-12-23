@@ -1,5 +1,11 @@
 {
   "toolbar": {
+    "placeholderConfirm": {
+      "title": "還有數據未填寫",
+      "body": "履歷中還有 {count} 處類似 [X%] 的佔位符尚未填寫。",
+      "fixFirst": "先去修改",
+      "exportAnyway": "仍然匯出"
+    },
     "editorPreview": "編輯",
     "templates": "範本",
     "design": "排版設計",

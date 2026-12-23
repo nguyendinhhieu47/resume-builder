@@ -32,6 +32,7 @@ import {
 import type { IndustryPresetId } from '@/contracts/cv.contract';
 import { formatLocalizedDateTime, resolveDocumentLanguage } from '@/i18n/locales';
 import { getDocumentPdfLabels } from '@/lib/pdf-engine/pdf-labels';
+import { countExportPlaceholders } from '@/lib/writing-rules/lint';
 import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
 import {
   downloadTypstPdf,
@@ -89,6 +90,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
   const [connectDialogOpen, setConnectDialogOpen] = useState(false);
   const [snapshotLabel, setSnapshotLabel] = useState('');
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [placeholderCount, setPlaceholderCount] = useState(0);
 
   useEffect(() => {
     if (!moreMenuOpen && !exportMenuOpen) return;
@@ -139,8 +141,18 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     window.setTimeout(() => setToastMsg(null), 4000);
   };
 
-  const handleDownloadPdf = async () => {
+  const handleDownloadPdf = () => {
     setExportMenuOpen(false);
+    const count = countExportPlaceholders(cv.content);
+    if (count > 0) {
+      setPlaceholderCount(count);
+      return;
+    }
+    void runPdfExport();
+  };
+
+  const runPdfExport = async () => {
+    setPlaceholderCount(0);
     setIsExportingPdf(true);
     try {
       const tplMeta = getTemplateById(cv.templateId);
@@ -609,6 +621,53 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                   </div>
                 ))
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {placeholderCount > 0 && (
+        <div className={styles.modalBackdrop} onClick={() => setPlaceholderCount(0)}>
+          <div
+            className={styles.modalCard}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="placeholder-confirm-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={styles.modalHeader}>
+              <h3 id="placeholder-confirm-title">
+                {tWorkbench('toolbar.placeholderConfirm.title')}
+              </h3>
+              <button
+                type="button"
+                className={styles.iconPillBtn}
+                onClick={() => setPlaceholderCount(0)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+            <p style={{ margin: '0 0 16px', fontSize: '13px', lineHeight: 1.5 }}>
+              {tWorkbench('toolbar.placeholderConfirm.body', { count: placeholderCount })}
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+              <button
+                type="button"
+                className="btn btn--secondary"
+                style={{ padding: '8px 16px', fontSize: '12px' }}
+                onClick={() => setPlaceholderCount(0)}
+                autoFocus
+              >
+                {tWorkbench('toolbar.placeholderConfirm.fixFirst')}
+              </button>
+              <button
+                type="button"
+                className="btn btn--primary"
+                style={{ padding: '8px 16px', fontSize: '12px' }}
+                onClick={() => void runPdfExport()}
+              >
+                {tWorkbench('toolbar.placeholderConfirm.exportAnyway')}
+              </button>
             </div>
           </div>
         </div>

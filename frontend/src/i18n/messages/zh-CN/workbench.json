@@ -1,5 +1,11 @@
 {
   "toolbar": {
+    "placeholderConfirm": {
+      "title": "还有数据未填写",
+      "body": "简历中还有 {count} 处类似 [X%] 的占位符尚未填写。",
+      "fixFirst": "先去修改",
+      "exportAnyway": "仍然导出"
+    },
     "editorPreview": "编辑",
     "templates": "模板",
     "design": "排版设计",
