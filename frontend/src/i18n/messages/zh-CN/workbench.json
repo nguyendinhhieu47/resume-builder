@@ -473,7 +473,6 @@
     "jobDescDesc": "粘贴目标岗位的职位描述，查看已命中的关键词与建议补充的技能。",
     "pasteJdLabel": "在此粘贴职位描述 (JD)",
     "pasteJdPlaceholder": "粘贴岗位职责、任职要求或技能关键词...",
-    "sampleJd": "示例 JD",
     "clear": "清空",
     "matchedKeywords": "已匹配关键词",
     "missingKeywords": "建议补充关键词",

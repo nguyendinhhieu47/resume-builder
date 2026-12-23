@@ -473,7 +473,6 @@
     "jobDescDesc": "貼上目標職缺描述，檢視已涵蓋的關鍵字與可補充的技能。",
     "pasteJdLabel": "於此貼上職缺描述 (JD)",
     "pasteJdPlaceholder": "貼上職位需求、工作職責或技能條件...",
-    "sampleJd": "範例 JD",
     "clear": "清除",
     "matchedKeywords": "已匹配關鍵字",
     "missingKeywords": "建議補充關鍵字",

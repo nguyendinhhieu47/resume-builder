@@ -7,7 +7,7 @@
 
 import React from 'react';
 import { useTranslations } from 'next-intl';
-import { Target, CheckCircle2, AlertTriangle, Plus, Sparkles, RotateCcw, Check } from 'lucide-react';
+import { Target, CheckCircle2, AlertTriangle, Plus, RotateCcw, Check } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import styles from './editor.module.css';
 
@@ -15,14 +15,6 @@ interface JdMatcherFormProps {
   builder: UseCvBuilderReturn;
   embedded?: boolean;
 }
-
-const SAMPLE_STAFF_JD = `Staff / Principal Infrastructure Engineer (High-Throughput Systems)
-Requirements:
-- 7+ years of production experience in Kubernetes, Go, Rust, and microservices architecture.
-- Deep expertise in distributed systems, Kafka, Redis, and low-latency database engines (PostgreSQL, ClickHouse).
-- Proven track record optimizing high-throughput distributed architectures (>100,000 RPS).
-- Experience with zero-downtime CI/CD pipelines, Terraform, Helm, and AWS/GCP cloud environments.
-- Strong grounding in observability (Prometheus, OpenTelemetry, Grafana) and incident response.`;
 
 export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps) {
   const { targetJd, setTargetJd, atsResult, addSkillKeyword, cv } = builder;
@@ -55,14 +47,6 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
             </p>
           </div>
           <div style={{ display: 'flex', gap: '8px' }}>
-            <button
-              type="button"
-              className="btn btn--secondary"
-              style={{ fontSize: '11px', padding: '4px 10px' }}
-              onClick={() => setTargetJd(SAMPLE_STAFF_JD)}
-            >
-              <Sparkles size={12} /> {t('sampleJd')}
-            </button>
             {targetJd && (
               <button
                 type="button"
@@ -269,17 +253,10 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
             color: 'var(--text-tertiary)',
           }}
         >
-          <Target size={28} style={{ opacity: 0.4, marginBottom: '8px' }} />
-          <p style={{ fontSize: '12px', margin: '0 0 12px 0' }}>
+          <Target size={28} style={{ opacity: 0.4, display: 'block', margin: '0 auto 8px' }} />
+          <p style={{ fontSize: '12px', margin: 0 }}>
             {t('jobDescDesc')}
           </p>
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => setTargetJd(SAMPLE_STAFF_JD)}
-          >
-            {t('sampleJd')}
-          </button>
         </div>
       )}
     </>

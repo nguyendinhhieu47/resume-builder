@@ -473,7 +473,6 @@
     "jobDescDesc": "応募したい求人票を貼り付けると、一致しているスキルと不足しているキーワードを確認できます。",
     "pasteJdLabel": "ここに求人票 (JD) を貼り付け",
     "pasteJdPlaceholder": "募集要項・業務内容・必須スキルなどを貼り付けてください...",
-    "sampleJd": "サンプル JD",
     "clear": "クリア",
     "matchedKeywords": "一致したキーワード",
     "missingKeywords": "不足しているキーワード",
