@@ -1,0 +1,198 @@
+[
+  {
+    "name": "vi-example-bad",
+    "field": "bullet",
+    "text": "Chịu trách nhiệm chăm sóc khách hàng, năng động, chịu được áp lực cao",
+    "expected": [
+      {
+        "code": "weakOpener",
+        "phrase": "Chịu trách nhiệm"
+      },
+      {
+        "code": "buzzword",
+        "phrase": "năng động"
+      },
+      {
+        "code": "buzzword",
+        "phrase": "chịu được áp lực cao"
+      }
+    ]
+  },
+  {
+    "name": "vi-example-good",
+    "field": "bullet",
+    "text": "Xử lý trung bình 60 yêu cầu/ngày qua hotline và Zalo, giữ tỷ lệ hài lòng 95% trong 6 tháng",
+    "expected": []
+  },
+  {
+    "name": "nfd-input",
+    "field": "bullet",
+    "text": "năng động",
+    "expected": [
+      {
+        "code": "buzzword",
+        "phrase": "năng động"
+      }
+    ]
+  },
+  {
+    "name": "case-insensitive",
+    "field": "summary",
+    "text": "PASSIONATE engineer. Năng Động.",
+    "expected": [
+      {
+        "code": "buzzword",
+        "phrase": "PASSIONATE"
+      },
+      {
+        "code": "buzzword",
+        "phrase": "Năng Động"
+      }
+    ]
+  },
+  {
+    "name": "boundary-dynamic",
+    "field": "bullet",
+    "text": "Built aerodynamics tooling that dynamically scales",
+    "expected": []
+  },
+  {
+    "name": "boundary-first-person",
+    "field": "bullet",
+    "text": "Migrated MySQL clusters; Imagine-to-print pipeline",
+    "expected": []
+  },
+  {
+    "name": "first-person-en",
+    "field": "bullet",
+    "text": "I led my team of 5",
+    "expected": [
+      {
+        "code": "firstPerson",
+        "phrase": "I"
+      },
+      {
+        "code": "firstPerson",
+        "phrase": "my"
+      }
+    ]
+  },
+  {
+    "name": "first-person-vi",
+    "field": "bullet",
+    "text": "Tôi xây dựng hệ thống báo cáo cho mình",
+    "expected": [
+      {
+        "code": "firstPerson",
+        "phrase": "Tôi"
+      },
+      {
+        "code": "firstPerson",
+        "phrase": "mình"
+      }
+    ]
+  },
+  {
+    "name": "opener-only-at-start",
+    "field": "bullet",
+    "text": "Giảm 20% chi phí, có tham gia đàm phán",
+    "expected": []
+  },
+  {
+    "name": "opener-after-bullet-char",
+    "field": "bullet",
+    "text": "• Responsible for onboarding",
+    "expected": [
+      {
+        "code": "weakOpener",
+        "phrase": "Responsible for"
+      }
+    ]
+  },
+  {
+    "name": "longest-overlap-wins",
+    "field": "bullet",
+    "text": "Chịu được áp lực cao",
+    "expected": [
+      {
+        "code": "buzzword",
+        "phrase": "Chịu được áp lực cao"
+      }
+    ]
+  },
+  {
+    "name": "placeholder",
+    "field": "bullet",
+    "text": "Increased retention by [X%] across [N users]",
+    "expected": [
+      {
+        "code": "placeholder",
+        "phrase": "[X%]"
+      },
+      {
+        "code": "placeholder",
+        "phrase": "[N users]"
+      }
+    ]
+  },
+  {
+    "name": "placeholder-too-long",
+    "field": "bullet",
+    "text": "Grew revenue by [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]",
+    "expected": []
+  },
+  {
+    "name": "ai-cliche",
+    "field": "bullet",
+    "text": "Spearheaded a seamless migration",
+    "expected": [
+      {
+        "code": "aiCliche",
+        "phrase": "Spearheaded"
+      },
+      {
+        "code": "aiCliche",
+        "phrase": "seamless"
+      }
+    ]
+  },
+  {
+    "name": "too-long",
+    "field": "bullet",
+    "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word",
+    "expected": [
+      {
+        "code": "tooLong",
+        "phrase": "41"
+      }
+    ]
+  },
+  {
+    "name": "summary-no-opener-check",
+    "field": "summary",
+    "text": "Responsible for nothing",
+    "expected": []
+  },
+  {
+    "name": "education-reduced",
+    "field": "educationBullet",
+    "text": "I was responsible for a dynamic club",
+    "expected": [
+      {
+        "code": "buzzword",
+        "phrase": "dynamic"
+      }
+    ]
+  },
+  {
+    "name": "dedupe",
+    "field": "bullet",
+    "text": "passionate and passionate",
+    "expected": [
+      {
+        "code": "buzzword",
+        "phrase": "passionate"
+      }
+    ]
+  }
+]
