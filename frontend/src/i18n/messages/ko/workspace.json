@@ -36,17 +36,6 @@
     "docLanguageLabel": "이력서 작성 언어",
     "docLanguageHint": "PDF 섹션 제목, \"현재\" 표기 및 한국어·일본어·중국어 폰트를 제어합니다 (웹 UI 언어와 독립적).",
     "industryLabel": "지원 분야",
-    "sampleRoleLabel": "지원 직무",
-    "sampleRoles": {
-      "sales": "영업",
-      "marketing-content": "마케팅·콘텐츠",
-      "accounting": "회계",
-      "hr": "인사",
-      "it-helpdesk": "IT 헬프데스크",
-      "customer-service": "고객 서비스",
-      "design": "디자인",
-      "fresh-graduate": "신입 졸업생"
-    },
     "templateChip": "템플릿: {templateId}",
     "cancel": "취소",
     "createAndOpen": "생성 후 에디터 열기",

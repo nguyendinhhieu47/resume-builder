@@ -16,7 +16,6 @@ import { PillTabs } from '@/components/pill-tabs';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import { resolveDocumentLanguage } from '@/i18n/locales';
 import { createBlankCv, createStarterCvForIndustry } from '@/lib/resume-presets';
-import { createRoleDraft } from '../lib/load-sample-avatar';
 import { ApiError } from '@/lib/api-client';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import { detectCjkFontPack, warmPdfEngine } from '@/lib/pdf-engine/forme-client';
@@ -151,7 +150,7 @@ export function DashboardView() {
     setNewResumeModalOpen(true);
   };
 
-  const handleConfirmCreateResume = async ({ mode, industry, docLang, sampleRole }: NewResumeChoice) => {
+  const handleConfirmCreateResume = async ({ mode, industry, docLang }: NewResumeChoice) => {
     const chosenTemplateId = preselectedTemplateId;
     const resolvedDocLang = resolveDocumentLanguage(docLang, locale);
     setNewResumeModalOpen(false);
@@ -160,9 +159,7 @@ export function DashboardView() {
     const draft =
       mode === 'blank'
         ? { ...createBlankCv(resolvedDocLang), title: t('blankResumeTitle') }
-        : sampleRole && resolvedDocLang === 'vi'
-          ? await createRoleDraft(sampleRole)
-          : createStarterCvForIndustry(industry, resolvedDocLang);
+        : createStarterCvForIndustry(industry, resolvedDocLang);
     try {
       const created = await createWorkspaceDocument({
         docType: 'resume',

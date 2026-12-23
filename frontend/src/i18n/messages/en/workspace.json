@@ -36,17 +36,6 @@
     "docLanguageLabel": "CV Language",
     "docLanguageHint": "Controls CV headings, \"Present\" labels, and CJK PDF fonts (independent from UI language).",
     "industryLabel": "Target Field",
-    "sampleRoleLabel": "Target role",
-    "sampleRoles": {
-      "sales": "Sales",
-      "marketing-content": "Marketing & content",
-      "accounting": "Accounting",
-      "hr": "Human resources",
-      "it-helpdesk": "IT helpdesk",
-      "customer-service": "Customer service",
-      "design": "Design",
-      "fresh-graduate": "Fresh graduate"
-    },
     "templateChip": "Template: {templateId}",
     "cancel": "Cancel",
     "createAndOpen": "Create & Open Editor",

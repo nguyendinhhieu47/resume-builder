@@ -36,17 +36,6 @@
     "docLanguageLabel": "简历撰写语言",
     "docLanguageHint": "控制 PDF 栏目标题、“至今”标签及中日韩字体（与网页界面语言相互独立）。",
     "industryLabel": "目标行业",
-    "sampleRoleLabel": "应聘职位",
-    "sampleRoles": {
-      "sales": "销售",
-      "marketing-content": "市场与内容",
-      "accounting": "会计",
-      "hr": "人力资源",
-      "it-helpdesk": "IT 技术支持",
-      "customer-service": "客户服务",
-      "design": "设计",
-      "fresh-graduate": "应届毕业生"
-    },
     "templateChip": "模板：{templateId}",
     "cancel": "取消",
     "createAndOpen": "创建并打开编辑器",

@@ -10,7 +10,6 @@ import {
   type DocumentLanguage,
 } from '@/i18n/locales';
 import { getIndustryCopy } from '@/lib/resume-presets';
-import { SAMPLE_ROLES, type SampleRoleId } from '@/lib/role-samples';
 import styles from './dashboard-view.module.css';
 
 /** `blank` starts from empty fields; `sample` pre-fills industry example content to edit. */
@@ -20,8 +19,6 @@ export interface NewResumeChoice {
   mode: NewResumeStartMode;
   industry: IndustryPresetId;
   docLang: DocumentLanguage;
-  /** Set when the CV is started from a role sample (Vietnamese text). */
-  sampleRole?: SampleRoleId;
 }
 
 interface NewResumeModalProps {
@@ -38,9 +35,6 @@ export function NewResumeModal({ preselectedTemplateId, onClose, onConfirm }: Ne
   const [mode, setMode] = useState<NewResumeStartMode>('blank');
   const [industry, setIndustry] = useState<IndustryPresetId>('general');
   const [docLang, setDocLang] = useState<DocumentLanguage>('auto');
-  const [sampleRole, setSampleRole] = useState<SampleRoleId>('sales');
-  // Vietnamese documents start from a role sample instead of a generic industry.
-  const showSampleRoles = resolveDocumentLanguage(docLang, locale) === 'vi';
 
   const startModes: { id: NewResumeStartMode; label: string; hint: string }[] = [
     { id: 'blank', label: t('startBlank'), hint: t('startBlankHint') },
@@ -104,25 +98,7 @@ export function NewResumeModal({ preselectedTemplateId, onClose, onConfirm }: Ne
           </div>
         </div>
 
-        {mode === 'sample' && showSampleRoles ? (
-          <div className={styles.modalSection}>
-            <span className={styles.modalSectionLabel}>{t('sampleRoleLabel')}</span>
-            <div className={styles.industryGrid} role="radiogroup" aria-label={t('sampleRoleLabel')}>
-              {SAMPLE_ROLES.map((role) => (
-                <button
-                  key={role}
-                  type="button"
-                  role="radio"
-                  aria-checked={sampleRole === role}
-                  onClick={() => setSampleRole(role)}
-                  className={`${styles.industryOption} ${sampleRole === role ? styles.industryOptionActive : ''}`}
-                >
-                  {t(`sampleRoles.${role}`)}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : mode === 'sample' ? (
+        {mode === 'sample' ? (
           <div className={styles.modalSection}>
             <span className={styles.modalSectionLabel}>{t('industryLabel')}</span>
             <div className={styles.industryGrid}>
@@ -147,9 +123,7 @@ export function NewResumeModal({ preselectedTemplateId, onClose, onConfirm }: Ne
           <button
             type="button"
             className="btn btn--primary"
-            onClick={() =>
-              onConfirm({ mode, industry, docLang, ...(showSampleRoles ? { sampleRole } : {}) })
-            }
+            onClick={() => onConfirm({ mode, industry, docLang })}
           >
             {t('createAndOpen')}
           </button>
