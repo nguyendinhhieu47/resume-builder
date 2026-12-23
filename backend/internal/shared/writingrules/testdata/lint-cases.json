@@ -194,5 +194,39 @@
         "phrase": "passionate"
       }
     ]
+  },
+  {
+    "name": "parity-superscript-digit",
+    "field": "bullet",
+    "text": "Wrote I²C drivers for 12 sensors",
+    "expected": []
+  },
+  {
+    "name": "parity-leading-bom",
+    "field": "bullet",
+    "text": "\ufeffHelped users reset passwords",
+    "expected": [
+      {
+        "code": "weakOpener",
+        "phrase": "Helped"
+      }
+    ]
+  },
+  {
+    "name": "parity-nel-separator",
+    "field": "bullet",
+    "text": "data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data\u0085data",
+    "expected": [
+      {
+        "code": "tooLong",
+        "phrase": "41"
+      }
+    ]
+  },
+  {
+    "name": "parity-dotted-capital-i",
+    "field": "bullet",
+    "text": "İ built tools",
+    "expected": []
   }
 ]

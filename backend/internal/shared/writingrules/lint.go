@@ -26,10 +26,23 @@ type span struct {
 	start, end int
 }
 
-func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) || unicode.IsMark(r) }
+// isWordRune matches JS /[\p{L}\p{N}\p{M}]/u.
+func isWordRune(r rune) bool { return unicode.IsLetter(r) || unicode.IsNumber(r) || unicode.IsMark(r) }
+
+// isSpace is JS \s plus U+0085: unicode.IsSpace already has U+0085; JS \s adds U+FEFF.
+func isSpace(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' }
 
 func isOpenerStrip(r rune) bool {
-	return unicode.IsSpace(r) || strings.ContainsRune("•-–—*·", r)
+	return isSpace(r) || strings.ContainsRune("•-–—*·", r)
+}
+
+// lowerRune matches lint.ts lowerCodePoints: a rune whose JS lowercase is several code points
+// (only U+0130 İ) stays as it is.
+func lowerRune(r rune) rune {
+	if r == '\u0130' {
+		return r
+	}
+	return unicode.ToLower(r)
 }
 
 func phrasesOf(kind string) [][]rune {
@@ -100,7 +113,7 @@ func LintText(text, field string) []Finding {
 	runes := []rune(nfc)
 	lower := make([]rune, len(runes))
 	for i, r := range runes {
-		lower[i] = unicode.ToLower(r)
+		lower[i] = lowerRune(r)
 	}
 	isBoundary := func(i int) bool { return i < 0 || i >= len(lower) || !isWordRune(lower[i]) }
 
@@ -139,7 +152,7 @@ func LintText(text, field string) []Finding {
 		}
 	}
 	if codes["tooLong"] {
-		if n := len(strings.Fields(nfc)); n > d.Thresholds.TooLongWords {
+		if n := len(strings.FieldsFunc(nfc, isSpace)); n > d.Thresholds.TooLongWords {
 			findings = append(findings, Finding{Code: "tooLong", Severity: d.Severity["tooLong"], Phrase: strconv.Itoa(n)})
 		}
 	}

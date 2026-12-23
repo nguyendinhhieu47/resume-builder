@@ -2,7 +2,9 @@ import { FIELD_CODES, SEVERITY_BY_CODE, WRITING_LEXICON, WRITING_THRESHOLDS } fr
 import type { LintField, WritingFinding, WritingFindingCode } from './types.ts';
 
 const WORD_CHAR = /[\p{L}\p{N}\p{M}]/u;
-const OPENER_STRIP = /[\s•\-–—*·]/u;
+// Whitespace is JS \s plus U+0085 (NEL); lint.go's isSpace uses the same set.
+const OPENER_STRIP = /[\s\u0085•\-–—*·]/u;
+const WHITESPACE_RUN = /[\s\u0085]+/u;
 const PLACEHOLDER = new RegExp(`\\[[^\\[\\]\\n]{1,${WRITING_THRESHOLDS.placeholderMaxChars}}\\]`, 'gu');
 const PHRASE_KINDS = ['buzzword', 'aiCliche', 'firstPerson'] as const;
 
@@ -87,7 +89,7 @@ export function lintText(text: string, field: LintField): WritingFinding[] {
   }
 
   if (codes.has('tooLong')) {
-    const words = nfc.trim().split(/\s+/).filter(Boolean).length;
+    const words = nfc.split(WHITESPACE_RUN).filter(Boolean).length;
     if (words > WRITING_THRESHOLDS.tooLongWords) {
       findings.push({ code: 'tooLong', severity: SEVERITY_BY_CODE.tooLong, phrase: String(words) });
     }
