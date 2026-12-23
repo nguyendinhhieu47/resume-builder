@@ -21,7 +21,7 @@ export const FRESH_GRADUATE_SAMPLE: SampleProfile = {
       startDate: '2024-01',
       endDate: '2024-04',
       highlights: [
-        'Hỗ trợ chuẩn bị hồ sơ vay tiêu dùng và mở tài khoản cho khách hàng cá nhân.',
+        'Soạn hồ sơ vay tiêu dùng và mở tài khoản cho khách hàng cá nhân dưới sự hướng dẫn của chuyên viên.',
         'Giới thiệu thành công 40+ khách hàng cài đặt ngân hàng số.',
       ],
     },

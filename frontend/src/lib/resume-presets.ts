@@ -1023,7 +1023,7 @@ export function createStarterCvForIndustry(
             location: 'San Francisco, CA',
             website: 'https://alexmercer.dev',
             summary:
-              'Software Engineer with 7+ years designing resilient cloud APIs and interactive web platforms. Proven track record scaling distributed services to 120k RPS, cutting infrastructure costs by 35%, and leading agile engineering squads.',
+              'Software Engineer with 7+ years designing resilient cloud APIs and interactive web platforms. Scaled distributed services to 120k RPS, cut infrastructure costs by 35%, and led agile engineering squads.',
           },
           profiles: [
             {
@@ -1123,7 +1123,7 @@ export function createStarterCvForIndustry(
             location: 'New York, NY',
             website: 'https://jordantaylor.me',
             summary:
-              'Results-oriented Project & Operations Manager with 6+ years leading cross-functional initiatives, optimizing vendor budgets up to $2.5M, and improving on-time delivery rates across global teams.',
+              'Project & Operations Manager with 6+ years leading cross-functional initiatives, optimizing vendor budgets up to $2.5M, and improving on-time delivery rates across global teams.',
           },
           profiles: [
             {

@@ -8,7 +8,7 @@ import type { CvDetail } from '@/contracts/cv.contract';
 
 export const POWER_ACTION_VERBS = new Set([
   // English — Leadership, Strategy & Management
-  'spearheaded', 'led', 'directed', 'orchestrated', 'championed', 'founded', 'established',
+  'led', 'directed', 'founded', 'established',
   'mentored', 'supervised', 'coached', 'mobilized', 'aligned', 'governed', 'chaired',
   // English — Business, Sales, Marketing & Finance
   'generated', 'grew', 'increased', 'expanded', 'accelerated', 'launched', 'negotiated',

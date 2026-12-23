@@ -21,7 +21,7 @@ export const SALES_SAMPLE: SampleProfile = {
       startDate: '2022-03',
       endDate: null,
       highlights: [
-        'Phụ trách 60+ khách hàng doanh nghiệp tại khu vực Quận 1, 3 và Phú Nhuận.',
+        'Quản lý danh mục 60+ khách hàng doanh nghiệp tại khu vực Quận 1, 3 và Phú Nhuận.',
         'Đạt 118% chỉ tiêu doanh số năm 2024, tương đương 7,2 tỷ đồng.',
         'Mở mới 22 hợp đồng thuê máy in dài hạn nhờ chương trình chăm sóc sau bán.',
       ],

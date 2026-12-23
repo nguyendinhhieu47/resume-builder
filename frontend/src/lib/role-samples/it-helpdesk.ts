@@ -21,7 +21,7 @@ export const IT_HELPDESK_SAMPLE: SampleProfile = {
       startDate: '2021-09',
       endDate: null,
       highlights: [
-        'Hỗ trợ 250 người dùng tại văn phòng và 3 kho hàng, xử lý trung bình 40 yêu cầu mỗi tuần.',
+        'Xử lý sự cố IT cho 250 người dùng tại văn phòng và 3 kho hàng, trung bình 40 yêu cầu mỗi tuần.',
         'Chuẩn hóa quy trình cấp phát máy tính, giảm thời gian bàn giao từ 2 ngày xuống 4 giờ.',
         'Quản trị tài khoản Microsoft 365 và phân quyền thư mục dùng chung.',
       ],
