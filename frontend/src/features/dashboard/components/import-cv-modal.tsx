@@ -316,6 +316,10 @@ export function ImportCvModal({ open, onClose, onConfirmImport }: ImportCvModalP
               type="file"
               accept=".pdf,.docx,.json,.md,.markdown,.txt"
               className={styles.hiddenInput}
+              // The input sits inside the dropzone: without this, its programmatic click bubbles
+              // back to the dropzone and calls input.click() again mid-dispatch, which stops the
+              // file picker from opening in some browsers.
+              onClick={(e) => e.stopPropagation()}
               onChange={handleFileChange}
             />
             <div className={styles.dropIconWrap}>
