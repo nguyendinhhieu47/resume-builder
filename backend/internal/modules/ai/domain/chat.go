@@ -6,6 +6,10 @@ type ToolCall struct {
 	ID        string          `json:"id"`
 	Name      string          `json:"name"`
 	Arguments json.RawMessage `json:"arguments"`
+	// ProviderMeta is opaque provider data that must be sent back unchanged with
+	// this call on the next turn (Gemini's extra_content.google.thought_signature).
+	// Server-side only: never serialised to or accepted from clients.
+	ProviderMeta json.RawMessage `json:"-"`
 }
 
 type ChatMessage struct {

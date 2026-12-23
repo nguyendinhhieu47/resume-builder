@@ -180,7 +180,7 @@
     "providerGemini": "Gemini",
     "providerOllama": "로컬 Ollama",
     "apiKeyPlaceholder": "{provider} API 키 입력 (브라우저에만 저장)...",
-    "modelPlaceholder": "선택 모델 ID (예: gpt-4o-mini, gemini-2.5-flash, llama3.2)",
+    "modelPlaceholder": "선택 모델 ID (예: gpt-4o-mini, gemini-3.5-flash-lite, llama3.2)",
     "targetJdTitle": "목표 채용 공고 (JD) 컨텍스트",
     "targetJdPlaceholder": "지원할 공고의 키워드나 담당 업무를 붙여넣으면 직무에 맞게 문장을 다듬어 줍니다...",
     "summaryTitle": "직무 요약 AI 다듬기",

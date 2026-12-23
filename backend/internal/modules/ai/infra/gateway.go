@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 )
@@ -17,7 +18,16 @@ type HTTPCompletionGateway struct {
 	trusted       *http.Client // fixed provider endpoints and the admin Ollama URL
 	untrusted     *http.Client // client-supplied base URLs (SSRF-safe)
 	geminiBaseURL string
+	// retryDelays are the waits before each retry of a transient upstream
+	// failure (429, 5xx, network error); its length is the retry count.
+	retryDelays []time.Duration
 }
+
+// defaultRetryDelays rides out the short "model is experiencing high demand"
+// 503s free-tier Gemini keys hit, while keeping a failed chat turn under ~5s.
+var defaultRetryDelays = []time.Duration{800 * time.Millisecond, 2 * time.Second}
+
+const upstreamErrorSnippet = 300
 
 var _ domain.CompletionGateway = (*HTTPCompletionGateway)(nil)
 
@@ -26,7 +36,62 @@ func NewHTTPCompletionGateway(trusted, untrusted *http.Client) *HTTPCompletionGa
 		trusted:       trusted,
 		untrusted:     untrusted,
 		geminiBaseURL: "https://generativelanguage.googleapis.com",
+		retryDelays:   defaultRetryDelays,
 	}
+}
+
+func isTransientStatus(code int) bool {
+	return code == http.StatusTooManyRequests || code >= 500
+}
+
+// postJSON POSTs body to endpoint and retries transient failures. A non-2xx
+// final answer becomes an error carrying the status and a short body snippet
+// (provider error messages never echo the API key, which travels in a header).
+// On success the caller owns resp.Body.
+func (g *HTTPCompletionGateway) postJSON(ctx context.Context, client *http.Client, endpoint string, body []byte, headers map[string]string) (*http.Response, error) {
+	for attempt := 0; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(body))
+		if err != nil {
+			return nil, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+
+		resp, doErr := client.Do(req)
+		var failure error
+		transient := true
+		switch {
+		case doErr != nil:
+			failure = fmt.Errorf("upstream request failed")
+		case resp.StatusCode < 300:
+			return resp, nil
+		default:
+			snippet, _ := io.ReadAll(io.LimitReader(resp.Body, upstreamErrorSnippet))
+			_ = resp.Body.Close()
+			failure = fmt.Errorf("upstream status %d: %s", resp.StatusCode, strings.TrimSpace(string(snippet)))
+			transient = isTransientStatus(resp.StatusCode)
+		}
+
+		if !transient || attempt >= len(g.retryDelays) || ctx.Err() != nil {
+			return nil, failure
+		}
+		timer := time.NewTimer(g.retryDelays[attempt])
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, failure
+		case <-timer.C:
+		}
+	}
+}
+
+func bearer(apiKey string) map[string]string {
+	if apiKey == "" {
+		return nil
+	}
+	return map[string]string{"Authorization": "Bearer " + apiKey}
 }
 
 func (g *HTTPCompletionGateway) clientFor(clientSupplied bool) *http.Client {
@@ -50,25 +115,11 @@ func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, ba
 		return "", err
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/chat/completions", bytes.NewReader(raw))
-	if err != nil {
-		return "", err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	if apiKey != "" {
-		httpReq.Header.Set("Authorization", "Bearer "+apiKey)
-	}
-
-	resp, err := g.clientFor(clientSupplied).Do(httpReq)
+	resp, err := g.postJSON(ctx, g.clientFor(clientSupplied), baseURL+"/chat/completions", raw, bearer(apiKey))
 	if err != nil {
 		return "", err
 	}
 	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode >= 300 {
-		bodyBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
-		return "", fmt.Errorf("upstream status %d: %s", resp.StatusCode, string(bodyBytes))
-	}
 
 	var parsed struct {
 		Choices []struct {
@@ -99,38 +150,37 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, apiKey, mode
 		return "", err
 	}
 
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	resp, err := g.postJSON(ctx, g.clientFor(false), endpoint, raw, map[string]string{"x-goog-api-key": apiKey})
 	if err != nil {
-		return "", err
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("x-goog-api-key", apiKey)
-
-	resp, err := g.clientFor(false).Do(httpReq)
-	if err != nil {
-		return "", err
+		return "", fmt.Errorf("gemini: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode >= 300 {
-		return "", fmt.Errorf("gemini status %d", resp.StatusCode)
-	}
 
 	var parsed struct {
 		Candidates []struct {
 			Content struct {
 				Parts []struct {
-					Text string `json:"text"`
+					Text    string `json:"text"`
+					Thought bool   `json:"thought"`
 				} `json:"parts"`
 			} `json:"content"`
 		} `json:"candidates"`
 	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&parsed); err != nil ||
-		len(parsed.Candidates) == 0 ||
-		len(parsed.Candidates[0].Content.Parts) == 0 {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&parsed); err != nil || len(parsed.Candidates) == 0 {
 		return "", fmt.Errorf("empty gemini response")
 	}
-	return parsed.Candidates[0].Content.Parts[0].Text, nil
+	// Thinking models may split the answer over several parts and prepend
+	// thought summaries; the answer is the non-thought text in order.
+	var b strings.Builder
+	for _, part := range parsed.Candidates[0].Content.Parts {
+		if !part.Thought {
+			b.WriteString(part.Text)
+		}
+	}
+	if b.Len() == 0 {
+		return "", fmt.Errorf("empty gemini response")
+	}
+	return b.String(), nil
 }
 
 type openAIMessage struct {
@@ -147,6 +197,9 @@ type openAIToolCall struct {
 		Name      string `json:"name"`
 		Arguments string `json:"arguments"`
 	} `json:"function"`
+	// ExtraContent carries Gemini's thought_signature; Gemini 3+ rejects a
+	// follow-up turn (400) whose tool calls do not echo it back.
+	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
 }
 
 func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
@@ -168,6 +221,7 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 					Name:      tc.Name,
 					Arguments: string(tc.Arguments),
 				},
+				ExtraContent: tc.ProviderMeta,
 			})
 		}
 		msgs = append(msgs, om)
@@ -201,24 +255,11 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 	}
 
 	endpoint := strings.TrimRight(req.BaseURL, "/") + "/chat/completions"
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	resp, err := g.postJSON(ctx, g.clientFor(req.ClientSupplied), endpoint, raw, bearer(req.APIKey))
 	if err != nil {
 		return domain.ToolCompletionResponse{}, err
 	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	if req.APIKey != "" {
-		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
-	}
-
-	resp, err := g.clientFor(req.ClientSupplied).Do(httpReq)
-	if err != nil {
-		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream request failed")
-	}
 	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode >= 300 {
-		return domain.ToolCompletionResponse{}, fmt.Errorf("upstream status %d", resp.StatusCode)
-	}
 
 	var parsed struct {
 		Choices []struct {
@@ -255,10 +296,15 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 		if len(args) == 0 {
 			args = json.RawMessage(`{}`)
 		}
+		var meta json.RawMessage
+		if len(tc.ExtraContent) > 0 && string(tc.ExtraContent) != "null" {
+			meta = tc.ExtraContent
+		}
 		out.ToolCalls = append(out.ToolCalls, domain.ToolCall{
-			ID:        callID,
-			Name:      tc.Function.Name,
-			Arguments: args,
+			ID:           callID,
+			Name:         tc.Function.Name,
+			Arguments:    args,
+			ProviderMeta: meta,
 		})
 	}
 	return out, nil
@@ -281,24 +327,11 @@ func (g *HTTPCompletionGateway) CompleteStructuredJSON(ctx context.Context, req 
 	}
 
 	endpoint := strings.TrimRight(req.BaseURL, "/") + "/chat/completions"
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	resp, err := g.postJSON(ctx, g.clientFor(req.ClientSupplied), endpoint, raw, bearer(req.APIKey))
 	if err != nil {
 		return nil, err
 	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	if req.APIKey != "" {
-		httpReq.Header.Set("Authorization", "Bearer "+req.APIKey)
-	}
-
-	resp, err := g.clientFor(req.ClientSupplied).Do(httpReq)
-	if err != nil {
-		return nil, fmt.Errorf("structured completion request failed")
-	}
 	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("upstream status %d", resp.StatusCode)
-	}
 
 	var parsed struct {
 		Choices []struct {

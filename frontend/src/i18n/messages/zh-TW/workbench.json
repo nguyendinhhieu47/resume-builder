@@ -180,7 +180,7 @@
     "providerGemini": "Gemini",
     "providerOllama": "本機 Ollama",
     "apiKeyPlaceholder": "輸入 {provider} API Key（僅存於瀏覽器）...",
-    "modelPlaceholder": "選填模型 ID（如 gpt-4o-mini、gemini-2.5-flash、llama3.2）",
+    "modelPlaceholder": "選填模型 ID（如 gpt-4o-mini、gemini-3.5-flash-lite、llama3.2）",
     "targetJdTitle": "目標職缺描述 (JD) 參考",
     "targetJdPlaceholder": "貼上目標職缺的關鍵字與職責，讓 AI 改寫更貼合需求...",
     "summaryTitle": "個人簡介智慧潤飾",
