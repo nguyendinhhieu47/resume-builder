@@ -68,6 +68,8 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
         }))
       : warnings.map((text, idx) => ({ code: `warn-${idx}`, text, section: 'personalInfo' }));
 
+  const aiTextOf = (sug: { text: string; aiText?: string }) => sug.aiText ?? sug.text;
+
   const localizedSuggestions =
     suggestionCodes && suggestionCodes.length > 0
       ? suggestionCodes.map((item) => {
@@ -102,12 +104,17 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
                 section: 'skills',
                 text: t('sugMissingJdKeywords', { keywords: item.keywords.join(', ') }),
               };
-            case 'wordingIssues':
+            case 'wordingIssues': {
+              const phrases = [...new Set(item.items.map((i) => `“${i.phrase}”`))].slice(0, 5);
+              const text = `${t('sugWordingIssues', { count: item.count })}: ${phrases.join(', ')}`;
               return {
                 code: item.code,
-                section: 'experience',
-                text: t('sugWordingIssues', { count: item.count }),
+                section: item.section,
+                text,
+                // The AI gets each phrase with its exact field so it edits only those.
+                aiText: `${text}\n${item.items.map((i) => `- ${i.path}: "${i.phrase}"`).join('\n')}`,
               };
+            }
           }
         })
       : suggestions.map((text, idx) => ({ code: `sug-${idx}`, section: 'experience', text }));
@@ -182,7 +189,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
       bullets.push(`- [${w.section}] ${w.text}`);
     }
     for (const s of localizedSuggestions) {
-      bullets.push(`- [${s.section}] ${s.text}`);
+      bullets.push(`- [${s.section}] ${aiTextOf(s)}`);
     }
     for (const issue of aiIssues) {
       bullets.push(`- [${issue.section || 'cv'}] ${issue.title}: ${issue.message}`);
@@ -517,8 +524,8 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
                     className={styles.fixWithAiBtn}
                     onClick={() =>
                       askAiWithContext(
-                        { section: sug.section, label: sug.section, text: sug.text },
-                        sug.text,
+                        { section: sug.section, label: sug.section, text: aiTextOf(sug) },
+                        aiTextOf(sug),
                         { autoSend: true }
                       )
                     }

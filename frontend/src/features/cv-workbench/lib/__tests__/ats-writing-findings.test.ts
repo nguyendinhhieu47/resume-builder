@@ -18,14 +18,22 @@ test('score is unaffected by wording', () => {
   assert.deepEqual(wordy.breakdown, clean.breakdown);
   assert.deepEqual(clean.writingFindings, []);
   assert.deepEqual(wordy.writingFindings.map((f) => f.code), ['buzzword']);
-  assert.deepEqual(
-    wordy.suggestionCodes.find((s) => s.code === 'wordingIssues'),
-    { code: 'wordingIssues', count: 1 },
-  );
+  const sug = wordy.suggestionCodes.find((s) => s.code === 'wordingIssues');
+  assert.equal(sug?.code === 'wordingIssues' && sug.count, 1);
 });
 
 test('info and todo do not count', () => {
   const result = evaluateAtsCompliance(withBullet('Led a seamless rollout to [X%] of stores'));
   assert.equal(result.suggestionCodes.some((s) => s.code === 'wordingIssues'), false);
   assert.deepEqual(result.writingFindings.map((f) => f.code).sort(), ['aiCliche', 'placeholder']);
+});
+
+test('wordingIssues points at the section and phrases that need fixing', () => {
+  const cv = structuredClone(SAMPLE_CV_DATA);
+  cv.content.personalInfo.summary = 'Năng động engineer building payment APIs.';
+  const result = evaluateAtsCompliance(cv);
+  const sug = result.suggestionCodes.find((s) => s.code === 'wordingIssues');
+  assert.ok(sug && sug.code === 'wordingIssues');
+  assert.equal(sug.section, 'personalInfo');
+  assert.deepEqual(sug.items, [{ phrase: 'Năng động', path: 'personalInfo.summary' }]);
 });

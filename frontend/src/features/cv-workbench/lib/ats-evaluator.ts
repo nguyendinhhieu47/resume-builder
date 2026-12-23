@@ -77,7 +77,13 @@ export type AtsSuggestionCode =
   | { code: 'lowSkills' }
   | { code: 'missingSummary' }
   | { code: 'missingJdKeywords'; keywords: string[] }
-  | { code: 'wordingIssues'; count: number };
+  | {
+      code: 'wordingIssues';
+      count: number;
+      /** Top-level CV section of the first warning, e.g. 'personalInfo' or 'experience'. */
+      section: string;
+      items: { phrase: string; path: string }[];
+    };
 
 export interface AtsEvaluationResult {
   score: number;
@@ -390,9 +396,15 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   }
 
   const writingFindings = lintCvContent(content);
-  const wordingWarnings = writingFindings.filter((f) => f.severity === 'warning').length;
-  if (wordingWarnings > 0) {
-    suggestionCodes.push({ code: 'wordingIssues', count: wordingWarnings });
+  const wordingWarnings = writingFindings.filter((f) => f.severity === 'warning');
+  if (wordingWarnings.length > 0) {
+    const items = wordingWarnings.map((f) => ({ phrase: f.phrase, path: f.path ?? '' }));
+    suggestionCodes.push({
+      code: 'wordingIssues',
+      count: items.length,
+      section: items[0].path.split(/[.[]/)[0] || 'experience',
+      items,
+    });
   }
 
   const matchedKeywords: string[] = [];
