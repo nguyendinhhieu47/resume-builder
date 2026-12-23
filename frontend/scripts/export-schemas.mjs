@@ -42,3 +42,29 @@ for (const [filename, content] of outputs) {
   writeFileSync(resolve(beSchemasDir, filename), content, 'utf8');
   console.log(`Exported ${filename}`);
 }
+
+// Writing rules: the frontend module is the source; the Go package embeds this export.
+const wr = require('../src/lib/writing-rules/index.ts');
+const beWritingRulesDir = resolve(__dirname, '../../backend/internal/shared/writingrules');
+mkdirSync(resolve(beWritingRulesDir, 'testdata'), { recursive: true });
+const writingRules = {
+  version: 1,
+  thresholds: wr.WRITING_THRESHOLDS,
+  severity: wr.SEVERITY_BY_CODE,
+  fieldCodes: wr.FIELD_CODES,
+  lexicon: wr.WRITING_LEXICON,
+  rules: wr.WRITING_RULES,
+  examples: wr.WRITING_EXAMPLES,
+  prompts: Object.fromEntries(
+    ['en', 'vi'].map((lang) => [
+      lang,
+      { brief: wr.buildWritingRulesPrompt(lang, 'brief'), full: wr.buildWritingRulesPrompt(lang, 'full') },
+    ])
+  ),
+};
+writeFileSync(resolve(beWritingRulesDir, 'writing-rules.json'), JSON.stringify(writingRules, null, 2) + '\n', 'utf8');
+writeFileSync(
+  resolve(beWritingRulesDir, 'testdata/lint-cases.json'),
+  readFileSync(resolve(__dirname, '../src/lib/writing-rules/__tests__/fixtures/lint-cases.json')),
+);
+console.log('Exported writing-rules.json and lint fixtures');
