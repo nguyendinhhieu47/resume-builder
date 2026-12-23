@@ -490,6 +490,7 @@
     "sugLowMetrics": "建议用具体数字量化成果（百分比、金额、人数或效率提升）。当前达标率 {ratio}%。",
     "sugLowSkills": "建议补充更多岗位相关技能、工具或语言能力，以提升关键词覆盖率。",
     "sugMissingSummary": "建议添加 2–3 句简明个人简介，概括核心经验与求职定位。",
+    "sugWordingIssues": "措辞：{count} 处可以改进",
     "sugMissingJdKeywords": "JD 核心关键词：{keywords}。建议将符合您实际经历的词条融入技能或工作经历中。",
     "hybridScoreLabel": "综合评分 (ATS + AI)",
     "modeHybrid": "ATS + AI 深度审查",

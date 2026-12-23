@@ -490,6 +490,7 @@
     "sugLowMetrics": "成果を具体的な数値（%、売上、工数削減、人数など）で示しましょう（現在 {ratio}%）。",
     "sugLowSkills": "ATS キーワード網羅率を高めるため、専門スキル・ツール・語学を追加しましょう。",
     "sugMissingSummary": "2〜3文程度の職務要約を追加し、強みとキャリア軸を明確にしましょう。",
+    "sugWordingIssues": "表現: 改善できる箇所が {count} 件あります",
     "sugMissingJdKeywords": "求人票の注目キーワード：{keywords}。該当する経験をスキル欄や職歴欄に盛り込みましょう。",
     "hybridScoreLabel": "総合スコア (ATS + AI)",
     "modeHybrid": "ATS + AI レビュー",

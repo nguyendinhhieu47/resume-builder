@@ -490,6 +490,7 @@
     "sugLowMetrics": "Bổ sung số liệu định lượng cụ thể (%, doanh thu, ROI, số người dùng hoặc thời gian tiết kiệm). Hiện đạt {ratio}%.",
     "sugLowSkills": "Thêm các kỹ năng chuyên môn, công cụ hoặc ngoại ngữ để tăng mật độ từ khóa ATS.",
     "sugMissingSummary": "Thêm phần Tóm tắt ngắn 2–3 câu để làm rõ kinh nghiệm và định hướng nghề nghiệp.",
+    "sugWordingIssues": "Cách dùng từ: {count} chỗ nên sửa",
     "sugMissingJdKeywords": "Từ khóa nổi bật từ JD: {keywords}. Nên bổ sung các kỹ năng phù hợp vào Kỹ năng hoặc Kinh nghiệm.",
     "hybridScoreLabel": "Điểm tổng hợp (ATS + AI)",
     "modeHybrid": "ATS + AI Review",

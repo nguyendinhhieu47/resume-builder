@@ -6,6 +6,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	aiapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/app"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 func Register(s *mcp.Server, aiSvc *aiapp.Service) {
@@ -20,6 +21,8 @@ func Register(s *mcp.Server, aiSvc *aiapp.Service) {
 		MatchedKeywords []string `json:"matchedKeywords"`
 		MissingKeywords []string `json:"missingKeywords"`
 		Recommendations []string `json:"recommendations"`
+		// WritingFindings are wording hints (never part of the score).
+		WritingFindings []writingrules.Finding `json:"writingFindings"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "analyze_ats",
@@ -34,6 +37,7 @@ func Register(s *mcp.Server, aiSvc *aiapp.Service) {
 			MatchedKeywords: res.MatchedKeywords,
 			MissingKeywords: res.MissingKeywords,
 			Recommendations: res.Recommendations,
+			WritingFindings: res.WritingFindings,
 		}, nil
 	})
 

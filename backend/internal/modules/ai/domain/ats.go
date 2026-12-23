@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 var metricRegex = regexp.MustCompile(`(\d+%|\$\d+|\d+x|\d+\+?)`)
@@ -15,6 +17,8 @@ type ATSResult struct {
 	MatchedKeywords []string `json:"matchedKeywords"`
 	MissingKeywords []string `json:"missingKeywords"`
 	Recommendations []string `json:"recommendations"`
+	// WritingFindings are wording hints from the shared writing rules. They never change Score.
+	WritingFindings []writingrules.Finding `json:"writingFindings"`
 }
 
 // EvaluateATSHeuristic computes a deterministic ATS readiness score, metric density,
@@ -122,7 +126,16 @@ func EvaluateATSHeuristic(content map[string]any, jd string) ATSResult {
 		MatchedKeywords: matched,
 		MissingKeywords: missing,
 		Recommendations: recs,
+		WritingFindings: writingFindings(content),
 	}
+}
+
+func writingFindings(content map[string]any) []writingrules.Finding {
+	findings := writingrules.LintContent(content)
+	if findings == nil {
+		return []writingrules.Finding{}
+	}
+	return findings
 }
 
 func strVal(v any) string {

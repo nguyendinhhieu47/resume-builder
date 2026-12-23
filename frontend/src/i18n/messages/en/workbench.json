@@ -490,6 +490,7 @@
     "sugLowMetrics": "Quantify outcomes with concrete numbers (%, revenue, ROI, clients, or time saved). Currently {ratio}% compliant.",
     "sugLowSkills": "Add more domain-specific competencies, tools, or languages to strengthen ATS keyword coverage.",
     "sugMissingSummary": "Add a concise 2–3 sentence Summary to anchor your domain expertise and career level.",
+    "sugWordingIssues": "Wording: {count} phrases to improve",
     "sugMissingJdKeywords": "Target JD highlights: {keywords}. Consider weaving relevant ones into Skills or Experience.",
     "hybridScoreLabel": "Combined Score (ATS + AI)",
     "modeHybrid": "ATS + AI Review",

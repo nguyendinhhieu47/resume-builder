@@ -5,6 +5,8 @@
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
+import { lintCvContent } from '../../../lib/writing-rules/lint.ts';
+import type { WritingFinding } from '../../../lib/writing-rules/types.ts';
 
 export const POWER_ACTION_VERBS = new Set([
   // English — Leadership, Strategy & Management
@@ -74,7 +76,8 @@ export type AtsSuggestionCode =
   | { code: 'lowMetrics'; ratio: number }
   | { code: 'lowSkills' }
   | { code: 'missingSummary' }
-  | { code: 'missingJdKeywords'; keywords: string[] };
+  | { code: 'missingJdKeywords'; keywords: string[] }
+  | { code: 'wordingIssues'; count: number };
 
 export interface AtsEvaluationResult {
   score: number;
@@ -103,6 +106,8 @@ export interface AtsEvaluationResult {
   bulletAudits: BulletAuditResult[];
   matchedKeywords: string[];
   missingKeywords: string[];
+  /** Wording hints from the shared writing rules. Never affects any score. */
+  writingFindings: WritingFinding[];
 }
 
 const METRIC_REGEX =
@@ -384,6 +389,12 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     suggestionCodes.push({ code: 'missingSummary' });
   }
 
+  const writingFindings = lintCvContent(content);
+  const wordingWarnings = writingFindings.filter((f) => f.severity === 'warning').length;
+  if (wordingWarnings > 0) {
+    suggestionCodes.push({ code: 'wordingIssues', count: wordingWarnings });
+  }
+
   const matchedKeywords: string[] = [];
   const missingKeywords: string[] = [];
 
@@ -451,5 +462,6 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     bulletAudits,
     matchedKeywords,
     missingKeywords,
+    writingFindings,
   };
 }

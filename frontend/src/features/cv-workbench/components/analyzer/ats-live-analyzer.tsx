@@ -102,6 +102,12 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
                 section: 'skills',
                 text: t('sugMissingJdKeywords', { keywords: item.keywords.join(', ') }),
               };
+            case 'wordingIssues':
+              return {
+                code: item.code,
+                section: 'experience',
+                text: t('sugWordingIssues', { count: item.count }),
+              };
           }
         })
       : suggestions.map((text, idx) => ({ code: `sug-${idx}`, section: 'experience', text }));

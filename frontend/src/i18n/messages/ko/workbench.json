@@ -490,6 +490,7 @@
     "sugLowMetrics": "구체적인 수치(%, 매출, ROI, 인원, 시간 단축 등)로 성과를 증명하세요. 현재 {ratio}% 충족.",
     "sugLowSkills": "ATS 키워드 커버리지를 높이려면 직무 관련 기술, 도구 또는 어학 능력을 더 추가하세요.",
     "sugMissingSummary": "핵심 경력과 강점을 요약하는 2~3문장의 직무 요약을 추가하세요.",
+    "sugWordingIssues": "표현: 개선할 부분 {count}곳",
     "sugMissingJdKeywords": "주요 공고 키워드: {keywords}. 보유 역량에 맞는 항목을 기술이나 경력에 반영해 보세요.",
     "hybridScoreLabel": "종합 점수 (ATS + AI)",
     "modeHybrid": "ATS + AI 리뷰",

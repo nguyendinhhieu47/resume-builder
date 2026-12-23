@@ -490,6 +490,7 @@
     "sugLowMetrics": "建議以具體數字量化成果（百分比、營收、人數或效率提升）。目前達標率 {ratio}%。",
     "sugLowSkills": "建議新增更多產業相關技能、工具或語言能力，以強化關鍵字覆蓋。",
     "sugMissingSummary": "建議撰寫 2–3 句簡明個人簡介，凸顯核心經驗與職涯定位。",
+    "sugWordingIssues": "措辭：{count} 處可以改進",
     "sugMissingJdKeywords": "職缺關鍵字亮點：{keywords}。建議將符合實際經驗的關鍵字融入技能或工作經歷。",
     "hybridScoreLabel": "綜合評分 (ATS + AI)",
     "modeHybrid": "ATS + AI 深度審查",
