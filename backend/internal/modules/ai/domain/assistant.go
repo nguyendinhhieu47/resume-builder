@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 type AssistSpec struct {
@@ -30,7 +32,12 @@ type CompletionGateway interface {
 	CompleteStructuredJSON(ctx context.Context, req StructuredJSONRequest) (json.RawMessage, error)
 }
 
+// BuildPrompt returns the single-shot assist prompt, followed by the shared CV writing rules.
 func BuildPrompt(spec AssistSpec) string {
+	return buildAssistTask(spec) + "\n\n" + writingrules.PromptBrief("en")
+}
+
+func buildAssistTask(spec AssistSpec) string {
 	switch spec.Action {
 	case "draft_cover_letter":
 		return fmt.Sprintf(
@@ -70,16 +77,16 @@ func SynthesizeHeuristic(spec AssistSpec) Suggestion {
 
 	switch spec.Action {
 	case "draft_cover_letter":
-		p1 := fmt.Sprintf("I am writing to express my strong interest in the %s position at %s. With a proven track record delivering high-reliability systems and measurable product outcomes, I am excited by the opportunity to contribute directly to your team's roadmap.", role, company)
+		p1 := fmt.Sprintf("I am writing to express my strong interest in the %s position at %s. With experience delivering high-reliability systems and measurable product outcomes, I am excited by the opportunity to contribute directly to your team's roadmap.", role, company)
 		p2 := fmt.Sprintf("In my recent work, I focused on %s—driving end-to-end architecture, performance optimization, and cross-functional delivery. %s", kwPhrase, nonEmpty(clean, "I consistently translate complex business requirements into maintainable, well-tested software."))
 		p3 := fmt.Sprintf("I welcome the opportunity to discuss how my background in %s can support %s's upcoming engineering and business goals. Thank you for your time and consideration.", kwPhrase, company)
 		full := strings.Join([]string{p1, p2, p3}, "\n\n")
 		return Suggestion{Result: full, Variants: []string{full}, Provider: "builtin-ats-xyz"}
 
 	case "tailor_summary":
-		base := fmt.Sprintf("Results-driven %s specializing in %s, with hands-on experience designing resilient architectures and shipping high-impact features.", role, kwPhrase)
+		base := fmt.Sprintf("%s specializing in %s, with hands-on experience designing resilient architectures and shipping high-impact features.", role, kwPhrase)
 		if clean != "" {
-			base = fmt.Sprintf("%s Proven track record in %s, combining clean engineering execution with measurable reliability and business impact.", base, trimPeriod(clean))
+			base = fmt.Sprintf("%s Experience in %s, combining clean engineering execution with measurable reliability and business impact.", base, trimPeriod(clean))
 		}
 		return Suggestion{Result: base, Variants: []string{base}, Provider: "builtin-ats-xyz"}
 
@@ -88,9 +95,9 @@ func SynthesizeHeuristic(spec AssistSpec) Suggestion {
 			clean = "building backend services and optimizing database queries"
 		}
 		lower := strings.ToLower(trimPeriod(clean))
-		v1 := fmt.Sprintf("Engineered and optimized %s, improving system throughput by 35%% and reducing P95 latency through targeted architectural refactoring and automated testing.", lower)
-		v2 := fmt.Sprintf("Spearheaded %s across %s workflows, cutting manual operational overhead by 40%% while maintaining 99.95%% production reliability.", lower, kwPhrase)
-		v3 := fmt.Sprintf("Delivered measurable reliability gains in %s, accelerating release velocity by 2x via streamlined CI/CD validation and observability instrumentation.", lower)
+		v1 := fmt.Sprintf("Engineered and optimized %s, improving system throughput by [X%%] and reducing P95 latency through targeted architectural refactoring and automated testing.", lower)
+		v2 := fmt.Sprintf("Led %s across %s workflows, cutting manual operational overhead by [X%%] while keeping production availability at [Y%%].", lower, kwPhrase)
+		v3 := fmt.Sprintf("Delivered reliability gains in %s, accelerating release velocity by [N]x via streamlined CI/CD validation and observability instrumentation.", lower)
 		return Suggestion{Result: v1, Variants: []string{v1, v2, v3}, Provider: "builtin-ats-xyz"}
 	}
 }
