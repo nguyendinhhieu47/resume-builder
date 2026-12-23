@@ -17,6 +17,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 type PDFRenderer interface {
@@ -73,6 +74,8 @@ type DocumentDTO struct {
 	IsPublic       bool           `json:"isPublic"`
 	CreatedAt      string         `json:"createdAt"`
 	UpdatedAt      string         `json:"updatedAt"`
+	// WritingWarnings is set only by create_document for resumes.
+	WritingWarnings []writingrules.Finding `json:"writingWarnings,omitempty"`
 }
 
 type VersionDTO struct {
@@ -368,7 +371,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "create_document",
-		Description: "Create a new resume or cover letter validated against the EzCV content schema.",
+		Description: "Create a new resume or cover letter validated against the EzCV content schema. Text you write should follow get_writing_guidelines; the result lists writingWarnings for wording in text you changed (hints only, never blocking).",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, DocumentDTO, error) {
 		p, err := requireScope(ctx, agentcontract.ScopeDocsWrite, nil)
 		if err != nil {
@@ -414,7 +417,11 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, DocumentDTO{}, err
 		}
 		recordAudit(ctx, deps.Agents, p, req, "create_document", &created.ID, nil, "ok")
-		return nil, toDocumentDTO(created), nil
+		out := toDocumentDTO(created)
+		if dt == domain.DocTypeResume {
+			out.WritingWarnings = writingrules.LintChanges(map[string]any{}, in.Content)
+		}
+		return nil, out, nil
 	})
 
 	type updateContentIn struct {
@@ -424,12 +431,13 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		Title             *string        `json:"title,omitempty" jsonschema:"Optional updated title"`
 	}
 	type writeOut struct {
-		Document  DocumentDTO `json:"document"`
-		VersionID *string     `json:"versionId,omitempty"`
+		Document        DocumentDTO            `json:"document"`
+		VersionID       *string                `json:"versionId,omitempty"`
+		WritingWarnings []writingrules.Finding `json:"writingWarnings,omitempty"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "update_document_content",
-		Description: "Replace a document's complete content JSON. Always call get_document first and pass expectedUpdatedAt to avoid overwriting user manual edits; prefer patch_document_content for section-level edits. Automatically creates a pre-edit snapshot and emits a live workbench update.",
+		Description: "Replace a document's complete content JSON. Always call get_document first and pass expectedUpdatedAt to avoid overwriting user manual edits; prefer patch_document_content for section-level edits. Automatically creates a pre-edit snapshot and emits a live workbench update. Text you write should follow get_writing_guidelines; the result lists writingWarnings for wording in text you changed (hints only, never blocking).",
 		Annotations: &mcp.ToolAnnotations{IdempotentHint: true},
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in updateContentIn) (*mcp.CallToolResult, writeOut, error) {
 		docID, err := uuid.Parse(strings.TrimSpace(in.DocumentID))
@@ -478,7 +486,11 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, writeOut{}, err
 		}
 		recordAudit(ctx, deps.Agents, p, req, "update_document_content", &docID, snapID, "ok")
-		return nil, writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}, nil
+		return nil, writeOut{
+			Document:        toDocumentDTO(updated),
+			VersionID:       uuidPtrStr(snapID),
+			WritingWarnings: resumeWritingWarnings(existing, updated),
+		}, nil
 	})
 
 	type patchContentIn struct {
@@ -489,7 +501,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "patch_document_content",
-		Description: "Safely merge partial section or personalInfo edits onto the latest server document content without overwriting untouched sections. Requires expectedUpdatedAt from the latest get_document response, validates the merged document against schema, creates a pre-edit snapshot, and notifies the live web editor.",
+		Description: "Safely merge partial section or personalInfo edits onto the latest server document content without overwriting untouched sections. Requires expectedUpdatedAt from the latest get_document response, validates the merged document against schema, creates a pre-edit snapshot, and notifies the live web editor. Text you write should follow get_writing_guidelines; the result lists writingWarnings for wording in text you changed (hints only, never blocking).",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in patchContentIn) (*mcp.CallToolResult, writeOut, error) {
 		docID, err := uuid.Parse(strings.TrimSpace(in.DocumentID))
 		if err != nil || docID == uuid.Nil {
@@ -517,6 +529,9 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, writeOut{}, errs.Validation("INVALID_JSON", "Invalid patch object")
 		}
 
+		// The pre-write read only feeds writing warnings; a failed read never blocks the write.
+		before, beforeErr := deps.Docs.Get(ctx, p.UserID, docID)
+
 		client := resolveClientName(p, req)
 		snapLabel := fmt.Sprintf("Before MCP: %s – patch_document_content", client)
 		updated, snapID, err := deps.Docs.UpdateWithSnapshot(ctx, p.UserID, docID, docapp.UpdateCommand{
@@ -531,7 +546,11 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 			return nil, writeOut{}, err
 		}
 		recordAudit(ctx, deps.Agents, p, req, "patch_document_content", &docID, snapID, "ok")
-		return nil, writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}, nil
+		out := writeOut{Document: toDocumentDTO(updated), VersionID: uuidPtrStr(snapID)}
+		if beforeErr == nil {
+			out.WritingWarnings = resumeWritingWarnings(before, updated)
+		}
+		return nil, out, nil
 	})
 
 	type updateDesignIn struct {
@@ -658,7 +677,7 @@ func registerPrompts(s *mcp.Server) {
 		msg := fmt.Sprintf(
 			"1. Call get_document with id=%q.\n2. Call get_content_schema if needed.\n3. Rewrite summary and experience/project highlights using Google's XYZ formula ('Accomplished [X] as measured by [Y], by doing [Z]') aligned with this JD without fabricating experience:\n\n%s\n\n4. Prefer patch_document_content (for edited sections only) or validate_cv_content + update_document_content passing expectedUpdatedAt from step 1.",
 			docID, jd,
-		)
+		) + "\n\n" + writingrules.PromptBrief("en")
 		return &mcp.GetPromptResult{
 			Description: "Tailor EzCV resume to target JD",
 			Messages: []*mcp.PromptMessage{{
@@ -686,7 +705,7 @@ func registerPrompts(s *mcp.Server) {
 			req.Params.Arguments["company"],
 			req.Params.Arguments["jobDescription"],
 			req.Params.Arguments["resumeId"],
-		)
+		) + "\n\n" + writingrules.PromptBrief("en")
 		return &mcp.GetPromptResult{
 			Description: "Draft cover letter from EzCV resume",
 			Messages: []*mcp.PromptMessage{{
@@ -695,6 +714,20 @@ func registerPrompts(s *mcp.Server) {
 			}},
 		}, nil
 	})
+}
+
+// resumeWritingWarnings lints only the resume text that changed between two saved versions.
+func resumeWritingWarnings(before, after domain.Document) []writingrules.Finding {
+	if after.DocType != domain.DocTypeResume {
+		return nil
+	}
+	return writingrules.LintChanges(decodeContentMap(before.Content), decodeContentMap(after.Content))
+}
+
+func decodeContentMap(raw json.RawMessage) map[string]any {
+	m := map[string]any{}
+	_ = json.Unmarshal(raw, &m)
+	return m
 }
 
 func requireScope(ctx context.Context, scope string, docID *uuid.UUID) (auth.Principal, error) {
