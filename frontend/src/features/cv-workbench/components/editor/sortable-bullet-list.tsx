@@ -9,7 +9,7 @@
 import React, { useMemo, useRef } from 'react';
 import { usePointerReorder, type DragHandleProps } from '../../hooks/use-pointer-reorder';
 import { DragDropIndicator, DragGhostChip } from './drag-visuals';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface SortableBulletListProps {
   bullets: readonly string[];

@@ -5,7 +5,7 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { Plus, Trash2, Eye, EyeOff, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import {
@@ -13,7 +13,8 @@ import {
   resolveSkillLevel,
 } from '@/lib/pdf-engine/template-specs';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import styles from './editor.module.css';
+import { usePendingKeywords } from './use-pending-keywords';
+import styles from './editor-forms.module.css';
 
 interface SkillsFormProps {
   builder: UseCvBuilderReturn;
@@ -35,23 +36,12 @@ export function SkillsForm({ builder, embedded = false, entryId }: SkillsFormPro
 
   const t = useTranslations('workbench.skills');
   const skills = cv.content.skills;
-  const [keywordInputs, setKeywordInputs] = useState<Record<string, string>>({});
-
-  const handleKeywordChange = (id: string, value: string) => {
-    setKeywordInputs((prev) => ({ ...prev, [id]: value }));
-  };
-
-  const handleAddKeyword = (id: string) => {
-    const text = (keywordInputs[id] || '').trim();
-    if (!text) return;
-    addSkillKeyword(id, text);
-    setKeywordInputs((prev) => ({ ...prev, [id]: '' }));
-  };
+  const { pending, setPending, addPending, addOnBlur } = usePendingKeywords(addSkillKeyword);
 
   const handleKeyDown = (id: string, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      handleAddKeyword(id);
+      addPending(id);
     }
   };
 
@@ -83,7 +73,7 @@ export function SkillsForm({ builder, embedded = false, entryId }: SkillsFormPro
       {skills.map((group, idx) => {
         if (entryId && (group.id ?? `skill-${idx}`) !== entryId) return null;
         const isHidden = Boolean(group.hidden);
-        const currentInput = keywordInputs[group.id || group.name] || '';
+        const currentInput = pending[group.id || group.name] || '';
 
         return (
           <div
@@ -186,15 +176,16 @@ export function SkillsForm({ builder, embedded = false, entryId }: SkillsFormPro
                     value={currentInput}
                     placeholder={t('toolsPlaceholder')}
                     onChange={(e) =>
-                      handleKeywordChange(group.id || group.name, e.target.value)
+                      setPending(group.id || group.name, e.target.value)
                     }
                     onKeyDown={(e) => handleKeyDown(group.id || group.name, e)}
+                    onBlur={(e) => addOnBlur(group.id || group.name, e)}
                   />
                   <button
                     type="button"
                     className="btn btn--secondary"
                     style={{ whiteSpace: 'nowrap' }}
-                    onClick={() => handleAddKeyword(group.id || group.name)}
+                    onClick={() => addPending(group.id || group.name)}
                   >
                     <Plus size={14} /> {t('add')}
                   </button>

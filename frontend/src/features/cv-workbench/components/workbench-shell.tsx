@@ -16,6 +16,7 @@ import { toolModeAfter, type ToolMode } from './builder-frame';
 import { BuilderToolbar } from './builder-toolbar';
 import { A4CanvasPreview } from './canvas/a4-canvas-preview';
 import { ConflictBanner } from './conflict-banner';
+import { useRemovalMessageCleanup } from './editor/use-entry-removal';
 import { WorkPanel } from './work-panel';
 
 export interface WorkbenchShellProps {
@@ -73,6 +74,7 @@ export function WorkbenchShell({ cv, initialDocument, documentId, initialUrlPara
 
   useSessionCleanup();
   useUndoShortcuts(undo, redo);
+  useRemovalMessageCleanup(builder.cv);
 
   // Stays mounted under the full preview, which closes back to it.
   const [lastTool, setLastTool] = useState<ToolMode>('split');

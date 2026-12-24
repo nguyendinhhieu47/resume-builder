@@ -1,0 +1,407 @@
+/* The section forms as they were before the relayout, on the old tokens. Each form leaves this file
+   when it is rebuilt; the last one deletes it. */
+
+.editorContainer {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: var(--p-sp-20);
+  background-color: var(--bg-primary);
+  border-right: var(--p-border-w) solid var(--border-primary);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-hover) var(--bg-primary);
+}
+
+.editorContainer::-webkit-scrollbar {
+  width: 8px;
+}
+
+.editorContainer::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+.editorContainer::-webkit-scrollbar-thumb {
+  background: var(--border-hover);
+  border-radius: 4px;
+}
+
+.editorContainer::-webkit-scrollbar-thumb:hover {
+  background: var(--text-tertiary);
+}
+
+.sectionHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--p-sp-16);
+  padding-bottom: var(--p-sp-12);
+  border-bottom: 1px dashed var(--border-secondary);
+}
+
+.sectionTitle {
+  font-family: var(--p-font-mono);
+  font-size: var(--p-fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--p-sp-8);
+  margin: 0;
+}
+
+.sectionDesc {
+  font-size: var(--p-fs-xs);
+  color: var(--text-tertiary);
+  margin: 4px 0 0 0;
+}
+
+.formGrid {
+  display: grid;
+  /* Two columns, or one where the panel is narrow (a small desktop window, or the splitter). */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(200px, 34%)), 1fr));
+  gap: var(--p-sp-16);
+}
+
+.fullWidth {
+  grid-column: 1 / -1;
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-sp-6);
+}
+
+.label {
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.input,
+.textarea {
+  width: 100%;
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+  padding: 8px 12px;
+  color: var(--text-primary);
+  font-family: var(--p-font-display);
+  font-size: var(--p-fs-sm);
+  box-sizing: border-box;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out);
+}
+
+.input:focus,
+.textarea:focus {
+  outline: none;
+  border-color: var(--signal-accent);
+  box-shadow: 0 0 0 1px var(--signal-accent), var(--focus-ring);
+  background-color: var(--bg-primary);
+}
+
+.textarea {
+  min-height: 100px;
+  resize: vertical;
+  line-height: var(--p-lh-normal);
+}
+
+/* Entry item card */
+.entryCard {
+  background-color: var(--bg-secondary);
+  border: var(--p-border-w) solid var(--border-primary);
+  border-radius: var(--p-radius);
+  padding: var(--p-sp-16);
+  margin-bottom: var(--p-sp-16);
+  position: relative;
+  transition: border-color var(--p-dur-fast) var(--p-ease-out);
+}
+
+.entryCardHidden {
+  opacity: 0.6;
+  border-style: dashed;
+}
+
+.entryCard:hover {
+  border-color: var(--border-hover);
+}
+
+.entryTopBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--p-sp-12);
+  padding-bottom: var(--p-sp-8);
+  border-bottom: 1px solid var(--border-secondary);
+}
+
+.entryHeading {
+  font-family: var(--p-font-mono);
+  font-size: var(--p-fs-xs);
+  font-weight: 700;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: var(--p-sp-8);
+}
+
+.entryActions {
+  display: flex;
+  align-items: center;
+  gap: var(--p-sp-6);
+}
+
+.iconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-secondary);
+  background-color: var(--bg-sunken);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all var(--p-dur-fast) var(--p-ease-out);
+}
+
+.iconBtn:hover:not(:disabled) {
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+  box-shadow: var(--border-glow);
+}
+
+.iconBtn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.iconBtn:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+.iconBtnDanger:hover {
+  color: var(--md-sys-color-error);
+  border-color: var(--md-sys-color-error);
+  background-color: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
+}
+
+.addBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--p-sp-8);
+  width: 100%;
+  padding: var(--p-sp-10) var(--p-sp-16);
+  background-color: var(--bg-sunken);
+  border: 1px dashed var(--border-primary);
+  border-radius: var(--p-radius-full);
+  color: var(--text-secondary);
+  font-family: var(--p-font-mono);
+  font-size: var(--p-fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--p-dur-fast) var(--p-ease-out);
+  margin-top: var(--p-sp-8);
+}
+
+.addBtn:hover {
+  color: var(--text-primary);
+  border-color: var(--signal-accent);
+  background-color: var(--bg-secondary);
+  box-shadow: var(--border-glow);
+}
+
+.addBtn:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+/* Bullet list editor */
+.bulletListWrap {
+  margin-top: var(--p-sp-12);
+  display: flex;
+  flex-direction: column;
+  gap: var(--p-sp-8);
+}
+
+.bulletItem {
+  display: flex;
+  gap: var(--p-sp-8);
+  align-items: flex-start;
+}
+
+.bulletInput {
+  flex: 1;
+}
+
+/* Tag list for skills & keywords */
+.tagList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--p-sp-6);
+  margin-top: var(--p-sp-8);
+}
+
+.tagPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius-full);
+  font-family: var(--p-font-mono);
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.tagPillRemove {
+  cursor: pointer;
+  color: var(--text-tertiary);
+  font-weight: bold;
+}
+
+.tagPillRemove:hover {
+  color: var(--md-sys-color-error);
+}
+
+/* Entry detail mode: flatten the wrapped form card & hide duplicate top/bottom chrome */
+.entryMode .entryCard {
+  background-color: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  margin-bottom: 0;
+  opacity: 1;
+}
+
+.entryMode .entryTopBar {
+  display: none;
+}
+
+.entryMode > button:last-child,
+.entryMode > div > button:last-child {
+  display: none;
+}
+
+/* Interactive 5-level proficiency picker inside SkillsForm */
+.levelPicker {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--p-sp-8);
+  min-height: 36px;
+  padding: 6px 10px;
+  background-color: var(--bg-sunken);
+  border: 1px solid var(--border-primary);
+  border-radius: var(--p-radius);
+}
+
+.levelDots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.levelDot {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--p-radius-full);
+  border: 1px solid var(--border-hover);
+  background-color: transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: background-color var(--p-dur-fast) var(--p-ease-out),
+              border-color var(--p-dur-fast) var(--p-ease-out),
+              box-shadow var(--p-dur-fast) var(--p-ease-out),
+              transform var(--p-dur-micro) var(--p-ease-out);
+}
+
+.levelDot:hover {
+  border-color: var(--signal-accent);
+  box-shadow: var(--border-glow);
+}
+
+.levelDot:active {
+  transform: scale(0.985);
+}
+
+.levelDotActive {
+  background-color: var(--signal-accent);
+  border-color: var(--signal-accent);
+}
+
+.levelLabel {
+  font-family: var(--p-font-mono);
+  font-size: 10px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Bullets that are dragged into another order */
+.draggableListWrap {
+  position: relative;
+}
+
+.bulletDragHandle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-tertiary);
+  cursor: grab;
+  flex-shrink: 0;
+  touch-action: none;
+  border-radius: var(--p-radius-full);
+  transition: color var(--p-dur-fast) var(--p-ease-out);
+  width: 18px;
+  height: 32px;
+  margin-top: 2px;
+}
+
+.bulletDragHandle:hover {
+  color: var(--text-primary);
+}
+
+.bulletDragHandle:active {
+  cursor: grabbing;
+}
+
+.bulletDragWrap {
+  position: relative;
+  border-radius: var(--p-radius);
+  transition: opacity var(--p-dur-fast) var(--p-ease-out);
+}
+
+.draggingSource {
+  opacity: 0.35 !important;
+  border-style: dashed !important;
+}
+
+/* ── Phones and portrait tablets ──────────────────────────────────────── */
+@media (max-width: 899px) {
+  .formGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--p-sp-12);
+  }
+
+  .input,
+  .textarea {
+    padding: 10px 12px;
+  }
+
+  .iconBtn {
+    width: 36px;
+    height: 36px;
+  }
+}

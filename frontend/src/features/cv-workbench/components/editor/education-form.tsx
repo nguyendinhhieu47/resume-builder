@@ -10,7 +10,7 @@ import { Eye, EyeOff, Trash2, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { SortableBulletList } from './sortable-bullet-list';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface EducationFormProps {
   builder: UseCvBuilderReturn;

@@ -1,0 +1,21 @@
+/* The negative margin covers the panel's own side padding, so nothing shows beside it. */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline: -6px;
+  padding: 0 6px 10px;
+  background-color: var(--md-sys-color-surface);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  overflow-wrap: anywhere;
+}

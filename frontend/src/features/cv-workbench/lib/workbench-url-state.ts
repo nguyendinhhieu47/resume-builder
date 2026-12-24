@@ -387,7 +387,8 @@ export function planSelectionTransition(params: {
         marker: {
           kind: 'drill',
           depth: 2,
-          stepsToOverview: prevSteps + 1,
+          // Without steps the section came from a link, and there is no overview behind it.
+          stepsToOverview: prevSteps > 0 ? prevSteps + 1 : 0,
           parentSteps: 1,
         },
       };
@@ -434,12 +435,14 @@ export function planSelectionTransition(params: {
     currentSelection?.kind === 'item' &&
     nextSelection?.kind === 'item' &&
     currentSelection.sectionId === nextSelection.sectionId;
+  // Without steps to the overview, an entry can still have its section behind it.
+  const hasWayBack = prevSteps > 0 || (sameSection && prevParentSteps > 0);
 
   return {
     type: 'replace',
     url,
     marker:
-      prevSteps > 0
+      hasWayBack
         ? {
             kind: 'drill',
             depth: nextDepth,

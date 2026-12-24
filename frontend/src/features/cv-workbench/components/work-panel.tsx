@@ -32,7 +32,7 @@ const AtsLiveAnalyzer = dynamic(() => import('./analyzer/ats-live-analyzer').the
  * padding and scroll box: drop it when a panel is rebuilt to use the shell's.
  */
 const PANELS: Record<ToolMode, { Panel: ComponentType<PanelProps>; isFullBleed?: boolean }> = {
-  split: { Panel: EditorPanel, isFullBleed: true },
+  split: { Panel: EditorPanel },
   templates: { Panel: TemplatePickerPanel },
   design: { Panel: DesignPanel },
   ai: { Panel: AiAssistantPanel, isFullBleed: true },
