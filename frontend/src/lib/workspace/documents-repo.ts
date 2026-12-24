@@ -47,12 +47,14 @@ export {
 
 /**
  * The server answers, so what it does not have yet is sent now. What it still does not take stays
- * here and in the list.
+ * here and in the list. `before` are the ids that were here when the server was asked.
  */
-async function joinWithLocal(serverItems: StoredDocumentRecord[]): Promise<StoredDocumentRecord[]> {
+async function joinWithLocal(
+  serverItems: StoredDocumentRecord[],
+  before: ReadonlySet<string>
+): Promise<StoredDocumentRecord[]> {
   const holder = holdDocuments(createWorkOwner());
   const room = isGuestSession() ? GUEST_MAX_DOCUMENTS - serverItems.length : Infinity;
-  const before = new Set(getLocalDocuments().map((d) => d.id));
   await sendNewDocuments(room);
   if (!holder.isCurrent()) return serverItems;
 
@@ -81,34 +83,31 @@ function joinWithLocalTrash(serverItems: StoredDocumentRecord[]): StoredDocument
   return [...onlyHere, ...serverItems];
 }
 
+async function listFromServer(includeTrash: boolean): Promise<StoredDocumentRecord[] | null> {
+  const holder = holdDocuments(createWorkOwner());
+  // Another list may send a document while this one is on its way.
+  const before = new Set(getLocalDocuments().map((d) => d.id));
+  const { items } = await apiClient<{ items: StoredDocumentRecord[] }>(
+    `/documents${includeTrash ? '?trash=true' : ''}`,
+    { cache: 'no-store' }
+  );
+  if (!Array.isArray(items)) return null;
+  if (!holder.isCurrent()) return items;
+  return includeTrash ? joinWithLocalTrash(items) : joinWithLocal(items, before);
+}
+
 export async function fetchWorkspaceDocuments(includeTrash = false): Promise<StoredDocumentRecord[]> {
   if (hasActiveClientSession()) {
     const wasRegistered = hasRegisteredSession();
-    const holder = holdDocuments(createWorkOwner());
     try {
-      const data = await apiClient<{ items: StoredDocumentRecord[] }>(
-        `/documents${includeTrash ? '?trash=true' : ''}`,
-        { cache: 'no-store' }
-      );
-      if (Array.isArray(data.items)) {
-        if (!holder.isCurrent()) return data.items;
-        return includeTrash ? joinWithLocalTrash(data.items) : await joinWithLocal(data.items);
-      }
+      const items = await listFromServer(includeTrash);
+      if (items) return items;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        if (wasRegistered) {
-          throw err;
-        }
+        if (wasRegistered) throw err;
         await ensureSession();
-        if (hasActiveClientSession()) {
-          const retry = await apiClient<{ items: StoredDocumentRecord[] }>(
-            `/documents${includeTrash ? '?trash=true' : ''}`,
-            { cache: 'no-store' }
-          );
-          if (Array.isArray(retry.items)) {
-            return includeTrash ? joinWithLocalTrash(retry.items) : await joinWithLocal(retry.items);
-          }
-        }
+        const items = hasActiveClientSession() ? await listFromServer(includeTrash) : null;
+        if (items) return items;
       }
       // Fall through to local mirror when offline
     }

@@ -282,3 +282,26 @@ test('another document under the same slug stays, and this one gets a slug of it
     storage.clearAllWorkspaceClientData();
   }
 });
+
+test('a list that was asked for before a document was sent does not lose it', async (t) => {
+  const { server } = setUp(t);
+  server.signIn(ANN);
+  server.before = offline;
+  await make('Trên tàu');
+  server.before = null;
+  const answer = globalThis.fetch;
+  let release = () => {};
+  const isReleased = new Promise<void>((resolve) => (release = resolve));
+  globalThis.fetch = async (...args) => {
+    const response = await answer(...args);
+    globalThis.fetch = answer;
+    await isReleased;
+    return response;
+  };
+  const late = repo.fetchWorkspaceDocuments();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  await repo.fetchWorkspaceDocuments();
+  release();
+  assert.deepEqual(titles(await late), ['Trên tàu']);
+  assert.deepEqual(titles(repo.getLocalDocuments()), ['Trên tàu']);
+});

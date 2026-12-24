@@ -3,7 +3,7 @@ import { ApiError, apiClient } from '@/lib/api-client';
 import { beforeSessionEnds } from '@/lib/auth/end-session';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from './document-moves';
-import { sendNewApplications } from './new-applications';
+import { sendNewApplications, withEmptyTexts, type NewApplication } from './new-applications';
 import { isSampleApplication, SEED_APPLICATIONS } from './seed-data';
 import { readScopeJson, readScopeRaw, writeScopeRaw } from './scope-storage';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from './storage';
@@ -11,9 +11,9 @@ import { hasActiveClientSession, isGuestSession } from './types';
 import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
 /** Not getLocalApplications(), which would add the samples. */
-function readStored(scope: WorkspaceScope): JobApplication[] {
+function readStored(scope: WorkspaceScope): NewApplication[] {
   const stored = readScopeJson<unknown>(scope, WORKSPACE_KEYS.applications, []);
-  return Array.isArray(stored) ? (stored as JobApplication[]) : [];
+  return Array.isArray(stored) ? (stored as NewApplication[]) : [];
 }
 
 /** Without a `scope`, those of whoever is here now. A guest who has none gets the samples. */
@@ -41,7 +41,7 @@ function isOnlyHere(item: JobApplication): boolean {
   return !('userId' in item);
 }
 
-function findLocal(id: string, scope: WorkspaceScope): JobApplication | undefined {
+function findLocal(id: string, scope: WorkspaceScope): NewApplication | undefined {
   return getLocalApplications(scope).find((item) => item.id === id);
 }
 
@@ -162,17 +162,20 @@ export async function loadJobApplications(
       });
       if (Array.isArray(data.items) && owner.access() !== 'open') return { items: data.items, error };
       if (Array.isArray(data.items)) {
-        let onlyHere = readStored(owner.scope()).filter(isOnlyHere);
+        const readOnlyHere = () => readStored(owner.scope()).filter(isOnlyHere);
+        let taken = new Map<string, JobApplication>();
         if (!isGuestSession()) {
           // From when they were a guest.
-          const isAuthorHere = () => owner.access() === 'open';
-          const own = onlyHere.filter((item) => !isSampleApplication(item));
-          onlyHere = await sendNewApplications(own, isAuthorHere);
-          if (!isAuthorHere()) return { items: data.items, error };
+          const own = readOnlyHere().filter((item) => !isSampleApplication(item));
+          taken = await sendNewApplications(own, data.items, owner);
+          if (owner.access() !== 'open') return { items: data.items, error };
         }
-        const sent = new Set(onlyHere.map((item) => item.id));
-        items = [...onlyHere.filter((item) => !isOnlyHere(item)), ...data.items.filter((item) => !sent.has(item.id))];
-        items.push(...onlyHere.filter(isOnlyHere));
+        const onlyHere = readOnlyHere().filter((item) => !taken.has(item.id));
+        // The server's copy of one that is here too, with an edit it does not have.
+        const here = new Set(onlyHere.map((item) => item.create?.id));
+        const sent = new Set([...taken.values()].map((item) => item.id));
+        const others = data.items.filter((item) => !sent.has(item.id) && !here.has(item.id));
+        items = [...taken.values(), ...others, ...onlyHere];
         saveLocalApplications(items, owner.scope());
         finishUnconfirmedDeletes(data.items, owner);
       }
@@ -249,15 +252,6 @@ function withServerDocumentIds<T extends Partial<JobApplication>>(patch: T): T {
   return next;
 }
 
-const CLEARABLE_TEXTS = ['jobUrl', 'jobDescription', 'salaryRange', 'notes'] as const;
-
-/** The server reads null as "no change", so a text the person emptied goes as ''. */
-function toServerPatch(patch: Partial<JobApplication>): Partial<JobApplication> {
-  const next = withServerDocumentIds(patch);
-  for (const key of CLEARABLE_TEXTS) if (next[key] === null) next[key] = '';
-  return next;
-}
-
 /** Rejects when the server did not store it; null when there is nothing to change. */
 export async function updateJobApplicationItem(
   id: string,
@@ -284,7 +278,7 @@ export async function updateJobApplicationItem(
     return store(
       await apiClient<JobApplication>(`/applications/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        body: toServerPatch(patch),
+        body: withEmptyTexts(withServerDocumentIds(patch)),
       })
     );
   } catch (err) {
@@ -301,7 +295,11 @@ export async function deleteJobApplicationItem(id: string, owner: WorkOwner = cr
   releaseApplicationDelete(id, owner);
   const scope = owner.scope();
   const local = findLocal(id, scope);
-  if (local && isOnlyHere(local)) return removeLocal(id, scope);
+  if (local && isOnlyHere(local)) {
+    // The next load deletes the server's copy of it.
+    if (local.create?.id) setUnconfirmedDelete(local.create.id, true, scope);
+    return removeLocal(id, scope);
+  }
 
   if (owner.access() !== 'open' || !hasActiveClientSession()) {
     // The next load of its author finishes the delete. A guest without a session has no way back.
