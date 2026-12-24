@@ -345,3 +345,39 @@ test('an entry opened from a deep-linked section has no overview behind it to go
     { type: 'back', delta: -1 }
   );
 });
+
+test('moving sideways in a deep-linked section keeps the way back to it', () => {
+  const at = (itemId: string) => ({
+    viewMode: 'split' as const,
+    currentSelection: { kind: 'item' as const, sectionId: 'awards' as const, itemId },
+    location: { pathname: '/cv-builder', search: `?id=doc-1&section=awards&entry=${itemId}` },
+  });
+  const marker = { kind: 'drill', depth: 2, stepsToOverview: 0, parentSteps: 1 } as const;
+
+  assert.deepEqual(
+    planSelectionTransition({
+      ...at('A'),
+      currentMarker: marker,
+      nextSelection: { kind: 'item', sectionId: 'awards', itemId: 'B' },
+    }),
+    { type: 'replace', url: '/cv-builder?id=doc-1&section=awards&entry=B', marker }
+  );
+  // Closing B leaves the history entry of the section, not a second copy of it.
+  assert.deepEqual(
+    planSelectionTransition({
+      ...at('B'),
+      currentMarker: marker,
+      nextSelection: { kind: 'section', sectionId: 'awards' },
+    }),
+    { type: 'back', delta: -1 }
+  );
+  // Another section has no way back through this one.
+  assert.deepEqual(
+    planSelectionTransition({
+      ...at('A'),
+      currentMarker: marker,
+      nextSelection: { kind: 'item', sectionId: 'projects', itemId: 'P' },
+    }),
+    { type: 'replace', url: '/cv-builder?id=doc-1&section=projects&entry=P', marker: null }
+  );
+});
