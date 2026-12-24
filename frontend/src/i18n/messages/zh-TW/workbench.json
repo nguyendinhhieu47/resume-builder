@@ -158,14 +158,13 @@
     "title": "版面與設計",
     "resetDefaults": "重設預設值",
     "documentLanguage": "履歷文件語言",
-    "documentLanguageAuto": "自動（跟隨介面）",
+    "documentLanguageAuto": "自動（{language}）",
     "documentLanguageHint": "決定 PDF 區塊標題、「至今」字樣，並在使用繁簡中文、日文或韓文時自動載入對應字型。",
     "paperSize": "紙張尺寸",
     "paperA4": "A4 (210 × 297mm)",
     "paperLetter": "US Letter",
     "fontFamily": "字體風格",
     "autoTemplate": "自動（依範本）",
-    "templateDefault": "範本預設",
     "fontSerif": "襯線體 (Harvard)",
     "fontSans": "無襯線體 (Inter)",
     "fontMono": "等寬體 (JetBrains)",
@@ -187,12 +186,30 @@
     "sidebarRight": "右側邊欄",
     "avatarTitle": "PDF 履歷照片顯示",
     "avatarShow": "顯示照片",
-    "avatarHide": "隱藏照片",
     "avatarShape": "照片外框形狀",
     "avatarCircle": "圓形",
     "avatarRounded": "圓角",
     "avatarSquare": "方形",
-    "avatarAtsNote": "不建議於歐美 ATS 門戶中放照片；可隨時切換隱藏而不刪除已上傳的圖片。"
+    "avatarAtsNote": "不建議於歐美 ATS 門戶中放照片；可隨時切換隱藏而不刪除已上傳的圖片。",
+    "groups": {
+      "document": "文件",
+      "type": "字型與顏色",
+      "layout": "版面"
+    },
+    "colors": {
+      "black": "黑色",
+      "slate": "石板灰",
+      "sky": "天藍",
+      "green": "綠色",
+      "indigo": "靛藍",
+      "violet": "深紫",
+      "rust": "磚紅",
+      "rose": "玫瑰紅",
+      "custom": "自訂（{hex}）"
+    },
+    "resetDone": "已恢復預設設計",
+    "undo": "復原",
+    "dismiss": "關閉"
   },
   "ai": {
     "title": "AI 助理",
@@ -649,14 +666,6 @@
   "templatePicker": {
     "title": "履歷範本",
     "active": "目前套用：{name}",
-    "searchPlaceholder": "搜尋 46 款範本（如 Swiss、Timeline、Azurill、Dark）...",
-    "filterAll": "全部 ({count})",
-    "filter1Col": "單欄",
-    "filter2Col": "雙欄",
-    "industryPrefix": "產業：{label}",
-    "stylePrefix": "風格：{label}",
-    "selectTemplate": "選擇 {name} 範本",
-    "atsReadable": "可被招募管理系統順利讀取",
     "industries": {
       "all": "全部產業",
       "engineering": "工程與科技",
@@ -664,16 +673,7 @@
       "finance": "金融與商業",
       "creative": "設計與產品"
     },
-    "noResults": "沒有符合篩選條件的範本。",
-    "styles": {
-      "all": "全部風格",
-      "atsStandard": "ATS 標準",
-      "modern": "現代",
-      "creative": "創意",
-      "engineering": "工程",
-      "executive": "高階主管",
-      "photo": "照片與色彩"
-    }
+    "columnsLabel": "欄數"
   },
   "mobileNav": {
     "aria": "履歷工具",

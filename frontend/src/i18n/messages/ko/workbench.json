@@ -158,14 +158,13 @@
     "title": "디자인 & 레이아웃",
     "resetDefaults": "기본값 복원",
     "documentLanguage": "이력서 문서 언어",
-    "documentLanguageAuto": "자동 (웹 UI 언어와 동일)",
+    "documentLanguageAuto": "자동({language})",
     "documentLanguageHint": "PDF 섹션 제목, \"현재\" 표기를 설정하며 한국어·일본어·중국어 작성 시 전용 폰트를 자동으로 불러옵니다.",
     "paperSize": "용지 규격",
     "paperA4": "A4 (210 × 297mm)",
     "paperLetter": "US Letter",
     "fontFamily": "글꼴 스타일",
     "autoTemplate": "자동 (템플릿 기본값)",
-    "templateDefault": "템플릿 기본값",
     "fontSerif": "Serif (Harvard)",
     "fontSans": "Sans (Inter)",
     "fontMono": "Mono (JetBrains)",
@@ -187,12 +186,30 @@
     "sidebarRight": "오른쪽 사이드바",
     "avatarTitle": "PDF 증명사진 표시",
     "avatarShow": "사진 표시",
-    "avatarHide": "사진 숨기기",
     "avatarShape": "사진 모양",
     "avatarCircle": "원형",
     "avatarRounded": "둥근 사각형",
     "avatarSquare": "사각형",
-    "avatarAtsNote": "엄격한 영미권 ATS 시스템에는 사진 첨부를 권장하지 않습니다. 업로드한 사진을 삭제하지 않고 언제든 숨길 수 있습니다."
+    "avatarAtsNote": "엄격한 영미권 ATS 시스템에는 사진 첨부를 권장하지 않습니다. 업로드한 사진을 삭제하지 않고 언제든 숨길 수 있습니다.",
+    "groups": {
+      "document": "문서",
+      "type": "글꼴과 색상",
+      "layout": "레이아웃"
+    },
+    "colors": {
+      "black": "검정",
+      "slate": "슬레이트",
+      "sky": "하늘색",
+      "green": "초록",
+      "indigo": "남색",
+      "violet": "진보라",
+      "rust": "적갈색",
+      "rose": "로즈",
+      "custom": "직접 지정({hex})"
+    },
+    "resetDone": "디자인을 기본값으로 되돌렸습니다",
+    "undo": "실행 취소",
+    "dismiss": "닫기"
   },
   "ai": {
     "title": "AI 어시스턴트",
@@ -649,14 +666,6 @@
   "templatePicker": {
     "title": "템플릿",
     "active": "적용 중: {name}",
-    "searchPlaceholder": "46개 템플릿 검색 (예: Swiss, Timeline, Azurill, Dark)...",
-    "filterAll": "전체 ({count})",
-    "filter1Col": "1단",
-    "filter2Col": "2단",
-    "industryPrefix": "직무: {label}",
-    "stylePrefix": "스타일: {label}",
-    "selectTemplate": "{name} 템플릿 선택",
-    "atsReadable": "채용 관리 시스템에서 잘 읽힘",
     "industries": {
       "all": "전체 직무",
       "engineering": "엔지니어링·IT",
@@ -664,16 +673,7 @@
       "finance": "금융·비즈니스",
       "creative": "디자인·프로덕트"
     },
-    "noResults": "조건에 맞는 템플릿이 없습니다.",
-    "styles": {
-      "all": "모든 스타일",
-      "atsStandard": "ATS 표준",
-      "modern": "모던",
-      "creative": "크리에이티브",
-      "engineering": "엔지니어링",
-      "executive": "임원",
-      "photo": "사진 & 컬러"
-    }
+    "columnsLabel": "단 수"
   },
   "mobileNav": {
     "aria": "이력서 도구",

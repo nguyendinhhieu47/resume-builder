@@ -158,14 +158,13 @@
     "title": "デザイン & レイアウト",
     "resetDefaults": "初期設定に戻す",
     "documentLanguage": "履歴書ドキュメント言語",
-    "documentLanguageAuto": "自動（UI 言語に合わせる）",
+    "documentLanguageAuto": "自動（{language}）",
     "documentLanguageHint": "PDF のセクション見出し、「現在」表記、および日本語・中国語・韓国語フォントの自動読み込みを制御します。",
     "paperSize": "用紙サイズ",
     "paperA4": "A4 (210 × 297mm)",
     "paperLetter": "US Letter",
     "fontFamily": "フォントファミリー",
     "autoTemplate": "自動（テンプレート準拠）",
-    "templateDefault": "テンプレート既定",
     "fontSerif": "Serif (Harvard)",
     "fontSans": "Sans (Inter)",
     "fontMono": "Mono (JetBrains)",
@@ -187,12 +186,30 @@
     "sidebarRight": "右サイドバー",
     "avatarTitle": "PDF 上の証明写真表示",
     "avatarShow": "写真を表示",
-    "avatarHide": "写真を非表示",
     "avatarShape": "写真の形状",
     "avatarCircle": "円形",
     "avatarRounded": "角丸",
     "avatarSquare": "四角",
-    "avatarAtsNote": "欧米 ATS システムでは写真掲載を推奨しません。アップロードした写真を消さずにいつでも非表示へ切り替えられます。"
+    "avatarAtsNote": "欧米 ATS システムでは写真掲載を推奨しません。アップロードした写真を消さずにいつでも非表示へ切り替えられます。",
+    "groups": {
+      "document": "ドキュメント",
+      "type": "文字と色",
+      "layout": "レイアウト"
+    },
+    "colors": {
+      "black": "ブラック",
+      "slate": "スレート",
+      "sky": "スカイブルー",
+      "green": "グリーン",
+      "indigo": "インディゴ",
+      "violet": "ディープバイオレット",
+      "rust": "レンガ色",
+      "rose": "ローズ",
+      "custom": "カスタム（{hex}）"
+    },
+    "resetDone": "デザインを初期設定に戻しました",
+    "undo": "元に戻す",
+    "dismiss": "閉じる"
   },
   "ai": {
     "title": "AI アシスタント",
@@ -649,14 +666,6 @@
   "templatePicker": {
     "title": "テンプレート",
     "active": "適用中: {name}",
-    "searchPlaceholder": "46種類のテンプレートを検索（例: Swiss, Timeline, Azurill, Dark）...",
-    "filterAll": "すべて ({count})",
-    "filter1Col": "1カラム",
-    "filter2Col": "2カラム",
-    "industryPrefix": "職種: {label}",
-    "stylePrefix": "スタイル: {label}",
-    "selectTemplate": "{name} テンプレートを選択",
-    "atsReadable": "採用管理システムで読み取りやすい",
     "industries": {
       "all": "すべての職種",
       "engineering": "エンジニア・IT",
@@ -664,16 +673,7 @@
       "finance": "金融・ビジネス",
       "creative": "デザイン・プロダクト"
     },
-    "noResults": "条件に合うテンプレートがありません。",
-    "styles": {
-      "all": "すべてのスタイル",
-      "atsStandard": "ATS標準",
-      "modern": "モダン",
-      "creative": "クリエイティブ",
-      "engineering": "エンジニアリング",
-      "executive": "エグゼクティブ",
-      "photo": "写真・カラー"
-    }
+    "columnsLabel": "段組み"
   },
   "mobileNav": {
     "aria": "履歴書ツール",
