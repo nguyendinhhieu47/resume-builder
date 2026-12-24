@@ -6,18 +6,9 @@
  */
 
 import { CvContentSchema, DesignConfigSchema, type CvDetail } from '../../../contracts/cv.contract.ts';
-import { payloadFingerprint } from '../../../lib/payload-fingerprint.ts';
+import { canonicalJson, payloadFingerprint } from '../../../lib/payload-fingerprint.ts';
 
 type Editable = Pick<CvDetail, 'title' | 'templateId' | 'designConfig' | 'content'>;
-
-/** JSON with sorted keys: the database does not keep their order. */
-function canonicalJson(value: unknown): string {
-  return JSON.stringify(value, (_key, v: unknown) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
-      : v
-  );
-}
 
 /**
  * The server returns a CV as it was stored, and the page opens it as the contract reads it, with

@@ -8,6 +8,7 @@ import { offline, stubServer } from './stub-server.ts';
 resolveSourceImports();
 const repo = await import('../documents-repo.ts');
 const storage = await import('../storage.ts');
+const { noteGuestChoice, settleGuestWork } = await import('../guest-handover.ts');
 const { continueAsGuest } = await import('../../auth/ended-session.ts');
 const { ensureSession } = await import('../../auth/ensure-session.ts');
 const { resolveMigratedDocumentId } = await import('../document-moves.ts');
@@ -222,4 +223,62 @@ test('the short list for pickers has the documents that are only here too', asyn
   await make('Chỉ ở đây');
   const summaries = await repo.fetchWorkspaceDocumentSummaries();
   assert.deepEqual(summaries.map((doc) => doc.title), ['Chỉ ở đây', 'Trên máy chủ']);
+});
+
+/** The server takes the document and its answer is lost. */
+async function makeUnanswered(server: ReturnType<typeof stubServer>, title: string) {
+  server.loseAnswer = (method) => method === 'POST';
+  const doc = await make(title);
+  server.loseAnswer = null;
+  return doc;
+}
+
+test('a document the server has under its slug is the same one, whoever asks and however late', async (t) => {
+  for (const isEdited of [false, true]) {
+    for (const wait of ['merge', 'a day'] as const) {
+      const { server } = setUp(t);
+      server.signIn(wait === 'merge' ? GUEST : ANN);
+      const doc = await makeUnanswered(server, 'Một');
+      if (isEdited) {
+        server.before = offline;
+        await repo.saveWorkspaceDocument(doc.id, { content: cv('sửa sau') });
+        server.before = null;
+      }
+      if (wait === 'merge') {
+        noteGuestChoice(true);
+        server.merge(GUEST.id, ANN.id);
+        server.signIn(ANN);
+        settleGuestWork();
+      } else server.forgetKeys();
+      // The database keeps the keys of an object in its own order.
+      for (const [id, item] of server.docs) {
+        server.docs.set(id, JSON.parse(JSON.stringify(item, Object.keys(item).sort().concat('personalInfo', 'fullName'))));
+      }
+
+      const listed = await repo.fetchWorkspaceDocuments();
+      const [stored] = server.active('ann');
+      assert.equal(server.docs.size, 1, `${wait} ${isEdited}`);
+      assert.deepEqual(listed.map((item) => [item.id, nameOf(item)]), [[stored.id, isEdited ? 'sửa sau' : 'Một']]);
+      assert.equal(nameOf(stored), isEdited ? 'sửa sau' : 'Một');
+      const saved = await repo.saveWorkspaceDocument(doc.id, { content: cv('lưu tiếp') });
+      assert.equal(saved.source, 'server');
+      storage.clearAllWorkspaceClientData();
+    }
+  }
+});
+
+test('another document under the same slug stays, and this one gets a slug of its own', async (t) => {
+  for (const isTrashed of [false, true]) {
+    const { server } = setUp(t);
+    server.signIn(ANN);
+    const doc = await makeUnanswered(server, 'Một');
+    server.forgetKeys();
+    const [taken] = server.active('ann');
+    server.docs.set(taken.id, isTrashed ? { ...taken, deletedAt: taken.createdAt } : { ...taken, content: cv('sửa ở nơi khác') });
+    const listed = await repo.fetchWorkspaceDocuments();
+    assert.deepEqual(listed.map(nameOf).sort(), isTrashed ? ['Một'] : ['Một', 'sửa ở nơi khác']);
+    assert.equal(server.docs.size, 2);
+    assert.notEqual(server.docs.get(resolveMigratedDocumentId(doc.id))?.slug, taken.slug);
+    storage.clearAllWorkspaceClientData();
+  }
 });

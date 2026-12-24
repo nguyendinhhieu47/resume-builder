@@ -7,3 +7,12 @@ export function payloadFingerprint(body: string): string {
   }
   return `${hash.toString(16)}:${body.length}`;
 }
+
+/** JSON with sorted keys: the database does not keep their order. */
+export function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v
+  );
+}

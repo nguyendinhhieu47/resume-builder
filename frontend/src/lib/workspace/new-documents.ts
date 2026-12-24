@@ -6,6 +6,7 @@
  */
 
 import { ApiError, apiClient } from '@/lib/api-client';
+import { canonicalJson } from '@/lib/payload-fingerprint';
 import { findDocumentMove, recordDocumentMoves, resolveMigratedDocumentId, type DocumentMove } from './document-moves';
 import { getLocalDocuments, holdDocuments, saveLocalDocuments } from './local-documents';
 import { LOCAL_MIGRATED_KEY, moveDocumentScopedData } from './storage';
@@ -56,7 +57,7 @@ const textsOf = ({ title, templateId, designConfig, content }: Texts) => ({
   designConfig: designConfig ?? {},
   content,
 });
-const isSameText = (a: Texts, b: Texts) => JSON.stringify(textsOf(a)) === JSON.stringify(textsOf(b));
+const isSameText = (a: Texts, b: Texts) => canonicalJson(textsOf(a)) === canonicalJson(textsOf(b));
 
 const findLocal = (id: string) => getLocalDocuments().find((doc) => doc.id === id);
 
@@ -93,6 +94,16 @@ function remember(id: string, create: { key: string; body?: NewDocumentBody }): 
   saveLocalDocuments(docs.map((doc) => (doc.id === id ? mark(doc) : doc)));
 }
 
+/**
+ * A slug is made with its document, so the one that has it here is most likely this document: an
+ * answer was lost, and the key it would be asked for again with is another account's or too old.
+ */
+async function findCreated(body: NewDocumentBody): Promise<StoredDocumentRecord | undefined> {
+  const { items } = await apiClient<{ items: StoredDocumentRecord[] }>('/documents', { cache: 'no-store' });
+  const isIt = (doc: StoredDocumentRecord) => doc.slug === body.slug && doc.docType === body.docType;
+  return items.find((doc) => isIt(doc) && isSameText({ ...body, title: body.title.trim() }, doc));
+}
+
 /** Creates it on the server and returns the server's record with the body that was taken. */
 async function createOnServer(doc: StoredDocumentRecord, isCurrent: () => boolean) {
   const earlier = doc.localEdit?.create;
@@ -111,6 +122,14 @@ async function createOnServer(doc: StoredDocumentRecord, isCurrent: () => boolea
     } catch (error) {
       if (!isCurrent() || isUnanswered(error)) throw error;
       const { status, code } = error as ApiError;
+      if (code === 'SLUG_TAKEN' && attempt.body.slug) {
+        const created = await findCreated(attempt.body);
+        if (created) return { record: created, sent: attempt.body };
+        if (!isCurrent()) throw error;
+        // The server makes one of its own.
+        tries.unshift({ key: crypto.randomUUID(), body: { ...attempt.body, slug: '' } });
+        continue;
+      }
       const isWorthAnother = status === 404 || code === 'IDEMPOTENCY_KEY_REUSED';
       if (tries.length > 0 && isWorthAnother) continue;
       remember(doc.id, { key: crypto.randomUUID() });

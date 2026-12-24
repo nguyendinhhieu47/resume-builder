@@ -63,8 +63,11 @@ async function joinWithLocal(serverItems: StoredDocumentRecord[]): Promise<Store
   const others = active.filter((d) => !listed.has(d.id) && (isOnlyHere(d) || !before.has(d.id)));
   // Edited here and gone from the server: the text exists nowhere else.
   const orphans = active.filter((d) => !listed.has(d.id) && !others.includes(d) && d.localEdit);
+  // The server had it already, without what was sent after the list was read.
+  const newer = new Map(active.filter((d) => !before.has(d.id)).map((d) => [d.id, d]));
+  const items = serverItems.map((item) => newer.get(item.id) ?? item);
   // With the unsent edits, so that the list does not go back to a title the person has changed.
-  const shown = [...others, ...keepUnsentEdits(serverItems, active)];
+  const shown = [...others, ...keepUnsentEdits(items, active)];
   // A document the server lists is not in the trash, whatever an old copy here says.
   const trashed = local.filter((d) => d.deletedAt && !listed.has(d.id));
   saveLocalDocuments([...shown, ...orphans, ...trashed]);
