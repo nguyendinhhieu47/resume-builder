@@ -40,6 +40,11 @@ type Config struct {
 	OpenAIAPIKey                 string `env:"OPENAI_API_KEY"`
 	GeminiAPIKey                 string `env:"GEMINI_API_KEY"`
 	OllamaBaseURL                string `env:"OLLAMA_BASE_URL"`
+	// ResendAPIKey and EmailFrom turn email on; set both or neither.
+	ResendAPIKey string `env:"RESEND_API_KEY"`
+	EmailFrom    string `env:"EMAIL_FROM"`
+	// SupportEmail is named in notice emails when set.
+	SupportEmail string `env:"SUPPORT_EMAIL"`
 }
 
 // Database is the subset of the configuration `ezcv migrate` needs. It does
@@ -69,6 +74,12 @@ func Load() (Config, error) {
 	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
 	cfg.GeminiAPIKey = strings.TrimSpace(cfg.GeminiAPIKey)
 	cfg.OllamaBaseURL = strings.TrimSpace(cfg.OllamaBaseURL)
+	cfg.ResendAPIKey = strings.TrimSpace(cfg.ResendAPIKey)
+	cfg.EmailFrom = strings.TrimSpace(cfg.EmailFrom)
+	cfg.SupportEmail = strings.TrimSpace(cfg.SupportEmail)
+	if (cfg.ResendAPIKey == "") != (cfg.EmailFrom == "") {
+		return Config{}, fmt.Errorf("RESEND_API_KEY and EMAIL_FROM must be set together")
+	}
 
 	port, err := normalizePort(cfg.Port)
 	if err != nil {

@@ -36,6 +36,7 @@ import (
 	idhttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/delivery/http"
 	iddomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
 	idinfra "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/infra"
+	idmail "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/infra/mail"
 
 	trackerapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/app"
 	trackerhttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/delivery/http"
@@ -45,6 +46,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/health"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/idempotency"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/mail"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
@@ -102,6 +104,9 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 
 	userRepo := idinfra.NewPostgresUserRepo(pool)
 	refreshTokenRepo := idinfra.NewPostgresRefreshTokenRepo(pool)
+	challengeRepo := idinfra.NewPostgresChallengeRepo(pool)
+	// One transport for every module that sends mail.
+	mailer := mail.Select(mail.Options{AppEnv: cfg.AppEnv, APIKey: cfg.ResendAPIKey, From: cfg.EmailFrom}, logger)
 	docRepo := docinfra.NewPostgresDocumentRepo(pool)
 	versionRepo := docinfra.NewPostgresVersionRepo(pool)
 	appRepo := trackerinfra.NewPostgresApplicationRepo(pool)
@@ -140,7 +145,8 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	}, 30*time.Second, 10_000, time.Now)
 
 	// ── Application Services (DDD Use Cases) ─────────────────────────────────
-	identitySvc := idapp.NewService(txManager, userRepo, refreshTokenRepo, hasher, tokenIssuer, guestTransfer)
+	identitySvc := idapp.NewService(txManager, userRepo, refreshTokenRepo, hasher, tokenIssuer, guestTransfer).
+		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail))
 	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher)
 	trackerSvc := trackerapp.NewService(txManager, appRepo, docOwnerCheck)
 	agentSvc := agentapp.NewService(txManager, agentTokenRepo, agentAuditRepo, docOwnerCheck)
@@ -218,10 +224,11 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	// Authenticates with its own Bearer secret, so it lives outside the
 	// cookie/JWT group and the origin guard.
 	r.Method(http.MethodPost, "/api/v1/internal/jobs/maintenance", maintenance.Handler(cfg.CronSecret, maintenance.Deps{
-		Guests:        identitySvc,
-		RefreshTokens: refreshTokenRepo,
-		Idempotency:   idemStore,
-		RateLimits:    rateStore,
+		Guests:          identitySvc,
+		RefreshTokens:   refreshTokenRepo,
+		Idempotency:     idemStore,
+		RateLimits:      rateStore,
+		EmailChallenges: challengeRepo,
 	}))
 
 	r.Route("/api/v1", func(api chi.Router) {

@@ -23,7 +23,7 @@ func (g *guests) CleanupInactiveGuests(_ context.Context, d time.Duration) (int6
 	return g.n, g.err
 }
 
-// cutoffStep satisfies the three cutoff-based dependencies.
+// cutoffStep satisfies the cutoff-based dependencies.
 type cutoffStep struct {
 	fakeStep
 	got time.Time
@@ -50,20 +50,21 @@ func TestRun_CallsAllSteps(t *testing.T) {
 	rt := &cutoffStep{fakeStep: fakeStep{n: 2}}
 	idem := &cutoffStep{fakeStep: fakeStep{n: 3}}
 	rl := &cutoffStep{fakeStep: fakeStep{n: 4}}
+	codes := &cutoffStep{fakeStep: fakeStep{n: 5}}
 
-	rep, err := Run(context.Background(), Deps{Guests: g, RefreshTokens: rt, Idempotency: idem, RateLimits: rl}, now)
+	rep, err := Run(context.Background(), Deps{Guests: g, RefreshTokens: rt, Idempotency: idem, RateLimits: rl, EmailChallenges: codes}, now)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if rep != (Report{GuestsDeleted: 1, RefreshTokensDeleted: 2, IdempotencyKeysDeleted: 3, RateLimitWindowsDeleted: 4}) {
+	if rep != (Report{GuestsDeleted: 1, RefreshTokensDeleted: 2, IdempotencyKeysDeleted: 3, RateLimitWindowsDeleted: 4, EmailChallengesDeleted: 5}) {
 		t.Fatalf("report = %+v", rep)
 	}
 	if !rt.got.Equal(now) {
 		t.Errorf("refresh cutoff = %v, want now", rt.got)
 	}
 	want := now.Add(-24 * time.Hour)
-	if !idem.got.Equal(want) || !rl.got.Equal(want) {
-		t.Errorf("24h cutoffs = %v / %v, want %v", idem.got, rl.got, want)
+	if !idem.got.Equal(want) || !rl.got.Equal(want) || !codes.got.Equal(want) {
+		t.Errorf("24h cutoffs = %v / %v / %v, want %v", idem.got, rl.got, codes.got, want)
 	}
 }
 

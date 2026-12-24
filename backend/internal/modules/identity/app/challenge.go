@@ -1,0 +1,140 @@
+package app
+
+import (
+	"context"
+	"crypto/subtle"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+// WithEmail gives the service what emailed codes need. Without it every email
+// flow answers EMAIL_NOT_CONFIGURED.
+func (s *Service) WithEmail(challenges domain.ChallengeRepository, codes domain.CodeHasher, notifier domain.Notifier) *Service {
+	s.challenges, s.codes, s.notifier = challenges, codes, notifier
+	return s
+}
+
+// sendCode emails a new code, which replaces the earlier one of the same
+// purpose. It calls the mail provider, so never call it inside a transaction.
+func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain.ChallengePurpose, email, locale string) error {
+	if s.notifier == nil || !s.notifier.Enabled() {
+		return errs.Unavailable("EMAIL_NOT_CONFIGURED", "Email is not set up on this server")
+	}
+	code, err := s.codes.Generate()
+	if err != nil {
+		return errs.Internal("CODE_ERROR", "Could not create a code", err)
+	}
+	now := s.now().UTC()
+	challenge := domain.Challenge{
+		UserID:    user.ID,
+		Purpose:   purpose,
+		ID:        uuid.New(),
+		Email:     email,
+		SentAt:    now,
+		ExpiresAt: now.Add(domain.CodeTTL),
+	}
+	challenge.CodeHash = s.codes.Hash(challenge.ID, code)
+
+	// Stored before sending: the store alone decides which of two requests sends.
+	prev, started, err := s.challenges.Start(ctx, challenge, now.Add(-domain.CodeCooldown))
+	if err != nil {
+		return err
+	}
+	if !started {
+		return cooldownError(prev.SentAt.Add(domain.CodeCooldown).Sub(now))
+	}
+
+	if sendErr := s.notifier.SendCode(ctx, email, purpose, code, locale); sendErr != nil {
+		slog.ErrorContext(ctx, "email code not sent", "purpose", purpose, "userId", user.ID, "err", sendErr)
+		// Drop it so the person can try again at once, even if they have gone away.
+		if delErr := s.challenges.Delete(context.WithoutCancel(ctx), user.ID, purpose, challenge.ID); delErr != nil {
+			slog.ErrorContext(ctx, "unsent email code not deleted", "purpose", purpose, "userId", user.ID, "err", delErr)
+		}
+		return &errs.Error{Kind: errs.KindUnavailable, Code: "EMAIL_SEND_FAILED", Message: "The email could not be sent; please try again", Cause: sendErr}
+	}
+	return nil
+}
+
+func cooldownError(wait time.Duration) error {
+	// Whole seconds, rounded up; bounded because instances' clocks differ.
+	wait = min(max(wait, time.Second), domain.CodeCooldown)
+	err := errs.TooManyRequests("CODE_COOLDOWN", "Please wait before asking for another email")
+	err.Meta = map[string]any{"retryAfterSeconds": int((wait + time.Second - 1) / time.Second)}
+	return err
+}
+
+// checkCode spends one attempt and compares. The attempt must survive a wrong
+// code, so call it outside any transaction; after it succeeds, call
+// ChallengeRepository.Consume inside the transaction that applies the effect,
+// and apply nothing when that returns false.
+func (s *Service) checkCode(ctx context.Context, userID uuid.UUID, purpose domain.ChallengePurpose, rawCode string) (domain.Challenge, error) {
+	if s.challenges == nil {
+		return domain.Challenge{}, errs.Unavailable("EMAIL_NOT_CONFIGURED", "Email is not set up on this server")
+	}
+	now := s.now().UTC()
+	code, wellFormed := domain.NormalizeCode(rawCode)
+	if !wellFormed {
+		// Not a guess, so it costs nothing.
+		challenge, err := s.challenges.Get(ctx, userID, purpose)
+		if err != nil {
+			return domain.Challenge{}, expiredIfMissing(err)
+		}
+		if deadErr := deadCodeError(challenge, now); deadErr != nil {
+			return domain.Challenge{}, deadErr
+		}
+		return domain.Challenge{}, wrongCodeError(challenge)
+	}
+
+	challenge, err := s.challenges.SpendAttempt(ctx, userID, purpose, now)
+	if errs.IsKind(err, errs.KindNotFound) {
+		// Nothing live: say why.
+		dead, getErr := s.challenges.Get(ctx, userID, purpose)
+		if getErr != nil {
+			return domain.Challenge{}, expiredIfMissing(getErr)
+		}
+		if deadErr := deadCodeError(dead, now); deadErr != nil {
+			return domain.Challenge{}, deadErr
+		}
+		// A new code arrived between the two reads; this one was for the old.
+		return domain.Challenge{}, codeExpiredError()
+	}
+	if err != nil {
+		return domain.Challenge{}, err
+	}
+	if subtle.ConstantTimeCompare([]byte(s.codes.Hash(challenge.ID, code)), []byte(challenge.CodeHash)) != 1 {
+		return domain.Challenge{}, wrongCodeError(challenge)
+	}
+	return challenge, nil
+}
+
+// deadCodeError is nil while c can still be tried.
+func deadCodeError(c domain.Challenge, now time.Time) error {
+	switch {
+	case c.ConsumedAt != nil || !c.ExpiresAt.After(now):
+		return codeExpiredError()
+	case c.Attempts >= domain.MaxCodeAttempts:
+		return errs.Validation("CODE_ATTEMPTS_EXCEEDED", "Too many wrong codes; ask for a new one")
+	}
+	return nil
+}
+
+func codeExpiredError() error {
+	return errs.Validation("CODE_EXPIRED", "This code has expired; ask for a new one")
+}
+
+func expiredIfMissing(err error) error {
+	if errs.IsKind(err, errs.KindNotFound) {
+		return codeExpiredError()
+	}
+	return err
+}
+
+func wrongCodeError(c domain.Challenge) error {
+	err := errs.Validation("CODE_INVALID", "That code is not right")
+	err.Meta = map[string]any{"attemptsLeft": max(domain.MaxCodeAttempts-c.Attempts, 0)}
+	return err
+}

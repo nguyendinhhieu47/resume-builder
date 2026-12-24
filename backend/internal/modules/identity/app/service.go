@@ -47,6 +47,11 @@ type Service struct {
 	hasher   domain.PasswordHasher
 	issuer   domain.TokenIssuer
 	transfer domain.GuestDataTransfer
+	// Set by WithEmail.
+	challenges domain.ChallengeRepository
+	codes      domain.CodeHasher
+	notifier   domain.Notifier
+	now        func() time.Time
 }
 
 func NewService(
@@ -68,6 +73,7 @@ func NewService(
 		hasher:   hasher,
 		issuer:   issuer,
 		transfer: tr,
+		now:      time.Now,
 	}
 }
 

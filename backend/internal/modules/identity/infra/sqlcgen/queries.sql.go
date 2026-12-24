@@ -12,6 +12,32 @@ import (
 	"github.com/google/uuid"
 )
 
+const consumeEmailChallenge = `-- name: ConsumeEmailChallenge :execrows
+UPDATE email_challenges
+SET consumed_at = $4::timestamptz
+WHERE user_id = $1 AND purpose = $2 AND challenge_id = $3 AND consumed_at IS NULL
+`
+
+type ConsumeEmailChallengeParams struct {
+	UserID      uuid.UUID
+	Purpose     string
+	ChallengeID uuid.UUID
+	Now         time.Time
+}
+
+func (q *Queries) ConsumeEmailChallenge(ctx context.Context, arg ConsumeEmailChallengeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, consumeEmailChallenge,
+		arg.UserID,
+		arg.Purpose,
+		arg.ChallengeID,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const consumeRefreshToken = `-- name: ConsumeRefreshToken :one
 UPDATE refresh_tokens AS rt
 SET consumed_at = COALESCE(old.consumed_at, $2::timestamptz)
@@ -111,6 +137,35 @@ func (q *Queries) DeleteAnonymousInactiveUsers(ctx context.Context, lastSeenAt t
 	return result.RowsAffected(), nil
 }
 
+const deleteEmailChallenge = `-- name: DeleteEmailChallenge :exec
+DELETE FROM email_challenges
+WHERE user_id = $1 AND purpose = $2 AND challenge_id = $3
+`
+
+type DeleteEmailChallengeParams struct {
+	UserID      uuid.UUID
+	Purpose     string
+	ChallengeID uuid.UUID
+}
+
+func (q *Queries) DeleteEmailChallenge(ctx context.Context, arg DeleteEmailChallengeParams) error {
+	_, err := q.db.Exec(ctx, deleteEmailChallenge, arg.UserID, arg.Purpose, arg.ChallengeID)
+	return err
+}
+
+const deleteExpiredEmailChallenges = `-- name: DeleteExpiredEmailChallenges :execrows
+DELETE FROM email_challenges
+WHERE expires_at < $1
+`
+
+func (q *Queries) DeleteExpiredEmailChallenges(ctx context.Context, expiresAt time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredEmailChallenges, expiresAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteExpiredRefreshTokens = `-- name: DeleteExpiredRefreshTokens :execrows
 DELETE FROM refresh_tokens
 WHERE expires_at <= $1
@@ -132,6 +187,34 @@ WHERE id = $1
 func (q *Queries) DeleteUserByID(ctx context.Context, id uuid.UUID) error {
 	_, err := q.db.Exec(ctx, deleteUserByID, id)
 	return err
+}
+
+const getEmailChallenge = `-- name: GetEmailChallenge :one
+SELECT user_id, purpose, challenge_id, email, code_hash, attempts, sent_at, expires_at, consumed_at
+FROM email_challenges
+WHERE user_id = $1 AND purpose = $2
+`
+
+type GetEmailChallengeParams struct {
+	UserID  uuid.UUID
+	Purpose string
+}
+
+func (q *Queries) GetEmailChallenge(ctx context.Context, arg GetEmailChallengeParams) (EmailChallenge, error) {
+	row := q.db.QueryRow(ctx, getEmailChallenge, arg.UserID, arg.Purpose)
+	var i EmailChallenge
+	err := row.Scan(
+		&i.UserID,
+		&i.Purpose,
+		&i.ChallengeID,
+		&i.Email,
+		&i.CodeHash,
+		&i.Attempts,
+		&i.SentAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+	)
+	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
@@ -301,6 +384,88 @@ func (q *Queries) SaveRefreshTokenCreatedAt(ctx context.Context, arg SaveRefresh
 		arg.CreatedAt,
 	)
 	return err
+}
+
+const spendEmailChallengeAttempt = `-- name: SpendEmailChallengeAttempt :one
+UPDATE email_challenges
+SET attempts = attempts + 1
+WHERE user_id = $1 AND purpose = $2
+  AND consumed_at IS NULL
+  AND expires_at > $3::timestamptz
+  AND attempts < $4::int
+RETURNING user_id, purpose, challenge_id, email, code_hash, attempts, sent_at, expires_at, consumed_at
+`
+
+type SpendEmailChallengeAttemptParams struct {
+	UserID      uuid.UUID
+	Purpose     string
+	Now         time.Time
+	MaxAttempts int32
+}
+
+func (q *Queries) SpendEmailChallengeAttempt(ctx context.Context, arg SpendEmailChallengeAttemptParams) (EmailChallenge, error) {
+	row := q.db.QueryRow(ctx, spendEmailChallengeAttempt,
+		arg.UserID,
+		arg.Purpose,
+		arg.Now,
+		arg.MaxAttempts,
+	)
+	var i EmailChallenge
+	err := row.Scan(
+		&i.UserID,
+		&i.Purpose,
+		&i.ChallengeID,
+		&i.Email,
+		&i.CodeHash,
+		&i.Attempts,
+		&i.SentAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+	)
+	return i, err
+}
+
+const startEmailChallenge = `-- name: StartEmailChallenge :execrows
+INSERT INTO email_challenges AS c (user_id, purpose, challenge_id, email, code_hash, sent_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (user_id, purpose) DO UPDATE
+SET challenge_id = EXCLUDED.challenge_id,
+    email = EXCLUDED.email,
+    code_hash = EXCLUDED.code_hash,
+    attempts = 0,
+    sent_at = EXCLUDED.sent_at,
+    expires_at = EXCLUDED.expires_at,
+    consumed_at = NULL
+WHERE c.sent_at <= $8::timestamptz
+`
+
+type StartEmailChallengeParams struct {
+	UserID         uuid.UUID
+	Purpose        string
+	ChallengeID    uuid.UUID
+	Email          string
+	CodeHash       string
+	SentAt         time.Time
+	ExpiresAt      time.Time
+	CooldownBefore time.Time
+}
+
+// One statement, so that of two parallel requests only one gets past the cooldown.
+func (q *Queries) StartEmailChallenge(ctx context.Context, arg StartEmailChallengeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, startEmailChallenge,
+		arg.UserID,
+		arg.Purpose,
+		arg.ChallengeID,
+		arg.Email,
+		arg.CodeHash,
+		arg.SentAt,
+		arg.ExpiresAt,
+		arg.CooldownBefore,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchUserLastSeen = `-- name: TouchUserLastSeen :exec

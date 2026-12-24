@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 )
 
@@ -298,5 +299,36 @@ func TestLoadVercelAutomationBypassSecret(t *testing.T) {
 	}
 	if cfg.VercelAutomationBypassSecret != "bypass-0123" {
 		t.Fatalf("VercelAutomationBypassSecret = %q, want trimmed value", cfg.VercelAutomationBypassSecret)
+	}
+}
+
+func TestLoadEmailSettings(t *testing.T) {
+	t.Setenv("RESEND_API_KEY", " re_key ")
+	t.Setenv("EMAIL_FROM", " EzCV <no-reply@ezcv.test> ")
+	t.Setenv("SUPPORT_EMAIL", " help@ezcv.test ")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.ResendAPIKey != "re_key" || cfg.EmailFrom != "EzCV <no-reply@ezcv.test>" || cfg.SupportEmail != "help@ezcv.test" {
+		t.Fatalf("got %q %q %q", cfg.ResendAPIKey, cfg.EmailFrom, cfg.SupportEmail)
+	}
+
+	// Blank values (compose passes "${VAR:-}") mean "not configured".
+	t.Setenv("RESEND_API_KEY", " ")
+	t.Setenv("EMAIL_FROM", "")
+	if cfg, err = Load(); err != nil || cfg.ResendAPIKey != "" || cfg.EmailFrom != "" {
+		t.Fatalf("blank settings: %+v, %v", cfg, err)
+	}
+}
+
+func TestLoadEmailKeyAndSenderGoTogether(t *testing.T) {
+	for _, half := range [][2]string{{"re_key", ""}, {"", "no-reply@ezcv.test"}} {
+		t.Setenv("RESEND_API_KEY", half[0])
+		t.Setenv("EMAIL_FROM", half[1])
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "EMAIL_FROM") || strings.Contains(err.Error(), "re_key") {
+			t.Fatalf("%v: err = %v", half, err)
+		}
 	}
 }

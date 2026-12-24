@@ -29,6 +29,9 @@ type Deps struct {
 	RateLimits interface {
 		DeleteBefore(context.Context, time.Time) (int64, error)
 	}
+	EmailChallenges interface {
+		DeleteExpired(context.Context, time.Time) (int64, error)
+	}
 }
 
 // Report holds how many rows each step deleted.
@@ -37,6 +40,7 @@ type Report struct {
 	RefreshTokensDeleted    int64 `json:"refreshTokensDeleted"`
 	IdempotencyKeysDeleted  int64 `json:"idempotencyKeysDeleted"`
 	RateLimitWindowsDeleted int64 `json:"rateLimitWindowsDeleted"`
+	EmailChallengesDeleted  int64 `json:"emailChallengesDeleted"`
 }
 
 // Run executes every cleanup step. A failing step does not stop the others;
@@ -72,6 +76,12 @@ func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 	if d.RateLimits != nil {
 		step("rate limits", &rep.RateLimitWindowsDeleted, func() (int64, error) {
 			return d.RateLimits.DeleteBefore(ctx, now.Add(-windowRetention))
+		})
+	}
+	if d.EmailChallenges != nil {
+		// Kept a day past expiry, so a late attempt is still told why it failed.
+		step("email challenges", &rep.EmailChallengesDeleted, func() (int64, error) {
+			return d.EmailChallenges.DeleteExpired(ctx, now.Add(-windowRetention))
 		})
 	}
 

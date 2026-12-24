@@ -97,3 +97,44 @@ WHERE expires_at <= $1;
 -- name: RevokeAllRefreshTokensByUser :exec
 DELETE FROM refresh_tokens
 WHERE user_id = $1;
+
+-- name: StartEmailChallenge :execrows
+-- One statement, so that of two parallel requests only one gets past the cooldown.
+INSERT INTO email_challenges AS c (user_id, purpose, challenge_id, email, code_hash, sent_at, expires_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+ON CONFLICT (user_id, purpose) DO UPDATE
+SET challenge_id = EXCLUDED.challenge_id,
+    email = EXCLUDED.email,
+    code_hash = EXCLUDED.code_hash,
+    attempts = 0,
+    sent_at = EXCLUDED.sent_at,
+    expires_at = EXCLUDED.expires_at,
+    consumed_at = NULL
+WHERE c.sent_at <= sqlc.arg(cooldown_before)::timestamptz;
+
+-- name: GetEmailChallenge :one
+SELECT user_id, purpose, challenge_id, email, code_hash, attempts, sent_at, expires_at, consumed_at
+FROM email_challenges
+WHERE user_id = $1 AND purpose = $2;
+
+-- name: SpendEmailChallengeAttempt :one
+UPDATE email_challenges
+SET attempts = attempts + 1
+WHERE user_id = $1 AND purpose = $2
+  AND consumed_at IS NULL
+  AND expires_at > sqlc.arg(now)::timestamptz
+  AND attempts < sqlc.arg(max_attempts)::int
+RETURNING user_id, purpose, challenge_id, email, code_hash, attempts, sent_at, expires_at, consumed_at;
+
+-- name: ConsumeEmailChallenge :execrows
+UPDATE email_challenges
+SET consumed_at = sqlc.arg(now)::timestamptz
+WHERE user_id = $1 AND purpose = $2 AND challenge_id = $3 AND consumed_at IS NULL;
+
+-- name: DeleteEmailChallenge :exec
+DELETE FROM email_challenges
+WHERE user_id = $1 AND purpose = $2 AND challenge_id = $3;
+
+-- name: DeleteExpiredEmailChallenges :execrows
+DELETE FROM email_challenges
+WHERE expires_at < $1;
