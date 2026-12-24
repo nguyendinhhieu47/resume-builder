@@ -28,13 +28,13 @@ import {
   hasActiveClientSession,
   hasRegisteredSession,
   isGuestSession,
-  makeSlug,
   type StoredDocumentRecord,
   type StoredDocumentSummary,
 } from './types';
 import { checkAuthor, createWorkOwner } from './work-owner';
 
 export { createWorkspaceDocument } from './create-document';
+export * from './document-actions';
 export { serverUpdatedAtOf } from './local-edits';
 export {
   getLocalDocuments,
@@ -65,8 +65,17 @@ async function joinWithLocal(serverItems: StoredDocumentRecord[]): Promise<Store
   const orphans = active.filter((d) => !listed.has(d.id) && !others.includes(d) && d.localEdit);
   // With the unsent edits, so that the list does not go back to a title the person has changed.
   const shown = [...others, ...keepUnsentEdits(serverItems, active)];
-  saveLocalDocuments([...shown, ...orphans, ...local.filter((d) => d.deletedAt)]);
+  // A document the server lists is not in the trash, whatever an old copy here says.
+  const trashed = local.filter((d) => d.deletedAt && !listed.has(d.id));
+  saveLocalDocuments([...shown, ...orphans, ...trashed]);
   return shown;
+}
+
+/** The server's trash with what was trashed here and never reached the server. */
+function joinWithLocalTrash(serverItems: StoredDocumentRecord[]): StoredDocumentRecord[] {
+  const listed = new Set(serverItems.map((d) => d.id));
+  const onlyHere = getLocalDocuments().filter((d) => d.deletedAt && !listed.has(d.id) && isOnlyHere(d));
+  return [...onlyHere, ...serverItems];
 }
 
 export async function fetchWorkspaceDocuments(includeTrash = false): Promise<StoredDocumentRecord[]> {
@@ -79,10 +88,8 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
         { cache: 'no-store' }
       );
       if (Array.isArray(data.items)) {
-        if (!includeTrash && holder.isCurrent()) {
-          return joinWithLocal(data.items);
-        }
-        return data.items;
+        if (!holder.isCurrent()) return data.items;
+        return includeTrash ? joinWithLocalTrash(data.items) : await joinWithLocal(data.items);
       }
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
@@ -304,74 +311,6 @@ export async function updateWorkspaceDocument(
   options?: DocumentSaveOptions
 ): Promise<StoredDocumentRecord | null> {
   return (await saveWorkspaceDocument(id, patch, options)).document;
-}
-
-export async function softDeleteWorkspaceDocument(id: string): Promise<void> {
-  await ensureSession();
-  if (hasActiveClientSession()) {
-    try {
-      await apiClient(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    } catch {
-      // Mirror deletion locally even if offline
-    }
-  }
-  const now = new Date().toISOString();
-  saveLocalDocuments(
-    getLocalDocuments().map((d) => (d.id === id ? { ...d, deletedAt: now, updatedAt: now } : d))
-  );
-}
-
-export async function restoreWorkspaceDocument(id: string): Promise<void> {
-  await ensureSession();
-  if (hasActiveClientSession()) {
-    try {
-      await apiClient(`/documents/${encodeURIComponent(id)}/restore`, { method: 'POST' });
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        throw err;
-      }
-      // Mirror restore locally even if offline
-    }
-  }
-  const now = new Date().toISOString();
-  saveLocalDocuments(
-    getLocalDocuments().map((d) => (d.id === id ? { ...d, deletedAt: null, updatedAt: now } : d))
-  );
-}
-
-export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocumentRecord | null> {
-  await ensureSession();
-  if (hasActiveClientSession()) {
-    try {
-      const dup = await apiClient<StoredDocumentRecord>(
-        `/documents/${encodeURIComponent(id)}/duplicate`,
-        { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } }
-      );
-      return upsertLocalDocument(dup);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        throw err;
-      }
-      // Fall through to local mirror
-    }
-  }
-
-  const orig = getLocalDocuments().find((d) => d.id === id);
-  if (!orig) return null;
-  const now = new Date().toISOString();
-  const copyTitle = `${orig.title} (Copy)`;
-  return upsertLocalDocument({
-    ...orig,
-    id: crypto.randomUUID(),
-    title: copyTitle,
-    slug: makeSlug(copyTitle),
-    isPublic: false,
-    viewCount: 0,
-    downloadCount: 0,
-    createdAt: now,
-    updatedAt: now,
-    localEdit: { serverUpdatedAt: null },
-  });
 }
 
 export async function restoreDocumentVersionRemote(

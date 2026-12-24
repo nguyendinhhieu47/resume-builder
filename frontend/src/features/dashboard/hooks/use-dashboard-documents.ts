@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 
-import { apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import type { ImportedCvDraft } from '@/lib/cv-import';
@@ -12,12 +11,7 @@ import {
   clearWorkspaceFor,
   createDefaultCoverLetterContent,
   createWorkspaceDocument,
-  duplicateWorkspaceDocument,
   fetchWorkspaceDocuments,
-  hasActiveClientSession,
-  restoreWorkspaceDocument,
-  softDeleteWorkspaceDocument,
-  updateWorkspaceDocument,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
@@ -26,8 +20,9 @@ import { failureReason, isSignedOut, type StoredChange } from '../lib/action-res
 import { createDocumentChanger, type ChangeResult } from '../lib/document-changer';
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
+import { sendChange } from '../lib/send-change';
 import { mirrorServerDocument } from '../lib/server-document';
-import { sendSharing, withServerDocument, type SharePatch } from '../lib/sharing';
+import { withServerDocument, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
 
 interface Lists {
@@ -42,28 +37,6 @@ interface Outcome {
   done: string;
   failed: string;
   undo?: (id: string) => void;
-}
-
-/** Asks the repository for a change. */
-function sendChange(id: string, change: StoredChange): Promise<unknown> {
-  switch (change.type) {
-    case 'trash':
-      return softDeleteWorkspaceDocument(id);
-    case 'restore':
-      return restoreWorkspaceDocument(id);
-    case 'duplicate':
-      return duplicateWorkspaceDocument(id);
-    case 'rename':
-      return updateWorkspaceDocument(id, { title: change.title });
-    case 'share':
-      // Not through the repository, which keeps a change to itself when the server does not answer.
-      return sendSharing(change, {
-        hasSession: hasActiveClientSession,
-        patch: (body) =>
-          apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
-        mirror: mirrorServerDocument,
-      });
-  }
 }
 
 /**
@@ -130,7 +103,13 @@ export function useDashboardDocuments() {
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => void loadOrSay());
-    return () => cancelAnimationFrame(frame);
+    // What was made without a connection is sent with the list.
+    const onOnline = () => void loadOrSay();
+    window.addEventListener('online', onOnline);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('online', onOnline);
+    };
   }, [loadOrSay]);
 
   const failureText = (error: unknown, fallback: string): string => {

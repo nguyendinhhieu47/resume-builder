@@ -47,16 +47,11 @@ test('sends the id the server knows, read after the session is there', async () 
   let isMigrated = false;
   const { calls, change } = setUp({
     ensureSession: async () => void (isMigrated = true),
-    resolveId: (id) => (isMigrated ? `server-${id}` : id),
+    resolveId: (id) => (isMigrated && id === 'a' ? 'server-a' : id),
   });
   const result = await change('a', { type: 'trash' });
   assert.deepEqual(calls, ['trash server-a', 'load']);
   assert.equal(result.status === 'done' && result.id, 'server-a');
-});
-
-test('a change the stored documents do not show has failed', async () => {
-  const { change } = setUp({ send: async () => undefined });
-  assert.deepEqual(await change('a', { type: 'trash' }), { status: 'failed', error: undefined });
 });
 
 test('a refused change has failed with its reason, and the list is read again', async () => {

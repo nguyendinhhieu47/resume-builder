@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { apiClient } from '@/lib/api-client';
-import { ensureSession } from '@/lib/auth/ensure-session';
-import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
+import { serverDocumentId } from '@/lib/workspace/document-actions';
 import { hasActiveClientSession, hasRegisteredSession, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { isSignedOut } from '../lib/action-result';
@@ -15,8 +14,7 @@ async function fetchSharing(listedId: string, onRead: (doc: StoredDocumentRecord
     hasSession: hasActiveClientSession,
     hasAccount: hasRegisteredSession,
     fetch: async () => {
-      await ensureSession();
-      const id = encodeURIComponent(resolveMigratedDocumentId(listedId));
+      const id = encodeURIComponent(await serverDocumentId(listedId));
       const doc = await apiClient<StoredDocumentRecord>(`/documents/${id}`, { cache: 'no-store' });
       onRead(doc);
       return doc;
