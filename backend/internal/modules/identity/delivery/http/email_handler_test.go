@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -419,5 +420,57 @@ func TestForgot_SlowProviderStaysWithinTheMinimum(t *testing.T) {
 	}
 	if rec.Code != http.StatusAccepted || mail.codes != 1 || repo.deleted != 0 {
 		t.Fatalf("status %d, sent %d, deleted %d", rec.Code, mail.codes, repo.deleted)
+	}
+}
+
+// keyStore records the keys that would reach the rate_limit_counters table.
+type keyStore struct{ keys *[]string }
+
+func (s keyStore) Hit(_ context.Context, key string, _ time.Duration, _ time.Time) (int, error) {
+	*s.keys = append(*s.keys, key)
+	return 1, nil
+}
+
+func TestRateLimitKeys_HoldNoAddress(t *testing.T) {
+	var keys []string
+	limits := allLimits(newCountingStore())
+	limits.Store = keyStore{&keys}
+	limits.LoginEmail = limit("login_email", 5)
+	h, _ := newEmailHandler(limits)
+	press := func(address string) {
+		post(t.Context(), h, "/login", `{"email":"`+address+`","password":"wrong-password"}`, "")
+		post(t.Context(), h, "/password/forgot", `{"email":"`+address+`"}`, "")
+	}
+	press("nobody@example.com")
+	first := slices.Clone(keys)
+	seen := map[string]bool{}
+	for _, key := range first {
+		if strings.Contains(key, "nobody") || strings.Contains(key, "example") || strings.Contains(key, "@") {
+			t.Errorf("key %q holds the address", key)
+		}
+		name, _, _ := strings.Cut(key, ":")
+		seen[name] = true
+	}
+	for _, name := range []string{"login_email", "email_reset_hour", "email_reset_day"} {
+		if !seen[name] {
+			t.Errorf("no key for %s in %v", name, first)
+		}
+	}
+
+	// One address, however it is typed, is one key; another address is another.
+	keys = nil
+	press(" NoBody@Example.com ")
+	if !slices.Equal(keys, first) {
+		t.Errorf("another spelling: %v, want %v", keys, first)
+	}
+	keys = nil
+	press("somebody@example.com")
+	if slices.Equal(keys, first) {
+		t.Error("two addresses share their keys")
+	}
+	// A plain hash of an address is reversed by trying addresses.
+	other := NewHandler(h.service, "another-secret-with-32-characters-00", nil)
+	if h.emailKey("nobody@example.com") == other.emailKey("nobody@example.com") {
+		t.Error("the key does not depend on the server's secret")
 	}
 }

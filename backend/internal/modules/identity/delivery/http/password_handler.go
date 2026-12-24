@@ -65,7 +65,7 @@ func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	// The same key for every spelling of an address, account or not. A malformed
 	// one is left for the service to refuse.
 	if email, err := domain.NormalizeEmail(req.Email); err == nil && !h.service.ResetCoolingDown(ctx, email) {
-		key := "email:" + email
+		key := h.emailKey(email)
 		if !l.EmailResetHour.Permit(ctx, l.Store, key) || !l.EmailResetDay.Permit(ctx, l.Store, key) {
 			// Answered like any other request: a 429 here would be a second answer.
 			slog.WarnContext(ctx, "password reset email limit reached", "traceId", httpx.TraceID(r))

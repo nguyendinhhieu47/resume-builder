@@ -125,6 +125,8 @@ type Handler struct {
 	// freshCheck asks the database, for what changes the account.
 	freshCheck middleware.SessionChecker
 	limiters   RateLimiters
+	// emailKeySecret hashes the addresses that limits are counted by.
+	emailKeySecret []byte
 	// The shortest time forgot and reset take to answer.
 	forgotMin time.Duration
 	resetMin  time.Duration
@@ -141,8 +143,11 @@ func NewHandler(service *app.Service, jwtSecret string, userCheck middleware.Ses
 		userCheck:  userCheck,
 		freshCheck: userCheck,
 		limiters:   lim,
-		forgotMin:  forgotMinDuration,
-		resetMin:   resetMinDuration,
+
+		emailKeySecret: newEmailKeySecret(jwtSecret),
+
+		forgotMin: forgotMinDuration,
+		resetMin:  resetMinDuration,
 	}
 }
 
@@ -266,7 +271,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	normEmail := strings.ToLower(strings.TrimSpace(req.Email))
-	if normEmail != "" && !h.limiters.LoginEmail.Permit(r.Context(), h.limiters.Store, "email:"+normEmail) {
+	if normEmail != "" && !h.limiters.LoginEmail.Permit(r.Context(), h.limiters.Store, h.emailKey(normEmail)) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many login attempts for this account; please try again later"))
 		return
 	}
