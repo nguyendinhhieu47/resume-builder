@@ -14,12 +14,10 @@ import {
   createWorkspaceDocument,
   duplicateWorkspaceDocument,
   fetchWorkspaceDocuments,
-  getLocalDocuments,
   hasActiveClientSession,
   restoreWorkspaceDocument,
   softDeleteWorkspaceDocument,
   updateWorkspaceDocument,
-  upsertLocalDocument,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
@@ -28,6 +26,7 @@ import { failureReason, isSignedOut, type StoredChange } from '../lib/action-res
 import { createDocumentChanger, type ChangeResult } from '../lib/document-changer';
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
+import { mirrorServerDocument } from '../lib/server-document';
 import { sendSharing, withServerDocument, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
 
@@ -62,7 +61,7 @@ function sendChange(id: string, change: StoredChange): Promise<unknown> {
         hasSession: hasActiveClientSession,
         patch: (body) =>
           apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
-        mirror: upsertLocalDocument,
+        mirror: mirrorServerDocument,
       });
   }
 }
@@ -104,8 +103,8 @@ export function useDashboardDocuments() {
 
   /** A document read on its own, newer than the list and the local copy. */
   const showServerDocument = useCallback((doc: StoredDocumentRecord) => {
-    upsertLocalDocument({ ...getLocalDocuments().find((item) => item.id === doc.id), ...doc });
-    setLists((shown) => (shown.active ? { ...shown, active: withServerDocument(shown.active, doc) } : shown));
+    const record = mirrorServerDocument(doc);
+    setLists((shown) => (shown.active ? { ...shown, active: withServerDocument(shown.active, record) } : shown));
   }, []);
 
   const changer = useRef<ReturnType<typeof createDocumentChanger>>(null);

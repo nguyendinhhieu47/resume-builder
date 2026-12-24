@@ -100,10 +100,10 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, on
 
   const removePassword = async () => {
     if (isLocked) return;
-    if (!(await save('password', { sharePassword: '' }, 'removal'))) return;
-    setDone('passwordRemoved');
-    // The button goes with the password.
+    const isRemoved = await save('password', { sharePassword: '' }, 'removal');
+    // The button goes with the password, or is disabled while a failure is looked into.
     passwordInput.current?.focus();
+    if (isRemoved) setDone('passwordRemoved');
   };
 
   const copy = async () => {
@@ -244,7 +244,13 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, on
                   {t('savePassword')}
                 </Button>
                 {sharing.hasSharePassword ? (
-                  <Button variant="text" isLoading={saving === 'removal'} onPress={() => void removePassword()}>
+                  <Button
+                    variant="text"
+                    // Not while it runs itself: a disabled button would drop the focus.
+                    isDisabled={saving !== 'removal' && isLocked}
+                    isLoading={saving === 'removal'}
+                    onPress={() => void removePassword()}
+                  >
                     {t('removePassword')}
                   </Button>
                 ) : null}
