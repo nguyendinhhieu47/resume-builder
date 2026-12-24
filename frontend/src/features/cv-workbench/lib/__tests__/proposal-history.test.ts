@@ -6,7 +6,8 @@ import type { ChatProposal } from '../ai-proposal.ts';
 import type { ChatMessage } from '../chat-history-store.ts';
 
 registerSourceResolver();
-const { applyInChat, undoInChat, viewInChat } = await import('../proposal-history.ts');
+const { proposalView } = await import('../ai-proposal.ts');
+const { applyInChat, findProposal, undoInChat } = await import('../proposal-history.ts');
 
 const E1 = '11111111-1111-4111-8111-111111111111';
 const E2 = '22222222-2222-4222-8222-222222222222';
@@ -55,10 +56,10 @@ class Story {
     const result = undoInChat(this.messages, id, 'prop_1', this.cv);
     assert.ok(result);
     this.messages = JSON.parse(JSON.stringify(result.messages));
-    this.cv = result.cv;
-    return result;
+    this.cv = result.takeBack(this.cv);
+    return { originals: result.view.originals.length > 0, reworked: result.view.reworked.length > 0 };
   }
-  view = (id: string) => viewInChat(this.messages, id, 'prop_1', this.cv);
+  view = (id: string) => proposalView(findProposal(this.messages, id, 'prop_1')!, this.cv);
   state = (id: string) => `${this.view(id).state}${this.view(id).canUndo ? '+undo' : ''}`;
   edit(change: (content: CvDetail['content']) => void) {
     this.cv = structuredClone(this.cv);
@@ -77,6 +78,8 @@ class Story {
   }
 }
 const originals = (story: Story, id: string) => story.view(id).originals.flatMap((g) => g.rows.map((r) => r.before));
+const reworked = (story: Story, id: string) => story.view(id).reworked.flatMap((g) => g.rows.map((r) => r.after));
+const ALL_BACK = { originals: false, reworked: false };
 const AI = ['Xây 12 dịch vụ', 'Giữ hệ thống chạy', 'Kèm cặp nhân sự', 'Tiết kiệm ngân sách'];
 
 test('lines the person moved after the AI rewrote them all get their own words back', () => {
@@ -84,9 +87,8 @@ test('lines the person moved after the AI rewrote them all get their own words b
     const story = new Story();
     const id = story.lines(AI);
     story.edit((c) => void (c.experience[0].highlights = order.map((i) => AI[i])));
-    const { overwritten, isPartial } = story.undo(id);
+    assert.deepEqual(story.undo(id), ALL_BACK);
     assert.deepEqual(story.highlights, order.map((i) => LINES[i]));
-    assert.deepEqual([overwritten, isPartial], [false, false]);
   }
 });
 
@@ -111,41 +113,84 @@ test('skills, which have no ids, are found again after a move', () => {
   assert.deepEqual(story.cv.content.skills.map((s) => s.keywords), [['SQL'], ['React'], ['Go']]);
 });
 
-test('an AI line that was moved and edited is still found; the person hears that their edit went', () => {
-  const story = new Story();
-  const id = story.lines(AI);
-  story.edit((c) => void (c.experience[0].highlights = [`${AI[2]} mới vào`, AI[0], AI[1], AI[3]]));
-  const { overwritten, isPartial } = story.undo(id);
-  assert.deepEqual(story.highlights, [LINES[2], LINES[0], LINES[1], LINES[3]]);
-  assert.deepEqual([overwritten, isPartial], [true, false]);
-});
-
-test('an original without a sure place stays on the card, and the text typed there stays in the CV', () => {
+test('an AI line the person changed stays, by one letter or completely, and so does its deletion', () => {
+  const [a, b, c, d] = AI;
+  const [o1, o2, o3, o4] = LINES;
   for (const [typed, left] of [
-    [[AI[0], AI[1], AI[3]], [LINES[0], LINES[1], LINES[3]]], // Deleted.
-    [[AI[0], AI[1], 'Quản lý kho', AI[3]], [LINES[0], LINES[1], 'Quản lý kho', LINES[3]]], // Written anew.
+    [[`${c}.`, a, b, d], [`${c}.`, o1, o2, o4]], // Moved as well.
+    [[a, b, 'Quản lý kho', d], [o1, o2, 'Quản lý kho', o4]],
+    [[a, b, d], [o1, o2, o4]],
   ]) {
     const story = new Story();
     const id = story.lines(AI);
-    story.edit((c) => void (c.experience[0].highlights = typed));
+    story.edit((content) => void (content.experience[0].highlights = typed));
     assert.deepEqual(originals(story, id), []); // Undo can still bring the others back.
-    const { overwritten, isPartial } = story.undo(id);
+    assert.deepEqual(story.undo(id), { originals: true, reworked: false });
     assert.deepEqual(story.highlights, left);
-    assert.deepEqual([overwritten, isPartial], [false, true]);
     assert.equal(story.view(id).canUndo, false);
-    assert.deepEqual(originals(story, id), [LINES[2]]);
+    assert.deepEqual(originals(story, id), [o3]);
     // Typed back by hand: nothing is missing any more.
-    story.edit((c) => void c.experience[0].highlights.push(LINES[2]));
+    story.edit((content) => void content.experience[0].highlights.push(o3));
     assert.deepEqual(originals(story, id), []);
   }
 });
 
-test('text written anew over the AI’s is the person’s: nothing to undo, and the original is on the card', () => {
+test('with nothing of the AI’s own left there is nothing to undo, and the original is on the card', () => {
+  for (const typed of ['Kỹ sư có bảy năm kinh nghiệm', 'Hoàn toàn khác', '']) {
+    const story = new Story();
+    const id = story.summary('Kỹ sư có năm năm kinh nghiệm');
+    story.edit((c) => void (c.personalInfo.summary = typed));
+    assert.equal(story.state(id), 'pending');
+    assert.deepEqual(originals(story, id), ['Tóm tắt gốc']);
+  }
+});
+
+test('a line the AI added and the person changed stays, and both the message and the card say so', () => {
   const story = new Story();
-  const id = story.summary('Kỹ sư có năm năm kinh nghiệm');
-  story.edit((c) => void (c.personalInfo.summary = 'Hoàn toàn khác'));
+  const id = story.lines([AI[0], ...LINES.slice(1), 'Dẫn dắt nhóm năm kỹ sư']);
+  story.edit((c) => void (c.experience[0].highlights[4] = 'Dẫn dắt nhóm sáu kỹ sư'));
+  assert.deepEqual(story.undo(id), { originals: false, reworked: true });
+  assert.deepEqual(story.highlights, [...LINES, 'Dẫn dắt nhóm sáu kỹ sư']);
+  assert.deepEqual(reworked(story, id), ['Dẫn dắt nhóm sáu kỹ sư']);
+  story.edit((c) => void c.experience[0].highlights.pop());
+  assert.deepEqual(reworked(story, id), []);
+});
+
+test('an original stays on the card when the proposal is applied and undone again', () => {
+  const story = new Story();
+  const id = story.lines(AI);
+  story.edit((c) => void c.experience[0].highlights.splice(1, 1));
+  story.undo(id);
+  assert.deepEqual(originals(story, id), [LINES[1]]);
+  story.apply(id);
+  assert.deepEqual(originals(story, id), [LINES[1]]); // It is not in the CV, and undo does not bring it.
+  assert.equal(story.undo(id).originals, true);
+  assert.deepEqual(originals(story, id), [LINES[1]]);
+  story.edit((c) => void c.experience[0].highlights.push(LINES[1]));
+  assert.deepEqual(originals(story, id), []);
+});
+
+test('an original is looked for where it belongs, and can be a number or a date', () => {
+  const story = new Story(structuredClone(cv));
+  story.edit((c) => {
+    c.experience[0].highlights = ['Sửa lỗi']; // The other job has the same line, and the same start.
+    c.skills[0].level = 3;
+    c.skills[1].level = 3;
+  });
+  const [a, b] = story.cv.content.experience;
+  const [s, ...rest] = story.cv.content.skills;
+  const id = story.apply(story.propose({
+    experience: [{ ...a, startDate: '2021-01', highlights: ['Xử lý bốn mươi sự cố'] }, b], skills: [{ ...s, level: 5 }, ...rest],
+  }));
+  story.edit((c) => {
+    c.experience[0].highlights = ['Khác hẳn'];
+    c.experience[0].startDate = '2020-09';
+    c.skills[0].level = 4;
+  });
   assert.equal(story.state(id), 'pending');
-  assert.deepEqual(originals(story, id), ['Tóm tắt gốc']);
+  assert.deepEqual(story.view(id).originals.map(({ entry, rows }) => [entry, ...rows.map((r) => r.before)]), [
+    ['Kỹ sư – Acme', '2022-01', 'Sửa lỗi'], ['Ngôn ngữ', 3],
+  ]);
 });
 
 test('a skipped proposal is taken back without touching the CV', () => {
@@ -155,39 +200,92 @@ test('a skipped proposal is taken back without touching the CV', () => {
   story.undo(id);
   const { cv: now } = story;
   story.messages[0].proposals![0].status = 'rejected';
-  assert.equal(undoInChat(story.messages, id, 'prop_1', now)?.cv, now);
+  assert.equal(undoInChat(story.messages, id, 'prop_1', now)?.takeBack(now), now);
+  assert.deepEqual(originals(story, id), []); // Skipping dismisses them.
 });
 
-test('two proposals for one field, undone in either order, end at the original', () => {
-  for (const order of [[0, 1], [1, 0]]) {
-    const story = new Story();
-    const ids = [story.summary('Bản một của AI'), story.summary('Ngắn hơn hẳn')];
-    assert.deepEqual(ids.map(story.state), ['applied+undo', 'applied+undo']);
-    const { overwritten, isPartial } = story.undo(ids[order[0]]);
-    assert.deepEqual([overwritten, isPartial], [false, false]); // Nobody typed anything.
-    assert.equal(story.text, order[0] === 0 ? 'Tóm tắt gốc' : 'Bản một của AI');
-    if (order[0] === 0) {
-      assert.deepEqual(ids.map(story.state), ['pending', 'pending']);
-      // Also after more typing the second card does not offer the AI's first text.
-      story.edit((c) => void (c.personalInfo.summary = 'Tóm tắt gốc, sửa thêm'));
-      assert.equal(story.view(ids[1]).canUndo, false);
-    } else {
-      story.undo(ids[0]);
-      assert.equal(story.text, 'Tóm tắt gốc');
+/** Undoes what can be undone, in the given order, until nothing is left to undo. */
+function undoAll(story: Story, ids: string[]) {
+  for (let done = false; !done; ) {
+    done = true;
+    for (const id of ids.filter((i) => story.view(i).canUndo)) {
+      story.undo(id);
+      done = false;
+      assert.equal(story.view(id).canUndo, false);
     }
   }
+}
+
+test('of two proposals for one field the one that shows can be undone, and then the other', () => {
+  const story = new Story();
+  const [one, two] = [story.summary('Bản một của AI'), story.summary('Ngắn hơn hẳn')];
+  assert.deepEqual([one, two].map(story.state), ['pending', 'applied+undo']);
+  assert.deepEqual(story.undo(two), ALL_BACK);
+  assert.equal(story.text, 'Bản một của AI');
+  assert.deepEqual([one, two].map(story.state), ['applied+undo', 'pending']);
+  assert.deepEqual(story.undo(one), ALL_BACK);
+  assert.equal(story.text, 'Tóm tắt gốc');
+  assert.deepEqual([one, two].map(story.state), ['pending', 'pending']);
 });
 
-test('three proposals in a row, undone in any order, end at the original', () => {
-  for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+test('undoing a later proposal does not bring back the text of an earlier one that was undone', () => {
+  const story = new Story();
+  const first = story.lines(AI);
+  const second = story.lines(AI.with(1, 'Ngắn hơn hẳn')); // On top of one line of four.
+  assert.equal(story.undo(first).originals, true); // The original of that line waits below the second.
+  assert.deepEqual(story.highlights, LINES.with(1, 'Ngắn hơn hẳn'));
+  assert.deepEqual(originals(story, first), [LINES[1]]);
+  story.undo(second);
+  assert.deepEqual(story.highlights, LINES);
+  assert.deepEqual([originals(story, first), originals(story, second)], [[], []]);
+});
+
+test('a line added by the first, dropped by the second and brought back by its undo can still be undone', () => {
+  const story = new Story();
+  story.edit((c) => void (c.experience[0].highlights = ['Wrote the order API']));
+  const ids = [['Wrote the order API', 'Led a team of five engineers'], ['Built twelve services'], ['Runs payments at scale']].map(story.lines);
+  undoAll(story, ids.toReversed());
+  assert.deepEqual(story.highlights, ['Wrote the order API']);
+});
+
+test('an AI entry the person changed is still told when it waited below a later proposal', () => {
+  const story = new Story();
+  const { experience } = story.cv.content;
+  const first = story.apply(story.propose({
+    personalInfo: { summary: 'Bản của AI' }, experience: [...experience, job(uuid(9), 'AI Corp', ['Dòng của AI'])],
+  }));
+  story.edit((c) => void c.experience[2].highlights.push('Dòng tự viết'));
+  const second = story.apply(story.propose({ experience }));
+  assert.equal(story.state(first), 'applied+undo');
+  story.undo(first);
+  story.undo(second);
+  assert.deepEqual(story.cv.content.experience[2].highlights, ['Dòng của AI', 'Dòng tự viết']);
+  assert.equal(story.view(first).reworked.length, 1);
+});
+
+test('a group of skills is known by its name, also with every skill in it rewritten', () => {
+  const story = new Story();
+  const [first, ...rest] = story.cv.content.skills;
+  const id = story.apply(story.propose({ skills: [...rest, { ...first, keywords: ['Hoàn toàn khác'] }] }));
+  story.edit((c) => void c.skills.at(-1)!.keywords.push('Tự thêm'));
+  story.undo(id);
+  const group = story.cv.content.skills.filter(({ name }) => name === first.name);
+  assert.equal(group.length, 1);
+  assert.deepEqual([...group[0].keywords].sort(), [...first.keywords, 'Tự thêm'].sort());
+});
+
+test('an AI line the person deleted does not come back when an older proposal is undone', () => {
+  for (const order of [[0, 1, 2], [1, 0, 2], [2, 1, 0]]) {
     const story = new Story();
-    const versions = ['Bản một của AI', 'Ngắn hơn hẳn', 'Viết lại lần cuối'];
-    const ids = versions.map(story.summary);
-    for (const i of order) {
+    story.edit((c) => void (c.experience[0].highlights = ['Wrote the order API']));
+    const ids = [story.lines(['Built twelve services']), story.lines(['Runs payments at scale', 'Led a team of five engineers'])];
+    story.edit((c) => void c.experience[0].highlights.pop());
+    ids.push(story.lines(['Owns the payment platform']));
+    for (const i of [...order, ...order, ...order]) {
       if (story.view(ids[i]).canUndo) story.undo(ids[i]);
+      assert.ok(!story.highlights.includes('Led a team of five engineers'));
     }
-    assert.equal(story.text, 'Tóm tắt gốc', `order ${order}`);
-    assert.ok(ids.every((id) => story.state(id) === 'pending'));
+    assert.deepEqual(story.highlights, ['Wrote the order API']);
   }
 });
 
@@ -202,7 +300,7 @@ test('undoing the first of two proposals leaves what the second changed elsewher
   assert.deepEqual(story.cv.content.experience[1].highlights, ['Sửa nhanh 40 lỗi']);
   assert.equal(story.state(second), 'applied+undo');
   story.edit((c) => void (c.experience[0].highlights[0] = 'Viết API đơn hàng và kho'));
-  assert.equal(story.undo(second).overwritten, false);
+  assert.deepEqual(story.undo(second), ALL_BACK);
   assert.deepEqual(story.cv.content.experience[1].highlights, ['Sửa lỗi']);
   assert.equal(story.cv.content.experience[1].company, 'Beta VN');
   assert.equal(story.highlights[0], 'Viết API đơn hàng và kho');
@@ -216,7 +314,7 @@ test('design and template: two in a row in both orders, and the person’s own c
         story.apply(story.propose({ designConfig: { fontSize: 9.5 } }, 'update_design')),
         story.apply(story.propose({ designConfig: { fontSize: 9 } }, 'update_design')),
       ];
-      for (const i of order) if (story.view(ids[i]).canUndo) story.undo(ids[i]);
+      undoAll(story, order.map((i) => ids[i]));
       assert.deepEqual(story.cv.designConfig, start.designConfig ?? {});
       assert.ok(ids.every((id) => story.state(id) === 'pending'));
     }
@@ -249,91 +347,181 @@ function randomFrom(seed: number) {
   };
 }
 
-test('whatever is typed and moved in between: typed text stays, and no original goes without a word', () => {
+type Entry = { id?: string; name?: string; company?: string; highlights?: string[]; keywords?: string[] };
+const SECTIONS = ['experience', 'projects', 'skills', 'interests'] as const; // Skills have no ids.
+const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
+const textsIn = (value: unknown): unknown[] =>
+  typeof value === 'object' && value !== null ? Object.values(value).flatMap(textsIn) : [value];
+
+/** One random story. `types`: the person writes, moves and deletes in between. */
+function tell(seed: number, types: boolean) {
   const WORDS = ['alpha', 'bravo', 'delta', 'kilo', 'mike', 'oscar', 'tango', 'victor', 'whisky', 'zulu'];
-  for (let seed = 1; seed <= 500; seed++) {
-    const next = randomFrom(seed);
-    const words = (n: number) => Array.from({ length: n }, () => WORDS[next(WORDS.length)]).join(' ');
-    const story = new Story();
-    const start = { lines: [...story.highlights], keywords: story.cv.content.skills.map((s) => s.keywords[0]) };
-    const touched = new Set<string>(); // Originals the person changed or deleted.
-    const aiLines = new Set<string>();
-    const added = new Set<string>(); // Lines of the person's own.
-    const appended = new Set<string>(); // Words typed into a line that was there.
-    let count = 0;
-    const log: string[] = [];
+  const next = randomFrom(seed);
+  const story = new Story();
+  let count = 0;
+  const words = () => `${WORDS[next(10)]} ${WORDS[next(10)]} ${WORDS[next(10)]} ${WORDS[next(10)]}`;
+  const lines = (sign: string) => Array.from({ length: next(4) }, () => `${sign} ${words()} ${(count += 1)}`);
+  const entry = (section: (typeof SECTIONS)[number], sign: string): Entry => {
+    const name = `${sign} ${words()} ${(count += 1)}`;
+    if (section === 'experience') return { ...job(uuid(count), name, lines(sign)) };
+    if (section === 'projects') return { id: uuid(count), name, description: '', technologies: [], highlights: lines(sign), hidden: false } as Entry;
+    return { ...(section === 'interests' ? { id: uuid(count) } : { category: '' }), name, keywords: lines(sign), hidden: false } as unknown as Entry;
+  };
+  const entriesOf = (content: CvDetail['content'], section: string) => (content as unknown as Record<string, Entry[]>)[section];
+  const listOf = (e: Entry) => (e.highlights ?? e.keywords)!;
+  const nameOf = (e: Entry) => (e.company ?? e.name)!;
+  story.edit((content) => {
+    for (const section of SECTIONS) (content as Record<string, unknown>)[section] = Array.from({ length: 1 + next(2) }, () => entry(section, 'gốc'));
+  });
+  const start = structuredClone(story.cv);
 
-    const type = () => {
-      const action = next(6);
-      story.edit(({ experience: [first], skills }) => {
-        const list = first.highlights;
-        const at = next(Math.max(1, list.length));
-        const own = `người${(count += 1)}x ${count * 7919}`;
-        if (list[at] !== undefined && (action === 2 || action === 3 || action === 4)) touched.add(list[at]);
-        if (action === 0 || list.length === 0) {
-          list.splice(next(list.length + 1), 0, own);
-          added.add(own);
-        } else if (action === 1) list.splice(next(list.length), 0, ...list.splice(at, 1));
-        else if (action === 2) {
-          list[at] += ` #${count}#`;
-          appended.add(`#${count}#`);
-        } else if (action === 3) {
-          list[at] = own;
-          added.add(own);
-        } else if (action === 4) list.splice(at, 1);
-        else skills.splice(next(skills.length), 0, ...skills.splice(next(skills.length), 1));
-      });
-      log.push(`type ${action}: ${JSON.stringify(story.highlights)}`);
-    };
-    const propose = () => {
-      const lines = story.highlights.flatMap((line) => {
-        const pick = next(8);
-        const rewritten = pick < 3 ? `AI ${words(4)} ${(count += 1)}` : pick === 3 ? `${line} (AI ${(count += 1)})` : line;
-        if (rewritten !== line) aiLines.add(rewritten);
-        return pick === 4 ? [] : [rewritten];
-      });
-      if (next(4) === 0) {
-        lines.push(`AI ${words(3)} ${(count += 1)}`);
-        aiLines.add(lines.at(-1)!);
-      }
-      if (next(4) === 0) lines.reverse();
-      const [first, ...rest] = story.cv.content.experience;
-      const skills = story.cv.content.skills.map((s) => (next(3) ? s : { ...s, keywords: [`AI ${words(2)} ${(count += 1)}`] }));
-      const id = story.propose({ experience: [{ ...first, highlights: lines }, ...rest], skills });
-      if (story.state(id) === 'pending') story.apply(id);
-      log.push(`propose: ${JSON.stringify(story.highlights)}`);
-      return id;
-    };
-    const all = () => JSON.stringify(story.cv.content);
+  const log: string[] = [];
+  const note = (what: string) => log.push(`${what}: ${JSON.stringify([story.text, ...SECTIONS.map((s) => entriesOf(story.cv.content, s).map((e) => [nameOf(e), ...listOf(e)]))])}`);
+  const gone = new Set<unknown>(); // Originals the person changed or deleted where they stood.
+  const own = new Set<unknown>(); // Whole texts of the person.
+  const madeBy = new Map<unknown, string>(); // Whole texts of the AI.
+  const kept = new Set<string>(); // Entries of the AI that the person changed.
+  note('start');
 
-    const ids = [propose()];
-    if (next(2)) {
-      for (let n = next(3); n > 0; n--) type();
-      ids.push(propose());
-    }
-    for (let n = 1 + next(5); n > 0; n--) type();
-    const order = next(2) ? [...ids.keys()] : [...ids.keys()].reverse();
-    // What a later proposal covers entirely can only be undone after that one.
-    for (const i of [...order, ...order]) {
-      const whole = [...added].filter((line) => story.highlights.includes(line));
-      const typed = [...appended].filter((word) => all().includes(word));
-      if (story.view(ids[i]).canUndo) {
-        const { overwritten } = story.undo(ids[i]);
-        log.push(`undo ${i}: ${JSON.stringify(story.highlights)}`);
-        const why = `seed ${seed}\n${log.join('\n')}`;
-        for (const line of whole) assert.ok(story.highlights.includes(line), `"${line}" was typed and is gone, ${why}`);
-        if (typed.some((word) => !all().includes(word))) assert.ok(overwritten, `an edit went without a word, ${why}`);
-        assert.equal(story.view(ids[i]).canUndo, false, `can be undone twice, ${why}`);
+  const type = () => {
+    const section = SECTIONS[next(4)];
+    const action = next(8);
+    story.edit((content) => {
+      const entries = entriesOf(content, section);
+      const text = `người ${words()} ${(count += 1)}`;
+      const at = next(Math.max(1, entries.length));
+      const e = entries[at];
+      if (action === 0) {
+        gone.add(content.personalInfo.summary);
+        content.personalInfo.summary = next(2) ? text : `${content.personalInfo.summary}.`;
+        own.add(content.personalInfo.summary);
+      } else if (action === 1 || !e) {
+        const added = entry(section, 'người');
+        entries.splice(next(entries.length + 1), 0, added);
+        textsIn([nameOf(added), ...listOf(added)]).forEach((t) => own.add(t));
+      } else if (action === 2) entries.splice(next(entries.length), 0, ...entries.splice(at, 1));
+      else if (action === 3) textsIn(entries.splice(at, 1)).forEach((t) => gone.add(t));
+      else {
+        const list = listOf(e);
+        const i = next(Math.max(1, list.length));
+        kept.add(nameOf(e));
+        if (action === 4 || list.length === 0) list.splice(next(list.length + 1), 0, text);
+        else if (action === 5) list.splice(next(list.length), 0, ...list.splice(i, 1));
+        else if (action === 6) gone.add(list.splice(i, 1)[0]);
+        else {
+          gone.add(list[i]);
+          list[i] = next(2) ? text : `${list[i]}.`;
+          own.add(list[i]);
+        }
+        if (action === 4 || list.length === 0) own.add(text);
       }
-      if (next(3) === 0) type();
+    });
+    note(`type ${action}`);
+  };
+
+  const propose = (): string | null => {
+    const fresh: unknown[] = [];
+    const ai = (from?: string) => {
+      const text = from && next(3) === 0 ? `${from} (AI ${(count += 1)})` : `AI ${words()} ${(count += 1)}`;
+      fresh.push(text);
+      return text;
+    };
+    const payload: Record<string, unknown> = {};
+    if (next(2)) payload.personalInfo = { summary: ai() };
+    for (const section of SECTIONS) {
+      if (next(2)) continue;
+      const entries = structuredClone(entriesOf(story.cv.content, section)).flatMap((e) => {
+        if (next(8) === 0) return [];
+        const list = listOf(e).flatMap((line) => (next(3) === 0 ? [ai(line)] : next(6) === 0 ? [] : [line]));
+        if (next(4) === 0) list.push(ai());
+        if (next(6) === 0) list.reverse();
+        return [{ ...e, [e.highlights ? 'highlights' : 'keywords']: list }];
+      });
+      if (next(5) === 0) {
+        const added = entry(section, 'AI');
+        fresh.push(nameOf(added), ...listOf(added));
+        entries.push(added);
+      }
+      if (next(6) === 0) entries.reverse();
+      payload[section] = entries;
     }
-    const why = `seed ${seed}\n${log.join('\n')}`;
+    if (Object.keys(payload).length === 0) return null;
+    const id = story.propose(payload);
+    if (story.state(id) !== 'pending') return null;
+    story.apply(id);
+    fresh.forEach((text) => madeBy.set(text, id));
+    note(`apply ${id}`);
+    return id;
+  };
+
+  const why = () => `seed ${seed}\n${log.join('\n')}`;
+  const undo = (id: string) => {
+    const typed = textsIn(story.cv.content).filter((text) => own.has(text));
+    story.undo(id);
+    note(`undo ${id}`);
+    const now = new Set(textsIn(story.cv.content));
+    for (const text of typed) assert.ok(now.has(text), `"${text}" was typed and is gone, ${why()}`);
+    assert.equal(story.view(id).canUndo, false, `can be undone twice, ${why()}`);
+  };
+
+  const ids: string[] = [];
+  for (let n = 1 + next(4); n > 0; n--) {
+    const id = propose();
+    if (id) ids.push(id);
+    if (types) for (let k = next(3); k > 0; k--) type();
+  }
+  const orders = [ids.toReversed(), ids, ids.map((id) => [next(1000), id] as const).sort((a, b) => a[0] - b[0]).map(([, id]) => id)];
+  const order = orders[seed % 3];
+  let again = next(3);
+  while (order.some((id) => story.view(id).canUndo)) {
+    for (const id of order) {
+      if (!story.view(id).canUndo) continue;
+      undo(id);
+      if (types && next(3) === 0) type();
+      if (again > 0 && next(2) && story.state(id) === 'pending') {
+        again--;
+        story.apply(id);
+        note(`apply again ${id}`);
+      }
+    }
+  }
+  return { story, start, ids, gone, own, madeBy, kept, why, entriesOf, listOf, nameOf };
+}
+
+test('up to four proposals, undone in any order and applied again: the CV is what it was', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { story, start, ids, why } = tell(seed, false);
+    assert.deepEqual(story.cv.content, start.content, why());
+    for (const id of ids) assert.equal(story.view(id).originals.length + story.view(id).reworked.length, 0, why());
+  }
+});
+
+test('with typing, moves and deletes in between: nothing typed goes, nothing of the AI stays unsaid, no original is lost', () => {
+  for (let seed = 1; seed <= 200; seed++) {
+    const { story, start, ids, gone, own, madeBy, kept, why, entriesOf, listOf, nameOf } = tell(seed, true);
     const onCards = new Set(ids.flatMap((id) => originals(story, id)).flat());
-    for (const line of start.lines) {
-      if (touched.has(line)) continue;
-      assert.ok(story.highlights.includes(line) || onCards.has(line), `"${line}" was there first and is gone, ${why}`);
+    const said = (id: string) => story.view(id).originals.length + story.view(id).reworked.length > 0;
+    const has = (texts: unknown[], text: unknown) => assert.ok(texts.includes(text) || gone.has(text) || onCards.has(text), `"${text}" was there first and is gone, ${why()}`);
+
+    has([story.text], start.content.personalInfo.summary);
+    for (const section of SECTIONS) {
+      const entries = entriesOf(story.cv.content, section);
+      for (const old of entriesOf(start.content, section)) {
+        const now = entries.find((e) => nameOf(e) === nameOf(old));
+        if (!now && gone.has(nameOf(old))) continue; // The person deleted the whole of it.
+        [nameOf(old), ...listOf(old)].forEach((text) => has(now ? [nameOf(now), ...listOf(now)] : [], text));
+      }
+      for (const e of entries) {
+        const isReworked = madeBy.has(nameOf(e)) && kept.has(nameOf(e));
+        if (isReworked) assert.ok(said(madeBy.get(nameOf(e))!), `"${nameOf(e)}" stayed unsaid, ${why()}`);
+        for (const text of isReworked ? [] : [nameOf(e), ...listOf(e)]) assert.ok(!madeBy.has(text), `"${text}" of the AI is left, ${why()}`);
+      }
     }
-    for (const word of start.keywords) assert.ok(all().includes(`"${word}"`) || onCards.has(word), `"${word}" is gone, ${why}`);
-    for (const line of story.highlights) assert.ok(!aiLines.has(line), `"${line}" of the AI is left, ${why}`);
+    assert.ok(!madeBy.has(story.text), why());
+    // A text of the AI's that the person added a full stop to.
+    for (const text of textsIn(story.cv.content)) {
+      const id = own.has(text) ? madeBy.get(String(text).replace(/\.+$/, '')) : undefined;
+      if (id) assert.ok(said(id), `"${text}" stayed unsaid, ${why()}`);
+    }
   }
 });

@@ -60,7 +60,7 @@
   line-height: var(--md-sys-typescale-body-small-line-height);
 }
 
-.originals {
+.left {
   display: flex;
   flex-direction: column;
   gap: 8px;

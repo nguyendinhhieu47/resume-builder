@@ -6,20 +6,28 @@
  */
 
 import { isEqual, isObject, keysOf, type Obj } from './deep-equal.ts';
-import { editedFrom, idOf, isIncreasing, matchItems, matchSurely } from './match-items.ts';
+import { idOf, isIncreasing, matchItems, matchSurely } from './match-items.ts';
 
 /**
  * What happens where `current` is no longer `from`.
  * `apply`: the change wins; the person sees it in the preview first.
- * `undo`: the change wins over an edit of `from`; text of another origin stays.
- * `keep`: `current` always stays.
+ * `undo`: `current` stays, whether one letter differs or all of it.
+ * `look`: nothing changes anywhere; every place that is not `to` is reported.
  */
-export type MergeMode = 'apply' | 'undo' | 'keep';
+export type MergeMode = 'apply' | 'undo' | 'look';
 
-interface MergeReport {
+/** A place that is not as it is in `to`. */
+export interface Difference {
+  /** Keys, and for the items of a list the item itself. */
+  path: unknown[];
+  from: unknown;
+  to: unknown;
+  current: unknown;
+}
+
+interface Merge {
   mode: MergeMode;
-  /** An edit of `from` was replaced. */
-  overwritten: boolean;
+  report: (difference: Difference) => void;
 }
 
 /** Puts each of `extra` behind the nearest item that comes before it in `order`. */
@@ -33,12 +41,8 @@ function insertInOrder(keys: string[], extra: string[], order: string[]): string
   return result;
 }
 
-/** Whether the change goes through at a place where `current` is not `from`. */
-function wins(from: unknown, to: unknown, current: unknown, { mode }: MergeReport): boolean {
-  return mode === 'apply' || (mode === 'undo' && editedFrom(from, current, to) > 0);
-}
-
-function mergeLists(from: unknown[], to: unknown[], current: unknown[], report: MergeReport): unknown[] {
+function mergeLists(from: unknown[], to: unknown[], current: unknown[], how: Merge, path: unknown[]): unknown[] {
+  const { mode, report } = how;
   // Every item gets the name of its counterpart in `from`, or its own when it has none.
   const toMatch = matchItems(from, to);
   const toKeys = to.map((item, i) => (toMatch[i] >= 0 ? `=${toMatch[i]}` : idOf(item) ? `id:${idOf(item)}` : `to${i}`));
@@ -48,9 +52,7 @@ function mergeLists(from: unknown[], to: unknown[], current: unknown[], report: 
   toMatch.forEach((at, i) => {
     if (at >= 0) becomes[at] = to[i];
   });
-  const currentMatch = report.mode === 'apply'
-    ? matchItems(from, current)
-    : matchSurely(from, current, becomes, report.mode === 'undo');
+  const currentMatch = mode === 'apply' ? matchItems(from, current) : matchSurely(from, current, becomes);
   const taken = new Set<string>();
   const currentKeys = current.map((item, i) => {
     if (currentMatch[i] >= 0) return `=${currentMatch[i]}`;
@@ -62,17 +64,33 @@ function mergeLists(from: unknown[], to: unknown[], current: unknown[], report: 
   });
   const currentByKey = new Map(currentKeys.map((key, i) => [key, current[i]]));
 
-  const removed = new Set(from.map((_, i) => `=${i}`).filter((key) => !toByKey.has(key)));
-  for (const key of removed) {
-    const [old, now] = [from[+key.slice(1)], currentByKey.get(key)];
-    if (!currentByKey.has(key) || isEqual(now, old)) continue;
-    if (wins(old, undefined, now, report)) report.overwritten = true;
-    else removed.delete(key);
+  const mergeItem = (key: string): unknown => {
+    const now = currentByKey.get(key);
+    if (!key.startsWith('=') || !toByKey.has(key)) return now;
+    return merge(from[+key.slice(1)], toByKey.get(key), now, how, [...path, toByKey.get(key)]);
+  };
+  if (mode === 'look') {
+    currentKeys.forEach(mergeItem);
+    toKeys.forEach((key, i) => {
+      const old = from[toMatch[i]];
+      if (!currentByKey.has(key) && !(toMatch[i] >= 0 && isEqual(old, to[i]))) report({ path: [...path, to[i]], from: old, to: to[i], current: undefined });
+    });
+    from.forEach((old, i) => {
+      const now = currentByKey.get(`=${i}`);
+      if (!(i in becomes) && now !== undefined) report({ path: [...path, now], from: old, to: undefined, current: now });
+    });
+    return current;
   }
 
-  const kept = currentKeys.filter((key) => !removed.has(key));
+  const isRemoved = (key: string) => {
+    if (!key.startsWith('=') || toByKey.has(key)) return false;
+    return mode === 'apply' || isEqual(from[+key.slice(1)], currentByKey.get(key));
+  };
+  const kept = currentKeys.filter((key) => !isRemoved(key));
   const added = toKeys.filter((key) => !key.startsWith('=') && !currentByKey.has(key));
-  const isReordered = !isIncreasing(toMatch.filter((i) => i >= 0));
+  const isReordered = !isIncreasing(toMatch.filter((i) => i >= 0)) &&
+    // An order the person chose since then stays as well.
+    (mode === 'apply' || isIncreasing(currentMatch.filter((i) => i >= 0)));
   const keys = isReordered
     ? insertInOrder(
         toKeys.filter((key) => added.includes(key) || currentByKey.has(key)),
@@ -80,37 +98,27 @@ function mergeLists(from: unknown[], to: unknown[], current: unknown[], report: 
         currentKeys,
       )
     : insertInOrder(kept, added, toKeys);
-
-  return keys.map((key) => {
-    if (!currentByKey.has(key)) return toByKey.get(key);
-    if (!key.startsWith('=') || !toByKey.has(key)) return currentByKey.get(key);
-    return merge(from[+key.slice(1)], toByKey.get(key), currentByKey.get(key), report);
-  });
+  return keys.map((key) => (currentByKey.has(key) ? mergeItem(key) : toByKey.get(key)));
 }
 
-function merge(from: unknown, to: unknown, current: unknown, report: MergeReport): unknown {
-  if (isEqual(from, current)) return to;
+function merge(from: unknown, to: unknown, current: unknown, how: Merge, path: unknown[]): unknown {
   if (isEqual(from, to) || isEqual(to, current)) return current;
+  if (how.mode !== 'look' && isEqual(from, current)) return to;
   if (isObject(from) && isObject(to) && isObject(current)) {
     const result: Obj = { ...current };
     for (const key of keysOf(from, to)) {
-      const value = merge(from[key], to[key], current[key], report);
+      const value = merge(from[key], to[key], current[key], how, [...path, key]);
       if (value === undefined) delete result[key];
       else result[key] = value;
     }
     return result;
   }
-  if (Array.isArray(from) && Array.isArray(to) && Array.isArray(current)) {
-    return mergeLists(from, to, current, report);
-  }
-  if (wins(from, to, current, report)) {
-    report.overwritten = true;
-    return to;
-  }
+  if (Array.isArray(from) && Array.isArray(to) && Array.isArray(current)) return mergeLists(from, to, current, how, path);
+  if (how.mode === 'apply') return to;
+  how.report({ path, from, to, current });
   return current;
 }
 
-export function mergeChange<T>(from: T, to: T, current: T, mode: MergeMode = 'apply'): { value: T; overwritten: boolean } {
-  const report: MergeReport = { mode, overwritten: false };
-  return { value: merge(from, to, current, report) as T, overwritten: report.overwritten };
+export function mergeChange<T>(from: T, to: T, current: T, mode: MergeMode, path: unknown[] = [], report: Merge['report'] = () => {}): T {
+  return merge(from, to, current, { mode, report }, path) as T;
 }

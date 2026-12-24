@@ -10,16 +10,18 @@ import { CvContentSchema, DesignConfigSchema, type CvDetail, type DesignConfig }
 import { JobStatusSchema, type JobStatus } from '../../../contracts/job-tracker.contract.ts';
 import { getTemplateSpec } from '../../../lib/pdf-engine/template-specs.ts';
 import { applyContentPatchToCv, applyDesignPatchToCv, DESIGN_BASE } from './ai-proposal-applier.ts';
-import { changedRows, describeChanges, type ChangeGroup, type ChangeRow, type CvPart } from './cv-changes.ts';
+import { changedRows, describeChanges, entryName, isBlank, type ChangeGroup, type ChangeRow, type CvPart } from './cv-changes.ts';
 import { isEqual, isObject, type Obj } from './deep-equal.ts';
+import { isEditOf } from './match-items.ts';
 import { mergeChange } from './merge-change.ts';
-import { undoBelow, undoProposal, type ProposalUndo } from './proposal-undo.ts';
+import { notBack, undoProposal, type ProposalUndo } from './proposal-undo.ts';
 import { RESUME_TEMPLATES } from './templates.ts';
 
 export { undoProposal, undoRecord } from './proposal-undo.ts';
 
 export interface ChatProposal extends AiProposedChange {
-  undo?: ProposalUndo;
+  /** One record for every time it was applied, the last one at the end. */
+  undos?: ProposalUndo[];
 }
 
 /**
@@ -32,8 +34,10 @@ export interface ProposalView {
   state: ProposalState;
   canUndo: boolean;
   changes: ChangeGroup[];
-  /** What the CV said before the proposal and no longer says, once undo cannot bring it back. */
+  /** What the CV said before the proposal, does not say now, and undo cannot bring back. */
   originals: ChangeGroup[];
+  /** What the AI added and the person changed: undo leaves it in the CV. */
+  reworked: ChangeGroup[];
 }
 
 const partOf = ({ templateId, designConfig, content }: CvDetail): CvPart => ({
@@ -91,7 +95,7 @@ function onCurrentContent(patch: Obj, before: unknown, cv: CvDetail): Obj {
       const known = from;
       from = Object.fromEntries(Object.keys(to).map((key) => [key, known[key]]));
     }
-    return [section, mergeChange<unknown>(from, to, current[section] ?? []).value];
+    return [section, mergeChange<unknown>(from, to, current[section] ?? [], 'apply')];
   }));
 }
 
@@ -165,43 +169,51 @@ function creationOf(proposal: ChatProposal): ChangeGroup | null {
   return application && { section: 'tracker', kind: 'added', rows: changedRows({}, { ...application }) };
 }
 
-const textsIn = (value: unknown): unknown[] =>
-  Array.isArray(value) || isObject(value) ? Object.values(value).flatMap(textsIn) : [value];
-
-/** The texts and settings from before the proposal that are nowhere in the CV now. */
-function missingOriginals({ before, after }: ProposalUndo, cv: CvDetail): ChangeGroup[] {
-  const design = { templateId: cv.templateId, ...asDrawn(partOf(cv), cv.templateId).designConfig } as Obj;
-  const texts = new Set(textsIn(cv.content));
-  return changesBetween(before, after, cv).flatMap(({ rows, ...group }) => {
-    const isMissing = (field: string, value: unknown) =>
-      group.section === 'design' ? !isEqual(design[field], value) : typeof value === 'string' && value !== '' && !texts.has(value);
-    const missing = rows.flatMap(({ field, kind, before: old }): ChangeRow[] => {
-      if (kind === 'added' || kind === 'moved') return [];
-      const left = Array.isArray(old) && group.section !== 'design' ? old.filter((item) => isMissing(field, item)) : old;
-      const isGone = Array.isArray(left) && group.section !== 'design' ? left.length > 0 : isMissing(field, left);
-      return isGone ? [{ field, kind: 'original', before: left }] : [];
-    });
-    return missing.length > 0 ? [{ ...group, kind: 'changed' as const, rows: missing }] : [];
-  });
+/** What a change that is taken back, or cannot be, has left behind; each at its own place in the CV. */
+export function leftBy({ before, after }: ProposalUndo, cv: CvDetail): Pick<ProposalView, 'originals' | 'reworked'> {
+  const [originals, reworked]: ChangeGroup[][] = [[], []];
+  const drawn = (part: CvPart) => (before.designConfig || after.designConfig ? asDrawn(part, cv.templateId) : part);
+  const add = (groups: ChangeGroup[], [section, ...place]: unknown[], rowsOf: (field?: string) => ChangeRow[]) => {
+    const entry = isObject(place[0]) ? entryName(place.shift()) : undefined;
+    const rows = rowsOf(place[0] as string | undefined);
+    const last = groups.at(-1);
+    if (last?.section === section && last?.entry === entry) last?.rows.push(...rows);
+    else groups.push({ section: section as string, entry, kind: 'changed', rows });
+  };
+  for (const { path, from, to, current } of notBack(drawn(partOf(cv)), { before: drawn(before), after: drawn(after), order: 0 })) {
+    if (!isBlank(to)) {
+      add(originals, path, (field) => (field ? [{ field, before: to }] : changedRows(to as Obj, (from ?? {}) as Obj))
+        .flatMap(({ field: name, before: old }) => (isBlank(old) ? [] : [{ field: name, kind: 'original', before: old }])));
+    } else if (isObject(current) || isEditOf(from, current)) {
+      add(reworked, path, (field) => (field ? [{ field, kind: 'added', after: current }] : []));
+    }
+  }
+  return { originals: originals.filter(({ rows }) => rows.length > 0), reworked };
 }
 
-/** What a proposal's card shows, for the CV as it is now and the proposals applied after it. */
-export function proposalView(proposal: ChatProposal, cv: CvDetail, later: readonly ProposalUndo[] = []): ProposalView {
+/** What a proposal's card shows, for the CV as it is now. */
+export function proposalView(proposal: ChatProposal, cv: CvDetail): ProposalView {
   const status = proposal.status ?? 'pending';
-  const view: ProposalView = { state: status, canUndo: false, changes: [], originals: [] };
+  const view: ProposalView = { state: status, canUndo: false, changes: [], originals: [], reworked: [] };
   if (!changesCv(proposal)) {
     const creation = creationOf(proposal);
     return { ...view, state: status === 'pending' && !creation ? 'invalid' : status, changes: creation ? [creation] : [] };
   }
-  const { undo } = proposal;
-  if (status === 'applied' && !undo) return view;
-  if (status === 'applied' && undo) {
-    const canUndo = !isEqual(partOf(undoProposal(cv, undoBelow(undo, later)).cv), partOf(cv));
-    if (canUndo) return { ...view, canUndo, changes: changesBetween(undo.before, undo.after, cv) };
+  const { undos } = proposal;
+  // Applied before undo records existed.
+  if (status === 'applied' && !undos) return view;
+  // Whether it counts as applied is asked anew each time: a later proposal that hides it can go.
+  const back = (undos ?? []).filter(({ isUndone }) => !isUndone).reduceRight((now, record) => undoProposal(now, record), cv);
+  const applied = !isEqual(partOf(back), partOf(cv));
+  const left = (undos ?? []).filter(({ isUndone }) => isUndone || !applied).map((record) => leftBy(record, back));
+  const originals = left.flatMap((l) => l.originals);
+  if (applied) {
+    const { before, after } = undos?.findLast((record) => !record.isUndone && !isEqual(undoProposal(partOf(cv), record), partOf(cv))) ?? {};
+    return { ...view, state: 'applied', canUndo: true, changes: changesBetween(before ?? {}, after ?? {}, cv), originals };
   }
   const next = cvAfterProposal(cv, proposal);
   const changes = next ? changesBetween(partOf(cv), partOf(next), cv) : [];
   if (status === 'rejected') return { ...view, changes };
   const state = !next ? 'invalid' : changes.length === 0 ? 'nothing' : 'pending';
-  return { ...view, state, changes, originals: undo ? missingOriginals(undo, cv) : [] };
+  return { ...view, state, changes, originals, reworked: left.flatMap((l) => l.reworked) };
 }

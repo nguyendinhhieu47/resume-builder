@@ -35,10 +35,14 @@ export interface AiProposalCardProps {
 export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply, onReject, onUndo }: AiProposalCardProps) {
   const t = useTranslations('workbench.ai');
   const changesId = useId();
-  const originalsId = useId();
+  const leftId = useId();
   const cardRef = useRef<HTMLElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  const { state, canUndo, changes, originals } = view;
+  const { state, canUndo, changes, originals, reworked } = view;
+  const left = [
+    { note: 'originalsLeft', groups: originals },
+    { note: 'reworkedLeft', groups: reworked },
+  ] as const;
   const [isOpenByHand, setOpenByHand] = useState<boolean | null>(null);
   const isOpen = isOpenByHand ?? state === 'pending';
   const { label, Icon } = KINDS[proposal.kind];
@@ -84,7 +88,7 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
 
       <p className={styles.summary}>{proposal.summary}</p>
 
-      {(state === 'nothing' && originals.length === 0) || state === 'invalid' ? (
+      {(state === 'nothing' && originals.length + reworked.length === 0) || state === 'invalid' ? (
         <p className={styles.note}>
           <Info aria-hidden="true" />
           {t(state === 'nothing' ? 'nothingToApply' : 'cannotApply')}
@@ -114,15 +118,15 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
         </>
       ) : null}
 
-      {originals.length > 0 ? (
-        <div className={styles.originals}>
+      {left.map(({ note, groups }) => (groups.length > 0 ? (
+        <div key={note} className={styles.left}>
           <p className={styles.note}>
             <Info aria-hidden="true" />
-            {t('originalsLeft')}
+            {t(note)}
           </p>
-          <ProposalChanges id={originalsId} changes={originals} />
+          <ProposalChanges id={`${leftId}-${note}`} changes={groups} />
         </div>
-      ) : null}
+      ) : null))}
 
       <div ref={actionsRef} className={styles.actions}>
         {state === 'pending' ? (

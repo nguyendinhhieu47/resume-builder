@@ -235,10 +235,10 @@ test('an older proposal applied while a reply runs is stored at once', async () 
     const reply = stubReply();
     const session = chatSession('during');
     const turn = session.ask({ text: 'mới', attachments: [], openReply: reply.open });
-    session.setProposal('m1', 'p1', { status: 'applied', undo: { before: {}, after: {} } });
+    session.setProposal('m1', 'p1', { status: 'applied', undos: [{ before: {}, after: {}, order: 1 }] });
     const stored = loadChat('during');
     assert.equal(stored[0].proposals?.[0].status, 'applied');
-    assert.ok(stored[0].proposals?.[0].undo);
+    assert.ok(stored[0].proposals?.[0].undos);
     // Should the page be reloaded now, the reply is one that was cut off.
     assert.equal(stored[2].notice, 'cut');
     assert.equal(session.getState().messages[2].notice, undefined);

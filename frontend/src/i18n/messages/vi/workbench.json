@@ -314,8 +314,8 @@
     "nothingToApply": "CV đã có sẵn nội dung này nên không có gì để áp dụng.",
     "cannotApply": "Đề xuất này bị lỗi nên không áp dụng được. Hãy hỏi lại AI.",
     "jobPostAttached": "Tin tuyển dụng bạn đã thêm sẽ được lưu kèm.",
-    "undoOverwrote": "Đã hoàn tác. Chỗ bạn sửa trên chữ của AI cũng trở về như ban đầu. Nút Hoàn tác phía trên lấy lại được phần bạn vừa sửa.",
-    "undoPartly": "Có phần gốc chưa về chỗ cũ vì bạn đã sửa hoặc xóa chỗ đó. Phần này vẫn còn ở thẻ đề xuất.",
+    "undoPartly": "Phần đã sửa hoặc xóa sau đó được giữ nguyên. Bản gốc nằm trên thẻ đề xuất.",
+    "reworkedLeft": "Phần này do AI thêm và bạn đã sửa nên vẫn còn trong CV.",
     "originalsLeft": "Phần gốc này hiện không có trong CV. Bạn có thể chép lại nếu cần.",
     "sections": {
       "summary": "Tóm tắt",

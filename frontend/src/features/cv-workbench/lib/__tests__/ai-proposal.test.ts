@@ -32,7 +32,7 @@ const patch = (payload: Record<string, unknown>, kind: AiProposedChange['kind'] 
 const apply = (from: CvDetail, proposal: ChatProposal) => {
   const next = cvAfterProposal(from, proposal);
   assert.ok(next);
-  return { next, applied: { ...proposal, status: 'applied' as const, undo: undoRecord(from, next) } };
+  return { next, applied: { ...proposal, status: 'applied' as const, undos: [undoRecord(from, next)] } };
 };
 const edit = (from: CvDetail, change: (content: CvDetail['content']) => void): CvDetail => {
   const copy = structuredClone(from);
@@ -56,20 +56,18 @@ test('undo right after applying brings back exactly what was there', () => {
   ];
   for (const proposal of proposals) {
     const { next, applied } = apply(cv, proposal);
-    const undone = undoProposal(next, applied.undo);
-    same(undone.cv, cv);
-    assert.equal(undone.overwritten, false);
+    same(undoProposal(next, applied.undos[0]), cv);
   }
   const plain = { ...cv, designConfig: undefined };
   const { next, applied } = apply(plain, proposals[3]);
   // Not undefined, which a save leaves out: the AI's design would be back after a reload.
-  same(undoProposal(next, applied.undo).cv, { ...plain, designConfig: {} as never });
+  same(undoProposal(next, applied.undos[0]), { ...plain, designConfig: {} as never });
   assert.equal(proposalView(applied, plain).state, 'pending');
 });
 
 test('the undo record survives being stored', () => {
   const { next, applied } = apply(cv, rewrite);
-  same(undoProposal(next, JSON.parse(JSON.stringify(applied.undo))).cv, cv);
+  same(undoProposal(next, JSON.parse(JSON.stringify(applied.undos[0]))), cv);
 });
 
 test('undo keeps what the person typed elsewhere in between', () => {
@@ -81,8 +79,7 @@ test('undo keeps what the person typed elsewhere in between', () => {
     c.experience[1].highlights[0] = 'Sửa 40 lỗi';
     c.experience.push(job(E3, 'Gamma', ['Mới']) as never);
   });
-  const { cv: undone, overwritten } = undoProposal(typed, applied.undo);
-  assert.equal(overwritten, false);
+  const undone = undoProposal(typed, applied.undos[0]);
   same(undone, edit(cv, (c) => {
     c.personalInfo.fullName = 'Bình';
     c.experience[0].company = 'Acme VN';
@@ -92,23 +89,21 @@ test('undo keeps what the person typed elsewhere in between', () => {
   }));
 });
 
-test('text typed over the AI’s own words goes back to what was there, and undo says so', () => {
+test('an AI text the person changed by one letter is theirs, and undo leaves it', () => {
   const { next, applied } = apply(cv, rewrite);
   const typed = edit(next, (c) => {
     c.experience[0].highlights[0] = 'Viết 12 API cho 5 đội';
   });
-  const undone = undoProposal(typed, applied.undo);
-  same(undone.cv, cv);
-  assert.equal(undone.overwritten, true);
+  same(undoProposal(typed, applied.undos[0]), typed);
 });
 
 test('undo brings back entries the AI removed, in their place, and leaves those the person removed', () => {
   const { next, applied } = apply(cv, patch({ experience: [job(E2, 'Beta', ['Sửa 9 lỗi'])] }));
-  same(undoProposal(next, applied.undo).cv, cv);
+  same(undoProposal(next, applied.undos[0]), cv);
   const typed = edit(next, (c) => {
     c.experience = [];
   });
-  assert.deepEqual(undoProposal(typed, applied.undo).cv.content.experience.map((e) => e.id), [E1]);
+  assert.deepEqual(undoProposal(typed, applied.undos[0]).content.experience.map((e) => e.id), [E1]);
 });
 
 test('undo restores the order the AI changed, or keeps the one the person chose', () => {
@@ -117,13 +112,13 @@ test('undo restores the order the AI changed, or keeps the one the person chose'
   const typed = edit(reordered.next, (c) => {
     c.experience[0].company = 'Beta VN';
   });
-  assert.deepEqual(undoProposal(typed, reordered.applied.undo).cv.content.experience.map((e) => e.company), ['Acme', 'Beta VN']);
+  assert.deepEqual(undoProposal(typed, reordered.applied.undos[0]).content.experience.map((e) => e.company), ['Acme', 'Beta VN']);
 
   const kept = apply(cv, rewrite);
   const swapped = edit(kept.next, (c) => {
     c.experience.reverse();
   });
-  const undone = undoProposal(swapped, kept.applied.undo).cv.content.experience;
+  const undone = undoProposal(swapped, kept.applied.undos[0]).content.experience;
   assert.deepEqual(undone.map((e) => e.company), ['Beta', 'Acme']);
   assert.equal(undone[1].highlights[0], 'Viết API');
 });
@@ -133,14 +128,14 @@ test('undo takes the AI’s keyword away and keeps the person’s', () => {
   const typed = edit(next, (c) => {
     c.skills[0].keywords.push('gRPC');
   });
-  assert.deepEqual(undoProposal(typed, applied.undo).cv.content.skills[0].keywords, ['Go', 'Rust', 'gRPC']);
+  assert.deepEqual(undoProposal(typed, applied.undos[0]).content.skills[0].keywords, ['Go', 'Rust', 'gRPC']);
 });
 
 test('design undo keeps a setting chosen in between', () => {
   const plain = { ...cv, designConfig: undefined };
   const { next, applied } = apply(plain, patch({ designConfig: { marginMm: 12 } }, 'update_design'));
   const typed = { ...next, designConfig: { ...next.designConfig!, primaryColor: 'teal' } };
-  const { designConfig } = undoProposal(typed, applied.undo).cv;
+  const { designConfig } = undoProposal(typed, applied.undos[0]);
   assert.equal(designConfig?.marginMm, 16);
   assert.equal(designConfig?.primaryColor, 'teal');
 });
@@ -288,7 +283,7 @@ test('an applied change taken back with the editor’s own undo can be applied a
   assert.equal(proposalView(applied, next).canUndo, true);
   assert.equal(proposalView(applied, cv).state, 'pending');
   // Applied before undo records existed.
-  assert.deepEqual({ ...proposalView({ ...rewrite, status: 'applied' }, next), changes: [] }, { state: 'applied', canUndo: false, changes: [], originals: [] });
+  assert.deepEqual({ ...proposalView({ ...rewrite, status: 'applied' }, next), changes: [] }, { state: 'applied', canUndo: false, changes: [], originals: [], reworked: [] });
 });
 
 test('a letter and an application show everything that will be created', () => {

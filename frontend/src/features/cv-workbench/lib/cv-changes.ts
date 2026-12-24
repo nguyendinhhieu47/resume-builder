@@ -37,7 +37,7 @@ export interface CvPart {
 /** Lists of sentences are compared line by line; short words are shown as one line. */
 const LINE_LISTS = new Set(['highlights', 'paragraphs']);
 
-const isBlank = (value: unknown): boolean =>
+export const isBlank = (value: unknown): boolean =>
   value === undefined || value === null || value === '' || value === false ||
   (Array.isArray(value) && value.length === 0) || (isObject(value) && Object.values(value).every(isBlank));
 
