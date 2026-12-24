@@ -20,6 +20,8 @@
 .text {
   flex: 1 1 12rem;
   margin: 0;
+  /* Keeps the sentence off the edge when the actions wrap below it. */
+  padding-block: 8px;
 }
 
 .actions {

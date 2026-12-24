@@ -26,11 +26,14 @@ const UNAVAILABLE: AccountSnapshot = { status: 'unavailable', account: null };
 export function createAccountStore({ fetchMe, refresh, currentUserId }: AccountStoreDeps) {
   let snapshot = LOADING;
   let inFlight: Promise<void> | null = null;
+  // Nobody has been listening since the snapshot was read: it may have changed unnoticed.
+  let isStale = false;
   // Grows with every request and update; an answer to an older request is out of date.
   let latest = 0;
   const listeners = new Set<() => void>();
 
   const show = (next: AccountSnapshot) => {
+    isStale = false;
     snapshot = next;
     listeners.forEach((listener) => listener());
   };
@@ -70,8 +73,8 @@ export function createAccountStore({ fetchMe, refresh, currentUserId }: AccountS
       if (inFlight === run) inFlight = null;
       if (request !== latest) return;
       // An outage does not take away what is already on screen.
-      if (next.status === 'unavailable' && getSnapshot().status === 'ready') return;
-      show(next);
+      const isOutage = next.status === 'unavailable' && getSnapshot().status === 'ready';
+      show(isOutage ? snapshot : next);
     });
     inFlight = run;
     return run;
@@ -79,6 +82,12 @@ export function createAccountStore({ fetchMe, refresh, currentUserId }: AccountS
 
   return {
     getSnapshot,
+    /** Like getSnapshot, but says `loading` rather than show what may be out of date. */
+    getCurrentSnapshot: (): AccountSnapshot => (isStale && currentUserId() ? LOADING : getSnapshot()),
+    /** Call when nothing is listening for changes any more. */
+    markStale() {
+      isStale = true;
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -91,6 +100,7 @@ export function createAccountStore({ fetchMe, refresh, currentUserId }: AccountS
     /** Loads only when somebody else is signed in, or nobody, than what is shown. */
     sync(): Promise<void> {
       const userId = currentUserId();
+      if (isStale) return inFlight ?? reload();
       if (!userId && snapshot === SIGNED_OUT) return Promise.resolve();
       if (userId && (snapshot.account?.id === userId || snapshot === UNAVAILABLE)) return Promise.resolve();
       return inFlight ?? reload();

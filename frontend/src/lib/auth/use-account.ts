@@ -11,8 +11,8 @@ import { AuthUserSchema, type AuthUser } from '@/contracts/auth.contract';
 import { apiClient, refreshClientSession } from '@/lib/api-client';
 
 import { LOADING, createAccountStore } from './account-store';
+import { createAccountWatch } from './account-watch';
 import { getClientSessionSnapshot, subscribeAccountBroadcast, subscribeClientSession } from './client-session';
-import { sharedSubscription } from './shared-subscription';
 
 const store = createAccountStore({
   currentUserId: () => {
@@ -23,24 +23,20 @@ const store = createAccountStore({
   refresh: refreshClientSession,
 });
 
-const load = () => void store.load();
-const sync = () => void store.sync();
-const reload = () => void store.reload();
-const loadWhenVisible = () => {
-  if (document.visibilityState === 'visible') load();
-};
-
 /** One set of listeners for the page, or every component would ask again on each change. */
-const watch = sharedSubscription(() => {
-  window.addEventListener('focus', load);
+const watch = createAccountWatch(store, ({ onReturn, onChange, onSessionChange }) => {
   // Phones do not always fire focus when the person returns from another app.
-  document.addEventListener('visibilitychange', loadWhenVisible);
-  const stopBroadcast = subscribeAccountBroadcast(reload);
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') onReturn();
+  };
+  window.addEventListener('focus', onReturn);
+  document.addEventListener('visibilitychange', onVisible);
+  const stopBroadcast = subscribeAccountBroadcast(onChange);
   // Also runs for every write to local storage in another tab, so it must not always ask.
-  const stopSession = subscribeClientSession(sync);
+  const stopSession = subscribeClientSession(onSessionChange);
   return () => {
-    window.removeEventListener('focus', load);
-    document.removeEventListener('visibilitychange', loadWhenVisible);
+    window.removeEventListener('focus', onReturn);
+    document.removeEventListener('visibilitychange', onVisible);
     stopBroadcast();
     stopSession();
   };
@@ -57,13 +53,13 @@ interface UseAccountOptions {
  * `reload` asks again after a call that returns nothing; `update` shows what a call returned.
  */
 export function useAccount({ isCachedEnough = false }: UseAccountOptions = {}) {
-  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot, () => LOADING);
+  const snapshot = useSyncExternalStore(
+    store.subscribe,
+    isCachedEnough ? store.getCurrentSnapshot : store.getSnapshot,
+    () => LOADING,
+  );
 
-  useEffect(() => {
-    if (isCachedEnough) sync();
-    else load();
-    return watch();
-  }, [isCachedEnough]);
+  useEffect(() => watch(isCachedEnough), [isCachedEnough]);
 
   return { ...snapshot, reload: store.reload, update: store.update };
 }
