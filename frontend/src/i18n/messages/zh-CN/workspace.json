@@ -92,6 +92,8 @@
     "linkCopyFailed": "无法复制链接",
     "openPublicView": "打开公开页面",
     "shareNeedsAccount": "需要注册账号才能公开分享。",
+    "shareConfirmEmail": "验证邮箱后才能开启公开链接。",
+    "shareConfirmEmailLink": "验证邮箱",
     "shareFailed": "无法保存分享设置，请重试。",
     "docLanguageAuto": "自动（{language}）",
     "titleRequired": "请输入文档名称。",

@@ -92,6 +92,8 @@
     "linkCopyFailed": "링크를 복사하지 못했습니다",
     "openPublicView": "공개 페이지 열기",
     "shareNeedsAccount": "공개로 공유하려면 계정이 필요합니다.",
+    "shareConfirmEmail": "공개 링크를 켜려면 이메일을 인증하세요.",
+    "shareConfirmEmailLink": "이메일 인증",
     "shareFailed": "공유 설정을 저장하지 못했습니다. 다시 시도해 주세요.",
     "docLanguageAuto": "자동 ({language})",
     "titleRequired": "문서 이름을 입력하세요.",

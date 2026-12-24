@@ -92,6 +92,8 @@
     "linkCopyFailed": "Không sao chép được liên kết",
     "openPublicView": "Mở trang công khai",
     "shareNeedsAccount": "Bạn cần có tài khoản để chia sẻ công khai.",
+    "shareConfirmEmail": "Xác nhận email để bật link công khai.",
+    "shareConfirmEmailLink": "Xác nhận email",
     "shareFailed": "Không lưu được cài đặt chia sẻ. Vui lòng thử lại.",
     "docLanguageAuto": "Tự động ({language})",
     "titleRequired": "Nhập tên tài liệu.",

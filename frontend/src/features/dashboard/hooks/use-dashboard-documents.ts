@@ -196,7 +196,8 @@ export function useDashboardDocuments() {
     if (result.status === 'busy') throw new Error(t('documentBusy'));
     const doc = result.status === 'done' ? result.active.find((item) => item.id === result.id) : undefined;
     if (doc) return doc;
-    throw new Error(failureText(result.status === 'failed' ? result.error : undefined, t('shareFailed')));
+    const cause = result.status === 'failed' ? result.error : undefined;
+    throw new Error(failureText(cause, t('shareFailed')), { cause });
   };
 
   /**

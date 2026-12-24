@@ -1,14 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, Globe, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 import { Dialog } from '@/components/dialog';
 import { LinearProgress } from '@/components/progress';
+import { LinkButton } from '@/components/link-button';
 import { Switch } from '@/components/switch';
 import { TextField } from '@/components/text-field';
+import { emailState, isEmailNotVerified, isPublishBlocked, type EmailState } from '@/lib/auth/email-confirmation';
+import { useAccount } from '@/lib/auth/use-account';
+import { verifyEmailPath } from '@/lib/redirect';
 import type { StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { useShareState } from '../hooks/use-share-state';
@@ -56,6 +60,10 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, on
   const [done, setDone] = useState<'passwordSaved' | 'passwordRemoved' | null>(null);
   const [isCopied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(null);
+  const email = emailState(useAccount({ isCachedEnough: true }));
+  const [refusal, setRefusal] = useState<{ emailThen: EmailState } | null>(null);
+  const confirmLink = useRef<HTMLAnchorElement>(null);
+  const confirmReason = useId();
 
   const passwordInput = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
   const setPasswordInput = useCallback((input: HTMLInputElement | HTMLTextAreaElement | null) => {
@@ -68,6 +76,12 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, on
   const path = publicPath({ ownerUsername: doc.ownerUsername, slug: sharing?.slug ?? doc.slug }, username);
   const url = `${window.location.origin}${path}`;
   const isLocked = check !== 'done' || saving !== null || isBusy;
+  const isBlocked = sharing !== null && isPublishBlocked({ isPublic: sharing.isPublic, email, refusal });
+
+  // The switch that was pressed is disabled now: go on to what can be done about it.
+  useEffect(() => {
+    if (refusal) confirmLink.current?.focus();
+  }, [refusal]);
 
   const save = async (at: Place, patch: SharePatch, busy: Place | 'removal' = at): Promise<boolean> => {
     setSaving(busy);
@@ -78,7 +92,9 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, on
       if (saved) confirm(saved);
       return saved !== null;
     } catch (failure) {
-      setError({ at, text: failure instanceof Error ? failure.message : t('shareFailed') });
+      // Not an error to show: the explanation under the switch says why and what to do.
+      if (isEmailNotVerified(failure)) setRefusal({ emailThen: email });
+      else setError({ at, text: failure instanceof Error ? failure.message : t('shareFailed') });
       // The answer may be what got lost: ask what the document is like now.
       recheck();
       return false;
@@ -188,11 +204,27 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, on
               <Switch
                 isSelected={sharing.isPublic}
                 isReadOnly={isLocked}
+                isDisabled={isBlocked}
+                aria-describedby={isBlocked ? confirmReason : undefined}
                 autoFocus
                 onChange={(isPublic) => void save('public', { isPublic })}
               >
                 {t('sharePublicToggle')}
               </Switch>
+              {isBlocked ? (
+                <div className={styles.row}>
+                  <p id={confirmReason} className={styles.note}>
+                    {t('shareConfirmEmail')}
+                  </p>
+                  <LinkButton
+                    ref={confirmLink}
+                    variant="text"
+                    href={verifyEmailPath(`${window.location.pathname}${window.location.search}`)}
+                  >
+                    {t('shareConfirmEmailLink')}
+                  </LinkButton>
+                </div>
+              ) : null}
               {errorAt('public')}
             </div>
 

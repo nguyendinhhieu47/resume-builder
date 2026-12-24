@@ -92,6 +92,8 @@
     "linkCopyFailed": "無法複製連結",
     "openPublicView": "開啟公開頁面",
     "shareNeedsAccount": "需要註冊帳號才能公開分享。",
+    "shareConfirmEmail": "驗證電子郵件後才能開啟公開連結。",
+    "shareConfirmEmailLink": "驗證電子郵件",
     "shareFailed": "無法儲存分享設定，請再試一次。",
     "docLanguageAuto": "自動（{language}）",
     "titleRequired": "請輸入文件名稱。",

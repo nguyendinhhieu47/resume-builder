@@ -92,6 +92,8 @@
     "linkCopyFailed": "Could not copy the link",
     "openPublicView": "Open Public View",
     "shareNeedsAccount": "You need an account to share publicly.",
+    "shareConfirmEmail": "Confirm your email to turn on the public link.",
+    "shareConfirmEmailLink": "Confirm email",
     "shareFailed": "Could not save the share settings. Please try again.",
     "docLanguageAuto": "Automatic ({language})",
     "titleRequired": "Enter a document name.",

@@ -92,6 +92,8 @@
     "linkCopyFailed": "リンクをコピーできませんでした",
     "openPublicView": "公開ページを開く",
     "shareNeedsAccount": "公開で共有するにはアカウントが必要です。",
+    "shareConfirmEmail": "公開リンクを有効にするには、メールアドレスを確認してください。",
+    "shareConfirmEmailLink": "メールアドレスを確認",
     "shareFailed": "共有設定を保存できませんでした。もう一度お試しください。",
     "docLanguageAuto": "自動（{language}）",
     "titleRequired": "文書名を入力してください。",
