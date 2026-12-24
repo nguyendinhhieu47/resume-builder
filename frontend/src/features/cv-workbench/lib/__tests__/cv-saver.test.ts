@@ -113,6 +113,23 @@ test('typed after a reload with the session over, the text waits for its author'
   assert.deepEqual(keys(browser.local).filter((key) => key.startsWith('ezcv_guest')), []);
 });
 
+test('an unsent edit survives when another CV is edited before it could be sent', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const first = builder('doc-1');
+  const second = builder('doc-2');
+  browser.signIn(null);
+  await first.edit('sửa CV một');
+  await second.edit('sửa CV hai');
+  await second.edit('sửa CV hai, thêm');
+  browser.signIn(ANN);
+  browser.respond = (_method, path) => ({ status: 200, body: { ...cvOf('cũ'), id: path.split('/').at(-1) } });
+  for (const [docId, text] of [['doc-1', 'sửa CV một'], ['doc-2', 'sửa CV hai, thêm']]) {
+    const loaded = await loadBuilderDocument({ docId });
+    assert.deepEqual([loaded.cv?.content.personalInfo.fullName, loaded.unsaved, loaded.baseUpdatedAt], [text, true, T0]);
+  }
+});
+
 test('a CV that is not a document yet is not created for somebody else', async (t) => {
   const browser = stubBrowser(t);
   browser.signIn(ANN);

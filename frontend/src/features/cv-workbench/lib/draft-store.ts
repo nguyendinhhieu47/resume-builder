@@ -4,11 +4,30 @@
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
-import { readScopeJson, writeScopeRaw } from '../../../lib/workspace/scope-storage.ts';
-import { getWorkspaceScope, WORKSPACE_KEYS } from '../../../lib/workspace/storage.ts';
-import { documentFingerprint, type WriteLog } from './document-sync.ts';
-import type { DraftRecord } from './draft-recovery.ts';
-import type { SaveSession } from './save-session.ts';
+import { readScopeJson, writeScopeRaw } from '@/lib/workspace/scope-storage';
+import { getLocalDocuments, saveLocalDocuments } from '@/lib/workspace/local-documents';
+import { applyUnsentPatch } from '@/lib/workspace/local-edits';
+import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from '@/lib/workspace/storage';
+import { documentFingerprint, type WriteLog } from './document-sync';
+import type { DraftRecord } from './draft-recovery';
+import type { SaveSession } from './save-session';
+
+/**
+ * There is one draft per person. An unsent one of another document may be the only copy of that
+ * edit, so it moves to the document's own record before this CV takes its place.
+ */
+function keepOtherDraft(scope: WorkspaceScope, id: string): void {
+  const draft = readScopeJson<DraftRecord | null>(scope, WORKSPACE_KEYS.activeDraft, null);
+  if (!draft?.content || draft.id === id || draft.unsent !== true) return;
+  const docs = getLocalDocuments(scope);
+  const doc = docs.find((item) => item.id === draft.id);
+  // A CV that is not a document has no record to move to.
+  if (!doc && !draft.serverUpdatedAt) return;
+  if (doc?.localEdit && Date.parse(doc.updatedAt) > Date.parse(draft.draftSavedAt ?? '')) return;
+  const { title, templateId, designConfig, content, serverUpdatedAt } = draft;
+  const next = applyUnsentPatch(draft.id, doc, { title, templateId, designConfig, content, expectedUpdatedAt: serverUpdatedAt });
+  if (next) saveLocalDocuments([next, ...docs.filter((item) => item !== doc)], scope);
+}
 
 /** Returns whether the browser kept it. */
 export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetail): boolean {
@@ -23,12 +42,15 @@ export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetai
     serverUpdatedAt: session.serverUpdatedAt,
     unsent: !writeLog.isConfirmed(documentFingerprint(cv)),
   };
-  return writeScopeRaw(session.owner.scope(), WORKSPACE_KEYS.activeDraft, JSON.stringify(draft));
+  const scope = session.owner.scope();
+  keepOtherDraft(scope, draft.id);
+  return writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, JSON.stringify(draft));
 }
 
 /**
- * Works without the editor, which may be gone by then. The server has taken this content: a draft that holds exactly that is no longer unsent. `scope`
- * is the part of the browser's data of whoever made the draft.
+ * The server has taken this content: a draft that holds exactly that is no longer unsent. Works
+ * without the editor, which may be gone by then. `scope` is the part of the browser's data of
+ * whoever made the draft.
  */
 export function settleStoredDraft(
   docId: string,

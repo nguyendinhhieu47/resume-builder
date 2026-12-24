@@ -5,7 +5,10 @@ import { WORKSPACE_KEYS, readScopedJson, writeScopedJson } from '../../../../lib
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
 import { documentFingerprint } from '../document-sync.ts';
 import type { DraftRecord } from '../draft-recovery.ts';
-import { settleStoredDraft } from '../draft-store.ts';
+import { resolveSourceImports } from '../../../../lib/workspace/__tests__/stub-browser.ts';
+
+resolveSourceImports();
+const { settleStoredDraft } = await import('../draft-store.ts');
 
 const T1 = '2026-12-02T00:00:00.000Z';
 const cv = (name: string, id = 'doc-1') =>
