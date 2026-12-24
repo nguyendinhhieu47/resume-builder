@@ -9,6 +9,7 @@ import 'server-only';
 import { cookies, headers } from 'next/headers';
 import type { z } from 'zod';
 
+import { readAccountAnswer } from '@/lib/auth/account-answer';
 import { unavailableResult, type AccountResult } from '@/lib/auth/account-result';
 import { backendClientIpHeaders } from '@/lib/auth/security-helpers';
 import { backendApiUrl } from '@/lib/env.server';
@@ -24,8 +25,6 @@ export interface AccountApiInit<T> {
   /** Reads the answer; without it `data` is null, which fits the 202 and 204 endpoints. */
   schema?: z.ZodType<T>;
 }
-
-const number = (value: unknown) => (typeof value === 'number' ? value : undefined);
 
 export async function callAccountApi<T = null>(
   path: string,
@@ -44,18 +43,7 @@ export async function callAccountApi<T = null>(
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!res.ok) {
-      const error = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-      return {
-        ok: false,
-        code: typeof error.code === 'string' ? error.code : 'UNKNOWN_ERROR',
-        meta: {
-          attemptsLeft: number(error.attemptsLeft),
-          retryAfterSeconds: number(error.retryAfterSeconds),
-        },
-      };
-    }
-    return { ok: true, data: schema ? schema.parse(await res.json()) : (null as T) };
+    return await readAccountAnswer(res, path, schema);
   } catch {
     return unavailableResult;
   }

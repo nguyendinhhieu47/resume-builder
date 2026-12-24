@@ -103,10 +103,14 @@ export const AuthUserSchema = z.object({
   emailVerified: z.boolean().default(false),
   /** Whether this server can send email; without it nobody is asked to confirm an address. */
   emailServiceEnabled: z.boolean().default(false),
-  /** `/auth/me` only: the new address of an email change that waits for its code. */
-  pendingEmail: z.string().nullable().optional(),
-  /** `/auth/me` only: when another code may be sent. Set, even in the past, while a code is live. */
+  // The next three come with `/auth/me` and the calls that answer like it. The times say when
+  // another code may be sent, and are set, even in the past, while the code is live.
+  /** For the code that confirms `email`. */
   resendAvailableAt: z.string().nullable().optional(),
+  /** The new address of an email change that waits for its code. */
+  pendingEmail: z.string().nullable().optional(),
+  /** For the code sent to `pendingEmail`. */
+  pendingEmailResendAvailableAt: z.string().nullable().optional(),
 });
 
 export const GuestSummarySchema = z.object({

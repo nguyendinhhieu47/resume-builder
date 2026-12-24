@@ -129,6 +129,19 @@ test('another account in this browser never shows the previous one', async () =>
   assert.equal(store.getSnapshot().account, null);
 });
 
+test('a late update for the previous account does not replace the present one', async () => {
+  const { store, pending, session } = setup();
+  session.id = 'u2';
+  const loading = store.load();
+  pending[0].resolve(user({ id: 'u2' }));
+  await loading;
+  store.update(user({ emailVerified: true }));
+  assert.equal(store.getSnapshot().account?.id, 'u2');
+  session.id = null;
+  store.update(user());
+  assert.equal(store.getSnapshot().status, 'signed-out');
+});
+
 test('sync asks only when the signed-in person changed', async () => {
   const { store, calls, pending, session } = setup();
   const loading = store.load();

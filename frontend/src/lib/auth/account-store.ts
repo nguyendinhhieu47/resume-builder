@@ -95,8 +95,12 @@ export function createAccountStore({ fetchMe, refresh, currentUserId }: AccountS
       if (userId && (snapshot.account?.id === userId || snapshot === UNAVAILABLE)) return Promise.resolve();
       return inFlight ?? reload();
     },
-    /** Shows what an account call returned; fields it left out keep their value. */
+    /**
+     * Shows what an account call returned; fields it left out keep their value. An answer for
+     * somebody who is no longer signed in here comes too late to matter.
+     */
     update(user: AuthUser) {
+      if (user.id !== currentUserId()) return;
       latest++;
       show({ status: 'ready', account: { ...getSnapshot().account, ...user } });
     },
