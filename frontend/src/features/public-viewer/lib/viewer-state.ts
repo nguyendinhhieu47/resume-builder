@@ -72,3 +72,17 @@ export function afterLoad(
     attempt: prev.status === 'network' ? prev.attempt + 1 : 0,
   };
 }
+
+/**
+ * Like afterLoad, but a link that has moved is followed first: before a copy on this device or a
+ * password gate can stand in for it. `null` leaves the screen as it is while the page moves.
+ */
+export function screenAfterLoad(
+  prev: PublicViewerState,
+  outcome: LoadOutcome,
+  request: LoadRequest,
+  follow: (error: unknown) => boolean
+): PublicViewerState | null {
+  if ('error' in outcome && follow(outcome.error)) return null;
+  return afterLoad(prev, outcome, request);
+}

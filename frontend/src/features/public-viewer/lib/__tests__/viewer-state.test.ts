@@ -3,7 +3,7 @@ import test from 'node:test';
 
 import { ApiError } from '../../../../lib/api-client.ts';
 import type { StoredDocumentRecord } from '../../../../lib/workspace/types.ts';
-import { afterLoad, openableKind, type PublicViewerState } from '../viewer-state.ts';
+import { afterLoad, openableKind, screenAfterLoad, type PublicViewerState } from '../viewer-state.ts';
 
 const resume = {
   slug: 'a',
@@ -81,4 +81,20 @@ test('the local copy stands in only when no password was given', () => {
   assert.equal(afterLoad(loading, fail(403), local).status, 'locked');
   assert.equal(afterLoad(locked, offline, { ...local, withPassword: true }).status, 'locked');
   assert.equal(afterLoad(loading, offline, { ...local, username: 'minh' }).status, 'network');
+});
+
+test('a moved link is followed before the local copy and before the password gate', () => {
+  const moved = { error: new ApiError(404, 'USERNAME_CHANGED', 'x', { username: 'lan-moi' }) };
+  const asked: unknown[] = [];
+  const follow = (error: unknown) => asked.push(error) > 0;
+  const local = { ...request, localDocs: [resume] };
+  assert.equal(screenAfterLoad(loading, moved, local, follow), null);
+  assert.equal(screenAfterLoad(locked, moved, { ...request, withPassword: true }, follow), null);
+  assert.deepEqual(asked, [moved.error, moved.error]);
+});
+
+test('an answer that does not move shows its screen, and a document is never asked about', () => {
+  assert.deepEqual(screenAfterLoad(loading, fail(404), request, () => false), { status: 'not-found' });
+  const follow = () => assert.fail('nothing to follow');
+  assert.equal(screenAfterLoad(loading, { doc: resume }, request, follow)?.status, 'ready');
 });

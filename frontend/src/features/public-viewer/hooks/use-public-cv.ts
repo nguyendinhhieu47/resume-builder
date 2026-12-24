@@ -8,7 +8,7 @@ import { getLocalDocuments, readClientUserCookie, type StoredDocumentRecord } fr
 
 import { createMoveMemory, movedLink } from '../lib/moved-link';
 import { passwordHeader } from '../lib/password-header';
-import { afterLoad, type LoadOutcome, type PublicViewerState } from '../lib/viewer-state';
+import { screenAfterLoad, type LoadOutcome, type PublicViewerState } from '../lib/viewer-state';
 
 const TIMEOUT_MS = 10_000;
 
@@ -39,6 +39,8 @@ export function usePublicCv(username: string, slug: string) {
   const [state, setState] = useState<PublicViewerState>({ status: 'loading' });
   const [isBusy, setBusy] = useState(false);
   const busy = useRef(false);
+  /** The state as last set, for the next load to go on from. */
+  const shown = useRef<PublicViewerState>({ status: 'loading' });
   const router = useRouter();
 
   /**
@@ -67,11 +69,8 @@ export function usePublicCv(username: string, slug: string) {
       try {
         outcome = { doc: await fetchPublicDocument(username, slug, password) };
       } catch (error) {
-        // Before anything else is tried: the screen stays as it is while the page moves.
-        if (follow(error)) return;
         outcome = { error };
       }
-      moves.settle(window.location.pathname);
       const request = {
         username,
         slug,
@@ -79,7 +78,13 @@ export function usePublicCv(username: string, slug: string) {
         localDocs: getLocalDocuments(),
         signedInAs: readClientUserCookie()?.username,
       };
-      setState((prev) => afterLoad(prev, outcome, request));
+      // Decided outside setState, which may run its function twice: following is a side effect.
+      const next = screenAfterLoad(shown.current, outcome, request, follow);
+      // Moving: stays busy, on the screen it has.
+      if (!next) return;
+      moves.settle(window.location.pathname);
+      shown.current = next;
+      setState(next);
       busy.current = false;
       setBusy(false);
     },
