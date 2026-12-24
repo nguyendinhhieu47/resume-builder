@@ -160,9 +160,6 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
 
   const getScoreColor = (val: number) => statusAccentVar(atsScoreStatus(val));
 
-  const displayScore =
-    aiReview && aiReview.mode === 'hybrid' ? aiReview.combinedScore : score;
-
   const aiIssues = aiReview?.mode === 'hybrid' ? aiReview.issues : [];
   const totalFixableCount =
     localizedWarnings.length + localizedSuggestions.length + aiIssues.length;
@@ -189,17 +186,17 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
         <div className={styles.scoreCircleWrap}>
           <div
             className={styles.scoreNumber}
-            style={{ color: getScoreColor(displayScore) }}
+            style={{ color: getScoreColor(score) }}
           >
-            {displayScore}
+            {score}
           </div>
           <div className={styles.scoreDetails}>
             <span className={styles.scoreLabel}>
-              {aiReview?.mode === 'hybrid' ? t('hybridScoreLabel') : t('scoreLabel')}
+              {t('scoreLabel')}
             </span>
             <span
               className={styles.scoreStatus}
-              style={{ color: getScoreColor(displayScore) }}
+              style={{ color: getScoreColor(score) }}
             >
               {status === 'OPTIMAL' && (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
@@ -231,6 +228,15 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
             <strong style={{ color: getScoreColor(breakdown.keywordMatch) }}>
               {breakdown.keywordMatch}%
             </strong>
+            {/* Beside the score, not in place of it: the top bar shows the same number. */}
+            {aiReview?.mode === 'hybrid' ? (
+              <>
+                {' · '}{t('hybridScoreLabel')}:{' '}
+                <strong style={{ color: getScoreColor(aiReview.combinedScore) }}>
+                  {aiReview.combinedScore}
+                </strong>
+              </>
+            ) : null}
             {aiReview?.mode === 'hybrid' && aiReview.aiScore != null ? (
               <>
                 {' · '}AI:{' '}

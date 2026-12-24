@@ -176,6 +176,7 @@ export function ButtonsSection() {
         <div key={size} className={styles.row}>
           <Fab size={size} icon={<Plus />} aria-label={`Create, ${size}`} />
           <Fab size={size} icon={<Plus />} label="Create new CV" />
+          <Fab size={size} variant="filled" icon={<Plus />} label="Filled" />
           <Fab size={size} icon={<Plus />} label="Disabled" isDisabled />
         </div>
       ))}

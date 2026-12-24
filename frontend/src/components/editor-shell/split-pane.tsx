@@ -96,7 +96,8 @@ export function SplitPane({
 
   // Pointer capture sends every later event here, so there are no window listeners to remove.
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0) return;
+    // A second finger neither takes over the drag nor starts another one.
+    if (event.button !== 0 || drag.current) return;
     event.preventDefault(); // No text selection while dragging.
     event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -114,11 +115,12 @@ export function SplitPane({
   };
 
   // Release, cancel and a hidden splitter all end in lostpointercapture.
-  const handleDragEnd = () => {
-    const moved = drag.current?.ratio;
+  const handleDragEnd = (event: PointerEvent<HTMLDivElement>) => {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    const moved = drag.current.ratio;
     drag.current = null;
     setDragging(false);
-    if (moved != null) store(storageKey, moved);
+    if (moved !== null) store(storageKey, moved);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

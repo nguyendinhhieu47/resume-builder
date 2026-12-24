@@ -51,6 +51,7 @@
 
 .body {
   padding: var(--p-sp-20);
+  padding-bottom: calc(var(--p-sp-20) + var(--editor-panel-end-space, 0px));
   display: flex;
   flex-direction: column;
   gap: var(--p-sp-24);
