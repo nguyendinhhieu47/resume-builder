@@ -19,17 +19,26 @@
   outline: none;
 }
 
+/* As wide as the view and stuck to its left side too, so that the controls stay in view while a page
+   wider than the canvas is scrolled sideways. */
 .controls {
   position: sticky;
   top: 8px;
+  left: 0;
   z-index: 20;
   display: flex;
   flex: none;
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  max-width: 100%;
+  width: 100%;
   margin-bottom: 20px;
+  /* Presses beside the controls reach the page below. */
+  pointer-events: none;
+}
+
+.controls > * {
+  pointer-events: auto;
 }
 
 .pagesStack {

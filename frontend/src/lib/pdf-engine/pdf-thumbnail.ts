@@ -12,6 +12,7 @@ import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-le
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage } from '@/i18n/locales';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
+import { loadPdfJs } from '@/lib/load-pdfjs';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
 import { registerWorkspaceCleanupHook } from '@/lib/workspace/storage';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
@@ -19,17 +20,6 @@ import { generateCoverLetterPdfBlob } from './cover-letter-pdf-document';
 import { generateResumePdfBlob, type ResumePdfLabels } from './resume-pdf-document';
 
 const THUMB_WIDTH = 380;
-
-let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
-function getPdfJs() {
-  if (!pdfjsPromise) {
-    pdfjsPromise = import('pdfjs-dist').then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-      return pdfjs;
-    });
-  }
-  return pdfjsPromise;
-}
 
 /** Fast FNV-1a hash over serializable input. */
 function fnv1aHash(payload: unknown): string {
@@ -87,7 +77,7 @@ async function renderBlobFirstPageDataUrl(
 
   const job = enqueueRender(async () => {
     const blob = await produceBlob();
-    const [pdfjs, arrayBuf] = await Promise.all([getPdfJs(), blob.arrayBuffer()]);
+    const [pdfjs, arrayBuf] = await Promise.all([loadPdfJs(), blob.arrayBuffer()]);
     const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuf) });
     const pdfDoc = await loadingTask.promise;
 

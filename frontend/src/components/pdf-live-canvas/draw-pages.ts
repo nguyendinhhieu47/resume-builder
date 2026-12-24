@@ -4,6 +4,8 @@
  * `canvas.toBlob` + `URL.createObjectURL` instead of a synchronous Base64 PNG.
  */
 
+import { loadPdfJs } from '@/lib/load-pdfjs';
+
 import { PAGE_CSS_WIDTH } from './fit-zoom';
 
 export interface PageBitmap {
@@ -13,31 +15,8 @@ export interface PageBitmap {
   objectUrl: string;
 }
 
-const WORKER_URL = '/pdf.worker.min.mjs';
 /** Width of A4 in points. */
 const PAGE_PT_WIDTH = 595.28;
-
-let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
-
-/** Loads PDF.js once. After a failure the next call tries again. */
-export function loadPdfJs() {
-  pdfjsPromise ??= Promise.all([
-    import('pdfjs-dist'),
-    // PDF.js remembers for ever that its worker did not load, so it only gets to try when it can.
-    fetch(WORKER_URL, { method: 'HEAD' }).then((response) => {
-      if (!response.ok) throw new Error(`The PDF.js worker did not load (${response.status})`);
-    }),
-  ])
-    .then(([pdfjs]) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = WORKER_URL;
-      return pdfjs;
-    })
-    .catch((error) => {
-      pdfjsPromise = null;
-      throw error;
-    });
-  return pdfjsPromise;
-}
 
 function canvasToObjectUrl(canvas: HTMLCanvasElement): Promise<string> {
   return new Promise((resolve) => {

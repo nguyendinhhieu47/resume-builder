@@ -8,10 +8,11 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
+import { loadPdfJs } from '@/lib/load-pdfjs';
 import { COMPACT_LAYOUT_QUERY, matchesMediaQuery } from '@/lib/use-media-query';
 
 import { A4DocumentSkeleton } from '../skeleton';
-import { drawPages, loadPdfJs, revokeBitmaps, type PageBitmap } from './draw-pages';
+import { drawPages, revokeBitmaps, type PageBitmap } from './draw-pages';
 import { NO_FAILURE, afterCount, afterRetry } from './failure-alert';
 import { PAGE_CSS_WIDTH, computeFitZoom, minZoomFor } from './fit-zoom';
 import { PreviewFailure } from './preview-failure';
