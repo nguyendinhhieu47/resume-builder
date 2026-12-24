@@ -23,7 +23,7 @@
     "downloadPdf": "PDF をダウンロード",
     "moreActions": "その他の操作",
     "updatedAt": "更新日: {date}",
-    "atsLabel": "· ATS {score}%",
+    "atsLabel": "ATS {score}%",
     "viewsDownloads": "· 閲覧 {views} · DL {downloads}",
     "restore": "復元",
     "openEditor": "エディタを開く",

@@ -23,7 +23,7 @@
     "downloadPdf": "Tải xuống PDF",
     "moreActions": "Tùy chọn khác",
     "updatedAt": "Cập nhật {date}",
-    "atsLabel": "· ATS {score}%",
+    "atsLabel": "ATS {score}%",
     "viewsDownloads": "· {views} lượt xem · {downloads} lượt tải",
     "restore": "Khôi phục",
     "openEditor": "Mở trình soạn thảo",

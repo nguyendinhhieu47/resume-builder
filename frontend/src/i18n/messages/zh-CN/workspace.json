@@ -23,7 +23,7 @@
     "downloadPdf": "下载 PDF",
     "moreActions": "更多操作",
     "updatedAt": "更新于 {date}",
-    "atsLabel": "· ATS {score}%",
+    "atsLabel": "ATS {score}%",
     "viewsDownloads": "· {views} 次浏览 · {downloads} 次下载",
     "restore": "恢复",
     "openEditor": "打开编辑器",

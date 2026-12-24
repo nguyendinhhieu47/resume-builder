@@ -23,7 +23,7 @@
     "downloadPdf": "Download PDF",
     "moreActions": "More options",
     "updatedAt": "Updated {date}",
-    "atsLabel": "· ATS {score}%",
+    "atsLabel": "ATS {score}%",
     "viewsDownloads": "· {views} views · {downloads} downloads",
     "restore": "Restore",
     "openEditor": "Open Editor",

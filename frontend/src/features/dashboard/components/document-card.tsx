@@ -355,9 +355,12 @@ export function DocumentCard({
               <span>·</span>
               <span>{t('updatedAt', { date: formatLocalizedDate(doc.updatedAt, locale) })}</span>
               {doc.docType === 'resume' && typeof doc.atsScore === 'number' && (
-                <span className={styles.metaPill} data-status={atsScoreStatus(doc.atsScore)}>
-                  {t('atsLabel', { score: doc.atsScore })}
-                </span>
+                <>
+                  <span>·</span>
+                  <span className={styles.metaPill} data-status={atsScoreStatus(doc.atsScore)}>
+                    {t('atsLabel', { score: doc.atsScore })}
+                  </span>
+                </>
               )}
             </div>
             <div className={styles.badgeRow}>{statusBadge}</div>
@@ -490,9 +493,12 @@ export function DocumentCard({
           <span>·</span>
           <span>{t('updatedAt', { date: formatLocalizedDate(doc.updatedAt, locale) })}</span>
           {doc.docType === 'resume' && typeof doc.atsScore === 'number' && (
-            <span className={styles.metaPill} data-status={atsScoreStatus(doc.atsScore)}>
-              {t('atsLabel', { score: doc.atsScore })}
-            </span>
+            <>
+              <span>·</span>
+              <span className={styles.metaPill} data-status={atsScoreStatus(doc.atsScore)}>
+                {t('atsLabel', { score: doc.atsScore })}
+              </span>
+            </>
           )}
         </div>
 

@@ -133,6 +133,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border-secondary);
   font-family: var(--p-font-mono);
@@ -155,6 +156,7 @@
 }
 
 .colCount {
+  flex-shrink: 0;
   padding: 2px 8px;
   font-size: 10px;
 }

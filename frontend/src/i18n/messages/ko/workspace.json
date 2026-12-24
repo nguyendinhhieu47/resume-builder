@@ -23,7 +23,7 @@
     "downloadPdf": "PDF 다운로드",
     "moreActions": "더 보기",
     "updatedAt": "업데이트: {date}",
-    "atsLabel": "· ATS {score}%",
+    "atsLabel": "ATS {score}%",
     "viewsDownloads": "· 조회 {views} · 다운로드 {downloads}",
     "restore": "복구",
     "openEditor": "에디터 열기",
