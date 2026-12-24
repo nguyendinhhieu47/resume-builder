@@ -1,3 +1,4 @@
+import { beginGuest, markTabGuest, readDeviceGuest, readTabGuest, replaceGuest } from './guest-identity.ts';
 import { readScopeJson, readScopeRaw, removeScopeKey, writeScopeRaw } from './scope-storage.ts';
 import { moveGuestKeys } from './shared-pc-transfer.ts';
 import { readClientUserCookie, type StoredDocumentRecord } from './types.ts';
@@ -48,15 +49,24 @@ export interface WorkspaceScope {
 /** Whose data was cleared. An account that is signed out keeps its own when a guest's goes. */
 export type ClearedWork = 'guest' | 'everyone';
 
-const cleanupHooks = new Set<(whose: ClearedWork) => void>();
-const sessionEndHooks = new Set<(whose: ClearedWork) => void>();
+export interface ClearOptions {
+  /**
+   * Another tab has cleared this browser, and this one only its own part: whoever came after that
+   * may have begun already.
+   */
+  isElsewhere?: boolean;
+}
+
+type CleanupHook = (whose: ClearedWork, options: ClearOptions) => void;
+const cleanupHooks = new Set<CleanupHook>();
+const sessionEndHooks = new Set<CleanupHook>();
 
 /**
  * Runs `fn` when this browser is cleared. With `whenSessionEnds` also when the session ran out:
  * for what is in memory and must not wait for the next person, but not for unsaved work.
  */
 export function registerWorkspaceCleanupHook(
-  fn: (whose: ClearedWork) => void,
+  fn: CleanupHook,
   { whenSessionEnds = false }: { whenSessionEnds?: boolean } = {}
 ): () => void {
   cleanupHooks.add(fn);
@@ -67,13 +77,12 @@ export function registerWorkspaceCleanupHook(
   };
 }
 
-const runCleanupHooks = (whose: ClearedWork) => runHooks(cleanupHooks, whose);
 export const runSessionEndHooks = () => runHooks(sessionEndHooks, 'everyone');
 
-function runHooks(hooks: ReadonlySet<(whose: ClearedWork) => void>, whose: ClearedWork): void {
+function runHooks(hooks: ReadonlySet<CleanupHook>, whose: ClearedWork, options: ClearOptions = {}): void {
   for (const fn of hooks) {
     try {
-      fn(whose);
+      fn(whose, options);
     } catch {
       // Ignore cleanup hook errors
     }
@@ -109,15 +118,21 @@ export function setSharedPcMode(enabled: boolean): boolean {
   try {
     const { localStorage: local, sessionStorage: session } = window;
     if (!enabled) {
-      return moveGuestKeys(session, local, GUEST_PREFIX, () =>
-        session.removeItem(SHARED_PC_MODE_KEY)
-      );
+      // Somebody else is the guest by now: this tab's part must not become theirs.
+      if (readTabGuest() !== readDeviceGuest()) return false;
+      return moveGuestKeys(session, local, GUEST_PREFIX, () => {
+        session.removeItem(SHARED_PC_MODE_KEY);
+        markTabGuest(null);
+      });
     }
-    const moved = moveGuestKeys(local, session, GUEST_PREFIX, () =>
-      session.setItem(SHARED_PC_MODE_KEY, '1')
-    );
+    const moved = moveGuestKeys(local, session, GUEST_PREFIX, () => {
+      markTabGuest(beginGuest());
+      session.setItem(SHARED_PC_MODE_KEY, '1');
+    });
     if (moved) {
       for (const legacyKey of LEGACY_WORKSPACE_KEYS) local.removeItem(legacyKey);
+    } else {
+      markTabGuest(null);
     }
     return moved;
   } catch {
@@ -278,59 +293,40 @@ export function purgeLegacySharedKeys(): void {
   }
 }
 
-export function clearGuestWorkspaceClientData(): void {
-  if (typeof window === 'undefined') {
-    runCleanupHooks('guest');
-    return;
-  }
-  for (const storage of [window.localStorage, window.sessionStorage]) {
-    if (!storage) continue;
+/** Removes what is under the prefixes, and what is noted about a guest. */
+function clearStorages(prefixes: readonly string[], { isElsewhere = false }: ClearOptions): void {
+  for (const name of ['localStorage', 'sessionStorage'] as const) {
     try {
+      const storage = window[name];
+      // What an editor of this tab wrote again meanwhile goes; whoever is here now keeps theirs.
+      const isOthers = isElsewhere && name === 'localStorage';
+      const kept = isOthers ? [GUEST_PREFIX, getWorkspaceScope().prefix] : [];
+      const starts = (key: string, list: readonly string[]) => list.some((prefix) => key.startsWith(prefix));
       for (const key of listStorageKeys(storage)) {
-        if (key.startsWith(GUEST_PREFIX)) {
-          storage.removeItem(key);
-        }
+        if (starts(key, prefixes) && !starts(key, kept)) storage.removeItem(key);
       }
-      for (const legacyKey of LEGACY_WORKSPACE_KEYS) {
-        storage.removeItem(legacyKey);
-      }
-      storage.removeItem(GUEST_MARKER_KEY);
-      storage.removeItem(GUEST_CHOICE_KEY);
-      storage.removeItem(LOCAL_MIGRATED_KEY);
-      storage.removeItem(SHARED_PC_MODE_KEY);
+      if (isOthers) continue;
+      const notes = [GUEST_MARKER_KEY, GUEST_CHOICE_KEY, LOCAL_MIGRATED_KEY, SHARED_PC_MODE_KEY];
+      for (const key of [...LEGACY_WORKSPACE_KEYS, ...notes]) storage.removeItem(key);
     } catch {
-      // Ignore storage errors
+      // Blocked storage.
     }
   }
-  const activeUser = readClientUserCookie();
-  if (!activeUser || activeUser.isAnonymous) {
-    runCleanupHooks('guest');
+  try {
+    markTabGuest(null);
+  } catch {
+    // Blocked storage.
   }
+  if (!isElsewhere) replaceGuest();
 }
 
-export function clearAllWorkspaceClientData(): void {
-  if (typeof window === 'undefined') {
-    runCleanupHooks('everyone');
-    return;
-  }
-  for (const storage of [window.localStorage, window.sessionStorage]) {
-    if (!storage) continue;
-    try {
-      for (const key of listStorageKeys(storage)) {
-        if (key.startsWith(USER_PREFIX) || key.startsWith(GUEST_PREFIX)) {
-          storage.removeItem(key);
-        }
-      }
-      for (const legacyKey of LEGACY_WORKSPACE_KEYS) {
-        storage.removeItem(legacyKey);
-      }
-      storage.removeItem(GUEST_MARKER_KEY);
-      storage.removeItem(GUEST_CHOICE_KEY);
-      storage.removeItem(LOCAL_MIGRATED_KEY);
-      storage.removeItem(SHARED_PC_MODE_KEY);
-    } catch {
-      // Ignore storage errors
-    }
-  }
-  runCleanupHooks('everyone');
+export function clearGuestWorkspaceClientData(options: ClearOptions = {}): void {
+  if (typeof window !== 'undefined') clearStorages([GUEST_PREFIX], options);
+  const activeUser = readClientUserCookie();
+  if (!activeUser || activeUser.isAnonymous) runHooks(cleanupHooks, 'guest', options);
+}
+
+export function clearAllWorkspaceClientData(options: ClearOptions = {}): void {
+  if (typeof window !== 'undefined') clearStorages([USER_PREFIX, GUEST_PREFIX], options);
+  runHooks(cleanupHooks, 'everyone', options);
 }

@@ -58,13 +58,13 @@ export function useWorkspaceSession(): WorkspaceSession {
 
   useEffect(() => {
     // Not settled yet when another tab signed in, or when there was no room before.
-    if (user && !user.isAnonymous) settleGuestWork();
+    settleGuestWork();
   }, [user]);
 
   useEffect(
     () =>
       subscribeAuthBroadcast((kind) => {
-        clearWorkspaceFor(kind);
+        clearWorkspaceFor(kind, { isElsewhere: true });
         if (kind === 'logout') {
           router.replace('/login');
           router.refresh();

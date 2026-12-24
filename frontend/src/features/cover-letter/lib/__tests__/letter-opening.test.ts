@@ -355,6 +355,45 @@ for (const kept of [true, false]) {
   });
 }
 
+for (const isDocument of [true, false]) {
+  for (const bobKeeps of [true, false]) {
+    const name = `${isDocument ? 'saved' : 'not a document yet'}, Bob ${bobKeeps ? 'keeps' : 'does not keep'}`;
+    test(`a letter left open by an earlier guest does not follow the next one: ${name}`, async (t) => {
+      const { browser, server, openNew } = await setUp(t);
+      server.docs.clear();
+      clearAllWorkspaceClientData();
+      server.signIn({ id: 'guest-a', isAnonymous: true });
+      const page = await openNew();
+      if (!isDocument) server.before = offline;
+      page.type('của người thứ nhất');
+      await wait();
+      server.before = null;
+
+      const signIn = (guestId: string, user: typeof ANN, kept: boolean) => {
+        noteGuestChoice(kept);
+        if (kept) server.merge(guestId, user.id);
+        else for (const [id, doc] of server.docs) if (doc.userId === guestId) server.docs.delete(id);
+        server.signIn(user);
+        settleGuestWork();
+      };
+      signIn('guest-a', ANN, false);
+      clearAllWorkspaceClientData();
+      server.signIn({ id: 'guest-b', isAnonymous: true });
+      createWorkOwner();
+      signIn('guest-b', { id: 'bob', rememberMe: true }, bobKeeps);
+
+      page.type('của người thứ nhất, gõ sau');
+      await wait();
+      page.session.saver.flush();
+      await wait();
+      assert.deepEqual([page.problems.at(-1), page.states.at(-1), isTextKept(page.session)], ['discarded', 'discarded', false]);
+      const stored = Array.from({ length: browser.local.length }, (_, index) => browser.local.getItem(browser.local.key(index)!));
+      assert.ok(!JSON.stringify([stored, ...server.docs.values()]).includes('người thứ nhất'));
+      assert.equal(page.text(), 'của người thứ nhất, gõ sau');
+    });
+  }
+}
+
 test('sharing toggled in another tab is not a changed text', async (t) => {
   const { server, page, id, greeting, openDoc } = await setUp(t);
   /** The backend dates a document anew for every change, also of its sharing or in the trash. */

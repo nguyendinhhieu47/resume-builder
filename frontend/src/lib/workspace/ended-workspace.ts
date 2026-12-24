@@ -9,6 +9,7 @@ import {
   clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
   runSessionEndHooks,
+  type ClearOptions,
   USER_PREFIX,
   WORKSPACE_KEYS,
 } from './storage.ts';
@@ -55,11 +56,12 @@ function clearSentWork(storage: Storage): void {
 
 /**
  * `expired`: the server ended the session. The others are the events of another tab, or of this
- * one. Unsent work then stays under its author's own prefix, where only they find it.
+ * one (`isElsewhere` says which). Unsent work then stays under its author's own prefix, where only
+ * they find it.
  */
-export function clearWorkspaceFor(event: AuthBroadcastEvent | 'expired'): void {
-  if (event === 'logout') return clearAllWorkspaceClientData();
-  if (event === 'guest-reset') return clearGuestWorkspaceClientData();
+export function clearWorkspaceFor(event: AuthBroadcastEvent | 'expired', options?: ClearOptions): void {
+  if (event === 'logout') return clearAllWorkspaceClientData(options);
+  if (event === 'guest-reset') return clearGuestWorkspaceClientData(options);
   if (typeof window === 'undefined') return;
   for (const name of ['localStorage', 'sessionStorage'] as const) {
     try {

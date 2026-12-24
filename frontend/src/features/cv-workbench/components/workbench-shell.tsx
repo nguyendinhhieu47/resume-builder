@@ -31,7 +31,7 @@ function useSessionCleanup() {
   const router = useRouter();
   useEffect(() => {
     return subscribeAuthBroadcast((kind) => {
-      clearWorkspaceFor(kind);
+      clearWorkspaceFor(kind, { isElsewhere: true });
       if (kind === 'logout') {
         router.replace('/login');
         router.refresh();

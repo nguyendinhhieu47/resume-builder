@@ -35,7 +35,9 @@ export function holdDocuments(owner: WorkOwner): DocumentsHolder {
   const clearedBefore = cleared;
   const prefix = getWorkspaceScope().prefix;
   return {
-    isCurrent: () => cleared === clearedBefore && getWorkspaceScope().prefix === prefix,
+    // All guests have the same prefix, so the owner is asked too.
+    isCurrent: () =>
+      cleared === clearedBefore && getWorkspaceScope().prefix === prefix && owner.access() === 'open',
     scope: () => {
       const isTakenOver = owner.isGuest && owner.access() !== 'open';
       return cleared === clearedBefore && !isTakenOver ? owner.scope() : null;

@@ -6,7 +6,8 @@
 
 import { ApiError } from '../api-client.ts';
 import { endedAccount } from '../auth/ended-session.ts';
-import { readHandover } from './handover-note.ts';
+import { readDeviceGuest } from './guest-identity.ts';
+import { openGuestWork, readHandover } from './handover-note.ts';
 import { getAccountScope, getWorkspaceScope, type WorkspaceScope } from './storage.ts';
 import { readClientUserCookie } from './types.ts';
 
@@ -14,8 +15,8 @@ export { listScopeKeys, readScopeJson, removeScopeKey, writeScopeRaw } from './s
 
 /**
  * `open`: the author is here, so work may be sent. `signed-out`: the author's session ended.
- * `other-account`: another account is signed in. `discarded`: it was a guest's, and whoever signed
- * in chose not to keep it, so it is written nowhere any more.
+ * `other-account`: another account is signed in. `discarded`: it was a guest's, and ended without
+ * being kept, or nobody can say what became of it: it is written nowhere any more.
  */
 export type WorkAccess = 'open' | 'signed-out' | 'other-account' | 'discarded';
 
@@ -25,7 +26,7 @@ export interface WorkOwner {
   access: () => WorkAccess;
   /** Where the author's data is kept, also while they are signed out. */
   scope: () => WorkspaceScope;
-  /** What became of a guest's work when somebody signed in, in any tab; null when nothing did. */
+  /** What became of a guest's work, in any tab; null while it is still theirs. */
   handover: () => 'kept' | 'discarded' | null;
 }
 
@@ -33,10 +34,10 @@ export interface WorkOwner {
 const NOWHERE: WorkspaceScope = { kind: 'user', prefix: '', storage: null };
 
 /**
- * Call it when a document is opened. One guest following another is the same person: a guest
- * cannot sign in again, so when their session runs out the browser goes on as a new guest. An
+ * Call it when a document is opened. A guest whose session runs out goes on as a new guest of the
+ * server, and is the same person as long as this browser's guest is (`guest-identity.ts`). An
  * account is the same person only when it has the guest's id, which is what signing up gives it, or
- * when the guest's work was kept in it: from then on the work is that account's.
+ * when the work of this very guest was kept in it: from then on the work is that account's.
  * Where a session has just ended, also before a reload, the work is still that account's: what is
  * opened then waits for them to sign in, until somebody chooses to go on as a guest.
  */
@@ -46,18 +47,19 @@ export function createWorkOwner(): WorkOwner {
   let started = ended ? getAccountScope(ended) : getWorkspaceScope();
   let isGuest = started.kind === 'guest';
   let guestId: string | undefined;
-  /** An older note is about work of before this one. */
-  const earlier = readHandover()?.id;
+  const guest = isGuest ? openGuestWork() : null;
   let handover: 'kept' | 'discarded' | null = null;
 
   const follow = (): void => {
     if (!isGuest || handover) return;
     const note = readHandover();
-    if (!note || note.id === earlier || note.kept === null) return;
-    handover = note.kept && note.account ? 'kept' : 'discarded';
-    if (handover === 'discarded') return;
-    started = getAccountScope(note.account!);
-    isGuest = false;
+    if (note?.guest === guest && note.kept) {
+      handover = 'kept';
+      started = getAccountScope(note.account);
+      isGuest = false;
+    } else if (note?.guest === guest || readDeviceGuest() !== guest) {
+      handover = 'discarded';
+    }
   };
 
   const access = (): WorkAccess => {

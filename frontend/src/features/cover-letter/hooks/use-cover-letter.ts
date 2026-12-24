@@ -204,7 +204,7 @@ export function useCoverLetter() {
         // Signed out in another tab: nothing may be written back to this browser.
         session.current?.saver.stop();
         close();
-        clearWorkspaceFor(kind);
+        clearWorkspaceFor(kind, { isElsewhere: true });
         router.replace(kind === 'logout' ? '/login' : '/dashboard');
         router.refresh();
       }),

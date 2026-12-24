@@ -8,7 +8,8 @@
 
 import type { JobApplication } from '@/contracts/job-tracker.contract';
 import { movesScopeOf } from './document-moves';
-import { readHandover, writeHandover, type Handover } from './handover-note';
+import { readDeviceGuest, readTabGuest } from './guest-identity';
+import { openGuestWork, readHandover, writeHandover, type Handover } from './handover-note';
 import { getLocalDocuments, saveLocalDocuments } from './local-documents';
 import { draftAsEdit, type StoredDraft } from './local-edits';
 import { isOnlyHereFor } from './new-documents';
@@ -16,12 +17,11 @@ import { listScopeKeys, readScopeJson, readScopeRaw, removeScopeKey, writeScopeR
 import { isSampleApplication } from './seed-data';
 import {
   clearGuestWorkspaceClientData,
+  getAccountScope,
   getGuestScope,
-  getWorkspaceScope,
   GUEST_CHOICE_KEY,
   joinLists,
   moveDocumentScopedData,
-  isSharedPcMode,
   UNSAVED_DOCUMENT_KEY,
   WORKSPACE_KEYS,
   type WorkspaceScope,
@@ -35,8 +35,8 @@ import {
 } from './types';
 
 interface GuestChoice {
-  /** Of the note for the other tabs, the same one however often the work is tried to move. */
-  id: string;
+  /** Whose work it is, by the id of this browser. */
+  guest: string | null;
   /** `null` when nobody was asked. */
   kept: boolean | null;
   /** The guest's id on the server, if they had a session. */
@@ -53,9 +53,9 @@ export function noteGuestChoice(kept: boolean | null): void {
   forgetGuestChoice();
   const user = readClientUserCookie();
   const guestId = user?.isAnonymous ? user.id : null;
-  const choice: GuestChoice = { id: crypto.randomUUID(), kept, guestId, at: Date.now() };
+  const choice: GuestChoice = { guest: openGuestWork(), kept, guestId, at: Date.now() };
   writeLocalJson(GUEST_CHOICE_KEY, choice);
-  if (readChoice()?.id !== choice.id) unstored = choice;
+  if (!readChoice()) unstored = choice;
 }
 
 const readChoice = () => unstored ?? readLocalJson<GuestChoice | null>(GUEST_CHOICE_KEY, null);
@@ -227,8 +227,8 @@ const NOT_BY_KEY: readonly string[] = [
 ];
 
 /** `false` when the browser had no room for all of it; the rest is still the guest's then. */
-function moveWork(guestId: string | null): boolean {
-  const scopes = { from: getGuestScope(), to: getWorkspaceScope() };
+function moveWork(to: WorkspaceScope, guestId: string | null): boolean {
+  const scopes = { from: getGuestScope(), to };
   const isMoved = [moveDocuments(scopes, guestId), moveApplications(scopes, guestId)];
   for (const key of listScopeKeys(scopes.from)) {
     if (NOT_BY_KEY.includes(key)) continue;
@@ -239,13 +239,13 @@ function moveWork(guestId: string | null): boolean {
 }
 
 /** Tells the other tabs, whose editors may still hold the guest's work. */
-function announce({ id, kept, guestId }: GuestChoice, user: ClientUserCookie): Handover {
+function announce(guest: string, { kept, guestId }: GuestChoice, user: ClientUserCookie): Handover {
   const known = readHandover();
-  if (known?.id === id) return known;
+  if (known?.guest === guest) return known;
   const waiting = kept ? unsentDocuments(getGuestScope(), guestId).filter((doc) => doc.localEdit?.create) : [];
   const handover: Handover = {
-    id,
-    kept,
+    guest,
+    kept: Boolean(kept),
     account: { id: user.id, rememberMe: Boolean(user.rememberMe) },
     guestId,
     waiting: waiting.map((doc) => doc.id),
@@ -255,36 +255,29 @@ function announce({ id, kept, guestId }: GuestChoice, user: ClientUserCookie): H
   return handover;
 }
 
-/** In shared computer mode each tab has a guest's part of its own, and follows the same choice once. */
-const TAB_KEY = 'ezcv_tab_handover';
-
-function isSettledHere(handover: Handover): boolean {
-  try {
-    return !isSharedPcMode() || window.sessionStorage.getItem(TAB_KEY) === handover.id;
-  } catch {
-    return true;
-  }
-}
-
-/** Call it when an account may have signed in, in this tab or another, before its drafts are read. */
+/**
+ * Call it before drafts are read, whenever an account may have signed in, in this tab or another.
+ * The work goes to the account it was kept for also when somebody else is here by now.
+ */
 export function settleGuestWork(): void {
   if (typeof window === 'undefined') return;
   const user = readClientUserCookie();
-  if (!user || user.isAnonymous) return;
-  const choice = readChoice();
+  const isSignedIn = Boolean(user && !user.isAnonymous);
+  const choice = isSignedIn ? readChoice() : null;
   // Before anything moves, so that nothing is written behind it.
-  const handover = choice ? announce(choice, user) : readHandover();
-  if (!handover || handover.account?.id !== user.id || handover.kept === null) return forgetGuestChoice();
-  if (!choice && isSettledHere(handover)) return;
+  const handover =
+    user && choice?.guest && choice.kept !== null ? announce(choice.guest, choice, user) : readHandover();
+  // In shared computer mode each tab has a part of its own, which can be of another guest.
+  if (!handover || readTabGuest() !== handover.guest) {
+    if (isSignedIn) forgetGuestChoice();
+    else openGuestWork();
+    return;
+  }
+  const isLast = readDeviceGuest() === handover.guest;
   // Tried again at the next visit when it did not fit.
-  if (handover.kept && !moveWork(handover.guestId)) return;
-  clearGuestWorkspaceClientData();
+  if (handover.kept && !moveWork(getAccountScope(handover.account), handover.guestId)) return;
+  clearGuestWorkspaceClientData({ isElsewhere: !isLast });
   forgetGuestChoice();
   // The browser may have been full before.
-  if (readHandover()?.id !== handover.id) writeHandover(handover);
-  try {
-    window.sessionStorage.setItem(TAB_KEY, handover.id);
-  } catch {
-    // Blocked storage: then there was nothing of a guest in it.
-  }
+  if (readHandover()?.guest !== handover.guest) writeHandover(handover);
 }

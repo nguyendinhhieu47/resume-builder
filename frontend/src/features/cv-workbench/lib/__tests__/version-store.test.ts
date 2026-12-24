@@ -88,7 +88,8 @@ test('clearing the guest session or signing out removes the snapshots', async ()
       addVersionSnapshot('A', snap('a1'));
       clear();
       assert.deepEqual(loadVersions('A'), []);
-      assert.equal(localStorage.length, 0);
+      // Only the id of the next guest, who is somebody else.
+      assert.deepEqual([localStorage.length, localStorage.key(0)], [1, 'ezcv_work_id_v1']);
     });
   }
 });

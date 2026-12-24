@@ -58,6 +58,9 @@ test('an ended session clears only what the server also has', (t) => {
   assert.deepEqual([clearings, endings], [0, 1]);
 });
 
+/** A random id: whoever works here next is somebody else. */
+const NEXT_GUEST = 'ezcv_work_id_v1';
+
 test('another tab signing in keeps unsent work; signing out by choice clears everything', (t) => {
   const { local } = stubBrowser(t);
   const draft = { 'ezcv_user:ann:active_draft_v1': { id: 'd1', unsent: true } };
@@ -65,7 +68,7 @@ test('another tab signing in keeps unsent work; signing out by choice clears eve
   clearWorkspaceFor('login');
   assert.equal(local.length, 1);
   clearWorkspaceFor('logout');
-  assert.equal(local.length, 0);
+  assert.deepEqual(keys(local), [NEXT_GUEST]);
 });
 
 test("a guest who clears their session does not take an account's unsent work with it", (t) => {
@@ -80,7 +83,7 @@ test("a guest who clears their session does not take an account's unsent work wi
   const cleared: string[] = [];
   t.after(registerWorkspaceCleanupHook((whose) => cleared.push(whose)));
   clearWorkspaceFor('guest-reset');
-  assert.deepEqual(keys(local), ['ezcv_user:ann:active_draft_v1']);
+  assert.deepEqual(keys(local), ['ezcv_user:ann:active_draft_v1', NEXT_GUEST]);
   clearWorkspaceFor('logout');
   assert.deepEqual(cleared, ['guest', 'everyone']);
 });

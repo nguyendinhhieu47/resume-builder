@@ -1,20 +1,23 @@
 /**
  * A note for the other tabs of this browser: somebody signed in, and this became of the guest's
  * work. An editor that is still open on that work reads it before it writes anything, so nothing
- * depends on a tab being told in time. It holds ids only, and no account after a sign-out.
+ * depends on a tab being told in time. There is one, of the last guest: whoever misses it finds
+ * out from the guest's id (`guest-identity.ts`) that their work has ended.
  */
 
-import { GUEST_CHOICE_KEY, registerWorkspaceCleanupHook } from './storage.ts';
+import { beginGuest, markTabGuest, readTabGuest, replaceGuest } from './guest-identity.ts';
+import { listScopeKeys, removeScopeKey } from './scope-storage.ts';
+import { getGuestScope, GUEST_CHOICE_KEY, registerWorkspaceCleanupHook } from './storage.ts';
 import { readLocalJson, writeLocalJson } from './types.ts';
 
 const NOTE_KEY = 'ezcv_handover_v1';
 
 export interface Handover {
-  id: string;
-  /** `null`: nobody was asked, and the work stays the guest's. */
-  kept: boolean | null;
-  /** Who has the work now; null once they signed out, which deletes it. */
-  account: { id: string; rememberMe: boolean } | null;
+  /** The guest it was, by the id of this browser. */
+  guest: string;
+  kept: boolean;
+  /** Who signed in, and has the work now if it was kept. */
+  account: { id: string; rememberMe: boolean };
   /** The guest's id on the server, if they had a session. */
   guestId: string | null;
   /** The documents the server did not have. The tab that signed in sends them, under new ids. */
@@ -23,19 +26,30 @@ export interface Handover {
 }
 
 export const readHandover = (): Handover | null => readLocalJson<Handover | null>(NOTE_KEY, null);
+export const writeHandover = (handover: Handover): void => writeLocalJson(NOTE_KEY, handover);
 
-/** `false` when the browser did not keep it. */
-export function writeHandover(handover: Handover): boolean {
-  writeLocalJson(NOTE_KEY, handover);
-  return readHandover()?.id === handover.id;
-}
-
-// Signing out deletes everybody's work here, a guest's too.
-registerWorkspaceCleanupHook((whose) => {
-  const note = readHandover();
-  if (whose === 'guest' || !note?.account) return;
-  writeHandover({ ...note, kept: false, account: null, guestId: null, waiting: [] });
+// Signing out deletes everybody's work here, a guest's too, and leaves no word of who it was.
+registerWorkspaceCleanupHook((whose, { isElsewhere }) => {
+  if (whose === 'everyone' && !isElsewhere) window.localStorage.removeItem(NOTE_KEY);
 });
+
+/**
+ * Whose the guest's work is that this tab opens now, while no account is here. In shared computer
+ * mode the tab can still hold that of a guest who is gone: it is taken away, unless it waits for
+ * the account it goes to.
+ */
+export function openGuestWork(): string | null {
+  if (typeof window === 'undefined') return null;
+  // Not all of it fitted into an account that has left since: who goes on here is somebody new.
+  if (readHandover()?.guest === beginGuest()) replaceGuest();
+  const now = beginGuest();
+  const mine = readTabGuest() ?? now;
+  if (mine === now || readHandover()?.guest === mine) return mine;
+  const scope = getGuestScope();
+  for (const key of listScopeKeys(scope)) removeScopeKey(scope, key);
+  markTabGuest(now);
+  return now;
+}
 
 /** A sign-in takes less; the tab it ran in may have been closed. */
 const SIGNING_IN_MS = 60_000;
