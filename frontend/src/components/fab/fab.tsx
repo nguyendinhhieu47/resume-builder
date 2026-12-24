@@ -8,6 +8,8 @@ import { cx } from '@/lib/cx';
 import styles from './fab.module.css';
 
 export type FabSize = 'm' | 'l';
+/** `tonal` stands back a little; `filled` is the main action of its screen. */
+export type FabVariant = 'tonal' | 'filled';
 
 type FabBaseProps = Omit<
   AriaButtonProps,
@@ -16,6 +18,7 @@ type FabBaseProps = Omit<
   ref?: Ref<HTMLButtonElement>;
   icon: ReactNode;
   size?: FabSize;
+  variant?: FabVariant;
   className?: string;
 };
 
@@ -23,11 +26,11 @@ type FabBaseProps = Omit<
 export type FabProps = FabBaseProps &
   ({ label: string; 'aria-label'?: string } | { label?: undefined; 'aria-label': string });
 
-export function Fab({ icon, label, size = 'm', className, ...props }: FabProps) {
+export function Fab({ icon, label, size = 'm', variant = 'tonal', className, ...props }: FabProps) {
   return (
     <AriaButton
       {...props}
-      className={cx(styles.fab, styles[size], label !== undefined && styles.extended, className)}
+      className={cx(styles.fab, styles[variant], styles[size], label !== undefined && styles.extended, className)}
     >
       <span className={styles.icon} aria-hidden="true">
         {icon}

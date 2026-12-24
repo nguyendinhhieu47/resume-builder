@@ -356,6 +356,7 @@
 @media (max-width: 899px) {
   .analyzerContainer {
     padding: var(--p-sp-16);
+    padding-bottom: calc(var(--p-sp-16) + var(--editor-panel-end-space, 0px));
     border-left: none;
   }
 
