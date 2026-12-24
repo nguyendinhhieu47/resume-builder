@@ -364,3 +364,52 @@ func TestLoadEmailDailyCodeLimit(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadEzCVAISettings(t *testing.T) {
+	names := []string{"EZCV_AI_MODEL", "EZCV_AI_INPUT_USD_PER_MTOK", "EZCV_AI_OUTPUT_USD_PER_MTOK",
+		"EZCV_AI_TRIAL_BUDGET_USD", "EZCV_AI_TOTAL_BUDGET_USD", "EZCV_AI_UNLIMITED"}
+	for _, name := range names {
+		t.Setenv(name, "") // compose passes "${VAR:-}"
+	}
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EzCVAIModel != "gemini-3.5-flash-lite" || cfg.EzCVAIUnlimited ||
+		MicroUSD(cfg.EzCVAIInputUSDPerMTok) != 300_000 || MicroUSD(cfg.EzCVAIOutputUSDPerMTok) != 2_500_000 ||
+		MicroUSD(cfg.EzCVAITrialBudgetUSD) != 5_000_000 || MicroUSD(cfg.EzCVAITotalBudgetUSD) != 50_000_000 {
+		t.Fatalf("defaults = %+v", cfg)
+	}
+
+	for i, value := range []string{" other-model ", "0.1", "0.4", "0", "12.34", "true"} {
+		t.Setenv(names[i], value)
+	}
+	if cfg, err = Load(); err != nil {
+		t.Fatal(err)
+	}
+	if cfg.EzCVAIModel != "other-model" || !cfg.EzCVAIUnlimited ||
+		MicroUSD(cfg.EzCVAIInputUSDPerMTok) != 100_000 || MicroUSD(cfg.EzCVAIOutputUSDPerMTok) != 400_000 ||
+		cfg.EzCVAITrialBudgetUSD != 0 || MicroUSD(cfg.EzCVAITotalBudgetUSD) != 12_340_000 {
+		t.Fatalf("settings = %+v", cfg)
+	}
+}
+
+// A price of zero would make every budget endless; NaN fits no comparison.
+func TestLoadEzCVAISettings_Refused(t *testing.T) {
+	for name, values := range map[string][]string{
+		"EZCV_AI_INPUT_USD_PER_MTOK":  {"0", "-1", "NaN", "Inf", "1000001", "cheap"},
+		"EZCV_AI_OUTPUT_USD_PER_MTOK": {"0", "-1", "NaN"},
+		"EZCV_AI_TRIAL_BUDGET_USD":    {"-1", "NaN", "Inf"},
+		"EZCV_AI_TOTAL_BUDGET_USD":    {"-0.01", "NaN", "1e18", "5 USD"},
+		"EZCV_AI_UNLIMITED":           {"maybe"},
+	} {
+		for _, value := range values {
+			t.Run(name+"="+value, func(t *testing.T) {
+				t.Setenv(name, value)
+				if _, err := Load(); err == nil {
+					t.Fatal("accepted")
+				}
+			})
+		}
+	}
+}

@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/mail"
 	"strconv"
 	"strings"
@@ -49,7 +50,24 @@ type Config struct {
 	EmailDailyCodeLimit int `env:"EMAIL_DAILY_CODE_LIMIT" envDefault:"80"`
 	// SupportEmail is named in notice emails when set.
 	SupportEmail string `env:"SUPPORT_EMAIL"`
+
+	// EzCV AI runs on the owner's key above. The prices are what its model
+	// costs per million tokens; the budgets are per calendar month in Vietnam.
+	EzCVAIModel            string  `env:"EZCV_AI_MODEL" envDefault:"gemini-3.5-flash-lite"`
+	EzCVAIInputUSDPerMTok  float64 `env:"EZCV_AI_INPUT_USD_PER_MTOK" envDefault:"0.30"`
+	EzCVAIOutputUSDPerMTok float64 `env:"EZCV_AI_OUTPUT_USD_PER_MTOK" envDefault:"2.50"`
+	EzCVAITrialBudgetUSD   float64 `env:"EZCV_AI_TRIAL_BUDGET_USD" envDefault:"5"`
+	EzCVAITotalBudgetUSD   float64 `env:"EZCV_AI_TOTAL_BUDGET_USD" envDefault:"50"`
+	// EzCVAIUnlimited opens EzCV AI to every session without credits, for
+	// self-hosted copies. The total budget still holds.
+	EzCVAIUnlimited bool `env:"EZCV_AI_UNLIMITED" envDefault:"false"`
 }
+
+// maxUSD is far above any sensible price or budget and safe in micro-USD.
+const maxUSD = 1_000_000
+
+// MicroUSD turns dollars into whole micro-USD, the unit AI cost is counted in.
+func MicroUSD(usd float64) int64 { return int64(math.Round(usd * 1_000_000)) }
 
 // Database is the subset of the configuration `ezcv migrate` needs. It does
 // not read or validate API-only settings (JWT_SECRET, CRON_SECRET, ...), so a
@@ -92,6 +110,12 @@ func Load() (Config, error) {
 	}
 	if cfg.EmailDailyCodeLimit < 1 {
 		return Config{}, fmt.Errorf("EMAIL_DAILY_CODE_LIMIT must be at least 1, got %d", cfg.EmailDailyCodeLimit)
+	}
+	if cfg.EzCVAIModel = strings.TrimSpace(cfg.EzCVAIModel); cfg.EzCVAIModel == "" {
+		cfg.EzCVAIModel = "gemini-3.5-flash-lite"
+	}
+	if err := cfg.validateEzCVAI(); err != nil {
+		return Config{}, err
 	}
 
 	port, err := normalizePort(cfg.Port)
@@ -141,6 +165,34 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// validateEzCVAI refuses what would switch the budgets off: a price below one
+// micro-USD, and values that are no number, which fit every comparison or none.
+func (c Config) validateEzCVAI() error {
+	for _, price := range []struct {
+		name string
+		usd  float64
+	}{
+		{"EZCV_AI_INPUT_USD_PER_MTOK", c.EzCVAIInputUSDPerMTok},
+		{"EZCV_AI_OUTPUT_USD_PER_MTOK", c.EzCVAIOutputUSDPerMTok},
+	} {
+		if !(price.usd >= 0.000001 && price.usd <= maxUSD) {
+			return fmt.Errorf("%s must be above 0 and at most %d, got %v", price.name, maxUSD, price.usd)
+		}
+	}
+	for _, budget := range []struct {
+		name string
+		usd  float64
+	}{
+		{"EZCV_AI_TRIAL_BUDGET_USD", c.EzCVAITrialBudgetUSD},
+		{"EZCV_AI_TOTAL_BUDGET_USD", c.EzCVAITotalBudgetUSD},
+	} {
+		if !(budget.usd >= 0 && budget.usd <= maxUSD) {
+			return fmt.Errorf("%s must be between 0 and %d, got %v", budget.name, maxUSD, budget.usd)
+		}
+	}
+	return nil
 }
 
 // LoadDatabase reads only what `ezcv migrate` needs (APP_ENV, DATABASE_URL,
