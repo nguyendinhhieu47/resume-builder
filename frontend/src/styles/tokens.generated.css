@@ -313,7 +313,7 @@
   --md-sys-color-shadow: var(--md-ref-palette-neutral0);
   --md-sys-color-on-surface-variant: var(--md-ref-palette-neutral-variant30);
   --md-sys-color-on-surface-muted: #62626d;
-  --md-sys-color-outline: #71717c;
+  --md-sys-color-outline: var(--md-ref-palette-neutral-variant50);
   --md-sys-color-outline-variant: var(--md-ref-palette-neutral-variant80);
   --md-sys-color-status-success: var(--md-ref-palette-success35);
   --md-sys-color-on-status-success: var(--md-ref-palette-success100);
@@ -343,7 +343,7 @@
   --md-sys-color-on-status-letter: var(--md-sys-color-on-tertiary);
   --md-sys-color-status-letter-container: var(--md-sys-color-tertiary-container);
   --md-sys-color-on-status-letter-container: var(--md-sys-color-on-tertiary-container);
-  --md-sys-color-status-neutral: var(--md-sys-color-outline);
+  --md-sys-color-status-neutral: var(--md-sys-color-on-surface-muted);
   --md-sys-color-on-status-neutral: var(--md-sys-color-surface);
   --md-sys-color-status-neutral-container: var(--md-sys-color-surface-container-highest);
   --md-sys-color-on-status-neutral-container: var(--md-sys-color-on-surface-variant);
@@ -413,7 +413,7 @@
   --md-sys-color-on-status-letter: var(--md-sys-color-on-tertiary);
   --md-sys-color-status-letter-container: var(--md-sys-color-tertiary-container);
   --md-sys-color-on-status-letter-container: var(--md-sys-color-on-tertiary-container);
-  --md-sys-color-status-neutral: var(--md-sys-color-outline);
+  --md-sys-color-status-neutral: var(--md-sys-color-on-surface-muted);
   --md-sys-color-on-status-neutral: var(--md-sys-color-surface);
   --md-sys-color-status-neutral-container: var(--md-sys-color-surface-container-highest);
   --md-sys-color-on-status-neutral-container: var(--md-sys-color-on-surface-variant);

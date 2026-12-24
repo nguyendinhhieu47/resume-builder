@@ -49,6 +49,24 @@ test('every on-colour role has a contrast pair', () => {
   assert.deepEqual(uncovered, []);
 });
 
+test('the required surface and accent pairs are listed', () => {
+  const listed = new Set(CONTRAST_PAIRS.map(({ fg, bg, min }) => `${fg} on ${bg} at ${min}`));
+  const surfaces = ['', '-container-lowest', '-container-low', '-container', '-container-high',
+    '-container-highest'].map((suffix) => `surface${suffix}`);
+  const accentSurfaces = ['surface', 'surface-container-low', 'surface-container'];
+  const statuses = ['success', 'warning', 'attention', 'progress', 'closed', 'info', 'letter',
+    'neutral'];
+  const accents = ['primary', 'error', ...statuses.map((name) => `status-${name}`)];
+  const required = [
+    ...['on-surface', 'on-surface-variant', 'on-surface-muted'].flatMap((fg) =>
+      surfaces.map((bg) => `${fg} on ${bg} at 4.5`),
+    ),
+    ...accents.flatMap((fg) => accentSurfaces.map((bg) => `${fg} on ${bg} at 4.5`)),
+    'outline on surface at 3',
+  ];
+  assert.deepEqual(required.filter((pair) => !listed.has(pair)), []);
+});
+
 test('every contrast pair passes AA in both themes', () => {
   const tokens = buildTokens();
   const failures: string[] = [];

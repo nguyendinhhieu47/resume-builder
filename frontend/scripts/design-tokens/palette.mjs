@@ -75,7 +75,7 @@ const statusAliases = (name, target) => ({
 /** @type {Record<string, ToneRole | AliasRole>} */
 export const ROLES = {
   // Light tone is 45, not the seed's own 46: at 46, primary text on surface-container is
-  // about 4.45:1, just under AA.
+  // 4.475:1, just under AA.
   primary: role('primary', 45, 80),
   'on-primary': role('primary', 100, 20),
   'primary-container': role('primary', 90, 30),
@@ -103,9 +103,7 @@ export const ROLES = {
   'on-surface-variant': role('neutral-variant', 30, 80),
   // EzCV extension: third-level text that still passes AA.
   'on-surface-muted': role('neutral-variant', 42, 65),
-  // Light tone is 48, not 50: status-neutral aliases outline, and on-status-neutral (surface)
-  // on it needs 4.5:1.
-  outline: role('neutral-variant', 48, 60),
+  outline: role('neutral-variant', 50, 60),
   'outline-variant': role('neutral-variant', 80, 30),
 
   ...statusRoles('success'),
@@ -117,7 +115,8 @@ export const ROLES = {
 
   ...statusAliases('info', 'primary'),
   ...statusAliases('letter', 'tertiary'),
-  'status-neutral': { alias: 'outline' },
+  // Not outline: as an accent on the surface containers it needs 4.5:1.
+  'status-neutral': { alias: 'on-surface-muted' },
   'on-status-neutral': { alias: 'surface' },
   'status-neutral-container': { alias: 'surface-container-highest' },
   'on-status-neutral-container': { alias: 'on-surface-variant' },
@@ -142,6 +141,7 @@ const STATUS_ACCENTS = [
   'closed',
   'info',
   'letter',
+  'neutral',
 ].map((name) => `status-${name}`);
 
 /**
