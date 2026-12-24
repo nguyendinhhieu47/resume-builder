@@ -12,11 +12,11 @@ import {
 } from '@/lib/auth/client-session';
 import { endSession } from '@/lib/auth/end-session';
 import {
-  clearGuestWorkspaceClientData,
   clearWorkspaceFor,
   isSharedPcMode,
   setSharedPcMode,
 } from '@/lib/workspace-store';
+import { settleGuestWork } from '@/lib/workspace/guest-handover';
 
 import { workspaceAccount, type WorkspaceAccount } from './workspace-account';
 
@@ -56,7 +56,8 @@ export function useWorkspaceSession(): WorkspaceSession {
   const [, reread] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
-    if (user && !user.isAnonymous) clearGuestWorkspaceClientData();
+    // Not settled yet when another tab signed in, or when there was no room before.
+    if (user && !user.isAnonymous) settleGuestWork();
   }, [user]);
 
   useEffect(

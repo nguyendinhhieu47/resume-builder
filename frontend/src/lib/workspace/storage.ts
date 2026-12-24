@@ -30,6 +30,8 @@ export const LEGACY_WORKSPACE_KEYS = [
 ] as const;
 
 export const GUEST_MARKER_KEY = 'ezcv_guest_marker';
+/** What the person who signs in chose for the guest's work, see `guest-handover.ts`. */
+export const GUEST_CHOICE_KEY = 'ezcv_guest_choice';
 export const LOCAL_MIGRATED_KEY = 'ezcv_local_migrated_v1';
 export const SHARED_PC_MODE_KEY = 'ezcv_shared_pc_mode';
 
@@ -132,6 +134,11 @@ export function getWorkspaceScope(): WorkspaceScope {
       storage: user.rememberMe ? window.localStorage : window.sessionStorage,
     };
   }
+  return getGuestScope();
+}
+
+/** A guest's part, whoever is here now. */
+export function getGuestScope(): WorkspaceScope {
   return {
     kind: 'guest',
     prefix: GUEST_PREFIX,
@@ -180,7 +187,7 @@ function parseList(raw: string): Dated[] | null {
 }
 
 /** Lists kept under both ids of one document: the newest entries, newest first. */
-function joinLists(fromRaw: string, toRaw: string): string {
+export function joinLists(fromRaw: string, toRaw: string): string {
   const from = parseList(fromRaw);
   const to = parseList(toRaw);
   if (!from) return toRaw;
@@ -277,6 +284,7 @@ export function clearGuestWorkspaceClientData(): void {
         storage.removeItem(legacyKey);
       }
       storage.removeItem(GUEST_MARKER_KEY);
+      storage.removeItem(GUEST_CHOICE_KEY);
       storage.removeItem(LOCAL_MIGRATED_KEY);
       storage.removeItem(SHARED_PC_MODE_KEY);
     } catch {
@@ -306,6 +314,7 @@ export function clearAllWorkspaceClientData(): void {
         storage.removeItem(legacyKey);
       }
       storage.removeItem(GUEST_MARKER_KEY);
+      storage.removeItem(GUEST_CHOICE_KEY);
       storage.removeItem(LOCAL_MIGRATED_KEY);
       storage.removeItem(SHARED_PC_MODE_KEY);
     } catch {

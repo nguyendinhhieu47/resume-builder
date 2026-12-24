@@ -473,7 +473,7 @@
     "retry": "Thử lại",
     "saveErrorOther": "Chưa lưu được thư. Nội dung vẫn còn trên trình duyệt này.",
     "saveErrorSession": "Phiên đăng nhập đã hết nên thư chưa được lưu. Nội dung vẫn còn trên trình duyệt này. Hãy đăng nhập lại để lưu tiếp.",
-    "saveErrorQuota": "Thư chưa được lưu vì chế độ khách đã đủ số tài liệu. Hãy xóa bớt một tài liệu, hoặc tải thư về. Nội dung vẫn còn trên trình duyệt này.",
+    "saveErrorQuota": "Thư chưa được lưu vì chế độ khách đã đủ số tài liệu. Hãy đăng ký tài khoản để lưu thêm, hoặc xóa bớt một tài liệu. Nội dung vẫn còn trên trình duyệt này.",
     "saveErrorAccount": "Thư chưa được lưu vì trình duyệt đang đăng nhập một tài khoản khác. Hãy tải thư về trước khi đóng trang.",
     "saveSignedOut": "Hết phiên, chưa lưu",
     "signIn": "Đăng nhập",

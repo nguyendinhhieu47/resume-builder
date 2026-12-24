@@ -25,8 +25,12 @@ export function isImportedFor(id: string): boolean {
 }
 
 /** Whether the server does not have this document, at least not for whoever is here. */
-export function isOnlyHere(doc: StoredDocumentRecord): boolean {
-  const user = readClientUserCookie();
+export const isOnlyHere = (doc: StoredDocumentRecord): boolean => isOnlyHereFor(doc, readClientUserCookie());
+
+export function isOnlyHereFor(
+  doc: StoredDocumentRecord,
+  user: { id: string; isAnonymous?: boolean } | null
+): boolean {
   // The server's own records say whose they are by id; those made here say it with a name.
   const isMadeHere = Boolean(doc.ownerUsername) && !doc.userId && !doc.localEdit?.serverUpdatedAt;
   const isNew = Boolean(doc.localEdit?.create) || isMadeHere;

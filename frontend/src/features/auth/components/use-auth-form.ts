@@ -8,7 +8,7 @@ import {
   getServerSessionSnapshot,
   subscribeClientSession,
 } from '@/lib/auth/client-session';
-import { clearGuestMarker } from '@/lib/auth/ensure-session';
+import { noteGuestChoice, settleGuestWork } from '@/lib/workspace/guest-handover';
 
 import type { AuthActionResult } from '../actions/auth.action';
 import {
@@ -31,6 +31,8 @@ interface AuthFormOptions<Values, Extra> {
    * person to see something first. `force` is the person saying to go on anyway.
    */
   prepare: (session: { isGuest: boolean; force: boolean }) => Promise<Extra | null>;
+  /** Whether what a guest made in this browser goes into the account; null when nobody was asked. */
+  keepsGuestWork: (session: { isGuest: boolean }, extra: Extra) => boolean | null;
   send: (values: Values, extra: Extra) => Promise<AuthActionResult>;
   /** Every submit starts here, valid or not: what the last one said is out of date. */
   onAttempt: () => void;
@@ -44,6 +46,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
   order,
   validate,
   prepare,
+  keepsGuestWork,
   send,
   onAttempt,
   fallbackError,
@@ -95,18 +98,21 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
       try {
         const extra = await prepare({ isGuest, force });
         if (extra === null) return;
-        if (isGuest) {
-          clearGuestMarker();
-        }
+        noteGuestChoice(keepsGuestWork({ isGuest }, extra));
         const result = await send(values, extra);
         if (!result.success) {
+          noteGuestChoice(null);
           setFormError(authErrorKey(result.error, fallbackError));
         } else {
+          settleGuestWork();
           onSuccess?.();
         }
       } catch (error) {
+        // Signed in: before the next page reads the account's drafts.
+        settleGuestWork();
         // The action's redirect arrives as a thrown error and must reach the router.
         unstable_rethrow(error);
+        noteGuestChoice(null);
         setFormError('serviceUnavailable');
       }
     });

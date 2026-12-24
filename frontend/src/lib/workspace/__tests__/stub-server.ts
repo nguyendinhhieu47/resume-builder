@@ -9,6 +9,7 @@ export type ServerDocument = StoredDocumentRecord & { userId: string };
 
 export interface StubServer {
   docs: Map<string, ServerDocument>;
+  applications: Array<{ id: string; userId: string } & Record<string, unknown>>;
   /** Refuses or drops a request before it is handled. Throw for a network failure. */
   before: ((method: string, path: string) => Answer | void) | null;
   /** Drops the answer of a request the server has handled. */
@@ -34,6 +35,7 @@ export function stubServer(browser: StubBrowser): StubServer {
 
   const server: StubServer = {
     docs,
+    applications: [],
     before: null,
     loseAnswer: null,
     active: (userId) => [...docs.values()].filter((doc) => doc.userId === userId && !doc.deletedAt),
@@ -71,6 +73,15 @@ export function stubServer(browser: StubBrowser): StubServer {
       return refuse(401, 'REFRESH_EXPIRED');
     }
     if (!user) return refuse(401, 'UNAUTHORIZED');
+    if (path === '/api/v1/applications') {
+      const mine = server.applications.filter((item) => item.userId === user!.id);
+      if (method === 'GET') return { status: 200, body: { items: mine } };
+      if (body.resumeId && !docs.has(body.resumeId as string)) return refuse(404, 'RESUME_NOT_FOUND');
+      const createdAt = now();
+      const item = { ...body, id: `app-${++count}`, userId: user.id, createdAt, updatedAt: createdAt };
+      server.applications.push(item);
+      return { status: 201, body: item };
+    }
     const [, , , , id, action] = path.split('?')[0].split('/');
     if (!id) {
       if (method === 'POST') return create(body);

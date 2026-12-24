@@ -53,6 +53,8 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
     order: ['name', 'email', 'password', 'confirmPassword'],
     validate: validateRegister,
     prepare,
+    // The server turns the guest into the account; the page says so.
+    keepsGuestWork: () => true,
     onAttempt: () => setNotice(null),
     send: ({ name, email, password }) =>
       registerAction({ name, email, password, rememberMe, redirectTo }),

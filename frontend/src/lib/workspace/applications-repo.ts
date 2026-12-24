@@ -3,7 +3,8 @@ import { ApiError, apiClient } from '@/lib/api-client';
 import { beforeSessionEnds } from '@/lib/auth/end-session';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from './document-moves';
-import { SEED_APPLICATIONS } from './seed-data';
+import { sendNewApplications } from './new-applications';
+import { isSampleApplication, SEED_APPLICATIONS } from './seed-data';
 import { hasActiveClientSession, hasRegisteredSession, isGuestSession } from './types';
 import {
   readScopedJson,
@@ -156,10 +157,18 @@ export async function loadJobApplications(): Promise<{ items: JobApplication[]; 
       if (Array.isArray(data.items) && owner.access() !== 'open') return { items: data.items, error };
       if (Array.isArray(data.items)) {
         // Not getLocalApplications(), which would add the samples.
-        const stored = isGuestSession()
-          ? readScopedJson<JobApplication[]>(WORKSPACE_KEYS.applications, [])
-          : [];
-        items = [...data.items, ...(Array.isArray(stored) ? stored.filter(isOnlyHere) : [])];
+        const stored = readScopedJson<unknown>(WORKSPACE_KEYS.applications, []);
+        let onlyHere = Array.isArray(stored) ? (stored as JobApplication[]).filter(isOnlyHere) : [];
+        if (!isGuestSession()) {
+          // From when they were a guest.
+          const isAuthorHere = () => owner.access() === 'open';
+          const own = onlyHere.filter((item) => !isSampleApplication(item));
+          onlyHere = await sendNewApplications(own, isAuthorHere);
+          if (!isAuthorHere()) return { items: data.items, error };
+        }
+        const sent = new Set(onlyHere.map((item) => item.id));
+        items = [...onlyHere.filter((item) => !isOnlyHere(item)), ...data.items.filter((item) => !sent.has(item.id))];
+        items.push(...onlyHere.filter(isOnlyHere));
         saveLocalApplications(items);
         finishUnconfirmedDeletes(data.items);
       }

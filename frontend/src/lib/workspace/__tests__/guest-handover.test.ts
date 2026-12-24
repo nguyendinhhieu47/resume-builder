@@ -1,0 +1,148 @@
+import assert from 'node:assert/strict';
+import test, { beforeEach, type TestContext } from 'node:test';
+
+import { resolveSourceImports, skipRetryPauses, stubBrowser } from './stub-browser.ts';
+import { offline, stubServer } from './stub-server.ts';
+
+resolveSourceImports();
+const { noteGuestChoice, settleGuestWork } = await import('../guest-handover.ts');
+const repo = await import('../documents-repo.ts');
+const apps = await import('../applications-repo.ts');
+const storage = await import('../storage.ts');
+const { resolveMigratedDocumentId } = await import('../document-moves.ts');
+const { continueAsGuest } = await import('../../auth/ended-session.ts');
+
+const GUEST = { id: 'guest-0', isAnonymous: true };
+/** Signing up turns the guest into the account; signing in merges the guest into another. */
+const SIGNED_UP = { id: 'guest-0', rememberMe: true };
+const ANN = { id: 'ann', rememberMe: true };
+const cv = (name: string) => ({ personalInfo: { fullName: name } }) as never;
+const make = (title: string) => repo.createWorkspaceDocument({ docType: 'resume', title, content: cv(title) });
+const { activeDraft, coverLetterDraft, documentTargetJd, documentVersions, letterUnsent } = storage.WORKSPACE_KEYS;
+
+beforeEach(() => {
+  continueAsGuest();
+  storage.clearAllWorkspaceClientData();
+});
+
+const guestKeys = (browser: ReturnType<typeof stubBrowser>) =>
+  [browser.local, browser.session].flatMap((area) =>
+    [...Array(area.length).keys()].map((index) => area.key(index)!).filter((key) => key.startsWith('ezcv_guest')),
+  );
+
+/** A guest with one CV on the server and one of everything that is only here. */
+async function setUp(t: TestContext) {
+  skipRetryPauses(t);
+  const browser = stubBrowser(t);
+  const server = stubServer(browser);
+  server.signIn(GUEST);
+  const stored = await make('Đã gửi');
+  await repo.fetchWorkspaceDocuments();
+  server.before = offline;
+  await repo.saveWorkspaceDocument(stored.id, { content: cv('sửa sau'), expectedUpdatedAt: stored.updatedAt });
+  const offlineCv = await make('Ngoại tuyến');
+  const write = (key: string, value: unknown) => assert.ok(storage.writeScopedJson(key, value));
+  storage.writeScopedRaw(storage.documentScopedKey(documentTargetJd, offlineCv.id), 'mô tả việc');
+  write(storage.documentScopedKey(documentVersions, stored.id), [{ id: 'v1' }]);
+  write(storage.documentScopedKey(letterUnsent, 'thu'), [{ id: 'u1' }]);
+  write(`${coverLetterDraft}:new:n1`, { id: 'n1', isNew: true, pending: true });
+  write(activeDraft, { id: stored.id, title: 'Đã gửi', content: cv('gõ dở'), unsent: true, serverUpdatedAt: stored.updatedAt });
+  apps.getLocalApplications();
+  browser.signIn(null);
+  await apps.createJobApplication({ company: 'Cty A', position: 'Kế toán', status: 'saved', resumeId: offlineCv.id } as never);
+  browser.signIn(GUEST);
+  /** As the server does it. */
+  const become = (user: typeof ANN, isMerged: boolean) => {
+    for (const [id, doc] of server.docs) {
+      if (doc.userId !== GUEST.id) continue;
+      if (isMerged) server.docs.set(id, { ...doc, userId: user.id });
+      else server.docs.delete(id);
+    }
+    server.signIn(user);
+    server.before = null;
+  };
+  return { browser, server, stored, offlineCv, become };
+}
+
+for (const [name, user] of [['signing up', SIGNED_UP], ['signing in with the box ticked', ANN]] as const) {
+  test(`${name} takes along what only this browser has`, async (t) => {
+    const { browser, server, stored, offlineCv, become } = await setUp(t);
+    noteGuestChoice(true);
+    become(user, true);
+    settleGuestWork();
+    assert.deepEqual(guestKeys(browser), []);
+
+    const draft = storage.readScopedJson<{ content?: unknown }>(activeDraft, {});
+    assert.deepEqual(draft.content, cv('gõ dở'));
+    assert.ok(storage.readScopedRaw(`${coverLetterDraft}:new:n1`));
+    assert.ok(storage.readScopedRaw(`${letterUnsent}:thu`));
+    assert.ok(storage.readScopedRaw(`${documentVersions}:${stored.id}`));
+
+    const listed = await repo.fetchWorkspaceDocuments();
+    assert.deepEqual(listed.map((doc) => doc.title).sort(), ['Ngoại tuyến', 'Đã gửi']);
+    assert.deepEqual(listed.find((doc) => doc.id === stored.id)?.content, cv('sửa sau'));
+    const id = resolveMigratedDocumentId(offlineCv.id);
+    assert.equal(server.docs.get(id)?.userId, user.id);
+    assert.equal(storage.readScopedRaw(`${documentTargetJd}:${id}`), 'mô tả việc');
+
+    const { items } = await apps.loadJobApplications();
+    assert.deepEqual(items.map((item) => item.company), ['Cty A'], 'without the samples');
+    assert.deepEqual(server.applications.map((item) => [item.userId, item.resumeId]), [[user.id, id]]);
+    assert.equal((await apps.loadJobApplications()).items.length, 1);
+  });
+}
+
+test('without the box everything is deleted, as the page says', async (t) => {
+  const { browser, become } = await setUp(t);
+  noteGuestChoice(false);
+  become(ANN, false);
+  settleGuestWork();
+  assert.deepEqual(guestKeys(browser), []);
+  assert.deepEqual(await repo.fetchWorkspaceDocuments(), []);
+  assert.deepEqual((await apps.loadJobApplications()).items, []);
+  assert.equal(storage.readScopedRaw(activeDraft), null);
+});
+
+test('nothing moves and nothing is deleted without a choice, or after a refused sign-in', async (t) => {
+  const { browser, become } = await setUp(t);
+  noteGuestChoice(true);
+  // Nobody is signed in yet.
+  settleGuestWork();
+  noteGuestChoice(null);
+  const before = guestKeys(browser);
+  become(ANN, false);
+  settleGuestWork();
+  assert.deepEqual(guestKeys(browser), before);
+  assert.deepEqual(await repo.fetchWorkspaceDocuments(), []);
+});
+
+test('the account keeps its own work; two unsent CV drafts are both kept', async (t) => {
+  const { browser, stored, server, become } = await setUp(t);
+  noteGuestChoice(true);
+  become(ANN, true);
+  const own = { id: 'cua-ann', title: 'Của Ann', content: cv('Ann'), unsent: true };
+  storage.writeScopedJson(activeDraft, own);
+  settleGuestWork();
+  assert.deepEqual(storage.readScopedJson(activeDraft, null), own);
+  const mine = repo.getLocalDocuments().find((doc) => doc.id === stored.id);
+  assert.deepEqual([mine?.content, mine?.localEdit?.serverUpdatedAt], [cv('gõ dở'), stored.updatedAt]);
+  assert.deepEqual(guestKeys(browser), []);
+  assert.ok(server);
+});
+
+test('what does not fit stays the guest\'s and moves at the next visit', async (t) => {
+  const { browser, become } = await setUp(t);
+  noteGuestChoice(true);
+  become(ANN, true);
+  const setItem = browser.local.setItem.bind(browser.local);
+  browser.local.setItem = (key: string, value: string) => {
+    if (key.startsWith('ezcv_user:') && key.includes('cover_letter')) throw new Error('QuotaExceededError');
+    setItem(key, value);
+  };
+  settleGuestWork();
+  assert.ok(guestKeys(browser).some((key) => key.includes('cover_letter_draft')));
+  browser.local.setItem = setItem;
+  settleGuestWork();
+  assert.deepEqual(guestKeys(browser), []);
+  assert.ok(storage.readScopedRaw(`${coverLetterDraft}:new:n1`));
+});

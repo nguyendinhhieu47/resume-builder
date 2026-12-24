@@ -127,3 +127,15 @@ export const SEED_APPLICATIONS: JobApplication[] = [
     updatedAt: new Date().toISOString(),
   },
 ];
+
+/** Between when an application was made and when it was last changed. */
+const age = ({ createdAt, updatedAt }: JobApplication) => Date.parse(updatedAt) - Date.parse(createdAt);
+
+/**
+ * The job tracker starts a guest off with examples; they are nobody's applications until they are
+ * moved or edited. That moves `updatedAt`, while the time between an example's two dates is always
+ * the same but for the milliseconds of making it.
+ */
+export function isSampleApplication(item: JobApplication): boolean {
+  return SEED_APPLICATIONS.some((seed) => seed.id === item.id && Math.abs(age(item) - age(seed)) < 1000);
+}

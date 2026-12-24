@@ -59,6 +59,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
     order: ['email', 'password'],
     validate: validateLogin,
     prepare,
+    keepsGuestWork: ({ isGuest: wasGuest }, mergeGuest) => (wasGuest ? mergeGuest : null),
     onAttempt: dismissNotice,
     send: ({ email, password }, mergeGuest) =>
       loginAction({ email, password, mergeGuest, rememberMe, redirectTo }),

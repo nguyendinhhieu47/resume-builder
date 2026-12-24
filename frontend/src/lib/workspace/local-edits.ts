@@ -109,7 +109,7 @@ export function applyUnsentPatch(
   };
 }
 
-interface StoredDraft {
+export interface StoredDraft {
   id?: string;
   draftSavedAt?: string;
   unsent?: boolean;

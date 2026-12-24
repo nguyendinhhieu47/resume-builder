@@ -3,7 +3,7 @@
 import { ApiError } from '@/lib/api-client';
 import { endedAccountId } from '@/lib/auth/ended-session';
 import { importGuestDocuments } from '@/lib/workspace/new-documents';
-import { GUEST_MARKER_KEY, isSharedPcMode, LOCAL_MIGRATED_KEY } from '@/lib/workspace/storage';
+import { GUEST_MARKER_KEY, isSharedPcMode } from '@/lib/workspace/storage';
 import {
   hasActiveClientSession,
   isGuestSession,
@@ -28,16 +28,6 @@ export function notifySessionChanged(): void {
 
 export function readGuestMarker(): GuestMarker | null {
   return readLocalJson<GuestMarker | null>(GUEST_MARKER_KEY, null);
-}
-
-export function clearGuestMarker(): void {
-  if (typeof window === 'undefined') return;
-  try {
-    window.localStorage.removeItem(GUEST_MARKER_KEY);
-    window.localStorage.removeItem(LOCAL_MIGRATED_KEY);
-  } catch {
-    // Ignore storage errors
-  }
 }
 
 /** What a guest made before there was a session goes to the server as soon as there is one. */
