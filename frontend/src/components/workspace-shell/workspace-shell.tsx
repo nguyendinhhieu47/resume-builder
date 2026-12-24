@@ -33,7 +33,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
           <div className={styles.content}>{children}</div>
         </PageHeaderAccountContext>
         <Suspense fallback={null}>
-          <WorkspaceBar />
+          <WorkspaceBar isRegistered={session.account.kind === 'user'} />
         </Suspense>
       </div>
       <ClearSessionDialog

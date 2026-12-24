@@ -11,6 +11,7 @@ import {
   subscribeClientSession,
 } from '@/lib/auth/client-session';
 import { endSession } from '@/lib/auth/end-session';
+import { signOutBrowser } from '@/lib/auth/sign-out';
 import {
   clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
@@ -81,9 +82,7 @@ export function useWorkspaceSession(): WorkspaceSession {
       reread();
     },
     async signOut() {
-      await endSession();
-      clearAllWorkspaceClientData();
-      broadcastAuthEvent('logout');
+      await signOutBrowser();
       router.push('/');
       router.refresh();
     },

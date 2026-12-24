@@ -22,9 +22,12 @@ export { PasswordField } from './components/password-field';
 export type { PasswordFieldProps } from './components/password-field';
 export { ResendCode } from './components/resend-code';
 export type { ResendCodeProps } from './components/resend-code';
+export { useIsOnPage } from './hooks/use-is-on-page';
 export { useOneAtATime } from './hooks/use-one-at-a-time';
 export { useResendTimer } from './hooks/use-resend-timer';
 export type { ResendTimer } from './hooks/use-resend-timer';
+export { codeProblem } from './lib/auth-form';
+export { RESEND_WAIT_SECONDS } from './lib/resend-wait';
 
 export { loginAction, registerAction } from './actions/auth.action';
 export type {

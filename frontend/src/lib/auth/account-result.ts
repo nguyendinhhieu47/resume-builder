@@ -11,6 +11,9 @@ export type AccountResult<T = null> =
   | { ok: true; data: T }
   | { ok: false; code: string; meta: AccountErrorMeta };
 
+/** An answer that is a refusal. */
+export type AccountRefusal = Extract<AccountResult<unknown>, { ok: false }>;
+
 /** Our own code for a backend that cannot be reached or does not answer in time. */
 export const SERVICE_UNAVAILABLE = 'SERVICE_UNAVAILABLE';
 

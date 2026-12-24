@@ -1,0 +1,188 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 720px;
+}
+
+/* Doubled to win over the card's own colour. Lighter, so that the fields on it stand out. */
+.card.card {
+  --card-container-color: var(--md-sys-color-surface-container-low);
+}
+
+.notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 560px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px;
+}
+
+.heading {
+  color: inherit;
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+}
+
+/* Focused only to keep the place of a button that is gone. */
+.heading:focus {
+  outline: none;
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.fields {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.value {
+  color: inherit;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  overflow-wrap: anywhere;
+}
+
+.text {
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.text b {
+  color: var(--md-sys-color-on-surface);
+}
+
+.badge,
+.hint {
+  display: flex;
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.badge {
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 4px 8px;
+  border-radius: var(--md-sys-shape-corner-large);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+}
+
+.hint {
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+.badge svg,
+.hint svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.hint span {
+  color: inherit;
+}
+
+.address {
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+}
+
+/* An empty live region takes up no row: this undoes the gap. */
+.status:empty {
+  margin-bottom: -16px;
+}
+
+/* ── Dialogs ──────────────────────────────────────────────── */
+.dialogFields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Room for the focus ring of a control at the edge of the scrolling content. */
+  padding: 4px 0;
+}
+
+.losses {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-inline-start: 24px;
+  list-style: disc;
+}
+
+.start {
+  display: flex;
+  margin-inline-start: -20px;
+}
+
+/* The element raises these over the button's own variant, whatever order the files load in. */
+button.danger {
+  --button-container-color: var(--md-sys-color-error);
+  --button-content-color: var(--md-sys-color-on-error);
+}
+
+button.dangerOutlined {
+  --button-content-color: var(--md-sys-color-error);
+  --button-outline-color: var(--md-sys-color-error);
+}
+
+.identifier,
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (min-width: 640px) {
+  .profile {
+    flex-direction: row;
+    gap: 24px;
+  }
+
+  /* What a row is about on the left, what can be done on the right. */
+  .row > .value:not(.address) {
+    flex: 1 1 200px;
+  }
+}

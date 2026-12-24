@@ -38,6 +38,38 @@ export async function readSessionUser(): Promise<SessionUserSummary | null> {
   }
 }
 
+/** Whether the registered person asked to stay signed in ("Remember me"). */
+export async function isSessionRemembered(): Promise<boolean> {
+  return (await cookies()).get(REMEMBER_COOKIE_NAME)?.value === '1';
+}
+
+/** Shows a registered person's new name, username or email at once; the session stays as it is. */
+export async function updateSessionUser(user: SessionUserSummary): Promise<void> {
+  if ((await readSessionUser())?.id !== user.id) return;
+  await setUserCookie(user, await isSessionRemembered(), REFRESH_TOKEN_MAX_AGE);
+}
+
+async function setUserCookie(user: SessionUserSummary, persist: boolean, maxAge: number): Promise<void> {
+  (await cookies()).set(
+    'ezcv_user',
+    JSON.stringify({
+      id: user.id,
+      username: user.username,
+      name: user.name,
+      email: user.email ?? '',
+      isAnonymous: Boolean(user.isAnonymous),
+      rememberMe: persist,
+    }),
+    {
+      httpOnly: false,
+      secure: IS_PROD,
+      sameSite: 'lax',
+      path: '/',
+      ...(persist ? { maxAge } : {}),
+    }
+  );
+}
+
 export interface SetAuthCookieOptions {
   rememberMe?: boolean;
 }
@@ -71,26 +103,7 @@ export async function setAuthCookies(
     ...(persist ? { maxAge: refreshMaxAge } : {}),
   });
 
-  if (user) {
-    cookieStore.set(
-      'ezcv_user',
-      JSON.stringify({
-        id: user.id,
-        username: user.username,
-        name: user.name,
-        email: user.email ?? '',
-        isAnonymous: isAnon,
-        rememberMe: persist,
-      }),
-      {
-        httpOnly: false,
-        secure: IS_PROD,
-        sameSite: 'lax',
-        path: '/',
-        ...(persist ? { maxAge: refreshMaxAge } : {}),
-      }
-    );
-  }
+  if (user) await setUserCookie(user, persist, refreshMaxAge);
 
   if (isAnon) {
     if (!persist) {

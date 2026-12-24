@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { BriefcaseBusiness, Ellipsis, Files, LayoutTemplate, Plug, Trash2 } from 'lucide-react';
+import { BriefcaseBusiness, Ellipsis, Files, LayoutTemplate, Plug, Trash2, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { NavigationBar } from '@/components/navigation-bar';
@@ -34,6 +34,7 @@ function useWorkspaceItems() {
     applications: item('applications', t('jobTracker'), <BriefcaseBusiness />, '/applications'),
     agents: item('agents', t('integrations'), <Plug />, '/settings/integrations'),
     trash: item('trash', t('trash'), <Trash2 />, '/dashboard?tab=trash'),
+    account: item('account', t('account'), <UserRound />, '/settings/account'),
   };
 }
 
@@ -61,10 +62,12 @@ export function WorkspaceRail({ account }: { account: ReactNode }) {
 }
 
 /** Below 640px: the bar at the bottom. "More" opens the destinations that do not fit. */
-export function WorkspaceBar() {
-  const { label, more, activeId, documents, templates, applications, agents, trash } = useWorkspaceItems();
+export function WorkspaceBar({ isRegistered }: { isRegistered: boolean }) {
+  const { label, more, activeId, documents, templates, applications, agents, trash, account } = useWorkspaceItems();
   const [isMoreOpen, setMoreOpen] = useState(false);
-  const isInMore = activeId === 'agents' || activeId === 'trash';
+  // The account page is for registered people, as in the account menu.
+  const inMore = isRegistered ? [agents, trash, account] : [agents, trash];
+  const isInMore = inMore.some((item) => item.id === activeId);
 
   return (
     <div className={styles.barSlot}>
@@ -86,7 +89,7 @@ export function WorkspaceBar() {
         ]}
       />
       <WorkspaceMoreSheet
-        items={[agents, trash]}
+        items={inMore}
         activeId={activeId}
         isOpen={isMoreOpen}
         onOpenChange={setMoreOpen}

@@ -84,6 +84,26 @@ export const RegisterRequestSchema = z.object({
 /** Schema for asking for a password reset code. */
 export const ForgotPasswordRequestSchema = LoginRequestSchema.pick({ email: true });
 
+/**
+ * Schemas of the account page's calls. Names and usernames are checked by the form and the server;
+ * these only hold what a Server Action may pass on.
+ */
+export const UpdateProfileRequestSchema = z.object({
+  name: z.string().optional(),
+  username: z.string().optional(),
+});
+
+export const ChangeEmailRequestSchema = ForgotPasswordRequestSchema.extend({
+  currentPassword: z.string().min(1),
+});
+
+export const ChangePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1),
+  newPassword: NewPasswordSchema,
+});
+
+export const DeleteAccountRequestSchema = z.object({ currentPassword: z.string().min(1) });
+
 /* =========================================================================
  * RESPONSE SCHEMAS
  * ========================================================================= */
@@ -138,6 +158,11 @@ export type LoginRequest = z.infer<typeof LoginRequestSchema>;
 
 /** Registration form input type. */
 export type RegisterRequest = z.infer<typeof RegisterRequestSchema>;
+
+export type UpdateProfileRequest = z.infer<typeof UpdateProfileRequestSchema>;
+export type ChangeEmailRequest = z.infer<typeof ChangeEmailRequestSchema>;
+export type ChangePasswordRequest = z.infer<typeof ChangePasswordRequestSchema>;
+export type DeleteAccountRequest = z.infer<typeof DeleteAccountRequestSchema>;
 
 /** Authenticated user profile type. */
 export type AuthUser = z.infer<typeof AuthUserSchema>;

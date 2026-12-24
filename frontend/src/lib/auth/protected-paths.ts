@@ -1,6 +1,10 @@
 const PROTECTED_PREFIXES = ['/account', '/history', '/settings'];
-/** Open to guests: the page says what it is for and offers sign-in; the API guards the data. */
-const OPEN_PATHS = ['/settings/integrations'];
+/**
+ * Pages that decide themselves; the API guards the data. AI Agents says what it is for and offers
+ * sign-in. The account page sends visitors to sign in, but not a person whose access token has only
+ * expired, which the proxy cannot tell apart.
+ */
+const OPEN_PATHS = ['/settings/integrations', '/settings/account'];
 
 /** Whether the proxy sends a visitor without a session to sign in first. */
 export function isProtectedPath(pathname: string): boolean {

@@ -9,6 +9,7 @@ import {
   MonitorSmartphone,
   Moon,
   User,
+  UserRound,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from 'react-aria-components/Button';
@@ -105,6 +106,7 @@ export function AccountMenu({ session, onClearGuestSession, placement }: Account
       onAction: onClearGuestSession,
     });
   } else {
+    items.unshift({ id: 'account', label: t('account'), icon: <UserRound />, href: '/settings/account' });
     items.push({ id: 'sign-out', label: t('signOut'), icon: <LogOut />, onAction: () => void session.signOut() });
   }
 
