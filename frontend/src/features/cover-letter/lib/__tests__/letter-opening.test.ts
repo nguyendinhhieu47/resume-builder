@@ -281,3 +281,39 @@ test('a CV\'s id does not suggest signing in', async (t) => {
   assert.equal(found?.phase, 'missing');
 });
 
+
+test('after a reload with the session over, a letter still waits for its author', async (t) => {
+  const { browser, server, page, id, openDoc, openNew, greeting } = await setUp(t);
+  page.leave();
+  await wait();
+  // The page is loaded again, with nobody signed in and no word of leaving.
+  server.signIn(null);
+  const requests = browser.requests.length;
+  const again = await openDoc(id);
+  assert.equal(again.text(), 'đầu tiên');
+  again.type('gõ sau');
+  const added = await openNew();
+  added.type('thư mới');
+  await wait();
+  assert.deepEqual([again.problems, added.problems], [['signed-out'], ['signed-out']]);
+  assert.equal(browser.requests.length, requests);
+  const keys = Array.from({ length: browser.local.length }, (_, index) => browser.local.key(index)!);
+  assert.deepEqual(keys.filter((key) => key.startsWith('ezcv_guest')), []);
+
+  server.signIn(ANN);
+  again.leave();
+  added.leave();
+  const back = await openDoc(id);
+  assert.equal(back.text(), 'gõ sau');
+  await wait();
+  assert.equal(greeting(), 'gõ sau');
+  assert.deepEqual(server.active('ann').map((doc) => (doc.content as { greeting: string }).greeting).sort(), ['gõ sau', 'thư mới']);
+});
+
+test('without a copy here a letter of an ended session is behind the sign-in page', async (t) => {
+  const { server } = await setUp(t);
+  server.signIn(null);
+  const found = await findLetter('khac', () => true);
+  assert.equal(found?.phase, 'missing');
+  assert.equal(found?.phase === 'missing' && Boolean(found.signInHref), true);
+});

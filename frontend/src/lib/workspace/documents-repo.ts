@@ -31,7 +31,7 @@ import {
   type StoredDocumentRecord,
   type StoredDocumentSummary,
 } from './types';
-import { checkAuthor, createWorkOwner } from './work-owner';
+import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
 export { createWorkspaceDocument } from './create-document';
 export * from './document-actions';
@@ -146,10 +146,13 @@ export function fetchServerDocument(id: string): Promise<StoredDocumentRecord> {
  * The server's copy, or this browser's when the server cannot be reached. Unsent changes stay in
  * the local record (`localEdit`); the caller decides what to do when there are both.
  */
-export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {
+export async function fetchWorkspaceDocumentById(
+  id: string,
+  owner: WorkOwner = createWorkOwner()
+): Promise<StoredDocumentRecord | null> {
   const docId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
-    const holder = holdDocuments(createWorkOwner());
+    const holder = holdDocuments(owner);
     try {
       const doc = await fetchServerDocument(docId);
       if (holder.isCurrent()) refreshLocalDocument(doc);
@@ -158,7 +161,7 @@ export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocu
       // Fall through to local mirror
     }
   }
-  return getLocalDocuments().find((d) => d.id === docId) ?? null;
+  return getLocalDocuments(owner.scope()).find((d) => d.id === docId) ?? null;
 }
 
 export type WorkspaceDocumentPatch = Partial<{

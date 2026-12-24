@@ -116,7 +116,7 @@ export interface MissingLetter {
   draft: LetterDraft | null;
   /** Whose copy it is. */
   owner: WorkOwner;
-  /** Only when there is no copy: signing in as a guest would take the copy away. */
+  /** Only when there is no copy: a guest who signs in could lose it. */
   signInHref: string | undefined;
 }
 
@@ -124,5 +124,6 @@ export interface MissingLetter {
 export function missingLetter(documentId: string): MissingLetter {
   const owner = createWorkOwner();
   const draft = readLetterDraft(owner.scope(), documentId);
-  return { draft, owner, signInHref: owner.isGuest && !draft ? signInHref(documentId) : undefined };
+  const isSignedIn = !owner.isGuest && owner.access() === 'open';
+  return { draft, owner, signInHref: draft || isSignedIn ? undefined : signInHref(documentId) };
 }

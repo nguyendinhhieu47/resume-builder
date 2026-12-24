@@ -89,10 +89,10 @@ function keepAsDraft(scope: WorkspaceScope, stored: StoredDocumentRecord, unsent
   const info = { pending: true, savedAt: draftSavedAt, basedOn, cameFrom, pendingWrites, chosenUnsentId };
   const write = () => writeLetterDraft(scope, letterOf(unsent), stored.id, info);
   if (write()) return;
-  const local = getLocalDocuments().find((doc) => doc.id === stored.id);
+  const local = getLocalDocuments(scope).find((doc) => doc.id === stored.id);
   if (!local?.localEdit) return;
-  upsertLocalDocument(stored);
-  if (!write()) upsertLocalDocument(local);
+  upsertLocalDocument(stored, scope);
+  if (!write()) upsertLocalDocument(local, scope);
 }
 
 /** `stored` is what the repository gave; `draftId` is the id the draft was kept under. */
@@ -114,7 +114,7 @@ export function openStoredLetter(
     return { ...picked, basedOn, chosenUnsentId, unsent: offerFor(picked.letter, kept, chosenUnsentId) };
   }
 
-  const local = getLocalDocuments().find((doc) => doc.id === stored.id && doc.localEdit);
+  const local = getLocalDocuments(scope).find((doc) => doc.id === stored.id && doc.localEdit);
   const last = lastUnsent(own, local);
   // A save of this device's own that landed without us knowing is not somebody else's change.
   const unsent = last && createLetterWrites(own?.pendingWrites).has(letter) ? { ...last, basedOn: letter.updatedAt } : last;
@@ -134,7 +134,7 @@ export function openStoredLetter(
     return { letter, isRecovered: false, basedOn, unsent: unkept };
   }
   // Nothing is unsent in the usual places any more.
-  if (local) upsertLocalDocument(stored);
+  if (local) upsertLocalDocument(stored, scope);
   if (draft && (draft.pending || local)) clearLetterDraft(scope, draftId);
   return { letter, isRecovered: false, basedOn, unsent: entry ?? offerFor(letter, kept, chosenUnsentId) };
 }

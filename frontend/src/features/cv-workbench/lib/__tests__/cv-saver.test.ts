@@ -96,6 +96,22 @@ test('after a 401 a signed-in CV is sent nowhere, and its author finds the text'
   assert.equal((await edit('sáu')).status, 'saved');
 });
 
+test('typed after a reload with the session over, the text waits for its author', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  await builder('doc-1').edit('gõ trước', true);
+  browser.signIn(null);
+  // The page is loaded again: nothing of it is in memory.
+  const loaded = await loadBuilderDocument({ docId: 'doc-1' });
+  assert.equal(loaded.cv?.content.personalInfo.fullName, 'gõ trước');
+  const { edit, session } = builder('doc-1');
+  session.loadFailed = loaded.missing;
+  const outcome = await edit('gõ sau');
+  assert.deepEqual([outcome.status, outcome.errorKind], ['error', 'session']);
+  assert.equal(nameOf(browser.local.getItem('ezcv_user:ann:active_draft_v1')), 'gõ sau');
+  assert.deepEqual(keys(browser.local).filter((key) => key.startsWith('ezcv_guest')), []);
+});
+
 test('a CV that is not a document yet is not created for somebody else', async (t) => {
   const browser = stubBrowser(t);
   browser.signIn(ANN);

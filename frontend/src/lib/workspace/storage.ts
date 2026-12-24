@@ -130,14 +130,16 @@ export function getWorkspaceScope(): WorkspaceScope {
     return { kind: 'guest', prefix: GUEST_PREFIX, storage: null };
   }
   const user = readClientUserCookie();
-  if (user && !user.isAnonymous && user.id) {
-    return {
-      kind: 'user',
-      prefix: `${USER_PREFIX}${user.id}:`,
-      storage: user.rememberMe ? window.localStorage : window.sessionStorage,
-    };
-  }
-  return getGuestScope();
+  return user && !user.isAnonymous && user.id ? getAccountScope(user) : getGuestScope();
+}
+
+/** An account's part, whoever is here now. */
+export function getAccountScope({ id, rememberMe }: { id: string; rememberMe?: boolean }): WorkspaceScope {
+  return {
+    kind: 'user',
+    prefix: `${USER_PREFIX}${id}:`,
+    storage: rememberMe ? window.localStorage : window.sessionStorage,
+  };
 }
 
 /** A guest's part, whoever is here now. */

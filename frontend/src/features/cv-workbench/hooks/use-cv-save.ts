@@ -132,7 +132,7 @@ export function useCvSave(input: UseCvSaveInput) {
 
         // Malformed local data must not keep the builder from opening.
         const load = () =>
-          loadBuilderDocument({ docId, initialCv, initialDocument }).catch(
+          loadBuilderDocument({ docId, initialCv, initialDocument, owner: session.owner }).catch(
             (): LoadedDocument => ({
               baseUpdatedAt: null,
               unsaved: false,

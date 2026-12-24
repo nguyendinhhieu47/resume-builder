@@ -97,18 +97,18 @@ export function saveLocalDocuments(
   return writeScopeRaw(scope, WORKSPACE_KEYS.documents, JSON.stringify(docs));
 }
 
-function putLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
-  const docs = getLocalDocuments();
+function putLocalDocument(doc: StoredDocumentRecord, scope?: WorkspaceScope): StoredDocumentRecord {
+  const docs = getLocalDocuments(scope);
   const idx = docs.findIndex((d) => d.id === doc.id);
   const next = idx >= 0 ? docs.map((d, i) => (i === idx ? doc : d)) : [doc, ...docs];
-  saveLocalDocuments(next);
+  saveLocalDocuments(next, scope);
   return doc;
 }
 
 /** Replaces the local record, unsent changes included; a save still running is outdated by it. */
-export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
+export function upsertLocalDocument(doc: StoredDocumentRecord, scope?: WorkspaceScope): StoredDocumentRecord {
   startContentSave(doc.id);
-  return putLocalDocument(doc);
+  return putLocalDocument(doc, scope);
 }
 
 /** Takes over what the server has, except the user's unsent changes. Returns the local record. */

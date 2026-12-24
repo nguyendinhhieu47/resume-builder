@@ -10,44 +10,56 @@ import { readClientUserCookie } from '../workspace/types.ts';
 /** In `sessionStorage`, so that it is of this tab and survives a reload. */
 const ACCOUNT_KEY = 'ezcv_tab_account';
 
-/** Only what the storage did not take (blocked or full). */
+/** `rememberMe` says which storage its work is in. */
+export interface EndedAccount {
+  id: string;
+  rememberMe: boolean;
+}
+
+/** As text. Only what the storage did not take (blocked or full). */
 let unstored: string | null = null;
 
-function remember(id: string | null): void {
+function remember(account: EndedAccount | null): void {
   unstored = null;
+  const text = account && JSON.stringify(account);
   try {
     const { sessionStorage } = window;
-    if (id === null) sessionStorage.removeItem(ACCOUNT_KEY);
-    else if (sessionStorage.getItem(ACCOUNT_KEY) !== id) sessionStorage.setItem(ACCOUNT_KEY, id);
+    if (text === null) sessionStorage.removeItem(ACCOUNT_KEY);
+    else if (sessionStorage.getItem(ACCOUNT_KEY) !== text) sessionStorage.setItem(ACCOUNT_KEY, text);
   } catch {
-    unstored = id;
+    unstored = text;
   }
 }
 
-function recall(): string | null {
+function recall(): EndedAccount | null {
   try {
-    return unstored ?? window.sessionStorage.getItem(ACCOUNT_KEY);
+    const account = JSON.parse(unstored ?? window.sessionStorage.getItem(ACCOUNT_KEY) ?? 'null') as EndedAccount | null;
+    return account?.id ? account : null;
   } catch {
-    return unstored;
+    return null;
   }
 }
 
 /** The account whose session ended in this tab, or null when somebody is here or nobody was. */
-export function endedAccountId(): string | null {
+export function endedAccount(): EndedAccount | null {
   if (typeof window === 'undefined') return null;
   const user = readClientUserCookie();
   if (!user) return recall();
-  remember(user.isAnonymous ? null : user.id);
+  remember(user.isAnonymous ? null : { id: user.id, rememberMe: Boolean(user.rememberMe) });
   return null;
 }
+
+export const endedAccountId = (): string | null => endedAccount()?.id ?? null;
 
 /** The person chose to go on without the account whose session ended. */
 export function continueAsGuest(): void {
   if (typeof window !== 'undefined') remember(null);
 }
 
-// Signing out by choice: nobody is waited for.
-registerWorkspaceCleanupHook(continueAsGuest);
+// Signing out by choice: nobody is waited for. A guest who starts anew says nothing about them.
+registerWorkspaceCleanupHook((whose) => {
+  if (whose === 'everyone') continueAsGuest();
+});
 
 /**
  * Call it when a request is made. The returned function tells whether the person it was made for

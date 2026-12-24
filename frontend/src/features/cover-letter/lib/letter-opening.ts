@@ -92,12 +92,12 @@ const openOptions = (owner: WorkOwner, documentId: string, opened: OpenedLetter)
 export async function findLetter(urlId: string, isWanted: () => boolean): Promise<FoundLetter | null> {
   const movedId = resolveMigratedDocumentId(urlId);
   const reader = createWorkOwner();
-  const stored = await fetchWorkspaceDocumentById(movedId);
+  const stored = await fetchWorkspaceDocumentById(movedId, reader);
   if (!isWanted()) return null;
   const missing = missingLetter(urlId);
   const { owner } = missing;
   // What was read for one person is not opened, and then saved, as another's.
-  const isTheirs = stored !== null && reader.access() === 'open';
+  const isTheirs = stored !== null && reader.access() !== 'other-account';
   // A CV must never be opened, and then saved, as a letter. Signing in would not change that.
   if (isTheirs && stored.docType === 'resume') {
     return { phase: 'missing', owner, draft: null, signInHref: undefined };
@@ -118,7 +118,8 @@ export async function findLetter(urlId: string, isWanted: () => boolean): Promis
       isRecovered: opened.isRecovered,
     };
   }
-  if (!draft?.pending) return { phase: 'missing', ...missing };
+  // Whoever is signed out goes on with the copy that is here, also when nothing in it is unsaved.
+  if (!draft || (!draft.pending && owner.access() === 'open')) return { phase: 'missing', ...missing };
   const { cameFrom, basedOn, chosenUnsentId, pendingWrites } = draft;
   return {
     phase: 'found',
@@ -131,9 +132,9 @@ export async function findLetter(urlId: string, isWanted: () => boolean): Promis
       basedOn,
       chosenUnsentId,
       pendingWrites,
-      isUnsaved: true,
+      isUnsaved: Boolean(draft.pending),
     },
-    isRecovered: true,
+    isRecovered: Boolean(draft.pending),
   };
 }
 

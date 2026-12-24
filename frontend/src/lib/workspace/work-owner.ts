@@ -5,8 +5,8 @@
  */
 
 import { ApiError } from '../api-client.ts';
-import { endedAccountId } from '../auth/ended-session.ts';
-import { getWorkspaceScope, type WorkspaceScope } from './storage.ts';
+import { endedAccount } from '../auth/ended-session.ts';
+import { getAccountScope, getWorkspaceScope, type WorkspaceScope } from './storage.ts';
 import { readClientUserCookie } from './types.ts';
 
 export { listScopeKeys, readScopeJson, removeScopeKey, writeScopeRaw } from './scope-storage.ts';
@@ -29,11 +29,13 @@ export interface WorkOwner {
  * Call it when a document is opened. One guest following another is the same person: a guest
  * cannot sign in again, so when their session runs out the browser goes on as a new guest. An
  * account is the same person only when it has the guest's id, which is what signing up gives it.
+ * Where a session has just ended, also before a reload, the work is still that account's: what is
+ * opened then waits for them to sign in, until somebody chooses to go on as a guest.
  */
 export function createWorkOwner(): WorkOwner {
-  // Who is here now is remembered, so that it is noticed when their session ends.
-  endedAccountId();
-  const started = getWorkspaceScope();
+  // Asking also remembers who is here now, so that it is noticed when their session ends.
+  const ended = endedAccount();
+  const started = ended ? getAccountScope(ended) : getWorkspaceScope();
   const isGuest = started.kind === 'guest';
   let guestId: string | undefined;
 
