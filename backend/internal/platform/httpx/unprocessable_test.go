@@ -28,13 +28,14 @@ func TestWriteError_UnprocessableMapsTo422(t *testing.T) {
 	}
 }
 
-func TestWriteError_MethodNotAllowedAndUnavailable(t *testing.T) {
+func TestWriteError_MethodNotAllowedUnavailableAndPaymentRequired(t *testing.T) {
 	cases := []struct {
 		err  error
 		want int
 	}{
 		{errs.MethodNotAllowed("METHOD_NOT_ALLOWED", "no"), http.StatusMethodNotAllowed},
 		{errs.Unavailable("MAINTENANCE_DISABLED", "off"), http.StatusServiceUnavailable},
+		{errs.PaymentRequired("CREDITS_EXHAUSTED", "none left"), http.StatusPaymentRequired},
 	}
 	for _, tc := range cases {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/x", nil)

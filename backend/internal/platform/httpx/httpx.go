@@ -97,6 +97,8 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		status = http.StatusMethodNotAllowed
 	case errs.KindUnavailable:
 		status = http.StatusServiceUnavailable
+	case errs.KindPaymentRequired:
+		status = http.StatusPaymentRequired
 	case errs.KindInternal:
 		status = http.StatusInternalServerError
 		slog.ErrorContext(r.Context(), "application internal error",
