@@ -1,3 +1,4 @@
+import { moveGuestKeys } from './shared-pc-transfer.ts';
 import { readClientUserCookie, type StoredDocumentRecord } from './types.ts';
 
 export const WORKSPACE_KEYS = {
@@ -74,29 +75,30 @@ export function isSharedPcMode(): boolean {
   }
 }
 
-export function setSharedPcMode(enabled: boolean): void {
-  if (typeof window === 'undefined') return;
+/**
+ * Switches shared-computer mode and moves the guest's data to the storage that mode uses.
+ * Returns false when the browser could not store it; the mode and the data are then unchanged.
+ */
+export function setSharedPcMode(enabled: boolean): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isSharedPcMode() === enabled) return true;
   try {
-    if (enabled) {
-      const localKeys = listStorageKeys(window.localStorage);
-      for (const key of localKeys) {
-        if (key.startsWith(GUEST_PREFIX)) {
-          const val = window.localStorage.getItem(key);
-          if (val !== null) {
-            window.sessionStorage.setItem(key, val);
-          }
-          window.localStorage.removeItem(key);
-        }
-      }
-      for (const legacyKey of LEGACY_WORKSPACE_KEYS) {
-        window.localStorage.removeItem(legacyKey);
-      }
-      window.sessionStorage.setItem(SHARED_PC_MODE_KEY, '1');
-    } else {
-      window.sessionStorage.removeItem(SHARED_PC_MODE_KEY);
+    const { localStorage: local, sessionStorage: session } = window;
+    if (!enabled) {
+      return moveGuestKeys(session, local, GUEST_PREFIX, () =>
+        session.removeItem(SHARED_PC_MODE_KEY)
+      );
     }
+    const moved = moveGuestKeys(local, session, GUEST_PREFIX, () =>
+      session.setItem(SHARED_PC_MODE_KEY, '1')
+    );
+    if (moved) {
+      for (const legacyKey of LEGACY_WORKSPACE_KEYS) local.removeItem(legacyKey);
+    }
+    return moved;
   } catch {
-    // Ignore storage quota/privacy errors
+    // Storage is blocked
+    return isSharedPcMode() === enabled;
   }
 }
 
