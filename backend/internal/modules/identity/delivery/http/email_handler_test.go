@@ -389,7 +389,7 @@ func TestEmailNotConfigured_IsAnsweredBeforeTheLimits(t *testing.T) {
 	h, mail := newEmailHandler(allLimits(store))
 	mail.off = true
 	token := accessToken(t)
-	for path, body := range map[string]string{
+	for path, body := range map[string]string{ //nolint:gosec // made-up request bodies, not credentials
 		"/email/verification/send":    `{}`,
 		"/email/verification/confirm": `{"code":"000000"}`,
 		"/password/forgot":            `{"email":"an@example.com"}`,
