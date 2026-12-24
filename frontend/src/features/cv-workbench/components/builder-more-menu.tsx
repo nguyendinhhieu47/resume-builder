@@ -11,7 +11,7 @@ import { snackbars } from '@/components/snackbar';
 import type { IndustryPresetId } from '@/contracts/cv.contract';
 import { LOCALE_META, SUPPORTED_LOCALES, type AppLocale } from '@/i18n/locales';
 import { useChangeLocale } from '@/i18n/use-change-locale';
-import { getIndustryCopy } from '@/lib/resume-presets';
+import { INDUSTRY_PRESET_IDS, getIndustryCopy } from '@/lib/resume-presets';
 
 import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
 import { parseImportedJsonToCv } from '../lib/export-utils';
@@ -20,8 +20,6 @@ const ConnectAgentDialog = dynamic(
   () => import('@/features/agent-integrations').then((m) => m.ConnectAgentDialog),
   { ssr: false },
 );
-
-const INDUSTRIES: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
 
 interface BuilderMoreMenuProps {
   builder: UseCvBuilderReturn;
@@ -61,7 +59,7 @@ export function BuilderMoreMenu({ builder, overflow }: BuilderMoreMenuProps) {
       icon: <Briefcase />,
       isSubmenu: true,
       value: cv.designConfig?.industry || 'general',
-      options: INDUSTRIES.map((id) => ({ id, label: getIndustryCopy(id, uiLocale).shortLabel })),
+      options: INDUSTRY_PRESET_IDS.map((id) => ({ id, label: getIndustryCopy(id, uiLocale).shortLabel })),
       onChange: (id) => setIndustryPreset(id as IndustryPresetId),
     },
     {
