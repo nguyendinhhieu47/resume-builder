@@ -330,12 +330,20 @@ p {
   body:has(#cv-print-sheet) :not(:has(#cv-print-sheet), #cv-print-sheet, #cv-print-sheet *) {
     display: none !important;
   }
-  /* One printed page each, whatever the zoom. */
+  /* One printed page each, whatever the zoom and the paper: as large as fits, never cut or
+     stretched. A little less than the full height, or rounding adds an empty page. */
+  #cv-print-sheet {
+    gap: 0 !important;
+  }
   #cv-print-sheet [data-pdf-page-index],
   #cv-print-sheet [data-pdf-page-index] > img {
     width: 100% !important;
-    height: auto !important;
+    height: 99.5vh !important;
     box-shadow: none !important;
+  }
+  #cv-print-sheet [data-pdf-page-index] > img {
+    object-fit: contain !important;
+    object-position: top center !important;
   }
   #cv-print-sheet [data-pdf-page-index]:not(:last-child) {
     break-after: page;
