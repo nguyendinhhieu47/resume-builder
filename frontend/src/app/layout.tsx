@@ -9,20 +9,22 @@
 import { headers } from 'next/headers';
 import type { Metadata } from 'next';
 import React, { Suspense } from 'react';
-import { Inter, JetBrains_Mono } from 'next/font/google';
+import { Google_Sans_Flex, JetBrains_Mono } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
 
-const inter = Inter({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['300', '400', '500', '600', '700', '900'],
+// ROND is the roundness axis the design system sets to 100 (tokens.css).
+const uiFont = Google_Sans_Flex({
+  subsets: ['latin', 'latin-ext', 'vietnamese'],
+  axes: ['ROND'],
   display: 'swap',
+  variable: '--font-ui',
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin', 'vietnamese'],
-  weight: ['400', '500', '600'],
+const codeFont = JetBrains_Mono({
+  subsets: ['latin', 'latin-ext', 'vietnamese'],
   display: 'swap',
+  variable: '--font-code',
 });
 
 import '@/styles/globals.css';
@@ -30,6 +32,7 @@ import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { AmbientBackgroundLazy } from '@/components/ambient-background-lazy';
 import { pickMessages } from '@/i18n/pick-messages';
+import { THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme-bootstrap';
 
 export const metadata: Metadata = {
   title: {
@@ -43,10 +46,6 @@ export const metadata: Metadata = {
     follow: true,
   },
 };
-
-/** Applies the saved theme before first paint (no dark flash for light-theme users). */
-const THEME_BOOTSTRAP_SCRIPT =
-  "try{var t=localStorage.getItem('theme');document.documentElement.setAttribute('data-theme',t==='light'?'light':'dark')}catch(e){document.documentElement.setAttribute('data-theme','dark')}";
 
 export default async function RootLayout({
   children,
@@ -62,7 +61,7 @@ export default async function RootLayout({
     // differs from the server HTML by design.
     <html
       lang={locale}
-      className={`${inter.className} ${jetbrainsMono.className}`}
+      className={`${uiFont.variable} ${codeFont.variable}`}
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >

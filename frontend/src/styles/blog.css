@@ -438,7 +438,7 @@
 }
 
 .article-page__content code {
-  font-family: var(--p-font-mono);
+  font-family: var(--md-sys-typescale-font-code);
   font-size: 0.875em;
   background-color: var(--bg-sunken);
   border: 1px solid var(--border-secondary);

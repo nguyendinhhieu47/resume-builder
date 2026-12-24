@@ -10,9 +10,11 @@
 
 import { useCallback, useSyncExternalStore } from 'react';
 
-export type Theme = 'light' | 'dark';
+import { DEFAULT_THEME, resolveTheme, type Theme } from './theme-bootstrap';
 
-let currentTheme: Theme = 'dark';
+export type { Theme };
+
+let currentTheme: Theme = DEFAULT_THEME;
 const listeners = new Set<() => void>();
 
 function notify(): void {
@@ -26,7 +28,7 @@ function getSnapshot(): Theme {
 }
 
 function getServerSnapshot(): Theme {
-  return 'dark';
+  return DEFAULT_THEME;
 }
 
 function subscribe(callback: () => void): () => void {
@@ -39,14 +41,9 @@ function subscribe(callback: () => void): () => void {
 // Client-side bootstrap
 if (typeof window !== 'undefined') {
   try {
-    const saved = localStorage.getItem('theme') as Theme | null;
-    if (saved === 'light' || saved === 'dark') {
-      currentTheme = saved;
-    } else {
-      currentTheme = 'dark';
-    }
+    currentTheme = resolveTheme(localStorage.getItem('theme'));
   } catch {
-    currentTheme = 'dark';
+    currentTheme = DEFAULT_THEME;
   }
   document.documentElement.setAttribute('data-theme', currentTheme);
 }

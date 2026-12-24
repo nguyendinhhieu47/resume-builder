@@ -1,10 +1,11 @@
 /* ============================================================
    GLOBALS — Reset, Base Styles, Utility Classes
-   Imports tokens.css first
+   Imports the tokens first
    ============================================================ */
 
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;900&family=JetBrains+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Playfair+Display:ital,wght@1,400;1,600;1,700&display=swap');
+@import './tokens.generated.css';
 @import './tokens.css';
+@import './legacy-bridge.css';
 @import './motion.css';
 @import './components.css';
 @import './sections.css';
@@ -116,7 +117,8 @@ html {
 }
 
 body {
-  font-family: var(--p-font-display);
+  font-family: var(--md-sys-typescale-font-plain);
+  font-variation-settings: var(--md-sys-typescale-roundness);
   font-weight: var(--p-fw-regular);
   font-size: var(--p-fs-base);
   line-height: var(--p-lh-normal);
@@ -160,7 +162,11 @@ button {
   background: none;
   border: none;
   cursor: pointer;
-  outline: none;
+}
+
+:focus-visible {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
 }
 
 select option {
@@ -169,16 +175,20 @@ select option {
 }
 
 ::selection {
-  background-color: var(--signal-accent);
-  color: var(--text-inverse);
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
 }
 
 
 /* ── Base Typography ────────────────────────────────────────── */
 h1, h2, h3, h4, h5, h6 {
-  font-weight: var(--p-fw-bold);
+  font-weight: var(--md-sys-typescale-headline-large-weight);
   line-height: var(--p-lh-tight);
   letter-spacing: var(--p-ls-tight);
+}
+
+h1, h2 {
+  font-weight: var(--md-sys-typescale-display-large-weight);
 }
 
 h1 { font-size: var(--p-fs-hero); }

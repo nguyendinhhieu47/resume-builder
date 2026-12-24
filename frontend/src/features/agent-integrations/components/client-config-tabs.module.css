@@ -75,11 +75,16 @@
 .pre {
   margin: 0;
   padding: 12px;
-  font-family: var(--p-font-mono);
+  font-family: var(--md-sys-typescale-font-code);
   font-size: 12px;
   line-height: 1.5;
   color: var(--text-primary);
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+/* The browser gives <code> its own monospace font. */
+.pre code {
+  font-family: inherit;
 }
