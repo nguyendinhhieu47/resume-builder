@@ -55,38 +55,28 @@ export function startContentSave(id: string): () => boolean {
   return () => lastContentSave.get(id) === number;
 }
 
+/** Adds the documents of an old version, which are taken away only when they are stored anew. */
+function takeOverLegacy(docs: StoredDocumentRecord[], scope: WorkspaceScope): StoredDocumentRecord[] {
+  try {
+    const raw = window.localStorage.getItem(LEGACY_DOCS_KEY);
+    const legacy = raw ? (JSON.parse(raw) as unknown) : null;
+    if (!Array.isArray(legacy)) return docs;
+    const known = new Set(docs.map((doc) => doc.id));
+    const added = (legacy as StoredDocumentRecord[]).filter((doc) => isGuestOwnedDocument(doc) && !known.has(doc.id));
+    const merged = [...docs, ...added];
+    if (added.length === 0 || saveLocalDocuments(merged, scope)) window.localStorage.removeItem(LEGACY_DOCS_KEY);
+    return merged;
+  } catch {
+    // Blocked storage, or not a list.
+    return docs;
+  }
+}
+
 /** Without a `scope`, those of whoever is here now. */
 export function getLocalDocuments(scope: WorkspaceScope = getWorkspaceScope()): StoredDocumentRecord[] {
   const parsed = readScopeJson<unknown>(scope, WORKSPACE_KEYS.documents, []);
-  let docs = Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
-
-  if (scope.kind === 'guest') {
-    if (typeof window !== 'undefined') {
-      try {
-        const legacyRaw = window.localStorage.getItem(LEGACY_DOCS_KEY);
-        if (legacyRaw) {
-          const legacyParsed = JSON.parse(legacyRaw) as unknown;
-          window.localStorage.removeItem(LEGACY_DOCS_KEY);
-          if (Array.isArray(legacyParsed)) {
-            const guestLegacy = (legacyParsed as StoredDocumentRecord[]).filter((d) =>
-              isGuestOwnedDocument(d)
-            );
-            if (guestLegacy.length > 0) {
-              const seen = new Set(docs.map((d) => d.id));
-              const merged = [...docs, ...guestLegacy.filter((d) => !seen.has(d.id))];
-              saveLocalDocuments(merged, scope);
-              docs = merged;
-            }
-          }
-        }
-      } catch {
-        // Ignore malformed legacy storage
-      }
-    }
-    return docs.filter((d) => isGuestOwnedDocument(d));
-  }
-
-  return docs;
+  const docs = Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
+  return scope.kind === 'guest' ? takeOverLegacy(docs, scope).filter(isGuestOwnedDocument) : docs;
 }
 
 /** Returns false when the browser could not store the list. */

@@ -15,7 +15,7 @@ const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts'
 const { clearAllWorkspaceClientData } = await import('../../../../lib/workspace/storage.ts');
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
 const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
-const { isTextKept } = await import('../letter-session.ts');
+const { isOnlyOnPage, isTextKept } = await import('../letter-session.ts');
 const repo = await import('../../../../lib/workspace/documents-repo.ts');
 
 type Session = ReturnType<typeof startLetter>;
@@ -392,4 +392,30 @@ test('sharing toggled in another tab is not a changed text', async (t) => {
   share();
   await wait();
   assert.deepEqual([recovered.text(), greeting(), recovered.unsent], ['bốn', 'bốn', null]);
+});
+
+test('an offered text that the browser could not store anywhere is only on the page', async (t) => {
+  for (const isFull of [true, false]) {
+    const { browser, page, changeElsewhere } = await setUp(t);
+    assert.equal(isOnlyOnPage(page.session), false);
+    changeElsewhere('điện thoại');
+    const setItem = browser.local.setItem.bind(browser.local);
+    if (isFull) {
+      browser.local.setItem = () => {
+        throw new Error('QuotaExceededError');
+      };
+    }
+    page.type('laptop');
+    await wait();
+    assert.equal(page.unsent?.draft.content.greeting, 'laptop');
+    // Nothing of the open letter is unsaved, so only this keeps the page from closing silently.
+    assert.equal(page.session.saver.hasUnsaved(), false);
+    assert.equal(isOnlyOnPage(page.session), isFull);
+    browser.local.setItem = setItem;
+    page.type('điện thoại, sửa tiếp');
+    await wait();
+    assert.equal(isOnlyOnPage(page.session), false, 'there was room again');
+    page.leave();
+    clearAllWorkspaceClientData();
+  }
 });

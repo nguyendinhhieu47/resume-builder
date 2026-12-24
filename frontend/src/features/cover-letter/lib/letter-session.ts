@@ -63,7 +63,7 @@ export function storeDraft(of: LetterSession, state: { pending: boolean; savedAt
     of.isDraftKept = false;
     if (!kept) return;
     // The same object is offered on the page, which then knows its id.
-    Object.assign(of.unkept, kept);
+    Object.assign(of.unkept, kept, { isOnlyOnPage: false });
     of.unkept = undefined;
   }
   of.isDraftKept = writeLetterDraft(of.owner.scope(), of.letter, of.documentId, { ...draftInfo(of), ...state });
@@ -103,6 +103,10 @@ export function takeOverLetter(documentIds: string[], owner: WorkOwner): LetterD
 /** A guest's drafts can be removed from this browser once an account is signed in. */
 export const isTextKept = ({ isDraftKept, owner }: LetterSession) =>
   isDraftKept && !(owner.isGuest && owner.access() !== 'open');
+
+/** Whether closing the page would lose text: the letter's own, or one that is offered. */
+export const isOnlyOnPage = (of: LetterSession): boolean =>
+  Boolean(of.unkept?.isOnlyOnPage) || (of.saver.hasUnsaved() && !isTextKept(of));
 
 type Identity = Pick<LetterSession, 'letter'> & { cameFrom?: string };
 

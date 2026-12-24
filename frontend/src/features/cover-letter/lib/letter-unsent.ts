@@ -24,6 +24,8 @@ export interface UnsentLetter {
   id: string;
   createdAt: string;
   draft: LetterDraft;
+  /** The browser stored it nowhere: it is gone when the page closes. */
+  isOnlyOnPage?: boolean;
 }
 
 export interface OpenedLetter {
@@ -85,16 +87,21 @@ function lastUnsent(
 /**
  * There is no room for the text in a place of its own, so it stays the letter's draft. That one
  * is not written over while the text is offered (see `storeDraft`); the repository's copy could be.
+ * `false` when there is no room for that either.
  */
-function keepAsDraft(scope: WorkspaceScope, stored: StoredDocumentRecord, unsent: LetterDraft): void {
+function keepAsDraft(scope: WorkspaceScope, stored: StoredDocumentRecord, unsent: LetterDraft): boolean {
   const { pendingWrites, chosenUnsentId, basedOn, cameFrom, draftSavedAt } = unsent;
   const info = { pending: true, savedAt: draftSavedAt, basedOn, cameFrom, pendingWrites, chosenUnsentId };
   const write = () => writeLetterDraft(scope, letterOf(unsent), stored.id, info);
-  if (write()) return;
+  if (write()) return true;
   const local = getLocalDocuments(scope).find((doc) => doc.id === stored.id);
-  if (!local?.localEdit) return;
+  if (!local?.localEdit) return false;
   upsertLocalDocument(stored, scope);
-  if (!write()) upsertLocalDocument(local, scope);
+  if (write()) return true;
+  upsertLocalDocument(local, scope);
+  // This copy may hold the same text.
+  const copy = getLocalDocuments(scope).find((doc) => doc.id === stored.id && doc.localEdit);
+  return Boolean(copy && saysTheSame(toCoverLetterDetail(copy), unsent));
 }
 
 /** `stored` is what the repository gave; `draftId` is the id the draft was kept under. */
@@ -132,8 +139,8 @@ export function openStoredLetter(
   // What was made of the chosen text is saved now, or has just taken its place.
   if (chosenUnsentId && (entry || !picked.unsent)) forgetUnsentLetter(scope, stored.id, chosenUnsentId);
   if (picked.unsent && !entry) {
-    keepAsDraft(scope, stored, picked.unsent);
-    const unkept = { id: '', createdAt: '', draft: picked.unsent };
+    const isOnlyOnPage = !keepAsDraft(scope, stored, picked.unsent);
+    const unkept = { id: '', createdAt: '', draft: picked.unsent, isOnlyOnPage };
     return { letter, isRecovered: false, basedOn, server: letter, unsent: unkept };
   }
   // Nothing is unsent in the usual places any more.

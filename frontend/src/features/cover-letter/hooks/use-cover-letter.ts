@@ -23,7 +23,7 @@ import {
   type OpenOptions,
 } from '../lib/letter-opening';
 import {
-  isTextKept,
+  isOnlyOnPage,
   keepDraft,
   leaveLetter,
   type LetterSaveState,
@@ -171,7 +171,7 @@ export function useCoverLetter() {
     const onOnline = () => session.current?.saver.saveAgain();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       const now = session.current;
-      if (now?.saver.hasUnsaved() && !isTextKept(now)) event.preventDefault();
+      if (now && isOnlyOnPage(now)) event.preventDefault();
     };
     document.addEventListener('visibilitychange', onVisibility);
     window.addEventListener('pagehide', flush);
