@@ -45,16 +45,29 @@ async function importOnce(): Promise<void> {
   await importInFlight;
 }
 
-/** Null when somebody is signing in by now: a guest would take the place of their account. */
-async function requestGuest(): Promise<Response | null> {
-  if (isSigningIn()) return null;
-  return fetch('/api/auth/guest', {
+/**
+ * Starts a guest session. `false` when it failed or somebody is signing in by now: a guest would
+ * take the place of their account, as a second one would of the guest another tab has just become.
+ */
+async function becomeGuest(): Promise<boolean> {
+  if (hasActiveClientSession()) return true;
+  if (isSigningIn()) return false;
+  const res = await fetch('/api/auth/guest', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ rememberMe: !isSharedPcMode() }),
     credentials: 'include',
     cache: 'no-store',
   });
+  if (!res.ok) return false;
+  const json = (await res.json().catch(() => null)) as { user?: { id?: string } } | null;
+  if (json?.user?.id) {
+    writeLocalJson<GuestMarker>(GUEST_MARKER_KEY, {
+      guestId: json.user.id,
+      createdAt: new Date().toISOString(),
+    });
+  }
+  return true;
 }
 
 /**
@@ -80,15 +93,7 @@ export async function ensureSession(): Promise<boolean> {
   if (!bootstrapInFlight) {
     bootstrapInFlight = (async () => {
       try {
-        const res = await asGuestRequest(requestGuest);
-        if (!res?.ok) return false;
-        const json = (await res.json().catch(() => null)) as { user?: { id?: string } } | null;
-        if (json?.user?.id) {
-          writeLocalJson<GuestMarker>(GUEST_MARKER_KEY, {
-            guestId: json.user.id,
-            createdAt: new Date().toISOString(),
-          });
-        }
+        if (!(await asGuestRequest(becomeGuest, { isAlone: true }))) return false;
         notifySessionChanged();
         await importOnce();
         return true;

@@ -12,10 +12,13 @@ const LIMIT_MS = 5000;
 const running = new Set<Promise<unknown>>();
 const webLocks = () => (typeof navigator === 'undefined' ? undefined : navigator.locks);
 
-/** Runs a request of a guest that can change the session's cookies. */
-export async function asGuestRequest<T>(request: () => Promise<T>): Promise<T> {
+/**
+ * Runs a request of a guest that can change the session's cookies. `isAlone`: after those of the
+ * other tabs, so that it can see first what they changed.
+ */
+export async function asGuestRequest<T>(request: () => Promise<T>, { isAlone = false } = {}): Promise<T> {
   const locks = webLocks();
-  const answer = locks ? locks.request(LOCK, { mode: 'shared' }, request) : request();
+  const answer = locks ? locks.request(LOCK, { mode: isAlone ? 'exclusive' : 'shared' }, request) : request();
   const ended = answer.then(
     () => {},
     () => {},

@@ -10,6 +10,7 @@ const { continueAsGuest } = await import('../ended-session.ts');
 const { guestRequestsDone } = await import('../session-lock.ts');
 const { forgetGuestChoice, noteGuestChoice } = await import('../../workspace/guest-handover.ts');
 
+const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
 const GUEST = { id: 'guest-0', isAnonymous: true };
 const ANN = { id: 'ann', rememberMe: true };
 const tick = (ms = 5) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -19,9 +20,8 @@ function setUp(t: TestContext, { hasLocks }: { hasLocks: boolean }) {
   const browser = stubBrowser(t);
   continueAsGuest();
   if (!hasLocks) {
-    const navigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator')!;
     Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
-    t.after(() => void Object.defineProperty(globalThis, 'navigator', navigator));
+    t.after(() => void Object.defineProperty(globalThis, 'navigator', realNavigator));
   }
   const send = globalThis.fetch;
   let answer = () => {};
@@ -100,4 +100,19 @@ test('the sign-in page can count the guest’s documents after a sign-in that wa
   await assert.rejects(apiClient('/documents?view=summary'), { code: 'SIGNING_IN' });
   assert.deepEqual(await apiClient('/documents?view=summary', { duringSignIn: true }), { items: [] });
   forgetGuestChoice();
+});
+
+test('two tabs that need a session at the same moment become one guest', async (t) => {
+  const { browser, answer } = setUp(t, { hasLocks: true });
+  answer();
+  browser.signIn(null);
+  let count = 0;
+  browser.respond = (_method, path) => {
+    if (path !== '/api/auth/guest') return { status: 200, body: {} };
+    browser.signIn({ id: `guest-${++count}`, isAnonymous: true });
+    return { status: 201, body: { user: { id: `guest-${count}` } } };
+  };
+  const otherTab = (await import(`../ensure-session.ts?${'other-tab'}`)) as { ensureSession: typeof ensureSession };
+  assert.deepEqual(await Promise.all([ensureSession(), otherTab.ensureSession()]), [true, true]);
+  assert.equal(count, 1);
 });
