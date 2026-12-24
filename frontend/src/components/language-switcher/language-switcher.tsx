@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, Languages } from 'lucide-react';
+import { Check, ChevronDown, Languages } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { LOCALE_META, SUPPORTED_LOCALES, type AppLocale } from '@/i18n/locales';
@@ -9,7 +9,6 @@ import { useChangeLocale } from '@/i18n/use-change-locale';
 import { cx } from '@/lib/cx';
 import { useDismiss } from '@/lib/use-dismiss';
 
-import { NativeButton } from '../native-button';
 import { NativeIconButton } from '../native-icon-button';
 import styles from './language-switcher.module.css';
 import { nextItemIndex } from './next-item-index';
@@ -20,8 +19,8 @@ const WINDOW_MARGIN = 12;
 export interface LanguageSwitcherProps {
   placement?: 'bottom' | 'top';
   align?: 'right' | 'left';
-  /** Writes the current language on the button, beside the icon. */
-  showLabel?: boolean;
+  /** Draws the button as a row with this class, the current language written out, not as an icon. */
+  rowClassName?: string;
   className?: string;
 }
 
@@ -29,7 +28,7 @@ export interface LanguageSwitcherProps {
 export function LanguageSwitcher({
   placement = 'bottom',
   align = 'right',
-  showLabel = false,
+  rowClassName,
   className,
 }: LanguageSwitcherProps) {
   const t = useTranslations('common.languageSwitcher');
@@ -104,10 +103,12 @@ export function LanguageSwitcher({
 
   return (
     <div ref={rootRef} className={cx(styles.root, className)}>
-      {showLabel ? (
-        <NativeButton {...trigger} variant="tonal" icon={<Languages />}>
+      {rowClassName ? (
+        <button {...trigger} type="button" className={rowClassName}>
+          <Languages aria-hidden="true" />
           {current}
-        </NativeButton>
+          <ChevronDown className={styles.chevron} aria-hidden="true" />
+        </button>
       ) : (
         <NativeIconButton {...trigger} title={trigger['aria-label']}>
           <Languages aria-hidden="true" />
@@ -120,6 +121,8 @@ export function LanguageSwitcher({
           id={menuId}
           role="menu"
           aria-label={t('ariaLabel')}
+          // Keeps the focus, and with it the keys, when the edge of the menu is pressed.
+          tabIndex={-1}
           className={cx(styles.menu, styles[placement], styles[align])}
           onKeyDown={onMenuKeyDown}
         >

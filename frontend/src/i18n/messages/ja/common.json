@@ -53,7 +53,6 @@
     "invalidEmailMessage": "有効なメールアドレスを入力してください。",
     "failedMessage": "エラーが発生しました。もう一度お試しください。",
     "socialAria": "ナビゲーション",
-    "sourceAria": "ソースコード",
     "github": "GitHub"
   },
   "auth": {

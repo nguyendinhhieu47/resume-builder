@@ -99,7 +99,6 @@ const ALLOWED: Record<string, Allowance> = {
     only: /ctx\.fillStyle = '#ffffff'/g,
   },
   'components/ghost-fibers/': { reason: 'canvas effect with its own palette' },
-  'components/ui/shutter-glyph-footer.tsx': { reason: 'mixes its colours from hex values' },
 };
 
 interface Line {
