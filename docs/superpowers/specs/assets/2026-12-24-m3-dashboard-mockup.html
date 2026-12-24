@@ -1,0 +1,125 @@
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght@400..800&family=Roboto+Flex:wght@400..800&display=swap" rel="stylesheet">
+<style>
+  .m3 { --font: 'Google Sans Flex','Roboto Flex',system-ui,sans-serif; font-family: var(--font); border-radius: 28px; overflow: hidden; display: flex; min-height: 560px; }
+  .m3 * { box-sizing: border-box; }
+  .m3 .rail { width: 84px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 18px 0; }
+  .m3 .logo { width: 44px; height: 44px; border-radius: 14px 22px 14px 22px; display:grid; place-items:center; font-weight: 800; font-size: 18px; margin-bottom: 8px; }
+  .m3 .ri { display:flex; flex-direction:column; align-items:center; gap:4px; font-size: 11px; font-weight: 600; }
+  .m3 .ri .ind { width: 56px; height: 32px; border-radius: 16px; display:grid; place-items:center; font-size: 16px; }
+  .m3 .main { flex: 1; padding: 20px 20px 20px 6px; display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .m3 .top { display:flex; align-items:center; justify-content:space-between; gap: 10px; }
+  .m3 h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; margin: 0; line-height: 1; }
+  .m3 .fab { border-radius: 20px; padding: 14px 18px; font-weight: 700; font-size: 14px; white-space: nowrap; }
+  .m3 .chips { display:flex; gap: 6px; flex-wrap: wrap; }
+  .m3 .chip { border-radius: 999px; padding: 9px 14px; font-size: 13px; font-weight: 600; }
+  .m3 .search { border-radius: 999px; padding: 10px 14px; font-size: 13px; flex: 1; min-width: 120px; }
+  .m3 .grid { display:grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .m3 .card { border-radius: 24px; padding: 16px; display:flex; flex-direction:column; gap: 6px; min-height: 118px; position: relative; }
+  .m3 .card.big { grid-column: span 2; flex-direction: row; align-items: center; gap: 16px; border-radius: 32px; }
+  .m3 .kicker { font-size: 11px; font-weight: 600; opacity: .8; }
+  .m3 .ttl { font-size: 17px; font-weight: 700; line-height: 1.2; }
+  .m3 .meta { font-size: 12px; opacity: .85; margin-top:auto; }
+  .m3 .score { position:absolute; top:14px; right:14px; font-size: 12px; font-weight: 800; padding: 5px 9px; border-radius: 999px; }
+  .m3 .flower { width: 74px; height: 74px; flex-shrink:0; display:grid; place-items:center; font-weight:800; font-size: 22px;
+    clip-path: path('M37 0 C45 0 47 8 53 10 C59 12 66 7 71 13 C75 19 69 25 71 31 C73 37 74 37 74 37 C74 45 66 47 64 53 C62 59 67 66 61 71 C55 75 49 69 43 71 C37 73 37 74 37 74 C29 74 27 66 21 64 C15 62 8 67 3 61 C-1 55 5 49 3 43 C1 37 0 37 0 37 C0 29 8 27 10 21 C12 15 7 8 13 3 C19 -1 25 5 31 3 C37 1 37 0 37 0 Z'); }
+  .m3 .pill { border-radius: 999px; padding: 8px 14px; font-weight: 700; font-size: 13px; }
+
+  /* ---- DARK ---- */
+  .dark { background:#12131a; color:#e3e2ea; }
+  .dark .logo { background: #6f8cff; color:#0b1240; }
+  .dark .ri { color:#c6c6d0; } .dark .ri.on .ind { background:#3b4b8f; color:#dde1ff; } .dark .ri.on { color:#fff; }
+  .dark .fab { background:#c3cbff; color:#13205f; }
+  .dark .chip { background:#262833; color:#d4d4de; } .dark .chip.on { background:#c3cbff; color:#13205f; }
+  .dark .search { background:#1f2029; color:#8f90a0; }
+  .dark .c-good { background:#3e4d00; color:#e4f6a8; } .dark .c-good .score { background:#c9e86a; color:#1e2800; }
+  .dark .c-mid  { background:#5c3a00; color:#ffdcb0; } .dark .c-mid .score { background:#ffb951; color:#3a2300; }
+  .dark .c-none { background:#2c2e3a; color:#a9aab8; } .dark .c-none .score { background:#3d3f4d; color:#c9cad6; }
+  .dark .c-cl   { background:#4b2a63; color:#f2dbff; } .dark .c-cl .score { background:#e3b5ff; color:#33104a; }
+  .dark .c-hero { background:#1c2a6b; color:#dde1ff; } .dark .c-hero .flower { background:#ffb4a5; color:#5c140a; }
+  .dark .c-hero .pill { background:#c3cbff; color:#13205f; }
+
+  /* ---- LIGHT ---- */
+  .light { background:#fbf8ff; color:#1b1b21; border: 1px solid #e3e1ec; }
+  .light .logo { background: #3d5afe; color:#fff; }
+  .light .ri { color:#46464f; } .light .ri.on .ind { background:#dde1ff; color:#13205f; } .light .ri.on { color:#1b1b21; }
+  .light .fab { background:#dde1ff; color:#13205f; }
+  .light .chip { background:#efedf6; color:#46464f; } .light .chip.on { background:#3d5afe; color:#fff; }
+  .light .search { background:#efedf6; color:#77767f; }
+  .light .c-good { background:#d8f08f; color:#1e2800; } .light .c-good .score { background:#4a5c00; color:#fff; }
+  .light .c-mid  { background:#ffdcb0; color:#2c1800; } .light .c-mid .score { background:#7b4f00; color:#fff; }
+  .light .c-none { background:#ebe9f2; color:#46464f; } .light .c-none .score { background:#d4d2dc; color:#46464f; }
+  .light .c-cl   { background:#f2dbff; color:#2c0b40; } .light .c-cl .score { background:#7a4596; color:#fff; }
+  .light .c-hero { background:#dde1ff; color:#0b1240; } .light .c-hero .flower { background:#ff8a73; color:#fff; }
+  .light .c-hero .pill { background:#3d5afe; color:#fff; }
+
+  .legend { display:flex; gap: 14px; flex-wrap: wrap; font-size: 13px; margin-top: 14px; }
+  .legend span::before { content:''; display:inline-block; width:12px; height:12px; border-radius:4px; margin-right:6px; vertical-align:-1px; background: var(--c); }
+</style>
+
+<h2>Dashboard theo Material 3 Expressive: nền tối hay nền sáng làm mặc định?</h2>
+<p class="subtitle">Cùng một màn hình "Không gian làm việc", dữ liệu thật của EzCV. Màu thẻ mang nghĩa: điểm ATS cao, trung bình, chưa chấm, và thư xin việc. Bấm chọn bản bạn thích làm giao diện mặc định (bản còn lại vẫn có nút chuyển).</p>
+
+<div class="cards">
+  <div class="card" data-choice="dark" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:0;background:none">
+      <div class="m3 dark">
+        <div class="rail">
+          <div class="logo">Ez</div>
+          <div class="ri on"><div class="ind">▤</div>Tài liệu</div>
+          <div class="ri"><div class="ind">◫</div>Kho mẫu</div>
+          <div class="ri"><div class="ind">▣</div>Ứng tuyển</div>
+          <div class="ri"><div class="ind">✦</div>AI Agents</div>
+          <div class="ri"><div class="ind">🗑</div>Thùng rác</div>
+        </div>
+        <div class="main">
+          <div class="top"><h1>Tài liệu</h1><div class="fab">＋ Tạo CV mới</div></div>
+          <div class="chips"><div class="search">⌕ Tìm kiếm tài liệu...</div><div class="chip on">Tất cả 5</div><div class="chip">CV 4</div><div class="chip">Thư 1</div></div>
+          <div class="grid">
+            <div class="card big c-hero"><div class="flower">TA</div><div><div class="kicker">Chào Tuấn Anh</div><div class="ttl">2 CV đã sẵn sàng nộp, 1 CV chưa chấm ATS</div><div style="margin-top:10px"><span class="pill">✦ Chấm điểm ngay</span></div></div></div>
+            <div class="card c-good"><span class="score">ATS 86%</span><div class="kicker">CV · Công khai</div><div class="ttl">Backend Engineer – Shopee</div><div class="meta">Cập nhật 2 giờ trước</div></div>
+            <div class="card c-mid"><span class="score">ATS 64%</span><div class="kicker">CV · Bản nháp</div><div class="ttl">Data Analyst – FPT</div><div class="meta">Cập nhật hôm qua</div></div>
+            <div class="card c-none"><span class="score">Chưa chấm</span><div class="kicker">CV · Bản nháp</div><div class="ttl">CV tiếng Nhật</div><div class="meta">Cập nhật 3 ngày trước</div></div>
+            <div class="card c-cl"><span class="score">Thư</span><div class="kicker">Thư xin việc</div><div class="ttl">Thư gửi Shopee</div><div class="meta">Cập nhật 2 giờ trước</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>A. Nền tối mặc định</h3><p>Giống ảnh bạn gửi. Màu trạng thái nổi bật trên nền tối. Gần với mặc định tối hiện tại của EzCV.</p></div>
+  </div>
+
+  <div class="card" data-choice="light" onclick="toggleSelect(this)">
+    <div class="card-image" style="padding:0;background:none">
+      <div class="m3 light">
+        <div class="rail">
+          <div class="logo">Ez</div>
+          <div class="ri on"><div class="ind">▤</div>Tài liệu</div>
+          <div class="ri"><div class="ind">◫</div>Kho mẫu</div>
+          <div class="ri"><div class="ind">▣</div>Ứng tuyển</div>
+          <div class="ri"><div class="ind">✦</div>AI Agents</div>
+          <div class="ri"><div class="ind">🗑</div>Thùng rác</div>
+        </div>
+        <div class="main">
+          <div class="top"><h1>Tài liệu</h1><div class="fab">＋ Tạo CV mới</div></div>
+          <div class="chips"><div class="search">⌕ Tìm kiếm tài liệu...</div><div class="chip on">Tất cả 5</div><div class="chip">CV 4</div><div class="chip">Thư 1</div></div>
+          <div class="grid">
+            <div class="card big c-hero"><div class="flower">TA</div><div><div class="kicker">Chào Tuấn Anh</div><div class="ttl">2 CV đã sẵn sàng nộp, 1 CV chưa chấm ATS</div><div style="margin-top:10px"><span class="pill">✦ Chấm điểm ngay</span></div></div></div>
+            <div class="card c-good"><span class="score">ATS 86%</span><div class="kicker">CV · Công khai</div><div class="ttl">Backend Engineer – Shopee</div><div class="meta">Cập nhật 2 giờ trước</div></div>
+            <div class="card c-mid"><span class="score">ATS 64%</span><div class="kicker">CV · Bản nháp</div><div class="ttl">Data Analyst – FPT</div><div class="meta">Cập nhật hôm qua</div></div>
+            <div class="card c-none"><span class="score">Chưa chấm</span><div class="kicker">CV · Bản nháp</div><div class="ttl">CV tiếng Nhật</div><div class="meta">Cập nhật 3 ngày trước</div></div>
+            <div class="card c-cl"><span class="score">Thư</span><div class="kicker">Thư xin việc</div><div class="ttl">Thư gửi Shopee</div><div class="meta">Cập nhật 2 giờ trước</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="card-body"><h3>B. Nền sáng mặc định</h3><p>Kiểu Gmail, Google Docs. Sáng, nhẹ, giống công cụ văn phòng. Màu tông pastel.</p></div>
+  </div>
+</div>
+
+<div class="legend">
+  <span style="--c:#9cc23a">Xanh lá: ATS cao, sẵn sàng nộp</span>
+  <span style="--c:#ffb951">Cam: ATS trung bình, nên sửa</span>
+  <span style="--c:#8f90a0">Xám: chưa chấm</span>
+  <span style="--c:#c48ee8">Tím: thư xin việc</span>
+  <span style="--c:#ff8a73">Hình hoa: avatar người dùng (hình khối Expressive)</span>
+</div>
