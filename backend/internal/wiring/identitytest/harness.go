@@ -1,0 +1,46 @@
+//go:build integration
+
+// Package identitytest gives identity's application tests the real Postgres
+// adapters. It lives in wiring because app packages, their tests included, may
+// not import platform packages.
+package identitytest
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/infra"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres/pgtest"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
+)
+
+// Harness holds the adapters of a fresh migrated database.
+type Harness struct {
+	UoW    uow.UnitOfWork
+	Users  domain.UserRepository
+	Tokens domain.RefreshTokenRepository
+	Hasher domain.PasswordHasher
+	Issuer domain.TokenIssuer
+	// DBNow reads the database clock, which may differ from the test's.
+	DBNow func(ctx context.Context) (time.Time, error)
+}
+
+// New starts from an empty database. It needs Docker.
+func New(t *testing.T) Harness {
+	t.Helper()
+	pool := pgtest.New(t)
+	return Harness{
+		UoW:    postgres.NewTxManager(pool),
+		Users:  infra.NewPostgresUserRepo(pool),
+		Tokens: infra.NewPostgresRefreshTokenRepo(pool),
+		Hasher: infra.NewBcryptHasher(),
+		Issuer: infra.NewJWTTokenIssuer("test-secret-with-at-least-32-characters-0001"),
+		DBNow: func(ctx context.Context) (now time.Time, err error) {
+			err = pool.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now)
+			return now, err
+		},
+	}
+}

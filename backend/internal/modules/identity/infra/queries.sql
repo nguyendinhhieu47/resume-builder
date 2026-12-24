@@ -65,13 +65,17 @@ WHERE is_anonymous = TRUE AND last_seen_at < $1;
 
 -- name: InvalidateUserSessions :one
 UPDATE users
-SET sessions_valid_after = NOW()
+SET sessions_valid_after = clock_timestamp()
 WHERE id = $1
 RETURNING sessions_valid_after;
 
 -- name: SaveRefreshToken :exec
 INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
 VALUES ($1, $2, $3, $4);
+
+-- name: SaveRefreshTokenCreatedAt :exec
+INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5);
 
 -- name: ConsumeRefreshToken :one
 -- Locks the row, stamps consumed_at only on first use and returns the prior value.

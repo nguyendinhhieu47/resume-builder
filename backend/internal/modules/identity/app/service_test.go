@@ -156,6 +156,14 @@ func (r *memTokenRepo) Save(_ context.Context, uid, familyID uuid.UUID, hash str
 	return nil
 }
 
+func (r *memTokenRepo) SaveCreatedAt(ctx context.Context, uid, familyID uuid.UUID, hash string, expiresAt, createdAt time.Time) error {
+	if err := r.Save(ctx, uid, familyID, hash, expiresAt); err != nil {
+		return err
+	}
+	r.created[hash] = createdAt
+	return nil
+}
+
 func (r *memTokenRepo) Consume(_ context.Context, hash string, now time.Time) (domain.ConsumedRefreshToken, error) {
 	uid, ok := r.tokens[hash]
 	if !ok {

@@ -235,7 +235,7 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User,
 
 const invalidateUserSessions = `-- name: InvalidateUserSessions :one
 UPDATE users
-SET sessions_valid_after = NOW()
+SET sessions_valid_after = clock_timestamp()
 WHERE id = $1
 RETURNING sessions_valid_after
 `
@@ -275,6 +275,30 @@ func (q *Queries) SaveRefreshToken(ctx context.Context, arg SaveRefreshTokenPara
 		arg.FamilyID,
 		arg.TokenHash,
 		arg.ExpiresAt,
+	)
+	return err
+}
+
+const saveRefreshTokenCreatedAt = `-- name: SaveRefreshTokenCreatedAt :exec
+INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at, created_at)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type SaveRefreshTokenCreatedAtParams struct {
+	UserID    uuid.UUID
+	FamilyID  uuid.UUID
+	TokenHash string
+	ExpiresAt time.Time
+	CreatedAt time.Time
+}
+
+func (q *Queries) SaveRefreshTokenCreatedAt(ctx context.Context, arg SaveRefreshTokenCreatedAtParams) error {
+	_, err := q.db.Exec(ctx, saveRefreshTokenCreatedAt,
+		arg.UserID,
+		arg.FamilyID,
+		arg.TokenHash,
+		arg.ExpiresAt,
+		arg.CreatedAt,
 	)
 	return err
 }

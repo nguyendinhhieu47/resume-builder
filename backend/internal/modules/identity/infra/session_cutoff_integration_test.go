@@ -45,7 +45,8 @@ func TestInvalidateSessions_RefusesEarlierRefreshTokens(t *testing.T) {
 		if cutoff, txErr = users.InvalidateSessions(txCtx, user.ID); txErr != nil {
 			return txErr
 		}
-		return save(txCtx, "new")
+		// The column default is the transaction's start, which is before the cutoff.
+		return tokens.SaveCreatedAt(txCtx, user.ID, uuid.New(), issuer.HashRefreshToken("new"), time.Now().Add(time.Hour), cutoff)
 	})
 	if err != nil {
 		t.Fatalf("invalidate and save: %v", err)
@@ -60,7 +61,7 @@ func TestInvalidateSessions_RefusesEarlierRefreshTokens(t *testing.T) {
 		t.Fatalf("earlier token: want SESSION_EXPIRED, got %v", err)
 	}
 	if _, err := svc.Refresh(ctx, "new"); err != nil {
-		t.Fatalf("token from the invalidating transaction must work: %v", err)
+		t.Fatalf("token saved with the cutoff as its creation time must work: %v", err)
 	}
 }
 

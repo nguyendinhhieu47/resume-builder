@@ -69,8 +69,14 @@ func TestRestartSessions(t *testing.T) {
 			if tokens.revokes != 1 || len(tokens.tokens) != 1 {
 				t.Fatalf("want one revoke and only the new token, got %d revokes, %d tokens", tokens.revokes, len(tokens.tokens))
 			}
+			if got := tokens.created["hash:"+fresh.RefreshToken]; !got.Equal(users.dbNow) {
+				t.Fatalf("new refresh token created at %v, want the cutoff %v", got, users.dbNow)
+			}
 			if _, err := svc.Refresh(ctx, old.RefreshToken); err == nil {
 				t.Fatal("old refresh token must be revoked")
+			}
+			if _, err := svc.Refresh(ctx, fresh.RefreshToken); err != nil {
+				t.Fatalf("new refresh token must work: %v", err)
 			}
 		})
 	}

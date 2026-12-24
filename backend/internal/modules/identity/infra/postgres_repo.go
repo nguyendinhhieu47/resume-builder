@@ -157,7 +157,7 @@ func (r *PostgresUserRepo) InvalidateSessions(ctx context.Context, userID uuid.U
 	if err != nil {
 		return time.Time{}, errs.Internal("DB_INVALIDATE_SESSIONS", "Failed to end user sessions", err)
 	}
-	// NOW() was just written, so the column cannot be NULL.
+	// clock_timestamp() was just written, so the column cannot be NULL.
 	return *cutoff, nil
 }
 
@@ -185,6 +185,20 @@ func (r *PostgresRefreshTokenRepo) Save(ctx context.Context, userID, familyID uu
 		FamilyID:  familyID,
 		TokenHash: tokenHash,
 		ExpiresAt: expiresAt,
+	})
+	if err != nil {
+		return errs.Internal("DB_SAVE_REFRESH_TOKEN", "Failed to persist refresh token", err)
+	}
+	return nil
+}
+
+func (r *PostgresRefreshTokenRepo) SaveCreatedAt(ctx context.Context, userID, familyID uuid.UUID, tokenHash string, expiresAt, createdAt time.Time) error {
+	err := sqlcgen.New(postgres.Executor(ctx, r.pool)).SaveRefreshTokenCreatedAt(ctx, sqlcgen.SaveRefreshTokenCreatedAtParams{
+		UserID:    userID,
+		FamilyID:  familyID,
+		TokenHash: tokenHash,
+		ExpiresAt: expiresAt,
+		CreatedAt: createdAt,
 	})
 	if err != nil {
 		return errs.Internal("DB_SAVE_REFRESH_TOKEN", "Failed to persist refresh token", err)

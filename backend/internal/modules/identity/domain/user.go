@@ -181,7 +181,12 @@ type UserRepository interface {
 	Upgrade(ctx context.Context, user User) (User, error)
 	DeleteByID(ctx context.Context, id uuid.UUID) error
 	Touch(ctx context.Context, id uuid.UUID) error
-	// InvalidateSessions sets the session cutoff to the database's current time and returns it.
+	// InvalidateSessions sets the session cutoff to the database's current time
+	// (the moment of writing, not the transaction's start) and returns it.
+	//
+	// Lock order is refresh_tokens first, users second, as in a refresh: inside a
+	// transaction call RefreshTokenRepository.RevokeAllByUser before this, and do
+	// not lock or update the user row before that revocation.
 	InvalidateSessions(ctx context.Context, userID uuid.UUID) (time.Time, error)
 	DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error)
 }
@@ -201,6 +206,13 @@ type RefreshTokenRepository interface {
 	// Consume locks the token row, marks it consumed (only if not already) and returns
 	// the prior consumed_at. NotFound if the token is missing or expired.
 	Consume(ctx context.Context, tokenHash string, now time.Time) (ConsumedRefreshToken, error)
+	// SaveCreatedAt is Save with an explicit issue time, for the session that
+	// replaces revoked ones: it must not be older than the session cutoff.
+	SaveCreatedAt(ctx context.Context, userID, familyID uuid.UUID, tokenHash string, expiresAt, createdAt time.Time) error
+	// RevokeAllByUser locks the user's refresh tokens. Lock order is refresh_tokens
+	// first, users second, as in a refresh: a transaction that also locks or
+	// updates the user row (GetByIDForUpdate, InvalidateSessions, a password
+	// change) must do so after this call, or it can deadlock with a refresh.
 	RevokeAllByUser(ctx context.Context, userID uuid.UUID) error
 	DeleteExpired(ctx context.Context, now time.Time) (int64, error)
 }

@@ -253,6 +253,10 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 			return nil
 		}
 
+		// Write the user row before reading it: this waits for a session restart in
+		// progress, so the read below sees its cutoff. Tokens are locked first
+		// (Consume), users second.
+		_ = s.users.Touch(txCtx, consumed.UserID)
 		user, userErr := s.users.GetByID(txCtx, consumed.UserID)
 		if userErr != nil {
 			if errs.IsKind(userErr, errs.KindNotFound) {
@@ -266,7 +270,6 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 			return errs.Unauthorized("SESSION_EXPIRED", "Refresh session expired or revoked")
 		}
 
-		_ = s.users.Touch(txCtx, user.ID)
 		issued, issueErr := s.issueSessionInTx(txCtx, user, consumed.FamilyID)
 		if issueErr != nil {
 			return issueErr
@@ -298,19 +301,32 @@ func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Dura
 
 // restartSessionsInTx ends every session of the user and starts a new one for the
 // caller. txCtx must belong to a transaction.
+//
+// Tokens are revoked before the user row is written (lock order refresh_tokens,
+// then users). The caller must therefore not lock or update the user row earlier
+// in the same transaction, GetByIDForUpdate included; write it afterwards.
 func (s *Service) restartSessionsInTx(txCtx context.Context, user domain.User) (AuthSession, error) {
+	if err := s.tokens.RevokeAllByUser(txCtx, user.ID); err != nil {
+		return AuthSession{}, err
+	}
+	// The revocation waited for any refresh in progress, so the cutoff read now
+	// is later than everything such a refresh issued.
 	cutoff, err := s.users.InvalidateSessions(txCtx, user.ID)
 	if err != nil {
 		return AuthSession{}, err
 	}
-	if err := s.tokens.RevokeAllByUser(txCtx, user.ID); err != nil {
-		return AuthSession{}, err
-	}
 	user.SessionsValidAfter = &cutoff
-	return s.issueSessionInTx(txCtx, user, uuid.New())
+	// The column's default is the transaction's start, which is before the cutoff.
+	return s.issueSession(txCtx, user, uuid.New(), cutoff)
 }
 
 func (s *Service) issueSessionInTx(ctx context.Context, user domain.User, familyID uuid.UUID) (AuthSession, error) {
+	return s.issueSession(ctx, user, familyID, time.Time{})
+}
+
+// issueSession stores the refresh token as created at createdAt, or at the
+// database's default when createdAt is zero.
+func (s *Service) issueSession(ctx context.Context, user domain.User, familyID uuid.UUID, createdAt time.Time) (AuthSession, error) {
 	now := time.Now().UTC()
 	role := user.Role
 	if role == "" {
@@ -338,7 +354,12 @@ func (s *Service) issueSessionInTx(ctx context.Context, user domain.User, family
 	if user.IsAnonymous {
 		ttl = guestRefreshTokenTTL
 	}
-	if err := s.tokens.Save(ctx, user.ID, familyID, refreshHash, now.Add(ttl)); err != nil {
+	if createdAt.IsZero() {
+		err = s.tokens.Save(ctx, user.ID, familyID, refreshHash, now.Add(ttl))
+	} else {
+		err = s.tokens.SaveCreatedAt(ctx, user.ID, familyID, refreshHash, now.Add(ttl), createdAt)
+	}
+	if err != nil {
 		return AuthSession{}, err
 	}
 	return AuthSession{
