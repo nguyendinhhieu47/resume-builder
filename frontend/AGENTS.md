@@ -24,7 +24,7 @@ frontend/src/
 │   ├── lib/                 # Pure domain calculators, reducers, mutators, and __tests__/
 │   └── index.ts             # Public barrel (cross-feature imports MUST go through index.ts)
 ├── styles/                  # Design tokens + global CSS (see section 2)
-├── i18n/                    # next-intl dictionaries (en / vi)
+├── i18n/                    # next-intl dictionaries (vi / en / zh-CN / zh-TW / ja / ko)
 └── proxy.ts                 # Next.js 16 Edge optimistic route guard (excludes /api, fonts, .wasm, .mjs)
 ```
 
@@ -47,43 +47,60 @@ The UI is Material 3 Expressive, styled with CSS Modules (`*.module.css`) and gl
 | Component tokens | `--button-*` and the like | top of the root class in the component's CSS Module; variants override only these |
 
 - To change a colour, edit a seed or role in `scripts/design-tokens/palette.mjs`, then run `npm run tokens`.
-- `src/styles/legacy-bridge.css` (`--bg-*`, `--text-*`, `--p-*`) exists for un-migrated screens only. New and migrated code uses `--md-sys-*`. There `--p-font-mono` is the UI font on purpose; real code uses `--md-sys-typescale-font-code`.
+- `src/styles/legacy-bridge.css` (`--bg-*`, `--text-*`, `--border-*`, `--p-*`, `--signal-*`, `--interactive-*`, `--border-glow`, `--focus-ring`) exists for un-migrated screens only. New and migrated code uses `--md-sys-*`. There `--p-font-mono` is the UI font on purpose; real code uses `--md-sys-typescale-font-code`.
 - A CV sheet and its thumbnails look the same in both themes: use the paper tokens `--ezcv-paper`, `--ezcv-paper-ink`, `--ezcv-paper-muted`, `--ezcv-paper-rule`, `--ezcv-paper-placeholder`.
 - `@material/material-color-utilities` is pinned to exactly `0.3.0`: the ESM build of 0.4.0 has extensionless relative imports that plain Node cannot resolve.
 
 ### Status colours
 
 - Roles: `success`, `warning`, `attention`, `neutral`, `letter`, `info`, `progress`, `closed`. Get one from `src/lib/status-role.ts` (`atsScoreStatus`, `jobStageStatus`); `statusAccentVar` gives its accent colour.
-- Set `data-status="<role>"` and style with `--status-container`, `--on-status-container`, `--status-accent`, `--on-status-accent` (`src/styles/status.css`). `Card` and `CardLink` take a `status` prop.
+- Set `data-status="<role>"` and style with `--status-container`, `--on-status-container`, `--status-accent`, `--on-status-accent` (`src/styles/status.css`). `Card`, `CardLink`, `CardButton`, `Chip` and `Badge` take a `status` prop.
 - Always put a label or icon next to the colour. `error` red is only for real failures and invalid or destructive actions, never for a low score or a rejection. Selected state never rests on hue alone either.
 
 ### Components
 
-Use a component from `src/components/` before styling a control by hand. The catalog at `/dev/ui` (`src/app/dev/ui/`, 404 in production) shows them; **add every new component there**.
+Use a component from `src/components/` before styling a control by hand. The catalog at `/dev/ui` (`src/app/dev/ui/`, 404 in production) shows the Material 3 components, not everything in `src/components/`; **add every new component there**.
 
 - One folder per component, with an `index.ts` that exports it and its prop types. Import from the folder (`@/components/button`). Do not add it to `src/components/index.ts`: light pages import that barrel, and it would pull React Aria into them.
-- A link variant that must not load React Aria gets its own folder (`link-button`, `card-link`). No `package.json` inside component folders.
-- Interactive components wrap React Aria Components. Start the file with `'use client'` and import by subpath (`react-aria-components/Button`).
-- Props extend React Aria's, with `className?: string` only: no `style` prop and no function forms (`Shape` takes `style`; `Card` is a plain `div` and passes its props through). Names: `variant`, `size: 's' | 'm' | 'l'`, `icon`; events and state keep React Aria's names (`onPress`, `isDisabled`, `isSelected`, `onSelectionChange`).
+- The new interactive components wrap React Aria Components. Start the file with `'use client'` and import by subpath (`react-aria-components/Button`).
+- These load no React Aria, and must stay that way: `LinkButton`, `Card`, `CardLink`, `Divider`, `Badge`, `Avatar`, `Shape`, `TopAppBar`, `NavigationRail`, `NavigationBar`, `Skeleton` and the snackbar region. So the React Aria variant of one gets its own folder (`card-button` beside `card`; `button` beside `link-button`). No `package.json` inside component folders.
+- A component that wraps one React Aria element extends its props; a composite one (`Dialog`, `Sheet`, `MenuButton`, `Popover`, `Tooltip`, `RichTooltip`, `InputChip`, `SegmentedButton`, `TabList`) declares its own. Take `className?: string`, no function forms, and no `style` (of the Material 3 components only `Shape`, `Card` and `Skeleton` accept it).
+- Names: `variant`, `size: 's' | 'm' | 'l'`, `icon`; events and state keep React Aria's names (`onPress`, `isDisabled`, `isSelected`, `onSelectionChange`). Items of `SegmentedButton`, `TabList` and `Select` take `isDisabled`, and so does `SegmentedButton` as a whole.
+- A React Aria wrapper takes `ref`, typed for the element it renders; `TextField` also takes `inputRef` for its input or textarea. (`MenuButton`, `Popover` and `Tooltip` render no element of their own: put the `ref` on the trigger.) List a new one in `src/components/__tests__/ref-props.typecheck.ts`.
 - UI strings come from props. An icon-only control takes a required label.
 - Style state with `data-hovered`, `data-pressed`, `data-focus-visible`, `data-selected`, `data-disabled`, `data-invalid`. State layer: `color-mix(in srgb, <container>, <content> var(--md-sys-state-hover-opacity))`.
 - Touch targets are at least 48×48 CSS px on `(pointer: coarse)`; keep borders and focus visible in `(forced-colors: active)`; respect `prefers-reduced-motion`.
 - Text must not clip in any of the six locales: no fixed heights on text that can wrap.
 - CSS Modules hashes animation names, so define `@keyframes` in the module that uses them.
-- Form controls default to `validationBehavior="aria"`: `isRequired` is announced, not enforced. The caller validates and passes `errorMessage`.
+- `errorMessage` makes `TextField`, `Select`, `Checkbox` and `RadioGroup` invalid and shows why (`Switch` has none). They and `Switch` default to `validationBehavior="aria"`: `isRequired` is announced, not enforced. The caller validates.
 - `MenuButton` and `Popover` take the whole button element as `trigger`; `MenuButton`'s `aria-label` names the menu.
+- A `NavigationRail` or `NavigationBar` item is a link (`href`, `aria-current="page"` when active) or a button (`onPress`). A button without `hasPopup` or `isExpanded` switches a mode (`aria-pressed`); with them it opens something and is marked `aria-current="true"` when active.
 - Snackbars: call `snackbars.add({ text, closeLabel, … })` from `@/components/snackbar`. The region is already mounted in the layout.
 
-### Guard tests (`src/styles/__tests__/`, part of `npm test`)
+Older components still on the bridge tokens. Do not use them in new or migrated screens:
+
+| Older | Use instead |
+|---|---|
+| `PillTabs` | `Tabs` when it switches panels, `SegmentedButton` when it picks a filter or view |
+| `InfoTooltip` | `RichTooltip` for an explanation, `Tooltip` for a control's short description |
+| `CrosshairCard` | `Card` |
+| `TelemetryBadge` | `Badge` |
+| `LanguageSwitcher` | rebuild it on `MenuButton` with a `radio-group` entry |
+
+### Guard tests (part of `npm test`, in `src/styles/__tests__/` and `src/components/__tests__/`)
 
 | Failure | What to do |
 |---|---|
-| Colour written by hand (`.css`/`.tsx`), `backdrop-filter` or `prism-` (`no-literal-colors`) | Use a token. Extend the `ALLOWED` list only for document or artwork colours, with a reason. |
+| Colour written by hand in `.css`, `.ts` or `.tsx`: hex, `rgb()`/`hsl()`/`hwb()`/`lab()`/`lch()`/`oklab()`/`oklch()` or a CSS named colour (`no-literal-colors`) | Use a token. Extend the `ALLOWED` list only for document or artwork colours, with a reason. |
+| `backdrop-filter` or `prism-` (`no-literal-colors`) | Remove the effect; `ALLOWED` does not cover this check. |
 | Undefined CSS variable (`css-variables`) | Fix the name or define it. `RUNTIME_DEFINED` is only for variables set at run time. |
+| A CSS module defines a custom property nothing reads (`css-variables`) | Usually a misspelled override. Fix the name or delete it. |
 | Committed file differs from the generator (`tokens-generated`) | Run `npm run tokens` and commit the result; do not hand-edit. |
-| Contrast below WCAG AA, or an on-colour role without a pair (`tokens-generated`) | Change the tone in `ROLES` or add the pair to `CONTRAST_PAIRS`, then `npm run tokens`. Do not lower the threshold. |
-| Primary drifts from the seed, or `attention` looks like `warning`/`error` (`tokens-generated`) | Revisit the seed or tone you changed. |
+| A required surface or accent pair is not listed (`tokens-generated`) | Put it back in `CONTRAST_PAIRS`. |
+| Contrast below WCAG AA, hovered primary text included, or an on-colour role without a pair (`tokens-generated`) | Change the tone in `ROLES` or add the pair to `CONTRAST_PAIRS`, then `npm run tokens`. Do not lower the threshold. |
+| Primary loses the seed's hue or vividness, or `attention` looks like `warning`/`error` (`tokens-generated`) | Revisit the seed or tone you changed. |
 | Footer colours differ (`tokens-generated`) | Copy the new hex values into `src/components/ui/shutter-glyph-footer.tsx`. |
+| A light component or the barrel reaches React Aria (`react-aria-boundary`) | Move the React Aria part to its own folder, or import it with `import()`. |
 
 ### React 19
 
