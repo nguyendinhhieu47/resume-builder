@@ -3,6 +3,7 @@ import { readClientUserCookie, type StoredDocumentRecord } from './types.ts';
 export const WORKSPACE_KEYS = {
   documents: 'documents_v1',
   applications: 'applications_v1',
+  applicationsDeleting: 'applications_deleting_v1',
   activeDraft: 'active_draft_v1',
   versions: 'versions_v1',
   coverLetterDraft: 'cover_letter_draft_v1',
