@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
 func TestRefresh_TokenOlderThanSessionCutoffIsSessionExpired(t *testing.T) {
@@ -79,5 +81,28 @@ func TestRestartSessions(t *testing.T) {
 				t.Fatalf("new refresh token must work: %v", err)
 			}
 		})
+	}
+}
+
+// Touch is the lock that makes the cutoff read correct, so its failure ends the refresh.
+func TestRefresh_TouchFailureIssuesNothing(t *testing.T) {
+	users := newMemUserRepo()
+	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+	uow := &recordingUoW{}
+	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+	session, err := svc.Register(context.Background(), RegisterCommand{
+		Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
+	})
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	users.touchErr = errs.Internal("DB_TOUCH_USER", "Failed to update user activity", errors.New("deadlock detected"))
+
+	got, err := svc.Refresh(context.Background(), session.RefreshToken)
+	if !errors.Is(err, users.touchErr) {
+		t.Fatalf("want the Touch error, got %v", err)
+	}
+	if got.AccessToken != "" || got.RefreshToken != "" || len(tokens.tokens) != 1 || uow.rollbacks != 1 {
+		t.Fatalf("want no session and a rollback, got %+v, %d tokens, %d rollbacks", got, len(tokens.tokens), uow.rollbacks)
 	}
 }

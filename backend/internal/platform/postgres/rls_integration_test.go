@@ -213,7 +213,7 @@ func TestRLS_SystemTablesNotGranted(t *testing.T) {
 	tm := postgres.NewTxManager(pool)
 	alice := seedUser(t, pool, "alice")
 
-	for _, table := range []string{"refresh_tokens", "rate_limit_counters", "idempotency_keys"} {
+	for _, table := range []string{"refresh_tokens", "rate_limit_counters", "idempotency_keys", "email_challenges", "former_usernames"} {
 		t.Run(table, func(t *testing.T) {
 			ctx := context.Background()
 			err := tm.WithinUserTransaction(ctx, alice.user, func(txCtx context.Context) error {

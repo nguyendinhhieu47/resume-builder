@@ -37,9 +37,10 @@ func (u *recordingUoW) WithinUserTransaction(context.Context, uuid.UUID, func(ct
 }
 
 type memUserRepo struct {
-	byEmail map[string]domain.User
-	byID    map[uuid.UUID]domain.User
-	dbNow   time.Time
+	byEmail  map[string]domain.User
+	byID     map[uuid.UUID]domain.User
+	dbNow    time.Time
+	touchErr error
 }
 
 func newMemUserRepo() *memUserRepo {
@@ -100,7 +101,7 @@ func (r *memUserRepo) DeleteByID(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func (r *memUserRepo) Touch(_ context.Context, _ uuid.UUID) error { return nil }
+func (r *memUserRepo) Touch(_ context.Context, _ uuid.UUID) error { return r.touchErr }
 
 // InvalidateSessions stands in for the database clock with dbNow (time.Now when zero).
 func (r *memUserRepo) InvalidateSessions(_ context.Context, id uuid.UUID) (time.Time, error) {

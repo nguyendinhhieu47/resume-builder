@@ -256,7 +256,9 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 		// Write the user row before reading it: this waits for a session restart in
 		// progress, so the read below sees its cutoff. Tokens are locked first
 		// (Consume), users second.
-		_ = s.users.Touch(txCtx, consumed.UserID)
+		if touchErr := s.users.Touch(txCtx, consumed.UserID); touchErr != nil {
+			return touchErr
+		}
 		user, userErr := s.users.GetByID(txCtx, consumed.UserID)
 		if userErr != nil {
 			if errs.IsKind(userErr, errs.KindNotFound) {

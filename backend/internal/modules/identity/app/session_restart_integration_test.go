@@ -50,9 +50,12 @@ func TestRestartSessions_ConcurrentRefresh(t *testing.T) {
 	// How far the app clock, which dates access tokens, runs ahead of the database's.
 	skew := max(0, before.Sub(dbNow))
 
-	const rounds = 60
-	refreshWon := 0
-	for round := range rounds {
+	// At least minRounds, then on until the refresh has both won and lost: a run
+	// with only one outcome has not exercised the race.
+	const minRounds, maxRounds = 60, 600
+	refreshWon, rounds := 0, 0
+	for ; rounds < maxRounds && (rounds < minRounds || refreshWon == 0 || refreshWon == rounds); rounds++ {
+		round := rounds
 		var (
 			wg                   sync.WaitGroup
 			raced, restarted     AuthSession
@@ -106,6 +109,9 @@ func TestRestartSessions_ConcurrentRefresh(t *testing.T) {
 		if err != nil {
 			t.Fatalf("round %d: restarted session: %v", round, err)
 		}
+	}
+	if refreshWon == 0 || refreshWon == rounds {
+		t.Fatalf("race not exercised: the refresh won %d of %d rounds", refreshWon, rounds)
 	}
 	t.Logf("refresh finished first or alongside in %d of %d rounds", refreshWon, rounds)
 }
