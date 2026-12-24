@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"crypto/subtle"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -15,6 +16,10 @@ const (
 	// sendCodeTimeout bounds storing and sending a code; it is a little above
 	// the mail transport's own 8 seconds.
 	sendCodeTimeout = 10 * time.Second
+	// resetSendTimeout bounds a reset code: storing and sending must end within
+	// the shortest time forgot takes to answer, so a slow provider does not
+	// make a known address answer later than an unknown one.
+	resetSendTimeout = 2 * time.Second
 	// codeCleanupTimeout bounds removing a code whose email failed.
 	codeCleanupTimeout = 5 * time.Second
 )
@@ -31,6 +36,9 @@ func (s *Service) WithEmail(challenges domain.ChallengeRepository, codes domain.
 //
 // Cancelling ctx does not stop it: the provider may already have accepted the
 // message, and a stored code without an email would still start the cooldown.
+//
+// A failed send drops the code. The exception is a reset code whose send ran
+// into resetSendTimeout: the message may have been accepted, so its code stays.
 func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain.ChallengePurpose, email, locale string) error {
 	if !s.EmailEnabled() {
 		return errEmailNotConfigured()
@@ -51,7 +59,11 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 	challenge.CodeHash = s.codes.Hash(challenge.ID, code)
 
 	detached := context.WithoutCancel(ctx)
-	sendCtx, cancel := context.WithTimeout(detached, sendCodeTimeout)
+	timeout := sendCodeTimeout
+	if purpose == domain.PurposeResetPassword {
+		timeout = resetSendTimeout
+	}
+	sendCtx, cancel := context.WithTimeout(detached, timeout)
 	defer cancel()
 
 	// Stored before sending: the store alone decides which of two requests sends.
@@ -64,13 +76,16 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 	}
 
 	if sendErr := s.notifier.SendCode(sendCtx, email, purpose, code, locale); sendErr != nil {
-		slog.ErrorContext(ctx, "email code not sent", "purpose", purpose, "userId", user.ID, "err", sendErr)
-		// Drop it so the person can try again at once. The send may have used up
-		// sendCtx, so this has a deadline of its own.
-		cleanupCtx, cancelCleanup := context.WithTimeout(detached, codeCleanupTimeout)
-		defer cancelCleanup()
-		if delErr := s.challenges.Delete(cleanupCtx, user.ID, purpose, challenge.ID); delErr != nil {
-			slog.ErrorContext(ctx, "unsent email code not deleted", "purpose", purpose, "userId", user.ID, "err", delErr)
+		cutOff := purpose == domain.PurposeResetPassword && sendCtx.Err() != nil && errors.Is(sendErr, context.DeadlineExceeded)
+		slog.ErrorContext(ctx, "email code send failed", "purpose", purpose, "userId", user.ID, "codeKept", cutOff, "err", sendErr)
+		if !cutOff {
+			// Drop it so the person can try again at once. The send may have used
+			// up sendCtx, so this has a deadline of its own.
+			cleanupCtx, cancelCleanup := context.WithTimeout(detached, codeCleanupTimeout)
+			defer cancelCleanup()
+			if delErr := s.challenges.Delete(cleanupCtx, user.ID, purpose, challenge.ID); delErr != nil {
+				slog.ErrorContext(ctx, "unsent email code not deleted", "purpose", purpose, "userId", user.ID, "err", delErr)
+			}
 		}
 		return &errs.Error{Kind: errs.KindUnavailable, Code: "EMAIL_SEND_FAILED", Message: "The email could not be sent; please try again", Cause: sendErr}
 	}
@@ -89,8 +104,22 @@ func cooldownError(wait time.Duration) error {
 	return err
 }
 
+// cooldownLeft is how long until another email of purpose p may be sent to the
+// user; zero or less when one may be sent now.
+func (s *Service) cooldownLeft(ctx context.Context, userID uuid.UUID, p domain.ChallengePurpose) (time.Duration, error) {
+	c, err := s.challenges.Get(ctx, userID, p)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, err
+	}
+	return c.SentAt.Add(domain.CodeCooldown).Sub(s.now().UTC()), nil
+}
+
 // checkCode spends one attempt and compares. The attempt must survive a wrong
-// code, so call it outside any transaction; after it succeeds, call
+// code: call it outside a transaction, or inside one that still commits when the
+// error is of KindValidation. After it succeeds, call
 // ChallengeRepository.Consume inside the transaction that applies the effect,
 // and apply nothing when that returns false.
 func (s *Service) checkCode(ctx context.Context, userID uuid.UUID, purpose domain.ChallengePurpose, rawCode string) (domain.Challenge, error) {

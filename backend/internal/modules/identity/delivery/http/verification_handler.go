@@ -30,6 +30,11 @@ func (h *Handler) SendVerification(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
+	// First, so that a press that sends nothing uses up no limit.
+	if err := h.service.CheckVerificationSend(r.Context(), uid); err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
 	if !h.permitVerifyEmail(r.Context(), ratelimit.ClientIP(r), uid) {
 		httpx.WriteError(w, r, errEmailLimit())
 		return
@@ -45,6 +50,10 @@ func (h *Handler) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
 	uid, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Authentication required"))
+		return
+	}
+	if err := h.service.EmailAvailable(); err != nil {
+		httpx.WriteError(w, r, err)
 		return
 	}
 	if !h.limiters.EmailCodeIP.Permit(r.Context(), h.limiters.Store, ratelimit.ClientIP(r)) {

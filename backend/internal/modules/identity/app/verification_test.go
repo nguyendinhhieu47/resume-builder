@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -127,6 +128,9 @@ func TestConfirmEmail_OnceThenAlreadyVerified(t *testing.T) {
 
 	_, err := f.svc.ConfirmEmail(ctx, s.User.ID, "999999")
 	wantCode(t, err, "CODE_INVALID", map[string]any{"attemptsLeft": 4})
+	if f.uow.rollbacks != 0 {
+		t.Fatal("a wrong code must commit, or the spent attempt is lost")
+	}
 
 	user, err := f.svc.ConfirmEmail(ctx, s.User.ID, " 000 001 ")
 	if err != nil {
@@ -237,6 +241,18 @@ func TestEmailRequests(t *testing.T) {
 	}
 }
 
+func TestRegister_PasswordRuleMatchesReset(t *testing.T) {
+	for password, code := range map[string]string{
+		"ééééééé":               "VALIDATION_ERROR", // 7 characters, 14 bytes
+		strings.Repeat("é", 37): "PASSWORD_TOO_LONG",
+	} {
+		_, err := newAccountFixture().svc.Register(context.Background(), RegisterCommand{
+			Name: "An Nguyen", Email: "an@example.com", Password: password,
+		})
+		wantCode(t, err, code, nil)
+	}
+}
+
 // Both guest flows revoke the guest's tokens before they lock its user row, the
 // order a refresh uses; the reverse can deadlock with it.
 func TestGuestFlows_RevokeBeforeLockingTheGuest(t *testing.T) {
@@ -293,6 +309,20 @@ func (r lockRecorder) GetByIDForUpdate(ctx context.Context, id uuid.UUID) (domai
 		*r.order = append(*r.order, "lock")
 	}
 	return r.memUserRepo.GetByIDForUpdate(ctx, id)
+}
+
+func (r lockRecorder) ResetPassword(ctx context.Context, id uuid.UUID, email, hash string, at time.Time) (bool, error) {
+	if id == r.id {
+		*r.order = append(*r.order, "lock")
+	}
+	return r.memUserRepo.ResetPassword(ctx, id, email, hash, at)
+}
+
+func (r lockRecorder) InvalidateSessions(ctx context.Context, id uuid.UUID) (time.Time, error) {
+	if id == r.id {
+		*r.order = append(*r.order, "lock")
+	}
+	return r.memUserRepo.InvalidateSessions(ctx, id)
 }
 
 type revokeRecorder struct {

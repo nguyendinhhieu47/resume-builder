@@ -45,6 +45,21 @@ func (s *Service) ForgotPassword(ctx context.Context, rawEmail, locale string) e
 	return nil
 }
 
+// ResetCoolingDown reports that ForgotPassword would send nothing because a
+// code went to this address moments ago. It is false for an unknown address and
+// when it cannot tell, so it must not decide anything a caller can observe.
+func (s *Service) ResetCoolingDown(ctx context.Context, email string) bool {
+	if !s.EmailEnabled() {
+		return false
+	}
+	user, err := s.users.GetByEmail(ctx, email)
+	if err != nil || user.IsAnonymous {
+		return false
+	}
+	left, err := s.cooldownLeft(ctx, user.ID, domain.PurposeResetPassword)
+	return err == nil && left > 0
+}
+
 // ResetPassword sets a new password with the emailed code, ends every session
 // and agent token of the account and confirms its address. Every code failure,
 // an unknown address included, is the same RESET_CODE_INVALID.

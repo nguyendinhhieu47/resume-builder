@@ -4,17 +4,18 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/app"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
 )
 
 // Forgot and reset answer no sooner than this, so that their timing does not say
 // whether an address has an account. Sending is synchronous (nothing may run
-// after the response), so forgot's minimum is long enough to cover a normal send.
+// after the response), so forgot's minimum is longer than the deadline the app
+// gives a reset send (2 s).
 const (
 	forgotMinDuration = 2500 * time.Millisecond
 	resetMinDuration  = time.Second
@@ -44,18 +45,36 @@ func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusAccepted, struct{}{})
 }
 
+// forgotPassword counts a request against the limits only if it may send.
+//
+// The IP limit is answered with a 429, so whether a request counts against it
+// must not depend on the account: a repeat is told by the address alone. The
+// address's own limits are silent, so they can also skip a known account whose
+// cooldown is still running.
 func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	ctx, l := r.Context(), h.limiters
+	if err := h.service.EmailAvailable(); err != nil {
+		return err
+	}
+	var req ForgotPasswordRequest
+	decodeErr := httpx.DecodeJSON(w, r, &req)
+	// The same key for every spelling of an address, account or not.
+	email, emailErr := domain.NormalizeEmail(req.Email)
+	valid := decodeErr == nil && emailErr == nil
+	key := "email:" + email
+	if valid && !l.EmailResetRepeat.Permit(ctx, l.Store, key) {
+		return nil
+	}
 	if !l.EmailIP.Permit(ctx, l.Store, ratelimit.ClientIP(r)) {
 		return errEmailLimit()
 	}
-	var req ForgotPasswordRequest
-	if err := httpx.DecodeJSON(w, r, &req); err != nil {
-		return err
+	if decodeErr != nil {
+		return decodeErr
 	}
-	// The same key for every spelling of an address, account or not.
-	if email := strings.ToLower(strings.TrimSpace(req.Email)); email != "" && h.service.EmailEnabled() {
-		key := "email:" + email
+	if valid {
+		if h.service.ResetCoolingDown(ctx, email) {
+			return nil
+		}
 		if !l.EmailResetHour.Permit(ctx, l.Store, key) || !l.EmailResetDay.Permit(ctx, l.Store, key) {
 			// Answered like any other request: a 429 here would be a second answer.
 			slog.WarnContext(ctx, "password reset email limit reached", "traceId", httpx.TraceID(r))
@@ -77,6 +96,9 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
+	if err := h.service.EmailAvailable(); err != nil {
+		return err
+	}
 	if !h.limiters.EmailCodeIP.Permit(r.Context(), h.limiters.Store, ratelimit.ClientIP(r)) {
 		return errCodeLimit()
 	}

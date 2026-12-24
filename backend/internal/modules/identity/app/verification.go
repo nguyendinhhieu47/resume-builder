@@ -14,6 +14,35 @@ func (s *Service) EmailEnabled() bool {
 	return s.notifier != nil && s.notifier.Enabled()
 }
 
+// EmailAvailable is nil when this server can send email, else
+// EMAIL_NOT_CONFIGURED.
+func (s *Service) EmailAvailable() error {
+	if !s.EmailEnabled() {
+		return errEmailNotConfigured()
+	}
+	return nil
+}
+
+// CheckVerificationSend is the refusal SendVerification would answer before
+// sending anything, so that a press that sends nothing is not counted against
+// the email limits.
+func (s *Service) CheckVerificationSend(ctx context.Context, userID uuid.UUID) error {
+	if err := s.EmailAvailable(); err != nil {
+		return err
+	}
+	if _, err := s.unconfirmedUser(ctx, userID); err != nil {
+		return err
+	}
+	left, err := s.cooldownLeft(ctx, userID, domain.PurposeVerifyEmail)
+	if err != nil {
+		return err
+	}
+	if left > 0 {
+		return cooldownError(left)
+	}
+	return nil
+}
+
 // SendVerification emails a new confirm code to the account's address.
 func (s *Service) SendVerification(ctx context.Context, userID uuid.UUID, locale string) error {
 	user, err := s.unconfirmedUser(ctx, userID)
@@ -26,28 +55,43 @@ func (s *Service) SendVerification(ctx context.Context, userID uuid.UUID, locale
 // ConfirmEmail confirms the account's address with the emailed code. Once it is
 // confirmed, by this request or a parallel one (double press, second tab), every
 // other attempt answers EMAIL_ALREADY_VERIFIED, which clients treat as success.
+//
+// The attempt is spent in the transaction that applies the code, so a parallel
+// request waits for the outcome instead of finding the attempts used up.
 func (s *Service) ConfirmEmail(ctx context.Context, userID uuid.UUID, rawCode string) (domain.User, error) {
 	user, err := s.unconfirmedUser(ctx, userID)
 	if err != nil {
 		return domain.User{}, err
 	}
-	if !s.EmailEnabled() {
-		return domain.User{}, errEmailNotConfigured()
-	}
-	challenge, checkErr := s.checkCode(ctx, userID, domain.PurposeVerifyEmail, rawCode)
-	if checkErr != nil {
-		// The code may be used up because a parallel request has just confirmed.
-		if current, getErr := s.users.GetByID(ctx, userID); getErr == nil && current.EmailVerifiedAt != nil {
-			return domain.User{}, errAlreadyVerified()
-		}
-		return domain.User{}, checkErr
-	}
-	if challenge.Email != user.Email {
-		return domain.User{}, codeExpiredError()
+	if err := s.EmailAvailable(); err != nil {
+		return domain.User{}, err
 	}
 
-	now := s.now().UTC()
+	// refused is the answer to a code that does not apply. It is returned after
+	// the commit, which keeps the spent attempt.
+	var refused error
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		challenge, err := s.checkCode(txCtx, userID, domain.PurposeVerifyEmail, rawCode)
+		if errs.IsKind(err, errs.KindValidation) {
+			// The code may be used up because a parallel request has just confirmed.
+			current, getErr := s.users.GetByID(txCtx, userID)
+			if getErr != nil {
+				return getErr
+			}
+			refused = err
+			if current.EmailVerifiedAt != nil {
+				refused = errAlreadyVerified()
+			}
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if challenge.Email != user.Email {
+			refused = codeExpiredError()
+			return nil
+		}
+		now := s.now().UTC()
 		ok, err := s.challenges.Consume(txCtx, userID, domain.PurposeVerifyEmail, challenge.ID, now)
 		if err == nil && ok {
 			ok, err = s.users.MarkEmailVerified(txCtx, userID, challenge.Email, now)
@@ -55,6 +99,7 @@ func (s *Service) ConfirmEmail(ctx context.Context, userID uuid.UUID, rawCode st
 		if err != nil || ok {
 			return err
 		}
+		// A password reset confirmed the address, or it has changed.
 		current, err := s.users.GetByID(txCtx, userID)
 		if err != nil {
 			return err
@@ -64,6 +109,9 @@ func (s *Service) ConfirmEmail(ctx context.Context, userID uuid.UUID, rawCode st
 		}
 		return codeExpiredError()
 	})
+	if err == nil {
+		err = refused
+	}
 	if err != nil {
 		return domain.User{}, err
 	}

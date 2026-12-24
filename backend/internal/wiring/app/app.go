@@ -174,12 +174,13 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		RegisterIP: ratelimit.Policy{Name: "register_ip", Limit: 5, Window: 15 * time.Minute},
 		RefreshIP:  ratelimit.Policy{Name: "refresh_ip", Limit: 30, Window: 15 * time.Minute},
 
-		EmailIP:         ratelimit.Policy{Name: "email_ip", Limit: 10, Window: time.Hour},
-		EmailVerifyHour: ratelimit.Policy{Name: "email_verify_hour", Limit: 5, Window: time.Hour},
-		EmailVerifyDay:  ratelimit.Policy{Name: "email_verify_day", Limit: 10, Window: 24 * time.Hour},
-		EmailResetHour:  ratelimit.Policy{Name: "email_reset_hour", Limit: 3, Window: time.Hour},
-		EmailResetDay:   ratelimit.Policy{Name: "email_reset_day", Limit: 10, Window: 24 * time.Hour},
-		EmailCodeIP:     ratelimit.Policy{Name: "email_code_ip", Limit: 30, Window: 15 * time.Minute},
+		EmailIP:          ratelimit.Policy{Name: "email_ip", Limit: 10, Window: time.Hour},
+		EmailVerifyHour:  ratelimit.Policy{Name: "email_verify_hour", Limit: 5, Window: time.Hour},
+		EmailVerifyDay:   ratelimit.Policy{Name: "email_verify_day", Limit: 10, Window: 24 * time.Hour},
+		EmailResetRepeat: ratelimit.Policy{Name: "email_reset_repeat", Limit: 1, Window: iddomain.CodeCooldown},
+		EmailResetHour:   ratelimit.Policy{Name: "email_reset_hour", Limit: 3, Window: time.Hour},
+		EmailResetDay:    ratelimit.Policy{Name: "email_reset_day", Limit: 10, Window: 24 * time.Hour},
+		EmailCodeIP:      ratelimit.Policy{Name: "email_code_ip", Limit: 30, Window: 15 * time.Minute},
 	})
 	documentHandler := dochttp.NewHandler(documentSvc, dochttp.PublicLimiters{
 		Store:         rateStore,

@@ -124,8 +124,8 @@ func validateRegistrationFields(name, rawEmail, rawPassword string) (string, str
 	if err != nil {
 		return "", "", err
 	}
-	if len(rawPassword) < 8 || len(rawPassword) > 72 {
-		return "", "", errs.Validation("VALIDATION_ERROR", "Password must be between 8 and 72 characters")
+	if err := ValidateNewPassword(rawPassword); err != nil {
+		return "", "", err
 	}
 	return cleanName, email, nil
 }
@@ -136,7 +136,7 @@ func ValidatePasswordInput(name, rawEmail, rawPassword string) error {
 	return err
 }
 
-// ValidateNewPassword holds a password being set on an existing account to 8
+// ValidateNewPassword holds a password being set, at registration or later, to 8
 // characters at least and 72 bytes, bcrypt's limit, at most.
 func ValidateNewPassword(raw string) error {
 	if len(raw) > 72 {

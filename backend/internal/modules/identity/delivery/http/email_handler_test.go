@@ -34,18 +34,53 @@ func (oneUser) GetByEmail(_ context.Context, email string) (domain.User, error) 
 
 func (oneUser) GetByID(context.Context, uuid.UUID) (domain.User, error) { return known, nil }
 
-type noChallenges struct{ domain.ChallengeRepository }
+// challenges keeps the codes, so that a cooldown is real.
+type challenges struct {
+	domain.ChallengeRepository
+	sent    map[domain.ChallengePurpose]domain.Challenge
+	deleted int
+}
 
-func (noChallenges) Start(context.Context, domain.Challenge, time.Time) (domain.Challenge, bool, error) {
+func (c *challenges) Start(_ context.Context, ch domain.Challenge, cooldownBefore time.Time) (domain.Challenge, bool, error) {
+	if prev, ok := c.sent[ch.Purpose]; ok && prev.SentAt.After(cooldownBefore) {
+		return prev, false, nil
+	}
+	c.sent[ch.Purpose] = ch
 	return domain.Challenge{}, true, nil
 }
 
-func (noChallenges) SpendAttempt(context.Context, uuid.UUID, domain.ChallengePurpose, time.Time) (domain.Challenge, error) {
+func (c *challenges) SpendAttempt(context.Context, uuid.UUID, domain.ChallengePurpose, time.Time) (domain.Challenge, error) {
 	return domain.Challenge{}, errs.NotFound("CHALLENGE_NOT_FOUND", "no challenge")
 }
 
-func (noChallenges) Get(context.Context, uuid.UUID, domain.ChallengePurpose) (domain.Challenge, error) {
-	return domain.Challenge{}, errs.NotFound("CHALLENGE_NOT_FOUND", "no challenge")
+func (c *challenges) Get(_ context.Context, _ uuid.UUID, p domain.ChallengePurpose) (domain.Challenge, error) {
+	ch, ok := c.sent[p]
+	if !ok {
+		return domain.Challenge{}, errs.NotFound("CHALLENGE_NOT_FOUND", "no challenge")
+	}
+	return ch, nil
+}
+
+func (c *challenges) Delete(_ context.Context, _ uuid.UUID, p domain.ChallengePurpose, _ uuid.UUID) error {
+	c.deleted++
+	delete(c.sent, p)
+	return nil
+}
+
+// countingStore records the hits of each policy.
+type countingStore struct {
+	ratelimit.Store
+	hits map[string]int
+}
+
+func newCountingStore() countingStore {
+	return countingStore{Store: ratelimit.NewMemoryStore(), hits: map[string]int{}}
+}
+
+func (s countingStore) Hit(ctx context.Context, key string, window time.Duration, now time.Time) (int, error) {
+	name, _, _ := strings.Cut(key, ":")
+	s.hits[name]++
+	return s.Store.Hit(ctx, key, window, now)
 }
 
 type codes struct{}
@@ -53,11 +88,18 @@ type codes struct{}
 func (codes) Generate() (string, error)     { return "123456", nil }
 func (codes) Hash(uuid.UUID, string) string { return "h" }
 
-type mailbox struct{ codes int }
+type mailbox struct {
+	codes      int
+	off, hangs bool
+}
 
-func (*mailbox) Enabled() bool { return true }
-func (m *mailbox) SendCode(context.Context, string, domain.ChallengePurpose, string, string) error {
+func (m *mailbox) Enabled() bool { return !m.off }
+func (m *mailbox) SendCode(ctx context.Context, _ string, _ domain.ChallengePurpose, _, _ string) error {
 	m.codes++
+	if m.hangs {
+		<-ctx.Done()
+		return ctx.Err()
+	}
 	return nil
 }
 func (*mailbox) SendNotice(context.Context, string, domain.NoticeKind, string) error { return nil }
@@ -68,11 +110,17 @@ func (plainHasher) Hash(raw string) (string, error) { return raw, nil }
 func (plainHasher) Compare(a, b string) bool        { return a == b }
 
 func newEmailHandler(limiters RateLimiters) (*Handler, *mailbox) {
+	h, mail, _ := newEmailStack(limiters)
+	return h, mail
+}
+
+func newEmailStack(limiters RateLimiters) (*Handler, *mailbox, *challenges) {
 	mail := &mailbox{}
-	svc := app.NewService(uow.Noop{}, oneUser{}, nil, plainHasher{}, nil).WithEmail(noChallenges{}, codes{}, mail)
+	repo := &challenges{sent: map[domain.ChallengePurpose]domain.Challenge{}}
+	svc := app.NewService(uow.Noop{}, oneUser{}, nil, plainHasher{}, nil).WithEmail(repo, codes{}, mail)
 	h := NewHandler(svc, secret, nil, limiters)
 	h.forgotMin, h.resetMin = 0, 0
-	return h, mail
+	return h, mail, repo
 }
 
 func post(ctx context.Context, h *Handler, path, body, token string) *httptest.ResponseRecorder {
@@ -149,8 +197,9 @@ func TestForgot_AddressLimitStillAnswers202(t *testing.T) {
 		{EmailResetDay: limit("email_reset_day", 1)},
 	} {
 		l.Store = ratelimit.NewMemoryStore()
-		h, mail := newEmailHandler(l)
+		h, mail, repo := newEmailStack(l)
 		for _, email := range []string{known.Email, " AN@Example.com "} {
+			clear(repo.sent) // past the cooldown, so only the limit can stop it
 			rec := post(t.Context(), h, "/password/forgot", `{"email":"`+email+`"}`, "")
 			if rec.Code != http.StatusAccepted || rec.Body.String() != "{}\n" {
 				t.Fatalf("%q = %d %s", email, rec.Code, rec.Body.String())
@@ -181,11 +230,12 @@ func TestVerificationSend_Limits(t *testing.T) {
 		"day":  {EmailVerifyDay: limit("email_verify_day", 1)},
 	} {
 		l.Store = ratelimit.NewMemoryStore()
-		h, _ := newEmailHandler(l)
+		h, _, repo := newEmailStack(l)
 		first := post(t.Context(), h, "/email/verification/send", `{"locale":"vi"}`, token)
 		if first.Code != http.StatusNoContent {
 			t.Fatalf("%s: first = %d %s", name, first.Code, first.Body.String())
 		}
+		clear(repo.sent) // past the cooldown
 		second := post(t.Context(), h, "/email/verification/send", `{"locale":"vi"}`, token)
 		if second.Code != http.StatusTooManyRequests || !strings.Contains(second.Body.String(), `"code":"EMAIL_LIMIT"`) {
 			t.Fatalf("%s: second = %d %s", name, second.Code, second.Body.String())
@@ -222,4 +272,116 @@ func accessToken(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return token
+}
+
+func allLimits(store ratelimit.Store) RateLimiters {
+	return RateLimiters{
+		Store:            store,
+		EmailIP:          limit("email_ip", 10),
+		EmailVerifyHour:  limit("email_verify_hour", 5),
+		EmailVerifyDay:   limit("email_verify_day", 10),
+		EmailResetRepeat: limit("email_reset_repeat", 1),
+		EmailResetHour:   limit("email_reset_hour", 3),
+		EmailResetDay:    limit("email_reset_day", 10),
+		EmailCodeIP:      limit("email_code_ip", 30),
+	}
+}
+
+func TestVerificationSend_RefusedPressesCountNothing(t *testing.T) {
+	store := newCountingStore()
+	h, _ := newEmailHandler(allLimits(store))
+	token := accessToken(t)
+	for i := range 4 {
+		rec := post(t.Context(), h, "/email/verification/send", `{}`, token)
+		want := http.StatusTooManyRequests
+		if i == 0 {
+			want = http.StatusNoContent
+		} else if !strings.Contains(rec.Body.String(), `"code":"CODE_COOLDOWN"`) {
+			t.Fatalf("press %d = %s", i, rec.Body.String())
+		}
+		if rec.Code != want {
+			t.Fatalf("press %d = %d", i, rec.Code)
+		}
+	}
+	for _, name := range []string{"email_ip", "email_verify_hour", "email_verify_day"} {
+		if store.hits[name] != 1 {
+			t.Errorf("%s hits = %d, want 1", name, store.hits[name])
+		}
+	}
+}
+
+// The IP limit answers 429, so what counts against it must not depend on whether
+// the address has an account.
+func TestForgot_RepeatedPressesCountOnce(t *testing.T) {
+	for _, email := range []string{known.Email, "nobody@example.com"} {
+		store := newCountingStore()
+		h, mail := newEmailHandler(allLimits(store))
+		for range 4 {
+			rec := post(t.Context(), h, "/password/forgot", `{"email":"`+email+`"}`, "")
+			if rec.Code != http.StatusAccepted || rec.Body.String() != "{}\n" {
+				t.Fatalf("%s = %d %s", email, rec.Code, rec.Body.String())
+			}
+		}
+		for _, name := range []string{"email_ip", "email_reset_hour", "email_reset_day"} {
+			if store.hits[name] != 1 {
+				t.Errorf("%s: %s hits = %d, want 1", email, name, store.hits[name])
+			}
+		}
+		if mail.codes > 1 {
+			t.Errorf("%s: %d codes sent", email, mail.codes)
+		}
+	}
+}
+
+// A press that lands in the next repeat window while the code's cooldown still
+// runs leaves the address's own limits alone.
+func TestForgot_CooldownDoesNotUseTheAddressLimits(t *testing.T) {
+	store := newCountingStore()
+	limiters := allLimits(store)
+	limiters.EmailResetRepeat = ratelimit.Policy{}
+	h, mail := newEmailHandler(limiters)
+	for range 4 {
+		post(t.Context(), h, "/password/forgot", `{"email":"`+known.Email+`"}`, "")
+	}
+	if store.hits["email_reset_hour"] != 1 || store.hits["email_reset_day"] != 1 || mail.codes != 1 {
+		t.Fatalf("hits = %v, codes %d", store.hits, mail.codes)
+	}
+}
+
+func TestEmailNotConfigured_IsAnsweredBeforeTheLimits(t *testing.T) {
+	store := newCountingStore()
+	h, mail := newEmailHandler(allLimits(store))
+	mail.off = true
+	token := accessToken(t)
+	for path, body := range map[string]string{
+		"/email/verification/send":    `{}`,
+		"/email/verification/confirm": `{"code":"000000"}`,
+		"/password/forgot":            `{"email":"an@example.com"}`,
+		"/password/reset":             `{"email":"an@example.com","code":"000000","newPassword":"new-password"}`,
+	} {
+		rec := post(t.Context(), h, path, body, token)
+		if rec.Code != http.StatusServiceUnavailable || !strings.Contains(rec.Body.String(), `"code":"EMAIL_NOT_CONFIGURED"`) {
+			t.Errorf("%s = %d %s", path, rec.Code, rec.Body.String())
+		}
+	}
+	if len(store.hits) != 0 {
+		t.Errorf("hits = %v, want none", store.hits)
+	}
+}
+
+// A provider that never answers must not make a known address slower than an
+// unknown one.
+func TestForgot_SlowProviderStaysWithinTheMinimum(t *testing.T) {
+	h, mail, repo := newEmailStack(RateLimiters{})
+	h.forgotMin = forgotMinDuration
+	mail.hangs = true
+	start := time.Now()
+	rec := post(t.Context(), h, "/password/forgot", `{"email":"`+known.Email+`"}`, "")
+	took := time.Since(start)
+	if took < forgotMinDuration || took > forgotMinDuration+400*time.Millisecond {
+		t.Fatalf("took %v, want the minimum %v", took, forgotMinDuration)
+	}
+	if rec.Code != http.StatusAccepted || mail.codes != 1 || repo.deleted != 0 {
+		t.Fatalf("status %d, sent %d, deleted %d", rec.Code, mail.codes, repo.deleted)
+	}
 }

@@ -3,8 +3,11 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
@@ -94,7 +97,6 @@ func TestResetPassword_NoticeFailureDoesNotUndoIt(t *testing.T) {
 func TestResetPassword_EveryCodeFailureLooksTheSame(t *testing.T) {
 	f := newAccountFixture()
 	s := f.register(t)
-	guest, _ := f.svc.StartGuest(context.Background())
 	check := func(name string, err error) {
 		t.Helper()
 		appErr, ok := errs.As(err)
@@ -103,10 +105,6 @@ func TestResetPassword_EveryCodeFailureLooksTheSame(t *testing.T) {
 		}
 	}
 	check("unknown address", f.reset("nobody@example.com", "000001", "new-password"))
-	check("guest", f.reset("guest@example.com", "000001", "new-password"))
-	if guest.User.Email != "" {
-		t.Fatal("a guest has no address")
-	}
 	check("never sent", f.reset("an@example.com", "000001", "new-password"))
 
 	f.forgot(t, "an@example.com")
@@ -208,5 +206,57 @@ func TestLogin_TouchFailureIssuesNothing(t *testing.T) {
 	wantCode(t, err, "DB_DOWN", nil)
 	if len(f.tokens.tokens) != tokens {
 		t.Fatal("a session was stored")
+	}
+}
+
+// hangingNotifier never answers: the send ends with its context.
+type hangingNotifier struct{ *fakeNotifier }
+
+func (n hangingNotifier) SendCode(ctx context.Context, to string, p domain.ChallengePurpose, code, locale string) error {
+	n.sent = append(n.sent, sentCode{to: to, code: code, locale: locale, purpose: p})
+	<-ctx.Done()
+	return fmt.Errorf("resend: %w", ctx.Err())
+}
+
+// A send cut off by the reset deadline may still have been accepted, so its code
+// stays good; the deadline keeps a known address within forgot's minimum.
+func TestForgotPassword_SlowProviderKeepsTheCode(t *testing.T) {
+	f := newAccountFixture()
+	f.register(t)
+	f.svc.notifier = hangingNotifier{f.notifier}
+
+	start := time.Now()
+	f.forgot(t, "an@example.com")
+	if took := time.Since(start); took < resetSendTimeout || took > resetSendTimeout+time.Second {
+		t.Fatalf("forgot took %v, want about %v", took, resetSendTimeout)
+	}
+	if err := f.reset("an@example.com", f.lastCode(), "new-password"); err != nil {
+		t.Fatalf("the mailed code must work: %v", err)
+	}
+}
+
+func TestForgotPassword_RefusedSendDropsTheCode(t *testing.T) {
+	f := newAccountFixture()
+	s := f.register(t)
+	f.notifier.err = errors.New("resend: status 422")
+	f.forgot(t, "an@example.com")
+	if _, ok := f.repo[challengeKey{s.User.ID, domain.PurposeResetPassword}]; ok {
+		t.Fatal("a refused send must leave no code")
+	}
+}
+
+// The reset locks the refresh tokens before it writes the user row.
+func TestResetPassword_RevokesBeforeWritingTheUser(t *testing.T) {
+	f := newAccountFixture()
+	s := f.register(t)
+	f.forgot(t, "an@example.com")
+	var order []string
+	f.svc.users = lockRecorder{memUserRepo: f.users, id: s.User.ID, order: &order}
+	f.svc.tokens = revokeRecorder{memTokenRepo: f.tokens, id: s.User.ID, order: &order}
+	if err := f.reset("an@example.com", f.lastCode(), "new-password"); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"revoke", "lock", "lock"}; !slices.Equal(order, want) {
+		t.Fatalf("order = %v, want %v", order, want)
 	}
 }

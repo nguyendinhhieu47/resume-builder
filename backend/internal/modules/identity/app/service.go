@@ -247,6 +247,13 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 // revokeGuestTokens revokes the refresh tokens of userID if it is a guest, and
 // does nothing for anyone else. Guest upgrade and merge call it before locking
 // the guest's row: the lock order of a refresh, whose reverse deadlocks with one.
+//
+// The read takes no lock, so in a narrow race the guest is upgraded between it
+// and the revocation, which then ends the new account's first refresh token:
+// with two parallel registrations from one guest, or with a login that runs
+// alongside a registration from that guest (the login merges and deletes
+// nothing, the account no longer being a guest). Either way the same browser
+// made both requests and keeps the later response's session.
 func (s *Service) revokeGuestTokens(txCtx context.Context, userID uuid.UUID) error {
 	user, err := s.users.GetByID(txCtx, userID)
 	if errs.IsKind(err, errs.KindNotFound) {

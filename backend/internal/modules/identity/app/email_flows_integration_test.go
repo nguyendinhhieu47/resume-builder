@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -77,6 +78,55 @@ func TestConfirmEmail_Parallel(t *testing.T) {
 	}
 }
 
+// With four attempts spent, a double press of the right code has one attempt
+// between the two requests: the second must still hear that the address is
+// confirmed, not that the attempts ran out.
+func TestConfirmEmail_ParallelOnTheLastAttempt(t *testing.T) {
+	ctx := context.Background()
+	h := identitytest.New(t)
+	mail := &fakeNotifier{}
+	svc := emailService(h, mail)
+
+	for round := range 15 {
+		s, err := svc.Register(ctx, RegisterCommand{
+			Name: "Alex Mercer", Email: fmt.Sprintf("last%d@example.com", round), Password: "super-secret-password",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		code := mail.sent[len(mail.sent)-1].code
+		wrong := "000000"
+		if code == wrong {
+			wrong = "000001"
+		}
+		for i := range domain.MaxCodeAttempts - 1 {
+			if _, err := svc.ConfirmEmail(ctx, s.User.ID, wrong); errCode(err) != "CODE_INVALID" {
+				t.Fatalf("round %d: wrong code %d: %v", round, i, err)
+			}
+		}
+
+		var wg sync.WaitGroup
+		results := make([]error, 2)
+		start := make(chan struct{})
+		for i := range results {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				<-start
+				_, results[i] = svc.ConfirmEmail(ctx, s.User.ID, code)
+			}()
+		}
+		close(start)
+		wg.Wait()
+
+		got := []string{errCode(results[0]), errCode(results[1])}
+		slices.Sort(got)
+		if (results[0] != nil && results[1] != nil) || got[0] != "" || got[1] != "EMAIL_ALREADY_VERIFIED" {
+			t.Fatalf("round %d: %v / %v", round, results[0], results[1])
+		}
+	}
+}
+
 func TestResetPassword_AllOrNothing(t *testing.T) {
 	ctx := context.Background()
 	h := identitytest.New(t)
@@ -130,12 +180,27 @@ func TestResetPassword_AllOrNothing(t *testing.T) {
 	}
 }
 
-// A login with the old password that reaches its transaction while a reset is
-// still open waits for it and is refused.
+// comparedHasher signals the first password comparison.
+type comparedHasher struct {
+	domain.PasswordHasher
+	once     *sync.Once
+	compared chan struct{}
+}
+
+func (h comparedHasher) Compare(hashed, raw string) bool {
+	ok := h.PasswordHasher.Compare(hashed, raw)
+	h.once.Do(func() { close(h.compared) })
+	return ok
+}
+
+// A login that checked the old password while a reset was still open is refused,
+// whether it reaches the user row before or after the reset commits.
 func TestLogin_OverlappingReset(t *testing.T) {
 	ctx := context.Background()
 	h := identitytest.New(t)
 	mail := &fakeNotifier{}
+	compared := make(chan struct{})
+	h.Hasher = comparedHasher{PasswordHasher: h.Hasher, once: &sync.Once{}, compared: compared}
 	svc := emailService(h, mail)
 	loggedIn := make(chan error, 1)
 	svc.WithAgentAccess(revokerFunc(func(context.Context, uuid.UUID) error {
@@ -143,9 +208,13 @@ func TestLogin_OverlappingReset(t *testing.T) {
 			_, err := svc.Login(ctx, LoginCommand{Email: "alex@example.com", Password: "old-password"})
 			loggedIn <- err
 		}()
-		// Long enough to check the old password and reach the user row.
-		time.Sleep(time.Second)
-		return nil
+		// The reset commits only after the login has accepted the old password.
+		select {
+		case <-compared:
+			return nil
+		case <-time.After(30 * time.Second):
+			return errors.New("the login never compared the password")
+		}
 	}))
 	if _, err := svc.Register(ctx, RegisterCommand{Name: "Alex Mercer", Email: "alex@example.com", Password: "old-password"}); err != nil {
 		t.Fatal(err)
