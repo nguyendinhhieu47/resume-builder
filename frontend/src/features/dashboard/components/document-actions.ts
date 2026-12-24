@@ -19,10 +19,13 @@ export interface DocumentItemProps {
   isTrash: boolean;
   /** A change of it is on its way: until it is through, no other can start. */
   isBusy: boolean;
+  /** The server does not have it. */
+  isOnlyHere: boolean;
   actions: DocumentActions;
 }
 
-export interface DocumentCollectionProps extends Omit<DocumentItemProps, 'doc' | 'isBusy'> {
+export interface DocumentCollectionProps extends Omit<DocumentItemProps, 'doc' | 'isBusy' | 'isOnlyHere'> {
   docs: StoredDocumentRecord[];
   busyIds: ReadonlySet<string>;
+  onlyHereIds: ReadonlySet<string>;
 }

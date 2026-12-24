@@ -67,14 +67,23 @@ function changeLocal(id: string, change: Change): void {
 
 const pathOf = (id: string) => encodeURIComponent(id);
 
-/** Sends a document that is only here. Null when it is out of the server's reach for now. */
-async function trySend(id: string, owner: WorkOwner): Promise<string | null> {
-  if (!hasActiveClientSession()) return null;
+export interface StoredAction {
+  /** The document's id from now on. */
+  id: string;
+  /** Whether the server has the change. If not, it is on this device only. */
+  isSent: boolean;
+}
+
+/** Sends a document that is only here, unless it is out of the server's reach for now. */
+async function trySend(id: string, owner: WorkOwner): Promise<StoredAction> {
+  const onlyHere = { id, isSent: false };
+  if (!hasActiveClientSession()) return onlyHere;
   try {
-    return (await sendNewDocument(id, owner))?.to ?? null;
+    const move = await sendNewDocument(id, owner);
+    return move ? { id: move.to, isSent: true } : onlyHere;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) throw error;
-    return null;
+    return onlyHere;
   }
 }
 
@@ -107,23 +116,23 @@ export function softDeleteWorkspaceDocument(listedId: string): Promise<void> {
   });
 }
 
-/** Resolves with the id it now has: one that was only here is sent when that is possible. */
-export function restoreWorkspaceDocument(listedId: string): Promise<string> {
+/** One that was only here is sent when that is possible. */
+export function restoreWorkspaceDocument(listedId: string): Promise<StoredAction> {
   return act(listedId, async ({ id, onlyHere, owner }) => {
     if (onlyHere) {
       changeLocal(id, (doc) => ({ ...doc, deletedAt: null, updatedAt: new Date().toISOString() }));
-      return (await trySend(id, owner)) ?? id;
+      return trySend(id, owner);
     }
     const { answer, isCurrent } = await ask<StoredDocumentRecord>(owner, `${pathOf(id)}/restore`, { method: 'POST' });
     if (isCurrent) {
       mirrorChange(id, (doc) => ({ ...doc, deletedAt: null }));
       if (answer.id === id && answer.content) refreshLocalDocument(answer);
     }
-    return id;
+    return { id, isSent: true };
   });
 }
 
-export function renameWorkspaceDocument(listedId: string, title: string): Promise<void> {
+export function renameWorkspaceDocument(listedId: string, title: string): Promise<StoredAction> {
   return act(listedId, async ({ id, onlyHere, owner }) => {
     if (onlyHere) {
       const next = applyUnsentPatch(id, onlyHere, { title });
@@ -131,11 +140,11 @@ export function renameWorkspaceDocument(listedId: string, title: string): Promis
         changeLocal(id, () => next);
         patchUnsentDraft(onlyHere, next, { title });
       }
-      await trySend(id, owner);
-      return;
+      return trySend(id, owner);
     }
     const { answer, isCurrent } = await ask<StoredDocumentRecord>(owner, pathOf(id), { method: 'PATCH', body: { title } });
     if (isCurrent) refreshLocalDocument(answer, { title });
+    return { id, isSent: true };
   });
 }
 

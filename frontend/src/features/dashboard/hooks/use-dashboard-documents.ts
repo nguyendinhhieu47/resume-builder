@@ -14,6 +14,7 @@ import {
   fetchWorkspaceDocuments,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
+import { isOnlyHere } from '@/lib/workspace/new-documents';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
 
 import { failureReason, isSignedOut, type StoredChange } from '../lib/action-result';
@@ -29,12 +30,16 @@ interface Lists {
   /** `null` until they are loaded. */
   active: StoredDocumentRecord[] | null;
   trashed: StoredDocumentRecord[] | null;
+  /** Those the server does not have, in both lists. */
+  onlyHereIds: ReadonlySet<string>;
   /** When they were loaded: what "2 hours ago" counts from. */
   loadedAt: Date;
 }
 
 interface Outcome {
   done: string;
+  /** Said when the change is stored on this device only. */
+  doneHere?: string;
   failed: string;
   undo?: (id: string) => void;
 }
@@ -50,7 +55,12 @@ export function useDashboardDocuments() {
   const router = useRouter();
   const notify = useNotify();
 
-  const [lists, setLists] = useState<Lists>({ active: null, trashed: null, loadedAt: new Date(0) });
+  const [lists, setLists] = useState<Lists>({
+    active: null,
+    trashed: null,
+    onlyHereIds: new Set(),
+    loadedAt: new Date(0),
+  });
   const [isLoadFailed, setLoadFailed] = useState(false);
   const [creating, setCreating] = useState<'resume' | 'letter' | null>(null);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
@@ -68,9 +78,11 @@ export function useDashboardDocuments() {
     const show = (part: Partial<Lists>) => {
       if (call === lastLoad.current) setLists((shown) => ({ ...shown, ...part, loadedAt: new Date() }));
     };
+    const idsHere = (docs: StoredDocumentRecord[]) => new Set(docs.filter(isOnlyHere).map((doc) => doc.id));
     const active = await fetchWorkspaceDocuments(false);
-    show({ active });
-    show({ trashed: await fetchWorkspaceDocuments(true) });
+    show({ active, onlyHereIds: idsHere(active) });
+    const trashed = await fetchWorkspaceDocuments(true);
+    show({ trashed, onlyHereIds: idsHere([...active, ...trashed]) });
     return active;
   }, []);
 
@@ -132,11 +144,11 @@ export function useDashboardDocuments() {
   const changeAndSay = async (
     id: string,
     request: StoredChange,
-    { done, failed, undo }: Outcome,
+    { done, doneHere = done, failed, undo }: Outcome,
   ): Promise<boolean> => {
     const result = await change(id, request);
     if (result.status === 'done') {
-      notify(done, undo ? { label: t('undo'), onAction: () => undo(result.id) } : undefined);
+      notify(result.isSent ? done : doneHere, undo ? { label: t('undo'), onAction: () => undo(result.id) } : undefined);
     } else if (result.status === 'signed-out') leaveSignedOut();
     else if (result.status === 'busy') notify(t('documentBusy'));
     else notifyFailure(result.error, failed);
@@ -144,7 +156,11 @@ export function useDashboardDocuments() {
   };
 
   const restore = (id: string) =>
-    changeAndSay(id, { type: 'restore' }, { done: t('restoreDone'), failed: t('restoreFailed') });
+    changeAndSay(
+      id,
+      { type: 'restore' },
+      { done: t('restoreDone'), doneHere: t('restoreDoneHere'), failed: t('restoreFailed') },
+    );
 
   const trash = (id: string) =>
     changeAndSay(
@@ -154,10 +170,18 @@ export function useDashboardDocuments() {
     );
 
   const duplicate = (id: string) =>
-    changeAndSay(id, { type: 'duplicate' }, { done: t('duplicateDone'), failed: t('duplicateFailed') });
+    changeAndSay(
+      id,
+      { type: 'duplicate' },
+      { done: t('duplicateDone'), doneHere: t('duplicateDoneHere'), failed: t('duplicateFailed') },
+    );
 
   const rename = (id: string, title: string) =>
-    changeAndSay(id, { type: 'rename', title }, { done: t('renameDone'), failed: t('renameFailed') });
+    changeAndSay(
+      id,
+      { type: 'rename', title },
+      { done: t('renameDone'), doneHere: t('renameDoneHere'), failed: t('renameFailed') },
+    );
 
   /**
    * Returns the stored document, or `null` when the session is over and the page is being left. The

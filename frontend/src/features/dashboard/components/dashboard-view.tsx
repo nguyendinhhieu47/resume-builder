@@ -72,7 +72,7 @@ export function DashboardView() {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const documentsRef = useRef<HTMLElement>(null);
 
-  const { active, trashed, loadedAt, creating, busyIds } = documents;
+  const { active, trashed, loadedAt, creating, busyIds, onlyHereIds } = documents;
   const stored = isTrash ? trashed : active;
   const shown = useMemo(() => filterDocuments(stored ?? [], filter, search), [stored, filter, search]);
   const nextStep = useMemo(() => pickNextStep(active ?? []), [active]);
@@ -118,7 +118,8 @@ export function DashboardView() {
     if (stored === null && !documents.isLoadFailed) return <DashboardSkeleton layout={layout} />;
     if (shown.length > 0) {
       const Collection = layout === 'grid' ? DocumentGrid : DocumentList;
-      return <Collection docs={shown} now={loadedAt} isTrash={isTrash} busyIds={busyIds} actions={actions} />;
+      const marks = { busyIds, onlyHereIds };
+      return <Collection docs={shown} now={loadedAt} isTrash={isTrash} actions={actions} {...marks} />;
     }
     const hasMatchesWithoutSearch = search.trim() !== '' && filterDocuments(stored ?? [], filter, '').length > 0;
     return (

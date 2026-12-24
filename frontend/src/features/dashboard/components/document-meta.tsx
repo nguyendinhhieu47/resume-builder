@@ -1,15 +1,24 @@
 'use client';
 
+import { HardDrive } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
+import { Badge } from '@/components/badge';
 import { formatLocalizedDateTime } from '@/i18n/locales';
+import { cx } from '@/lib/cx';
 import type { StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { relativeDate } from '../lib/relative-date';
 import styles from './document-parts.module.css';
 
-/** Type, who can see it, and when it last changed. */
-export function DocumentMeta({ doc, now }: { doc: StoredDocumentRecord; now: Date }) {
+interface DocumentMetaProps {
+  doc: StoredDocumentRecord;
+  now: Date;
+  isOnlyHere: boolean;
+}
+
+/** Type, who can see it, when it last changed, and whether it is on this device only. */
+export function DocumentMeta({ doc, now, isOnlyHere }: DocumentMetaProps) {
   const t = useTranslations('workspace.dashboard');
   const locale = useLocale();
 
@@ -25,6 +34,12 @@ export function DocumentMeta({ doc, now }: { doc: StoredDocumentRecord; now: Dat
       <time dateTime={doc.updatedAt} title={formatLocalizedDateTime(doc.updatedAt, locale)}>
         {date === null ? t('updatedNow') : t('updatedAt', { date })}
       </time>
+      {isOnlyHere ? (
+        <Badge status="warning" className={cx(styles.badge, styles.onlyHere)}>
+          <HardDrive aria-hidden="true" />
+          {t('onlyHere')}
+        </Badge>
+      ) : null}
     </p>
   );
 }

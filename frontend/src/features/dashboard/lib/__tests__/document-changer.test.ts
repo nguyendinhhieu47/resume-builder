@@ -115,3 +115,20 @@ test('free again after a failure', async () => {
   assert.deepEqual(busy.at(-1), []);
   assert.equal((await change('a', { type: 'trash' })).status, 'failed');
 });
+
+test('tells whether the server has it, also when it was sent with the list', async () => {
+  const isSentOf = async (steps: Partial<ChangeSteps>) => {
+    const result = await setUp(steps).change('a', { type: 'rename', title: 'x' });
+    return result.status === 'done' && result.isSent;
+  };
+  assert.equal(await isSentOf({}), true);
+  assert.equal(await isSentOf({ send: async () => ({ id: 'a', isSent: true }) }), true);
+  assert.equal(await isSentOf({ send: async () => ({ id: 'a', isSent: false }) }), false);
+  let isMoved = false;
+  const moves: Partial<ChangeSteps> = {
+    send: async () => ({ id: 'a', isSent: false }),
+    load: async () => ((isMoved = true), []),
+    resolveId: (id) => (isMoved ? `server-${id}` : id),
+  };
+  assert.equal(await isSentOf(moves), true);
+});

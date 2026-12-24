@@ -1,3 +1,4 @@
+import type { StoredAction } from '@/lib/workspace/document-actions';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 
 import { isSignedOut, type StoredChange } from './action-result.ts';
@@ -7,7 +8,7 @@ export interface ChangeSteps {
   /** The id the server knows a listed document by. */
   resolveId: (listedId: string) => string;
   /** Makes the change. Resolves only when it is stored, and rejects otherwise. */
-  send: (id: string, change: StoredChange) => Promise<unknown>;
+  send: (id: string, change: StoredChange) => Promise<StoredAction | void>;
   /** Reads and shows what is stored now. */
   load: () => Promise<StoredDocumentRecord[]>;
   /** Gets the ids that cannot be changed for the moment. */
@@ -15,7 +16,8 @@ export interface ChangeSteps {
 }
 
 export type ChangeResult =
-  | { status: 'done'; id: string; active: StoredDocumentRecord[] }
+  /** Without `isSent` it is stored on this device only. */
+  | { status: 'done'; id: string; isSent: boolean; active: StoredDocumentRecord[] }
   | { status: 'failed'; error: unknown }
   /** Another change of the same document is running. Nothing was sent. */
   | { status: 'busy' }
@@ -35,8 +37,9 @@ export function createDocumentChanger({ ensureSession, resolveId, send, load, on
     // The list shows the new id before the change is over.
     hold(id);
 
+    let stored: StoredAction | void;
     try {
-      await send(id, change);
+      stored = await send(id, change);
     } catch (error) {
       if (isSignedOut(error)) throw error;
       // The refusal is the news, not a list that cannot be read after it.
@@ -47,7 +50,8 @@ export function createDocumentChanger({ ensureSession, resolveId, send, load, on
     }
     const active = await load();
     // A document that was only in this browser has been sent for the change, or with the list.
-    return { status: 'done', id: resolveId(id), active };
+    const isSent = !stored || stored.isSent || resolveId(stored.id) !== stored.id;
+    return { status: 'done', id: resolveId(id), isSent, active };
   };
 
   return async (listedId: string, change: StoredChange): Promise<ChangeResult> => {

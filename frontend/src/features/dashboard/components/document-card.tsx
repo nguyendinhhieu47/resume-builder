@@ -17,7 +17,7 @@ import { DocumentPreview } from './document-preview';
 import { DocumentTitle } from './document-title';
 
 /** A document in the grid. The whole card opens it. */
-export function DocumentCard({ doc, now, isTrash, isBusy, actions }: DocumentItemProps) {
+export function DocumentCard({ doc, now, isTrash, isBusy, isOnlyHere, actions }: DocumentItemProps) {
   const t = useTranslations('workspace.dashboard');
   const titleId = useId();
   const status = documentStatus(doc);
@@ -29,7 +29,7 @@ export function DocumentCard({ doc, now, isTrash, isBusy, actions }: DocumentIte
         {isTrash ? null : <DocumentMenu doc={doc} isBusy={isBusy} actions={actions} />}
       </div>
       <DocumentTitle id={titleId} doc={doc} isStatic={isTrash} />
-      <DocumentMeta doc={doc} now={now} />
+      <DocumentMeta doc={doc} now={now} isOnlyHere={isOnlyHere} />
       {isTrash ? (
         <Button
           variant="tonal"
