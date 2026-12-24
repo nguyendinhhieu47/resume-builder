@@ -1,7 +1,6 @@
 {
   "nav": {
     "home": "ホーム",
-    "portfolio": "ポートフォリオ",
     "createCv": "履歴書を作成",
     "templates": "テンプレート",
     "dashboard": "ドキュメント",
@@ -10,7 +9,10 @@
     "cta": "履歴書を作成",
     "guestBadge": "ゲスト",
     "saveAccount": "アカウント保存",
-    "agents": "Agents / MCP"
+    "label": "メインメニュー",
+    "menu": "メニュー",
+    "toDarkTheme": "ダークテーマに切り替え",
+    "toLightTheme": "ライトテーマに切り替え"
   },
   "workspace": {
     "label": "ワークスペース",
@@ -51,24 +53,7 @@
     "invalidEmailMessage": "有効なメールアドレスを入力してください。",
     "failedMessage": "エラーが発生しました。もう一度お試しください。",
     "socialAria": "ナビゲーション",
-    "legalAria": "法的情報",
-    "github": "GitHub",
-    "privacy": "プライバシーポリシー",
-    "terms": "利用規約",
-    "brandDesc": "明快な記述、求人票とのマッチング、そして高品質な PDF 出力に特化したオープンソースの履歴書・職務経歴書ビルダー。",
-    "platform": "プラットフォーム",
-    "createCv": "履歴書を作成",
-    "templatesCatalog": "テンプレート一覧",
-    "jdMatcher": "求人マッチ診断",
-    "skillGap": "不足スキルの提案",
-    "blogLink": "キャリア・履歴書ガイド",
-    "resources": "リソース",
-    "documentation": "ドキュメント",
-    "engineeringGuides": "履歴書作成ガイド",
-    "connect": "お問い合わせ",
-    "email": "メール",
-    "copyright": "© 2026 EzCV by Kassa. All rights reserved.",
-    "meta": "オープンソース · 無料 · プライバシー重視"
+    "github": "GitHub"
   },
   "auth": {
     "signIn": "ログイン",
@@ -93,7 +78,8 @@
     "createAnyway": "このまま作成する"
   },
   "languageSwitcher": {
-    "ariaLabel": "表示言語を選択"
+    "ariaLabel": "表示言語を選択",
+    "current": "言語：{language}"
   },
   "metadata": {
     "homeTitle": "EzCV — 無料 ATS 履歴書・職務経歴書ビルダー",

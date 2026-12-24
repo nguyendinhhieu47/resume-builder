@@ -1,130 +1,105 @@
-.wrapper {
+.root {
   position: relative;
   display: inline-flex;
 }
 
-.switcherBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  padding: 0 12px;
-  background-color: var(--interactive-bg-alt);
-  border: 1px solid var(--border-secondary);
-  border-radius: var(--p-radius-full);
-  color: var(--text-secondary);
-  font-family: var(--p-font-display);
-  font-size: var(--p-fs-xs);
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color var(--p-dur-fast) var(--p-ease-out),
-              color var(--p-dur-fast) var(--p-ease-out),
-              border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out),
-              transform var(--p-dur-micro) var(--p-ease-out);
-  user-select: none;
-}
-
-.switcherBtn:hover {
-  background-color: var(--signal-accent-dim);
-  color: var(--text-primary);
-  border-color: var(--border-hover);
-  box-shadow: var(--border-glow);
-}
-
-.switcherBtn:active {
-  transform: scale(0.985);
-}
-
-.switcherBtn:focus-visible {
-  outline: 2px solid var(--signal-accent);
-  outline-offset: 2px;
-}
-
-.localeText {
-  color: var(--text-primary);
-  font-weight: 700;
-}
-
 .chevron {
-  transition: transform var(--p-dur-fast) var(--p-ease-out);
-}
-
-.chevronOpen {
-  transform: rotate(180deg);
+  margin-inline-start: auto;
 }
 
 .menu {
   position: absolute;
-  min-width: 172px;
-  padding: 6px;
-  border-radius: 14px;
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-primary);
-  box-shadow: var(--md-sys-elevation-level2);
-  z-index: 120;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  width: max-content;
+  min-width: 200px;
+  max-width: calc(100vw - 32px);
+  padding: 4px;
+  /* Also the menu's edge in forced-colors mode. */
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container);
+  box-shadow: var(--md-sys-elevation-level2);
+  overflow-y: auto;
+  outline: none;
+  animation: open var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 
-.menuBottom {
-  top: calc(100% + 6px);
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 
-.menuTop {
-  bottom: calc(100% + 6px);
+.bottom {
+  top: calc(100% + 8px);
+  transform-origin: top;
 }
 
-.menuRight {
+.top {
+  bottom: calc(100% + 8px);
+  transform-origin: bottom;
+}
+
+.right {
   right: 0;
 }
 
-.menuLeft {
+.left {
   left: 0;
 }
 
-.option {
+.item {
+  --language-container-color: transparent;
+  --language-content-color: var(--md-sys-color-on-surface);
+
   display: flex;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  width: 100%;
-  padding: 8px 10px;
-  border: none;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--p-font-display);
-  font-size: 12px;
-  font-weight: 500;
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--p-dur-fast) var(--p-ease-out),
-              color var(--p-dur-fast) var(--p-ease-out);
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--language-container-color);
+  color: var(--language-content-color);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  text-align: start;
 }
 
-.option:hover {
-  background-color: var(--signal-accent-dim);
-  color: var(--text-primary);
+.item[aria-checked='true'] {
+  --language-container-color: var(--md-sys-color-secondary-container);
+  --language-content-color: var(--md-sys-color-on-secondary-container);
 }
 
-.optionActive {
-  background-color: var(--signal-accent-dim);
-  color: var(--text-primary);
-  font-weight: 700;
+.item:hover {
+  background-color: color-mix(in srgb, var(--language-container-color), var(--language-content-color) var(--md-sys-state-hover-opacity));
 }
 
-.optionMain {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.item:focus-visible {
+  background-color: color-mix(in srgb, var(--language-container-color), var(--language-content-color) var(--md-sys-state-focus-opacity));
+  outline-offset: calc(-1 * var(--md-sys-focus-ring-width));
 }
 
-.optionCode {
-  font-family: var(--p-font-mono);
-  font-size: 10px;
-  color: var(--text-tertiary);
-  min-width: 28px;
+.item:active {
+  background-color: color-mix(in srgb, var(--language-container-color), var(--language-content-color) var(--md-sys-state-pressed-opacity));
+}
+
+.name {
+  flex: 1;
+}
+
+/* The space is kept, so choosing does not move the text. */
+.check {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  visibility: hidden;
+}
+
+.item[aria-checked='true'] .check {
+  visibility: visible;
 }

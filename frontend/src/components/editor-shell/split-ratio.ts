@@ -17,10 +17,10 @@ export interface SplitBounds {
 
 const within = (value: number, { min, max }: SplitBounds) => Math.min(Math.max(value, min), max);
 
-/** 25–75, and 50 for anything that is not a number. */
-export function clampSplitRatio(value: unknown): number {
+/** 25–75, and `fallback` for anything that is not a number. */
+export function clampSplitRatio(value: unknown, fallback = DEFAULT_SPLIT_RATIO): number {
   const number = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
-  if (typeof number !== 'number' || !Number.isFinite(number)) return DEFAULT_SPLIT_RATIO;
+  if (typeof number !== 'number' || !Number.isFinite(number)) return fallback;
   return within(number, { min: MIN_RATIO, max: MAX_RATIO });
 }
 

@@ -465,7 +465,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                     <Globe size={14} />
                     <span>{tWorkbench('toolbar.language')}</span>
                   </span>
-                  <LanguageSwitcher style={{ height: '24px', padding: '0 8px', fontSize: '11px' }} />
+                  <LanguageSwitcher />
                 </div>
 
                 <div className={styles.moreMenuDivider} />

@@ -1,7 +1,6 @@
 {
   "nav": {
     "home": "首頁",
-    "portfolio": "作品集",
     "createCv": "建立履歷",
     "templates": "履歷範本",
     "dashboard": "文件",
@@ -10,7 +9,10 @@
     "cta": "建立履歷",
     "guestBadge": "訪客",
     "saveAccount": "儲存帳號",
-    "agents": "Agents / MCP"
+    "label": "主導覽",
+    "menu": "選單",
+    "toDarkTheme": "切換至深色主題",
+    "toLightTheme": "切換至淺色主題"
   },
   "workspace": {
     "label": "工作空間",
@@ -51,24 +53,7 @@
     "invalidEmailMessage": "請輸入有效的電子郵件地址。",
     "failedMessage": "發生錯誤 — 請稍後再試。",
     "socialAria": "網站導覽",
-    "legalAria": "法律聲明",
-    "github": "GitHub",
-    "privacy": "隱私權政策",
-    "terms": "服務條款",
-    "brandDesc": "開源、免費且重視隱私的履歷與求職信編輯工具，專注於清晰排版、職缺匹配與高品質 PDF 匯出。",
-    "platform": "平台功能",
-    "createCv": "建立履歷",
-    "templatesCatalog": "履歷範本庫",
-    "jdMatcher": "職缺匹配檢查",
-    "skillGap": "缺少技能提示",
-    "blogLink": "求職與履歷指南",
-    "resources": "相關資源",
-    "documentation": "使用說明",
-    "engineeringGuides": "履歷撰寫指南",
-    "connect": "聯絡我們",
-    "email": "電子郵件",
-    "copyright": "© 2026 EzCV by Kassa. 保留所有權利。",
-    "meta": "開源 · 免費使用 · 隱私優先"
+    "github": "GitHub"
   },
   "auth": {
     "signIn": "登入",
@@ -93,7 +78,8 @@
     "createAnyway": "仍要建立帳號"
   },
   "languageSwitcher": {
-    "ariaLabel": "選擇介面語言"
+    "ariaLabel": "選擇介面語言",
+    "current": "語言：{language}"
   },
   "metadata": {
     "homeTitle": "EzCV — 免費 ATS 履歷建立與優化工具",

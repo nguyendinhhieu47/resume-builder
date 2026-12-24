@@ -9,8 +9,6 @@
 @import './status.css';
 @import './motion.css';
 @import './components.css';
-@import './sections.css';
-@import './blog.css';
 
 /* ── PDF-Matched @font-face declarations for 1:1 inline overlay typography ── */
 @font-face {
@@ -212,12 +210,6 @@ p {
   line-height: var(--p-lh-relaxed);
 }
 
-.serif-italic {
-  color: inherit;
-  font-style: normal;
-  font-weight: inherit;
-}
-
 .mono-label {
   font-family: var(--p-font-mono);
   font-size: var(--p-fs-xs);
@@ -242,12 +234,6 @@ p {
   width: 100%;
   padding-left: 0;
   padding-right: 0;
-}
-
-
-/* ── Section Base ───────────────────────────────────────────── */
-.section {
-  position: relative;
 }
 
 
@@ -288,20 +274,6 @@ p {
 }
 
 
-/* ── Grid Systems ───────────────────────────────────────────── */
-.grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--p-sp-24);
-}
-
-.grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--p-sp-24);
-}
-
-
 /* ── Clean Print Isolation Fallback ─────────────────────────── */
 @media print {
   body * {
@@ -317,6 +289,36 @@ p {
     top: 0 !important;
     transform: none !important;
     width: 100% !important;
+  }
+  /* Everything around the sheet: paper is narrower than 900px, where an editor hides its preview,
+     and a scroll box would cut the sheet off. The rest takes no room. */
+  body:has(#cv-print-sheet) :has(#cv-print-sheet) {
+    position: static !important;
+    display: block !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  body:has(#cv-print-sheet) :not(:has(#cv-print-sheet), #cv-print-sheet, #cv-print-sheet *) {
+    display: none !important;
+  }
+  /* One printed page each, whatever the zoom and the paper: as large as fits, never cut or
+     stretched. A little less than the full height, or rounding adds an empty page. */
+  #cv-print-sheet {
+    gap: 0 !important;
+  }
+  #cv-print-sheet [data-pdf-page-index],
+  #cv-print-sheet [data-pdf-page-index] > img {
+    width: 100% !important;
+    height: 99.5vh !important;
+    box-shadow: none !important;
+  }
+  #cv-print-sheet [data-pdf-page-index] > img {
+    object-fit: contain !important;
+    object-position: top center !important;
+  }
+  #cv-print-sheet [data-pdf-page-index]:not(:last-child) {
+    break-after: page;
   }
 }
 
@@ -339,21 +341,10 @@ p {
 
 
 /* ── Responsive ─────────────────────────────────────────────── */
-@media (max-width: 900px) {
-  .grid-3 {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 @media (max-width: 768px) {
   h1 { font-size: var(--p-fs-4xl); }
   h2 { font-size: var(--p-fs-3xl); }
   h3 { font-size: var(--p-fs-2xl); }
-
-  .grid-2,
-  .grid-3 {
-    grid-template-columns: 1fr;
-  }
 
   .container {
     padding-left: var(--p-sp-16);

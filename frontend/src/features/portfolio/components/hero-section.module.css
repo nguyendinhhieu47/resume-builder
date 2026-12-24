@@ -1,0 +1,91 @@
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 20px;
+  padding: 28px 0 48px 16px;
+}
+
+.title {
+  color: var(--md-sys-color-on-surface);
+  font-size: clamp(2.625rem, 1.2rem + 4vw, 4.25rem);
+  font-weight: 800;
+  line-height: 1.08;
+  letter-spacing: -0.035em;
+  overflow-wrap: break-word;
+  text-wrap: balance;
+}
+
+/* Wider letters that fill the line: a little smaller on phones, and no tightening. */
+.title:lang(zh),
+.title:lang(ja),
+.title:lang(ko) {
+  font-size: clamp(2.375rem, 1.2rem + 4vw, 4.25rem);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+
+.title:lang(ko) {
+  word-break: keep-all;
+}
+
+.title:lang(ja) {
+  word-break: auto-phrase;
+}
+
+/* Kept in one piece while it fits a line. */
+.accent {
+  display: inline-block;
+  color: var(--md-sys-color-primary);
+}
+
+/* No spaces to break at, so the two parts take a line each. */
+.accent:lang(zh),
+.accent:lang(ja) {
+  display: block;
+}
+
+.text {
+  max-width: 33em;
+  margin: 22px 0 28px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 1.125rem;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 899px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding-inline: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .hero {
+    gap: 22px;
+    padding: 14px 4px 40px;
+  }
+
+  .text {
+    margin: 14px 0 18px;
+    font-size: 1rem;
+  }
+
+  /* The cards below say it too. */
+  .more {
+    display: none;
+  }
+
+  .actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

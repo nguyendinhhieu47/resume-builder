@@ -1,20 +1,13 @@
-/**
- * @file portfolio-page.tsx
- * @description Minimalist monochrome home page featuring hero headline, pill CTAs, and CV showcase.
- */
-
-import React from 'react';
+import { FeatureBento } from './feature-bento';
 import { HeroSection } from './hero-section';
+import styles from './portfolio-page.module.css';
 
-export interface PortfolioPageProps {
-  onNavigate?: (page: 'portfolio' | 'blog', hash?: string) => void;
-  onReadArticle?: (id: string) => void;
-}
-
-export function PortfolioPage({ onNavigate }: PortfolioPageProps) {
+/** The home page: what EzCV does, and the way in. */
+export function PortfolioPage() {
   return (
-    <div className="portfolio-page">
-      <HeroSection onNavigate={onNavigate} />
+    <div className={styles.page}>
+      <HeroSection />
+      <FeatureBento />
     </div>
   );
 }

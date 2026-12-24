@@ -1,18 +1,23 @@
 'use client';
 
-import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import Link from 'next/link';
-import { useLocale, useTranslations } from 'next-intl';
-import { Plug, X } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { Plug } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { Button } from '@/components/button';
+import { Dialog } from '@/components/dialog';
+import { LinkButton } from '@/components/link-button';
+import { Radio, RadioGroup } from '@/components/radio-group';
 import type { IssuedAgentToken } from '@/contracts/agent.contract';
-import { formatLocalizedDateTime } from '@/i18n/locales';
-import {
-  getClientSessionSnapshot,
-  getServerSessionSnapshot,
-  subscribeClientSession,
-} from '@/lib/auth/client-session';
+import { ApiError } from '@/lib/api-client';
+import { hasRegisteredSession } from '@/lib/workspace/types';
 import { useAgentPairings } from '../hooks/use-agent-tokens';
-import { ClientConfigTabs } from './client-config-tabs';
+import { useLeaveWarning } from '../hooks/use-leave-warning';
+import { useSessionUser } from '../hooks/use-session-user';
+import type { McpClientKind } from '../lib/config-snippets';
+import { ActiveConnections } from './active-connections';
+import { ClientPicker, ClientSnippet } from './client-snippet';
+import { focusOnAttach } from './focus';
+import { SessionEnded } from './session-ended';
 import styles from './connect-agent-dialog.module.css';
 
 export interface ConnectAgentDialogProps {
@@ -22,151 +27,158 @@ export interface ConnectAgentDialogProps {
   ensureDocumentId: () => Promise<string>;
 }
 
-export function ConnectAgentDialog({
-  open,
-  onClose,
-  documentId,
-  ensureDocumentId,
-}: ConnectAgentDialogProps) {
-  const locale = useLocale();
-  const t = useTranslations('workspace.integrations');
-  const sessionUser = useSyncExternalStore(
-    subscribeClientSession,
-    getClientSessionSnapshot,
-    getServerSessionSnapshot
-  );
-  const isGuest = !sessionUser || Boolean(sessionUser.isAnonymous);
+export function ConnectAgentDialog(props: ConnectAgentDialogProps) {
+  // Mounted only while open, so every opening reads the list again.
+  return props.open ? <PairingDialog {...props} /> : null;
+}
 
-  const { pairings, refresh, createPairing, revokePairing } = useAgentPairings();
+function PairingDialog({ onClose, ensureDocumentId }: ConnectAgentDialogProps) {
+  const t = useTranslations('workspace.integrations');
+  const user = useSessionUser();
+  const isGuest = !user || Boolean(user.isAnonymous);
+  // Fixed when the dialog opens: a refused refresh clears the cookie that would say it later.
+  const [hadAccount] = useState(hasRegisteredSession);
+  const [refused, setRefused] = useState(false);
+  // A guest whose session lapsed simply gets a new one with the next pairing.
+  const onSignedOut = useCallback(() => {
+    if (hadAccount) setRefused(true);
+  }, [hadAccount]);
+  const pairings = useAgentPairings(onSignedOut);
+  const ended = refused || (hadAccount && !user);
   const [scopeMode, setScopeMode] = useState<'current' | 'workspace'>('current');
-  const [issued, setIssued] = useState<IssuedAgentToken | null>(null);
+  const [client, setClient] = useState<McpClientKind>('claude-code');
+  const [issued, setIssued] = useState<(IssuedAgentToken & { owner: string | null }) | null>(null);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [askedToClose, setAskedToClose] = useState(false);
+  const generateRef = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    if (open) {
-      void refresh();
-    }
-  }, [open, refresh]);
+  // Shown only to the person it was made for; a guest's first key also creates their session.
+  const shown = issued && (issued.owner === null || issued.owner === user?.id) ? issued : null;
+  useLeaveWarning(creating || (shown !== null && !copied));
 
-  if (!open) return null;
-
-  const handleGenerate = async () => {
+  const generate = async () => {
     setError(null);
+    setCopied(false);
+    setAskedToClose(false);
     setCreating(true);
+    const owner = user?.id ?? null;
     try {
-      const resolvedDocId = scopeMode === 'current' ? await ensureDocumentId() : documentId;
-      const result = await createPairing({
-        name: scopeMode === 'current' ? 'Workbench CV Session' : 'Workspace Session',
-        documentId: scopeMode === 'current' ? resolvedDocId ?? null : null,
+      const current = scopeMode === 'current';
+      const result = await pairings.create({
+        name: current ? 'Workbench CV Session' : 'Workspace Session',
+        documentId: current ? await ensureDocumentId() : null,
         scopes: ['documents:read', 'documents:write'],
       });
-      setIssued(result);
+      setIssued({ ...result, owner });
     } catch (err) {
-      setError(err instanceof Error ? err.message : t('pairingError'));
+      setError(
+        err instanceof ApiError && err.code === 'GUEST_PAIRING_LIMIT' ? t('pairingLimit') : t('pairingError')
+      );
     } finally {
       setCreating(false);
     }
   };
 
   return (
-    <div className={styles.backdrop} onClick={onClose}>
-      <div
-        className={styles.dialog}
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('dialogAria')}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className={styles.header}>
-          <div>
-            <h3 className={styles.title}>{t('dialogTitle')}</h3>
-            <p className={styles.subtitle}>{t('dialogSubtitle')}</p>
-          </div>
-          <button type="button" className={styles.closeBtn} onClick={onClose} aria-label={t('close')}>
-            <X size={14} />
-          </button>
-        </div>
+    <Dialog
+      isOpen
+      // Closing while the key is on its way would throw it away unseen.
+      // An uncopied key is warned about once; the second Escape or close lets it go.
+      onOpenChange={(open) => {
+        if (open || creating) return;
+        if (shown && !copied && !askedToClose && !ended) setAskedToClose(true);
+        else onClose();
+      }}
+      isDismissable={!creating && !shown}
+      fullScreenOnMobile
+      title={t('dialogTitle')}
+      icon={<Plug />}
+      closeLabel={t('close')}
+    >
+      <div className={styles.body}>
+        <p className={styles.intro}>{t('dialogSubtitle')}</p>
 
-        <div className={styles.controls}>
-          <div className={styles.row}>
-            <div className={styles.scopeToggle}>
-              <button
-                type="button"
-                className={`${styles.pillOption} ${scopeMode === 'current' ? styles.pillOptionActive : ''}`}
-                onClick={() => setScopeMode('current')}
-              >
-                {t('scopeCurrent')}
-              </button>
-              <button
-                type="button"
-                className={`${styles.pillOption} ${scopeMode === 'workspace' ? styles.pillOptionActive : ''}`}
-                onClick={() => setScopeMode('workspace')}
-              >
-                {t('scopeWorkspace')}
-              </button>
-            </div>
-
-            <button
-              type="button"
-              className={styles.generateBtn}
-              onClick={handleGenerate}
-              disabled={creating}
+        {ended ? (
+          <SessionEnded redirectTo="/settings/integrations" />
+        ) : shown ? (
+          <>
+            <p className={styles.warning} role="alert" tabIndex={-1} ref={focusOnAttach}>
+              {t('tokenWarning', { prefix: shown.token.tokenPrefix })}
+            </p>
+            <ClientPicker value={client} onChange={setClient} />
+            <ClientSnippet token={shown.rawToken} client={client} onCopied={() => setCopied(true)} />
+            {askedToClose && !copied ? (
+              <p className={styles.error} role="alert">
+                {t('closeAgain')}
+              </p>
+            ) : null}
+            <Button
+              variant="outlined"
+              onPress={() => {
+                setIssued(null);
+                requestAnimationFrame(() => generateRef.current?.focus());
+              }}
+              className={styles.action}
             >
-              <Plug size={13} />
-              <span>{creating ? t('generatingBtn') : t('generatePairing')}</span>
-            </button>
-          </div>
-        </div>
+              {t('keyDone')}
+            </Button>
+          </>
+        ) : (
+          <>
+            <RadioGroup
+              label={t('scopeAria')}
+              value={scopeMode}
+              onChange={(mode) => setScopeMode(mode === 'workspace' ? 'workspace' : 'current')}
+              isDisabled={creating}
+            >
+              <Radio value="current">{t('scopeCurrent')}</Radio>
+              <Radio value="workspace">{t('scopeWorkspace')}</Radio>
+            </RadioGroup>
+            <Button
+              ref={generateRef}
+              icon={<Plug />}
+              onPress={generate}
+              isLoading={creating}
+              isDisabled={pairings.status === 'loading'}
+              className={styles.action}
+            >
+              {t('generatePairing')}
+            </Button>
+          </>
+        )}
 
-        {error ? <div className={styles.errorBox}>{error}</div> : null}
-
-        {issued ? (
-          <div className={styles.tokenBox}>
-            <div className={styles.tokenWarning}>
-              {t('tokenWarning', { prefix: issued.token.tokenPrefix })}
-            </div>
-            <ClientConfigTabs token={issued.rawToken} />
-          </div>
+        {error ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
         ) : null}
 
-        {pairings.length > 0 ? (
-          <div className={styles.listSection}>
-            <div className={styles.listTitle}>{t('activePairings', { count: pairings.length })}</div>
-            {pairings.map((p) => (
-              <div key={p.id} className={styles.pairingItem}>
-                <div>
-                  <div className={styles.pairingName}>
-                    {p.clientName || p.name}
-                  </div>
-                  <div className={styles.pairingMeta}>
-                    {p.tokenPrefix}… · {p.documentId ? t('scopedOneCv') : t('scopedWorkspace')} ·{' '}
-                    {p.lastUsedAt
-                      ? t('lastUsed', { date: formatLocalizedDateTime(p.lastUsedAt, locale) })
-                      : t('waitingAgent')}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className={styles.disconnectBtn}
-                  onClick={() => void revokePairing(p.id)}
-                >
-                  {t('disconnect')}
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        {ended ? null : (
+          <ActiveConnections
+            tokens={pairings.tokens}
+            status={pairings.status}
+            onRetry={pairings.retry}
+            onRevoke={async (token) => {
+              await pairings.revoke(token.id);
+              setIssued((key) => (key?.token.id === token.id ? null : key));
+            }}
+            heading={(count) =>
+              count === null ? t('pairingsTitle') : t('activePairings', { count })
+            }
+          />
+        )}
 
-        {isGuest ? (
-          <div className={styles.guestBanner}>
-            <span>{t('guestNotice')}</span>
-            <Link href="/register" className={styles.guestLink}>
+        {isGuest && !ended ? (
+          <div className={styles.guest}>
+            <p>{t('guestNotice')}</p>
+            <LinkButton href="/register" variant="text" size="s">
               {t('signInToLink')}
-            </Link>
+            </LinkButton>
           </div>
         ) : null}
       </div>
-    </div>
+    </Dialog>
   );
 }
