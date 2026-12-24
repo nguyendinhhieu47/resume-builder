@@ -1,0 +1,77 @@
+package app
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+func TestRefresh_TokenOlderThanSessionCutoffIsSessionExpired(t *testing.T) {
+	users := newMemUserRepo()
+	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+	svc := NewService(&recordingUoW{}, users, tokens, stubHasher{}, &stubIssuer{})
+	session, err := svc.Register(context.Background(), RegisterCommand{
+		Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
+	})
+	if err != nil {
+		t.Fatalf("register: %v", err)
+	}
+	// The cutoff moved but the token survived: a refresh racing the revocation.
+	users.dbNow = time.Now().UTC().Add(time.Second)
+	if _, err := users.InvalidateSessions(context.Background(), session.User.ID); err != nil {
+		t.Fatalf("invalidate: %v", err)
+	}
+
+	got, err := svc.Refresh(context.Background(), session.RefreshToken)
+	requireCode(t, err, "SESSION_EXPIRED")
+	if got.AccessToken != "" || got.RefreshToken != "" || len(tokens.tokens) != 1 {
+		t.Fatalf("nothing must be issued, got %+v with %d tokens", got, len(tokens.tokens))
+	}
+}
+
+func TestRestartSessions(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		skew time.Duration // database clock minus app clock
+	}{
+		{"database clock ahead", time.Minute},
+		{"database clock behind", -time.Minute},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := context.Background()
+			users := newMemUserRepo()
+			tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+			issuer := &stubIssuer{}
+			svc := NewService(&recordingUoW{}, users, tokens, stubHasher{}, issuer)
+			old, err := svc.Register(ctx, RegisterCommand{
+				Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
+			})
+			if err != nil {
+				t.Fatalf("register: %v", err)
+			}
+			users.dbNow = time.Now().UTC().Add(tc.skew)
+
+			fresh, err := svc.restartSessionsInTx(ctx, old.User)
+			if err != nil {
+				t.Fatalf("restart: %v", err)
+			}
+			if issuer.issuedAt.Before(users.dbNow) {
+				t.Fatalf("access token issued at %v, before the cutoff %v", issuer.issuedAt, users.dbNow)
+			}
+			if tc.skew < 0 && issuer.issuedAt.Equal(users.dbNow) {
+				t.Fatalf("app clock is later than the cutoff and must be used, got %v", issuer.issuedAt)
+			}
+			if fresh.User.SessionsValidAfter == nil || !fresh.User.SessionsValidAfter.Equal(users.dbNow) {
+				t.Fatalf("session user must carry the cutoff, got %v", fresh.User.SessionsValidAfter)
+			}
+			if tokens.revokes != 1 || len(tokens.tokens) != 1 {
+				t.Fatalf("want one revoke and only the new token, got %d revokes, %d tokens", tokens.revokes, len(tokens.tokens))
+			}
+			if _, err := svc.Refresh(ctx, old.RefreshToken); err == nil {
+				t.Fatal("old refresh token must be revoked")
+			}
+		})
+	}
+}

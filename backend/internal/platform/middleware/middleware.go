@@ -48,8 +48,14 @@ func extractBearerOrCookie(r *http.Request) string {
 }
 
 func parseJWTPrincipal(tokenStr, secret string) (AuthPrincipal, bool) {
+	p, _, ok := parseJWT(tokenStr, secret)
+	return p, ok
+}
+
+// parseJWT also returns the token's issue time, the zero time when it has no iat.
+func parseJWT(tokenStr, secret string) (AuthPrincipal, time.Time, bool) {
 	if tokenStr == "" {
-		return AuthPrincipal{}, false
+		return AuthPrincipal{}, time.Time{}, false
 	}
 	var claims jwtClaims
 	tok, err := jwt.ParseWithClaims(
@@ -64,11 +70,11 @@ func parseJWTPrincipal(tokenStr, secret string) (AuthPrincipal, bool) {
 		jwt.WithExpirationRequired(),
 	)
 	if err != nil || !tok.Valid {
-		return AuthPrincipal{}, false
+		return AuthPrincipal{}, time.Time{}, false
 	}
 	uid, err := uuid.Parse(claims.Subject)
 	if err != nil || uid == uuid.Nil {
-		return AuthPrincipal{}, false
+		return AuthPrincipal{}, time.Time{}, false
 	}
 	role := claims.Role
 	if role == "" {
@@ -78,40 +84,63 @@ func parseJWTPrincipal(tokenStr, secret string) (AuthPrincipal, bool) {
 			role = "user"
 		}
 	}
+	var issuedAt time.Time
+	if claims.IssuedAt != nil {
+		issuedAt = claims.IssuedAt.Time
+	}
 	return AuthPrincipal{
 		UserID:      uid,
 		Role:        role,
 		IsAnonymous: claims.IsAnonymous || role == "guest",
 		AuthType:    "jwt",
 		Scopes:      auth.FullUserScopes(),
-	}, true
+	}, issuedAt, true
 }
 
-// UserExistsChecker verifies whether an authenticated JWT subject still exists in storage.
-type UserExistsChecker func(ctx context.Context, userID uuid.UUID) (bool, error)
+// SessionState is what storage knows about a JWT subject's sessions.
+type SessionState struct {
+	Exists bool
+	// ValidAfter is the cutoff: access tokens issued earlier are refused. Zero means none.
+	ValidAfter time.Time
+}
+
+// SessionChecker looks up the session state of an authenticated JWT subject.
+type SessionChecker func(ctx context.Context, userID uuid.UUID) (SessionState, error)
+
+// verifySession refuses a token whose user is gone or whose sessions were ended
+// after it was issued. It writes the error response and returns false. A nil
+// sessions accepts every token.
+func verifySession(w http.ResponseWriter, r *http.Request, sessions SessionChecker, userID uuid.UUID, issuedAt time.Time) bool {
+	if sessions == nil {
+		return true
+	}
+	state, err := sessions(r.Context(), userID)
+	if err != nil {
+		httpx.WriteError(w, r, errs.Internal("AUTH_CHECK_FAILED", "Unable to verify session", err))
+		return false
+	}
+	// iat has second precision, so the cutoff is compared at that precision too.
+	if !state.Exists || issuedAt.Before(state.ValidAfter.Truncate(time.Second)) {
+		httpx.WriteError(w, r, errs.Unauthorized("SESSION_INVALID", "Your session is no longer valid. Please sign in again."))
+		return false
+	}
+	return true
+}
 
 func RequireAuth(jwtSecret string) func(http.Handler) http.Handler {
 	return RequireAuthWithUserCheck(jwtSecret, nil)
 }
 
-func RequireAuthWithUserCheck(jwtSecret string, exists UserExistsChecker) func(http.Handler) http.Handler {
+func RequireAuthWithUserCheck(jwtSecret string, sessions SessionChecker) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			p, ok := parseJWTPrincipal(extractBearerOrCookie(r), jwtSecret)
+			p, issuedAt, ok := parseJWT(extractBearerOrCookie(r), jwtSecret)
 			if !ok {
 				httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Authentication required"))
 				return
 			}
-			if exists != nil {
-				okUser, err := exists(r.Context(), p.UserID)
-				if err != nil {
-					httpx.WriteError(w, r, errs.Internal("AUTH_CHECK_FAILED", "Unable to verify session", err))
-					return
-				}
-				if !okUser {
-					httpx.WriteError(w, r, errs.Unauthorized("SESSION_INVALID", "Your session is no longer valid. Please sign in again."))
-					return
-				}
+			if !verifySession(w, r, sessions, p.UserID, issuedAt) {
+				return
 			}
 			next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
 		})
@@ -131,7 +160,8 @@ func OptionalAuth(jwtSecret string) func(http.Handler) http.Handler {
 }
 
 // RequireAgentAuth authenticates MCP requests via PAT/pair tokens, JWT, or marks unauthenticated callers as anonymous.
-func RequireAgentAuth(jwtSecret string, authenticator AgentTokenAuthenticator) func(http.Handler) http.Handler {
+// JWT callers pass the same session check as the API; agent tokens have their own revocation.
+func RequireAgentAuth(jwtSecret string, authenticator AgentTokenAuthenticator, sessions SessionChecker) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			raw := extractBearerOrCookie(r)
@@ -155,9 +185,12 @@ func RequireAgentAuth(jwtSecret string, authenticator AgentTokenAuthenticator) f
 				return
 			}
 
-			p, ok := parseJWTPrincipal(raw, jwtSecret)
+			p, issuedAt, ok := parseJWT(raw, jwtSecret)
 			if !ok {
 				httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Invalid authentication token"))
+				return
+			}
+			if !verifySession(w, r, sessions, p.UserID, issuedAt) {
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))

@@ -83,11 +83,11 @@ type RateLimiters struct {
 type Handler struct {
 	service   *app.Service
 	jwtSecret string
-	userCheck middleware.UserExistsChecker
+	userCheck middleware.SessionChecker
 	limiters  RateLimiters
 }
 
-func NewHandler(service *app.Service, jwtSecret string, userCheck middleware.UserExistsChecker, limiters ...RateLimiters) *Handler {
+func NewHandler(service *app.Service, jwtSecret string, userCheck middleware.SessionChecker, limiters ...RateLimiters) *Handler {
 	var lim RateLimiters
 	if len(limiters) > 0 {
 		lim = limiters[0]

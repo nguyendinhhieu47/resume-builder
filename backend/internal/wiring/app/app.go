@@ -6,7 +6,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -123,17 +122,21 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	}
 	docOwnerCheck := docOwnerCheckerAdapter{docs: docRepo}
 
-	// Per-instance optimisation only: positives are cached for 30s, so a deleted user is rejected within that bound.
-	checkUserExists := middleware.CachedUserExists(func(ctx context.Context, userID uuid.UUID) (bool, error) {
-		_, getErr := userRepo.GetByID(ctx, userID)
-		if getErr == nil {
-			return true, nil
+	// Per-instance optimisation only: positives are cached for 30s, so a deleted user or an ended
+	// session is rejected within that bound.
+	checkSessions := middleware.CachedSessions(func(ctx context.Context, userID uuid.UUID) (middleware.SessionState, error) {
+		user, getErr := userRepo.GetByID(ctx, userID)
+		if errs.IsKind(getErr, errs.KindNotFound) {
+			return middleware.SessionState{}, nil
 		}
-		var appErr *errs.Error
-		if errors.As(getErr, &appErr) && appErr.Kind == errs.KindNotFound {
-			return false, nil
+		if getErr != nil {
+			return middleware.SessionState{}, getErr
 		}
-		return false, getErr
+		state := middleware.SessionState{Exists: true}
+		if user.SessionsValidAfter != nil {
+			state.ValidAfter = *user.SessionsValidAfter
+		}
+		return state, nil
 	}, 30*time.Second, 10_000, time.Now)
 
 	// ── Application Services (DDD Use Cases) ─────────────────────────────────
@@ -156,7 +159,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		Chat:   ratelimit.Policy{Name: "ai_chat", Limit: 15, Window: time.Minute},
 	}
 
-	identityHandler := idhttp.NewHandler(identitySvc, cfg.JWTSecret, checkUserExists, idhttp.RateLimiters{
+	identityHandler := idhttp.NewHandler(identitySvc, cfg.JWTSecret, checkSessions, idhttp.RateLimiters{
 		Store:      rateStore,
 		Guest:      ratelimit.Policy{Name: "guest", Limit: 5, Window: time.Hour},
 		LoginIP:    ratelimit.Policy{Name: "login_ip", Limit: 10, Window: 15 * time.Minute},
@@ -207,7 +210,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	r.Get("/readyz", health.Readyz(pool))
 
 	// Remote MCP Streamable HTTP endpoint (supports PAT, pair token, JWT, or public stateless tools)
-	r.With(middleware.RequireAgentAuth(cfg.JWTSecret, agentSvc)).Handle("/mcp", mcpHandler)
+	r.With(middleware.RequireAgentAuth(cfg.JWTSecret, agentSvc, checkSessions)).Handle("/mcp", mcpHandler)
 
 	idemStore := idempotency.NewPGStore(pool)
 
@@ -231,7 +234,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		api.Mount("/auth", identityHandler.Routes())
 
 		api.Group(func(priv chi.Router) {
-			priv.Use(middleware.RequireAuthWithUserCheck(cfg.JWTSecret, checkUserExists))
+			priv.Use(middleware.RequireAuthWithUserCheck(cfg.JWTSecret, checkSessions))
 			idem := idempotency.Middleware(idemStore)
 
 			priv.Mount("/ai", aiHandler.Routes(aiLimiters))

@@ -39,6 +39,7 @@ func (u *recordingUoW) WithinUserTransaction(context.Context, uuid.UUID, func(ct
 type memUserRepo struct {
 	byEmail map[string]domain.User
 	byID    map[uuid.UUID]domain.User
+	dbNow   time.Time
 }
 
 func newMemUserRepo() *memUserRepo {
@@ -101,6 +102,24 @@ func (r *memUserRepo) DeleteByID(_ context.Context, id uuid.UUID) error {
 
 func (r *memUserRepo) Touch(_ context.Context, _ uuid.UUID) error { return nil }
 
+// InvalidateSessions stands in for the database clock with dbNow (time.Now when zero).
+func (r *memUserRepo) InvalidateSessions(_ context.Context, id uuid.UUID) (time.Time, error) {
+	u, ok := r.byID[id]
+	if !ok {
+		return time.Time{}, errs.NotFound("USER_NOT_FOUND", "not found")
+	}
+	cutoff := r.dbNow
+	if cutoff.IsZero() {
+		cutoff = time.Now().UTC()
+	}
+	u.SessionsValidAfter = &cutoff
+	r.byID[id] = u
+	if u.Email != "" {
+		r.byEmail[u.Email] = u
+	}
+	return cutoff, nil
+}
+
 func (r *memUserRepo) DeleteAnonymousInactive(_ context.Context, before time.Time) (int64, error) {
 	var count int64
 	for id, u := range r.byID {
@@ -116,6 +135,7 @@ type memTokenRepo struct {
 	tokens   map[string]uuid.UUID
 	families map[string]uuid.UUID
 	consumed map[string]time.Time
+	created  map[string]time.Time
 	revokes  int
 	failSave bool
 }
@@ -127,8 +147,12 @@ func (r *memTokenRepo) Save(_ context.Context, uid, familyID uuid.UUID, hash str
 	if r.families == nil {
 		r.families = make(map[string]uuid.UUID)
 	}
+	if r.created == nil {
+		r.created = make(map[string]time.Time)
+	}
 	r.tokens[hash] = uid
 	r.families[hash] = familyID
+	r.created[hash] = time.Now().UTC()
 	return nil
 }
 
@@ -140,7 +164,7 @@ func (r *memTokenRepo) Consume(_ context.Context, hash string, now time.Time) (d
 	if r.consumed == nil {
 		r.consumed = make(map[string]time.Time)
 	}
-	out := domain.ConsumedRefreshToken{UserID: uid, FamilyID: r.families[hash]}
+	out := domain.ConsumedRefreshToken{UserID: uid, FamilyID: r.families[hash], CreatedAt: r.created[hash]}
 	if prior, seen := r.consumed[hash]; seen {
 		out.PreviouslyConsumedAt = &prior
 	} else {
@@ -181,9 +205,13 @@ type stubHasher struct{}
 func (stubHasher) Hash(raw string) (string, error) { return "hashed:" + raw, nil }
 func (stubHasher) Compare(hashed, raw string) bool { return hashed == "hashed:"+raw }
 
-type stubIssuer struct{ seq int }
+type stubIssuer struct {
+	seq      int
+	issuedAt time.Time // the last access token's issue time
+}
 
-func (i *stubIssuer) IssueAccessToken(uid uuid.UUID, role string, isAnon bool, _ time.Time) (string, error) {
+func (i *stubIssuer) IssueAccessToken(uid uuid.UUID, role string, isAnon bool, now time.Time) (string, error) {
+	i.issuedAt = now
 	flag := "user"
 	if isAnon {
 		flag = "anon"

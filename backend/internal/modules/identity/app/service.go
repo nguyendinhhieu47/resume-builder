@@ -260,6 +260,11 @@ func (s *Service) Refresh(ctx context.Context, rawRefreshToken string) (AuthSess
 			}
 			return userErr
 		}
+		// A refresh running while the sessions are ended can store a token the
+		// revocation does not see; its creation time gives it away.
+		if user.SessionsValidAfter != nil && consumed.CreatedAt.Before(*user.SessionsValidAfter) {
+			return errs.Unauthorized("SESSION_EXPIRED", "Refresh session expired or revoked")
+		}
 
 		_ = s.users.Touch(txCtx, user.ID)
 		issued, issueErr := s.issueSessionInTx(txCtx, user, consumed.FamilyID)
@@ -291,6 +296,20 @@ func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Dura
 	return s.users.DeleteAnonymousInactive(ctx, cutoff)
 }
 
+// restartSessionsInTx ends every session of the user and starts a new one for the
+// caller. txCtx must belong to a transaction.
+func (s *Service) restartSessionsInTx(txCtx context.Context, user domain.User) (AuthSession, error) {
+	cutoff, err := s.users.InvalidateSessions(txCtx, user.ID)
+	if err != nil {
+		return AuthSession{}, err
+	}
+	if err := s.tokens.RevokeAllByUser(txCtx, user.ID); err != nil {
+		return AuthSession{}, err
+	}
+	user.SessionsValidAfter = &cutoff
+	return s.issueSessionInTx(txCtx, user, uuid.New())
+}
+
 func (s *Service) issueSessionInTx(ctx context.Context, user domain.User, familyID uuid.UUID) (AuthSession, error) {
 	now := time.Now().UTC()
 	role := user.Role
@@ -301,7 +320,13 @@ func (s *Service) issueSessionInTx(ctx context.Context, user domain.User, family
 			role = "user"
 		}
 	}
-	access, err := s.issuer.IssueAccessToken(user.ID, role, user.IsAnonymous, now)
+	// The cutoff comes from the database clock. Never date a token before it, or
+	// clock skew would sign the new session out.
+	issuedAt := now
+	if user.SessionsValidAfter != nil && user.SessionsValidAfter.After(issuedAt) {
+		issuedAt = *user.SessionsValidAfter
+	}
+	access, err := s.issuer.IssueAccessToken(user.ID, role, user.IsAnonymous, issuedAt)
 	if err != nil {
 		return AuthSession{}, errs.Internal("TOKEN_ERROR", "Could not issue access token", err)
 	}

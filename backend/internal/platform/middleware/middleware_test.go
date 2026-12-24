@@ -99,8 +99,8 @@ func TestRequireAuthWithUserCheck(t *testing.T) {
 
 	t.Run("rejects stale user with 401 SESSION_INVALID", func(t *testing.T) {
 		called := false
-		handler := RequireAuthWithUserCheck(secret, func(context.Context, uuid.UUID) (bool, error) {
-			return false, nil
+		handler := RequireAuthWithUserCheck(secret, func(context.Context, uuid.UUID) (SessionState, error) {
+			return SessionState{}, nil
 		})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			called = true
 			w.WriteHeader(http.StatusOK)
@@ -128,11 +128,11 @@ func TestRequireAuthWithUserCheck(t *testing.T) {
 
 	t.Run("allows existing user through", func(t *testing.T) {
 		called := false
-		handler := RequireAuthWithUserCheck(secret, func(_ context.Context, got uuid.UUID) (bool, error) {
+		handler := RequireAuthWithUserCheck(secret, func(_ context.Context, got uuid.UUID) (SessionState, error) {
 			if got != uid {
 				t.Fatalf("unexpected user ID %s", got)
 			}
-			return true, nil
+			return SessionState{Exists: true}, nil
 		})(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			called = true
 			w.WriteHeader(http.StatusOK)

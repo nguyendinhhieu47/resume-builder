@@ -71,6 +71,24 @@ type DocumentVersion struct {
 	CreatedAt    time.Time
 }
 
+type EmailChallenge struct {
+	UserID      uuid.UUID
+	Purpose     string
+	ChallengeID uuid.UUID
+	Email       string
+	CodeHash    string
+	Attempts    int16
+	SentAt      time.Time
+	ExpiresAt   time.Time
+	ConsumedAt  *time.Time
+}
+
+type FormerUsername struct {
+	Username   string
+	UserID     uuid.UUID
+	ReleasedAt time.Time
+}
+
 type JobApplication struct {
 	ID             uuid.UUID
 	UserID         uuid.UUID
@@ -101,17 +119,19 @@ type RefreshToken struct {
 }
 
 type User struct {
-	ID           uuid.UUID
-	Email        *string
-	Username     string
-	PasswordHash *string
-	Name         string
-	Role         string
-	AvatarUrl    *string
-	TotpEnabled  bool
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	IsAnonymous  bool
-	LastSeenAt   time.Time
-	UpgradedAt   *time.Time
+	ID                 uuid.UUID
+	Email              *string
+	Username           string
+	PasswordHash       *string
+	Name               string
+	Role               string
+	AvatarUrl          *string
+	TotpEnabled        bool
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	IsAnonymous        bool
+	LastSeenAt         time.Time
+	UpgradedAt         *time.Time
+	EmailVerifiedAt    *time.Time
+	SessionsValidAfter *time.Time
 }

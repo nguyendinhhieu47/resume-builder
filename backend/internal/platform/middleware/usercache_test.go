@@ -9,17 +9,20 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestCachedUserExists_CachesPositiveWithinTTL(t *testing.T) {
+func TestCachedSessions_CachesPositiveWithinTTL(t *testing.T) {
 	calls := 0
-	base := func(context.Context, uuid.UUID) (bool, error) { calls++; return true, nil }
+	base := func(context.Context, uuid.UUID) (SessionState, error) {
+		calls++
+		return SessionState{Exists: true}, nil
+	}
 	clock := time.Unix(1000, 0)
-	check := CachedUserExists(base, 30*time.Second, 10, func() time.Time { return clock })
+	check := CachedSessions(base, 30*time.Second, 10, func() time.Time { return clock })
 	id := uuid.New()
 
 	for range 3 {
-		ok, err := check(context.Background(), id)
-		if err != nil || !ok {
-			t.Fatalf("got %v, %v", ok, err)
+		got, err := check(context.Background(), id)
+		if err != nil || !got.Exists {
+			t.Fatalf("got %+v, %v", got, err)
 		}
 	}
 	if calls != 1 {
@@ -31,15 +34,18 @@ func TestCachedUserExists_CachesPositiveWithinTTL(t *testing.T) {
 	}
 }
 
-func TestCachedUserExists_DoesNotCacheNegative(t *testing.T) {
+func TestCachedSessions_DoesNotCacheNegative(t *testing.T) {
 	calls := 0
 	answer, err := false, error(nil)
-	base := func(context.Context, uuid.UUID) (bool, error) { calls++; return answer, err }
-	check := CachedUserExists(base, 30*time.Second, 10, time.Now)
+	base := func(context.Context, uuid.UUID) (SessionState, error) {
+		calls++
+		return SessionState{Exists: answer}, err
+	}
+	check := CachedSessions(base, 30*time.Second, 10, time.Now)
 	id := uuid.New()
 
 	for range 2 {
-		if ok, _ := check(context.Background(), id); ok {
+		if got, _ := check(context.Background(), id); got.Exists {
 			t.Fatal("expected false")
 		}
 	}
@@ -52,7 +58,7 @@ func TestCachedUserExists_DoesNotCacheNegative(t *testing.T) {
 		t.Fatal("expected error")
 	}
 	answer, err = true, nil
-	if ok, _ := check(context.Background(), id); !ok {
+	if got, _ := check(context.Background(), id); !got.Exists {
 		t.Fatal("expected true after negative/error not cached")
 	}
 	if calls != 2 {
@@ -60,15 +66,18 @@ func TestCachedUserExists_DoesNotCacheNegative(t *testing.T) {
 	}
 }
 
-func TestCachedUserExists_BoundedEntries(t *testing.T) {
+func TestCachedSessions_BoundedEntries(t *testing.T) {
 	calls := 0
-	base := func(context.Context, uuid.UUID) (bool, error) { calls++; return true, nil }
+	base := func(context.Context, uuid.UUID) (SessionState, error) {
+		calls++
+		return SessionState{Exists: true}, nil
+	}
 	clock := time.Unix(1000, 0)
 	c := newUserCache(base, time.Minute, 2, func() time.Time { return clock })
 	ids := []uuid.UUID{uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()}
 
 	for _, id := range ids {
-		if _, err := c.exists(context.Background(), id); err != nil {
+		if _, err := c.state(context.Background(), id); err != nil {
 			t.Fatal(err)
 		}
 		if n := c.size(); n > 2 {
@@ -81,7 +90,7 @@ func TestCachedUserExists_BoundedEntries(t *testing.T) {
 
 	// ids[0] was evicted when the cache filled, so it needs a fresh lookup.
 	before := calls
-	if _, err := c.exists(context.Background(), ids[0]); err != nil {
+	if _, err := c.state(context.Background(), ids[0]); err != nil {
 		t.Fatal(err)
 	}
 	if calls != before+1 {
@@ -90,10 +99,38 @@ func TestCachedUserExists_BoundedEntries(t *testing.T) {
 
 	// Expired entries are purged first, so live ones survive a full cache.
 	clock = clock.Add(2 * time.Minute)
-	if _, err := c.exists(context.Background(), ids[1]); err != nil {
+	if _, err := c.state(context.Background(), ids[1]); err != nil {
 		t.Fatal(err)
 	}
 	if n := c.size(); n != 1 {
 		t.Fatalf("expected expired entries purged leaving 1, got %d", n)
+	}
+}
+
+func TestCachedSessions_ServesCachedCutoffForAtMostTTL(t *testing.T) {
+	first := time.Unix(500, 0)
+	second := time.Unix(900, 0)
+	validAfter := first
+	base := func(context.Context, uuid.UUID) (SessionState, error) {
+		return SessionState{Exists: true, ValidAfter: validAfter}, nil
+	}
+	clock := time.Unix(1000, 0)
+	check := CachedSessions(base, 30*time.Second, 10, func() time.Time { return clock })
+	id := uuid.New()
+
+	for _, step := range []struct {
+		advance time.Duration
+		want    time.Time
+	}{
+		{0, first},
+		{29 * time.Second, first},
+		{time.Second, second},
+	} {
+		clock = clock.Add(step.advance)
+		got, err := check(context.Background(), id)
+		if err != nil || !got.Exists || !got.ValidAfter.Equal(step.want) {
+			t.Fatalf("at %v: got %+v, %v; want ValidAfter %v", clock, got, err, step.want)
+		}
+		validAfter = second
 	}
 }

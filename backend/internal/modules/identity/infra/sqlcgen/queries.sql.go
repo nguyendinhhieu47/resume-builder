@@ -22,7 +22,7 @@ FROM (
     FOR UPDATE
 ) AS old
 WHERE rt.id = old.id
-RETURNING rt.user_id, rt.family_id, old.consumed_at AS previously_consumed_at
+RETURNING rt.user_id, rt.family_id, rt.created_at, old.consumed_at AS previously_consumed_at
 `
 
 type ConsumeRefreshTokenParams struct {
@@ -33,6 +33,7 @@ type ConsumeRefreshTokenParams struct {
 type ConsumeRefreshTokenRow struct {
 	UserID               uuid.UUID
 	FamilyID             uuid.UUID
+	CreatedAt            time.Time
 	PreviouslyConsumedAt *time.Time
 }
 
@@ -40,7 +41,12 @@ type ConsumeRefreshTokenRow struct {
 func (q *Queries) ConsumeRefreshToken(ctx context.Context, arg ConsumeRefreshTokenParams) (ConsumeRefreshTokenRow, error) {
 	row := q.db.QueryRow(ctx, consumeRefreshToken, arg.TokenHash, arg.Now)
 	var i ConsumeRefreshTokenRow
-	err := row.Scan(&i.UserID, &i.FamilyID, &i.PreviouslyConsumedAt)
+	err := row.Scan(
+		&i.UserID,
+		&i.FamilyID,
+		&i.CreatedAt,
+		&i.PreviouslyConsumedAt,
+	)
 	return i, err
 }
 
@@ -49,7 +55,8 @@ INSERT INTO users (email, username, password_hash, name, role, is_anonymous)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING
     id, email, username, password_hash, name, role, avatar_url, totp_enabled,
-    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at,
+    email_verified_at, sessions_valid_after
 `
 
 type CreateUserParams struct {
@@ -85,6 +92,8 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 		&i.IsAnonymous,
 		&i.LastSeenAt,
 		&i.UpgradedAt,
+		&i.EmailVerifiedAt,
+		&i.SessionsValidAfter,
 	)
 	return i, err
 }
@@ -128,7 +137,8 @@ func (q *Queries) DeleteUserByID(ctx context.Context, id uuid.UUID) error {
 const getUserByEmail = `-- name: GetUserByEmail :one
 SELECT
     id, email, username, password_hash, name, role, avatar_url, totp_enabled,
-    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at,
+    email_verified_at, sessions_valid_after
 FROM users
 WHERE email = $1 AND is_anonymous = FALSE
 LIMIT 1
@@ -151,6 +161,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, erro
 		&i.IsAnonymous,
 		&i.LastSeenAt,
 		&i.UpgradedAt,
+		&i.EmailVerifiedAt,
+		&i.SessionsValidAfter,
 	)
 	return i, err
 }
@@ -158,7 +170,8 @@ func (q *Queries) GetUserByEmail(ctx context.Context, email *string) (User, erro
 const getUserByID = `-- name: GetUserByID :one
 SELECT
     id, email, username, password_hash, name, role, avatar_url, totp_enabled,
-    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at,
+    email_verified_at, sessions_valid_after
 FROM users
 WHERE id = $1
 LIMIT 1
@@ -181,6 +194,8 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 		&i.IsAnonymous,
 		&i.LastSeenAt,
 		&i.UpgradedAt,
+		&i.EmailVerifiedAt,
+		&i.SessionsValidAfter,
 	)
 	return i, err
 }
@@ -188,7 +203,8 @@ func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (User, error) {
 const getUserByIDForUpdate = `-- name: GetUserByIDForUpdate :one
 SELECT
     id, email, username, password_hash, name, role, avatar_url, totp_enabled,
-    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at,
+    email_verified_at, sessions_valid_after
 FROM users
 WHERE id = $1
 FOR UPDATE
@@ -211,8 +227,24 @@ func (q *Queries) GetUserByIDForUpdate(ctx context.Context, id uuid.UUID) (User,
 		&i.IsAnonymous,
 		&i.LastSeenAt,
 		&i.UpgradedAt,
+		&i.EmailVerifiedAt,
+		&i.SessionsValidAfter,
 	)
 	return i, err
+}
+
+const invalidateUserSessions = `-- name: InvalidateUserSessions :one
+UPDATE users
+SET sessions_valid_after = NOW()
+WHERE id = $1
+RETURNING sessions_valid_after
+`
+
+func (q *Queries) InvalidateUserSessions(ctx context.Context, id uuid.UUID) (*time.Time, error) {
+	row := q.db.QueryRow(ctx, invalidateUserSessions, id)
+	var sessions_valid_after *time.Time
+	err := row.Scan(&sessions_valid_after)
+	return sessions_valid_after, err
 }
 
 const revokeAllRefreshTokensByUser = `-- name: RevokeAllRefreshTokensByUser :exec
@@ -272,7 +304,8 @@ SET email = $2,
 WHERE id = $1
 RETURNING
     id, email, username, password_hash, name, role, avatar_url, totp_enabled,
-    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at,
+    email_verified_at, sessions_valid_after
 `
 
 type UpgradeUserParams struct {
@@ -310,6 +343,8 @@ func (q *Queries) UpgradeUser(ctx context.Context, arg UpgradeUserParams) (User,
 		&i.IsAnonymous,
 		&i.LastSeenAt,
 		&i.UpgradedAt,
+		&i.EmailVerifiedAt,
+		&i.SessionsValidAfter,
 	)
 	return i, err
 }

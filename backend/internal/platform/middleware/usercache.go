@@ -9,25 +9,31 @@ import (
 )
 
 type userCache struct {
-	check      UserExistsChecker
+	check      SessionChecker
 	ttl        time.Duration
 	maxEntries int
 	now        func() time.Time
 
 	mu      sync.Mutex
-	entries map[uuid.UUID]time.Time
+	entries map[uuid.UUID]cachedSession
 }
 
-// CachedUserExists wraps check with a per-instance cache of positive answers.
-// Only "exists" results are cached, for at most ttl; false and errors always
-// hit the underlying check. The cache is a pure optimisation: a deleted user
-// is rejected at the latest ttl after deletion, and an instance with a cold
-// cache behaves exactly like the unwrapped checker.
-func CachedUserExists(check UserExistsChecker, ttl time.Duration, maxEntries int, now func() time.Time) UserExistsChecker {
-	return newUserCache(check, ttl, maxEntries, now).exists
+type cachedSession struct {
+	state   SessionState
+	expires time.Time
 }
 
-func newUserCache(check UserExistsChecker, ttl time.Duration, maxEntries int, now func() time.Time) *userCache {
+// CachedSessions wraps check with a per-instance cache of positive answers.
+// Only states of existing users are cached, for at most ttl; a missing user and
+// errors always hit the underlying check. The cache is a pure optimisation: a
+// deleted user, or a token older than a new cutoff, is rejected at the latest
+// ttl after the change, and an instance with a cold cache behaves exactly like
+// the unwrapped checker.
+func CachedSessions(check SessionChecker, ttl time.Duration, maxEntries int, now func() time.Time) SessionChecker {
+	return newUserCache(check, ttl, maxEntries, now).state
+}
+
+func newUserCache(check SessionChecker, ttl time.Duration, maxEntries int, now func() time.Time) *userCache {
 	if now == nil {
 		now = time.Now
 	}
@@ -36,7 +42,7 @@ func newUserCache(check UserExistsChecker, ttl time.Duration, maxEntries int, no
 		ttl:        ttl,
 		maxEntries: maxEntries,
 		now:        now,
-		entries:    make(map[uuid.UUID]time.Time, maxEntries),
+		entries:    make(map[uuid.UUID]cachedSession, maxEntries),
 	}
 }
 
@@ -46,25 +52,25 @@ func (c *userCache) size() int {
 	return len(c.entries)
 }
 
-func (c *userCache) exists(ctx context.Context, userID uuid.UUID) (bool, error) {
+func (c *userCache) state(ctx context.Context, userID uuid.UUID) (SessionState, error) {
 	t := c.now()
 	c.mu.Lock()
-	expires, hit := c.entries[userID]
+	cached, hit := c.entries[userID]
 	c.mu.Unlock()
-	if hit && t.Before(expires) {
-		return true, nil
+	if hit && t.Before(cached.expires) {
+		return cached.state, nil
 	}
 
-	ok, err := c.check(ctx, userID)
-	if err != nil || !ok {
-		return ok, err
+	state, err := c.check(ctx, userID)
+	if err != nil || !state.Exists {
+		return state, err
 	}
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if len(c.entries) >= c.maxEntries {
-		for k, exp := range c.entries {
-			if !t.Before(exp) {
+		for k, e := range c.entries {
+			if !t.Before(e.expires) {
 				delete(c.entries, k)
 			}
 		}
@@ -72,6 +78,6 @@ func (c *userCache) exists(ctx context.Context, userID uuid.UUID) (bool, error) 
 			clear(c.entries)
 		}
 	}
-	c.entries[userID] = t.Add(c.ttl)
-	return true, nil
+	c.entries[userID] = cachedSession{state: state, expires: t.Add(c.ttl)}
+	return state, nil
 }

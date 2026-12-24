@@ -16,17 +16,19 @@ import (
 
 func toDomainUser(row sqlcgen.User) domain.User {
 	out := domain.User{
-		ID:          row.ID,
-		Username:    row.Username,
-		Name:        row.Name,
-		Role:        row.Role,
-		IsAnonymous: row.IsAnonymous,
-		AvatarURL:   row.AvatarUrl,
-		TotpEnabled: row.TotpEnabled,
-		LastSeenAt:  row.LastSeenAt,
-		UpgradedAt:  row.UpgradedAt,
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
+		ID:                 row.ID,
+		EmailVerifiedAt:    row.EmailVerifiedAt,
+		SessionsValidAfter: row.SessionsValidAfter,
+		Username:           row.Username,
+		Name:               row.Name,
+		Role:               row.Role,
+		IsAnonymous:        row.IsAnonymous,
+		AvatarURL:          row.AvatarUrl,
+		TotpEnabled:        row.TotpEnabled,
+		LastSeenAt:         row.LastSeenAt,
+		UpgradedAt:         row.UpgradedAt,
+		CreatedAt:          row.CreatedAt,
+		UpdatedAt:          row.UpdatedAt,
 	}
 	if row.Email != nil {
 		out.Email = *row.Email
@@ -147,6 +149,18 @@ func (r *PostgresUserRepo) Touch(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
+func (r *PostgresUserRepo) InvalidateSessions(ctx context.Context, userID uuid.UUID) (time.Time, error) {
+	cutoff, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).InvalidateUserSessions(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, errs.NotFound("USER_NOT_FOUND", "User not found")
+	}
+	if err != nil {
+		return time.Time{}, errs.Internal("DB_INVALIDATE_SESSIONS", "Failed to end user sessions", err)
+	}
+	// NOW() was just written, so the column cannot be NULL.
+	return *cutoff, nil
+}
+
 func (r *PostgresUserRepo) DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error) {
 	rows, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteAnonymousInactiveUsers(ctx, before)
 	if err != nil {
@@ -193,6 +207,7 @@ func (r *PostgresRefreshTokenRepo) Consume(ctx context.Context, tokenHash string
 		UserID:               row.UserID,
 		FamilyID:             row.FamilyID,
 		PreviouslyConsumedAt: row.PreviouslyConsumedAt,
+		CreatedAt:            row.CreatedAt,
 	}, nil
 }
 

@@ -244,7 +244,7 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 
 	pdfRenderer := &stubPDFRenderer{pdfBytes: []byte("%PDF-1.7\n%ezcv-test\n%%EOF")}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	handler := middleware.RequireAgentAuth("test-secret-32-bytes-long-12345678", agentSvc)(NewHandler(Dependencies{
+	handler := middleware.RequireAgentAuth("test-secret-32-bytes-long-12345678", agentSvc, nil)(NewHandler(Dependencies{
 		Docs:           docSvc,
 		Tracker:        trackerSvc,
 		AI:             aiSvc,

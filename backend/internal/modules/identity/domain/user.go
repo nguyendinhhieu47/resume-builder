@@ -30,6 +30,10 @@ type User struct {
 	UpgradedAt   *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	// EmailVerifiedAt is nil until the address has been confirmed.
+	EmailVerifiedAt *time.Time
+	// SessionsValidAfter is the session cutoff: tokens issued earlier are refused.
+	SessionsValidAfter *time.Time
 }
 
 type GuestDataSummary struct {
@@ -177,6 +181,8 @@ type UserRepository interface {
 	Upgrade(ctx context.Context, user User) (User, error)
 	DeleteByID(ctx context.Context, id uuid.UUID) error
 	Touch(ctx context.Context, id uuid.UUID) error
+	// InvalidateSessions sets the session cutoff to the database's current time and returns it.
+	InvalidateSessions(ctx context.Context, userID uuid.UUID) (time.Time, error)
 	DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error)
 }
 
@@ -186,6 +192,8 @@ type ConsumedRefreshToken struct {
 	UserID               uuid.UUID
 	FamilyID             uuid.UUID
 	PreviouslyConsumedAt *time.Time
+	// CreatedAt is when the token was issued, on the database clock.
+	CreatedAt time.Time
 }
 
 type RefreshTokenRepository interface {
