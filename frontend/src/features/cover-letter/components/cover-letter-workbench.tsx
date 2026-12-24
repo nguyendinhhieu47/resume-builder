@@ -26,5 +26,13 @@ export function CoverLetterWorkbench() {
       />
     );
   }
-  return <LetterEditor key={view.key} letter={view.letter} editor={editor} backHref={BACK_HREF} />;
+  return (
+    <LetterEditor
+      key={view.key}
+      letter={view.letter}
+      unsent={view.unsent}
+      editor={editor}
+      backHref={BACK_HREF}
+    />
+  );
 }

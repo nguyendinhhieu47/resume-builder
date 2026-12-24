@@ -8,8 +8,13 @@
     "atsScore": "ATS Score",
     "history": "History",
     "exportPdf": "Export",
-    "savedLocally": "Saved locally",
-    "saving": "Saving...",
+    "saveStatus": {
+      "saving": "Saving...",
+      "saved": "Saved",
+      "local": "Saved on this device only",
+      "error": "Not saved",
+      "session": "Not saved, please sign in again"
+    },
     "exporting": "Compiling...",
     "moreExportFormats": "More export formats",
     "exportWord": "Export Word (.doc)",
@@ -24,6 +29,7 @@
     "versionHistoryTitle": "Version History",
     "versionNamePlaceholder": "Name this version (e.g. Tailored for Backend Role)",
     "saveVersion": "Save Version",
+    "saveVersionError": "Your browser could not store this version. Its storage may be full.",
     "emptyVersions": "No saved snapshots yet. Save a version before tailoring your CV for a specific job.",
     "restore": "Restore",
     "restoredToast": "Restored \"{label}\"",
@@ -250,6 +256,8 @@
     "appliedLabel": "Applied",
     "rejectedLabel": "Rejected",
     "undoChange": "Undo",
+    "applyFailed": "Couldn’t apply “{summary}”. The suggestion is still there, so you can try again.",
+    "applyQuota": "Guest mode is full, so “{summary}” wasn’t applied. Sign in to save more.",
     "openCoverLetter": "Open Cover Letter",
     "openTracker": "Open Job Tracker"
   },

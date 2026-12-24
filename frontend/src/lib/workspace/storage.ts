@@ -1,11 +1,20 @@
+import { moveGuestKeys } from './shared-pc-transfer.ts';
 import { readClientUserCookie, type StoredDocumentRecord } from './types.ts';
 
 export const WORKSPACE_KEYS = {
   documents: 'documents_v1',
   applications: 'applications_v1',
+  applicationsDeleting: 'applications_deleting_v1',
+  applicationsDeleteHeld: 'applications_delete_held_v1',
   activeDraft: 'active_draft_v1',
+  /** Shared by all CVs before versions were kept per document; read-only now. */
   versions: 'versions_v1',
+  /** One key per document, see `documentScopedKey`. */
+  documentVersions: 'document_versions_v1',
+  documentTargetJd: 'document_target_jd_v1',
   coverLetterDraft: 'cover_letter_draft_v1',
+  /** One key per letter: unsent texts of it, each with its own `id` and `createdAt`. */
+  letterUnsent: 'cover_letter_unsent_v1',
   aiSettings: 'ai_settings_v1',
   aiChatHistory: 'ai_chat_history_v1',
 } as const;
@@ -70,29 +79,30 @@ export function isSharedPcMode(): boolean {
   }
 }
 
-export function setSharedPcMode(enabled: boolean): void {
-  if (typeof window === 'undefined') return;
+/**
+ * Switches shared-computer mode and moves the guest's data to the storage that mode uses.
+ * Returns false when the browser could not store it; the mode and the data are then unchanged.
+ */
+export function setSharedPcMode(enabled: boolean): boolean {
+  if (typeof window === 'undefined') return false;
+  if (isSharedPcMode() === enabled) return true;
   try {
-    if (enabled) {
-      const localKeys = listStorageKeys(window.localStorage);
-      for (const key of localKeys) {
-        if (key.startsWith(GUEST_PREFIX)) {
-          const val = window.localStorage.getItem(key);
-          if (val !== null) {
-            window.sessionStorage.setItem(key, val);
-          }
-          window.localStorage.removeItem(key);
-        }
-      }
-      for (const legacyKey of LEGACY_WORKSPACE_KEYS) {
-        window.localStorage.removeItem(legacyKey);
-      }
-      window.sessionStorage.setItem(SHARED_PC_MODE_KEY, '1');
-    } else {
-      window.sessionStorage.removeItem(SHARED_PC_MODE_KEY);
+    const { localStorage: local, sessionStorage: session } = window;
+    if (!enabled) {
+      return moveGuestKeys(session, local, GUEST_PREFIX, () =>
+        session.removeItem(SHARED_PC_MODE_KEY)
+      );
     }
+    const moved = moveGuestKeys(local, session, GUEST_PREFIX, () =>
+      session.setItem(SHARED_PC_MODE_KEY, '1')
+    );
+    if (moved) {
+      for (const legacyKey of LEGACY_WORKSPACE_KEYS) local.removeItem(legacyKey);
+    }
+    return moved;
   } catch {
-    // Ignore storage quota/privacy errors
+    // Storage is blocked
+    return isSharedPcMode() === enabled;
   }
 }
 
@@ -125,13 +135,15 @@ export function readScopedRaw(baseKey: string): string | null {
   }
 }
 
-export function writeScopedRaw(baseKey: string, raw: string): void {
+/** Returns false when the browser could not store the value (full or blocked storage). */
+export function writeScopedRaw(baseKey: string, raw: string): boolean {
   const scope = getWorkspaceScope();
-  if (!scope.storage) return;
+  if (!scope.storage) return false;
   try {
     scope.storage.setItem(`${scope.prefix}${baseKey}`, raw);
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 
@@ -145,8 +157,8 @@ export function readScopedJson<T>(baseKey: string, fallback: T): T {
   }
 }
 
-export function writeScopedJson<T>(baseKey: string, value: T): void {
-  writeScopedRaw(baseKey, JSON.stringify(value));
+export function writeScopedJson<T>(baseKey: string, value: T): boolean {
+  return writeScopedRaw(baseKey, JSON.stringify(value));
 }
 
 export function removeScopedKey(baseKey: string): void {
@@ -156,6 +168,85 @@ export function removeScopedKey(baseKey: string): void {
     scope.storage.removeItem(`${scope.prefix}${baseKey}`);
   } catch {
     // Ignore storage errors
+  }
+}
+
+/** Key for data that belongs to one document; use it with the scoped read and write functions. */
+export function documentScopedKey(baseKey: string, documentId: string): string {
+  return `${baseKey}:${documentId}`;
+}
+
+/** Of one CV. */
+export const MAX_VERSION_SNAPSHOTS = 30;
+
+type Dated = { id: string; createdAt?: string };
+
+function parseList(raw: string): Dated[] | null {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as Dated[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Lists kept under both ids of one document: the newest entries, newest first. */
+function joinLists(fromRaw: string, toRaw: string): string {
+  const from = parseList(fromRaw);
+  const to = parseList(toRaw);
+  if (!from) return toRaw;
+  if (!to) return fromRaw;
+  const ids = new Set(from.map((v) => v.id));
+  const all = [...from, ...to.filter((v) => !ids.has(v.id))];
+  const time = (entry: Dated) => Date.parse(entry.createdAt ?? '') || 0;
+  return JSON.stringify(all.sort((a, b) => time(b) - time(a)).slice(0, MAX_VERSION_SNAPSHOTS));
+}
+
+/**
+ * A document got another id (first save, guest import): what the browser keeps for it follows.
+ * Where both ids hold data, versions and chats are joined, and the job description of the id
+ * that is moved wins: an open editor kept writing there. `serverUpdatedAt` is the server version
+ * the document became.
+ */
+export function moveDocumentScopedData(
+  fromId: string,
+  toId: string,
+  serverUpdatedAt?: string | null
+): void {
+  if (fromId === toId) return;
+  const { documentVersions, documentTargetJd, letterUnsent } = WORKSPACE_KEYS;
+  for (const baseKey of [documentVersions, documentTargetJd, letterUnsent]) {
+    const from = documentScopedKey(baseKey, fromId);
+    const to = documentScopedKey(baseKey, toId);
+    const raw = readScopedRaw(from);
+    if (raw === null) continue;
+    const present = readScopedRaw(to);
+    const isList = baseKey !== documentTargetJd;
+    const next = present !== null && isList ? joinLists(raw, present) : raw;
+    // Remove first: a nearly full storage has no room for both copies.
+    removeScopedKey(from);
+    if (!writeScopedRaw(to, next)) writeScopedRaw(from, raw);
+  }
+
+  const chats = readScopedJson<Record<string, unknown> | null>(WORKSPACE_KEYS.aiChatHistory, null);
+  if (chats && fromId in chats) {
+    const { [fromId]: chat, ...rest } = chats;
+    const present = rest[toId];
+    let joined = chat;
+    if (Array.isArray(chat) && Array.isArray(present)) {
+      const ids = new Set((chat as Dated[]).map((m) => m.id));
+      joined = [...(present as Dated[]).filter((m) => !ids.has(m.id)), ...(chat as Dated[])];
+    }
+    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, { ...rest, [toId]: joined });
+  }
+
+  const draft = readScopedJson<{ id?: string } | null>(WORKSPACE_KEYS.activeDraft, null);
+  if (draft?.id === fromId) {
+    writeScopedJson(WORKSPACE_KEYS.activeDraft, {
+      ...draft,
+      id: toId,
+      ...(serverUpdatedAt ? { serverUpdatedAt } : {}),
+    });
   }
 }
 

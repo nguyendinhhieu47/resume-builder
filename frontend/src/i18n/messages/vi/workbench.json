@@ -8,8 +8,13 @@
     "atsScore": "Điểm ATS",
     "history": "Lịch sử",
     "exportPdf": "Xuất",
-    "savedLocally": "Đã lưu nội bộ",
-    "saving": "Đang lưu...",
+    "saveStatus": {
+      "saving": "Đang lưu...",
+      "saved": "Đã lưu",
+      "local": "Chỉ lưu trên máy này",
+      "error": "Chưa lưu được",
+      "session": "Chưa lưu được, hãy đăng nhập lại"
+    },
     "exporting": "Đang xuất...",
     "moreExportFormats": "Định dạng xuất khác",
     "exportWord": "Xuất Word (.doc)",
@@ -24,6 +29,7 @@
     "versionHistoryTitle": "Lịch sử phiên bản",
     "versionNamePlaceholder": "Đặt tên mốc lưu (VD: Bản ứng tuyển Backend)",
     "saveVersion": "Lưu phiên bản",
+    "saveVersionError": "Trình duyệt không lưu được phiên bản này. Bộ nhớ có thể đã đầy.",
     "emptyVersions": "Chưa có bản lưu nào. Hãy lưu lại một mốc trước khi chỉnh CV cho từng công việc.",
     "restore": "Khôi phục",
     "restoredToast": "Đã khôi phục \"{label}\"",
@@ -250,6 +256,8 @@
     "appliedLabel": "Đã áp dụng",
     "rejectedLabel": "Đã bỏ qua",
     "undoChange": "Hoàn tác",
+    "applyFailed": "Chưa áp dụng được “{summary}”. Đề xuất vẫn còn đó để bạn thử lại.",
+    "applyQuota": "Chế độ khách đã hết chỗ nên chưa áp dụng được “{summary}”. Hãy đăng nhập để lưu thêm.",
     "openCoverLetter": "Mở Cover Letter",
     "openTracker": "Mở Job Tracker"
   },

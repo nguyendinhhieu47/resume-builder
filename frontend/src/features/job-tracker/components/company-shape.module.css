@@ -1,0 +1,18 @@
+.shape {
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.small,
+.large {
+  font-weight: var(--md-sys-typescale-display-small-weight);
+  line-height: 1;
+}
+
+.small {
+  font-size: var(--md-sys-typescale-label-large-size);
+}
+
+.large {
+  font-size: var(--md-sys-typescale-title-large-size);
+}

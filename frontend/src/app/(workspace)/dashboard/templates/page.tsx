@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import React from 'react';
 import { getTranslations } from 'next-intl/server';
-import { TemplateGallery } from '@/features/cv-workbench';
+// Not through the feature's index: that would send the whole editor to this page.
+import { TemplateGallery } from '@/features/cv-workbench/components/templates/template-gallery';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common.metadata');

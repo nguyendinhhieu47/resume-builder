@@ -9,18 +9,18 @@ import { useTranslations } from 'next-intl';
 import { snackbars } from '@/components/snackbar';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
-import { resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
 import {
   clearAllWorkspaceClientData,
   createDefaultCoverLetterContent,
   fetchWorkspaceDocumentById,
-  toCoverLetterDetail,
+  resolveMigratedDocumentId,
+  serverUpdatedAtOf,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { completeContent, DEFAULT_LETTER_DESIGN, withContent } from '../lib/letter-content';
-import { letterOf, pickStoredOrDraft } from '../lib/letter-draft';
+import { letterOf, withTextOf } from '../lib/letter-draft';
 import { clearLetterDraft, readLetterDraft, writeLetterDraft } from '../lib/letter-draft-store';
 import { createLetterSaver } from '../lib/letter-persistence';
 import { createLetterRequests, saveProblemOf, type SaveProblem } from '../lib/letter-requests';
@@ -31,6 +31,12 @@ import {
   type LetterSession,
   type MissingLetter,
 } from '../lib/letter-session';
+import {
+  forgetUnsentLetter,
+  keepUnsentLetter,
+  openStoredLetter,
+  type UnsentLetter,
+} from '../lib/letter-unsent';
 import { clearProblem, setOpenLetter, useSaveProblems } from './use-save-problems';
 
 export type LetterSaveState = 'new' | 'saving' | 'saved' | SaveProblem;
@@ -38,7 +44,17 @@ export type LetterSaveState = 'new' | 'saving' | 'saved' | SaveProblem;
 type View =
   | { phase: 'loading' }
   | ({ phase: 'missing' } & MissingLetter)
-  | { phase: 'ready'; key: number; letter: CoverLetterDetail };
+  | { phase: 'ready'; key: number; letter: CoverLetterDetail; unsent: UnsentLetter | null };
+
+interface OpenOptions {
+  owner: WorkOwner;
+  documentId?: string;
+  savedId?: string;
+  cameFrom?: string;
+  basedOn?: string;
+  unsent?: UnsentLetter | null;
+  isUnsaved: boolean;
+}
 
 function newLetter(title: string): CoverLetterDetail {
   const now = new Date().toISOString();
@@ -96,20 +112,14 @@ export function useCoverLetter() {
   const open = useCallback(
     (
       letter: CoverLetterDetail,
-      {
-        owner,
-        documentId,
-        savedId,
-        cameFrom,
-        isUnsaved,
-      }: { owner: WorkOwner; documentId?: string; savedId?: string; cameFrom?: string; isUnsaved: boolean },
+      { owner, documentId, savedId, cameFrom, basedOn, unsent = null, isUnsaved }: OpenOptions,
     ) => {
       const opened: LetterSession = {
         documentId,
         letter,
         cameFrom,
         owner,
-        basedOn: savedId && letter.updatedAt,
+        basedOn,
         isDraftKept: true,
         toldProblem: null,
         isSigningIn: false,
@@ -117,7 +127,7 @@ export function useCoverLetter() {
         snackbarIds: [],
         saver: createLetterSaver<CoverLetterDetail, StoredDocumentRecord>({
           documentId: savedId,
-          ...createLetterRequests(owner),
+          ...createLetterRequests(owner, () => opened.basedOn),
           onStatus: (status, error) => {
             const problem = status === 'error' ? saveProblemOf(error, owner) : null;
             if (opened.isOpen) setSaveState(problem ?? (status as 'saving' | 'saved'));
@@ -125,7 +135,12 @@ export function useCoverLetter() {
             if (problem) problems.tell(opened, problem);
           },
           onSaved: (record, { isLatest }) => {
-            opened.basedOn = record.updatedAt;
+            // Not `updatedAt`: that is this device's own time when the save stayed here.
+            opened.basedOn = serverUpdatedAtOf(record) ?? undefined;
+            if (opened.chosenUnsentId && !record.localEdit) {
+              forgetUnsentLetter(owner.scope(), record.id, opened.chosenUnsentId);
+              opened.chosenUnsentId = undefined;
+            }
             // After closing, a draft that is no longer this text was signed out or typed over.
             const isDraftOurs =
               opened.isOpen ||
@@ -146,7 +161,7 @@ export function useCoverLetter() {
             opened.isDraftKept = writeLetterDraft(owner.scope(), opened.letter, record.id, {
               pending: !isLatest,
               savedAt: isLatest ? record.updatedAt : undefined,
-              basedOn: record.updatedAt,
+              basedOn: opened.basedOn,
               cameFrom: opened.cameFrom,
             });
           },
@@ -154,7 +169,7 @@ export function useCoverLetter() {
       };
       session.current = opened;
       setOpenLetter(opened);
-      setView({ phase: 'ready', key: ++openCount.current, letter });
+      setView({ phase: 'ready', key: ++openCount.current, letter, unsent });
       setSaveState(documentId ? 'saved' : 'new');
       if (isUnsaved) opened.saver.edit(letter);
     },
@@ -207,15 +222,14 @@ export function useCoverLetter() {
         // A CV must never be opened, and then saved, as a letter.
         if (stored.docType === 'resume') return setView({ phase: 'missing', ...missing, draft: null });
         if (movedId !== urlId) replaceUrlId(movedId);
-        const { letter, isRecovered } = pickStoredOrDraft(
-          toCoverLetterDetail(stored),
-          draft && { ...draft, id: stored.id },
-        );
+        const { letter, isRecovered, basedOn, unsent } = openStoredLetter(owner.scope(), stored, urlId, draft);
         open(complete(letter), {
           owner,
           documentId: stored.id,
           savedId: stored.id,
           cameFrom: draft?.cameFrom,
+          basedOn,
+          unsent,
           isUnsaved: isRecovered,
         });
         if (isRecovered) notify(t('recovered'));
@@ -225,6 +239,7 @@ export function useCoverLetter() {
           documentId: urlId,
           savedId: urlId,
           cameFrom: draft.cameFrom,
+          basedOn: draft.basedOn,
           isUnsaved: true,
         });
         notify(t('recovered'));
@@ -290,6 +305,35 @@ export function useCoverLetter() {
     setView((view) => (view.phase === 'ready' ? { ...view, letter } : view));
   }, []);
 
+  /** Puts this device's unsent text in place of the open letter. Undo swaps them again. */
+  const openUnsent = useCallback(
+    (unsent: UnsentLetter) => {
+      const now = session.current;
+      if (!now?.documentId) return;
+      const { letter: before, documentId } = now;
+      const offer = (next: UnsentLetter | null) =>
+        setView((view) => (view.phase === 'ready' ? { ...view, unsent: next } : view));
+
+      now.chosenUnsentId = unsent.id;
+      change((letter) => complete(withTextOf(letter, unsent.draft)));
+      offer(null);
+      notify(t('unsentOpened'), {
+        label: t('undo'),
+        onAction: () => {
+          const scope = now.owner.scope();
+          const kept = keepUnsentLetter(scope, documentId, { ...now.letter, pending: true });
+          // Without room for it, the letter stays as it is.
+          if (!kept) return;
+          now.chosenUnsentId = undefined;
+          forgetUnsentLetter(scope, documentId, unsent.id);
+          change((letter) => withTextOf(letter, before));
+          offer(kept);
+        },
+      });
+    },
+    [change, notify, t],
+  );
+
   /** The open letter as it is now, also inside a callback of an older render. */
   const current = useCallback(() => session.current, []);
 
@@ -324,7 +368,18 @@ export function useCoverLetter() {
     [open, urlId],
   );
 
-  return { view, saveState, change, current, notify, solveSave, requireAuthor, reload, openDraft };
+  return {
+    view,
+    saveState,
+    change,
+    current,
+    notify,
+    solveSave,
+    requireAuthor,
+    reload,
+    openDraft,
+    openUnsent,
+  };
 }
 
 export type CoverLetterEditor = ReturnType<typeof useCoverLetter>;

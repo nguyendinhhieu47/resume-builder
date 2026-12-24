@@ -1,0 +1,168 @@
+/* ── Beside the board ─────────────────────────────────────── */
+.side {
+  flex: none;
+  width: 330px;
+}
+
+/* As tall as the board, but never taller than what shows of it below the page's header and
+   tools (about 128px), so that the actions stay in sight. */
+.panel {
+  position: sticky;
+  top: var(--workspace-padding-block);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100%;
+  max-height: calc(100dvh - 2 * var(--workspace-padding-block) - 128px);
+  padding: 18px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-low);
+  overflow-y: auto;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-display-small-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  overflow-wrap: anywhere;
+}
+
+/* ── In both ──────────────────────────────────────────────── */
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sectionTitle {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 13px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background-color: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  text-decoration: none;
+}
+
+.list > :first-child .row {
+  border-start-start-radius: var(--md-sys-shape-corner-large-increased);
+  border-start-end-radius: var(--md-sys-shape-corner-large-increased);
+}
+
+.list > :last-child .row {
+  border-end-start-radius: var(--md-sys-shape-corner-large-increased);
+  border-end-end-radius: var(--md-sys-shape-corner-large-increased);
+}
+
+a.row:hover {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest), var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+a.row:active {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface-container-highest), var(--md-sys-color-on-surface) var(--md-sys-state-pressed-opacity));
+}
+
+.row svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.rowText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.row .score {
+  --badge-container-color: var(--status-container);
+  --badge-content-color: var(--on-status-container);
+
+  flex: none;
+  padding: 3px 10px;
+  font-size: var(--md-sys-typescale-label-medium-size);
+}
+
+.notes {
+  padding: 13px 15px;
+  border-radius: var(--md-sys-shape-corner-large-increased);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+}
+
+/* A long list of details scrolls behind the actions. The offsets are the panel's padding. */
+.panel .actions {
+  position: sticky;
+  bottom: -18px;
+  margin-bottom: -18px;
+  padding-block: 8px 18px;
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+@media (forced-colors: active) {
+  .panel,
+  .row,
+  .notes {
+    border: 1px solid CanvasText;
+  }
+}

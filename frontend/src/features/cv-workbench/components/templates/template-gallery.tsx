@@ -1,27 +1,33 @@
-/**
- * @file template-gallery.tsx
- * @description Tactile Schematic CV Template Selection Gallery page component.
- * Strictly adheres to project design system: Crosshair Grid, 0px border-radius,
- * 1px borders, JetBrains Mono uppercase telemetry, and Instrument Serif italic accents.
- */
-
 'use client';
 
-import React, { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import {
-  Search,
-  X,
-  ChevronRight,
-} from 'lucide-react';
+import { SearchX } from 'lucide-react';
+
+import { NativeButton } from '@/components/native-button';
 import { PageHeader } from '@/components/page-header';
-import { PillTabs } from '@/components/pill-tabs';
-import { LazyPreviewImage } from '@/components/lazy-preview-image';
+import { Shape } from '@/components/shape';
+import { cx } from '@/lib/cx';
 import { useShallowQueryParam } from '@/lib/url-state';
-import { RESUME_TEMPLATES, type CvTemplate, type TemplateCategory } from '../../lib/templates';
-import { useTemplateDisplay } from '../../hooks/use-template-display';
+
+import { useSearchParam } from '../../hooks/use-search-param';
+import { useTemplateText } from '../../hooks/use-template-text';
+import { countByStyle } from '../../lib/template-counts';
+import { filterTemplates, TEMPLATE_STYLE_FILTERS } from '../../lib/template-filter';
+import { RESUME_TEMPLATES, type CvTemplate } from '../../lib/templates';
+import { TemplateCard } from './template-card';
+import { TemplateDetailsLoading } from './template-details-loading';
 import styles from './template-gallery.module.css';
+import { TemplateFilter, TemplateSearch } from './template-tools';
+
+/** React Aria comes with the details, so they are not loaded before somebody opens a template. */
+const TemplateDetails = lazy(() =>
+  import('./template-details').then((module) => ({ default: module.TemplateDetails })),
+);
+
+const COUNTS = countByStyle(RESUME_TEMPLATES);
+/** About the first screen. */
+const EARLY_IMAGES = 4;
 
 export interface TemplateGalleryProps {
   variant?: 'public' | 'workspace';
@@ -29,334 +35,112 @@ export interface TemplateGalleryProps {
   initialCategory?: string | string[];
 }
 
-type FilterCategory = 'all' | TemplateCategory;
-
-const FILTER_CATEGORIES: readonly FilterCategory[] = [
-  'all',
-  'ats-standard',
-  'modern',
-  'creative',
-  'engineering',
-  'executive',
-  'photo',
-];
-
-const CATEGORY_LABEL_KEYS: Record<FilterCategory, string> = {
-  all: 'catAll',
-  'ats-standard': 'catAtsStandard',
-  modern: 'catModern',
-  creative: 'catCreative',
-  engineering: 'catEngineering',
-  executive: 'catExecutive',
-  photo: 'catPhoto',
-};
-
-interface CategoryTabItem {
-  id: FilterCategory;
-  index: string;
-  label: string;
-  count: number;
-}
-
-function StaticTemplatePreview({
-  template,
-  name,
-  large = false,
-  priority = false,
-  eager = false,
-}: {
-  template: CvTemplate;
-  name: string;
-  large?: boolean;
-  priority?: boolean;
-  eager?: boolean;
-}) {
-  return (
-    <div
-      style={
-        large
-          ? {
-              width: '100%',
-              maxWidth: '320px',
-              aspectRatio: '1 / 1.414',
-              borderRadius: '6px',
-              overflow: 'hidden',
-              boxShadow: 'var(--md-sys-elevation-level2)',
-              backgroundColor: 'var(--ezcv-paper)',
-            }
-          : {
-              width: '100%',
-              height: '100%',
-              maxWidth: 'none',
-              borderRadius: 0,
-              overflow: 'hidden',
-              boxShadow: 'none',
-              backgroundColor: 'var(--ezcv-paper)',
-            }
-      }
-    >
-      <LazyPreviewImage
-        src={template.imageUrl || '/templates/previews/harvard-ats-clean.webp'}
-        fallbackSrc="/templates/previews/harvard-ats-clean.webp"
-        alt={`${name} resume template preview`}
-        priority={large || priority}
-        eager={large || eager}
-        style={{
-          objectFit: 'cover',
-          objectPosition: 'top',
-        }}
-      />
-    </div>
-  );
-}
-
+/** Every résumé template, to be chosen: on the public site and in the workspace. */
 export function TemplateGallery({ variant = 'public', initialCategory }: TemplateGalleryProps) {
-  const router = useRouter();
   const t = useTranslations('editorial.templates');
-  const [selectedCategory, setSelectedCategory] = useShallowQueryParam('category', {
+  const textOf = useTemplateText();
+  const [style, setStyle] = useShallowQueryParam('category', {
     defaultValue: 'all',
-    allowedValues: FILTER_CATEGORIES,
+    allowedValues: TEMPLATE_STYLE_FILTERS,
     initialValue: initialCategory,
   });
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [inspectingTemplate, setInspectingTemplate] = useState<CvTemplate | null>(null);
+  const [query, setQuery] = useSearchParam('q');
+  const [details, setDetails] = useState<{ template: CvTemplate; isOpen: boolean } | null>(null);
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  const display = useTemplateDisplay();
-
-  const categoryTabs: CategoryTabItem[] = useMemo(
+  const shown = useMemo(
     () =>
-      FILTER_CATEGORIES.map((id, idx) => ({
-        id,
-        index: String(idx).padStart(2, '0'),
-        label: t(CATEGORY_LABEL_KEYS[id] as never),
-        count:
-          id === 'all'
-            ? RESUME_TEMPLATES.length
-            : RESUME_TEMPLATES.filter((tpl) => tpl.category === id).length,
-      })),
-    [t]
+      filterTemplates(RESUME_TEMPLATES, { columns: 'all', industry: 'all', style, query }, (template) => {
+        const { name, bestFor } = textOf(template);
+        return [name, bestFor, template.description, template.bestFor];
+      }),
+    [style, query, textOf],
   );
 
-  // Filter templates
-  const filteredTemplates = useMemo(() => {
-    return RESUME_TEMPLATES.filter((tpl) => {
-      const matchCategory =
-        selectedCategory === 'all' ? true : tpl.category === selectedCategory;
-
-      const q = searchQuery.toLowerCase().trim();
-      const text = display(tpl);
-      const matchSearch =
-        !q ||
-        text.name.toLowerCase().includes(q) ||
-        text.subtitle.toLowerCase().includes(q) ||
-        text.description.toLowerCase().includes(q) ||
-        text.bestFor.toLowerCase().includes(q) ||
-        tpl.name.toLowerCase().includes(q) ||
-        tpl.tags.some((tag) => tag.toLowerCase().includes(q));
-
-      return matchCategory && matchSearch;
-    });
-  }, [selectedCategory, searchQuery, display]);
-
-  const handleSelectTemplate = (templateId: string) => {
-    router.push(`/dashboard?template=${encodeURIComponent(templateId)}`);
+  const clearSearch = () => {
+    setQuery('');
+    // The button that was pressed goes away.
+    searchRef.current?.focus();
   };
 
-  const isWorkspace = variant === 'workspace';
-  const inspectText = inspectingTemplate ? display(inspectingTemplate) : null;
+  const closeDetails = () => setDetails((current) => current && { ...current, isOpen: false });
+
+  const isPublic = variant === 'public';
 
   return (
-    <div
-      className={`${styles.galleryPage} ${isWorkspace ? styles.galleryPageWorkspace : ''}`}
-    >
-      {isWorkspace ? (
-        <PageHeader title={t('workspaceTitle')} className={styles.workspaceHeader} />
-      ) : (
-        <header className={styles.heroSection}>
-          <div className={styles.heroContent}>
-            <h1 className={styles.heroTitle}>
-              {t('heroTitle')} {t('heroTitleAccent')}
-            </h1>
-            <p className={styles.heroDesc}>{t('heroDesc')}</p>
-          </div>
-        </header>
-      )}
-
-      {/* ── Category Pills & Search Bar ─────────────────────────── */}
-      <div className={styles.toolbarWrap}>
-        <div className={styles.filterBar}>
-          <PillTabs
-            items={categoryTabs}
-            value={selectedCategory}
-            onChange={setSelectedCategory}
-            ariaLabel={t('badge')}
-            className={styles.categoryScroller}
-          />
-
-          <label className={styles.searchWrap}>
-            <Search size={15} className={styles.searchIcon} aria-hidden="true" />
-            <input
-              type="text"
-              className={styles.searchInput}
-              placeholder={t('searchPlaceholder')}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            {searchQuery && (
-              <button
-                type="button"
-                className={styles.searchClear}
-                onClick={() => setSearchQuery('')}
-                aria-label={t('clearSearch')}
-              >
-                <X size={13} />
-              </button>
-            )}
-          </label>
-        </div>
-
-        <div className={styles.countLine}>
-          {t('showingCount', {
-            visible: filteredTemplates.length,
-            total: RESUME_TEMPLATES.length,
-          })}
-        </div>
+    <div className={cx(styles.gallery, isPublic && styles.public)}>
+      <div className={styles.top}>
+        {isPublic ? (
+          <header>
+            <h1 className={styles.title}>{t('heroTitle')}</h1>
+            <p className={styles.lead}>{t('heroDesc')}</p>
+          </header>
+        ) : (
+          <PageHeader title={t('workspaceTitle')} />
+        )}
+        <TemplateSearch ref={searchRef} value={query} onChange={setQuery} onClear={clearSearch} />
       </div>
 
-      {/* ── Clean 3-Column Editorial Grid ───────────────────────── */}
-      <main className={styles.templatesGrid}>
-        {filteredTemplates.map((tpl, idx) => (
-          <article
-            key={tpl.id}
-            className={styles.templateCard}
-            onClick={() => setInspectingTemplate(tpl)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                setInspectingTemplate(tpl);
-              }
-            }}
-          >
-            <div className={styles.cardMedia}>
-              <div className={styles.schematicCanvas}>
-                <StaticTemplatePreview
-                  template={tpl}
-                  name={display(tpl).name}
-                  priority={idx < 3}
-                  eager={idx < 6}
-                />
-              </div>
-            </div>
+      <TemplateFilter value={style} onChange={setStyle} counts={COUNTS} />
 
-            <div className={styles.cardBody}>
-              <h2 className={styles.cardTitle}>{display(tpl).name}</h2>
-              <div className={styles.cardMeta}>
-                <span>{tpl.columns === 1 ? t('oneCol') : t('twoCol')}</span>
-                <span className={styles.cardMetaDivider}>·</span>
-                <span>
-                  {tpl.category === 'photo' && tpl.atsSafe
-                    ? t('atsReadable')
-                    : t('atsVerified', { score: tpl.atsScore })}
-                </span>
-              </div>
-            </div>
-          </article>
-        ))}
-      </main>
+      <p className={styles.count} aria-live="polite">
+        {t('showingCount', { visible: shown.length, total: RESUME_TEMPLATES.length })}
+      </p>
 
-      {/* ── Quick Inspect Modal ─────────────────────────────────── */}
-      {inspectingTemplate && inspectText && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={() => setInspectingTemplate(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className={styles.modalFrame}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={styles.modalHeaderBar}>
-              <div className={styles.modalTitleGroup}>
-                <span>{inspectText.name}</span>
-              </div>
-
-              <button
-                type="button"
-                className={styles.modalCloseBtn}
-                onClick={() => setInspectingTemplate(null)}
-              >
-                {t('close')}
-              </button>
-            </div>
-
-            <div className={styles.modalBody}>
-              <div className={styles.modalPreviewSide}>
-                <StaticTemplatePreview template={inspectingTemplate} name={inspectText.name} large />
-              </div>
-
-              <div className={styles.modalInfoSide}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                  <span className={styles.modalStatusBadge}>
-                    {inspectingTemplate.category === 'photo' && inspectingTemplate.atsSafe
-                      ? t('atsReadable')
-                      : t('atsVerified', { score: inspectingTemplate.atsScore })}
-                  </span>
-                  <span style={{ fontSize: '12px', color: 'var(--text-tertiary)' }}>
-                    {inspectingTemplate.columns === 1 ? t('oneCol') : t('twoColHybrid')}
-                  </span>
-                </div>
-
-                <h3 style={{ fontSize: '22px', fontWeight: 700, margin: '0 0 6px 0', color: 'var(--text-primary)' }}>
-                  {inspectText.name}
-                </h3>
-                <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '16px' }}>
-                  {inspectText.subtitle}
-                </div>
-
-                <p style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.6, margin: '0 0 20px 0' }}>
-                  {inspectText.description}
-                </p>
-
-                <div className={styles.bestForBlock}>
-                  <div className={styles.bestForLabel}>{t('targetRoles')}</div>
-                  <div className={styles.bestForText}>{inspectText.bestFor}</div>
-                </div>
-
-                <ul className={styles.featureList}>
-                  {inspectText.features.map((feat, fIdx) => (
-                    <li key={fIdx} className={styles.featureItem}>
-                      <span className={styles.featureSquare} />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-            <div className={styles.modalActions}>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => setInspectingTemplate(null)}
-              >
-                {t('close')}
-              </button>
-
-              <button
-                type="button"
-                className="btn btn--primary"
-                onClick={() => handleSelectTemplate(inspectingTemplate.id)}
-              >
-                <span>{t('useTemplateAndCreate')}</span>
-                <ChevronRight size={14} />
-              </button>
-            </div>
+      <div className={styles.columns}>
+        {shown.length > 0 ? (
+          <ul className={styles.grid}>
+            {shown.map((template, index) => (
+              <TemplateCard
+                key={template.id}
+                template={template}
+                name={textOf(template).name}
+                isOpen={details?.isOpen === true && details.template.id === template.id}
+                isEarly={index < EARLY_IMAGES}
+                onOpen={(opener) => {
+                  openerRef.current = opener;
+                  setDetails({ template, isOpen: true });
+                }}
+              />
+            ))}
+          </ul>
+        ) : (
+          <div className={styles.empty}>
+            <Shape name="cookie" size={96} className={styles.emptyShape}>
+              <SearchX size={36} aria-hidden="true" />
+            </Shape>
+            <h2 className={styles.emptyTitle}>{t('emptyTitle')}</h2>
+            <p>{t('emptyHint')}</p>
+            <NativeButton
+              variant="tonal"
+              onClick={() => {
+                setStyle('all');
+                clearSearch();
+              }}
+            >
+              {t('showAll')}
+            </NativeButton>
           </div>
-        </div>
-      )}
+        )}
+        {details ? (
+          <Suspense
+            fallback={
+              details.isOpen ? (
+                <TemplateDetailsLoading
+                  name={textOf(details.template).name}
+                  onClose={() => {
+                    closeDetails();
+                    openerRef.current?.focus();
+                  }}
+                />
+              ) : null
+            }
+          >
+            <TemplateDetails {...details} onClose={closeDetails} openerRef={openerRef} />
+          </Suspense>
+        ) : null}
+      </div>
     </div>
   );
 }
