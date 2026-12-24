@@ -9,14 +9,22 @@ import { fetchWorkspaceDocumentSummaries } from '@/lib/workspace/documents-repo'
 
 import { createFailure, type CreateFailure } from '../lib/create-failure';
 
-/** Creates one résumé and opens it in the builder. Until that is over, asking again does nothing. */
-export function useCreateFromTemplate() {
+/**
+ * Creates one résumé and opens it in the builder. Until that is over, asking again does nothing.
+ * A failure is told only while its template is still the open one.
+ */
+export function useCreateFromTemplate(openTemplateId: string | null) {
   const t = useTranslations('editorial.templates');
   const uiLocale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
   const [isCreating, setCreating] = useState(false);
-  const [failure, setFailure] = useState<CreateFailure | null>(null);
+  const [failure, setFailure] = useState<{ templateId?: string; reason: CreateFailure } | null>(null);
+  const [failureView, setFailureView] = useState(openTemplateId);
+  if (failureView !== openTemplateId) {
+    setFailureView(openTemplateId);
+    setFailure(null);
+  }
   // State arrives a render late: too late for the second press of a double click.
   const isBusy = useRef(false);
   const isHere = useRef(false);
@@ -51,9 +59,14 @@ export function useCreateFromTemplate() {
       setCreating(false);
       const reason = createFailure(error);
       if (reason === 'signed-out') open(`/login?redirectTo=${encodeURIComponent(pathname)}`);
-      else setFailure(reason);
+      else setFailure({ templateId: choice.templateId, reason });
     }
   };
 
-  return { create, isCreating, failure, clearFailure: () => setFailure(null) };
+  return {
+    create,
+    isCreating,
+    // One that arrives late belongs to a template that is no longer open.
+    failure: failure?.templateId === openTemplateId ? failure?.reason : undefined,
+  };
 }

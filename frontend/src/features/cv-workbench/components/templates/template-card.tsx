@@ -14,12 +14,10 @@ export interface TemplateCardProps {
   /** Among the first ones on the page, so its picture is loaded at once. */
   isEarly: boolean;
   onOpen: (opener: HTMLButtonElement) => void;
-  /** The pointer or the focus is on it: opening it is likely. */
-  onIntent: () => void;
 }
 
 /** The whole card opens the details, through the button in its heading. */
-export function TemplateCard({ template, name, isOpen, isEarly, onOpen, onIntent }: TemplateCardProps) {
+export function TemplateCard({ template, name, isOpen, isEarly, onOpen }: TemplateCardProps) {
   const t = useTranslations('editorial.templates');
   const factsId = `template-facts-${template.id}`;
 
@@ -43,8 +41,6 @@ export function TemplateCard({ template, name, isOpen, isEarly, onOpen, onIntent
           aria-describedby={factsId}
           className={styles.open}
           onClick={(event) => onOpen(event.currentTarget)}
-          onPointerEnter={onIntent}
-          onFocus={onIntent}
         >
           {name}
         </button>

@@ -1,7 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
-import dynamic from 'next/dynamic';
+import { lazy, Suspense, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SearchX } from 'lucide-react';
 
@@ -17,17 +16,14 @@ import { countByStyle } from '../../lib/template-counts';
 import { filterTemplates, TEMPLATE_STYLE_FILTERS } from '../../lib/template-filter';
 import { RESUME_TEMPLATES, type CvTemplate } from '../../lib/templates';
 import { TemplateCard } from './template-card';
+import { TemplateDetailsLoading } from './template-details-loading';
 import styles from './template-gallery.module.css';
 import { TemplateFilter, TemplateSearch } from './template-tools';
 
-/** React Aria comes with the details, so it is not loaded before somebody goes for a template. */
-const TemplateDetails = dynamic(() => import('./template-details').then((module) => module.TemplateDetails), {
-  ssr: false,
-});
-const preloadDetails = () => {
-  // A failure is no concern here: opening a template asks again.
-  import('./template-details').catch(() => {});
-};
+/** React Aria comes with the details, so they are not loaded before somebody opens a template. */
+const TemplateDetails = lazy(() =>
+  import('./template-details').then((module) => ({ default: module.TemplateDetails })),
+);
 
 const COUNTS = countByStyle(RESUME_TEMPLATES);
 /** About the first screen. */
@@ -68,6 +64,8 @@ export function TemplateGallery({ variant = 'public', initialCategory }: Templat
     searchRef.current?.focus();
   };
 
+  const closeDetails = () => setDetails((current) => current && { ...current, isOpen: false });
+
   const isPublic = variant === 'public';
 
   return (
@@ -100,7 +98,6 @@ export function TemplateGallery({ variant = 'public', initialCategory }: Templat
                 name={textOf(template).name}
                 isOpen={details?.isOpen === true && details.template.id === template.id}
                 isEarly={index < EARLY_IMAGES}
-                onIntent={preloadDetails}
                 onOpen={(opener) => {
                   openerRef.current = opener;
                   setDetails({ template, isOpen: true });
@@ -127,11 +124,21 @@ export function TemplateGallery({ variant = 'public', initialCategory }: Templat
           </div>
         )}
         {details ? (
-          <TemplateDetails
-            {...details}
-            onClose={() => setDetails({ ...details, isOpen: false })}
-            openerRef={openerRef}
-          />
+          <Suspense
+            fallback={
+              details.isOpen ? (
+                <TemplateDetailsLoading
+                  name={textOf(details.template).name}
+                  onClose={() => {
+                    closeDetails();
+                    openerRef.current?.focus();
+                  }}
+                />
+              ) : null
+            }
+          >
+            <TemplateDetails {...details} onClose={closeDetails} openerRef={openerRef} />
+          </Suspense>
         ) : null}
       </div>
     </div>

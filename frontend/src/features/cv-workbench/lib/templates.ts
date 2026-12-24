@@ -31,12 +31,11 @@ export interface CvTemplate {
   fontFamily: 'serif' | 'sans' | 'mono';
   fontName: string;
   columns: 1 | 2;
-  /** Whether applicant tracking systems (ATS) read its text in the right order. */
+  /** One column and no sidebar, so an applicant tracking system (ATS) reads the text from top to bottom. */
   atsSafe: boolean;
   recommended: boolean;
   badge: string;
   tags: string[];
-  features: string[];
   themeColor: string;
   imageUrl: string;
   /** Localised feature bullets (`common.photoTemplates.features.<key>`); photo templates only. */
@@ -64,12 +63,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: true,
     badge: 'Classic',
     tags: ['ATS Readable', '1-Column', 'Serif Typography', 'Classic'],
-    features: [
-      'One column, so applicant tracking systems read it from top to bottom',
-      'Classical serif typographic hierarchy with generous reading line-length',
-      'Ruled section headings with standard names',
-      'Optimized for multi-page document pagination without header orphans',
-    ],
     themeColor: '#1e293b',
     imageUrl: '/templates/previews/harvard-ats-clean.webp',
   },
@@ -92,11 +85,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Modern Sans',
     tags: ['Modern Sans', 'Left Stripe', 'Impact Focused', '1-Column'],
-    features: [
-      'High-contrast neutral sans-serif typography for effortless screen scanning',
-      'Left vertical header stripe framing candidate identity cleanly',
-      'Quantified achievement highlights styled for rapid reading',
-    ],
     themeColor: '#0ea5e9',
     imageUrl: '/templates/previews/tech-minimal.webp',
   },
@@ -110,7 +98,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     industryLabel: 'Engineering & SRE',
     collection: 'creative',
     description:
-      'Dark-surface developer monospace design with CLI prompt indicators (`>` and `##`), luminous emerald ink on deep obsidian paper, and crisp vector text extractability.',
+      'Dark-surface developer monospace design with CLI prompt indicators (`>` and `##`), luminous emerald ink on deep obsidian paper, and selectable text.',
     bestFor: 'Systems Engineers, Kernel/eBPF Developers, DevOps/SRE, Security Researchers',
     fontFamily: 'mono',
     fontName: 'JetBrains Mono',
@@ -119,11 +107,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Dark Terminal',
     tags: ['Monospace', 'Dark Mode', 'Systems & SRE', 'CLI Style'],
-    features: [
-      'Obsidian background with crisp phosphor emerald monospace typography',
-      'Command-line prompt indicators for candidate header and sections',
-      'Selectable text that applicant tracking systems can read',
-    ],
     themeColor: '#10b981',
     imageUrl: '/templates/previews/terminal-noir.webp',
   },
@@ -146,11 +129,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Executive Level',
     tags: ['Leadership', 'Serif', 'Quote Summary', 'Board Ready'],
-    features: [
-      'Left-bordered executive profile callout emphasizing leadership mandate',
-      'Centered typographic section dividers with refined letter-spacing',
-      'Generous reading margins suited for senior career narratives',
-    ],
     themeColor: '#7c3aed',
     imageUrl: '/templates/previews/executive-serif.webp',
   },
@@ -173,11 +151,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Maximum Density',
     tags: ['High Density', 'Space Saver', 'Compact Margins', 'Skills Grid'],
-    features: [
-      'Tighter 12mm margin box maximizing printable surface on A4/Letter',
-      'Split header putting contact links beside name & headline',
-      '2-column skills matrix fitting 35+ competencies cleanly',
-    ],
     themeColor: '#f59e0b',
     imageUrl: '/templates/previews/compact-dense.webp',
   },
@@ -196,15 +169,10 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     fontFamily: 'sans',
     fontName: 'Liberation Sans / Inter',
     columns: 2,
-    atsSafe: true,
+    atsSafe: false,
     recommended: false,
     badge: 'Visual Impact',
     tags: ['2-Column Hybrid', 'Tinted Sidebar', 'Skill Pills', 'Portfolio Ready'],
-    features: [
-      'Balanced 33/67 sidebar-to-narrative ratio',
-      'Pill-styled competency badges for fast visual scanning',
-      'Dedicated sidebar panel for skills, languages, certs & awards',
-    ],
     themeColor: '#6366f1',
     imageUrl: '/templates/previews/modern-split.webp',
   },
@@ -223,15 +191,10 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     fontFamily: 'sans',
     fontName: 'Liberation Sans / Helvetica',
     columns: 2,
-    atsSafe: true,
+    atsSafe: false,
     recommended: false,
     badge: 'Corporate',
     tags: ['2-Column', 'Hairline Divider', 'Finance', 'Consulting'],
-    features: [
-      'Clean hairline sidebar separation for effortless print clarity',
-      'Understated emerald accents preserving executive restraint',
-      'Linear text flow optimized for modern PDF extractors',
-    ],
     themeColor: '#059669',
     imageUrl: '/templates/previews/corporate-clean.webp',
   },
@@ -254,11 +217,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Editorial',
     tags: ['1-Column', 'Editorial', 'Serif', 'Creative'],
-    features: [
-      'Magazine-style uppercase kicker & italic serif masthead',
-      'Clean typography without heavy borders or boxes',
-      'Standfirst italicized summary introduction',
-    ],
     themeColor: '#d97706',
     imageUrl: '/templates/previews/editorial-kicker.webp',
   },
@@ -283,11 +241,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Timeline',
     tags: ['Reactive Resume', '2-Column', 'Timeline', 'Skill Pills'],
-    features: [
-      'Vertical timeline rail with circular milestone indicators',
-      'Centered header spanning both columns cleanly',
-      'Rounded competency chips in the left column',
-    ],
     themeColor: '#0284c7',
     imageUrl: '/templates/previews/azurill.webp',
   },
@@ -310,11 +263,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Labeled Rows',
     tags: ['Reactive Resume', '1-Column', 'Labeled Rows', 'ATS Safe'],
-    features: [
-      'Two-zone 25/75 horizontal section rows separated by hairline rules',
-      'Balanced visual structure with 1-column reading order',
-      'Executive restraint suited for corporate & consulting roles',
-    ],
     themeColor: '#334155',
     imageUrl: '/templates/previews/bronzor.webp',
   },
@@ -337,11 +285,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Right Sidebar',
     tags: ['Reactive Resume', '2-Column', 'Right Sidebar', 'Color Band'],
-    features: [
-      'High-contrast inverted white typography inside the primary sidebar',
-      'Asymmetric main-only header placement balancing visual weight',
-      'Auto contrast adaptation when choosing custom accent colors',
-    ],
     themeColor: '#15803d',
     imageUrl: '/templates/previews/chikorita.webp',
   },
@@ -364,11 +307,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Sidebar Header',
     tags: ['Reactive Resume', '2-Column', 'Tinted Sidebar', 'Data Science'],
-    features: [
-      'Sidebar-anchored header leaving full vertical height for experience',
-      'Accent left-bar section headings across the main narrative column',
-      'Compact teal-tinted credential & competency column',
-    ],
     themeColor: '#0f766e',
     imageUrl: '/templates/previews/ditgar.webp',
   },
@@ -391,11 +329,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Header Band',
     tags: ['Reactive Resume', '2-Column', 'Header Band', 'Classic'],
-    features: [
-      'Full-width cobalt header band framing name, role & contacts',
-      'Crisp unboxed dual columns underneath for generous density',
-      'Readable white-on-color masthead with automatic contrast logic',
-    ],
     themeColor: '#1d4ed8',
     imageUrl: '/templates/previews/ditto.webp',
   },
@@ -418,11 +351,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Summary Card',
     tags: ['Reactive Resume', '2-Column', 'Summary Card', 'Indigo'],
-    features: [
-      'Solid accent header box embedded directly inside the left sidebar',
-      'Highlighted summary callout box drawing immediate recruiter eye',
-      'Rounded indigo competency pills in the sidebar',
-    ],
     themeColor: '#4338ca',
     imageUrl: '/templates/previews/gengar.webp',
   },
@@ -445,11 +373,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Minimal Slate',
     tags: ['Reactive Resume', '2-Column', 'Minimal', 'Legal & Finance'],
-    features: [
-      'Neutral cool-slate sidebar panel with subtle contrast',
-      'Clean borderless section headers letting typography breathe',
-      'Centered identity card anchored at top-left',
-    ],
     themeColor: '#475569',
     imageUrl: '/templates/previews/glalie.webp',
   },
@@ -472,11 +395,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Compact ATS',
     tags: ['Reactive Resume', '1-Column', 'ATS Friendly', 'Compact'],
-    features: [
-      'Single-column reading order that applicant tracking systems can follow',
-      'Distinctive magenta accent bar along the left of the header',
-      'Centered ruled headings creating crisp page rhythm',
-    ],
     themeColor: '#be185d',
     imageUrl: '/templates/previews/kakuna.webp',
   },
@@ -499,11 +417,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Framed Cards',
     tags: ['Reactive Resume', '1-Column', 'Card Layout', 'Structured'],
-    features: [
-      'Outlines every resume section in a balanced hairline frame',
-      'Top pill-legend headers giving each card clear visual boundaries',
-      'Single-column flow that applicant tracking systems can follow',
-    ],
     themeColor: '#1e40af',
     imageUrl: '/templates/previews/lapras.webp',
   },
@@ -526,11 +439,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Calm Earth',
     tags: ['Reactive Resume', '2-Column', 'Tinted Header', 'Healthcare'],
-    features: [
-      'Soft pastel header banner gentle on both screen and print',
-      'Right-aligned tinted sidebar balancing credentials & languages',
-      'Accessible typography tuned for humanities & healthcare CVs',
-    ],
     themeColor: '#3f6212',
     imageUrl: '/templates/previews/leafish.webp',
   },
@@ -553,11 +461,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Compact Split',
     tags: ['Reactive Resume', '1-Column', 'Compact', 'ATS Friendly'],
-    features: [
-      'Split header maximizing vertical space on a single A4 sheet',
-      'Sharp crimson ruled headings separating career blocks cleanly',
-      'Dense 1.3 line-height engineered for 1-page applications',
-    ],
     themeColor: '#991b1b',
     imageUrl: '/templates/previews/meowth.webp',
   },
@@ -580,11 +483,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Versatile',
     tags: ['Reactive Resume', '1-Column', 'Monochrome', 'ATS Readable'],
-    features: [
-      'Top-to-bottom structure in pure ink sans-serif',
-      'Left-aligned modern masthead for effortless F-pattern scanning',
-      'Zero distractions between recruiter and career achievements',
-    ],
     themeColor: '#0f172a',
     imageUrl: '/templates/previews/onyx.webp',
   },
@@ -607,11 +505,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Double Rule',
     tags: ['Reactive Resume', '1-Column', 'Serif', 'Finance & IB'],
-    features: [
-      'Signature double-underline section dividers',
-      'Formal centered header',
-      'Single column from top to bottom',
-    ],
     themeColor: '#111827',
     imageUrl: '/templates/previews/persian.webp',
   },
@@ -634,11 +527,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Bold Banner',
     tags: ['Reactive Resume', '2-Column', 'Amber Banner', 'Startup'],
-    features: [
-      'Main-column solid banner creating immediate visual focal point',
-      'Unboxed 32% left sidebar keeping secondary skills organized',
-      'Pill skill badges echoing warm amber accent palette',
-    ],
     themeColor: '#d97706',
     imageUrl: '/templates/previews/pikachu.webp',
   },
@@ -661,11 +549,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Ruled Form',
     tags: ['Reactive Resume', '1-Column', 'Ruled Grid', 'Structured Form'],
-    features: [
-      'Bordered boxed-grid header isolating candidate details & contacts',
-      'Solid cobalt title bars framing bordered content cells',
-      'Ultra-organized tabular aesthetic for engineering & operations',
-    ],
     themeColor: '#0369a1',
     imageUrl: '/templates/previews/porygon.webp',
   },
@@ -688,11 +571,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Airy Minimal',
     tags: ['Reactive Resume', '1-Column', 'Minimalist', 'Whitespace'],
-    features: [
-      'Wide 18mm margins and generous whitespace for relaxed scanning',
-      'Zero border noise—pure typographic contrast and rhythm',
-      'Single-column reading order that applicant tracking systems can follow',
-    ],
     themeColor: '#374151',
     imageUrl: '/templates/previews/rhyhorn.webp',
   },
@@ -715,11 +593,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Top Accent Bar',
     tags: ['Reactive Resume', '1-Column', 'Top Accent', 'Executive'],
-    features: [
-      'Signature solid accent stripe repeated cleanly across pages',
-      'Top-ruled section headers creating magazine-like structure',
-      'Clean single-column flow',
-    ],
     themeColor: '#dc2626',
     imageUrl: '/templates/previews/scizor.webp',
   },
@@ -742,11 +615,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Magazine',
     tags: ['Reactive Resume', '1-Column', 'Editorial', 'Serif'],
-    features: [
-      'Contrasting uppercase role kicker above expressive serif title',
-      'Standfirst italicized summary introduction',
-      'Borderless layout driven strictly by serif typographic hierarchy',
-    ],
     themeColor: '#9f1239',
     imageUrl: '/templates/previews/smeargle.webp',
   },
@@ -771,11 +639,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Creative · Swiss',
     tags: ['Swiss Style', '2-Column', 'Numbered Sections', 'Modernist'],
-    features: [
-      'Sequential 01 / 02 / 03 numbered section indices',
-      'Bold Swiss masthead with top crimson accent bar',
-      'Clean hairline-separated sidebar with pill competency tags',
-    ],
     themeColor: '#dc2626',
     imageUrl: '/templates/previews/swiss-grid.webp',},
   {
@@ -797,11 +660,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Creative · Dark Gold',
     tags: ['Dark Mode', 'Gold Accent', '2-Column', 'Portfolio'],
-    features: [
-      'True dark-paper canvas with dual charcoal tones & gold hairlines',
-      'Sidebar-anchored header leaving spacious right narrative column',
-      'Selectable vector PDF text with dark-surface focus overlay support',
-    ],
     themeColor: '#d4af37',
     imageUrl: '/templates/previews/monolith-dark.webp',},
   {
@@ -823,11 +681,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Creative · Ribbon',
     tags: ['2-Column', 'Dark Ribbon', 'Pill Headings', 'Coral'],
-    features: [
-      'High-impact charcoal ribbon framing name, title & links',
-      'Soft pill-badge section titles replacing harsh divider lines',
-      'Rounded competency pills matching the warm coral accent',
-    ],
     themeColor: '#ea580c',
     imageUrl: '/templates/previews/ribbon-creative.webp',},
   {
@@ -849,11 +702,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Creative · ATS Safe',
     tags: ['1-Column', 'Timeline', 'ATS Friendly', 'Skill Pills'],
-    features: [
-      'Continuous timeline dots along Work Experience & Projects',
-      'Bold vertical left-stripe header and section headings',
-      'Single-column structure that applicant tracking systems can follow',
-    ],
     themeColor: '#4f46e5',
     imageUrl: '/templates/previews/timeline-atlas.webp',},
   {
@@ -875,11 +723,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Creative · Brutalist',
     tags: ['Monospace', 'Neo-Brutalist', 'Warm Paper', 'Framed Cards'],
-    features: [
-      'Warm newsprint background reducing harsh screen glare',
-      'Sharp 0px-radius 1.8pt header box & card borders',
-      'Monospace skill badges in single-column ATS order',
-    ],
     themeColor: '#09090b',
     imageUrl: '/templates/previews/brutalist-mono.webp',},
   {
@@ -901,11 +744,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'Creative · Nordic',
     tags: ['Warm Paper', 'Right Sidebar', 'Pastel Pills', 'Scandinavian'],
-    features: [
-      'Soft alabaster & sandstone dual surfaces comfortable to read',
-      'Terracotta pill-badge section titles and skill tags',
-      'Harmonious right-hand sidebar for credentials and languages',
-    ],
     themeColor: '#c2410c',
     imageUrl: '/templates/previews/nordic-pastel.webp',},
 

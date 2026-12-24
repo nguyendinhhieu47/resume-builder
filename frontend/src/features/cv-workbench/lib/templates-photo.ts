@@ -24,21 +24,6 @@ export const PHOTO_FEATURE_KEYS = [
 
 export type PhotoFeatureKey = (typeof PHOTO_FEATURE_KEYS)[number];
 
-const FEATURE_TEXT_EN: Record<PhotoFeatureKey, string> = {
-  fullSidebar: 'Colour sidebar runs the full height of every page',
-  photo: 'Portrait photo slot (hidden automatically when no photo is added)',
-  iconContacts: 'Phone, email, date of birth and address with icons',
-  objective: 'Career objective shown as its own section',
-  atsFriendly: 'Reads well in applicant tracking systems',
-  starRatings: 'Skill levels shown as stars',
-  skillChips: 'Skills shown as chips',
-  timeline: 'Work experience on a vertical timeline',
-  twoTone: 'Two-colour header split by a diagonal',
-  serif: 'Classic serif typography',
-  graduateOrder: 'Matching sample CV puts education and activities first',
-  colorChange: 'Pick any colour; text colours adjust automatically',
-};
-
 type PhotoEntry = Pick<
   CvTemplate,
   'id' | 'name' | 'subtitle' | 'industry' | 'industryLabel' | 'description' | 'bestFor' | 'fontFamily' | 'columns' | 'atsSafe' | 'themeColor'
@@ -53,7 +38,6 @@ function entry(e: PhotoEntry): CvTemplate {
     fontName: e.fontFamily === 'serif' ? 'Liberation Serif / Times' : 'Liberation Sans / Arial',
     recommended: false,
     badge: e.atsSafe ? 'ATS Friendly' : 'Photo CV',
-    features: e.featureKeys.map((k) => FEATURE_TEXT_EN[k]),
     imageUrl: `/templates/previews/${e.id}.webp`,
   };
 }
@@ -114,10 +98,10 @@ export const PHOTO_TEMPLATES: CvTemplate[] = [
     bestFor: 'Sales, customer relations, office roles',
     fontFamily: 'sans',
     columns: 2,
-    atsSafe: true,
+    atsSafe: false,
     themeColor: '#6d9cc0',
-    featureKeys: ['atsFriendly', 'photo', 'iconContacts', 'objective', 'colorChange'],
-    tags: ['ATS friendly', 'Photo', '2-Column'],
+    featureKeys: ['photo', 'iconContacts', 'objective', 'colorChange'],
+    tags: ['Photo', '2-Column', 'Fine divider'],
   }),
   entry({
     id: 'photo-band',
@@ -140,7 +124,7 @@ export const PHOTO_TEMPLATES: CvTemplate[] = [
     subtitle: 'One column, photo and a single contact line',
     industry: 'finance',
     industryLabel: 'Accounting & Finance',
-    description: 'One-column layout with a photo, accent name and one contact line including date of birth. The most parser-friendly of the set.',
+    description: 'One-column layout with a photo, accent name and one contact line including date of birth.',
     bestFor: 'Accounting, finance, administration',
     fontFamily: 'sans',
     columns: 1,
@@ -249,10 +233,10 @@ export const PHOTO_TEMPLATES: CvTemplate[] = [
     bestFor: 'IT, engineering, any formal application',
     fontFamily: 'sans',
     columns: 2,
-    atsSafe: true,
+    atsSafe: false,
     themeColor: '#555555',
-    featureKeys: ['atsFriendly', 'photo', 'iconContacts', 'objective', 'colorChange'],
-    tags: ['ATS friendly', 'Photo', 'Minimal'],
+    featureKeys: ['photo', 'iconContacts', 'objective', 'colorChange'],
+    tags: ['Photo', '2-Column', 'Minimal'],
   }),
   entry({
     id: 'photo-twotone',

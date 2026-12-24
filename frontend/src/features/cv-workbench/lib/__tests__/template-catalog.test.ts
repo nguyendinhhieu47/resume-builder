@@ -18,13 +18,22 @@ const messagesDir = resolve(import.meta.dirname, '../../../../i18n/messages');
 const publicDir = resolve(import.meta.dirname, '../../../../../public');
 const ownTemplates = RESUME_TEMPLATES.filter((tpl) => tpl.category !== 'photo');
 
-/** A company that vouches for a template, or a parse rate nobody measured. */
+/** Somebody who vouches for a template, a parse rate nobody measured, or a promise about its reader. */
 const UNBACKED =
-  /certifi|recommended|vetted|preferred by|popular|proven|gold standard|faang|fortune 500|workday|greenhouse|taleo|\blever\b|wall street|harvard university|\d+ ?% ?(ats|parse|single|vector)|every ats/i;
+  /certifi|recommended|vetted|preferred by|popular|proven|gold standard|faang|fortune 500|workday|greenhouse|taleo|\blever\b|wall street|harvard university|\d+ ?% ?(ats|parse|single|vector)|every ats|recruiter(?!s\b)|extract(or|ab|ion)|parser|optimi[sz]ed (for|by)|guarantee|\beyes?\b|f-pattern/i;
 
 test('the catalog claims no certification, recommendation or measured parse rate', () => {
   for (const tpl of RESUME_TEMPLATES) {
     assert.doesNotMatch(JSON.stringify(Object.values(tpl)), UNBACKED, tpl.id);
+  }
+});
+
+test('only a template with one column and no sidebar is said to read well in an ATS', () => {
+  for (const tpl of RESUME_TEMPLATES) {
+    const { columns, layoutMode, sidebarStyle } = TEMPLATE_SPECS[tpl.id];
+    const isSingle = columns === 1 && layoutMode !== 'two-col' && sidebarStyle === 'none';
+    assert.equal(tpl.atsSafe, isSingle, tpl.id);
+    if (!isSingle) assert.doesNotMatch(JSON.stringify(tpl), /\bats\b|applicant tracking|atsFriendly/i, tpl.id);
   }
 });
 

@@ -1,0 +1,66 @@
+/* A narrow window: where the sheet will slide up. */
+.loading {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--md-sys-z-index-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+  padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px)) 24px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0 0;
+  background-color: var(--md-sys-color-surface-container-low);
+  box-shadow: var(--md-sys-elevation-level3);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* The width at which the details stand beside the grid: see PANEL_QUERY in template-details.tsx. */
+@media (min-width: 1200px) {
+  .loading {
+    position: sticky;
+    top: var(--gallery-sticky-top);
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: auto;
+    flex: none;
+    width: 340px;
+    margin: 0;
+    padding: 18px 14px 24px 18px;
+    border-radius: var(--md-sys-shape-corner-extra-large);
+    box-shadow: none;
+  }
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.loading .name {
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: 800;
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  overflow-wrap: break-word;
+}
+
+.loading .status {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+@media (forced-colors: active) {
+  .loading {
+    border-color: CanvasText;
+  }
+}

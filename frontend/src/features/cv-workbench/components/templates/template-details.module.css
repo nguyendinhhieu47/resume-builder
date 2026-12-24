@@ -6,7 +6,7 @@
   flex: none;
   flex-direction: column;
   width: 340px;
-  /* Its largest height is set in use-fit-viewport.ts. */
+  /* Its largest height and `data-cramped` are set in use-panel-fit.ts. */
   overflow: hidden;
   border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-extra-large);
@@ -60,8 +60,21 @@
   padding: 12px 18px 18px;
 }
 
+/* The choices and Create do not fit together: all of it scrolls, and Create comes after them. */
+.panel[data-cramped] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.panel[data-cramped] .content {
+  flex: none;
+  overflow-y: visible;
+}
+
 /* ── Content ──────────────────────────────────────────────── */
-.content {
+.content,
+.choices {
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -99,6 +112,11 @@
   text-align: start;
 }
 
+.ats.ats[data-status] {
+  --badge-container-color: var(--status-container);
+  --badge-content-color: var(--on-status-container);
+}
+
 .ats svg {
   flex: none;
   width: 14px;
@@ -127,20 +145,55 @@
   min-width: 0;
 }
 
+.choice .segments {
+  width: calc(100% + 2 * var(--segment-ring-room));
+}
+
+.choice .segments > * {
+  flex: 1 0 auto;
+}
+
+.industry {
+  min-width: 0;
+  /* In the sheet the Create button lies over the end of what scrolls. */
+  scroll-margin-bottom: 112px;
+}
+
+.panel .industry {
+  scroll-margin-bottom: 0;
+}
+
 .hint {
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-body-small-size);
   line-height: var(--md-sys-typescale-body-small-line-height);
 }
 
-/* In a low window the choices below come into view sooner. */
-@media (max-height: 899px) {
+/* In a low window the choices go before the picture, which is on the card as well. */
+@media (max-height: 1099px) {
   .panel .preview {
     padding: 12px;
   }
 
   .panel .sheet {
     width: 96px;
+  }
+}
+
+@media (max-height: 859px) {
+  .panel .preview {
+    display: none;
+  }
+}
+
+@media (max-height: 699px) {
+  .panel .content,
+  .panel .choices {
+    gap: 12px;
+  }
+
+  .panel .footer {
+    padding-block: 8px 12px;
   }
 }
 
