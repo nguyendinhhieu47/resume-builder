@@ -96,19 +96,10 @@
     "targetRoles": "추천 직무",
     "useTemplateAndCreate": "이 템플릿으로 이력서 만들기"
   },
-  "blog": {
-    "sectionBar": "아티클 & 가이드",
-    "sectionBadge": "이력서 작성 팁 & 아키텍처 노트",
-    "heroTitle": "실전 가이드 &",
-    "heroTitleAccent": "아키텍처 노트.",
-    "heroDesc": "읽기 쉬운 이력서 작성법, ATS의 PDF 파싱 원리, EzCV의 클라이언트 렌더링 구조에 대한 실용적인 글들입니다."
-  },
   "blogPage": {
     "fallbackNotice": "안내: 가이드 본문은 현재 영어와 베트남어로 제공됩니다.",
     "hero": {
-      "title": "이력서",
-      "titleAccent": "작성 가이드.",
-      "desc": "이력서 구성, 돋보이는 성과 작성법, ATS(지원자 추적 시스템) 대응, 공고별 맞춤화까지 다룹니다."
+      "title": "이력서 작성 가이드"
     },
     "categories": {
       "basics": "기본",
@@ -116,12 +107,13 @@
       "writing": "작성법"
     },
     "filterBar": {
-      "all": "전체 가이드",
+      "all": "전체",
       "categoriesAria": "가이드 카테고리",
       "searchPlaceholder": "가이드 검색...",
       "searchAria": "가이드 검색",
       "showingSummary": "전체 {total}개 중 {visible}개 표시",
-      "empty": "검색과 일치하는 가이드가 없습니다."
+      "empty": "검색과 일치하는 가이드가 없습니다.",
+      "clear": "검색어 지우기"
     },
     "card": {
       "readMinutes": "{minutes}분 분량"

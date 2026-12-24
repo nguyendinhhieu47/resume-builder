@@ -96,19 +96,10 @@
     "targetRoles": "適合對象",
     "useTemplateAndCreate": "套用範本並建立履歷"
   },
-  "blog": {
-    "sectionBar": "文章與指南",
-    "sectionBadge": "履歷技巧與系統架構筆記",
-    "heroTitle": "實用指南與",
-    "heroTitleAccent": "架構手記。",
-    "heroDesc": "分享履歷結構設計、ATS 解析原理以及 EzCV 瀏覽器端渲染架構的實戰心得。"
-  },
   "blogPage": {
     "fallbackNotice": "提示：指南內文目前提供英文與越南語版本。",
     "hero": {
-      "title": "履歷",
-      "titleAccent": "寫作指南。",
-      "desc": "如何安排履歷結構、寫出亮眼的成果、通過 ATS 篩選，並針對每個職缺調整履歷。"
+      "title": "履歷寫作指南"
     },
     "categories": {
       "basics": "基礎",
@@ -116,12 +107,13 @@
       "writing": "寫作"
     },
     "filterBar": {
-      "all": "全部指南",
+      "all": "全部",
       "categoriesAria": "指南分類",
       "searchPlaceholder": "搜尋指南...",
       "searchAria": "搜尋指南",
       "showingSummary": "顯示 {visible} / {total} 篇指南",
-      "empty": "沒有符合搜尋條件的指南。"
+      "empty": "沒有符合搜尋條件的指南。",
+      "clear": "清除搜尋"
     },
     "card": {
       "readMinutes": "閱讀約 {minutes} 分鐘"

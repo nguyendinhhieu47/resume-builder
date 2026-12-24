@@ -96,19 +96,10 @@
     "targetRoles": "Best For",
     "useTemplateAndCreate": "Use Template & Create CV"
   },
-  "blog": {
-    "sectionBar": "ARTICLES & GUIDES",
-    "sectionBadge": "RESUME TIPS & ARCHITECTURE NOTES",
-    "heroTitle": "Guides &",
-    "heroTitleAccent": "Architecture Notes.",
-    "heroDesc": "Practical notes on writing clearer resumes, how applicant tracking systems read PDFs, and how EzCV is built."
-  },
   "blogPage": {
     "fallbackNotice": "",
     "hero": {
-      "title": "Resume writing",
-      "titleAccent": "guides.",
-      "desc": "How to structure a resume, write achievements that stand out, pass applicant tracking systems, and tailor each application to the job."
+      "title": "Resume writing guides"
     },
     "categories": {
       "basics": "Basics",
@@ -116,12 +107,13 @@
       "writing": "Writing"
     },
     "filterBar": {
-      "all": "All guides",
+      "all": "All",
       "categoriesAria": "Guide categories",
       "searchPlaceholder": "Search guides...",
       "searchAria": "Search guides",
       "showingSummary": "Showing {visible} of {total} guides",
-      "empty": "No guides match your search."
+      "empty": "No guides match your search.",
+      "clear": "Clear search"
     },
     "card": {
       "readMinutes": "{minutes} min read"

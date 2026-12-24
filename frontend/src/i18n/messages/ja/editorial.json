@@ -96,19 +96,10 @@
     "targetRoles": "おすすめの職種",
     "useTemplateAndCreate": "このテンプレートで作成"
   },
-  "blog": {
-    "sectionBar": "記事 & ガイド",
-    "sectionBadge": "履歴書のコツ & システム設計ノート",
-    "heroTitle": "実践ガイド &",
-    "heroTitleAccent": "アーキテクチャ解説。",
-    "heroDesc": "伝わる履歴書の書き方、ATS の PDF 解析仕組み、および EzCV の技術構成についての実践的ノート。"
-  },
   "blogPage": {
     "fallbackNotice": "注記：ガイドの本文は現在、英語とベトナム語で提供しています。",
     "hero": {
-      "title": "履歴書の",
-      "titleAccent": "書き方ガイド。",
-      "desc": "履歴書の構成、伝わる実績の書き方、ATS（応募者追跡システム）対策、求人ごとの最適化までを解説します。"
+      "title": "履歴書の書き方ガイド"
     },
     "categories": {
       "basics": "基本",
@@ -116,12 +107,13 @@
       "writing": "書き方"
     },
     "filterBar": {
-      "all": "すべてのガイド",
+      "all": "すべて",
       "categoriesAria": "ガイドのカテゴリ",
       "searchPlaceholder": "ガイドを検索...",
       "searchAria": "ガイドを検索",
       "showingSummary": "{total} 件中 {visible} 件を表示",
-      "empty": "検索に一致するガイドはありません。"
+      "empty": "検索に一致するガイドはありません。",
+      "clear": "検索をクリア"
     },
     "card": {
       "readMinutes": "{minutes} 分で読めます"
