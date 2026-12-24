@@ -69,6 +69,19 @@ SET sessions_valid_after = clock_timestamp()
 WHERE id = $1
 RETURNING sessions_valid_after;
 
+-- name: MarkUserEmailVerified :execrows
+UPDATE users
+SET email_verified_at = sqlc.arg(at)::timestamptz,
+    updated_at = NOW()
+WHERE id = $1 AND email = sqlc.arg(email)::text AND email_verified_at IS NULL;
+
+-- name: ResetUserPassword :execrows
+UPDATE users
+SET password_hash = sqlc.arg(password_hash)::text,
+    email_verified_at = COALESCE(email_verified_at, sqlc.arg(at)::timestamptz),
+    updated_at = NOW()
+WHERE id = $1 AND email = sqlc.arg(email)::text;
+
 -- name: SaveRefreshToken :exec
 INSERT INTO refresh_tokens (user_id, family_id, token_hash, expires_at)
 VALUES ($1, $2, $3, $4);

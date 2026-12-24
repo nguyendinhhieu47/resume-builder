@@ -19,6 +19,7 @@ type RegisterRequest struct {
 	Name     string `json:"name"`
 	Email    string `json:"email"`
 	Password string `json:"password"`
+	Locale   string `json:"locale"`
 }
 
 type LoginRequest struct {
@@ -32,16 +33,32 @@ type RefreshRequest struct {
 }
 
 type UserDTO struct {
-	ID          uuid.UUID `json:"id"`
-	Email       string    `json:"email"`
-	Username    string    `json:"username"`
-	Name        string    `json:"name"`
-	Role        string    `json:"role"`
-	IsAnonymous bool      `json:"isAnonymous"`
-	AvatarURL   *string   `json:"avatarUrl"`
-	TotpEnabled bool      `json:"totpEnabled"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	ID            uuid.UUID `json:"id"`
+	Email         string    `json:"email"`
+	Username      string    `json:"username"`
+	Name          string    `json:"name"`
+	Role          string    `json:"role"`
+	IsAnonymous   bool      `json:"isAnonymous"`
+	AvatarURL     *string   `json:"avatarUrl"`
+	TotpEnabled   bool      `json:"totpEnabled"`
+	CreatedAt     time.Time `json:"createdAt"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+	EmailVerified bool      `json:"emailVerified"`
+	// EmailServiceEnabled is a fact about the server: without it nothing asks
+	// the user to confirm their address.
+	EmailServiceEnabled bool `json:"emailServiceEnabled"`
+}
+
+// MeDTO is the user plus the codes it is waiting on.
+type MeDTO struct {
+	UserDTO
+	PendingEmail      *string    `json:"pendingEmail"`
+	ResendAvailableAt *time.Time `json:"resendAvailableAt"`
+}
+
+type RegisterResponseDTO struct {
+	AuthResponseDTO
+	VerificationSent bool `json:"verificationSent"`
 }
 
 type AuthResponseDTO struct {
@@ -55,7 +72,7 @@ type GuestSummaryDTO struct {
 	ApplicationsCount int `json:"applicationsCount"`
 }
 
-func toUserDTO(u domain.User) UserDTO {
+func (h *Handler) userDTO(u domain.User) UserDTO {
 	return UserDTO{
 		ID:          u.ID,
 		Email:       u.Email,
@@ -67,7 +84,14 @@ func toUserDTO(u domain.User) UserDTO {
 		TotpEnabled: u.TotpEnabled,
 		CreatedAt:   u.CreatedAt,
 		UpdatedAt:   u.UpdatedAt,
+
+		EmailVerified:       u.EmailVerifiedAt != nil,
+		EmailServiceEnabled: h.service.EmailEnabled(),
 	}
+}
+
+func (h *Handler) authDTO(s app.AuthSession) AuthResponseDTO {
+	return AuthResponseDTO{AccessToken: s.AccessToken, RefreshToken: s.RefreshToken, User: h.userDTO(s.User)}
 }
 
 // RateLimiters holds the auth endpoint policies. A nil Store disables them.
@@ -78,6 +102,14 @@ type RateLimiters struct {
 	LoginEmail ratelimit.Policy
 	RegisterIP ratelimit.Policy
 	RefreshIP  ratelimit.Policy
+	// EmailIP limits the emails of every kind one address may ask for.
+	EmailIP         ratelimit.Policy
+	EmailVerifyHour ratelimit.Policy
+	EmailVerifyDay  ratelimit.Policy
+	EmailResetHour  ratelimit.Policy
+	EmailResetDay   ratelimit.Policy
+	// EmailCodeIP limits how many codes one address may try.
+	EmailCodeIP ratelimit.Policy
 }
 
 type Handler struct {
@@ -85,6 +117,9 @@ type Handler struct {
 	jwtSecret string
 	userCheck middleware.SessionChecker
 	limiters  RateLimiters
+	// The shortest time forgot and reset take to answer.
+	forgotMin time.Duration
+	resetMin  time.Duration
 }
 
 func NewHandler(service *app.Service, jwtSecret string, userCheck middleware.SessionChecker, limiters ...RateLimiters) *Handler {
@@ -97,6 +132,8 @@ func NewHandler(service *app.Service, jwtSecret string, userCheck middleware.Ses
 		jwtSecret: jwtSecret,
 		userCheck: userCheck,
 		limiters:  lim,
+		forgotMin: forgotMinDuration,
+		resetMin:  resetMinDuration,
 	}
 }
 
@@ -113,6 +150,10 @@ func (h *Handler) Routes() chi.Router {
 	r.With(requireAuth).Post("/logout", h.Logout)
 	r.With(requireAuth).Get("/me", h.Me)
 	r.With(requireAuth).Get("/guest/summary", h.GuestSummary)
+	r.With(requireAuth).Post("/email/verification/send", h.SendVerification)
+	r.With(requireAuth).Post("/email/verification/confirm", h.ConfirmEmail)
+	r.Post("/password/forgot", h.ForgotPassword)
+	r.Post("/password/reset", h.ResetPassword)
 	return r
 }
 
@@ -126,11 +167,7 @@ func (h *Handler) Guest(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, AuthResponseDTO{
-		AccessToken:  session.AccessToken,
-		RefreshToken: session.RefreshToken,
-		User:         toUserDTO(session.User),
-	})
+	httpx.WriteJSON(w, http.StatusCreated, h.authDTO(session))
 }
 
 func (h *Handler) GuestSummary(w http.ResponseWriter, r *http.Request) {
@@ -169,15 +206,15 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		Email:         req.Email,
 		Password:      req.Password,
 		CurrentUserID: currentUID,
+		Locale:        req.Locale,
 	})
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, AuthResponseDTO{
-		AccessToken:  session.AccessToken,
-		RefreshToken: session.RefreshToken,
-		User:         toUserDTO(session.User),
+	httpx.WriteJSON(w, http.StatusCreated, RegisterResponseDTO{
+		AuthResponseDTO:  h.authDTO(session),
+		VerificationSent: session.VerificationSent,
 	})
 }
 
@@ -215,11 +252,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, AuthResponseDTO{
-		AccessToken:  session.AccessToken,
-		RefreshToken: session.RefreshToken,
-		User:         toUserDTO(session.User),
-	})
+	httpx.WriteJSON(w, http.StatusOK, h.authDTO(session))
 }
 
 func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
@@ -242,11 +275,7 @@ func (h *Handler) Refresh(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, AuthResponseDTO{
-		AccessToken:  session.AccessToken,
-		RefreshToken: session.RefreshToken,
-		User:         toUserDTO(session.User),
-	})
+	httpx.WriteJSON(w, http.StatusOK, h.authDTO(session))
 }
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +289,19 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, toUserDTO(user))
+	requests, err := h.service.EmailRequests(r.Context(), user)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	out := MeDTO{UserDTO: h.userDTO(user)}
+	if requests.PendingEmail != "" {
+		out.PendingEmail = &requests.PendingEmail
+	}
+	if !requests.ResendAvailableAt.IsZero() {
+		out.ResendAvailableAt = &requests.ResendAvailableAt
+	}
+	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {

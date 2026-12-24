@@ -330,6 +330,55 @@ func (q *Queries) InvalidateUserSessions(ctx context.Context, id uuid.UUID) (*ti
 	return sessions_valid_after, err
 }
 
+const markUserEmailVerified = `-- name: MarkUserEmailVerified :execrows
+UPDATE users
+SET email_verified_at = $2::timestamptz,
+    updated_at = NOW()
+WHERE id = $1 AND email = $3::text AND email_verified_at IS NULL
+`
+
+type MarkUserEmailVerifiedParams struct {
+	ID    uuid.UUID
+	At    time.Time
+	Email string
+}
+
+func (q *Queries) MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVerifiedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markUserEmailVerified, arg.ID, arg.At, arg.Email)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const resetUserPassword = `-- name: ResetUserPassword :execrows
+UPDATE users
+SET password_hash = $2::text,
+    email_verified_at = COALESCE(email_verified_at, $3::timestamptz),
+    updated_at = NOW()
+WHERE id = $1 AND email = $4::text
+`
+
+type ResetUserPasswordParams struct {
+	ID           uuid.UUID
+	PasswordHash string
+	At           time.Time
+	Email        string
+}
+
+func (q *Queries) ResetUserPassword(ctx context.Context, arg ResetUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, resetUserPassword,
+		arg.ID,
+		arg.PasswordHash,
+		arg.At,
+		arg.Email,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const revokeAllRefreshTokensByUser = `-- name: RevokeAllRefreshTokensByUser :exec
 DELETE FROM refresh_tokens
 WHERE user_id = $1

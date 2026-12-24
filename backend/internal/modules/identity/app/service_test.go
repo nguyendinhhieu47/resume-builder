@@ -121,6 +121,29 @@ func (r *memUserRepo) InvalidateSessions(_ context.Context, id uuid.UUID) (time.
 	return cutoff, nil
 }
 
+func (r *memUserRepo) MarkEmailVerified(_ context.Context, id uuid.UUID, email string, at time.Time) (bool, error) {
+	u, ok := r.byID[id]
+	if !ok || u.Email != email || u.EmailVerifiedAt != nil {
+		return false, nil
+	}
+	u.EmailVerifiedAt = &at
+	r.byID[id], r.byEmail[u.Email] = u, u
+	return true, nil
+}
+
+func (r *memUserRepo) ResetPassword(_ context.Context, id uuid.UUID, email, hash string, at time.Time) (bool, error) {
+	u, ok := r.byID[id]
+	if !ok || u.Email != email {
+		return false, nil
+	}
+	u.PasswordHash = hash
+	if u.EmailVerifiedAt == nil {
+		u.EmailVerifiedAt = &at
+	}
+	r.byID[id], r.byEmail[u.Email] = u, u
+	return true, nil
+}
+
 func (r *memUserRepo) DeleteAnonymousInactive(_ context.Context, before time.Time) (int64, error) {
 	var count int64
 	for id, u := range r.byID {

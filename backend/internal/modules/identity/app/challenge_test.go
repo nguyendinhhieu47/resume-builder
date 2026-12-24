@@ -88,6 +88,12 @@ type fakeNotifier struct {
 	disabled bool
 	err      error
 	sent     []sentCode
+	notices  []sentNotice
+}
+
+type sentNotice struct {
+	to, locale string
+	kind       domain.NoticeKind
 }
 
 func (n *fakeNotifier) Enabled() bool { return !n.disabled }
@@ -100,8 +106,12 @@ func (n *fakeNotifier) SendCode(_ context.Context, to string, p domain.Challenge
 	return nil
 }
 
-func (n *fakeNotifier) SendNotice(context.Context, string, domain.NoticeKind, string) error {
-	return n.err
+func (n *fakeNotifier) SendNotice(_ context.Context, to string, k domain.NoticeKind, locale string) error {
+	if n.err != nil {
+		return n.err
+	}
+	n.notices = append(n.notices, sentNotice{to: to, kind: k, locale: locale})
+	return nil
 }
 
 type codeFixture struct {

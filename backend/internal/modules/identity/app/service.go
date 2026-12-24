@@ -24,6 +24,7 @@ type RegisterCommand struct {
 	Email         string
 	Password      string
 	CurrentUserID *uuid.UUID
+	Locale        string
 }
 
 type LoginCommand struct {
@@ -37,6 +38,8 @@ type AuthSession struct {
 	AccessToken  string
 	RefreshToken string
 	User         domain.User
+	// VerificationSent is set by Register when the confirm code was emailed.
+	VerificationSent bool
 }
 
 // Service implements application use cases for the Identity bounded context.
@@ -51,7 +54,9 @@ type Service struct {
 	challenges domain.ChallengeRepository
 	codes      domain.CodeHasher
 	notifier   domain.Notifier
-	now        func() time.Time
+	// Set by WithAgentAccess.
+	agents domain.AgentAccessRevoker
+	now    func() time.Time
 }
 
 func NewService(
@@ -126,6 +131,10 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 	var session AuthSession
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
 		if cmd.CurrentUserID != nil && *cmd.CurrentUserID != uuid.Nil {
+			// A failed upgrade rolls this back with everything else.
+			if revErr := s.revokeGuestTokens(txCtx, *cmd.CurrentUserID); revErr != nil {
+				return revErr
+			}
 			existing, getErr := s.users.GetByIDForUpdate(txCtx, *cmd.CurrentUserID)
 			if getErr == nil && existing.IsAnonymous {
 				if upErr := existing.Upgrade(cleanName, email, pwHash, time.Now().UTC()); upErr != nil {
@@ -134,9 +143,6 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 				upgraded, saveErr := s.users.Upgrade(txCtx, existing)
 				if saveErr != nil {
 					return saveErr
-				}
-				if revErr := s.tokens.RevokeAllByUser(txCtx, upgraded.ID); revErr != nil {
-					return revErr
 				}
 				issued, tokenErr := s.issueSessionInTx(txCtx, upgraded, uuid.New())
 				if tokenErr != nil {
@@ -165,6 +171,11 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 		session = issued
 		return nil
 	})
+	// Outside the transaction, and never a reason to fail the registration: a
+	// code that cannot be sent is logged by sendCode and can be asked for again.
+	if err == nil && s.EmailEnabled() {
+		session.VerificationSent = s.sendCode(ctx, session.User, domain.PurposeVerifyEmail, session.User.Email, cmd.Locale) == nil
+	}
 	return session, err
 }
 
@@ -191,6 +202,9 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 	var session AuthSession
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
 		if cmd.CurrentUserID != nil && *cmd.CurrentUserID != uuid.Nil && *cmd.CurrentUserID != user.ID {
+			if revErr := s.revokeGuestTokens(txCtx, *cmd.CurrentUserID); revErr != nil {
+				return revErr
+			}
 			guest, getErr := s.users.GetByIDForUpdate(txCtx, *cmd.CurrentUserID)
 			if getErr != nil && !errs.IsKind(getErr, errs.KindNotFound) {
 				return getErr
@@ -201,17 +215,26 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 						return trErr
 					}
 				}
-				if revErr := s.tokens.RevokeAllByUser(txCtx, guest.ID); revErr != nil {
-					return revErr
-				}
 				if delErr := s.users.DeleteByID(txCtx, guest.ID); delErr != nil {
 					return delErr
 				}
 			}
 		}
 
-		_ = s.users.Touch(txCtx, user.ID)
-		issued, tokenErr := s.issueSessionInTx(txCtx, user, uuid.New())
+		// The password was checked before this transaction. Touch takes the user
+		// row, which waits for a password reset in progress, so the read below
+		// sees its result and an overlapping login with the old password fails.
+		if touchErr := s.users.Touch(txCtx, user.ID); touchErr != nil {
+			return touchErr
+		}
+		current, getErr := s.users.GetByID(txCtx, user.ID)
+		if getErr != nil && !errs.IsKind(getErr, errs.KindNotFound) {
+			return getErr
+		}
+		if getErr != nil || current.PasswordHash != user.PasswordHash {
+			return errs.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password")
+		}
+		issued, tokenErr := s.issueSessionInTx(txCtx, current, uuid.New())
 		if tokenErr != nil {
 			return tokenErr
 		}
@@ -219,6 +242,20 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 		return nil
 	})
 	return session, err
+}
+
+// revokeGuestTokens revokes the refresh tokens of userID if it is a guest, and
+// does nothing for anyone else. Guest upgrade and merge call it before locking
+// the guest's row: the lock order of a refresh, whose reverse deadlocks with one.
+func (s *Service) revokeGuestTokens(txCtx context.Context, userID uuid.UUID) error {
+	user, err := s.users.GetByID(txCtx, userID)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return nil
+	}
+	if err != nil || !user.IsAnonymous {
+		return err
+	}
+	return s.tokens.RevokeAllByUser(txCtx, userID)
 }
 
 // Refresh rotates a refresh token atomically inside a UnitOfWork:

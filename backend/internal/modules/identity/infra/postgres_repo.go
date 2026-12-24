@@ -169,6 +169,31 @@ func (r *PostgresUserRepo) DeleteAnonymousInactive(ctx context.Context, before t
 	return rows, nil
 }
 
+func (r *PostgresUserRepo) MarkEmailVerified(ctx context.Context, userID uuid.UUID, email string, at time.Time) (bool, error) {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).MarkUserEmailVerified(ctx, sqlcgen.MarkUserEmailVerifiedParams{
+		ID:    userID,
+		Email: email,
+		At:    at,
+	})
+	if err != nil {
+		return false, errs.Internal("DB_VERIFY_EMAIL", "Failed to confirm the email address", err)
+	}
+	return n == 1, nil
+}
+
+func (r *PostgresUserRepo) ResetPassword(ctx context.Context, userID uuid.UUID, email, passwordHash string, at time.Time) (bool, error) {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).ResetUserPassword(ctx, sqlcgen.ResetUserPasswordParams{
+		ID:           userID,
+		Email:        email,
+		PasswordHash: passwordHash,
+		At:           at,
+	})
+	if err != nil {
+		return false, errs.Internal("DB_RESET_PASSWORD", "Failed to reset the password", err)
+	}
+	return n == 1, nil
+}
+
 type PostgresRefreshTokenRepo struct {
 	pool *pgxpool.Pool
 }

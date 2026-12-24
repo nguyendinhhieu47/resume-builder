@@ -32,8 +32,8 @@ func (s *Service) WithEmail(challenges domain.ChallengeRepository, codes domain.
 // Cancelling ctx does not stop it: the provider may already have accepted the
 // message, and a stored code without an email would still start the cooldown.
 func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain.ChallengePurpose, email, locale string) error {
-	if s.notifier == nil || !s.notifier.Enabled() {
-		return errs.Unavailable("EMAIL_NOT_CONFIGURED", "Email is not set up on this server")
+	if !s.EmailEnabled() {
+		return errEmailNotConfigured()
 	}
 	code, err := s.codes.Generate()
 	if err != nil {
@@ -77,6 +77,10 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 	return nil
 }
 
+func errEmailNotConfigured() error {
+	return errs.Unavailable("EMAIL_NOT_CONFIGURED", "Email is not set up on this server")
+}
+
 func cooldownError(wait time.Duration) error {
 	// Whole seconds, rounded up; bounded because instances' clocks differ.
 	wait = min(max(wait, time.Second), domain.CodeCooldown)
@@ -91,7 +95,7 @@ func cooldownError(wait time.Duration) error {
 // and apply nothing when that returns false.
 func (s *Service) checkCode(ctx context.Context, userID uuid.UUID, purpose domain.ChallengePurpose, rawCode string) (domain.Challenge, error) {
 	if s.challenges == nil {
-		return domain.Challenge{}, errs.Unavailable("EMAIL_NOT_CONFIGURED", "Email is not set up on this server")
+		return domain.Challenge{}, errEmailNotConfigured()
 	}
 	now := s.now().UTC()
 	code, wellFormed := domain.NormalizeCode(rawCode)

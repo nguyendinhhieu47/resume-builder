@@ -146,7 +146,8 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 
 	// ── Application Services (DDD Use Cases) ─────────────────────────────────
 	identitySvc := idapp.NewService(txManager, userRepo, refreshTokenRepo, hasher, tokenIssuer, guestTransfer).
-		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail))
+		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)).
+		WithAgentAccess(agentTokenRepo)
 	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher)
 	trackerSvc := trackerapp.NewService(txManager, appRepo, docOwnerCheck)
 	agentSvc := agentapp.NewService(txManager, agentTokenRepo, agentAuditRepo, docOwnerCheck)
@@ -172,6 +173,13 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		LoginEmail: ratelimit.Policy{Name: "login_email", Limit: 8, Window: 15 * time.Minute},
 		RegisterIP: ratelimit.Policy{Name: "register_ip", Limit: 5, Window: 15 * time.Minute},
 		RefreshIP:  ratelimit.Policy{Name: "refresh_ip", Limit: 30, Window: 15 * time.Minute},
+
+		EmailIP:         ratelimit.Policy{Name: "email_ip", Limit: 10, Window: time.Hour},
+		EmailVerifyHour: ratelimit.Policy{Name: "email_verify_hour", Limit: 5, Window: time.Hour},
+		EmailVerifyDay:  ratelimit.Policy{Name: "email_verify_day", Limit: 10, Window: 24 * time.Hour},
+		EmailResetHour:  ratelimit.Policy{Name: "email_reset_hour", Limit: 3, Window: time.Hour},
+		EmailResetDay:   ratelimit.Policy{Name: "email_reset_day", Limit: 10, Window: 24 * time.Hour},
+		EmailCodeIP:     ratelimit.Policy{Name: "email_code_ip", Limit: 30, Window: 15 * time.Minute},
 	})
 	documentHandler := dochttp.NewHandler(documentSvc, dochttp.PublicLimiters{
 		Store:         rateStore,

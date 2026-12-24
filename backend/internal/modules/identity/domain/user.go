@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
@@ -135,6 +136,18 @@ func ValidatePasswordInput(name, rawEmail, rawPassword string) error {
 	return err
 }
 
+// ValidateNewPassword holds a password being set on an existing account to 8
+// characters at least and 72 bytes, bcrypt's limit, at most.
+func ValidateNewPassword(raw string) error {
+	if len(raw) > 72 {
+		return errs.Validation("PASSWORD_TOO_LONG", "Password must be at most 72 bytes")
+	}
+	if utf8.RuneCountInString(raw) < 8 {
+		return errs.Validation("VALIDATION_ERROR", "Password must be at least 8 characters")
+	}
+	return nil
+}
+
 // Authenticate verifies a candidate password against the aggregate's stored hash.
 func (u User) Authenticate(rawPassword string, hasher PasswordHasher) error {
 	if u.IsAnonymous || u.PasswordHash == "" {
@@ -189,6 +202,17 @@ type UserRepository interface {
 	// not lock or update the user row before that revocation.
 	InvalidateSessions(ctx context.Context, userID uuid.UUID) (time.Time, error)
 	DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error)
+	// MarkEmailVerified confirms email if it still is the user's address and is
+	// unconfirmed; false otherwise.
+	MarkEmailVerified(ctx context.Context, userID uuid.UUID, email string, at time.Time) (bool, error)
+	// ResetPassword stores the new hash and, since the code proved the address,
+	// confirms it; false when email no longer is the user's address.
+	ResetPassword(ctx context.Context, userID uuid.UUID, email, passwordHash string, at time.Time) (bool, error)
+}
+
+// AgentAccessRevoker ends every agent token (personal access and pairing) of a user.
+type AgentAccessRevoker interface {
+	RevokeAllByUser(ctx context.Context, userID uuid.UUID) error
 }
 
 // ConsumedRefreshToken describes a refresh token that was just presented.
