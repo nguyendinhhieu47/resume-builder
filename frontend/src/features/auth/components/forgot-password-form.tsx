@@ -13,17 +13,28 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
 import { CodeField } from '@/components/code-field';
 import { TextField } from '@/components/text-field';
-import { accountErrorMessage, type AccountErrorMessage } from '@/lib/auth/account-errors';
+import type { AccountErrorMessage } from '@/lib/auth/account-errors';
 import { broadcastAuthEvent } from '@/lib/auth/client-session';
 import { clearAllWorkspaceClientData } from '@/lib/workspace-store';
 
 import { forgotPasswordAction, resetPasswordAction } from '../actions/account.action';
+import { useIsOnPage } from '../hooks/use-is-on-page';
 import { useOneAtATime } from '../hooks/use-one-at-a-time';
 import { useResendTimer } from '../hooks/use-resend-timer';
 import { forgetResetProgress, useResetProgress, writeResetProgress } from '../hooks/use-reset-progress';
 import { validateForgot, validateReset, type AuthFieldErrors } from '../lib/auth-form';
 import { codeSent, EMPTY_PROGRESS } from '../lib/reset-progress';
 import { RESEND_WAIT_SECONDS } from '../lib/resend-wait';
+import {
+  forgotRefused,
+  inputChecked,
+  RESET_START,
+  resendAnswered,
+  resetAnswered,
+  resetFocus,
+  typedInto,
+  type ResetState,
+} from '../lib/reset-state';
 import { FormError, FormSuccess } from './form-error';
 import { PasswordField } from './password-field';
 import { ResendCode } from './resend-code';
@@ -77,12 +88,12 @@ function EmailStep({ initialEmail, isBack, onSent }: EmailStepProps) {
     if (result.ok) {
       onSent();
       writeResetProgress(codeSent(address, Date.now()));
-    } else if (result.code === 'VALIDATION_ERROR') {
-      setErrors({ email: 'emailInvalid' });
-      inputRef.current?.focus();
-    } else {
-      setFormError(accountErrorMessage(result.code, result.meta));
+      return;
     }
+    const refused = forgotRefused(result);
+    setErrors(refused.errors);
+    setFormError(refused.formError);
+    if (refused.errors.email) inputRef.current?.focus();
   };
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -138,67 +149,47 @@ function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
   const { secondsLeft } = useResendTimer(new Date(sentAt + RESEND_WAIT_SECONDS * 1000).toISOString());
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
-  const [errors, setErrors] = useState<AuthFieldErrors>({});
-  const [isCodeRefused, setCodeRefused] = useState(false);
-  const [formError, setFormError] = useState<AccountErrorMessage | null>(null);
-  const [isResent, setResent] = useState(false);
-  // Stays set while the browser moves on to the sign-in page.
-  const [isDone, setDone] = useState(false);
+  const [state, setState] = useState(RESET_START);
   const { pending, run } = useOneAtATime<'reset' | 'resend'>();
+  const { isOnPage } = useIsOnPage();
   const codeRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
-  const isBusy = pending !== null || isDone;
+  const isBusy = pending !== null || state.isDone;
 
-  const clearMessages = () => {
-    setErrors({});
-    setCodeRefused(false);
-    setFormError(null);
-    setResent(false);
+  const show = (next: ResetState) => {
+    setState(next);
+    const field = resetFocus(next);
+    if (field) (field === 'code' ? codeRef : passwordRef).current?.focus();
+    // Selected, so that typing starts a new code; focus also reads the error out.
+    if (next.isCodeRefused) codeRef.current?.select();
   };
 
   const reset = async () => {
     if (isBusy) return;
-    clearMessages();
-    const found = validateReset({ code, password });
-    setErrors(found);
-    if (found.code || found.password) {
-      (found.code ? codeRef : passwordRef).current?.focus();
-      return;
-    }
+    const checked = inputChecked(validateReset({ code, password }));
+    show(checked);
+    if (resetFocus(checked)) return;
     const result = await run('reset', () => resetPasswordAction({ email, code, newPassword: password }));
     if (!result) return;
-    if (result.ok) {
-      setDone(true);
-      forgetResetProgress();
-      if (result.data.signedOut) {
-        clearAllWorkspaceClientData();
-        broadcastAuthEvent('logout');
-      }
-      router.replace(RESET_DONE_PATH);
-    } else if (result.code === 'RESET_CODE_INVALID') {
-      setCodeRefused(true);
-      // Selected, so that typing starts a new code; focus also reads the error out.
-      codeRef.current?.focus();
-      codeRef.current?.select();
-    } else if (result.code === 'PASSWORD_TOO_LONG') {
-      setErrors({ password: 'passwordTooLong' });
-      passwordRef.current?.focus();
-    } else {
-      setFormError(accountErrorMessage(result.code, result.meta));
+    show(resetAnswered(result));
+    if (!result.ok) return;
+    forgetResetProgress();
+    if (result.data.signedOut) {
+      clearAllWorkspaceClientData();
+      broadcastAuthEvent('logout');
     }
+    // Whoever has gone elsewhere meanwhile stays there.
+    if (isOnPage()) router.replace(RESET_DONE_PATH);
   };
 
   const resend = async () => {
     if (isBusy) return;
-    clearMessages();
+    setState(RESET_START);
     const result = await run('resend', () => forgotPasswordAction(email));
     if (!result) return;
-    if (!result.ok) {
-      setFormError(accountErrorMessage(result.code, result.meta));
-      return;
-    }
+    show(resendAnswered(result));
+    if (!result.ok) return;
     setCode('');
-    setResent(true);
     writeResetProgress(codeSent(email, Date.now()));
     codeRef.current?.focus();
   };
@@ -208,7 +199,9 @@ function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
     void reset();
   };
 
-  const codeError = isCodeRefused ? t('resetCodeInvalid') : errors.code && t(errors.code);
+  const codeError = state.isCodeRefused
+    ? t('resetCodeInvalid')
+    : state.errors.code && t(state.errors.code);
 
   return (
     <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
@@ -231,8 +224,7 @@ function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
         value={code}
         onChange={(value) => {
           setCode(value);
-          setCodeRefused(false);
-          setErrors((current) => ({ ...current, code: undefined }));
+          setState((current) => typedInto(current, 'code'));
         }}
         // The password is still to come, so a whole code moves on instead of submitting.
         onComplete={() => {
@@ -244,7 +236,7 @@ function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
         isRequired
       />
       <ResendCode secondsLeft={secondsLeft} onResend={() => void resend()} isSending={pending === 'resend'} />
-      <FormSuccess message={isResent ? t('forgotSentAgain') : null} />
+      <FormSuccess message={state.isResent ? t('forgotSentAgain') : null} />
       <PasswordField
         inputRef={passwordRef}
         name="newPassword"
@@ -255,15 +247,15 @@ function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
         value={password}
         onChange={(value) => {
           setPassword(value);
-          setErrors((current) => ({ ...current, password: undefined }));
+          setState((current) => typedInto(current, 'password'));
         }}
-        errorMessage={errors.password && t(errors.password)}
+        errorMessage={state.errors.password && t(state.errors.password)}
         isReadOnly={isBusy}
         isRequired
       />
-      <FormError message={formError && t(formError.key, formError.values)} />
-      <Button type="submit" size="l" className={styles.submit} isLoading={pending === 'reset' || isDone}>
-        {pending === 'reset' || isDone ? t('resetting') : t('resetSubmit')}
+      <FormError message={state.formError && t(state.formError.key, state.formError.values)} />
+      <Button type="submit" size="l" className={styles.submit} isLoading={pending === 'reset' || state.isDone}>
+        {pending === 'reset' || state.isDone ? t('resetting') : t('resetSubmit')}
       </Button>
       <div className={styles.links}>
         <Button

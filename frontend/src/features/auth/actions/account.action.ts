@@ -6,6 +6,7 @@
 
 'use server';
 
+import { cookies } from 'next/headers';
 import { getLocale } from 'next-intl/server';
 
 import {
@@ -18,6 +19,8 @@ import { normalizeCode } from '@/lib/account-code';
 import { callAccountApi } from '@/lib/auth/account-api';
 import type { AccountResult } from '@/lib/auth/account-result';
 import { clearAuthCookies, readSessionUser } from '@/lib/auth/session';
+
+import { sessionAfterReset } from '../lib/reset-state';
 
 /** Emails a confirmation code to the signed-in person's address. */
 export async function sendVerificationAction(): Promise<AccountResult> {
@@ -67,10 +70,10 @@ export async function resetPasswordAction(
   });
   if (!result.ok) return result;
 
-  // The reset ended every session of the account, so a signed-in browser must not keep its cookies.
-  // A guest keeps theirs: signing in next offers to move the guest's work into the account.
-  const user = await readSessionUser();
-  const signedOut = Boolean(user && !user.isAnonymous);
-  if (signedOut) await clearAuthCookies();
+  const { clearsCookies, signedOut } = sessionAfterReset(
+    await readSessionUser(),
+    (await cookies()).has('access_token')
+  );
+  if (clearsCookies) await clearAuthCookies();
   return { ok: true, data: { signedOut } };
 }

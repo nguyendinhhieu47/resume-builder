@@ -28,10 +28,18 @@ export function FormError({ message, action }: { message: ReactNode; action?: Re
 
 /** Good news. It keeps its live region mounted, so that a message arriving later is read out. */
 export function FormSuccess({ message }: { message: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+
+  // A live region that arrives together with its text is often not read out. Focus is, and what the
+  // person pressed to get here is gone.
+  useEffect(() => {
+    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
+  }, []);
+
   return (
     <div role="status" className={styles.formStatus}>
       {message ? (
-        <p className={styles.formNotice} data-status="success">
+        <p ref={ref} className={styles.formNotice} data-status="success" tabIndex={-1}>
           <CircleCheck aria-hidden="true" />
           <span>{message}</span>
         </p>
