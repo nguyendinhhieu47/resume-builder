@@ -4,7 +4,7 @@ import type { StoredDocumentRecord } from '../types.ts';
 import { registerSourceResolver, userCookie, withBrowser, type BrowserEnv } from './browser-env.ts';
 
 registerSourceResolver();
-const repo = await import('../documents-repo.ts');
+const repo = await import('../../workspace-store.ts');
 const { ApiError } = await import('../../api-client.ts');
 const storage = await import('../storage.ts');
 const session = await import('../../auth/ensure-session.ts');
@@ -114,14 +114,6 @@ test('a full browser storage or a missing record is not reported as stored', asy
   });
 });
 
-test('existing callers of updateWorkspaceDocument get the same record as before', async () => {
-  await scenario(registered, offline, async () => {
-    repo.saveLocalDocuments([record()]);
-    assert.equal((await repo.updateWorkspaceDocument('doc-1', { title: 'Edited' }))?.title, 'Edited');
-    assert.equal(await repo.updateWorkspaceDocument('nope', { title: 'x' }), null);
-  });
-});
-
 test('repeated local fallbacks keep the last server timestamp apart from the local one', async () => {
   await scenario(registered, offline, async () => {
     repo.saveLocalDocuments([record()]);
@@ -186,8 +178,8 @@ test('a rename on the dashboard keeps an unsent edit of the same CV', async () =
     repo.saveLocalDocuments([record()]);
     await repo.saveWorkspaceDocument('doc-1', { title: 'CV', content: contentOf('Edited offline') });
     online = true;
-    const renamed = await repo.updateWorkspaceDocument('doc-1', { title: 'Renamed' });
-    assert.equal(renamed?.title, 'Renamed');
+    const renamed = await repo.saveWorkspaceDocument('doc-1', { title: 'Renamed' });
+    assert.equal(renamed.document?.title, 'Renamed');
     assert.deepEqual([local()[0].title, nameOf(local()[0])], ['Renamed', 'Edited offline']);
     assert.equal(repo.serverUpdatedAtOf(local()[0]), T0);
   });
@@ -205,7 +197,7 @@ test('a rename reaches the unsent draft too and never makes the older copy the n
       await scenario(registered, respond, async () => {
         repo.saveLocalDocuments([record({ updatedAt: edited, localEdit: { serverUpdatedAt: T0 } })]);
         storage.writeScopedJson(key, { ...record(), draftSavedAt, unsent: true });
-        await repo.updateWorkspaceDocument('doc-1', { title: 'Renamed' });
+        await repo.saveWorkspaceDocument('doc-1', { title: 'Renamed' });
         assert.deepEqual([draft().title, local()[0].title], ['Renamed', 'Renamed']);
         const draftIsNewer = Date.parse(draft().draftSavedAt) >= Date.parse(local()[0].updatedAt);
         assert.equal(draftIsNewer, draftSavedAt === LATE);
@@ -216,7 +208,7 @@ test('a rename reaches the unsent draft too and never makes the older copy the n
     repo.saveLocalDocuments([record()]);
     for (const other of [{ id: 'other', unsent: true }, { id: 'doc-1', unsent: false }]) {
       storage.writeScopedJson(key, { ...record(other), ...other, title: 'Own', draftSavedAt: LATE });
-      await repo.updateWorkspaceDocument('doc-1', { title: 'Renamed' });
+      await repo.saveWorkspaceDocument('doc-1', { title: 'Renamed' });
       assert.equal(draft().title, 'Own');
     }
   });

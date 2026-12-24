@@ -5,11 +5,8 @@
  */
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
-import {
-  getLocalDocuments,
-  serverUpdatedAtOf,
-  upsertLocalDocument,
-} from '@/lib/workspace/documents-repo';
+import { getLocalDocuments, upsertLocalDocument } from '@/lib/workspace/local-documents';
+import { serverUpdatedAtOf } from '@/lib/workspace/local-edits';
 import { toCoverLetterDetail } from '@/lib/workspace/seed-data';
 import { documentScopedKey, WORKSPACE_KEYS, type WorkspaceScope } from '@/lib/workspace/storage';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';

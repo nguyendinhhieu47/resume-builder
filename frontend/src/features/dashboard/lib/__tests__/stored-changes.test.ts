@@ -12,7 +12,7 @@ import { offline, stubServer } from '../../../../lib/workspace/__tests__/stub-se
 import type { StoredChange } from '../action-result.ts';
 
 resolveSourceImports();
-const repo = await import('../../../../lib/workspace/documents-repo.ts');
+const repo = await import('../../../../lib/workspace-store.ts');
 const { clearAllWorkspaceClientData } = await import('../../../../lib/workspace/storage.ts');
 const { resolveMigratedDocumentId } = await import('../../../../lib/workspace/document-moves.ts');
 const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts');

@@ -1,5 +1,5 @@
 import { resumeDraftFromChoice, type NewResumeChoice, type NewResumeContext } from './create-resume-draft';
-import { createWorkspaceDocument } from './documents-repo';
+import { createWorkspaceDocument } from './create-document';
 import type { StoredDocumentRecord } from './types';
 
 export type { NewResumeChoice, NewResumeContext, NewResumeStartMode } from './create-resume-draft';

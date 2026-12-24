@@ -5,9 +5,8 @@
  * server's copy also moves on without it (a rename, somebody else's save).
  */
 
-import type { WorkspaceDocumentPatch } from './documents-repo';
 import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from './storage.ts';
-import { makeSlug, type StoredDocumentRecord } from './types.ts';
+import { makeSlug, type StoredDocumentRecord, type WorkspaceDocumentPatch } from './types.ts';
 
 /** Never the version of a real document, so the server refuses the save and the user is asked. */
 export const UNKNOWN_SERVER_VERSION = '1970-01-01T00:00:00.000Z';

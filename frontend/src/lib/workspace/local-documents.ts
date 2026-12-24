@@ -3,7 +3,6 @@
  * @description This browser's copies of a person's documents, and which answer may change them.
  */
 
-import type { WorkspaceDocumentPatch } from './documents-repo';
 import { patchUnsentDraft, withUnsentEdit } from './local-edits';
 import { readScopeJson, writeScopeRaw } from './scope-storage';
 import {
@@ -13,7 +12,7 @@ import {
   WORKSPACE_KEYS,
   type WorkspaceScope,
 } from './storage';
-import type { StoredDocumentRecord } from './types';
+import type { StoredDocumentRecord, WorkspaceDocumentPatch } from './types';
 import type { WorkOwner } from './work-owner';
 
 const LEGACY_DOCS_KEY = 'ezcv_documents_v1';

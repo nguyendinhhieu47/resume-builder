@@ -7,7 +7,7 @@ resolveSourceImports();
 const { ensureSession } = await import('../ensure-session.ts');
 const { continueAsGuest, endedAccountId } = await import('../ended-session.ts');
 const { ApiError, apiClient } = await import('../../api-client.ts');
-const repo = await import('../../workspace/documents-repo.ts');
+const repo = await import('../../workspace-store.ts');
 const { createWorkOwner } = await import('../../workspace/work-owner.ts');
 const storage = await import('../../workspace/storage.ts');
 

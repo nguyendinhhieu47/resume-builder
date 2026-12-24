@@ -12,7 +12,7 @@ registerSourceResolver();
 const { loadBuilderDocument } = await import('../load-document.ts');
 const { rememberServerVersion } = await import('../document-sync.ts');
 const store = await import('../../../../lib/workspace/storage.ts');
-const repo = await import('../../../../lib/workspace/documents-repo.ts');
+const repo = await import('../../../../lib/workspace-store.ts');
 
 const T0 = '2026-12-01T00:00:00.000Z';
 const T1 = '2026-12-02T00:00:00.000Z';

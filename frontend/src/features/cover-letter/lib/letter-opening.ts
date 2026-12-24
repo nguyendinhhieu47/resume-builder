@@ -3,7 +3,8 @@
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { ApiError } from '@/lib/api-client';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
-import { fetchServerDocument, fetchWorkspaceDocumentById, serverUpdatedAtOf } from '@/lib/workspace/documents-repo';
+import { fetchServerDocument, fetchWorkspaceDocumentById } from '@/lib/workspace/documents-repo';
+import { serverUpdatedAtOf } from '@/lib/workspace/local-edits';
 import { UNKNOWN_SERVER_VERSION } from '@/lib/workspace/local-edits';
 import { createDefaultCoverLetterContent, toCoverLetterDetail } from '@/lib/workspace/seed-data';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';

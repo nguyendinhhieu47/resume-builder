@@ -16,7 +16,7 @@ const { clearAllWorkspaceClientData } = await import('../../../../lib/workspace/
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
 const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
 const { isOnlyOnPage, isTextKept } = await import('../letter-session.ts');
-const repo = await import('../../../../lib/workspace/documents-repo.ts');
+const repo = await import('../../../../lib/workspace-store.ts');
 
 type Session = ReturnType<typeof startLetter>;
 

@@ -1,5 +1,13 @@
-import type { CvContent, CvVersionSnapshot, DesignConfig } from '@/contracts/cv.contract';
-import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
+/**
+ * @file documents-repo.ts
+ * @description Reads and saves the documents of whoever is here: on the server when it answers,
+ * otherwise in this browser. Next to it: `create-document` and `new-documents` make documents and
+ * send those the server does not have, `document-actions` is what a person does in a list,
+ * `local-documents` and `local-edits` are this browser's records and their unsent changes.
+ * Components import all of them from `@/lib/workspace-store`.
+ */
+
+import type { CvVersionSnapshot } from '@/contracts/cv.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { findDocumentMove, resolveMigratedDocumentId, waitForDocumentMove } from './document-moves';
@@ -31,19 +39,9 @@ import {
   isGuestSession,
   type StoredDocumentRecord,
   type StoredDocumentSummary,
+  type WorkspaceDocumentPatch,
 } from './types';
 import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
-
-export { createWorkspaceDocument } from './create-document';
-export * from './document-actions';
-export { serverUpdatedAtOf } from './local-edits';
-export {
-  getLocalDocuments,
-  refreshLocalDocument,
-  saveLocalDocuments,
-  settleLocalEdit,
-  upsertLocalDocument,
-} from './local-documents';
 
 /**
  * The server answers, so what it does not have yet is sent now. What it still does not take stays
@@ -166,20 +164,6 @@ export async function fetchWorkspaceDocumentById(
   }
   return getLocalDocuments(owner.scope()).find((d) => d.id === docId) ?? null;
 }
-
-export type WorkspaceDocumentPatch = Partial<{
-  title: string;
-  slug: string;
-  templateId: string;
-  status: 'draft' | 'published' | 'archived';
-  atsScore: number | null;
-  designConfig: DesignConfig;
-  content: CvContent | CoverLetterContent;
-  isPublic: boolean;
-  sharePassword: string;
-  /** The server version the change is based on; null: compare, but no version is known. */
-  expectedUpdatedAt: string | null;
-}>;
 
 export interface DocumentSaveResult {
   document: StoredDocumentRecord | null;
@@ -306,12 +290,23 @@ export async function saveWorkspaceDocument(
   return { ...local, ...keepLocally() };
 }
 
-export async function updateWorkspaceDocument(
+/**
+ * Stores the score of a CV and nothing else: no edit is kept here when it fails. The server
+ * refuses it when the CV has changed since `expectedUpdatedAt`. Returns the new version.
+ */
+export async function saveDocumentScore(
   id: string,
-  patch: WorkspaceDocumentPatch,
-  options?: DocumentSaveOptions
-): Promise<StoredDocumentRecord | null> {
-  return (await saveWorkspaceDocument(id, patch, options)).document;
+  atsScore: number,
+  expectedUpdatedAt: string
+): Promise<string | null> {
+  const holder = holdDocuments(createWorkOwner());
+  const answer = await apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { atsScore, expectedUpdatedAt },
+  });
+  if (!holder.isCurrent()) return null;
+  refreshLocalDocument(answer);
+  return answer.updatedAt;
 }
 
 export async function restoreDocumentVersionRemote(

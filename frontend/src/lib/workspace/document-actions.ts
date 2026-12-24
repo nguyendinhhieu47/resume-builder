@@ -148,18 +148,6 @@ export function renameWorkspaceDocument(listedId: string, title: string): Promis
   });
 }
 
-/**
- * Stores the score of a CV and nothing else: no edit is kept here when it fails. The server
- * refuses it when the CV has changed since `expectedUpdatedAt`. Returns the new version.
- */
-export async function saveDocumentScore(id: string, atsScore: number, expectedUpdatedAt: string): Promise<string | null> {
-  const body = { atsScore, expectedUpdatedAt };
-  const { answer, isCurrent } = await ask<StoredDocumentRecord>(createWorkOwner(), pathOf(id), { method: 'PATCH', body });
-  if (!isCurrent) return null;
-  refreshLocalDocument(answer);
-  return answer.updatedAt;
-}
-
 export function duplicateWorkspaceDocument(listedId: string): Promise<StoredDocumentRecord> {
   return act(listedId, async ({ id: localId, onlyHere, owner }) => {
     if (onlyHere && !hasActiveClientSession()) return duplicateHere(onlyHere);

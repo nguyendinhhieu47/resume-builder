@@ -5,7 +5,8 @@
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { ApiError } from '@/lib/api-client';
-import { createWorkspaceDocument, saveWorkspaceDocument } from '@/lib/workspace/documents-repo';
+import { createWorkspaceDocument } from '@/lib/workspace/create-document';
+import { saveWorkspaceDocument } from '@/lib/workspace/documents-repo';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import type { WorkOwner } from '@/lib/workspace/work-owner';
 

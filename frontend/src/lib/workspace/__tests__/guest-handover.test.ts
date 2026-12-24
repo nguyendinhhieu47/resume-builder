@@ -6,7 +6,7 @@ import { offline, stubServer } from './stub-server.ts';
 
 resolveSourceImports();
 const { forgetGuestChoice, noteGuestChoice, settleGuestWork } = await import('../guest-handover.ts');
-const repo = await import('../documents-repo.ts');
+const repo = await import('../../workspace-store.ts');
 const apps = await import('../applications-repo.ts');
 const storage = await import('../storage.ts');
 const { resolveMigratedDocumentId } = await import('../document-moves.ts');

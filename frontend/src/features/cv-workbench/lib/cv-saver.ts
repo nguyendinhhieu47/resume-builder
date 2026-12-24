@@ -8,14 +8,10 @@ import type { CvDetail } from '@/contracts/cv.contract';
 import { ApiError } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
-import { saveDocumentScore } from '@/lib/workspace/document-actions';
-import {
-  createWorkspaceDocument,
-  fetchServerDocument,
-  refreshLocalDocument,
-  saveWorkspaceDocument,
-  serverUpdatedAtOf,
-} from '@/lib/workspace/documents-repo';
+import { createWorkspaceDocument } from '@/lib/workspace/create-document';
+import { fetchServerDocument, saveDocumentScore, saveWorkspaceDocument } from '@/lib/workspace/documents-repo';
+import { refreshLocalDocument } from '@/lib/workspace/local-documents';
+import { serverUpdatedAtOf } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
 import { hasActiveClientSession, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { checkAuthor } from '@/lib/workspace/work-owner';

@@ -5,7 +5,7 @@ import { resolveSourceImports, skipRetryPauses, stubBrowser } from './stub-brows
 import { offline, stubServer } from './stub-server.ts';
 
 resolveSourceImports();
-const repo = await import('../documents-repo.ts');
+const repo = await import('../../workspace-store.ts');
 const { clearAllWorkspaceClientData } = await import('../storage.ts');
 const { continueAsGuest } = await import('../../auth/ended-session.ts');
 const { duplicateWorkspaceDocument, renameWorkspaceDocument, restoreWorkspaceDocument, softDeleteWorkspaceDocument } =

@@ -47,6 +47,21 @@ export type StoredDocumentRecord = {
   };
 };
 
+/** A change of a document, as it is sent. */
+export type WorkspaceDocumentPatch = Partial<{
+  title: string;
+  slug: string;
+  templateId: string;
+  status: 'draft' | 'published' | 'archived';
+  atsScore: number | null;
+  designConfig: DesignConfig;
+  content: CvContent | CoverLetterContent;
+  isPublic: boolean;
+  sharePassword: string;
+  /** The server version the change is based on; null: compare, but no version is known. */
+  expectedUpdatedAt: string | null;
+}>;
+
 /** List-view projection returned by `GET /documents?view=summary` (no CV content or design). */
 export type StoredDocumentSummary = Omit<StoredDocumentRecord, 'content' | 'designConfig'>;
 
