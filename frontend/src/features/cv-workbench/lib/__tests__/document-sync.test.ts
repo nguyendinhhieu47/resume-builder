@@ -53,7 +53,8 @@ test('the write log knows our own writes until a later one is confirmed', () => 
 
   log.sent('s2');
   log.confirmed('s2');
-  assert.deepEqual(log.pending(), []);
+  // The next edits start from it.
+  assert.deepEqual(log.pending(), ['s2']);
   assert.equal(log.has('s1'), false);
   // Another request of ours may still be judged against the confirmed one.
   assert.equal(log.has('s2'), true);
@@ -68,7 +69,14 @@ test('a refused write is forgotten; one still in flight outlives a confirmation'
   assert.equal(log.has('a'), false);
   log.sent('c');
   log.confirmed('b');
-  assert.deepEqual(log.pending(), ['c']);
+  assert.deepEqual(log.pending(), ['b', 'c']);
+});
+
+test('the content a CV was opened with is known, and earlier writes can still land', () => {
+  const log = createWriteLog();
+  log.restore(['lost']);
+  log.opened('server');
+  assert.deepEqual([log.has('server'), log.isConfirmed('server'), log.has('lost')], [true, true, true]);
 });
 
 test('isNewerTimestamp treats unknown values as older', () => {

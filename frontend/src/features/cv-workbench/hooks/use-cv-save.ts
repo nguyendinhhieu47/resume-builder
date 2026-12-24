@@ -14,6 +14,7 @@ import { createSaveSession, type SaveSession } from '../lib/save-session';
 import { UNSAVED_DOCUMENT_KEY, useDocumentIdentity } from './use-document-identity';
 import { useDraftMirror } from './use-draft-mirror';
 import { useRemoteUpdates } from './use-remote-updates';
+import { useScoreSave } from './use-score-save';
 
 const LOAD_FAILED_OUTCOME: SaveOutcome = {
   status: 'error',
@@ -105,6 +106,7 @@ export function useCvSave(input: UseCvSaveInput) {
   });
 
   const saverRef = useRef<CvSaver | null>(null);
+  const checkScore = useScoreSave({ saverRef, cv, dirty, hydrated, atsScoredCv });
   const ensurePersistedDocument = useCallback(async (): Promise<string> => {
     if (!saverRef.current) throw new Error('The CV is not open');
     return saverRef.current.ensurePersisted();
@@ -146,6 +148,8 @@ export function useCvSave(input: UseCvSaveInput) {
         // The user may have started typing while the document was on its way.
         if (keepScreen()) return;
         writeLog.restore(loaded.pendingWrites ?? []);
+        if (loaded.baseFingerprint) writeLog.opened(loaded.baseFingerprint);
+        if (loaded.storedScore !== undefined) checkScore(loaded.storedScore);
         session.serverUpdatedAt = loaded.baseUpdatedAt;
         session.loadFailed = loaded.missing;
         setLoadFailed(loaded.missing);
@@ -159,6 +163,7 @@ export function useCvSave(input: UseCvSaveInput) {
       cancelAnimationFrame(raf);
     };
   }, [
+    checkScore,
     documentId,
     followDocumentMove,
     initialCv,

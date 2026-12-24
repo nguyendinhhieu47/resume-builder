@@ -29,6 +29,8 @@ export interface WriteLog {
   sent: (fingerprint: string) => void;
   /** The server has it: older writes without an answer can no longer arrive. */
   confirmed: (fingerprint: string) => void;
+  /** The CV was opened with this content of the server. */
+  opened: (fingerprint: string) => void;
   /** No answer came, so it may or may not have been saved. */
   lost: (fingerprint: string) => void;
   /** The server answered that it did not save it. */
@@ -36,7 +38,10 @@ export interface WriteLog {
   has: (fingerprint: string) => boolean;
   /** The last one the server is known to have taken. */
   isConfirmed: (fingerprint: string) => boolean;
-  /** Writes that may be on the server without us knowing. */
+  /**
+   * What the server may have although its version is another than the one we know: the content
+   * the edits started from (its score was saved), and writes without an answer.
+   */
   pending: () => string[];
   /** Writes the last visit left without an answer. */
   restore: (fingerprints: readonly string[]) => void;
@@ -59,11 +64,12 @@ export function createWriteLog(): WriteLog {
       open.delete(fp);
       for (const [key, state] of open) if (state === 'lost') open.delete(key);
     },
+    opened: (fp) => void (lastConfirmed = fp),
     lost: (fp) => void open.set(fp, 'lost'),
     refused: (fp) => void open.delete(fp),
     has: (fp) => fp === lastConfirmed || open.has(fp),
     isConfirmed: (fp) => fp === lastConfirmed,
-    pending: () => [...open.keys()],
+    pending: () => [...new Set([...(lastConfirmed ? [lastConfirmed] : []), ...open.keys()])],
     restore: (fps) => {
       for (const fp of fps) if (!open.has(fp)) open.set(fp, 'lost');
     },

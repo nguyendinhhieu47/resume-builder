@@ -53,7 +53,7 @@ function builder(documentId: string | undefined) {
     session.dirty = true;
     return saver.send(session.cv, { keepalive });
   };
-  return { session, saver, edit, asked };
+  return { session, writeLog, saver, edit, asked };
 }
 
 /** The server ends the session: the refused refresh takes the cookies with it. */
@@ -136,4 +136,85 @@ test('a guest goes on as another guest', async (t) => {
     return { status: 201, body: { user: { id: 'guest-1' } } };
   };
   assert.equal((await edit('một')).status, 'saved');
+});
+
+/** Two builders of one CV over a server with versions, as the hook opens them. */
+async function openInTabs(t: Parameters<typeof stubBrowser>[0], storedScore: number | null) {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  let doc: Record<string, unknown> = { ...cvOf('cũ'), atsScore: storedScore };
+  const patches: Record<string, unknown>[] = [];
+  let minute = 0;
+  const change = (part: Record<string, unknown>) => {
+    doc = { ...doc, ...part, updatedAt: `2026-12-25T02:${String(++minute).padStart(2, '0')}:00.000Z` };
+  };
+  browser.respond = (method, _path, { expectedUpdatedAt, ...body }) => {
+    if (method === 'GET') return { status: 200, body: doc };
+    if (expectedUpdatedAt && expectedUpdatedAt !== doc.updatedAt) return { status: 409, body: {} };
+    patches.push(body);
+    change(body);
+    return { status: 200, body: doc };
+  };
+  const openTab = async (score = 72) => {
+    const loaded = await loadBuilderDocument({ docId: 'doc-1' });
+    const tab = builder('doc-1');
+    tab.writeLog.restore(loaded.pendingWrites ?? []);
+    if (loaded.baseFingerprint) tab.writeLog.opened(loaded.baseFingerprint);
+    Object.assign(tab.session, {
+      cv: loaded.cv, atsScoredCv: loaded.cv, atsScore: score, serverUpdatedAt: loaded.baseUpdatedAt, dirty: loaded.unsaved,
+    });
+    return { ...tab, loaded, saveScore: () => tab.saver.saveScore(loaded.storedScore!) };
+  };
+  return { browser, patches, openTab, change, stored: () => doc };
+}
+
+test('opening a CV stores its score alone, once, and leaves the draft as it is', async (t) => {
+  const { browser, patches, openTab, stored } = await openInTabs(t, null);
+  const tab = await openTab();
+  await tab.saveScore();
+  assert.deepEqual(patches, [{ atsScore: 72 }]);
+  assert.equal(browser.local.getItem('ezcv_user:ann:active_draft_v1'), null);
+  assert.equal(tab.session.serverUpdatedAt, stored().updatedAt);
+  await (await openTab()).saveScore();
+  assert.equal(patches.length, 1, 'the stored one is right');
+  assert.equal((await tab.edit('mới')).status, 'saved');
+});
+
+test('no score is stored for unsaved edits, or when the server does not answer', async (t) => {
+  const { browser, patches, openTab } = await openInTabs(t, null);
+  const tab = await openTab();
+  tab.session.dirty = true;
+  await tab.saveScore();
+  assert.deepEqual(patches, []);
+  tab.session.dirty = false;
+  browser.respond = () => ({ status: 404, body: {} });
+  await tab.saveScore();
+  assert.equal(JSON.parse(browser.local.getItem('ezcv_user:ann:documents_v1')!)[0].localEdit, undefined);
+});
+
+test('another tab that stored the score is no conflict; one that changed the CV is', async (t) => {
+  const { openTab, stored, change } = await openInTabs(t, null);
+  const [first, second] = [await openTab(), await openTab()];
+  await first.saveScore();
+  const outcome = await second.edit('sửa');
+  assert.deepEqual([outcome.conflict, outcome.resend], [false, true]);
+  assert.equal((await second.edit('sửa')).status, 'saved');
+  assert.deepEqual(second.asked, []);
+
+  // The page was left with an edit while another tab stored the score.
+  const third = await openTab();
+  third.session.cv = cvOf('gõ dở');
+  writeDraft(third.session, third.writeLog, third.session.cv);
+  change({ atsScore: 80 });
+  const again = await openTab();
+  assert.equal(again.loaded.unsaved, true);
+  assert.equal(again.loaded.baseUpdatedAt, stored().updatedAt);
+
+  change({ content: { personalInfo: { fullName: 'người khác' } } });
+  assert.equal((await again.edit('đè lên')).conflict, true);
+  assert.deepEqual(again.asked, ['doc-1']);
+  // Opened again, the draft is still based on the version before that change.
+  writeDraft(again.session, again.writeLog, again.session.cv);
+  const last = await openTab();
+  assert.equal((await last.edit('đè lên')).conflict, true);
 });

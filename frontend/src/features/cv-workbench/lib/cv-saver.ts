@@ -8,6 +8,7 @@ import type { CvDetail } from '@/contracts/cv.contract';
 import { ApiError } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
+import { saveDocumentScore } from '@/lib/workspace/document-actions';
 import {
   createWorkspaceDocument,
   fetchServerDocument,
@@ -16,7 +17,7 @@ import {
   serverUpdatedAtOf,
 } from '@/lib/workspace/documents-repo';
 import { toCvDetail } from '@/lib/workspace/seed-data';
-import type { StoredDocumentRecord } from '@/lib/workspace/types';
+import { hasActiveClientSession, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { checkAuthor } from '@/lib/workspace/work-owner';
 import { documentFingerprint, type WriteLog } from './document-sync';
 import { settleStoredDraft } from './draft-store';
@@ -58,7 +59,10 @@ export function createCvSaver(deps: CvSaverDeps) {
       stored,
     });
 
-  /** 409: either our own earlier save whose answer we missed, or somebody else's change. */
+  /**
+   * 409: our own earlier save whose answer we missed, a newer version with the content we have
+   * (another tab stored the score), or somebody else's change.
+   */
   const resolveConflict = async (docId: string, stored: boolean): Promise<SaveOutcome> => {
     let latest: StoredDocumentRecord;
     try {
@@ -176,7 +180,20 @@ export function createCvSaver(deps: CvSaverDeps) {
     return record.id;
   };
 
-  return { send, ensurePersisted };
+  /**
+   * Stores the score of a CV that is just open, when the server has none or another one. It is not
+   * part of the CV: a failure is not shown, and the next opening tries again.
+   */
+  const saveScore = async (stored: number | null): Promise<void> => {
+    const { documentId, serverUpdatedAt, atsScore } = session;
+    const isSettled = session.hydrated && !session.loadFailed && !session.dirty && session.atsScoredCv === session.cv;
+    if (!documentId || !serverUpdatedAt || !isSettled || atsScore === stored) return;
+    if (!isAuthorHere() || !hasActiveClientSession()) return;
+    const updatedAt = await saveDocumentScore(documentId, atsScore, serverUpdatedAt).catch(() => null);
+    if (updatedAt && session.documentId === documentId) noteServerVersion(updatedAt);
+  };
+
+  return { send, ensurePersisted, saveScore };
 }
 
 export type CvSaver = ReturnType<typeof createCvSaver>;
