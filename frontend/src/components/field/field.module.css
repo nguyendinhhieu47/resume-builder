@@ -222,7 +222,9 @@ textarea.input {
 }
 
 /* ── States ───────────────────────────────────────────────── */
-.container:hover {
+/* No hover layer on a focused field, or a Select with its list open: the label, then primary or
+   error, needs the plain container to reach AA. :where() keeps the specificity of a plain hover. */
+.container:where(:not(:has(.input:focus), [data-focus-visible], [aria-expanded='true'])):hover {
   background-color: color-mix(in srgb, var(--field-container-color), var(--field-content-color) var(--md-sys-state-hover-opacity));
 }
 
