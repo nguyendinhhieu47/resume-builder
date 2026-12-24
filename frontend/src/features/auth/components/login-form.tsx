@@ -11,6 +11,7 @@ import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
+import { LinkButton } from '@/components/link-button';
 import { TextField } from '@/components/text-field';
 import {
   getClientSessionSnapshot,
@@ -19,8 +20,9 @@ import {
 } from '@/lib/auth/client-session';
 
 import { loginAction } from '../actions/auth.action';
+import { carryResetEmail } from '../hooks/use-reset-progress';
 import { validateLogin } from '../lib/auth-form';
-import { FormError, FormNotice } from './form-error';
+import { FormError, FormNotice, FormSuccess } from './form-error';
 import { PasswordField } from './password-field';
 import { useAuthForm } from './use-auth-form';
 import { useGuestMerge } from './use-guest-merge';
@@ -30,9 +32,15 @@ import styles from './auth-form.module.css';
 export interface LoginFormProps {
   onSuccess?: () => void;
   redirectTo?: string;
+  /** The person has just set a new password. */
+  isPasswordReset?: boolean;
 }
 
-export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormProps) {
+export function LoginForm({
+  onSuccess,
+  redirectTo = '/dashboard',
+  isPasswordReset = false,
+}: LoginFormProps) {
   const t = useTranslations('common.auth');
   const tAuth = useTranslations('workspace.auth');
   const [rememberMe, setRememberMe] = useState(false);
@@ -74,6 +82,8 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
 
   return (
     <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
+      {isPasswordReset ? <FormSuccess message={tAuth('resetDone')} /> : null}
+
       <TextField
         {...field('email')}
         label={tAuth('emailLabel')}
@@ -89,6 +99,14 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
         revealLabel={tAuth('showPassword')}
         errorMessage={errors.password && tAuth(errors.password)}
       />
+      <LinkButton
+        href="/forgot-password"
+        variant="text"
+        className={styles.forgot}
+        onClick={() => carryResetEmail(field('email').value)}
+      >
+        {tAuth('forgotLink')}
+      </LinkButton>
 
       {view ? (
         <div className={styles.merge} data-status={isChecked ? 'info' : 'warning'}>

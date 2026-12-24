@@ -5,12 +5,15 @@
  */
 
 import {
+  ForgotPasswordRequestSchema,
   LoginRequestSchema,
+  NewPasswordSchema,
   RegisterRequestSchema,
   type GuestSummary,
 } from '../../../contracts/auth.contract.ts';
+import { normalizeCode } from '../../../lib/account-code.ts';
 
-export type AuthField = 'name' | 'email' | 'password' | 'confirmPassword';
+export type AuthField = 'name' | 'email' | 'password' | 'confirmPassword' | 'code';
 
 export type AuthErrorKey =
   | 'emailRequired'
@@ -24,6 +27,8 @@ export type AuthErrorKey =
   | 'nameTooLong'
   | 'confirmRequired'
   | 'passwordMismatch'
+  | 'codeRequired'
+  | 'codeIncomplete'
   | 'invalidCredentials'
   | 'emailTaken'
   | 'alreadyRegistered'
@@ -33,9 +38,6 @@ export type AuthErrorKey =
   | 'registrationFailed';
 
 export type AuthFieldErrors = Partial<Record<AuthField, AuthErrorKey>>;
-
-/** The server hashes with bcrypt, which reads 72 bytes and rejects longer passwords. */
-const PASSWORD_MAX_BYTES = 72;
 
 type SchemaField = 'name' | 'email' | 'password';
 
@@ -47,7 +49,7 @@ const SCHEMA_KEYS: Record<SchemaField, Record<'short' | 'long' | 'format', AuthE
 
 /** The request schema the server action applies, read as one error per field. */
 function schemaErrors(
-  schema: typeof LoginRequestSchema | typeof RegisterRequestSchema,
+  schema: typeof LoginRequestSchema | typeof RegisterRequestSchema | typeof ForgotPasswordRequestSchema,
   values: Record<string, string>
 ): AuthFieldErrors {
   const errors: AuthFieldErrors = {};
@@ -81,11 +83,32 @@ export function validateRegister(values: {
   if (!name) errors.name = 'nameRequired';
   if (!request.email) errors.email = 'emailRequired';
   if (!request.password) errors.password = 'passwordRequired';
-  else if (new TextEncoder().encode(request.password).length > PASSWORD_MAX_BYTES) {
-    errors.password = 'passwordTooLong';
-  }
   if (!confirmPassword) errors.confirmPassword = 'confirmRequired';
   else if (confirmPassword !== request.password) errors.confirmPassword = 'passwordMismatch';
+  return errors;
+}
+
+export function validateForgot(values: { email: string }): AuthFieldErrors {
+  if (!values.email) return { email: 'emailRequired' };
+  return schemaErrors(ForgotPasswordRequestSchema, values);
+}
+
+/** What is wrong with a code as typed, or undefined. */
+export function codeProblem(code: string): 'codeRequired' | 'codeIncomplete' | undefined {
+  if (!code) return 'codeRequired';
+  return normalizeCode(code) ? undefined : 'codeIncomplete';
+}
+
+export function validateReset(values: { code: string; password: string }): AuthFieldErrors {
+  const errors: AuthFieldErrors = {};
+  const code = codeProblem(values.code);
+  if (code) errors.code = code;
+  if (!values.password) {
+    errors.password = 'passwordRequired';
+  } else {
+    const issue = NewPasswordSchema.safeParse(values.password).error?.issues[0];
+    if (issue) errors.password = issue.code === 'too_big' ? 'passwordTooLong' : 'passwordTooShort';
+  }
   return errors;
 }
 

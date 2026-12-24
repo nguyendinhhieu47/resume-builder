@@ -9,6 +9,7 @@ import {
   mergeView,
   validateLogin,
   validateRegister,
+  validateReset,
   type GuestLoad,
 } from '../auth-form.ts';
 
@@ -49,6 +50,23 @@ test('register: the server takes at most 72 bytes of password', () => {
   assert.equal(validateRegister({ ...register, password, confirmPassword: password }).password, 'passwordTooLong');
   const fits = 'a'.repeat(72);
   assert.deepEqual(validateRegister({ ...register, password: fits, confirmPassword: fits }), {});
+});
+
+test('register: the minimum is 8 characters as the server counts them', () => {
+  const password = '😀'.repeat(4); // 8 UTF-16 units
+  assert.equal(validateRegister({ ...register, password, confirmPassword: password }).password, 'passwordTooShort');
+  const fits = '😀'.repeat(8);
+  assert.deepEqual(validateRegister({ ...register, password: fits, confirmPassword: fits }), {});
+});
+
+test('reset: a whole code and a password the server takes', () => {
+  assert.deepEqual(validateReset({ code: '', password: '' }), { code: 'codeRequired', password: 'passwordRequired' });
+  assert.deepEqual(validateReset({ code: '12345', password: '1234567' }), {
+    code: 'codeIncomplete',
+    password: 'passwordTooShort',
+  });
+  assert.equal(validateReset({ code: '123456', password: 'ậ'.repeat(25) }).password, 'passwordTooLong');
+  assert.deepEqual(validateReset({ code: '123 456', password: '12345678' }), {});
 });
 
 test('firstInvalid follows the order on screen', () => {

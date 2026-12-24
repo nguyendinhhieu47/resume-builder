@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { CircleAlert, TriangleAlert } from 'lucide-react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { CircleAlert, CircleCheck, TriangleAlert } from 'lucide-react';
 
 import styles from './auth-form.module.css';
 
-/** What the server said, announced as soon as it appears. */
-export function FormError({ message }: { message: string | null }) {
+/** What the server said, announced as soon as it appears, with a way out under it if there is one. */
+export function FormError({ message, action }: { message: ReactNode; action?: ReactNode }) {
   const ref = useRef<HTMLParagraphElement>(null);
 
   // The pressed button can be gone by now ("Create the account anyway"): do not leave focus lost.
@@ -18,8 +18,25 @@ export function FormError({ message }: { message: string | null }) {
   return (
     <p ref={ref} className={styles.formError} role="alert" tabIndex={-1}>
       <CircleAlert aria-hidden="true" />
-      <span>{message}</span>
+      <span>
+        {message}
+        {action ? <span className={styles.formErrorAction}>{action}</span> : null}
+      </span>
     </p>
+  );
+}
+
+/** Good news. It keeps its live region mounted, so that a message arriving later is read out. */
+export function FormSuccess({ message }: { message: ReactNode }) {
+  return (
+    <div role="status" className={styles.formStatus}>
+      {message ? (
+        <p className={styles.formNotice} data-status="success">
+          <CircleCheck aria-hidden="true" />
+          <span>{message}</span>
+        </p>
+      ) : null}
+    </div>
   );
 }
 

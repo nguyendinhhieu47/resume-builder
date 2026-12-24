@@ -107,3 +107,100 @@
 .formNotice span {
   color: inherit;
 }
+
+.formNotice span {
+  overflow-wrap: anywhere;
+}
+
+/* An empty live region takes up no row: this undoes the form's gap. */
+.formStatus:empty {
+  margin-bottom: -14px;
+}
+
+/* On its own line inside a message. */
+.formErrorAction {
+  display: block;
+}
+
+.formErrorAction a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Right under the password field, closer than the next field. */
+.forgot {
+  align-self: flex-start;
+  margin-block: -8px;
+}
+
+/* ── Codes ────────────────────────────────────────────────── */
+.text {
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.text b {
+  color: var(--md-sys-color-on-surface);
+}
+
+.small {
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+/* The text and the button take turns here; the same height keeps the page still. */
+.resend {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.resendWait {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-large-size);
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* A text button's own padding would set it off from the column's edge. */
+.resend > button,
+.links > :first-child {
+  margin-inline-start: -16px;
+}
+
+.links > :last-child:not(:first-child) {
+  margin-inline-end: -16px;
+}
+
+/* Lets password managers save the new password with its account; nothing to see or reach. */
+.username,
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .formErrorAction a {
+    min-height: 48px;
+  }
+
+  .forgot {
+    margin-block: -4px;
+  }
+}

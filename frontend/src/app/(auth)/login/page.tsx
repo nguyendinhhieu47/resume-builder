@@ -23,11 +23,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 interface LoginPageProps {
-  searchParams: Promise<{ redirectTo?: string | string[] }>;
+  searchParams: Promise<{ redirectTo?: string | string[]; reset?: string | string[] }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
-  const { redirectTo } = await searchParams;
+  const { redirectTo, reset } = await searchParams;
   const target = sanitizeInternalRedirect(
     typeof redirectTo === 'string' ? redirectTo : undefined,
     '/dashboard'
@@ -43,7 +43,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
       <p className={styles.lead}>
         {t('noAccount')} <Link href="/register">{t('createAccount')}</Link>
       </p>
-      <LoginForm redirectTo={target} />
+      <LoginForm redirectTo={target} isPasswordReset={reset === '1'} />
       <LinkButton href="/dashboard" variant="text" className={styles.back}>
         {tAuth('backToDashboard')}
       </LinkButton>

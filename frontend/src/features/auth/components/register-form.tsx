@@ -6,6 +6,7 @@
 'use client';
 
 import { useId, useState } from 'react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
@@ -13,6 +14,7 @@ import { Checkbox } from '@/components/checkbox';
 import { TextField } from '@/components/text-field';
 
 import { registerAction } from '../actions/auth.action';
+import { carryResetEmail } from '../hooks/use-reset-progress';
 import { validateRegister } from '../lib/auth-form';
 import { FormError, FormNotice } from './form-error';
 import { hasGuestSessionEnded, loadGuestSummary } from './guest-session';
@@ -110,7 +112,17 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
         </p>
       </div>
 
-      <FormError message={formError && tAuth(formError)} />
+      <FormError
+        message={formError && tAuth(formError)}
+        // Also the way back to an address that someone else registered first.
+        action={
+          formError === 'emailTaken' ? (
+            <Link href="/forgot-password" onClick={() => carryResetEmail(field('email').value)}>
+              {tAuth('forgotLink')}
+            </Link>
+          ) : null
+        }
+      />
       <FormNotice message={notice && t(notice)} />
 
       <Button

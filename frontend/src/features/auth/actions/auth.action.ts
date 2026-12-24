@@ -8,6 +8,7 @@
 
 import { cookies, headers as nextHeaders } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { getLocale } from 'next-intl/server';
 
 import {
   AuthResponseSchema,
@@ -17,7 +18,7 @@ import {
 import { backendClientIpHeaders } from '@/lib/auth/security-helpers';
 import { setAuthCookies } from '@/lib/auth/session';
 import { ALLOW_OFFLINE_MOCK_AUTH, backendApiUrl } from '@/lib/env.server';
-import { sanitizeInternalRedirect } from '@/lib/redirect';
+import { sanitizeInternalRedirect, verifyEmailPath } from '@/lib/redirect';
 import { loadMockAuth } from '@/mocks';
 
 export interface LoginActionParams {
@@ -157,6 +158,8 @@ export async function registerAction(params: RegisterActionParams): Promise<Auth
     name: validation.data.name,
     email: validation.data.email,
     password: validation.data.password,
+    // The language of the email with the confirmation code.
+    locale: await getLocale(),
   });
 
   if (!res.ok) {
@@ -176,5 +179,10 @@ export async function registerAction(params: RegisterActionParams): Promise<Auth
     { rememberMe: Boolean(params.rememberMe) }
   );
 
-  redirect(sanitizeInternalRedirect(params.redirectTo, '/dashboard'));
+  const target = sanitizeInternalRedirect(params.redirectTo, '/dashboard');
+  const { emailServiceEnabled, emailVerified } = res.data.user;
+  if (emailServiceEnabled && !emailVerified) {
+    redirect(verifyEmailPath(target, { isSent: res.data.verificationSent !== false }));
+  }
+  redirect(target);
 }
