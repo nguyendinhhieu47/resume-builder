@@ -7,7 +7,7 @@
  */
 
 import type { JobApplication } from '@/contracts/job-tracker.contract';
-import { MOVES_KEY, movesScopeOf } from './document-moves';
+import { movesScopeOf } from './document-moves';
 import { readHandover, writeHandover, type Handover } from './handover-note';
 import { getLocalDocuments, saveLocalDocuments } from './local-documents';
 import { applyUnsentPatch, type StoredDraft } from './local-edits';
@@ -145,16 +145,40 @@ function moveDocuments(scopes: Scopes, guestId: string | null): boolean {
   return put(scopes, documents, JSON.stringify(all));
 }
 
-function moveApplications(scopes: Scopes): boolean {
-  const key = WORKSPACE_KEYS.applications;
-  const read = (scope: WorkspaceScope) => {
-    const items = readScopeJson<unknown>(scope, key, []);
-    return Array.isArray(items) ? (items as JobApplication[]) : [];
-  };
-  const own = read(scopes.from).filter((item) => !('userId' in item) && !isSampleApplication(item));
+function readApplications(scope: WorkspaceScope): JobApplication[] {
+  const items = readScopeJson<unknown>(scope, WORKSPACE_KEYS.applications, []);
+  return Array.isArray(items) ? (items as JobApplication[]) : [];
+}
+
+/** The applications the server does not give the account by itself, as new ones. */
+function unsentApplications(from: WorkspaceScope, guestId: string | null): JobApplication[] {
+  return readApplications(from).flatMap((item) => {
+    const { userId, ...own } = item as JobApplication & { userId?: string };
+    // Those of a guest whose session is over are only here now.
+    const isSent = userId !== undefined && userId === guestId;
+    return isSent || isSampleApplication(item) ? [] : [own];
+  });
+}
+
+function moveApplications(scopes: Scopes, guestId: string | null): boolean {
+  const own = unsentApplications(scopes.from, guestId);
   if (own.length === 0) return true;
   const ids = new Set(own.map((item) => item.id));
-  return put(scopes, key, JSON.stringify([...own, ...read(scopes.to).filter((item) => !ids.has(item.id))]));
+  const theirs = readApplications(scopes.to).filter((item) => !ids.has(item.id));
+  return put(scopes, WORKSPACE_KEYS.applications, JSON.stringify([...own, ...theirs]));
+}
+
+/** What moves into an account from this browser; `guestId` is the guest the server knows. */
+export function getGuestWork(guestId: string | null) {
+  const from = getGuestScope();
+  const documents = unsentDocuments(from, guestId);
+  const draft = readScopeJson<CvDraft | null>(from, WORKSPACE_KEYS.activeDraft, null);
+  const isOfDocument = documents.some((doc) => doc.id === draft?.id) || Boolean(guestId && draft?.serverUpdatedAt);
+  return {
+    newDocuments: documents.filter((doc) => doc.localEdit?.create),
+    hasNewCvDraft: isUnsent(draft) && !isOfDocument,
+    applications: unsentApplications(from, guestId),
+  };
 }
 
 /** Chats per CV; of a CV both have, one after the other. */
@@ -204,10 +228,11 @@ const NOT_BY_KEY: readonly string[] = [
 /** `false` when the browser had no room for all of it; the rest is still the guest's then. */
 function moveWork(guestId: string | null): boolean {
   const scopes = { from: getGuestScope(), to: getWorkspaceScope() };
-  const isMoved = [moveDocuments(scopes, guestId), moveApplications(scopes)];
+  const isMoved = [moveDocuments(scopes, guestId), moveApplications(scopes, guestId)];
   for (const key of listScopeKeys(scopes.from)) {
     if (NOT_BY_KEY.includes(key)) continue;
-    isMoved.push(moveKey(key === MOVES_KEY ? { from: scopes.from, to: movesScopeOf(scopes.to) } : scopes, key));
+    const isMoves = key === WORKSPACE_KEYS.documentMoves;
+    isMoved.push(moveKey(isMoves ? { from: scopes.from, to: movesScopeOf(scopes.to) } : scopes, key));
   }
   return isMoved.every(Boolean);
 }

@@ -2,60 +2,63 @@
 
 import { useEffect, useRef, useState } from 'react';
 
-import { decideMerge, mergeView, nextShown, type GuestLoad } from '../lib/auth-form';
-import { hasGuestSessionEnded, loadGuestSummary } from './guest-session';
+import { decideMerge, nextShown, workView, type GuestLoad, type HoldReason } from '../lib/auth-form';
+import { hasGuestSession, loadGuestWork } from './guest-session';
 
-/** The keep-my-guest-work choice of the sign-in form. */
-export function useGuestMerge(isGuest: boolean) {
+export type GuestMerge = ReturnType<typeof useGuestMerge>;
+
+/** The keep-my-guest-work choice of the sign-in and sign-up forms. */
+export function useGuestMerge() {
   const [load, setLoad] = useState<GuestLoad>('loading');
   const [isChecked, setChecked] = useState(true);
-  const [notice, setNotice] = useState<'mergeAsk' | 'mergeUnreachable' | 'guestEnded' | null>(null);
+  const [notice, setNotice] = useState<HoldReason | null>(null);
   // The last reload failed, so the page promises nothing and the next press goes on.
   const [isUnreachable, setUnreachable] = useState(false);
   const checkboxRef = useRef<HTMLDivElement>(null);
+  // Whether there was a guest session when the page opened; it can end at any request.
+  const hadSession = useRef(false);
 
   useEffect(() => {
-    if (!isGuest) return;
     let active = true;
-    loadGuestSummary().then((result) => {
-      // Not tied to `active`: the refused refresh that ends the session also turns isGuest off.
-      if (hasGuestSessionEnded()) setNotice('guestEnded');
-      else if (active) setLoad((shown) => nextShown(shown, result));
+    hadSession.current = hasGuestSession();
+    void loadGuestWork().then((result) => {
+      if (!active) return;
+      if (hadSession.current && !hasGuestSession()) {
+        hadSession.current = false;
+        setNotice('guestEnded');
+      }
+      setLoad((shown) => nextShown(shown, result));
     });
     return () => {
       active = false;
     };
-  }, [isGuest]);
+  }, []);
 
   // A held submit moves focus to the choice it is waiting for.
   useEffect(() => {
-    if (notice === 'mergeAsk' || notice === 'mergeUnreachable') checkboxRef.current?.querySelector('input')?.focus();
+    if (notice) checkboxRef.current?.querySelector('input')?.focus();
   }, [notice]);
 
-  /** The mergeGuest value to send, or null to hold the submit. */
-  const prepare = async (): Promise<boolean | null> => {
-    if (!isGuest) return false;
-    const fresh = await loadGuestSummary();
-    if (hasGuestSessionEnded()) {
-      setNotice('guestEnded');
-      return null;
-    }
+  /** What to do with the work (null: there is none), or null to hold the submit. */
+  const prepare = async (): Promise<{ keep: boolean | null } | null> => {
+    const fresh = await loadGuestWork();
+    const isEnded = hadSession.current && !hasGuestSession();
     // `load` and `isChecked` are what was on screen at the press.
-    const decision = decideMerge(load, fresh, isChecked, isUnreachable);
+    const decision = decideMerge(load, fresh, { isChecked, isWarned: isUnreachable, isEnded });
+    if (isEnded) hadSession.current = false;
     setLoad(decision.shows);
     setUnreachable(fresh === 'failed');
-    if (!decision.send) {
-      setNotice(decision.reason === 'ask' ? 'mergeAsk' : 'mergeUnreachable');
-      return null;
-    }
-    return decision.mergeGuest;
+    if (decision.send) return { keep: decision.keep };
+    setNotice(decision.reason);
+    return null;
   };
 
   return {
-    view: mergeView(load),
+    view: workView(load),
     isChecked,
     setChecked,
-    isUnreachable,
+    /** The page cannot promise that the work moves. */
+    isUncertain: load === 'failed' || isUnreachable,
     notice,
     dismissNotice: () => setNotice(null),
     checkboxRef,

@@ -3,12 +3,7 @@
 import { useRef, useState, useSyncExternalStore, useTransition, type FormEvent } from 'react';
 import { unstable_rethrow } from 'next/navigation';
 
-import {
-  broadcastAuthEvent,
-  getClientSessionSnapshot,
-  getServerSessionSnapshot,
-  subscribeClientSession,
-} from '@/lib/auth/client-session';
+import { broadcastAuthEvent, getClientSessionSnapshot } from '@/lib/auth/client-session';
 import { forgetGuestChoice, noteGuestChoice, settleGuestWork } from '@/lib/workspace/guest-handover';
 
 import type { AuthActionResult } from '../actions/auth.action';
@@ -29,19 +24,17 @@ function finishSignIn(): void {
   if (user && !user.isAnonymous) broadcastAuthEvent('login');
 }
 
-interface AuthFormOptions<Values, Extra> {
+interface AuthFormOptions<Values> {
   initial: Values;
   /** The fields in the order they appear, for focusing the first invalid one. */
   order: (keyof Values & AuthField)[];
   validate: (values: Values) => AuthFieldErrors;
   /**
-   * Runs right before sending. What it returns goes to `send`; null holds the submit, for the
-   * person to see something first. `force` is the person saying to go on anyway.
+   * Runs right before sending; null holds the submit, for the person to see something first.
+   * `keep`: whether what a guest made goes into the account, null when there was nothing to ask.
    */
-  prepare: (session: { isGuest: boolean; force: boolean }) => Promise<Extra | null>;
-  /** Whether what a guest made in this browser goes into the account; null when nobody was asked. */
-  keepsGuestWork: (session: { isGuest: boolean }, extra: Extra) => boolean | null;
-  send: (values: Values, extra: Extra) => Promise<AuthActionResult>;
+  prepare: () => Promise<{ keep: boolean | null } | null>;
+  send: (values: Values, keep: boolean | null) => Promise<AuthActionResult>;
   /** Every submit starts here, valid or not: what the last one said is out of date. */
   onAttempt: () => void;
   fallbackError: AuthErrorKey;
@@ -49,23 +42,16 @@ interface AuthFormOptions<Values, Extra> {
 }
 
 /** What the sign-in and sign-up forms share: values, errors, submitting and the guest session. */
-export function useAuthForm<Values extends Partial<Record<AuthField, string>>, Extra>({
+export function useAuthForm<Values extends Partial<Record<AuthField, string>>>({
   initial,
   order,
   validate,
   prepare,
-  keepsGuestWork,
   send,
   onAttempt,
   fallbackError,
   onSuccess,
-}: AuthFormOptions<Values, Extra>) {
-  const sessionUser = useSyncExternalStore(
-    subscribeClientSession,
-    getClientSessionSnapshot,
-    getServerSessionSnapshot
-  );
-  const isGuest = Boolean(sessionUser?.isAnonymous);
+}: AuthFormOptions<Values>) {
   // Before hydration a press would submit the form natively and clear what was typed.
   const isReady = useSyncExternalStore(subscribeNothing, () => true, () => false);
 
@@ -89,7 +75,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
     isReadOnly: isPending,
   });
 
-  const submit = (force = false) => {
+  const submit = () => {
     if (isPending) return;
     setFormError(null);
     onAttempt();
@@ -104,10 +90,10 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
 
     startTransition(async () => {
       try {
-        const extra = await prepare({ isGuest, force });
-        if (extra === null) return;
-        noteGuestChoice(keepsGuestWork({ isGuest }, extra));
-        const result = await send(values, extra);
+        const choice = await prepare();
+        if (!choice) return;
+        noteGuestChoice(choice.keep);
+        const result = await send(values, choice.keep);
         if (!result.success) {
           forgetGuestChoice();
           setFormError(authErrorKey(result.error, fallbackError));
@@ -130,5 +116,5 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
     submit();
   };
 
-  return { isGuest, isReady, isPending, errors, formError, field, onSubmit, submit };
+  return { isReady, isPending, errors, formError, field, onSubmit };
 }

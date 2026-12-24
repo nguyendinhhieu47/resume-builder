@@ -7,7 +7,12 @@
  */
 
 import { readScopeJson, writeScopeRaw } from './scope-storage.ts';
-import { getWorkspaceScope, registerWorkspaceCleanupHook, type WorkspaceScope } from './storage.ts';
+import {
+  getWorkspaceScope,
+  registerWorkspaceCleanupHook,
+  WORKSPACE_KEYS,
+  type WorkspaceScope,
+} from './storage.ts';
 
 export interface DocumentMove {
   /** The id the document had. */
@@ -21,8 +26,6 @@ export interface DocumentMove {
 type Listener = (moves: DocumentMove[]) => void;
 
 /** A list of entries with an `id`, so that switching shared-computer mode can merge it. */
-export const MOVES_KEY = 'document_moves_v1';
-
 export const movesScopeOf = (scope: WorkspaceScope): WorkspaceScope =>
   scope.kind === 'user' && typeof window !== 'undefined' ? { ...scope, storage: window.localStorage } : scope;
 
@@ -32,7 +35,7 @@ const listeners = new Set<Listener>();
 registerWorkspaceCleanupHook(() => known.clear());
 
 function readStored(): DocumentMove[] {
-  const stored = readScopeJson<unknown>(movesScopeOf(getWorkspaceScope()), MOVES_KEY, []);
+  const stored = readScopeJson<unknown>(movesScopeOf(getWorkspaceScope()), WORKSPACE_KEYS.documentMoves, []);
   if (!Array.isArray(stored)) return [];
   return (stored as Array<DocumentMove | null>).filter(
     (m): m is DocumentMove => typeof m?.id === 'string' && typeof m.to === 'string'
@@ -45,7 +48,7 @@ export function recordDocumentMoves(moves: DocumentMove[]): void {
   for (const move of moves) known.set(move.id, move);
   const movedIds = new Set(moves.map((m) => m.id));
   const all = [...readStored().filter((m) => !movedIds.has(m.id)), ...moves];
-  writeScopeRaw(movesScopeOf(getWorkspaceScope()), MOVES_KEY, JSON.stringify(all));
+  writeScopeRaw(movesScopeOf(getWorkspaceScope()), WORKSPACE_KEYS.documentMoves, JSON.stringify(all));
   for (const listener of [...listeners]) {
     try {
       listener(moves);

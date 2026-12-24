@@ -4,18 +4,16 @@
  * sign-in and sign-up actions ignore an expired one and would leave the guest's work behind.
  */
 
-import type { GuestSummary } from '../../../contracts/auth.contract.ts';
-
-export interface GuestSummaryDeps {
-  fetchSummary: () => Promise<GuestSummary>;
+export interface GuestSummaryDeps<Summary> {
+  fetchSummary: () => Promise<Summary>;
   /** Renews the access token; apiClient does not do that for /auth/ paths. */
   refresh: () => Promise<unknown>;
   /** The longest a caller waits, the refresh included. */
   timeoutMs: number;
 }
 
-export function createGuestSummaryLoader({ fetchSummary, refresh, timeoutMs }: GuestSummaryDeps) {
-  let inFlight: Promise<GuestSummary | 'failed'> | null = null;
+export function createGuestSummaryLoader<Summary>({ fetchSummary, refresh, timeoutMs }: GuestSummaryDeps<Summary>) {
+  let inFlight: Promise<Summary | 'failed'> | null = null;
 
   const attempt = async () => {
     try {
@@ -27,8 +25,8 @@ export function createGuestSummaryLoader({ fetchSummary, refresh, timeoutMs }: G
     }
   };
 
-  return function load(): Promise<GuestSummary | 'failed'> {
-    inFlight ??= new Promise<GuestSummary | 'failed'>((resolve) => {
+  return function load(): Promise<Summary | 'failed'> {
+    inFlight ??= new Promise<Summary | 'failed'>((resolve) => {
       const timer = setTimeout(() => resolve('failed'), timeoutMs);
       attempt()
         .then(resolve, () => resolve('failed'))

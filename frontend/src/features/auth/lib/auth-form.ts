@@ -4,11 +4,8 @@
  * `workspace.auth` or `common.auth`; the components only translate it.
  */
 
-import {
-  LoginRequestSchema,
-  RegisterRequestSchema,
-  type GuestSummary,
-} from '../../../contracts/auth.contract.ts';
+import { LoginRequestSchema, RegisterRequestSchema } from '../../../contracts/auth.contract.ts';
+import type { GuestWork } from '../../../lib/workspace/guest-work.ts';
 
 export type AuthField = 'name' | 'email' | 'password' | 'confirmPassword';
 
@@ -109,52 +106,68 @@ export function authErrorKey(error: string | undefined, fallback: AuthErrorKey):
   return SERVER_MESSAGES[error] ?? fallback;
 }
 
-export type MergeSummary =
-  | { key: 'mergeBoth'; values: { docs: number; apps: number } }
-  | { key: 'mergeDocs'; values: { docs: number } }
-  | { key: 'mergeApps'; values: { apps: number } };
+/** What is known of a guest's work: not loaded yet, not loadable, or counted. */
+export type GuestLoad = 'loading' | 'failed' | GuestWork;
 
-/** What a signing-in guest is offered to keep, or null when there is nothing. */
-export function mergeSummary(summary: GuestSummary | null): MergeSummary | null {
-  if (!summary) return null;
-  const { documentsCount: docs, applicationsCount: apps } = summary;
-  if (docs > 0 && apps > 0) return { key: 'mergeBoth', values: { docs, apps } };
-  if (docs > 0) return { key: 'mergeDocs', values: { docs } };
-  if (apps > 0) return { key: 'mergeApps', values: { apps } };
-  return null;
+export interface WorkPart {
+  key: 'guestCvs' | 'guestLetters' | 'guestApplications';
+  count: number;
 }
 
-/** What is known of a guest's work: not loaded yet, not loadable, or counted. */
-export type GuestLoad = 'loading' | 'failed' | GuestSummary;
-
-/** The checkbox on screen: none, one without counts, or one with them. */
-export function mergeView(load: GuestLoad): MergeSummary | { key: 'mergeUnknown'; values?: never } | null {
+/** What the checkbox names, empty when it cannot say; null for no checkbox. */
+export function workView(load: GuestLoad): WorkPart[] | null {
   if (load === 'loading') return null;
-  if (load === 'failed') return { key: 'mergeUnknown' };
-  return mergeSummary(load);
+  if (load === 'failed') return [];
+  const parts: WorkPart[] = [
+    { key: 'guestCvs', count: load.cvs },
+    { key: 'guestLetters', count: load.letters },
+    { key: 'guestApplications', count: load.applications },
+  ];
+  const found = parts.filter((part) => part.count > 0);
+  return found.length > 0 || load.other ? found : null;
 }
 
 /** A failed reload does not take away counts the person can already see. */
 export function nextShown(shown: GuestLoad, incoming: GuestLoad): GuestLoad {
-  if (incoming === 'failed' && typeof shown === 'object' && mergeSummary(shown)) return shown;
-  return incoming;
+  return incoming === 'failed' && workView(shown) ? shown : incoming;
 }
 
+export type HoldReason = 'mergeAsk' | 'mergeUnreachable' | 'guestEnded';
+
 export type MergeDecision =
-  | { send: true; mergeGuest: boolean; shows: GuestLoad }
-  | { send: false; reason: 'ask' | 'unreachable'; shows: GuestLoad };
+  /** `keep` is null when there is nothing to ask about. */
+  | { send: true; keep: boolean | null; shows: GuestLoad }
+  | { send: false; reason: HoldReason; shows: GuestLoad };
+
+interface MergePress {
+  isChecked: boolean;
+  /** The last reload had failed and the page says so. */
+  isWarned: boolean;
+  /** The guest's session ended while the page was open. */
+  isEnded: boolean;
+}
+
+function isLess(shown: GuestLoad, fresh: GuestLoad): boolean {
+  if (typeof shown !== 'object' || typeof fresh !== 'object') return false;
+  return (['cvs', 'letters', 'applications'] as const).some((kind) => fresh[kind] < shown[kind]);
+}
 
 /**
- * A guest signs in. `shown` is what was on screen at the press, `fresh` the reload made just before
- * sending, `warned` that the last reload had failed and the page says so.
- * Sending mergeGuest false deletes the guest's work, so it is sent only when the person unticked
- * the box or there is nothing; a choice they have not been shown is not sent at all. A failed
- * reload may mean an expired token, which would leave the work behind: hold once before that.
+ * Somebody signs in or up. `shown` is what was on screen at the press, `fresh` the reload made just
+ * before sending. Guest work that is not kept is deleted, so nothing is sent before the person saw
+ * the choice, nor when less can be kept than it says. A failed reload may mean an expired token,
+ * which would leave the work behind: hold once before that.
  */
-export function decideMerge(shown: GuestLoad, fresh: GuestLoad, checked: boolean, warned: boolean): MergeDecision {
+export function decideMerge(shown: GuestLoad, fresh: GuestLoad, press: MergePress): MergeDecision {
+  const { isChecked, isWarned, isEnded } = press;
   const shows = nextShown(shown, fresh);
-  if (!mergeView(shows)) return { send: true, mergeGuest: false, shows };
-  if (fresh === 'failed' && checked && !warned) return { send: false, reason: 'unreachable', shows };
-  if (!mergeView(shown)) return { send: false, reason: 'ask', shows };
-  return { send: true, mergeGuest: checked, shows };
+  const wasAsked = Boolean(workView(shown));
+  const hold = (reason: HoldReason): MergeDecision => ({ send: false, reason, shows });
+
+  const isGone = isEnded && wasAsked && (shown === 'failed' || isLess(shown, fresh));
+  if (isGone && isChecked) return hold('guestEnded');
+  if (!workView(shows)) return { send: true, keep: null, shows };
+  if (fresh === 'failed' && isChecked && !isWarned) return hold('mergeUnreachable');
+  if (!wasAsked || (isChecked && isLess(shown, fresh))) return hold('mergeAsk');
+  return { send: true, keep: isChecked, shows };
 }

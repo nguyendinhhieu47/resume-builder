@@ -18,6 +18,7 @@ export const WORKSPACE_KEYS = {
   letterUnsent: 'cover_letter_unsent_v1',
   aiSettings: 'ai_settings_v1',
   aiChatHistory: 'ai_chat_history_v1',
+  documentMoves: 'document_moves_v1',
 } as const;
 
 export const LEGACY_WORKSPACE_KEYS = [
