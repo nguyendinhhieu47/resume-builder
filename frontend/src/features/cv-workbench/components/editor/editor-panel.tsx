@@ -9,7 +9,7 @@ import { RichTooltip } from '@/components/tooltip';
 import { getIndustryCopy } from '@/lib/resume-presets';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { getEntryRows, type EntryRow } from '../../lib/entry-rows';
+import { getEntryRows, rowAfterRemoval, type EntryRow } from '../../lib/entry-rows';
 import { AwardsForm } from './awards-form';
 import { BasicsForm } from './basics-form';
 import { CertificationsForm } from './certifications-form';
@@ -66,8 +66,8 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const focusNext = useRef<'title' | { section: string } | null>(null);
   /** The entries there were when "add" was pressed: the one that is not among them is new. */
   const adding = useRef<{ sectionId: BodySectionId; known: Set<string> } | null>(null);
-  /** The entry being deleted, and the one that gets the focus once it has left the list. */
-  const removing = useRef<{ sectionId: BodySectionId; id: string; neighbourId?: string } | null>(null);
+  /** The place of the entry being deleted, and the CV that still has it. */
+  const removing = useRef<{ sectionId: BodySectionId; index: number; before: typeof cv } | null>(null);
 
   const view: View = !selection
     ? 'overview'
@@ -106,12 +106,13 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     focusCard(added.id);
   });
 
-  // Its menu leaves the page in the same commit, so it no longer holds the focus or gives it back.
+  // The menu it was deleted from has closed in the same commit, and gives the focus back to its
+  // button only when nothing else has it.
   useEffect(() => {
     const { current } = removing;
-    if (!current || rowsOf(current.sectionId).some((row) => row.id === current.id)) return;
+    if (!current || cv === current.before) return;
     removing.current = null;
-    focusCard(current.neighbourId);
+    focusCard(rowAfterRemoval(rowsOf(current.sectionId), current.index)?.id);
   });
 
   const openView = (next: 'basics' | BodySectionId) => {
@@ -130,12 +131,10 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     entryActions(builder, id).add();
   };
 
-  const remove = (id: BodySectionId, entries: EntryRow[], entry: EntryRow) => {
-    const index = entries.indexOf(entry);
-    const neighbour = entries[index + 1] ?? entries[index - 1];
+  const remove = (id: BodySectionId, index: number, entry: EntryRow) => {
     if (openEntries.isOpen(entry.id)) openEntries.toggle(id, entry.id);
-    removing.current = { sectionId: id, id: entry.id, neighbourId: neighbour?.id };
-    removeEntry(id, entry.id, entry.title || t('drillUntitled'));
+    const isRemoved = removeEntry(id, entry.id, entry.title || t('drillUntitled'));
+    if (isRemoved) removing.current = { sectionId: id, index, before: cv };
   };
 
   const renderView = () => {
@@ -205,7 +204,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
             entries={entries}
             openEntries={openEntries}
             untitledLabel={t('drillUntitled')}
-            onRemove={(entry) => remove(view, entries, entry)}
+            onRemove={(entry) => remove(view, entries.indexOf(entry), entry)}
             renderForm={(entryId) => <Form builder={builder} embedded entryId={entryId} />}
           />
         ) : (
@@ -225,7 +224,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   };
 
   return (
-    <div ref={rootRef} className={styles.panel}>
+    <div ref={rootRef} className={styles.panel} data-editor-panel="">
       {renderView()}
     </div>
   );

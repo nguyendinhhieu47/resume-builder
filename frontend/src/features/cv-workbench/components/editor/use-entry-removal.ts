@@ -38,9 +38,10 @@ export function useEntryRemoval(builder: UseCvBuilderReturn) {
   const tToolbar = useTranslations('workbench.toolbar');
   const { cv, undoStep } = builder;
 
-  return (sectionId: BodySectionId, itemId: string, title: string) => {
+  /** Says whether there was such an entry. */
+  return (sectionId: BodySectionId, itemId: string, title: string): boolean => {
     const removed = takeEntry(cv, sectionId, itemId);
-    if (!removed) return;
+    if (!removed) return false;
     entryActions(builder, sectionId).remove(itemId);
     closeMessage();
     const id = snackbars.add({
@@ -50,5 +51,6 @@ export function useEntryRemoval(builder: UseCvBuilderReturn) {
       onAction: () => undoStep(cv, (prev) => putEntryBack(prev, removed)),
     });
     shown = { id, removed };
+    return true;
   };
 }

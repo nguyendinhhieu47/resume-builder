@@ -1,72 +1,43 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type FocusEvent } from 'react';
+import { useEffect, useState, type FocusEvent } from 'react';
+
+import { createPendingKeywords } from '../../lib/pending-keywords';
+
+const isInPanel = ({ target }: Event) => target instanceof Element && target.closest('[data-editor-panel]') !== null;
 
 /**
- * The text typed into each entry's "add a keyword" field and not added yet. Leaving the field adds
- * it, and so does closing the form, so collapsing or switching away never throws it out.
- *
- * Leaving by a press adds it once the press is over: the list of keywords grows, and would push the
- * button being pressed away from under the pointer before the click counts.
+ * The "add a keyword" fields of a form: what is typed there is added when its field is left or the
+ * form closes, so collapsing or switching away never throws it out.
  */
 export function usePendingKeywords(add: (entryId: string, keyword: string) => void) {
-  const [texts, setTexts] = useState<Record<string, string>>({});
-  const latest = useRef({ texts, add });
-  const isPressing = useRef(false);
-  /** Entries whose field was left during the press. */
-  const waiting = useRef(new Set<string>());
-
-  useEffect(() => {
-    latest.current = { texts, add };
-  }, [texts, add]);
-
-  const addPending = useCallback((entryId: string) => {
-    const text = latest.current.texts[entryId]?.trim();
-    if (!text) return;
-    const { texts: before, add: addNow } = latest.current;
-    latest.current = { add: addNow, texts: { ...before, [entryId]: '' } };
-    addNow(entryId, text);
-    setTexts((prev) => ({ ...prev, [entryId]: '' }));
-  }, []);
-
-  useEffect(
-    // Closing may come with no blur (the browser's Back) or before the press is over. This also
-    // empties the texts, so what still waits for the end of the press is not added twice.
-    () => () => Object.keys(latest.current.texts).forEach(addPending),
-    [addPending],
+  const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
+  const [keywords] = useState(() =>
+    createPendingKeywords({ add, onChange: setTexts, later: (run) => setTimeout(run) }),
   );
+
+  useEffect(() => keywords.setAdd(add), [keywords, add]);
+
+  // The browser's Back closes the form with no blur event.
+  useEffect(() => keywords.addAll, [keywords]);
 
   useEffect(() => {
     const listeners = new AbortController();
     const options = { capture: true, signal: listeners.signal };
-    const start = () => {
-      isPressing.current = true;
-    };
-    const end = () => {
-      isPressing.current = false;
-      // The click follows in the same task.
-      setTimeout(() => {
-        // A tap has its mouse events, and with them the blur, after the finger is up.
-        if (isPressing.current) return;
-        const left = [...waiting.current];
-        waiting.current.clear();
-        left.forEach(addPending);
-      });
-    };
+    const start = (event: Event) => keywords.pressStart(isInPanel(event));
     for (const type of ['pointerdown', 'mousedown']) window.addEventListener(type, start, options);
-    for (const type of ['pointerup', 'pointercancel', 'mouseup']) window.addEventListener(type, end, options);
+    for (const type of ['pointerup', 'mouseup']) window.addEventListener(type, keywords.pressEnd, options);
+    window.addEventListener('pointercancel', keywords.pressCancel, options);
     return () => listeners.abort();
-  }, [addPending]);
+  }, [keywords]);
 
   return {
     pending: texts,
-    setPending: (entryId: string, text: string) => setTexts((prev) => ({ ...prev, [entryId]: text })),
-    addPending,
+    setPending: keywords.setText,
+    addPending: keywords.add,
     addOnBlur: (entryId: string, event: FocusEvent<HTMLInputElement>) => {
       // Still focused: the user only went to another window.
-      if (document.activeElement === event.currentTarget) return;
-      if (isPressing.current) waiting.current.add(entryId);
-      else addPending(entryId);
+      if (document.activeElement !== event.currentTarget) keywords.leave(entryId);
     },
   };
 }

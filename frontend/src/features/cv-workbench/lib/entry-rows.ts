@@ -71,3 +71,11 @@ export function getEntryRows(content: CvContent, sectionId: ListSectionId, words
     isHidden: hidden,
   }));
 }
+
+/**
+ * The row to go to once the one at `index` is gone: the next, else the one before. By position,
+ * because skill groups without an id are named by theirs, so the next one takes over the id.
+ */
+export function rowAfterRemoval(rows: readonly EntryRow[], index: number): EntryRow | undefined {
+  return rows[index] ?? rows.at(-1);
+}
