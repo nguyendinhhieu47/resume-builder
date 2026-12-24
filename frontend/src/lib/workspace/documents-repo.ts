@@ -53,8 +53,26 @@ export function getLocalDocuments(): StoredDocumentRecord[] {
   return docs;
 }
 
-export function saveLocalDocuments(docs: StoredDocumentRecord[]): void {
-  writeScopedJson(WORKSPACE_KEYS.documents, docs);
+/** Returns false when the browser could not store the list. */
+export function saveLocalDocuments(docs: StoredDocumentRecord[]): boolean {
+  return writeScopedJson(WORKSPACE_KEYS.documents, docs);
+}
+
+/** The `updatedAt` the server gave this record, or null when the server never had it. */
+export function serverUpdatedAtOf(doc: StoredDocumentRecord): string | null {
+  return doc.localEdit ? doc.localEdit.serverUpdatedAt : doc.updatedAt;
+}
+
+/** The server's records, except where this browser holds a later change it could not send. */
+function keepUnsentEdits(
+  items: StoredDocumentRecord[],
+  local: StoredDocumentRecord[]
+): StoredDocumentRecord[] {
+  const unsent = new Map(local.filter((d) => d.localEdit).map((d) => [d.id, d]));
+  return items.map((item) => {
+    const mine = unsent.get(item.id);
+    return mine && Date.parse(mine.updatedAt) > Date.parse(item.updatedAt) ? mine : item;
+  });
 }
 
 export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
@@ -81,7 +99,7 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
             return localActive;
           }
           const trashedLocal = allLocal.filter((d) => Boolean(d.deletedAt));
-          saveLocalDocuments([...data.items, ...trashedLocal]);
+          saveLocalDocuments([...keepUnsentEdits(data.items, localActive), ...trashedLocal]);
         }
         return data.items;
       }
@@ -124,6 +142,13 @@ export async function fetchWorkspaceDocumentSummaries(): Promise<StoredDocumentS
     }
   }
   return getLocalDocuments().filter((d) => !d.deletedAt);
+}
+
+/** The server's copy, not written to the local mirror. Rejects when the server cannot give it. */
+export function fetchServerDocument(id: string): Promise<StoredDocumentRecord> {
+  return apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
+    cache: 'no-store',
+  });
 }
 
 export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {
@@ -211,40 +236,68 @@ export async function createWorkspaceDocument(params: {
     deletedAt: null,
     createdAt: now,
     updatedAt: now,
+    localEdit: { serverUpdatedAt: null },
   };
   return upsertLocalDocument(localDoc);
 }
 
-export async function updateWorkspaceDocument(
+export type WorkspaceDocumentPatch = Partial<{
+  title: string;
+  slug: string;
+  templateId: string;
+  status: 'draft' | 'published' | 'archived';
+  atsScore: number | null;
+  designConfig: DesignConfig;
+  content: CvContent | CoverLetterContent;
+  isPublic: boolean;
+  sharePassword: string;
+  expectedUpdatedAt: string;
+}>;
+
+export interface DocumentSaveResult {
+  document: StoredDocumentRecord | null;
+  /** The id that was saved; another one than asked for after a guest import. */
+  documentId: string;
+  /** `local`: the server did not take the change, only this browser may have it. */
+  source: 'server' | 'local';
+  /** For `local`: whether the browser really kept the change. */
+  stored: boolean;
+  hasSession: boolean;
+  /** For `local`: the server's answer, or null when none came. */
+  httpStatus: number | null;
+}
+
+/** Saves a change and says where it ended up. Rejects when the server refuses it. */
+export async function saveWorkspaceDocument(
   id: string,
-  patch: Partial<{
-    title: string;
-    slug: string;
-    templateId: string;
-    status: 'draft' | 'published' | 'archived';
-    atsScore: number | null;
-    designConfig: DesignConfig;
-    content: CvContent | CoverLetterContent;
-    isPublic: boolean;
-    sharePassword: string;
-    expectedUpdatedAt: string;
-  }>,
+  patch: WorkspaceDocumentPatch,
   options?: { keepalive?: boolean }
-): Promise<StoredDocumentRecord | null> {
+): Promise<DocumentSaveResult> {
   // The unload/keepalive path must fire immediately; never await a session refresh there.
   if (!options?.keepalive) await ensureSession();
   const targetId = resolveMigratedDocumentId(id);
-  if (hasActiveClientSession()) {
+  const hasSession = hasActiveClientSession();
+  let httpStatus: number | null = null;
+  if (hasSession) {
+    // A timestamp known for the old id says nothing about the imported copy.
+    const body = targetId === id ? patch : { ...patch, expectedUpdatedAt: undefined };
     try {
       const updated = await apiClient<StoredDocumentRecord>(
         `/documents/${encodeURIComponent(targetId)}`,
         {
           method: 'PATCH',
-          body: patch,
+          body,
           keepalive: options?.keepalive,
         }
       );
-      return upsertLocalDocument(updated);
+      return {
+        document: upsertLocalDocument(updated),
+        documentId: targetId,
+        source: 'server',
+        stored: true,
+        hasSession,
+        httpStatus,
+      };
     } catch (err) {
       if (
         err instanceof ApiError &&
@@ -256,12 +309,15 @@ export async function updateWorkspaceDocument(
       ) {
         throw err;
       }
+      if (err instanceof ApiError) httpStatus = err.status;
       // Fall through to local mirror when offline
     }
   }
 
-  const existing = getLocalDocuments().find((d) => d.id === targetId);
-  if (!existing) return null;
+  const local = { documentId: targetId, source: 'local', hasSession, httpStatus } as const;
+  const docs = getLocalDocuments();
+  const existing = docs.find((d) => d.id === targetId);
+  if (!existing) return { ...local, document: null, stored: false };
 
   const next: StoredDocumentRecord = {
     ...existing,
@@ -279,8 +335,18 @@ export async function updateWorkspaceDocument(
         }
       : {}),
     updatedAt: new Date().toISOString(),
+    localEdit: { serverUpdatedAt: serverUpdatedAtOf(existing) },
   };
-  return upsertLocalDocument(next);
+  const stored = saveLocalDocuments(docs.map((d) => (d === existing ? next : d)));
+  return { ...local, document: next, stored };
+}
+
+export async function updateWorkspaceDocument(
+  id: string,
+  patch: WorkspaceDocumentPatch,
+  options?: { keepalive?: boolean }
+): Promise<StoredDocumentRecord | null> {
+  return (await saveWorkspaceDocument(id, patch, options)).document;
 }
 
 export async function softDeleteWorkspaceDocument(id: string): Promise<void> {
@@ -347,6 +413,7 @@ export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocu
     downloadCount: 0,
     createdAt: now,
     updatedAt: now,
+    localEdit: { serverUpdatedAt: null },
   });
 }
 

@@ -1,0 +1,80 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { registerWorkspaceCleanupHook } from '@/lib/workspace-store';
+import { loadTargetJd, saveTargetJd } from '../lib/target-jd-store';
+
+const WRITE_DEBOUNCE_MS = 500;
+
+export interface UseTargetJdReturn {
+  targetJd: string;
+  setTargetJd: (jd: string) => void;
+  /** Shows the text stored for this CV. */
+  openTargetJd: (docId: string) => void;
+  /** Writes what is still waiting, before the stored text moves to another id. */
+  flushTargetJd: () => void;
+  /** The same CV now has this id; its stored text has been moved already. */
+  renameTargetJd: (docId: string) => void;
+}
+
+/** The job description of the open CV, remembered in this browser. */
+export function useTargetJd(): UseTargetJdReturn {
+  const [targetJd, setText] = useState('');
+  const docIdRef = useRef<string | null>(null);
+  const pendingRef = useRef<string | null>(null);
+  const timerRef = useRef<number | null>(null);
+
+  const dropTimer = useCallback(() => {
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+  }, []);
+
+  const flushTargetJd = useCallback(() => {
+    dropTimer();
+    if (pendingRef.current === null || docIdRef.current === null) return;
+    saveTargetJd(docIdRef.current, pendingRef.current);
+    pendingRef.current = null;
+  }, [dropTimer]);
+
+  const setTargetJd = useCallback(
+    (jd: string) => {
+      setText(jd);
+      pendingRef.current = jd;
+      dropTimer();
+      timerRef.current = window.setTimeout(flushTargetJd, WRITE_DEBOUNCE_MS);
+    },
+    [dropTimer, flushTargetJd]
+  );
+
+  const openTargetJd = useCallback(
+    (docId: string) => {
+      if (docIdRef.current === docId) return;
+      const typedBeforeOpen = docIdRef.current === null && pendingRef.current !== null;
+      if (!typedBeforeOpen) flushTargetJd();
+      docIdRef.current = docId;
+      if (typedBeforeOpen) flushTargetJd();
+      else setText(loadTargetJd(docId));
+    },
+    [flushTargetJd]
+  );
+
+  const renameTargetJd = useCallback((docId: string) => {
+    if (docIdRef.current !== null) docIdRef.current = docId;
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener('pagehide', flushTargetJd);
+    // Signing out clears the workspace; a late write must not bring the text back.
+    const unregister = registerWorkspaceCleanupHook(() => {
+      dropTimer();
+      pendingRef.current = null;
+    });
+    return () => {
+      window.removeEventListener('pagehide', flushTargetJd);
+      unregister();
+      flushTargetJd();
+    };
+  }, [dropTimer, flushTargetJd]);
+
+  return { targetJd, setTargetJd, openTargetJd, flushTargetJd, renameTargetJd };
+}

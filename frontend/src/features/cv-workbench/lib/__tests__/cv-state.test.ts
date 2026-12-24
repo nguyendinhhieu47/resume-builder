@@ -89,6 +89,17 @@ test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', ()
   assert.equal(state.dirty, false);
 });
 
+test('markSaved for an older snapshot leaves a newer edit unsaved', () => {
+  let state = cvHistoryReducer(createInitialHistoryState(BLANK_CV), { __op: 'hydrate' });
+  state = cvHistoryReducer(state, (prev) => ({ ...prev, title: 'first' }));
+  const sent = state.current;
+  state = cvHistoryReducer(state, (prev) => ({ ...prev, title: 'second' }));
+  state = cvHistoryReducer(state, { __op: 'markSaved', cv: sent });
+  assert.equal(state.dirty, true);
+  state = cvHistoryReducer(state, { __op: 'markSaved', cv: state.current });
+  assert.equal(state.dirty, false);
+});
+
 test('collection mutators prepend, patch, toggle visibility, and remove immutably', () => {
   const withExp = prependSectionItem(BLANK_CV, 'experience', {
     id: 'exp-1',

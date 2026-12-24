@@ -4,7 +4,11 @@ export const WORKSPACE_KEYS = {
   documents: 'documents_v1',
   applications: 'applications_v1',
   activeDraft: 'active_draft_v1',
+  /** Shared by all CVs before versions were kept per document; read-only now. */
   versions: 'versions_v1',
+  /** One key per document, see `documentScopedKey`. */
+  documentVersions: 'document_versions_v1',
+  documentTargetJd: 'document_target_jd_v1',
   coverLetterDraft: 'cover_letter_draft_v1',
   aiSettings: 'ai_settings_v1',
   aiChatHistory: 'ai_chat_history_v1',
@@ -125,13 +129,15 @@ export function readScopedRaw(baseKey: string): string | null {
   }
 }
 
-export function writeScopedRaw(baseKey: string, raw: string): void {
+/** Returns false when the browser could not store the value (full or blocked storage). */
+export function writeScopedRaw(baseKey: string, raw: string): boolean {
   const scope = getWorkspaceScope();
-  if (!scope.storage) return;
+  if (!scope.storage) return false;
   try {
     scope.storage.setItem(`${scope.prefix}${baseKey}`, raw);
+    return true;
   } catch {
-    // Ignore storage quota errors
+    return false;
   }
 }
 
@@ -145,8 +151,8 @@ export function readScopedJson<T>(baseKey: string, fallback: T): T {
   }
 }
 
-export function writeScopedJson<T>(baseKey: string, value: T): void {
-  writeScopedRaw(baseKey, JSON.stringify(value));
+export function writeScopedJson<T>(baseKey: string, value: T): boolean {
+  return writeScopedRaw(baseKey, JSON.stringify(value));
 }
 
 export function removeScopedKey(baseKey: string): void {
@@ -157,6 +163,37 @@ export function removeScopedKey(baseKey: string): void {
   } catch {
     // Ignore storage errors
   }
+}
+
+/** Key for data that belongs to one document; use it with the scoped read and write functions. */
+export function documentScopedKey(baseKey: string, documentId: string): string {
+  return `${baseKey}:${documentId}`;
+}
+
+/**
+ * A document got another id (first save, guest import): what the browser keeps for it follows.
+ * Never overwrites data the new id already has.
+ */
+export function moveDocumentScopedData(fromId: string, toId: string): void {
+  if (fromId === toId) return;
+  for (const baseKey of [WORKSPACE_KEYS.documentVersions, WORKSPACE_KEYS.documentTargetJd]) {
+    const from = documentScopedKey(baseKey, fromId);
+    const to = documentScopedKey(baseKey, toId);
+    const raw = readScopedRaw(from);
+    if (raw === null || readScopedRaw(to) !== null) continue;
+    // Remove first: a nearly full storage has no room for both copies.
+    removeScopedKey(from);
+    if (!writeScopedRaw(to, raw)) writeScopedRaw(from, raw);
+  }
+
+  const chats = readScopedJson<Record<string, unknown> | null>(WORKSPACE_KEYS.aiChatHistory, null);
+  if (chats && fromId in chats && !(toId in chats)) {
+    const { [fromId]: chat, ...rest } = chats;
+    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, { ...rest, [toId]: chat });
+  }
+
+  const draft = readScopedJson<{ id?: string } | null>(WORKSPACE_KEYS.activeDraft, null);
+  if (draft?.id === fromId) writeScopedJson(WORKSPACE_KEYS.activeDraft, { ...draft, id: toId });
 }
 
 export function isGuestOwnedDocument(

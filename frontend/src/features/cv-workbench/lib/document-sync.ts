@@ -1,0 +1,87 @@
+/**
+ * @file document-sync.ts
+ * @description Tells our own earlier writes from somebody else's change. A save can reach the
+ * server while its answer is lost (timeout, closed tab); the server copy is then newer than the
+ * one we know, although nobody else touched it.
+ */
+
+import type { CvDetail } from '@/contracts/cv.contract';
+import { payloadFingerprint } from '../../../lib/auth/import-idempotency.ts';
+
+type Editable = Pick<CvDetail, 'title' | 'templateId' | 'designConfig' | 'content'>;
+
+/** JSON with sorted keys: the database does not keep their order. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)))
+      : v
+  );
+}
+
+export function documentFingerprint(doc: Editable): string {
+  return payloadFingerprint(
+    canonicalJson([doc.title.trim(), doc.templateId, doc.designConfig ?? {}, doc.content])
+  );
+}
+
+export interface WriteLog {
+  sent: (fingerprint: string) => void;
+  /** The server has it: older writes without an answer can no longer arrive. */
+  confirmed: (fingerprint: string) => void;
+  /** No answer came, so it may or may not have been saved. */
+  lost: (fingerprint: string) => void;
+  /** The server answered that it did not save it. */
+  refused: (fingerprint: string) => void;
+  has: (fingerprint: string) => boolean;
+  /** Writes that may be on the server without us knowing. */
+  pending: () => string[];
+}
+
+/** A lost write older than this many later ones cannot be what the server has. */
+const MAX_OPEN_WRITES = 20;
+
+export function createWriteLog(): WriteLog {
+  const open = new Map<string, 'in-flight' | 'lost'>();
+  let lastConfirmed: string | null = null;
+  return {
+    sent: (fp) => {
+      open.delete(fp);
+      open.set(fp, 'in-flight');
+      if (open.size > MAX_OPEN_WRITES) open.delete([...open.keys()][0]);
+    },
+    confirmed: (fp) => {
+      lastConfirmed = fp;
+      open.delete(fp);
+      for (const [key, state] of open) if (state === 'lost') open.delete(key);
+    },
+    lost: (fp) => void open.set(fp, 'lost'),
+    refused: (fp) => void open.delete(fp),
+    has: (fp) => fp === lastConfirmed || open.has(fp),
+    pending: () => [...open.keys()],
+  };
+}
+
+export function isNewerTimestamp(
+  candidate: string | null | undefined,
+  known: string | null | undefined
+): boolean {
+  const a = Date.parse(candidate ?? '');
+  if (Number.isNaN(a)) return false;
+  const b = Date.parse(known ?? '');
+  return Number.isNaN(b) || a > b;
+}
+
+// Lives as long as the tab, across client-side navigation between pages.
+const seenServerVersions = new Map<string, string>();
+
+export function rememberServerVersion(docId: string, updatedAt: string): void {
+  if (isNewerTimestamp(updatedAt, seenServerVersions.get(docId))) {
+    seenServerVersions.set(docId, updatedAt);
+  }
+}
+
+/** The newest `updatedAt` this tab got from the server for the document. */
+export function lastSeenServerVersion(docId: string): string | null {
+  return seenServerVersions.get(docId) ?? null;
+}

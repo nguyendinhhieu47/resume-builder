@@ -13,6 +13,7 @@ import {
   isGuestOwnedDocument,
   isSharedPcMode,
   LOCAL_MIGRATED_KEY,
+  moveDocumentScopedData,
   readScopedJson,
   WORKSPACE_KEYS,
   writeScopedJson,
@@ -113,6 +114,7 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
             for (let i = 0; i < count; i++) {
               if (activeDocs[i]?.id && json.items[i]?.id) {
                 migratedIdMap.set(activeDocs[i].id, json.items[i].id);
+                moveDocumentScopedData(activeDocs[i].id, json.items[i].id);
               }
             }
             writeScopedJson(WORKSPACE_KEYS.documents, [...json.items, ...trashedLocal]);
