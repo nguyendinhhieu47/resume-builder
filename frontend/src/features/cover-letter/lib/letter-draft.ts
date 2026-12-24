@@ -11,16 +11,18 @@ export type LetterDraft = CoverLetterDetail & {
   isNew?: boolean;
   /** The document's `updatedAt` that these edits started from. */
   basedOn?: string;
+  /** The id this letter had before it was saved as the present document. */
+  cameFrom?: string;
 };
 
 export function letterOf(draft: LetterDraft): CoverLetterDetail {
-  const { draftSavedAt: _savedAt, pending: _pending, isNew: _isNew, basedOn: _basedOn, ...letter } = draft;
-  void [_savedAt, _pending, _isNew, _basedOn];
+  const letter = { ...draft };
+  for (const key of ['draftSavedAt', 'pending', 'isNew', 'basedOn', 'cameFrom'] as const) delete letter[key];
   return letter;
 }
 
 /** The id the old editor gave every letter that was not a document. */
-const OLD_NEW_LETTER_ID = '00000000-0000-0000-0000-000000000099';
+export const OLD_NEW_LETTER_ID = '00000000-0000-0000-0000-000000000099';
 
 export function isNewLetterDraft(draft: LetterDraft | null): boolean {
   return Boolean(draft?.content?.sender) && (draft?.isNew === true || draft?.id === OLD_NEW_LETTER_ID);

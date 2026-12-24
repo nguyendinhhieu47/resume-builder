@@ -12,7 +12,7 @@ interface LetterMissingProps {
   onRetry: () => void;
   /** Opens the copy this browser still has. */
   onOpenDraft?: () => void;
-  /** Left out when an account is signed in. */
+  /** Left out when an account is signed in, or when a guest has a copy here. */
   signInHref?: string;
   backHref: string;
 }
@@ -34,7 +34,7 @@ export function LetterMissing({ onRetry, onOpenDraft, signInHref, backHref }: Le
           </Button>
         ) : null}
         {signInHref ? (
-          <LinkButton variant={onOpenDraft ? 'tonal' : 'filled'} href={signInHref} icon={<LogIn />}>
+          <LinkButton href={signInHref} icon={<LogIn />}>
             {t('signIn')}
           </LinkButton>
         ) : null}

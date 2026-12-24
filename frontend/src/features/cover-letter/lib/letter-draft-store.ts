@@ -9,26 +9,34 @@
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { WORKSPACE_KEYS, type WorkspaceScope } from '@/lib/workspace/storage';
-import { readScopeJson, removeScopeKey, writeScopeRaw } from '@/lib/workspace/work-owner';
+import { listScopeKeys, readScopeJson, removeScopeKey, writeScopeRaw } from '@/lib/workspace/work-owner';
 
-import { isNewLetterDraft, type LetterDraft } from './letter-draft';
+import { isNewLetterDraft, OLD_NEW_LETTER_ID, type LetterDraft } from './letter-draft';
 
 const NEW_LETTER_KEY = WORKSPACE_KEYS.coverLetterDraft;
 const keyOf = (documentId: string | undefined) =>
   documentId ? `${NEW_LETTER_KEY}:${documentId}` : NEW_LETTER_KEY;
 const read = (scope: WorkspaceScope, key: string) => readScopeJson<LetterDraft | null>(scope, key, null);
 
+interface DraftInfo {
+  pending: boolean;
+  savedAt?: string;
+  basedOn?: string;
+  cameFrom?: string;
+}
+
 /** `false` when the browser did not keep it (storage full or blocked). */
 export function writeLetterDraft(
   scope: WorkspaceScope,
   letter: CoverLetterDetail,
   documentId: string | undefined,
-  { pending, savedAt, basedOn }: { pending: boolean; savedAt?: string; basedOn?: string },
+  { pending, savedAt, basedOn, cameFrom }: DraftInfo,
 ): boolean {
   const draft: LetterDraft = {
     ...letter,
     pending,
     basedOn,
+    cameFrom,
     draftSavedAt: savedAt ?? new Date().toISOString(),
     ...(documentId ? null : { isNew: true }),
   };
@@ -51,5 +59,28 @@ export function readLetterDraft(scope: WorkspaceScope, documentId: string | unde
   moveOldDocumentDraft(scope);
   const draft = read(scope, keyOf(documentId));
   if (documentId) return draft;
-  return isNewLetterDraft(draft) ? draft : null;
+  if (!draft || !isNewLetterDraft(draft)) return null;
+  return draft.id === OLD_NEW_LETTER_ID ? { ...draft, id: crypto.randomUUID() } : draft;
+}
+
+/**
+ * For a letter that was closed unsaved: brings its text back if something cleared the draft away.
+ * A draft that is there is this text or a newer one, and stays. Returns the document to open,
+ * which is another one if the letter was opened again and saved meanwhile.
+ */
+export function restoreLetterDraft(
+  scope: WorkspaceScope,
+  letter: CoverLetterDetail,
+  documentId: string | undefined,
+  basedOn: string | undefined,
+): string | undefined {
+  const isSavedAs = (key: string) =>
+    key.startsWith(`${NEW_LETTER_KEY}:`) && read(scope, key)?.cameFrom === letter.id;
+  const savedKey = listScopeKeys(scope).find(isSavedAs);
+  if (savedKey) return savedKey.slice(NEW_LETTER_KEY.length + 1);
+  // Dated when it was typed, so that a document saved after that still wins.
+  if (!readLetterDraft(scope, documentId)) {
+    writeLetterDraft(scope, letter, documentId, { pending: true, savedAt: letter.updatedAt, basedOn });
+  }
+  return documentId;
 }

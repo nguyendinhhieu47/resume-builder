@@ -17,12 +17,11 @@ export function CoverLetterWorkbench() {
 
   if (view.phase === 'loading') return <LetterLoading label={t('loading')} />;
   if (view.phase === 'missing') {
-    const { draft, signInHref } = view;
     return (
       <LetterMissing
         onRetry={editor.reload}
-        onOpenDraft={draft ? () => editor.openDraft(draft) : undefined}
-        signInHref={signInHref}
+        onOpenDraft={view.draft ? () => editor.openDraft(view) : undefined}
+        signInHref={view.signInHref}
         backHref={BACK_HREF}
       />
     );

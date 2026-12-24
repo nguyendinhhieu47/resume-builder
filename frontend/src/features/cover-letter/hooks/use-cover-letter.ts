@@ -14,49 +14,30 @@ import {
   clearAllWorkspaceClientData,
   createDefaultCoverLetterContent,
   fetchWorkspaceDocumentById,
-  getWorkspaceScope,
   toCoverLetterDetail,
-  hasRegisteredSession,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { completeContent, DEFAULT_LETTER_DESIGN, withContent } from '../lib/letter-content';
-import { letterOf, pickStoredOrDraft, type LetterDraft } from '../lib/letter-draft';
+import { letterOf, pickStoredOrDraft } from '../lib/letter-draft';
 import { clearLetterDraft, readLetterDraft, writeLetterDraft } from '../lib/letter-draft-store';
-import { downloadCoverLetterPdf, exportCoverLetterWord } from '../lib/export-cover-letter';
-import { createLetterSaver, type LetterSaver } from '../lib/letter-persistence';
+import { createLetterSaver } from '../lib/letter-persistence';
 import { createLetterRequests, saveProblemOf, type SaveProblem } from '../lib/letter-requests';
-
-/** One opened letter. */
-interface LetterSession {
-  /** The id in the URL and of the browser's draft; none for a letter that is not a document. */
-  documentId: string | undefined;
-  letter: CoverLetterDetail;
-  /** Whose letter it is: only they may save it, and its draft stays with them. */
-  owner: WorkOwner;
-  /** The document's `updatedAt` when it was last read or saved. */
-  basedOn: string | undefined;
-  saver: LetterSaver<CoverLetterDetail>;
-  /** Whether the browser holds the current text. */
-  isDraftKept: boolean;
-  /** The save problem the user was told about. */
-  toldProblem: SaveProblem | null;
-  /** The snackbar that said it. */
-  problemId?: string;
-  /** On the way to the sign-in page, which needs no reminder. */
-  isSigningIn: boolean;
-  /** False once another letter or page has taken over; saving may still finish. */
-  isOpen: boolean;
-  snackbarIds: string[];
-}
+import {
+  isTextKept,
+  keepDraft,
+  missingLetter,
+  type LetterSession,
+  type MissingLetter,
+} from '../lib/letter-session';
+import { clearProblem, setOpenLetter, useSaveProblems } from './use-save-problems';
 
 export type LetterSaveState = 'new' | 'saving' | 'saved' | SaveProblem;
 
 type View =
   | { phase: 'loading' }
-  /** `draft`: a copy this browser still has. */
-  | { phase: 'missing'; draft: LetterDraft | null; signInHref?: string }
+  | ({ phase: 'missing' } & MissingLetter)
   | { phase: 'ready'; key: number; letter: CoverLetterDetail };
 
 function newLetter(title: string): CoverLetterDetail {
@@ -75,18 +56,6 @@ function newLetter(title: string): CoverLetterDetail {
   };
 }
 
-/** A guest's drafts are removed from this browser once an account is signed in. */
-const isTextKept = ({ isDraftKept, owner }: LetterSession) =>
-  isDraftKept && !(owner.isGuest && owner.access() === 'other-account');
-
-/** Keeps the unsaved text in this browser. */
-function keepDraft(of: LetterSession) {
-  of.isDraftKept = writeLetterDraft(of.owner.scope(), of.letter, of.documentId, {
-    pending: true,
-    basedOn: of.basedOn,
-  });
-}
-
 const complete = (letter: CoverLetterDetail) => withContent(letter, completeContent(letter.content));
 
 /** Shallow, so that nothing remounts, the caret stays, and it works offline. */
@@ -98,20 +67,9 @@ function replaceUrlId(id: string) {
   window.history.replaceState(null, '', url);
 }
 
-const letterHref = (documentId: string | undefined) =>
-  documentId ? `/cover-letter-builder?id=${encodeURIComponent(documentId)}` : '/cover-letter-builder';
-const signInHref = (documentId: string | undefined) =>
-  `/login?redirectTo=${encodeURIComponent(letterHref(documentId))}`;
-
-const PROBLEM_KEYS = {
-  'signed-out': 'saveErrorSession',
-  'other-account': 'saveErrorAccount',
-  quota: 'saveErrorQuota',
-  failed: 'saveErrorOther',
-} as const;
-
 export function useCoverLetter() {
   const router = useRouter();
+  const problems = useSaveProblems();
   const t = useTranslations('workspace.coverLetter');
   const urlId = useSearchParams().get('id') ?? undefined;
   const session = useRef<LetterSession | null>(null);
@@ -135,62 +93,21 @@ export function useCoverLetter() {
     [t],
   );
 
-  /** To the sign-in page and back to this letter. */
-  const signIn = useCallback(
-    (from: LetterSession) => {
-      from.isSigningIn = true;
-      // The page someone left for may have cleared this browser on the same ended session.
-      keepDraft(from);
-      router.push(signInHref(from.documentId));
-    },
-    [router],
-  );
-
-  /** A file of the letter for someone whose text cannot be saved. */
-  const rescue = useCallback((from: LetterSession) => {
-    // The PDF engine may have to be fetched first; the Word file never does.
-    downloadCoverLetterPdf(from.letter).catch(() => exportCoverLetterWord(from.letter));
-  }, []);
-
-  /** Says once why the letter is not saved, with what can be done about it; also after it closed. */
-  const tellProblem = useCallback(
-    (from: LetterSession, problem: SaveProblem) => {
-      if (from.toldProblem === problem || from.isSigningIn) return;
-      from.toldProblem = problem;
-      const download = { actionLabel: t('downloadPdf'), onAction: () => rescue(from) };
-      const openAgain = {
-        actionLabel: t('openLetter'),
-        onAction: () => {
-          keepDraft(from);
-          router.push(letterHref(from.documentId));
-        },
-      };
-      const action = () => {
-        if (!from.isDraftKept || problem === 'other-account') return download;
-        if (problem === 'signed-out') return { actionLabel: t('signIn'), onAction: () => signIn(from) };
-        if (!from.isOpen) return openAgain;
-        return problem === 'quota' ? download : null;
-      };
-      if (from.problemId) snackbars.close(from.problemId);
-      from.problemId = snackbars.add({
-        text: t(from.isDraftKept || problem === 'other-account' ? PROBLEM_KEYS[problem] : 'saveErrorNotKept'),
-        closeLabel: t('close'),
-        ...action(),
-      });
-      if (from.isOpen) from.snackbarIds.push(from.problemId);
-    },
-    [router, t, rescue, signIn],
-  );
-
   const open = useCallback(
     (
       letter: CoverLetterDetail,
-      { documentId, savedId, isUnsaved }: { documentId?: string; savedId?: string; isUnsaved: boolean },
+      {
+        owner,
+        documentId,
+        savedId,
+        cameFrom,
+        isUnsaved,
+      }: { owner: WorkOwner; documentId?: string; savedId?: string; cameFrom?: string; isUnsaved: boolean },
     ) => {
-      const owner = createWorkOwner();
       const opened: LetterSession = {
         documentId,
         letter,
+        cameFrom,
         owner,
         basedOn: savedId && letter.updatedAt,
         isDraftKept: true,
@@ -204,14 +121,8 @@ export function useCoverLetter() {
           onStatus: (status, error) => {
             const problem = status === 'error' ? saveProblemOf(error, owner) : null;
             if (opened.isOpen) setSaveState(problem ?? (status as 'saving' | 'saved'));
-            if (status === 'saved') {
-              opened.toldProblem = null;
-              if (opened.problemId) snackbars.close(opened.problemId);
-            }
-            // Opened again meanwhile, it saves the same draft and speaks for itself.
-            const now = session.current;
-            const isOpenAgain = now !== null && now !== opened && now.documentId === opened.documentId;
-            if (problem && !isOpenAgain) tellProblem(opened, problem);
+            if (status === 'saved') clearProblem(opened);
+            if (problem) problems.tell(opened, problem);
           },
           onSaved: (record, { isLatest }) => {
             opened.basedOn = record.updatedAt;
@@ -222,6 +133,7 @@ export function useCoverLetter() {
             if (record.id !== opened.documentId) {
               const previousId = opened.documentId;
               opened.documentId = record.id;
+              opened.cameFrom = opened.letter.id;
               opened.letter = { ...opened.letter, id: record.id, slug: record.slug, createdAt: record.createdAt };
               if (opened.isOpen) {
                 const saved = opened.letter;
@@ -235,16 +147,18 @@ export function useCoverLetter() {
               pending: !isLatest,
               savedAt: isLatest ? record.updatedAt : undefined,
               basedOn: record.updatedAt,
+              cameFrom: opened.cameFrom,
             });
           },
         }),
       };
       session.current = opened;
+      setOpenLetter(opened);
       setView({ phase: 'ready', key: ++openCount.current, letter });
       setSaveState(documentId ? 'saved' : 'new');
       if (isUnsaved) opened.saver.edit(letter);
     },
-    [tellProblem],
+    [problems],
   );
 
   /**
@@ -256,6 +170,7 @@ export function useCoverLetter() {
     const closing = session.current;
     if (!closing) return;
     session.current = null;
+    setOpenLetter(null);
     closing.isOpen = false;
     // What was said while it was open goes with it, so a failure from now on is said again.
     closing.toldProblem = null;
@@ -274,31 +189,47 @@ export function useCoverLetter() {
       await null;
       if (!isCurrent()) return;
       if (!urlId) {
-        const draft = readLetterDraft(getWorkspaceScope(), undefined);
-        open(draft ? complete(letterOf(draft)) : newLetter(t('defaultTitle')), { isUnsaved: draft?.pending === true });
+        const owner = createWorkOwner();
+        const draft = readLetterDraft(owner.scope(), undefined);
+        const letter = draft ? complete(letterOf(draft)) : newLetter(t('defaultTitle'));
+        open(letter, { owner, isUnsaved: draft?.pending === true });
         return;
       }
       setView({ phase: 'loading' });
       const movedId = resolveMigratedDocumentId(urlId);
+      const reader = createWorkOwner();
       const stored = await fetchWorkspaceDocumentById(movedId);
       if (!isCurrent()) return;
-      const draft = readLetterDraft(getWorkspaceScope(), urlId);
-      if (stored) {
+      const missing = missingLetter(urlId);
+      const { draft, owner } = missing;
+      // What was read for one person is not opened, and then saved, as another's.
+      if (stored && reader.access() === 'open') {
         // A CV must never be opened, and then saved, as a letter.
-        if (stored.docType === 'resume') return setView({ phase: 'missing', draft: null });
+        if (stored.docType === 'resume') return setView({ phase: 'missing', ...missing, draft: null });
         if (movedId !== urlId) replaceUrlId(movedId);
         const { letter, isRecovered } = pickStoredOrDraft(
           toCoverLetterDetail(stored),
           draft && { ...draft, id: stored.id },
         );
-        open(complete(letter), { documentId: stored.id, savedId: stored.id, isUnsaved: isRecovered });
+        open(complete(letter), {
+          owner,
+          documentId: stored.id,
+          savedId: stored.id,
+          cameFrom: draft?.cameFrom,
+          isUnsaved: isRecovered,
+        });
         if (isRecovered) notify(t('recovered'));
       } else if (draft?.pending) {
-        open(complete(letterOf(draft)), { documentId: urlId, savedId: urlId, isUnsaved: true });
+        open(complete(letterOf(draft)), {
+          owner,
+          documentId: urlId,
+          savedId: urlId,
+          cameFrom: draft.cameFrom,
+          isUnsaved: true,
+        });
         notify(t('recovered'));
       } else {
-        // It may be in an account whose session has ended.
-        setView({ phase: 'missing', draft, signInHref: hasRegisteredSession() ? undefined : signInHref(urlId) });
+        setView({ phase: 'missing', ...missing });
       }
     })();
   }, [urlId, attempt, close, open, notify, t]);
@@ -367,11 +298,11 @@ export function useCoverLetter() {
     const now = session.current;
     if (!now) return;
     const access = now.owner.access();
-    if (access === 'other-account') return rescue(now);
-    if (access === 'signed-out' || now.toldProblem === 'signed-out') return signIn(now);
+    if (access === 'other-account') return problems.download(now);
+    if (access === 'signed-out' || now.toldProblem === 'signed-out') return problems.signIn(now);
     now.toldProblem = null;
     now.saver.retry();
-  }, [rescue, signIn]);
+  }, [problems]);
 
   /** `false`, and says why, when the author is no longer signed in. */
   const requireAuthor = useCallback(() => {
@@ -379,15 +310,17 @@ export function useCoverLetter() {
     const access = now?.owner.access();
     if (!now || !access || access === 'open') return Boolean(now);
     now.toldProblem = null;
-    tellProblem(now, access);
+    problems.tell(now, access);
     return false;
-  }, [tellProblem]);
+  }, [problems]);
 
   const reload = useCallback(() => setAttempt((count) => count + 1), []);
 
   /** The document is gone, so the browser's copy becomes a new one. */
   const openDraft = useCallback(
-    (draft: LetterDraft) => open(complete(letterOf(draft)), { documentId: urlId, isUnsaved: true }),
+    ({ draft, owner }: MissingLetter) => {
+      if (draft) open(complete(letterOf(draft)), { owner, documentId: urlId, isUnsaved: true });
+    },
     [open, urlId],
   );
 

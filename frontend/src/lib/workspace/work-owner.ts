@@ -70,6 +70,18 @@ export function readScopeJson<T>(scope: WorkspaceScope, key: string, fallback: T
   return fallback;
 }
 
+/** The keys in use, without the scope's prefix. */
+export function listScopeKeys(scope: WorkspaceScope): string[] {
+  try {
+    return storagesOf(scope)
+      .flatMap((storage) => Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? ''))
+      .filter((key) => key.startsWith(scope.prefix))
+      .map((key) => key.slice(scope.prefix.length));
+  } catch {
+    return [];
+  }
+}
+
 /** `false` when the browser did not keep it (storage full or blocked). */
 export function writeScopeRaw(scope: WorkspaceScope, key: string, raw: string): boolean {
   try {
