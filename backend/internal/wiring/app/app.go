@@ -26,6 +26,11 @@ import (
 	aihttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/delivery/http"
 	aiinfra "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/infra"
 
+	billingapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/app"
+	billinghttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/delivery/http"
+	billingdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
+	billinginfra "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/infra"
+
 	docapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
 	dochttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/delivery/http"
 	docdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
@@ -166,6 +171,24 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		OllamaBaseURL: cfg.OllamaBaseURL,
 	})
 	aiSvc.SetLogger(logger)
+	aiRequestRepo := billinginfra.NewPostgresRequestRepo(pool)
+	billingSvc := billingapp.NewService(billingapp.Deps{
+		UoW:       txManager,
+		Accounts:  billingAccountsAdapter{users: userRepo},
+		Credits:   billinginfra.NewPostgresCreditRepo(pool),
+		Requests:  aiRequestRepo,
+		Budget:    aiRequestRepo,
+		Addresses: billinginfra.NewAddressHasher(cfg.JWTSecret),
+		Grants:    billinginfra.NewGrantCounter(rateStore),
+	}, billingapp.Settings{
+		Configured: cfg.GeminiAPIKey != "" || cfg.OpenAIAPIKey != "",
+		Unlimited:  cfg.EzCVAIUnlimited,
+		Model:      cfg.EzCVAIModel,
+		Budget: billingdomain.Spend{
+			Trial: config.MicroUSD(cfg.EzCVAITrialBudgetUSD),
+			Total: config.MicroUSD(cfg.EzCVAITotalBudgetUSD),
+		},
+	})
 
 	// ── HTTP & MCP Transport Handlers ────────────────────────────────────────
 	aiLimiters := aihttp.Limiters{
@@ -199,6 +222,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	trackerHandler := trackerhttp.NewHandler(trackerSvc)
 	agentHandler := agenthttp.NewHandler(agentSvc)
 	aiHandler := aihttp.NewHandler(aiSvc)
+	billingHandler := billinghttp.NewHandler(billingSvc)
 
 	pdfRenderer := pdfrender.NewClient(
 		cfg.FrontendInternalURL,
@@ -263,6 +287,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 			fresh := middleware.RequireAuthWithUserCheck(cfg.JWTSecret, loadSessions)
 
 			priv.Mount("/ai", aiHandler.Routes(aiLimiters))
+			priv.Mount("/billing", billingHandler.Routes())
 
 			priv.Get("/cv/active", documentHandler.ActiveResume)
 
@@ -347,4 +372,24 @@ func (a docOwnerCheckerAdapter) IsDocumentOwnedBy(ctx context.Context, userID, d
 		return false, nil
 	}
 	return false, err
+}
+
+// billingAccountsAdapter tells billing who a user is.
+type billingAccountsAdapter struct {
+	users iddomain.UserRepository
+}
+
+func (a billingAccountsAdapter) Status(ctx context.Context, userID uuid.UUID) (billingdomain.AccountStatus, error) {
+	user, err := a.users.GetByID(ctx, userID)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return billingdomain.AccountStatus{}, nil
+	}
+	if err != nil {
+		return billingdomain.AccountStatus{}, err
+	}
+	return billingdomain.AccountStatus{
+		Registered:     !user.IsAnonymous,
+		EmailConfirmed: user.EmailVerifiedAt != nil,
+		Email:          user.Email,
+	}, nil
 }
