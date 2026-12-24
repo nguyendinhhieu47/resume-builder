@@ -7,15 +7,13 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { useLocale } from 'next-intl';
 import { Check, ChevronDown, Globe } from 'lucide-react';
 import {
   LOCALE_META,
   SUPPORTED_LOCALES,
-  normalizeLocale,
   type AppLocale,
 } from '@/i18n/locales';
+import { useChangeLocale } from '@/i18n/use-change-locale';
 import styles from './language-switcher.module.css';
 
 export interface LanguageSwitcherProps {
@@ -25,22 +23,13 @@ export interface LanguageSwitcherProps {
   align?: 'right' | 'left';
 }
 
-function persistLocalePreference(nextLocale: AppLocale): void {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem('NEXT_LOCALE', nextLocale);
-  document.cookie = `NEXT_LOCALE=${nextLocale}; path=/; max-age=31536000; SameSite=Lax`;
-  document.documentElement.lang = nextLocale;
-}
-
 export function LanguageSwitcher({
   className,
   style,
   placement = 'bottom',
   align = 'right',
 }: LanguageSwitcherProps) {
-  const router = useRouter();
-  const rawLocale = useLocale();
-  const currentLocale = normalizeLocale(rawLocale);
+  const { locale: currentLocale, changeLocale } = useChangeLocale();
   const currentMeta = LOCALE_META[currentLocale];
 
   const [open, setOpen] = useState(false);
@@ -68,9 +57,7 @@ export function LanguageSwitcher({
 
   const handleSelectLocale = (nextLocale: AppLocale) => {
     setOpen(false);
-    if (nextLocale === currentLocale) return;
-    persistLocalePreference(nextLocale);
-    router.refresh();
+    changeLocale(nextLocale);
   };
 
   return (

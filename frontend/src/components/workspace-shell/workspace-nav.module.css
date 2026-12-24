@@ -1,0 +1,57 @@
+/* The slots stick and hide; the components inside keep their own layout. */
+.railSlot {
+  display: none;
+}
+
+/* Fills the slot, so the bottom items reach the bottom; in a low window the slot scrolls. */
+.rail {
+  min-height: 100%;
+}
+
+.logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 8px;
+  border-radius: var(--md-sys-shape-corner-large) var(--md-sys-shape-corner-large-increased);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  line-height: 1;
+}
+
+.logo:hover {
+  background-color: color-mix(in srgb, var(--md-sys-color-primary), var(--md-sys-color-on-primary) var(--md-sys-state-hover-opacity));
+}
+
+/* Above the content (document cards and their menus go up to 50), below the features' dialogs (120 and up). */
+.barSlot {
+  position: sticky;
+  bottom: 0;
+  z-index: 60;
+}
+
+@media (min-width: 640px) {
+  .railSlot {
+    position: sticky;
+    top: 0;
+    display: block;
+    flex: none;
+    height: 100dvh;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+
+  .barSlot {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .logo {
+    border: 1px solid LinkText;
+  }
+}

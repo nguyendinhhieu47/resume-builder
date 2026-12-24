@@ -5,11 +5,17 @@ import {
   ArrowLeft,
   BriefcaseBusiness,
   Ellipsis,
+  Eraser,
+  CloudUpload,
   FileText,
   Files,
+  House,
+  Languages,
   LayoutDashboard,
   LayoutTemplate,
   Mail,
+  MonitorSmartphone,
+  Moon,
   Palette,
   PenLine,
   Plus,
@@ -17,12 +23,18 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Trash2,
+  Upload,
 } from 'lucide-react';
 
+import { Avatar } from '@/components/avatar';
+import { Button } from '@/components/button';
 import { Fab } from '@/components/fab';
 import { IconButton } from '@/components/icon-button';
+import { MenuButton } from '@/components/menu';
 import { NavigationBar } from '@/components/navigation-bar';
 import { NavigationRail, type NavigationItem } from '@/components/navigation-rail';
+import { PageHeader } from '@/components/page-header';
 import { Sheet } from '@/components/sheet';
 import { TopAppBar } from '@/components/top-app-bar';
 
@@ -42,6 +54,7 @@ const LETTERS = item('letters', 'Thư xin việc', <Mail />, 3);
 const JOBS = item('jobs', 'Theo dõi ứng tuyển việc làm', <BriefcaseBusiness />);
 const TEMPLATES = item('templates', '履歴書テンプレート', <FileText />);
 const SETTINGS = item('settings', 'Cài đặt', <Settings />, 0);
+const TRASH = item('trash', 'Thùng rác', <Trash2 />);
 
 const MODES = [
   { id: 'edit', label: 'Sửa', icon: <PenLine /> },
@@ -77,6 +90,60 @@ function ButtonBars() {
   );
 }
 
+/** A menu with a header, a primary item, a submenu and toggles. */
+function AccountMenuDemo() {
+  const [language, setLanguage] = useState('vi');
+  const [isOn, setOn] = useState<Record<string, boolean>>({ shared: true });
+
+  return (
+    <MenuButton
+      trigger={<Button variant="outlined">Menu tài khoản</Button>}
+      aria-label="Chế độ khách, CV đang lưu trên máy này"
+      header={
+        <div className={styles.row}>
+          <Avatar name="Tuấn Anh" size={56} />
+          <span>Chế độ khách</span>
+        </div>
+      }
+      items={[
+        { id: 'sign-in', label: 'Đăng nhập để đồng bộ', icon: <CloudUpload />, isPrimary: true },
+        {
+          kind: 'radio-group',
+          id: 'language',
+          label: 'Ngôn ngữ',
+          icon: <Languages />,
+          value: language,
+          options: [
+            { id: 'vi', label: 'Tiếng Việt' },
+            { id: 'ja', label: '日本語' },
+          ],
+          onChange: setLanguage,
+          isSubmenu: true,
+        },
+        {
+          kind: 'toggle-group',
+          id: 'device',
+          label: 'Tùy chọn',
+          options: [
+            { id: 'dark', label: 'Giao diện tối', icon: <Moon />, isSelected: Boolean(isOn.dark) },
+            {
+              id: 'shared',
+              label: 'Máy dùng chung',
+              icon: <MonitorSmartphone />,
+              description: 'Chỉ lưu tạm trong phiên trình duyệt này',
+              isSelected: Boolean(isOn.shared),
+            },
+          ],
+          onChange: (id, isSelected) => setOn((prev) => ({ ...prev, [id]: isSelected })),
+        },
+        { id: 'home', label: 'Về trang chủ', icon: <House />, href: '/' },
+        { kind: 'divider', id: 'line' },
+        { id: 'clear', label: 'Xóa phiên khách', icon: <Eraser />, isDanger: true },
+      ]}
+    />
+  );
+}
+
 export function NavigationSection() {
   return (
     <CatalogSection id="navigation" title="Navigation">
@@ -92,6 +159,24 @@ export function NavigationSection() {
             </IconButton>
           }
           items={[DOCUMENTS, LETTERS, JOBS, TEMPLATES, SETTINGS]}
+          bottomItems={[TRASH]}
+        />
+        <AccountMenuDemo />
+      </div>
+
+      <div className={styles.stack} lang="vi">
+        <PageHeader
+          className={styles.wide}
+          title="Ứng tuyển"
+          count="7 cơ hội"
+          actions={
+            <>
+              <Button variant="tonal" icon={<Upload />}>
+                Nhập CSV
+              </Button>
+              <Button icon={<Plus />}>Thêm hồ sơ</Button>
+            </>
+          }
         />
       </div>
 

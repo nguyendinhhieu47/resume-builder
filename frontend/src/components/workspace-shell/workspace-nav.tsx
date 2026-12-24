@@ -1,0 +1,96 @@
+'use client';
+
+import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { BriefcaseBusiness, Ellipsis, Files, LayoutTemplate, Plug, Trash2 } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+
+import { NavigationBar } from '@/components/navigation-bar';
+import { NavigationRail, type NavigationLinkItem } from '@/components/navigation-rail';
+
+import { WorkspaceMoreSheet } from './workspace-more-sheet';
+import { activeWorkspaceItem, type WorkspaceItemId } from './workspace-nav-active';
+import styles from './workspace-nav.module.css';
+
+function useWorkspaceItems() {
+  const t = useTranslations('common.workspace');
+  const pathname = usePathname();
+  const tab = useSearchParams().get('tab');
+
+  const item = (id: WorkspaceItemId, label: string, icon: ReactNode, href: string): NavigationLinkItem => ({
+    id,
+    label,
+    icon,
+    href,
+  });
+
+  return {
+    label: t('label'),
+    more: t('more'),
+    activeId: activeWorkspaceItem(pathname, tab),
+    documents: item('documents', t('documents'), <Files />, '/dashboard'),
+    templates: item('templates', t('templates'), <LayoutTemplate />, '/dashboard/templates'),
+    applications: item('applications', t('jobTracker'), <BriefcaseBusiness />, '/applications'),
+    agents: item('agents', t('integrations'), <Plug />, '/settings/integrations'),
+    trash: item('trash', t('trash'), <Trash2 />, '/dashboard?tab=trash'),
+  };
+}
+
+/** From 640px: the rail at the side, with the account menu at its bottom. */
+export function WorkspaceRail({ account }: { account: ReactNode }) {
+  const { label, activeId, documents, templates, applications, agents, trash } = useWorkspaceItems();
+
+  return (
+    <div className={styles.railSlot}>
+      <NavigationRail
+        className={styles.rail}
+        aria-label={label}
+        activeId={activeId}
+        header={
+          <Link href="/dashboard" className={styles.logo} aria-label="EzCV">
+            Ez
+          </Link>
+        }
+        items={[documents, templates, applications, agents]}
+        bottomItems={[trash]}
+        footer={account}
+      />
+    </div>
+  );
+}
+
+/** Below 640px: the bar at the bottom. "More" opens the destinations that do not fit. */
+export function WorkspaceBar() {
+  const { label, more, activeId, documents, templates, applications, agents, trash } = useWorkspaceItems();
+  const [isMoreOpen, setMoreOpen] = useState(false);
+  const isInMore = activeId === 'agents' || activeId === 'trash';
+
+  return (
+    <div className={styles.barSlot}>
+      <NavigationBar
+        aria-label={label}
+        activeId={isInMore ? 'more' : activeId}
+        items={[
+          documents,
+          templates,
+          applications,
+          {
+            id: 'more',
+            label: more,
+            icon: <Ellipsis />,
+            hasPopup: 'dialog',
+            isExpanded: isMoreOpen,
+            onPress: () => setMoreOpen(true),
+          },
+        ]}
+      />
+      <WorkspaceMoreSheet
+        items={[agents, trash]}
+        activeId={activeId}
+        isOpen={isMoreOpen}
+        onOpenChange={setMoreOpen}
+      />
+    </div>
+  );
+}

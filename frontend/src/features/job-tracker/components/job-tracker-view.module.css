@@ -1,41 +1,7 @@
 .page {
-  max-width: 1400px;
-  width: 100%;
-  margin: 0 auto;
-  padding: var(--p-sp-40) var(--p-sp-24) var(--p-sp-80);
   display: flex;
   flex-direction: column;
-  gap: var(--p-sp-24);
-  position: relative;
-  z-index: 1;
-}
-
-.hero {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.heroTitle {
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  font-weight: var(--p-fw-bold);
-  letter-spacing: -0.03em;
-  margin: 0 0 6px 0;
-}
-
-.heroSub {
-  font-size: var(--p-fs-sm);
-  color: var(--text-secondary);
-  margin: 0;
-}
-
-.actionsRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 24px;
 }
 
 .statsGrid {
@@ -338,22 +304,7 @@
 
 @media (max-width: 640px) {
   .page {
-    padding: 20px 16px 88px;
     gap: 16px;
-  }
-
-  .actionsRow {
-    width: 100%;
-  }
-
-  .actionsRow > * {
-    flex: 1 1 0;
-    justify-content: center;
-  }
-
-  .actionsRow > :last-child {
-    order: -1;
-    flex-basis: 100%;
   }
 
   /* Four stats in one compact strip instead of a 2x2 block of tall cards. */
