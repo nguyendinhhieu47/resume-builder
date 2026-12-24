@@ -17,6 +17,12 @@
   .region {
     bottom: calc(80px + env(safe-area-inset-bottom, 0px));
   }
+
+  /* Above a floating button (EditorShell marks its own), also while typing hides that button:
+     pressing Undo ends the typing, and the message must not move away from under the finger. */
+  :root:has([data-floating-button]) .region {
+    bottom: calc(164px + env(safe-area-inset-bottom, 0px));
+  }
 }
 
 .snackbar {
