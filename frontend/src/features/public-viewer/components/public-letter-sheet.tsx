@@ -63,13 +63,16 @@ export function PublicLetterSheet({ doc, ...frame }: SheetProps & { doc: StoredD
           rendering={preview === null}
           zoom={zoom}
           onZoomChange={setZoom}
-          pageLabelFormatter={(current, total) => tCanvas('pageIndicator', { current, total })}
           labels={{
             zoomOut: tCanvas('zoomOut'),
             zoomIn: tCanvas('zoomIn'),
             resetZoom: tCanvas('resetZoom'),
             rendering: tCanvas('renderingStatus'),
             generatingPreview: tCanvas('generatingPreview'),
+            pageCount: (count) => tCanvas('pageCount', { count }),
+            pageAlt: (page) => tCanvas('pageAlt', { page }),
+            failed: tCanvas('previewFailed'),
+            retry: tCanvas('retry'),
           }}
         />
       )}

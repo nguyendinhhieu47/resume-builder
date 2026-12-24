@@ -50,18 +50,6 @@ const ALLOWED: Record<string, Allowance> = {
   'styles/tokens.generated.css': { reason: 'generated colour roles' },
   'styles/tokens.css': { reason: 'paper colours of the CV sheet' },
   'lib/pdf-engine/': { reason: 'PDF output' },
-  'features/cv-workbench/components/canvas/pdf-page-overlay.module.css': {
-    reason: 'ink that matches the paper, not the UI',
-  },
-  'features/cv-workbench/components/canvas/pdf-inline-field-editor.tsx': {
-    reason: 'ink that matches the paper, not the UI',
-  },
-  'features/cv-workbench/components/canvas/pdf-inline-field-editor.module.css': {
-    reason: 'ink that matches the paper, not the UI',
-  },
-  'features/cv-workbench/components/canvas/pdf-block-action-bar.module.css': {
-    reason: 'floats on the paper and uses its ink',
-  },
   'features/cv-workbench/components/design/design-panel.tsx': { reason: 'CV accent swatches' },
   'features/cv-workbench/components/templates/template-mini-preview.tsx': {
     reason: 'draws the CV document itself',

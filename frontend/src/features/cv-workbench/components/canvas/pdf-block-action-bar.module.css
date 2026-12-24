@@ -1,78 +1,108 @@
+/* 36px high and 4px from the block: BAR_ROOM in canvas-geometry.ts counts on it. */
 .bar {
   position: absolute;
-  top: -25px;
   right: -2px;
-  z-index: 12;
+  bottom: calc(100% + 4px);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 6px;
-  border-radius: 9999px;
-  background-color: var(--focus-ink, #09090b);
-  color: var(--focus-ink-fg, #ffffff);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+  gap: 2px;
+  width: max-content;
+  max-width: 640px;
+  min-height: 36px;
+  padding: 3px;
+  /* Also what forced-colors mode draws as the bar's edge. */
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary-container);
+  box-shadow: var(--md-sys-elevation-level3);
+  color: var(--md-sys-color-on-primary-container);
   pointer-events: auto;
-  max-width: 420px;
 }
 
-.barBottom {
-  top: auto;
-  bottom: -25px;
+.below {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+
+.atStart {
+  right: auto;
+  left: -2px;
 }
 
 .label {
-  font-family: var(--p-font-mono);
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 16px;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
+  max-width: 200px;
+  padding-inline: 10px 6px;
   overflow: hidden;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: 700;
+  line-height: var(--md-sys-typescale-label-medium-line-height);
   text-overflow: ellipsis;
-  max-width: 180px;
-  padding: 0 4px;
-}
-
-.sep {
-  width: 1px;
-  height: 12px;
-  background-color: currentColor;
-  opacity: 0.25;
-}
-
-.actionBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  height: 19px;
-  padding: 0 6px;
-  border-radius: 9999px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font-family: var(--p-font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
   white-space: nowrap;
-  transition: background-color 120ms ease;
 }
 
-.actionBtn:hover:not(:disabled) {
-  background-color: rgba(128, 128, 128, 0.26);
+.isCompact .label {
+  max-width: 120px;
 }
 
-.actionBtn:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.actionBtn:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
-}
-
-.iconOnlyBtn {
-  width: 20px;
-  padding: 0;
+.action {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
   justify-content: center;
+  gap: 4px;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 10px 0 8px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: inherit;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.action svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.iconOnly {
+  padding: 0;
+}
+
+.action:hover {
+  background-color: color-mix(in srgb, transparent, currentColor var(--md-sys-state-hover-opacity));
+}
+
+.action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+.action:active {
+  background-color: color-mix(in srgb, transparent, currentColor var(--md-sys-state-pressed-opacity));
+}
+
+.action[aria-disabled] {
+  background-color: transparent;
+  opacity: 0.38;
+  cursor: default;
+}
+
+@media (pointer: coarse) {
+  .action {
+    min-width: 48px;
+    height: 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .action[aria-disabled] {
+    color: GrayText;
+    opacity: 1;
+  }
 }

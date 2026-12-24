@@ -1,0 +1,93 @@
+.bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 4px 12px 4px 4px;
+  /* Also what forced-colors mode draws as the bar's edge. */
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-surface);
+  box-shadow: var(--md-sys-elevation-level2);
+  color: var(--md-sys-color-on-surface);
+  white-space: nowrap;
+}
+
+.percent {
+  position: relative;
+  min-width: 56px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: inherit;
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  cursor: pointer;
+}
+
+.percent:hover {
+  background-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.percent:active {
+  background-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) var(--md-sys-state-pressed-opacity));
+}
+
+.divider {
+  flex: none;
+  width: 1px;
+  height: 20px;
+  margin-inline: 4px;
+  background-color: var(--md-sys-color-outline-variant);
+}
+
+.pages {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+}
+
+.busy {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  color: var(--md-sys-color-primary);
+  opacity: 0;
+  transition: opacity var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.busy[data-busy] {
+  opacity: 1;
+}
+
+.busy svg {
+  width: 100%;
+  height: 100%;
+}
+
+.busy[data-busy] svg {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (pointer: coarse) {
+  .percent::after {
+    content: '';
+    position: absolute;
+    inset: -4px 0;
+  }
+}

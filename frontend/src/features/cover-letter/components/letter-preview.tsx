@@ -82,13 +82,16 @@ export function LetterPreview({ letter }: { letter: CoverLetterDetail }) {
           zoom={chosenZoom ?? fitZoom}
           // On a narrow screen the canvas asks for the fitting zoom itself; that is not a choice.
           onZoomChange={(next) => setChosenZoom(Math.abs(next - fitZoom) < 0.02 ? null : next)}
-          pageLabelFormatter={(_, total) => t('pageCount', { count: total })}
           labels={{
             zoomOut: tCanvas('zoomOut'),
             zoomIn: tCanvas('zoomIn'),
             resetZoom: tCanvas('resetZoom'),
             rendering: tCanvas('renderingStatus'),
             generatingPreview: tCanvas('generatingPreview'),
+            pageCount: (count) => t('pageCount', { count }),
+            pageAlt: (page) => tCanvas('pageAlt', { page }),
+            failed: tCanvas('previewFailed'),
+            retry: tCanvas('retry'),
           }}
         />
       </div>
