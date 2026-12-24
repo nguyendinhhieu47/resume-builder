@@ -1,431 +1,192 @@
-/**
- * @file template-picker-panel.module.css
- * @description Tactile schematic panel for selecting CV templates inside the split-view workbench.
- * Follows project tokens: 0px radius, 1px borders, monospace uppercase tags, tactile hover cues.
- */
+.panel {
+  /* The shell's side padding on phones, so the style row runs to the screen's edges. */
+  --gallery-padding-inline: 14px;
 
-.panelRoot {
   display: flex;
+  flex: none;
   flex-direction: column;
-  height: 100%;
-  width: 100%;
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
-  overflow: hidden;
-  border-right: var(--p-border-w) solid var(--border-primary);
+  gap: 12px;
+  min-width: 0;
+  color: var(--md-sys-color-on-surface);
 }
 
-/* ── Panel Header ─────────────────────────────────────────────── */
-.panelHeader {
-  padding: var(--p-sp-12) var(--p-sp-16);
-  border-bottom: var(--p-border-w) solid var(--border-primary);
-  background-color: var(--bg-secondary);
-}
-
-.panelHeaderTop {
+.header {
   display: flex;
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
+  gap: 4px 12px;
+  padding: 8px 8px 0;
 }
 
-.panelTitle {
-  font-family: var(--p-font-display);
-  font-size: var(--p-fs-base);
-  font-weight: var(--p-fw-bold);
-  color: var(--text-primary);
-  letter-spacing: var(--p-ls-tight);
-  margin: 0;
-  display: flex;
-  align-items: center;
-  gap: var(--p-sp-8);
+.title {
+  min-width: 0;
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  overflow-wrap: break-word;
 }
 
-.activeTemplateBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--p-font-display);
-  font-size: 11px;
-  font-weight: var(--p-fw-semibold);
-  color: var(--md-sys-color-on-status-success-container);
-  background-color: var(--md-sys-color-status-success-container);
-  padding: 4px 12px;
-  border-radius: var(--p-radius-full);
-  border: 1px solid transparent;
+.active,
+.count {
+  min-width: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  overflow-wrap: break-word;
 }
 
-.activeDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background-color: var(--p-status-nominal);
-}
-
-/* ── Filter Controls Toolbar ──────────────────────────────────── */
-.filterToolbar {
-  padding: var(--p-sp-10) var(--p-sp-16);
-  border-bottom: var(--p-border-w) solid var(--border-primary);
-  background-color: var(--bg-primary);
+.narrow {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--p-sp-8);
-  position: relative;
-  z-index: 30;
+  gap: 12px;
 }
 
-.searchWrap {
-  flex: 1 1 100%;
-  position: relative;
+.industry {
+  flex: 1 1 200px;
+  max-width: 320px;
+  min-width: 0;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 16px 10px;
+  list-style: none;
+}
+
+.item {
   display: flex;
-  align-items: center;
+  min-width: 0;
 }
 
-.searchIcon {
-  position: absolute;
-  left: 10px;
-  color: var(--text-tertiary);
-  pointer-events: none;
-}
+.card {
+  --template-container-color: var(--md-sys-color-surface-container-high);
 
-.searchInput {
-  width: 100%;
-  height: 30px;
-  padding: 0 28px 0 30px;
-  border: var(--p-border-w) solid var(--border-primary);
-  border-radius: var(--p-radius-full);
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  font-family: var(--p-font-display);
-  font-size: 12px;
-  outline: none;
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out);
-}
-
-.searchInput:focus {
-  border-color: var(--border-hover);
-  box-shadow: var(--focus-ring);
-}
-
-.searchClear {
-  position: absolute;
-  right: 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  border: none;
-  background: transparent;
-  color: var(--text-tertiary);
-  cursor: pointer;
-}
-
-/* Column Badges / Pills */
-.columnFilterGroup {
   display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.columnBadgeBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  border: var(--p-border-w) solid var(--border-primary);
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--p-font-mono);
-  font-size: 11px;
-  font-weight: var(--p-fw-medium);
-  letter-spacing: var(--p-ls-caps);
-  text-transform: uppercase;
-  cursor: pointer;
-  border-radius: var(--p-radius-full);
-  transition: all var(--p-dur-fast) var(--p-ease-out);
-}
-
-.columnBadgeBtn:hover {
-  color: var(--text-primary);
-  border-color: var(--border-hover);
-  background-color: var(--bg-secondary);
-}
-
-.columnBadgeBtnActive {
-  background-color: var(--interactive-bg);
-  color: var(--interactive-text);
-  border-color: var(--interactive-bg);
-  font-weight: var(--p-fw-bold);
-}
-
-.columnBadgeBtnActive:hover {
-  background-color: var(--interactive-bg);
-  color: var(--interactive-text);
-}
-
-/* Industry Dropdown Button & Menu */
-.industryDropdownWrap {
-  position: relative;
-}
-
-.industryDropdownBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 12px;
-  border: var(--p-border-w) solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  font-family: var(--p-font-mono);
-  font-size: 11px;
-  font-weight: var(--p-fw-semibold);
-  letter-spacing: var(--p-ls-caps);
-  text-transform: uppercase;
-  cursor: pointer;
-  border-radius: var(--p-radius-full);
-  transition: all var(--p-dur-fast) var(--p-ease-out);
-}
-
-.industryDropdownBtn:hover {
-  border-color: var(--border-hover);
-  background-color: var(--bg-primary);
-}
-
-.industryMenu {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  width: 240px;
-  background-color: var(--bg-primary);
-  border: var(--p-border-w) solid var(--border-primary);
-  border-radius: var(--p-radius);
-  box-shadow: var(--md-sys-elevation-level2);
-  padding: 4px;
-  z-index: 50;
-  display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 2px;
-  transform-origin: top right;
-  animation: ez-popover-in 180ms var(--p-ease-spring);
-}
-
-.industryMenuItem {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 8px 10px;
-  border: var(--p-border-w) solid transparent;
-  background: transparent;
-  color: var(--text-secondary);
-  font-family: var(--p-font-mono);
-  font-size: 11px;
-  letter-spacing: var(--p-ls-mono);
-  text-align: left;
-  cursor: pointer;
-  border-radius: var(--p-radius-full);
-  transition: all var(--p-dur-fast) var(--p-ease-out);
-}
-
-.industryMenuItem:hover {
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-}
-
-.industryMenuItemActive {
-  background-color: var(--bg-secondary);
-  border-color: var(--border-hover);
-  color: var(--text-primary);
-  font-weight: var(--p-fw-bold);
-}
-
-/* ── Scrollable Cards Grid Container ──────────────────────────── */
-.gridScrollArea {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--p-sp-16);
-  scrollbar-width: thin;
-  scrollbar-color: var(--border-hover) var(--bg-primary);
-}
-
-.gridScrollArea::-webkit-scrollbar {
-  width: 6px;
-}
-
-.gridScrollArea::-webkit-scrollbar-thumb {
-  background: var(--border-primary);
-}
-
-.cardsGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--p-sp-16);
-}
-
-/* ── Template Card ────────────────────────────────────────────── */
-.card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--p-sp-8);
-  background: transparent;
-  border: none;
+  min-width: 0;
   padding: 0;
+  border: 0;
+  /* Shapes the focus ring. */
+  border-radius: var(--md-sys-shape-corner-large);
+  background: none;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  text-align: start;
   cursor: pointer;
-  text-align: left;
-  position: relative;
-  border-radius: var(--p-radius); /* shapes the focus ring */
-  scroll-margin: var(--p-sp-16); /* keeps the ring clear of the scroll edge */
 }
 
-/* Card Visual Thumbnail Viewport */
-.cardThumbnail {
+.card:focus-visible {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.media {
   position: relative;
+  display: block;
   width: 100%;
   aspect-ratio: 1 / 1.414;
-  background-color: var(--ezcv-paper);
-  border: var(--p-border-w) solid var(--border-primary);
-  border-radius: var(--p-radius);
-  display: block;
+  padding: 8px 8px 0;
   overflow: hidden;
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out);
+  border: 3px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--template-container-color);
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 
-.card:hover .cardThumbnail {
-  border-color: var(--md-sys-color-outline);
-  box-shadow: var(--md-sys-elevation-level2);
+/* The sheet itself is paper in both themes. */
+.media > div {
+  border-radius: var(--md-sys-shape-corner-small) var(--md-sys-shape-corner-small) 0 0;
+  background-color: var(--ezcv-paper);
 }
 
-.cardActive .cardThumbnail {
-  border-color: var(--signal-accent);
-  box-shadow: 0 0 0 1px var(--signal-accent);
-}
-
-/* Real Template Preview Image (fills 100% of card) */
-.cardImage {
-  width: 100%;
-  height: 100%;
+.image {
   object-fit: cover;
   object-position: top;
-  display: block;
-  user-select: none;
   pointer-events: none;
 }
 
-/* Top corner active checkmark */
-.activeCheckPill {
+.card:hover .media {
+  background-color: color-mix(in srgb, var(--template-container-color), var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.card:active .media {
+  background-color: color-mix(in srgb, var(--template-container-color), var(--md-sys-color-on-surface) var(--md-sys-state-pressed-opacity));
+}
+
+.card[aria-pressed='true'] {
+  --template-container-color: var(--md-sys-color-primary-container);
+}
+
+.card[aria-pressed='true'] .media {
+  border-color: var(--md-sys-color-primary);
+}
+
+.check {
   position: absolute;
   top: 8px;
   right: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--md-sys-shape-corner-full);
   background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
-  border: 1.5px solid var(--ezcv-paper-ink);
-  border-radius: var(--p-radius-full);
   box-shadow: var(--md-sys-elevation-level2);
-  z-index: 10;
 }
 
-.thumbLoadingOverlay {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  padding: 2px 8px;
-  border-radius: var(--p-radius-full);
-  background-color: var(--md-sys-color-inverse-surface);
-  color: var(--md-sys-color-inverse-on-surface);
-  font-family: var(--p-font-mono);
-  font-size: 9px;
-  letter-spacing: 0.04em;
-  z-index: 10;
+.check svg {
+  width: 18px;
+  height: 18px;
 }
 
-/* Column Badge inside thumbnail */
-.columnBadgeOnCard {
-  position: absolute;
-  bottom: 8px;
-  left: 8px;
-  padding: 3px 8px;
-  border-radius: var(--p-radius-full);
-  background-color: var(--md-sys-color-inverse-surface);
-  border: 1px solid transparent;
-  color: var(--md-sys-color-inverse-on-surface);
-  font-family: var(--p-font-mono);
-  font-size: 10px;
-  font-weight: var(--p-fw-bold);
-  letter-spacing: var(--p-ls-caps);
-  text-transform: uppercase;
-  z-index: 10;
+.name {
+  margin: 6px 4px 0;
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+  overflow-wrap: break-word;
 }
 
-/* Miniature A4 Sheet Simulator inside Thumbnail (Fallback) */
-.miniSheet {
-  width: 100%;
-  height: 100%;
-  background-color: var(--ezcv-paper);
-  color: var(--ezcv-paper-ink);
-  padding: 12px 10px;
-  box-sizing: border-box;
+.facts {
   display: flex;
   flex-direction: column;
-  user-select: none;
-  pointer-events: none;
-  font-size: 4px;
-  line-height: 1.3;
+  margin-inline: 4px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  overflow-wrap: break-word;
 }
 
-/* Card Information Meta */
-.cardMeta {
+.empty {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-}
-
-.cardName {
-  font-family: var(--p-font-display);
-  font-size: var(--p-fs-sm);
-  font-weight: var(--p-fw-bold);
-  color: var(--text-primary);
-  line-height: var(--p-lh-tight);
-}
-
-.cardActive .cardName {
-  color: var(--signal-accent);
-}
-
-.cardIndustry {
-  font-family: var(--p-font-mono);
-  font-size: 10px;
-  color: var(--text-tertiary);
-  letter-spacing: var(--p-ls-caps);
-  text-transform: uppercase;
-}
-
-/* Responsive */
-@media (max-width: 500px) {
-  .cardsGrid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--p-sp-12);
-  }
-}
-
-.dropdownGroup {
-  display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+  padding: 32px 16px;
+  color: var(--md-sys-color-on-surface-variant);
+  text-align: center;
 }
 
-.emptyState {
-  margin: 0;
-  padding: var(--p-sp-16);
-  font-size: 12px;
-  color: var(--text-secondary);
-  text-align: center;
+.emptyTitle {
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+@media (forced-colors: active) {
+  .media {
+    border: 1px solid ButtonText;
+  }
+
+  .card[aria-pressed='true'] .media {
+    border: 3px solid Highlight;
+  }
 }

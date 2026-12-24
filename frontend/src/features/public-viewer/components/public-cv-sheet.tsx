@@ -2,7 +2,10 @@
 
 import { useMemo, useState } from 'react';
 
-import { A4CanvasPreview, SAMPLE_CV_DATA, downloadTypstPdf } from '@/features/cv-workbench';
+// Not from the feature's index: that would bring the whole editor to this public page.
+import { A4CanvasPreview } from '@/features/cv-workbench/components/canvas/a4-canvas-preview';
+import { downloadTypstPdf } from '@/features/cv-workbench/lib/export-utils';
+import { SAMPLE_CV_DATA } from '@/features/cv-workbench/lib/sample-data';
 import { toCvDetail, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { ViewerFrame, type SheetProps } from './viewer-frame';

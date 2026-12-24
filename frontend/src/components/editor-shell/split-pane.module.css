@@ -76,15 +76,17 @@
   min-width: 0;
 }
 
+/* A 48px target. It reaches over the preview's empty edge, not over the panel, whose rows have
+   their menu buttons there; on that side it only takes the panel's own padding. */
 @media (pointer: coarse) {
   .handle::before {
     content: '';
     position: absolute;
     top: 50%;
-    left: 50%;
+    left: -6px;
     width: 48px;
     height: 48px;
-    transform: translate(-50%, -50%);
+    transform: translateY(-50%);
   }
 }
 

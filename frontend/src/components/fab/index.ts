@@ -1,1 +1,1 @@
-export { Fab, type FabProps, type FabSize } from './fab';
+export { Fab, type FabProps, type FabSize, type FabVariant } from './fab';

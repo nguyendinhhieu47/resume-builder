@@ -131,6 +131,7 @@ function EditorDemo() {
           preview={<div className={styles.editorPaper}>Bản xem trước</div>}
           mobileFab={
             <Fab
+              variant="filled"
               icon={<Eye />}
               label={isPreview ? 'Sửa CV' : 'Xem CV'}
               onPress={() => setPreview(!isPreview)}
