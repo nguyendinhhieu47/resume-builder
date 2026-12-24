@@ -131,13 +131,17 @@ func (s *Service) EmailConfirmationRequired(ctx context.Context, userID uuid.UUI
 	return !user.IsAnonymous && user.EmailVerifiedAt == nil, nil
 }
 
-// EmailRequests describes the codes an account is waiting on.
+// EmailRequests describes the codes an account is waiting on. The confirm code
+// and the change code go to different addresses, so each has its own time.
 type EmailRequests struct {
+	// ResendAvailableAt ends the cooldown of the live confirm code; zero when
+	// none is live.
+	ResendAvailableAt time.Time
 	// PendingEmail is the new address of a live email change, or empty.
 	PendingEmail string
-	// ResendAvailableAt ends the cooldown of the latest live confirm or change
-	// code; zero when none is live.
-	ResendAvailableAt time.Time
+	// PendingEmailResendAvailableAt ends the cooldown of the live change code;
+	// zero when none is live.
+	PendingEmailResendAvailableAt time.Time
 }
 
 // EmailRequests reports the live confirm and change codes of user.
@@ -146,34 +150,38 @@ func (s *Service) EmailRequests(ctx context.Context, user domain.User) (EmailReq
 	if s.challenges == nil || user.IsAnonymous {
 		return out, nil
 	}
-	purposes := []domain.ChallengePurpose{domain.PurposeChangeEmail}
-	if user.EmailVerifiedAt == nil {
-		purposes = append(purposes, domain.PurposeVerifyEmail)
+	change, live, err := s.liveChallenge(ctx, user.ID, domain.PurposeChangeEmail)
+	if err != nil {
+		return EmailRequests{}, err
 	}
-	now := s.now().UTC()
-	var latest time.Time
-	for _, p := range purposes {
-		c, err := s.challenges.Get(ctx, user.ID, p)
-		if errs.IsKind(err, errs.KindNotFound) {
-			continue
-		}
-		if err != nil {
-			return EmailRequests{}, err
-		}
-		if c.ConsumedAt != nil || !c.ExpiresAt.After(now) || (p == domain.PurposeVerifyEmail && c.Email != user.Email) {
-			continue
-		}
-		if p == domain.PurposeChangeEmail {
-			out.PendingEmail = c.Email
-		}
-		if c.SentAt.After(latest) {
-			latest = c.SentAt
-		}
+	if live {
+		out.PendingEmail = change.Email
+		out.PendingEmailResendAvailableAt = change.SentAt.Add(domain.CodeCooldown)
 	}
-	if !latest.IsZero() {
-		out.ResendAvailableAt = latest.Add(domain.CodeCooldown)
+	if user.EmailVerifiedAt != nil {
+		return out, nil
+	}
+	confirm, live, err := s.liveChallenge(ctx, user.ID, domain.PurposeVerifyEmail)
+	if err != nil {
+		return EmailRequests{}, err
+	}
+	if live && confirm.Email == user.Email {
+		out.ResendAvailableAt = confirm.SentAt.Add(domain.CodeCooldown)
 	}
 	return out, nil
+}
+
+// liveChallenge reads the code of one purpose; live is false when there is none
+// that is unused and unexpired.
+func (s *Service) liveChallenge(ctx context.Context, userID uuid.UUID, purpose domain.ChallengePurpose) (c domain.Challenge, live bool, err error) {
+	c, err = s.challenges.Get(ctx, userID, purpose)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return domain.Challenge{}, false, nil
+	}
+	if err != nil {
+		return domain.Challenge{}, false, err
+	}
+	return c, c.ConsumedAt == nil && c.ExpiresAt.After(s.now().UTC()), nil
 }
 
 // unconfirmedUser reads a registered user whose address is still to be confirmed.

@@ -22,7 +22,7 @@ func TestCancelEmailChange_KeepsTheWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	requests, err := f.svc.EmailRequests(ctx, f.users.byID[s.User.ID])
-	if err != nil || requests.PendingEmail != "" || !requests.ResendAvailableAt.IsZero() {
+	if err != nil || requests != (EmailRequests{}) {
 		t.Fatalf("a cancelled change must not show: %+v, %v", requests, err)
 	}
 	wantCode(t, f.requestChange(s.User.ID, "other@example.com", "old-password"), "CODE_COOLDOWN", nil)

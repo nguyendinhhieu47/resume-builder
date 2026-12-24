@@ -91,6 +91,10 @@ func TestEmailChange_Limits(t *testing.T) {
 	if !strings.Contains(rec.Body.String(), `"pendingEmail":"new@example.com"`) || mail.codes != 1 {
 		t.Fatalf("= %s, %d codes", rec.Body.String(), mail.codes)
 	}
+	// The change code's time has its own field; no confirm code is live here.
+	if body := rec.Body.String(); !strings.Contains(body, `"pendingEmailResendAvailableAt":"`) || !strings.Contains(body, `"resendAvailableAt":null`) {
+		t.Fatalf("resend times = %s", body)
+	}
 	wantAnswer(t, change("new@example.com"), http.StatusTooManyRequests, "CODE_COOLDOWN")
 	wantAnswer(t, send(t, h, http.MethodPost, "/email/change/resend", `{}`, token), http.StatusTooManyRequests, "CODE_COOLDOWN")
 	// The same account limits as the confirm email.

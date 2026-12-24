@@ -223,7 +223,8 @@ func TestEmailRequests(t *testing.T) {
 		}
 		return got
 	}
-	if got := get(); got.PendingEmail != "" || !got.ResendAvailableAt.Equal(f.now.Add(domain.CodeCooldown)) {
+	confirmFrom := f.now.Add(domain.CodeCooldown)
+	if got := get(); got != (EmailRequests{ResendAvailableAt: confirmFrom}) {
 		t.Fatalf("after register: %+v", got)
 	}
 
@@ -231,11 +232,20 @@ func TestEmailRequests(t *testing.T) {
 	if err := f.svc.sendCode(ctx, s.User, domain.PurposeChangeEmail, "new@example.com", "vi"); err != nil {
 		t.Fatal(err)
 	}
-	if got := get(); got.PendingEmail != "new@example.com" || !got.ResendAvailableAt.Equal(f.now.Add(domain.CodeCooldown)) {
-		t.Fatalf("with a change pending: %+v", got)
+	change := EmailRequests{PendingEmail: "new@example.com", PendingEmailResendAvailableAt: f.now.Add(domain.CodeCooldown)}
+	both := change
+	both.ResendAvailableAt = confirmFrom
+	if got := get(); got != both {
+		t.Fatalf("with a change pending: %+v, want %+v", got, both)
 	}
 
-	f.now = f.now.Add(domain.CodeTTL)
+	// The confirm code expires 10 seconds before the change code.
+	f.now = f.now.Add(domain.CodeTTL - 5*time.Second)
+	if got := get(); got != change {
+		t.Fatalf("with only the change code live: %+v, want %+v", got, change)
+	}
+
+	f.now = f.now.Add(5 * time.Second)
 	if got := get(); got != (EmailRequests{}) {
 		t.Fatalf("after expiry: %+v", got)
 	}

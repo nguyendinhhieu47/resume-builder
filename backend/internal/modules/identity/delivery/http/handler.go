@@ -52,8 +52,12 @@ type UserDTO struct {
 // MeDTO is the user plus the codes it is waiting on.
 type MeDTO struct {
 	UserDTO
-	PendingEmail      *string    `json:"pendingEmail"`
+	// ResendAvailableAt is set while a confirm code is live.
 	ResendAvailableAt *time.Time `json:"resendAvailableAt"`
+	// PendingEmail and PendingEmailResendAvailableAt are set while a change
+	// code is live.
+	PendingEmail                  *string    `json:"pendingEmail"`
+	PendingEmailResendAvailableAt *time.Time `json:"pendingEmailResendAvailableAt"`
 }
 
 type RegisterResponseDTO struct {
@@ -333,6 +337,9 @@ func (h *Handler) writeMe(w http.ResponseWriter, r *http.Request, user domain.Us
 	}
 	if !requests.ResendAvailableAt.IsZero() {
 		out.ResendAvailableAt = &requests.ResendAvailableAt
+	}
+	if !requests.PendingEmailResendAvailableAt.IsZero() {
+		out.PendingEmailResendAvailableAt = &requests.PendingEmailResendAvailableAt
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
 }

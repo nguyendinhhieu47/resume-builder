@@ -75,6 +75,9 @@ func TestRouter_ConfirmEmailAndResetPassword(t *testing.T) {
 	if pending, ok := me["pendingEmail"]; !ok || pending != nil || me["resendAvailableAt"] == nil {
 		t.Fatalf("me = %v", me)
 	}
+	if from, ok := me["pendingEmailResendAvailableAt"]; !ok || from != nil {
+		t.Fatalf("no change is pending: me = %v", me)
+	}
 	cooldown := call(router, http.MethodPost, api+"/email/verification/send", access, `{"locale":"vi"}`, http.StatusTooManyRequests)
 	if cooldown["code"] != "CODE_COOLDOWN" {
 		t.Fatalf("send = %v", cooldown)
