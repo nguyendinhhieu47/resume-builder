@@ -431,6 +431,9 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
   },
 };
 
+/** In the order in which they are offered. */
+export const INDUSTRY_PRESET_IDS = Object.keys(INDUSTRY_PRESETS) as IndustryPresetId[];
+
 export function getIndustryPreset(id?: IndustryPresetId | null): IndustryPresetDefinition {
   if (id && id in INDUSTRY_PRESETS) {
     return INDUSTRY_PRESETS[id];

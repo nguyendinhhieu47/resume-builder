@@ -40,9 +40,9 @@ test('every photo template has a spec and a catalog entry in the photo category'
   assert.equal(RESUME_TEMPLATES.length, 46);
 });
 
-test('ATS-friendly label only on photo-elegant, photo-single, photo-timeline, photo-minimal', () => {
+test('ATS-friendly label only on the single-column photo templates', () => {
   const safe = RESUME_TEMPLATES.filter((t) => t.category === 'photo' && t.atsSafe).map((t) => t.id).sort();
-  assert.deepEqual(safe, ['photo-elegant', 'photo-minimal', 'photo-single', 'photo-timeline']);
+  assert.deepEqual(safe, ['photo-single', 'photo-timeline']);
 });
 
 test('every locale names and describes every photo template', () => {

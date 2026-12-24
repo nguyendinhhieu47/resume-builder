@@ -23,8 +23,12 @@ export interface DialogProps {
   size?: DialogSize;
   /** Fills the screen up to 599px wide. */
   fullScreenOnMobile?: boolean;
-  /** Whether a press on the scrim closes it. Escape always does. */
+  /** Whether a press on the scrim closes it. Escape is set apart, by `isKeyboardDismissDisabled`. */
   isDismissable?: boolean;
+  /** Leaves Escape without effect, for content that only a button may throw away. */
+  isKeyboardDismissDisabled?: boolean;
+  /** While what the dialog started cannot be left. */
+  isCloseDisabled?: boolean;
   closeLabel: string;
   actions?: ReactNode;
   children: ReactNode;
@@ -41,6 +45,8 @@ function BaseDialog({
   size = 'm',
   fullScreenOnMobile = false,
   isDismissable = true,
+  isKeyboardDismissDisabled,
+  isCloseDisabled,
   closeLabel,
   actions,
   children,
@@ -51,6 +57,7 @@ function BaseDialog({
       isOpen={isOpen}
       onOpenChange={onOpenChange}
       isDismissable={isDismissable}
+      isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       className={cx(styles.scrim, fullScreenOnMobile && styles.fullScreenScrim)}
     >
       <Modal className={cx(styles.modal, styles[size], fullScreenOnMobile && styles.fullScreen)}>
@@ -64,7 +71,7 @@ function BaseDialog({
             <Heading slot="title" className={styles.title}>
               {title}
             </Heading>
-            <IconButton aria-label={closeLabel} onPress={() => onOpenChange(false)}>
+            <IconButton aria-label={closeLabel} isDisabled={isCloseDisabled} onPress={() => onOpenChange(false)}>
               <X />
             </IconButton>
           </div>
