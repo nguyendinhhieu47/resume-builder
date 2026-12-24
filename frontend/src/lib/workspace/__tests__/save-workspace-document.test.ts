@@ -221,14 +221,15 @@ test('a rename reaches the unsent draft too and never makes the older copy the n
   });
 });
 
-test('fetching a document keeps its unsent edit; saving the content settles it', async () => {
+test('fetching a document gives the server\'s copy and keeps its unsent edit until it is sent', async () => {
   let online = false;
   const server = () => json(200, record({ content: contentOf('Server'), updatedAt: T1 }));
   await scenario(registered, () => (online ? server() : offline()), async () => {
     repo.saveLocalDocuments([record()]);
     await repo.saveWorkspaceDocument('doc-1', { content: contentOf('Edited offline') });
     online = true;
-    assert.equal(nameOf(await repo.fetchWorkspaceDocumentById('doc-1')), 'Edited offline');
+    assert.equal(nameOf(await repo.fetchWorkspaceDocumentById('doc-1')), 'Server');
+    assert.equal(nameOf(local()[0]), 'Edited offline');
     assert.equal(repo.serverUpdatedAtOf(local()[0]), T0);
     await repo.saveWorkspaceDocument('doc-1', { content: contentOf('Server') });
     assert.equal(local()[0].localEdit, undefined);

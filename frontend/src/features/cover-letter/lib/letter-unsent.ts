@@ -1,0 +1,122 @@
+/**
+ * Text of a letter that never reached the server, while the server's letter was changed by
+ * somebody else since. The editor cannot join the two, so the person gets the server's letter and
+ * is offered this one. It has its own place: editing the open letter replaces all other copies.
+ */
+
+import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
+import {
+  getLocalDocuments,
+  serverUpdatedAtOf,
+  upsertLocalDocument,
+} from '@/lib/workspace/documents-repo';
+import { toCoverLetterDetail } from '@/lib/workspace/seed-data';
+import { documentScopedKey, WORKSPACE_KEYS, type WorkspaceScope } from '@/lib/workspace/storage';
+import type { StoredDocumentRecord } from '@/lib/workspace/types';
+import { readScopeJson, removeScopeKey, writeScopeRaw } from '@/lib/workspace/work-owner';
+
+import { pickStoredOrDraft, saysTheSame, type LetterDraft } from './letter-draft';
+import { clearLetterDraft } from './letter-draft-store';
+
+export interface UnsentLetter {
+  id: string;
+  createdAt: string;
+  draft: LetterDraft;
+}
+
+export interface OpenedLetter {
+  letter: CoverLetterDetail;
+  /** The letter holds this device's unsent text, which now has to be saved. */
+  isRecovered: boolean;
+  /** The server's `updatedAt` the letter is based on. */
+  basedOn: string | undefined;
+  /** To be offered instead. */
+  unsent: UnsentLetter | null;
+}
+
+const keyOf = (documentId: string) => documentScopedKey(WORKSPACE_KEYS.letterUnsent, documentId);
+
+function readAll(scope: WorkspaceScope, documentId: string): UnsentLetter[] {
+  const all = readScopeJson<UnsentLetter[] | null>(scope, keyOf(documentId), null);
+  return Array.isArray(all) ? all.filter((entry) => entry?.draft?.content?.sender) : [];
+}
+
+function writeAll(scope: WorkspaceScope, documentId: string, all: UnsentLetter[]): boolean {
+  if (all.length > 0) return writeScopeRaw(scope, keyOf(documentId), JSON.stringify(all));
+  removeScopeKey(scope, keyOf(documentId));
+  return true;
+}
+
+/** The latest kept text that is not what the person is looking at already. */
+const offerFor = (letter: CoverLetterDetail, kept: UnsentLetter[]) =>
+  kept.find((entry) => !saysTheSame(entry.draft, letter)) ?? null;
+
+/** Gives a text a place where editing the open letter cannot reach it; `null` when there is no room. */
+export function keepUnsentLetter(
+  scope: WorkspaceScope,
+  documentId: string,
+  draft: LetterDraft,
+): UnsentLetter | null {
+  const entry = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), draft };
+  const others = readAll(scope, documentId).filter((other) => !saysTheSame(other.draft, draft));
+  return writeAll(scope, documentId, [entry, ...others]) ? entry : null;
+}
+
+/** This device's last text that was not sent: the editor's draft or the repository's copy. */
+function lastUnsent(
+  draft: LetterDraft | null,
+  local: StoredDocumentRecord | undefined,
+): LetterDraft | null {
+  if (!local) return draft;
+  const basedOn = serverUpdatedAtOf(local) ?? undefined;
+  const isDraftLater =
+    draft && draft.pending !== false && Date.parse(draft.draftSavedAt ?? draft.updatedAt) > Date.parse(local.updatedAt);
+  return isDraftLater
+    ? { ...draft, pending: true, basedOn: draft.basedOn ?? basedOn }
+    : { ...toCoverLetterDetail(local), pending: true, draftSavedAt: local.updatedAt, basedOn };
+}
+
+/** `stored` is what the repository gave; `draftId` is the id the draft was kept under. */
+export function openStoredLetter(
+  scope: WorkspaceScope,
+  stored: StoredDocumentRecord,
+  draftId: string,
+  draft: LetterDraft | null,
+): OpenedLetter {
+  const letter = toCoverLetterDetail(stored);
+  const own = draft && { ...draft, id: stored.id };
+  const kept = readAll(scope, stored.id);
+  const basedOn = serverUpdatedAtOf(stored) ?? undefined;
+
+  if (stored.localEdit) {
+    // The server is out of reach. Both copies are of this device, so the later one is right.
+    const picked = pickStoredOrDraft(letter, own && { ...own, basedOn: undefined });
+    return { ...picked, basedOn, unsent: offerFor(picked.letter, kept) };
+  }
+
+  const local = getLocalDocuments().find((doc) => doc.id === stored.id && doc.localEdit);
+  const unsent = lastUnsent(own, local);
+  const picked = pickStoredOrDraft(letter, unsent);
+  if (picked.isRecovered) return { ...picked, basedOn, unsent: offerFor(picked.letter, kept) };
+
+  const isServersNow = (entry: UnsentLetter) => saysTheSame(entry.draft, letter);
+  kept.filter(isServersNow).forEach((entry) => forgetUnsentLetter(scope, stored.id, entry.id));
+  const entry = picked.unsent && keepUnsentLetter(scope, stored.id, picked.unsent);
+  if (picked.unsent && !entry) {
+    // No room: it stays in the usual places and is offered from there.
+    const unkept = { id: '', createdAt: '', draft: picked.unsent };
+    return { letter, isRecovered: false, basedOn, unsent: unkept };
+  }
+  // Nothing is unsent in the usual places any more.
+  if (local) upsertLocalDocument(stored);
+  if (draft && (draft.pending || local)) clearLetterDraft(scope, draftId);
+  return { letter, isRecovered: false, basedOn, unsent: entry ?? offerFor(letter, kept) };
+}
+
+/** The person chose this text and it is saved now. */
+export function forgetUnsentLetter(scope: WorkspaceScope, documentId: string, id: string): void {
+  const all = readAll(scope, documentId);
+  if (all.some((entry) => entry.id === id)) {
+    writeAll(scope, documentId, all.filter((entry) => entry.id !== id));
+  }
+}

@@ -11,6 +11,8 @@ export const WORKSPACE_KEYS = {
   documentVersions: 'document_versions_v1',
   documentTargetJd: 'document_target_jd_v1',
   coverLetterDraft: 'cover_letter_draft_v1',
+  /** One key per letter: unsent texts of it, each with its own `id` and `createdAt`. */
+  letterUnsent: 'cover_letter_unsent_v1',
   aiSettings: 'ai_settings_v1',
   aiChatHistory: 'ai_chat_history_v1',
 } as const;
@@ -172,6 +174,9 @@ export function documentScopedKey(baseKey: string, documentId: string): string {
   return `${baseKey}:${documentId}`;
 }
 
+/** Of one CV. */
+export const MAX_VERSION_SNAPSHOTS = 30;
+
 type Dated = { id: string; createdAt?: string };
 
 function parseList(raw: string): Dated[] | null {
@@ -183,17 +188,16 @@ function parseList(raw: string): Dated[] | null {
   }
 }
 
-/** Versions kept under both ids of one CV: all of them, newest first. */
-function joinVersions(fromRaw: string, toRaw: string): string {
+/** Lists kept under both ids of one document: the newest entries, newest first. */
+function joinLists(fromRaw: string, toRaw: string): string {
   const from = parseList(fromRaw);
   const to = parseList(toRaw);
   if (!from) return toRaw;
   if (!to) return fromRaw;
   const ids = new Set(from.map((v) => v.id));
   const all = [...from, ...to.filter((v) => !ids.has(v.id))];
-  return JSON.stringify(
-    all.sort((a, b) => (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0))
-  );
+  const time = (entry: Dated) => Date.parse(entry.createdAt ?? '') || 0;
+  return JSON.stringify(all.sort((a, b) => time(b) - time(a)).slice(0, MAX_VERSION_SNAPSHOTS));
 }
 
 /**
@@ -208,14 +212,15 @@ export function moveDocumentScopedData(
   serverUpdatedAt?: string | null
 ): void {
   if (fromId === toId) return;
-  for (const baseKey of [WORKSPACE_KEYS.documentVersions, WORKSPACE_KEYS.documentTargetJd]) {
+  const { documentVersions, documentTargetJd, letterUnsent } = WORKSPACE_KEYS;
+  for (const baseKey of [documentVersions, documentTargetJd, letterUnsent]) {
     const from = documentScopedKey(baseKey, fromId);
     const to = documentScopedKey(baseKey, toId);
     const raw = readScopedRaw(from);
     if (raw === null) continue;
     const present = readScopedRaw(to);
-    const isVersions = baseKey === WORKSPACE_KEYS.documentVersions;
-    const next = present !== null && isVersions ? joinVersions(raw, present) : raw;
+    const isList = baseKey !== documentTargetJd;
+    const next = present !== null && isList ? joinLists(raw, present) : raw;
     // Remove first: a nearly full storage has no room for both copies.
     removeScopedKey(from);
     if (!writeScopedRaw(to, next)) writeScopedRaw(from, raw);

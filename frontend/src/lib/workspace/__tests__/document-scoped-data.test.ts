@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  MAX_VERSION_SNAPSHOTS,
   WORKSPACE_KEYS,
   documentScopedKey,
   moveDocumentScopedData,
@@ -105,5 +106,21 @@ test('a move that cannot be written keeps nothing half done and loses nothing', 
     };
     moveDocumentScopedData('old', 'new');
     assert.equal(readScopedRaw(jdOf('old')), 'jd');
+  });
+});
+
+test('joined versions keep the limit of one CV and drop the oldest', async () => {
+  await withBrowser('', () => {
+    const list = (prefix: string, minute: (i: number) => number) =>
+      Array.from({ length: 20 }, (_, i) => ({
+        id: `${prefix}${i}`,
+        createdAt: new Date(Date.UTC(2026, 11, 1, 0, minute(i))).toISOString(),
+      })).reverse();
+    writeScopedJson(versionsOf('old'), list('old', (i) => i * 2 + 1));
+    writeScopedJson(versionsOf('new'), list('new', (i) => i * 2));
+    moveDocumentScopedData('old', 'new');
+    const ids = readScopedJson<Array<{ id: string }>>(versionsOf('new'), []).map((v) => v.id);
+    assert.equal(ids.length, MAX_VERSION_SNAPSHOTS);
+    assert.deepEqual([ids[0], ids[1], ids.at(-1)], ['old19', 'new19', 'new5']);
   });
 });

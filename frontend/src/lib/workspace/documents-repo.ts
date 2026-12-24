@@ -181,12 +181,17 @@ export function fetchServerDocument(id: string): Promise<StoredDocumentRecord> {
   });
 }
 
-/** What the user last had: the server's copy, or this browser's when it holds unsent changes. */
+/**
+ * The server's copy, or this browser's when the server cannot be reached. Unsent changes stay in
+ * the local record (`localEdit`); the caller decides what to do when there are both.
+ */
 export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {
   const docId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
     try {
-      return refreshLocalDocument(await fetchServerDocument(docId));
+      const doc = await fetchServerDocument(docId);
+      refreshLocalDocument(doc);
+      return doc;
     } catch {
       // Fall through to local mirror
     }
@@ -297,11 +302,20 @@ export interface DocumentSaveResult {
   httpStatus: number | null;
 }
 
+export interface DocumentSaveOptions {
+  keepalive?: boolean;
+  /**
+   * For a caller that lets the server take the change unchecked: the server version it was made
+   * on, remembered when the change stays in this browser.
+   */
+  basedOn?: string;
+}
+
 /** Saves a change and says where it ended up. Rejects when the server refuses it. */
 export async function saveWorkspaceDocument(
   id: string,
   patch: WorkspaceDocumentPatch,
-  options?: { keepalive?: boolean }
+  options?: DocumentSaveOptions
 ): Promise<DocumentSaveResult> {
   // The unload/keepalive path must fire immediately; never await a session refresh there.
   if (!options?.keepalive) await ensureSession();
@@ -321,7 +335,14 @@ export async function saveWorkspaceDocument(
     if (workspaceStamp() !== workspace) return { document: null, stored: false };
     const docs = getLocalDocuments();
     const existing = docs.find((d) => d.id === targetId);
-    const next = applyUnsentPatch(targetId, existing, change);
+    const basedOn = move ? undefined : options?.basedOn;
+    const next = applyUnsentPatch(
+      targetId,
+      existing,
+      basedOn && change.expectedUpdatedAt === undefined
+        ? { ...change, expectedUpdatedAt: basedOn }
+        : change
+    );
     if (!next) return { document: null, stored: false };
     const stored = saveLocalDocuments(
       existing ? docs.map((d) => (d === existing ? next : d)) : [next, ...docs]
@@ -384,7 +405,7 @@ export async function saveWorkspaceDocument(
 export async function updateWorkspaceDocument(
   id: string,
   patch: WorkspaceDocumentPatch,
-  options?: { keepalive?: boolean }
+  options?: DocumentSaveOptions
 ): Promise<StoredDocumentRecord | null> {
   return (await saveWorkspaceDocument(id, patch, options)).document;
 }

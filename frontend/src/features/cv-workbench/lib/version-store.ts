@@ -5,13 +5,14 @@
 
 import type { CvVersionSnapshot } from '@/contracts/cv.contract';
 import {
+  MAX_VERSION_SNAPSHOTS,
   WORKSPACE_KEYS,
   documentScopedKey,
   readScopedJson,
   writeScopedJson,
 } from '../../../lib/workspace/storage.ts';
 
-export const MAX_VERSION_SNAPSHOTS = 30;
+export { MAX_VERSION_SNAPSHOTS };
 
 function isVersionSnapshot(value: unknown): value is CvVersionSnapshot {
   if (typeof value !== 'object' || value === null) return false;
