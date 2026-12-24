@@ -32,6 +32,9 @@
     "more": "更多",
     "close": "关闭"
   },
+  "snackbar": {
+    "regionLabel": "通知"
+  },
   "footer": {
     "company": "EzCV · ATS 简历构建器",
     "signupLabel": "获取 ATS 简历撰写技巧与产品更新",

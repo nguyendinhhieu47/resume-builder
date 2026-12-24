@@ -179,3 +179,7 @@
   align-items: flex-start;
   gap: 8px;
 }
+
+.wide {
+  align-self: stretch;
+}

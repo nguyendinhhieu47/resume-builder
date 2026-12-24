@@ -1,0 +1,151 @@
+/* The scrim is shared with Sheet. */
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: var(--md-sys-z-index-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  background-color: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent);
+}
+
+.scrim[data-entering] {
+  animation: fade-in var(--md-sys-motion-duration-medium) var(--md-sys-motion-easing-standard);
+}
+
+.scrim[data-exiting] {
+  animation: fade-in var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard) reverse forwards;
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  /* The height React Aria measures shrinks with an on-screen keyboard. */
+  max-height: calc(var(--visual-viewport-height) - 32px);
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: var(--md-sys-elevation-level3);
+  color: var(--md-sys-color-on-surface);
+}
+
+.modal[data-entering] {
+  animation: modal-in var(--md-sys-motion-spring-default-spatial-duration) var(--md-sys-motion-spring-default-spatial);
+}
+
+.modal[data-exiting] {
+  animation: modal-in var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard) reverse forwards;
+}
+
+.s {
+  max-width: 320px;
+}
+
+.m {
+  max-width: 560px;
+}
+
+.l {
+  max-width: 800px;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  outline: none;
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 20px 16px 24px;
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-top: 6px;
+  color: var(--md-sys-color-secondary);
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  padding-top: 4px;
+  font-size: var(--md-sys-typescale-headline-small-size);
+  line-height: var(--md-sys-typescale-headline-small-line-height);
+  overflow-wrap: break-word;
+}
+
+/* Only this scrolls: the title and the actions stay. */
+.content {
+  min-height: 0;
+  padding: 0 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: break-word;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 24px 24px;
+}
+
+@media (max-width: 599px) {
+  .scrim.fullScreenScrim {
+    padding: 0;
+  }
+
+  .modal.fullScreen {
+    max-width: none;
+    height: var(--visual-viewport-height);
+    max-height: none;
+    border-radius: 0;
+  }
+
+  .fullScreen .dialog {
+    height: 100%;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .fullScreen .content {
+    flex: 1;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
+}
+
+@media (forced-colors: active) {
+  .modal {
+    border-color: CanvasText;
+  }
+}

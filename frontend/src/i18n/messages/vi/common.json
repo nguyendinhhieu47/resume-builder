@@ -32,6 +32,9 @@
     "more": "Thêm",
     "close": "Đóng"
   },
+  "snackbar": {
+    "regionLabel": "Thông báo"
+  },
   "footer": {
     "company": "EzCV · Trình tạo CV chuẩn ATS",
     "signupLabel": "Nhận mẹo viết CV chuẩn ATS & cập nhật mới",

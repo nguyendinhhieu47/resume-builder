@@ -1,0 +1,14 @@
+.bar {
+  padding: 12px 4px calc(12px + env(safe-area-inset-bottom, 0px));
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Equal columns, each from the top: a label on two lines does not move any icon. */
+.list {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: start;
+  gap: 4px;
+}

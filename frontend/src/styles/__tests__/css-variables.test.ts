@@ -11,6 +11,7 @@ const RUNTIME_DEFINED = [
   '--font-ui', // next/font, app/layout.tsx
   '--font-code', // next/font, app/layout.tsx
   '--trigger-width', // React Aria, on popovers
+  '--visual-viewport-height', // React Aria, on modal overlays
 ];
 
 // A name built at run time (`var(--x-${role})`) is not a use of `--x-`.

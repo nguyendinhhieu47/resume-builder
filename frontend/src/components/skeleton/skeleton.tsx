@@ -42,7 +42,7 @@ export interface SkeletonProps {
 }
 
 /**
- * Monochrome shimmer skeleton primitive aligned with design tokens.
+ * Pulsing skeleton primitive aligned with design tokens.
  */
 export function Skeleton({
   width = '100%',

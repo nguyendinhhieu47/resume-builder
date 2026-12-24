@@ -35,6 +35,8 @@ export interface TextFieldProps
 
 /** The icons and padding around the input are part of the field: pressing them focuses it. */
 function focusInput(event: MouseEvent<HTMLDivElement>) {
+  // React events also bubble out of portals, such as a menu opened from `trailing`.
+  if (!event.currentTarget.contains(event.target as Node)) return;
   // The input and its label do this themselves; a trailing control keeps its own press.
   if (event.button !== 0 || (event.target as Element).closest('input, textarea, label, [data-trailing]')) return;
   // Also keeps an already focused input from blurring and the label from dropping for a moment.

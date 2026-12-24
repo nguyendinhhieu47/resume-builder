@@ -14,6 +14,7 @@ import {
 import { Text } from 'react-aria-components/Text';
 
 import { FieldMessages, fieldStyles, type FieldVariant } from '@/components/field';
+import popoverStyles from '@/components/popover/popover.module.css';
 import { cx } from '@/lib/cx';
 
 import styles from './select.module.css';
@@ -104,7 +105,7 @@ export function Select<T extends string>({
         <ChevronDown className={styles.arrow} aria-hidden="true" />
       </Button>
       <FieldMessages supportingText={supportingText} errorMessage={errorMessage} />
-      <Popover className={styles.popover} offset={4}>
+      <Popover className={cx(popoverStyles.surface, styles.popover)} offset={4}>
         <ListBox items={items} className={styles.list}>
           {(item) => (
             <ListBoxItem id={item.id} textValue={item.label} className={styles.option}>

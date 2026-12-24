@@ -1,0 +1,71 @@
+.region {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  z-index: var(--md-sys-z-index-snackbar);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(560px, 100vw - 32px);
+  translate: -50% 0;
+  /* Empty, or beside a snackbar, it must not block the page. */
+  pointer-events: none;
+}
+
+/* The widths that have a bar along the bottom (the workbench's is the widest of them). */
+@media (max-width: 899px) {
+  .region {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+.snackbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px 8px;
+  min-height: 48px;
+  padding: 4px 8px 4px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-inverse-surface);
+  box-shadow: var(--md-sys-elevation-level3);
+  color: var(--md-sys-color-inverse-on-surface);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  pointer-events: auto;
+  animation: snackbar-in var(--md-sys-motion-spring-default-spatial-duration) var(--md-sys-motion-spring-default-spatial);
+}
+
+.text {
+  flex: 1 1 200px;
+  min-width: 0;
+  padding: 8px 0;
+  overflow-wrap: break-word;
+}
+
+/* The buttons are the library's, recoloured for the inverse surface. */
+.snackbar .action,
+.snackbar .close {
+  --button-content-color: var(--md-sys-color-inverse-primary);
+  --icon-button-content-color: var(--md-sys-color-inverse-on-surface);
+}
+
+.snackbar .close:focus-visible,
+.snackbar .action:focus-visible {
+  outline-color: var(--md-sys-color-inverse-primary);
+}
+
+@keyframes snackbar-in {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .snackbar {
+    border-color: CanvasText;
+  }
+}

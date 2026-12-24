@@ -32,6 +32,9 @@
     "more": "更多",
     "close": "關閉"
   },
+  "snackbar": {
+    "regionLabel": "通知"
+  },
   "footer": {
     "company": "EzCV · ATS 履歷編輯器",
     "signupLabel": "訂閱 ATS 履歷寫作技巧與產品更新",

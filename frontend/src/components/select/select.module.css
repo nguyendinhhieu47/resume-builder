@@ -56,30 +56,8 @@
 }
 
 /* ── List ─────────────────────────────────────────────────── */
-/* React Aria sets the max height that fits the viewport. */
 .popover {
-  display: flex;
-  flex-direction: column;
   min-width: var(--trigger-width);
-  max-width: calc(100vw - 16px);
-  border: 1px solid transparent;
-  border-radius: var(--md-sys-shape-corner-large);
-  background-color: var(--md-sys-color-surface-container);
-  box-shadow: var(--md-sys-elevation-level2);
-  color: var(--md-sys-color-on-surface);
-}
-
-.popover[data-entering] {
-  animation: popover-in var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
-}
-
-/* Here, not in motion.css: CSS Modules hashes the name an animation refers to. */
-@keyframes popover-in {
-  from {
-    opacity: 0;
-    translate: 0 -4px;
-    scale: 0.98;
-  }
 }
 
 .list {
@@ -172,10 +150,6 @@
 }
 
 @media (forced-colors: active) {
-  .popover {
-    border-color: CanvasText;
-  }
-
   .option[data-selected] {
     outline: 2px solid Highlight;
     outline-offset: -2px;

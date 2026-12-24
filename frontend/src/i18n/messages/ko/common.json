@@ -32,6 +32,9 @@
     "more": "더보기",
     "close": "닫기"
   },
+  "snackbar": {
+    "regionLabel": "알림"
+  },
   "footer": {
     "company": "EzCV · ATS 이력서 빌더",
     "signupLabel": "ATS 이력서 작성 팁과 제품 소식 받기",

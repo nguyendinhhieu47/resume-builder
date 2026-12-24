@@ -119,6 +119,12 @@
   --ezcv-paper-rule: #1e293b;
   --ezcv-paper-placeholder: #f1f5f9;
 
+  /* ── Stacking ───────────────────────────────────────────────
+     Above the header (1000) and the features' own modals (up to 2500). React Aria's
+     popovers, menus and tooltips set 100000 themselves. */
+  --md-sys-z-index-modal: 3000;
+  --md-sys-z-index-snackbar: 3100;
+
   /* ── Focus ring ───────────────────────────────────────────── */
   --md-sys-focus-ring-color: var(--md-sys-color-secondary);
   --md-sys-focus-ring-width: 3px;

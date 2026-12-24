@@ -32,6 +32,9 @@
     "more": "More",
     "close": "Close"
   },
+  "snackbar": {
+    "regionLabel": "Notifications"
+  },
   "footer": {
     "company": "EzCV · ATS CV Builder",
     "signupLabel": "Get ATS resume tips & product updates",

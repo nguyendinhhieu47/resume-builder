@@ -11,7 +11,7 @@ import type { Metadata } from 'next';
 import React from 'react';
 import { Google_Sans_Flex, JetBrains_Mono } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages } from 'next-intl/server';
+import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 
 // ROND is the roundness axis the design system sets to 100 (tokens.css).
 const uiFont = Google_Sans_Flex({
@@ -31,6 +31,7 @@ import '@/styles/globals.css';
 import { AriaProvider } from '@/components/aria-provider';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
+import { SnackbarRegion } from '@/components/snackbar';
 import { pickMessages } from '@/i18n/pick-messages';
 import { THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme-bootstrap';
 
@@ -54,6 +55,7 @@ export default async function RootLayout({
 }) {
   const locale = await getLocale();
   const messages = await getMessages();
+  const tSnackbar = await getTranslations('common.snackbar');
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
@@ -76,6 +78,7 @@ export default async function RootLayout({
               <main>{children}</main>
               <Footer />
             </div>
+            <SnackbarRegion aria-label={tSnackbar('regionLabel')} />
           </AriaProvider>
         </NextIntlClientProvider>
       </body>

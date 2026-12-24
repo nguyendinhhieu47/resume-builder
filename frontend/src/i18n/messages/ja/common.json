@@ -32,6 +32,9 @@
     "more": "その他",
     "close": "閉じる"
   },
+  "snackbar": {
+    "regionLabel": "通知"
+  },
   "footer": {
     "company": "EzCV · ATS 履歴書ビルダー",
     "signupLabel": "ATS 履歴書の書き方とアップデートを受け取る",

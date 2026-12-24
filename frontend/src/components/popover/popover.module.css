@@ -1,0 +1,56 @@
+/* The floating surface of Popover, RichTooltip, MenuButton and Select.
+   React Aria positions it and sets the max height that fits the viewport. */
+
+.surface {
+  display: flex;
+  flex-direction: column;
+  max-width: calc(100vw - 16px);
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container);
+  box-shadow: var(--md-sys-elevation-level2);
+  color: var(--md-sys-color-on-surface);
+}
+
+.surface[data-entering] {
+  animation: popover-in var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.surface[data-exiting] {
+  animation: popover-in var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard) reverse forwards;
+}
+
+/* Here, not in motion.css: CSS Modules hashes the name an animation refers to. */
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    translate: 0 -4px;
+    scale: 0.98;
+  }
+}
+
+/* The dialog inside a Popover or RichTooltip. */
+.content {
+  max-height: inherit;
+  min-width: 0;
+  max-width: 320px;
+  padding: 16px;
+  overflow: auto;
+  overflow-wrap: break-word;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  outline: none;
+}
+
+.title {
+  margin-bottom: 4px;
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+}
+
+@media (forced-colors: active) {
+  .surface {
+    border-color: CanvasText;
+  }
+}
