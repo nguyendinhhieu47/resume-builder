@@ -1,241 +1,106 @@
 'use client';
 
-/**
- * @file editor-section-list.tsx
- * @description Level 1 CV section overview list with pinned header sections (Basics, Profiles),
- * inline custom heading overrides, Up/Down reordering, and pointer drag-and-drop.
- */
-
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
+import { ChevronRight, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronRight,
-  Pencil,
-} from 'lucide-react';
-import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
-import type { ListSectionId } from '../../lib/editor-selection';
+import { Button as AriaButton } from 'react-aria-components/Button';
+
+import { Avatar, initials } from '@/components/avatar';
+import { Shape } from '@/components/shape';
+
+import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { usePointerReorder } from '../../hooks/use-pointer-reorder';
-import { DragDropIndicator, DragGhostChip } from './drag-visuals';
-import styles from './editor.module.css';
+import { DragDropIndicator, DragGhostChip, dragRowData } from './drag-visuals';
+import type { BodySectionId, SectionMeta } from './section-meta';
+import { SectionRow } from './section-row';
+import styles from './editor-section-list.module.css';
 
-export type BodySectionOrderKey = Exclude<ResumeSectionOrderKey, 'summary'>;
-
-export interface SectionMeta {
-  /** `undefined` for the single-form header (Basics) section. */
-  sectionId?: ListSectionId;
-  orderKey?: BodySectionOrderKey;
-  label: string;
-  icon: React.ReactNode;
-  count?: number;
-  description: string;
-  onAdd?: () => void;
-  addLabel?: string;
-}
+const AVATAR_SIZE = 48;
 
 interface EditorSectionListProps {
-  cv: CvDetail;
-  pinnedSections: SectionMeta[];
-  bodySections: SectionMeta[];
-  effectiveBodyOrder: BodySectionOrderKey[];
-  scrollRef: React.RefObject<HTMLDivElement | null>;
-  onOpenSection: (meta: SectionMeta) => void;
-  onMoveSection: (
-    key: ResumeSectionOrderKey,
-    direction: 'up' | 'down',
-    visibleKeys: readonly ResumeSectionOrderKey[]
-  ) => void;
-  onReorderSection: (
-    key: ResumeSectionOrderKey,
-    toVisibleIndex: number,
-    visibleKeys: readonly ResumeSectionOrderKey[]
-  ) => void;
-  onUpdateTitle: (key: ResumeSectionOrderKey, title: string) => void;
+  builder: UseCvBuilderReturn;
+  sections: SectionMeta[];
+  onOpenBasics: () => void;
+  onOpen: (id: BodySectionId) => void;
+  onAdd: (id: BodySectionId) => void;
 }
 
-export function EditorSectionList({
-  cv,
-  pinnedSections,
-  bodySections,
-  effectiveBodyOrder,
-  scrollRef,
-  onOpenSection,
-  onMoveSection,
-  onReorderSection,
-  onUpdateTitle,
-}: EditorSectionListProps) {
+/** What a CV is made of: the person, then the sections in the order of the CV. */
+export function EditorSectionList({ builder, sections, onOpenBasics, onOpen, onAdd }: EditorSectionListProps) {
+  const { cv, moveSectionOrder, reorderSectionOrder, updateCustomSectionTitle } = builder;
   const t = useTranslations('workbench.sections');
-  const tCanvas = useTranslations('workbench.canvas');
-  const [editingTitleKey, setEditingTitleKey] = useState<ResumeSectionOrderKey | null>(null);
-  const bodyListRef = useRef<HTMLDivElement>(null);
+  const [renamedId, setRenamedId] = useState<BodySectionId | null>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const order = sections.map((section) => section.id);
 
-  const { activeDrag, getItemProps } = usePointerReorder<BodySectionOrderKey>({
-    itemIds: effectiveBodyOrder,
-    listRef: bodyListRef,
-    scrollRef,
-    disabled: editingTitleKey !== null,
-    onReorder: (key, _fromIdx, toIdx) => {
-      onReorderSection(key, toIdx, effectiveBodyOrder);
-    },
+  const { activeDrag, getItemProps, getHandleProps } = usePointerReorder<BodySectionId>({
+    itemIds: order,
+    listRef,
+    disabled: renamedId !== null,
+    onReorder: (id, _from, to) => reorderSectionOrder(id, to, order),
   });
 
   return (
-    <>
-      {pinnedSections.map((sec) => (
-        <div
-          key={sec.sectionId ?? 'basics'}
-          className={styles.drillRow}
-          role="button"
-          tabIndex={0}
-          onClick={() => onOpenSection(sec)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              onOpenSection(sec);
-            }
-          }}
-        >
-          <div className={styles.drillRowMain}>
-            <span className={styles.sectionIcon}>{sec.icon}</span>
-            <div className={styles.drillRowText}>
-              <div className={styles.accordionTitleRow}>
-                <span className={styles.accordionTitle}>{sec.label}</span>
-                {typeof sec.count === 'number' && (
-                  <span className={styles.sectionCardBadge}>{sec.count}</span>
-                )}
-              </div>
-              <span className={styles.accordionDesc}>{sec.description}</span>
-            </div>
-          </div>
+    <div className={styles.overview}>
+      <BasicsCard info={cv.content.personalInfo} onPress={onOpenBasics} />
 
-          <div className={styles.drillRowActions} onClick={(e) => e.stopPropagation()}>
-            <ChevronRight size={14} onClick={() => onOpenSection(sec)} />
-          </div>
-        </div>
-      ))}
-
-      <div ref={bodyListRef} className={styles.draggableListWrap}>
-        {bodySections.map((sec, idx) => {
-          const orderKey = sec.orderKey!;
-          const isEditingHeading = editingTitleKey === orderKey;
-          const isDraggingThis = activeDrag?.id === orderKey;
-          const itemProps = getItemProps(orderKey, idx, sec.label);
-
-          return (
-            <div
-              key={orderKey}
-              {...itemProps}
-              className={`${styles.drillRow} ${styles.draggableRow} ${
-                isDraggingThis ? styles.draggingSource : ''
-              }`}
-              role="button"
-              tabIndex={0}
-              onClick={() => !isEditingHeading && onOpenSection(sec)}
-              onKeyDown={(e) => {
-                if (isEditingHeading) return;
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onOpenSection(sec);
-                }
-              }}
-            >
-              <div className={styles.drillRowMain}>
-                <span className={styles.sectionIcon}>{sec.icon}</span>
-                <div className={styles.drillRowText}>
-                  {isEditingHeading ? (
-                    <div
-                      data-no-drag="true"
-                      style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="text"
-                        className={styles.input}
-                        style={{ height: '26px', fontSize: '12px', padding: '2px 8px', width: '200px' }}
-                        value={cv.designConfig?.sectionTitles?.[orderKey] ?? sec.label}
-                        onChange={(e) => onUpdateTitle(orderKey, e.target.value)}
-                        onKeyDown={(e) => {
-                          e.stopPropagation();
-                          if (e.key === 'Enter' || e.key === 'Escape') setEditingTitleKey(null);
-                        }}
-                        autoFocus
-                      />
-                      <button
-                        type="button"
-                        className={styles.iconBtn}
-                        onClick={() => setEditingTitleKey(null)}
-                        title={tCanvas('done')}
-                      >
-                        <Check size={13} />
-                      </button>
-                    </div>
-                  ) : (
-                    <div className={styles.accordionTitleRow}>
-                      <span className={styles.accordionTitle}>{sec.label}</span>
-                      {typeof sec.count === 'number' && (
-                        <span className={styles.sectionCardBadge}>{sec.count}</span>
-                      )}
-                    </div>
-                  )}
-                  <span className={styles.accordionDesc}>{sec.description}</span>
-                </div>
-              </div>
-
-              <div
-                className={styles.drillRowActions}
-                data-no-drag="true"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  style={{ width: '24px', height: '24px' }}
-                  onClick={() => setEditingTitleKey(orderKey)}
-                  title={t('renameSection')}
-                  aria-label={t('renameSection')}
-                >
-                  <Pencil size={11} />
-                </button>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  style={{ width: '24px', height: '24px' }}
-                  disabled={idx === 0}
-                  onClick={() => onMoveSection(orderKey, 'up', effectiveBodyOrder)}
-                  title={t('moveUp')}
-                  aria-label={t('moveUp')}
-                >
-                  <ArrowUp size={12} />
-                </button>
-                <button
-                  type="button"
-                  className={styles.iconBtn}
-                  style={{ width: '24px', height: '24px' }}
-                  disabled={idx === bodySections.length - 1}
-                  onClick={() => onMoveSection(orderKey, 'down', effectiveBodyOrder)}
-                  title={t('moveDown')}
-                  aria-label={t('moveDown')}
-                >
-                  <ArrowDown size={12} />
-                </button>
-                <ChevronRight size={14} onClick={() => onOpenSection(sec)} />
-              </div>
-            </div>
-          );
-        })}
-
+      <h2 className={styles.heading}>{t('listTitle')}</h2>
+      <div ref={listRef} className={styles.listBox}>
+        <ul className={styles.list}>
+          {sections.map((section, index) => {
+            const { id, label } = section;
+            return (
+              <SectionRow
+                key={id}
+                section={section}
+                customTitle={cv.designConfig?.sectionTitles?.[id]}
+                dragData={dragRowData(getItemProps(id, index, label))}
+                handleProps={getHandleProps(id, index, label)}
+                isDragged={activeDrag?.id === id}
+                isRenaming={renamedId === id}
+                onRenamingChange={(isRenaming) => setRenamedId(isRenaming ? id : null)}
+                onRename={(title) => updateCustomSectionTitle(id, title)}
+                onOpen={() => onOpen(id)}
+                onAdd={() => onAdd(id)}
+                onMoveUp={index > 0 ? () => moveSectionOrder(id, 'up', order) : undefined}
+                onMoveDown={index < order.length - 1 ? () => moveSectionOrder(id, 'down', order) : undefined}
+              />
+            );
+          })}
+        </ul>
         {activeDrag ? <DragDropIndicator topPx={activeDrag.indicatorTopPx} /> : null}
       </div>
+      {activeDrag ? <DragGhostChip label={activeDrag.label} x={activeDrag.pointerX} y={activeDrag.pointerY} /> : null}
+    </div>
+  );
+}
 
-      {activeDrag ? (
-        <DragGhostChip
-          label={activeDrag.label}
-          x={activeDrag.pointerX}
-          y={activeDrag.pointerY}
-        />
-      ) : null}
-    </>
+interface BasicsCardProps {
+  info: UseCvBuilderReturn['cv']['content']['personalInfo'];
+  onPress: () => void;
+}
+
+function BasicsCard({ info, onPress }: BasicsCardProps) {
+  const t = useTranslations('workbench.sections');
+  const name = info.fullName.trim();
+
+  return (
+    <AriaButton className={styles.basics} data-section-id="basics" onPress={onPress}>
+      {/* The name is written beside it. */}
+      <span aria-hidden="true" className={styles.avatar}>
+        {info.avatar ? (
+          <Avatar name={name} src={info.avatar} shape="soft-burst" size={AVATAR_SIZE} />
+        ) : (
+          <Shape name="soft-burst" size={AVATAR_SIZE} className={styles.initials}>
+            {initials(name) || <UserRound />}
+          </Shape>
+        )}
+      </span>
+      <span className={styles.basicsText}>
+        <span className={styles.basicsTitle}>{name || t('basics')}</span>
+        <span className={styles.basicsDetail}>{name ? t('basics') : t('basicsDesc')}</span>
+      </span>
+      <ChevronRight aria-hidden="true" className={styles.chevron} />
+    </AriaButton>
   );
 }

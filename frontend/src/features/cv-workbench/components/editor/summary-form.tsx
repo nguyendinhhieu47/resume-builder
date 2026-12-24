@@ -9,7 +9,7 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { InfoTooltip } from '@/components';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface SummaryFormProps {
   builder: UseCvBuilderReturn;

@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 import { Plus, Trash2, Eye, EyeOff } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { SortableBulletList } from './sortable-bullet-list';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface VolunteerFormProps {
   builder: UseCvBuilderReturn;

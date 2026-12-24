@@ -1,0 +1,89 @@
+/* The only place that takes the touch from the browser: anywhere else a finger scrolls the list. */
+.handle {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  align-self: stretch;
+  justify-content: center;
+  width: 32px;
+  color: var(--md-sys-color-on-surface-muted);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.handle:hover {
+  color: var(--md-sys-color-on-surface);
+}
+
+.handle:active {
+  cursor: grabbing;
+}
+
+.handle svg {
+  width: 20px;
+  height: 20px;
+}
+
+.indicator {
+  position: absolute;
+  inset-inline: 0;
+  z-index: 1;
+  height: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.ghost {
+  position: fixed;
+  z-index: var(--md-sys-z-index-modal);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 280px;
+  min-height: 40px;
+  padding: 8px 16px 8px 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-primary);
+  box-shadow: var(--md-sys-elevation-level3);
+  color: var(--md-sys-color-on-primary);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  pointer-events: none;
+}
+
+.ghost svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.ghostLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A 48px target, partly over the panel's edge and the gap beside it. */
+@media (pointer: coarse) {
+  .handle::before {
+    content: '';
+    position: absolute;
+    inset: 0 -10px 0 -6px;
+  }
+}
+
+@media (forced-colors: active) {
+  .indicator {
+    background-color: Highlight;
+  }
+
+  .ghost {
+    border: 1px solid ButtonText;
+  }
+}
