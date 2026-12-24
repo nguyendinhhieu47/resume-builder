@@ -12,6 +12,9 @@ import { LOCAL_MIGRATED_KEY, moveDocumentScopedData } from './storage';
 import { readClientUserCookie, type NewDocumentBody, type StoredDocumentRecord } from './types';
 import { createWorkOwner, type WorkOwner } from './work-owner';
 
+/** What the server lets a guest have. */
+export const GUEST_MAX_DOCUMENTS = 5;
+
 /** Whether what this browser holds for the guest `id` was looked through for new documents. */
 export function isImportedFor(id: string): boolean {
   try {
@@ -189,16 +192,18 @@ export async function sendNewDocument(id: string, owner: WorkOwner = createWorkO
   return request;
 }
 
-/** Sends the documents that are only here. What cannot be sent now stays. */
-export async function sendNewDocuments(): Promise<void> {
+/** Sends up to `limit` documents that are only here. What cannot be sent now stays. */
+export async function sendNewDocuments(limit = Infinity): Promise<void> {
   const owner = createWorkOwner();
+  let left = limit;
   const waiting = getLocalDocuments().filter((doc) => !doc.deletedAt && doc.content && isOnlyHere(doc));
   // The CVs first: a letter needs the new id of the one it belongs to.
   const letters = waiting.filter((doc) => doc.docType === 'cover_letter');
   for (const { id } of [...waiting.filter((doc) => doc.docType !== 'cover_letter'), ...letters]) {
-    if (owner.access() !== 'open') return;
+    if (left <= 0 || owner.access() !== 'open') return;
     try {
       await sendNewDocument(id, owner);
+      left -= 1;
     } catch (error) {
       const isRefusal = error instanceof ApiError && !isUnanswered(error) && error.status < 500;
       // The next one would fare no better.
@@ -229,5 +234,5 @@ export async function importGuestDocuments(guestId: string): Promise<void> {
       // Looked through again the next time.
     }
   }
-  await sendNewDocuments();
+  await sendNewDocuments(GUEST_MAX_DOCUMENTS);
 }

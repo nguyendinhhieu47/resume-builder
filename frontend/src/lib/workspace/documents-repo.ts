@@ -12,6 +12,7 @@ import {
   upsertLocalDocument,
 } from './local-documents';
 import {
+  GUEST_MAX_DOCUMENTS,
   isOnlyHere,
   isUnanswered,
   sendNewDocument,
@@ -26,6 +27,7 @@ import {
 import {
   hasActiveClientSession,
   hasRegisteredSession,
+  isGuestSession,
   makeSlug,
   type StoredDocumentRecord,
   type StoredDocumentSummary,
@@ -49,8 +51,9 @@ export {
  */
 async function joinWithLocal(serverItems: StoredDocumentRecord[]): Promise<StoredDocumentRecord[]> {
   const holder = holdDocuments(createWorkOwner());
+  const room = isGuestSession() ? GUEST_MAX_DOCUMENTS - serverItems.length : Infinity;
   const before = new Set(getLocalDocuments().map((d) => d.id));
-  await sendNewDocuments();
+  await sendNewDocuments(room);
   if (!holder.isCurrent()) return serverItems;
 
   const listed = new Set(serverItems.map((d) => d.id));

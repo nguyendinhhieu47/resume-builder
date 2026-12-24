@@ -153,6 +153,29 @@ test('an edit of a document that was deleted elsewhere stays in this browser', a
   assert.equal(nameOf(repo.getLocalDocuments()[0]), 'chưa gửi');
 });
 
+test('a guest with more than five documents keeps the ones the server has no room for', async (t) => {
+  const { browser, server } = setUp(t);
+  server.before = offline;
+  for (let number = 1; number <= 7; number++) await make(`CV ${number}`);
+  const all = titles(repo.getLocalDocuments());
+  assert.equal(all.length, 7);
+
+  server.before = null;
+  assert.equal(await ensureSession(), true);
+  const user = server.active('guest-1');
+  assert.equal(user.length, 5);
+  assert.equal(browser.requests.filter((request) => request === 'POST /api/v1/documents').length, 5);
+  for (let load = 0; load < 2; load++) {
+    assert.deepEqual(titles(await repo.fetchWorkspaceDocuments()), all);
+    assert.deepEqual(titles(repo.getLocalDocuments()), all);
+  }
+
+  // One is deleted: there is room for another.
+  server.docs.delete(user[0].id);
+  assert.equal((await repo.fetchWorkspaceDocuments()).length, 6);
+  assert.equal(server.active('guest-1').length, 5);
+});
+
 test('an import whose answers are lost does not import twice', async (t) => {
   const { server } = setUp(t);
   server.before = offline;
