@@ -23,15 +23,22 @@ function isSameEntry(a: Entry, b: Entry): boolean {
   return a.id || b.id ? a.id === b.id : JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** Whether the CV has the entry (again). Counted, because skill groups without an id can be equal. */
+export function isEntryBack(cv: CvDetail, { sectionId, index, list }: RemovedEntry): boolean {
+  const copiesIn = (items: readonly Entry[]) => items.filter((item) => isSameEntry(list[index], item)).length;
+  return copiesIn(cv.content[sectionId] ?? []) >= copiesIn(list);
+}
+
 /**
  * Adds a deleted entry again and leaves every other edit alone. It goes before the first of its
  * old followers that is still there, else after the last of the entries that came before it.
  */
-export function putEntryBack(cv: CvDetail, { sectionId, index, list }: RemovedEntry): CvDetail {
+export function putEntryBack(cv: CvDetail, removed: RemovedEntry): CvDetail {
+  if (isEntryBack(cv, removed)) return cv;
+  const { sectionId, index, list } = removed;
   const entry = list[index];
   const now: readonly Entry[] = cv.content[sectionId] ?? [];
   const indexNow = (item: Entry) => now.findIndex((other) => isSameEntry(item, other));
-  if (indexNow(entry) >= 0) return cv;
 
   const follower = list.slice(index + 1).map(indexNow).find((at) => at >= 0);
   const leader = list.slice(0, index).reverse().map(indexNow).find((at) => at >= 0);

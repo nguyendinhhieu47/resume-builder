@@ -134,7 +134,7 @@ export interface UseCvBuilderReturn {
   canRedo: boolean;
   undo: () => void;
   redo: () => void;
-  /** Undoes the step that changed `before`; when there were edits since, applies `otherwise` instead. */
+  /** Undoes the step that changed `before`; after further edits applies `otherwise`, which reverts only that step. */
   undoStep: (before: CvDetail, otherwise: (prev: CvDetail) => CvDetail) => void;
   /** Saved versions of this CV, newest first. */
   versions: CvVersionSnapshot[];

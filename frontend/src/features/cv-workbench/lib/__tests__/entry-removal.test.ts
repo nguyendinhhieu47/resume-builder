@@ -3,8 +3,9 @@ import test from 'node:test';
 
 import type { CvDetail } from '../../../../contracts/cv.contract.ts';
 import { patchSectionItemById, removeSectionItemById } from '../cv-collection-mutators.ts';
+import { moveSectionItemInCv } from '../cv-reorder.ts';
 import { BLANK_CV, createInitialHistoryState, cvHistoryReducer, type CvHistoryState } from '../cv-history-reducer.ts';
-import { putEntryBack, takeEntry } from '../entry-removal.ts';
+import { isEntryBack, putEntryBack, takeEntry } from '../entry-removal.ts';
 
 const award = (id: string, title = id) => ({ id, title, awarder: '', date: '', hidden: false });
 
@@ -59,6 +60,32 @@ test('an entry already back is not added twice', () => {
   const { after, undo } = remove(createInitialHistoryState(cvWith(['A', 'B'])), 'B');
   const back = cvHistoryReducer(after, { __op: 'undo' });
   assert.equal(undo(back), back);
+});
+
+test('once the toolbar undo brought the entry back, the message leaves later typing alone', () => {
+  const { after, undo } = remove(createInitialHistoryState(cvWith(['A', 'B', 'C'])), 'B');
+  const back = cvHistoryReducer(after, { __op: 'undo' });
+  const typed = cvHistoryReducer(back, (prev) => patchSectionItemById(prev, 'awards', 'C', { title: 'Typed' }));
+  assert.equal(undo(typed), typed);
+});
+
+test('once the toolbar undo brought the entry back, the message leaves a later reorder alone', () => {
+  const { after, undo } = remove(createInitialHistoryState(cvWith(['A', 'B', 'C'])), 'B');
+  const back = cvHistoryReducer(after, { __op: 'undo' });
+  const moved = cvHistoryReducer(back, (prev) => moveSectionItemInCv(prev, 'awards', 'C', 'up'));
+  assert.equal(ids(moved.current), 'ACB');
+  assert.equal(undo(moved), moved);
+});
+
+test('one of two equal skill groups without an id can be deleted and brought back', () => {
+  const group = { name: 'X', category: 'General', keywords: [], hidden: false };
+  const cv = cvWith([], [{ ...group }, { ...group }]);
+  const removed = takeEntry(cv, 'skills', 'skill-1');
+  assert.ok(removed);
+  assert.equal(isEntryBack(cv, removed), true);
+  const without = cvWith([], [{ ...group }]);
+  assert.equal(isEntryBack(without, removed), false);
+  assert.equal(putEntryBack(without, removed).content.skills.length, 2);
 });
 
 test('undo works after a delete that was undone and redone', () => {
