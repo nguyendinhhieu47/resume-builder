@@ -63,7 +63,7 @@ Use a component from `src/components/` before styling a control by hand. The cat
 
 - One folder per component, with an `index.ts` that exports it and its prop types. Import from the folder (`@/components/button`). Do not add it to `src/components/index.ts`: light pages import that barrel, and it would pull React Aria into them.
 - The new interactive components wrap React Aria Components. Start the file with `'use client'` and import by subpath (`react-aria-components/Button`).
-- These load no React Aria, and must stay that way: `LinkButton`, `Card`, `CardLink`, `Divider`, `Badge`, `Avatar`, `Shape`, `TopAppBar`, `NavigationRail`, `NavigationBar`, `PageHeader`, `Skeleton`, `NativeButton`, `EditorShell` (with `EditorTopBar` and `SaveStatus`) and the snackbar region. So the React Aria variant of one gets its own folder (`card-button` beside `card`; `button` beside `link-button` and `native-button`). On a light page a plain action is a `NativeButton`. No `package.json` inside component folders.
+- These load no React Aria, and must stay that way: `LinkButton`, `Card`, `CardLink`, `Divider`, `Badge`, `Avatar`, `Shape`, `TopAppBar`, `NavigationRail`, `NavigationBar`, `PageHeader`, `Skeleton`, `NativeButton`, `NativeIconButton`, `LanguageSwitcher`, `EditorShell` (with `EditorTopBar` and `SaveStatus`) and the snackbar region. So the React Aria variant of one gets its own folder (`card-button` beside `card`; `button` beside `link-button` and `native-button`; `icon-button` beside `native-icon-button`). On a light page a plain action is a `NativeButton` or `NativeIconButton`, and the language menu is `LanguageSwitcher`; elsewhere the language is a `radio-group` entry of a `MenuButton`, as in the account menu. No `package.json` inside component folders.
 - A component that wraps one React Aria element extends its props; a composite one (`Dialog`, `Sheet`, `MenuButton`, `Popover`, `Tooltip`, `RichTooltip`, `InputChip`, `SegmentedButton`, `TabList`) declares its own. Take `className?: string`, no function forms, and no `style` (of the Material 3 components only `Shape`, `Card` and `Skeleton` accept it).
 - Names: `variant`, `size: 's' | 'm' | 'l'`, `icon`; events and state keep React Aria's names (`onPress`, `isDisabled`, `isSelected`, `onSelectionChange`). Items of `SegmentedButton`, `TabList` and `Select` take `isDisabled`, and so does `SegmentedButton` as a whole.
 - A React Aria wrapper takes `ref`, typed for the element it renders; `TextField` also takes `inputRef` for its input or textarea. (`MenuButton`, `Popover` and `Tooltip` render no element of their own: put the `ref` on the trigger.) List a new one in `src/components/__tests__/ref-props.typecheck.ts`.
@@ -86,7 +86,6 @@ Older components still on the bridge tokens. Do not use them in new or migrated 
 | `InfoTooltip` | `RichTooltip` for an explanation, `Tooltip` for a control's short description |
 | `CrosshairCard` | `Card` |
 | `TelemetryBadge` | `Badge` |
-| `LanguageSwitcher` | rebuild it on `MenuButton` with a `radio-group` entry |
 
 ### Guard tests (part of `npm test`, in `src/styles/__tests__/` and `src/components/__tests__/`)
 
