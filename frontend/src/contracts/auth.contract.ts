@@ -52,6 +52,11 @@ export const NewPasswordSchema = z.string().superRefine((password, ctx) => {
   }
 });
 
+/** The backend's rules for a username being set (`ValidateUsername`). */
+export const USERNAME_MIN_LENGTH = 3;
+export const USERNAME_MAX_LENGTH = 40;
+export const USERNAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 /**
  * Schema for login form submission.
  */

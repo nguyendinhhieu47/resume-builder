@@ -1,14 +1,18 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 import { ApiError, CLIENT_API_BASE_URL } from '@/lib/api-client';
 import { getLocalDocuments, readClientUserCookie, type StoredDocumentRecord } from '@/lib/workspace-store';
 
+import { createMoveMemory, movedLink } from '../lib/moved-link';
 import { passwordHeader } from '../lib/password-header';
 import { afterLoad, type LoadOutcome, type PublicViewerState } from '../lib/viewer-state';
 
 const TIMEOUT_MS = 10_000;
+
+const moves = createMoveMemory(() => window.sessionStorage);
 
 /** Not `apiClient`: it drops the body of an error, and the password gate needs the title in it. */
 async function fetchPublicDocument(
@@ -35,6 +39,23 @@ export function usePublicCv(username: string, slug: string) {
   const [state, setState] = useState<PublicViewerState>({ status: 'loading' });
   const [isBusy, setBusy] = useState(false);
   const busy = useRef(false);
+  const router = useRouter();
+
+  /**
+   * Goes where a renamed owner's link points now, once. A full page load, which search engines read
+   * as a redirect; without storage to remember that across it, the router moves instead.
+   */
+  const follow = useCallback(
+    (error: unknown): boolean => {
+      const here = window.location;
+      const target = movedLink(error, here);
+      if (!target || moves.hasArrivedAt(here.pathname)) return false;
+      if (moves.remember(new URL(target, here.origin).pathname)) here.replace(target);
+      else router.replace(target);
+      return true;
+    },
+    [router]
+  );
 
   /** Keeps the current screen while it runs, so a retry or an unlock does not lose its place. */
   const load = useCallback(
@@ -46,8 +67,11 @@ export function usePublicCv(username: string, slug: string) {
       try {
         outcome = { doc: await fetchPublicDocument(username, slug, password) };
       } catch (error) {
+        // Before anything else is tried: the screen stays as it is while the page moves.
+        if (follow(error)) return;
         outcome = { error };
       }
+      moves.settle(window.location.pathname);
       const request = {
         username,
         slug,
@@ -59,7 +83,7 @@ export function usePublicCv(username: string, slug: string) {
       busy.current = false;
       setBusy(false);
     },
-    [username, slug]
+    [username, slug, follow]
   );
 
   useEffect(() => {

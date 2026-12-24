@@ -5,11 +5,13 @@
  * sooner. Names from before the rules stay valid until they are changed.
  */
 
-export type UsernameProblem = 'length' | 'format' | 'reserved';
+import {
+  USERNAME_MAX_LENGTH,
+  USERNAME_MIN_LENGTH,
+  USERNAME_PATTERN,
+} from '../../../contracts/auth.contract.ts';
 
-const MIN_LENGTH = 3;
-const MAX_LENGTH = 40;
-const FORMAT = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+export type UsernameProblem = 'length' | 'format' | 'reserved';
 
 const RESERVED = new Set(
   (
@@ -20,7 +22,7 @@ const RESERVED = new Set(
 );
 
 export function usernameProblem(value: string): UsernameProblem | null {
-  if (value.length < MIN_LENGTH || value.length > MAX_LENGTH) return 'length';
-  if (!FORMAT.test(value)) return 'format';
+  if (value.length < USERNAME_MIN_LENGTH || value.length > USERNAME_MAX_LENGTH) return 'length';
+  if (!USERNAME_PATTERN.test(value)) return 'format';
   return RESERVED.has(value) || value.startsWith('guest-') ? 'reserved' : null;
 }
