@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { isConcurrentRefreshFailure, refreshFailureOutcome, CONCURRENT_REFRESH_CODE } from '../refresh-failure.ts';
+import { clientRefreshOutcome, isConcurrentRefreshFailure, refreshFailureOutcome, CONCURRENT_REFRESH_CODE } from '../refresh-failure.ts';
 
 test('INVALID_TOKEN is a concurrent-refresh race that must keep the session', () => {
   assert.equal(isConcurrentRefreshFailure('INVALID_TOKEN'), true);
@@ -21,4 +21,11 @@ test('a backend fault keeps the session, a refusal ends it', () => {
 test('rate limiting and the concurrent-refresh race are as before', () => {
   assert.equal(refreshFailureOutcome(429, undefined), 'rate-limited');
   assert.equal(refreshFailureOutcome(401, CONCURRENT_REFRESH_CODE), 'concurrent');
+});
+
+test('the browser signs out only when the refresh is refused', () => {
+  assert.equal(clientRefreshOutcome(200, undefined), 'refreshed');
+  assert.equal(clientRefreshOutcome(401, CONCURRENT_REFRESH_CODE), 'refreshed');
+  for (const status of [400, 401, 403]) assert.equal(clientRefreshOutcome(status, 'REFRESH_EXPIRED'), 'refused');
+  for (const status of [429, 500, 502, 503, 504]) assert.equal(clientRefreshOutcome(status, undefined), 'unavailable');
 });

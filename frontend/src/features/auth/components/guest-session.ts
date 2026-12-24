@@ -1,7 +1,7 @@
 'use client';
 
 import { GuestSummarySchema, type GuestSummary } from '@/contracts/auth.contract';
-import { apiClient } from '@/lib/api-client';
+import { apiClient, refreshClientSession } from '@/lib/api-client';
 import { getClientSessionSnapshot } from '@/lib/auth/client-session';
 
 import { createGuestSummaryLoader } from '../lib/guest-summary';
@@ -16,8 +16,7 @@ export const loadGuestSummary = createGuestSummaryLoader({
       cache: 'no-store',
       timeoutMs: TIMEOUT_MS,
     }),
-  refresh: () =>
-    fetch('/api/auth/refresh', { method: 'POST', credentials: 'include', cache: 'no-store' }),
+  refresh: refreshClientSession,
 });
 
 /** A refused refresh clears the cookies, and with them the way to the guest's work. */

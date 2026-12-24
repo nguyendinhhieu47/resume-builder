@@ -1,14 +1,22 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { CircleAlert, TriangleAlert } from 'lucide-react';
 
 import styles from './auth-form.module.css';
 
 /** What the server said, announced as soon as it appears. */
 export function FormError({ message }: { message: string | null }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+
+  // The pressed button can be gone by now ("Create the account anyway"): do not leave focus lost.
+  useEffect(() => {
+    if (message && document.activeElement === document.body) ref.current?.focus();
+  }, [message]);
+
   if (!message) return null;
   return (
-    <p className={styles.formError} role="alert">
+    <p ref={ref} className={styles.formError} role="alert" tabIndex={-1}>
       <CircleAlert aria-hidden="true" />
       <span>{message}</span>
     </p>

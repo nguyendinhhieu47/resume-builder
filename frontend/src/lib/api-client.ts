@@ -10,7 +10,7 @@
 
 import { z } from 'zod';
 
-import { isConcurrentRefreshFailure } from './auth/refresh-failure.ts';
+import { clientRefreshOutcome, type ClientRefreshOutcome } from './auth/refresh-failure.ts';
 import { backendApiUrl } from './backend-url.ts';
 import { RETRY_DELAYS_MS, defaultSleep, shouldRetry } from './retry-policy.ts';
 
@@ -59,24 +59,25 @@ function isMockEnabled(): boolean {
   return process.env.NEXT_PUBLIC_USE_MOCK === 'true' && process.env.NODE_ENV !== 'production';
 }
 
-let refreshInFlight: Promise<boolean> | null = null;
+const REFRESH_TIMEOUT_MS = 10000;
 
-async function trySilentClientRefresh(): Promise<boolean> {
-  if (typeof window === 'undefined') return false;
+let refreshInFlight: Promise<ClientRefreshOutcome> | null = null;
+
+/** Renews the access token; calls made while one is running share it. */
+export async function refreshClientSession(): Promise<ClientRefreshOutcome> {
+  if (typeof window === 'undefined') return 'refused';
   if (!refreshInFlight) {
     refreshInFlight = fetch('/api/auth/refresh', {
       method: 'POST',
       credentials: 'include',
       cache: 'no-store',
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
     })
       .then(async (res) => {
-        if (res.ok) return true;
-        // Another tab just rotated this token. The retry usually succeeds because that tab has
-        // normally stored fresh cookies by now; a lost race costs one failed call.
-        const body = await res.json().catch(() => ({}));
-        return isConcurrentRefreshFailure((body as { code?: unknown }).code);
+        const body = res.ok ? {} : await res.json().catch(() => ({}));
+        return clientRefreshOutcome(res.status, (body as { code?: unknown }).code);
       })
-      .catch(() => false)
+      .catch((): ClientRefreshOutcome => 'unavailable')
       .finally(() => {
         refreshInFlight = null;
       });
@@ -171,9 +172,12 @@ export async function apiClient<T>(
       !skipAuthRefresh &&
       !endpoint.startsWith('/auth/')
     ) {
-      const refreshed = await trySilentClientRefresh();
-      if (refreshed) {
+      const outcome = await refreshClientSession();
+      if (outcome === 'refreshed') {
         response = await fetchWithRetry();
+      } else if (outcome === 'unavailable') {
+        // Not the 401: that reads as "signed out".
+        throw new ApiError(503, 'AUTH_UNAVAILABLE', 'Authentication service is unavailable');
       }
     }
 
