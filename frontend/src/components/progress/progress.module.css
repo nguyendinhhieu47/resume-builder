@@ -117,9 +117,15 @@
   }
 }
 
-/* CSS cannot stop an SVG <animate>, so the still shape takes the morphing one's place.
+/* Indeterminate progress pulses in place of moving: a frozen bar or arc would read as stalled.
+   CSS cannot stop an SVG <animate>, so the still shape takes the morphing one's place.
    !important: motion.css cuts every animation to one 0.01ms run. */
 @media (prefers-reduced-motion: reduce) {
+  .linear:not([aria-valuenow]) .fill,
+  .circular:not([aria-valuenow]) svg {
+    animation: pulse 2s ease-in-out infinite !important;
+  }
+
   .morph {
     display: none;
   }
@@ -127,8 +133,6 @@
   .still {
     display: inline;
     animation: pulse 2s ease-in-out infinite !important;
-    animation-duration: 2s !important;
-    animation-iteration-count: infinite !important;
   }
 }
 

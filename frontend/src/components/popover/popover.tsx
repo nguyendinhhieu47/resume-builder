@@ -7,7 +7,7 @@ import { Popover as AriaPopover, type PopoverProps as AriaPopoverProps } from 'r
 import styles from './popover.module.css';
 
 export interface PopoverProps {
-  /** The element that opens the popover: a Button or IconButton (any React Aria button). */
+  /** The button that opens it: a Button or IconButton (any React Aria button), with its own name. */
   trigger: ReactNode;
   placement?: AriaPopoverProps['placement'];
   /** Names the popover. */

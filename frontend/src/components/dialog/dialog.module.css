@@ -131,6 +131,21 @@
   }
 }
 
+/* A phone on its side, or 400% zoom: title and actions alone can be taller than the dialog,
+   so the whole of it scrolls. */
+@media (max-height: 480px) {
+  .dialog {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  /* Two classes: also over the full-screen rule that stretches the content. */
+  .dialog .content {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
 @keyframes fade-in {
   from {
     opacity: 0;

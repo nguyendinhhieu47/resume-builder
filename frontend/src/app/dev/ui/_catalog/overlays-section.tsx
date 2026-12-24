@@ -22,6 +22,11 @@ const PARAGRAPHS = Array.from(
   (_, i) => `${i + 1}. Nội dung dài để kiểm tra phần giữa cuộn được còn tiêu đề và nút thì đứng yên.`,
 );
 
+const SORTS = [
+  { id: 'newest', label: 'Mới nhất' },
+  { id: 'name', label: 'Tên' },
+];
+
 type Open = { kind: 'dialog'; size: DialogSize; long?: boolean; full?: boolean } | 'alert' | 'bottom' | 'right' | null;
 
 export function OverlaysSection() {
@@ -34,23 +39,21 @@ export function OverlaysSection() {
   };
   const dialog = typeof open === 'object' && open?.kind === 'dialog' ? open : null;
 
+  const sortGroup: MenuEntry = {
+    id: 'sort',
+    kind: 'radio-group',
+    label: 'Sắp xếp theo',
+    value: sort,
+    options: SORTS,
+    onChange: setSort,
+  };
   const items: MenuEntry[] = [
     { id: 'rename', label: 'Đổi tên', icon: <Pencil />, onAction: () => setLast('rename') },
     { id: 'copy', label: 'Nhân bản', icon: <Copy />, description: 'Tạo một bản sao', onAction: () => setLast('copy') },
     { id: 'share', label: 'Chia sẻ', icon: <Share2 />, isDisabled: true },
     { id: 'templates', label: 'Xem mẫu CV', icon: <FileText />, href: '/templates' },
     { id: 'line-1', kind: 'divider' },
-    {
-      id: 'sort',
-      kind: 'radio-group',
-      label: 'Sắp xếp theo',
-      value: sort,
-      options: [
-        { id: 'newest', label: 'Mới nhất' },
-        { id: 'name', label: 'Tên' },
-      ],
-      onChange: setSort,
-    },
+    sortGroup,
     { id: 'line-2', kind: 'divider' },
     { id: 'delete', label: 'Xoá', icon: <Trash2 />, isDanger: true, onAction: () => setOpen('alert') },
   ];
@@ -78,7 +81,20 @@ export function OverlaysSection() {
       </div>
 
       <div className={styles.row} lang="vi">
-        <MenuButton trigger={<EllipsisVertical />} aria-label="Tuỳ chọn CV" items={items} />
+        <MenuButton
+          trigger={
+            <IconButton aria-label="Tuỳ chọn CV">
+              <EllipsisVertical />
+            </IconButton>
+          }
+          aria-label="Thao tác với CV"
+          items={items}
+        />
+        <MenuButton
+          trigger={<Button variant="outlined">Sắp xếp: {SORTS.find((option) => option.id === sort)?.label}</Button>}
+          aria-label="Sắp xếp"
+          items={[sortGroup]}
+        />
         <Popover
           trigger={<Button variant="text">Mở popover</Button>}
           aria-label="Thông tin bản lưu"
@@ -106,7 +122,17 @@ export function OverlaysSection() {
       <div className={styles.phone} lang="vi">
         <TextField
           label="Có menu ở cuối ô"
-          trailing={<MenuButton trigger={<EllipsisVertical />} aria-label="Tuỳ chọn ô" items={items} />}
+          trailing={
+            <MenuButton
+              trigger={
+                <IconButton aria-label="Tuỳ chọn ô">
+                  <EllipsisVertical />
+                </IconButton>
+              }
+              aria-label="Thao tác với ô"
+              items={items}
+            />
+          }
         />
       </div>
 

@@ -9,7 +9,6 @@ import { Popover, type PopoverProps } from 'react-aria-components/Popover';
 import { Separator } from 'react-aria-components/Separator';
 import { Text } from 'react-aria-components/Text';
 
-import { IconButton } from '@/components/icon-button';
 import popoverStyles from '@/components/popover/popover.module.css';
 import { cx } from '@/lib/cx';
 
@@ -40,21 +39,22 @@ export type MenuEntry =
     };
 
 export interface MenuButtonProps {
-  /** The icon of the button that opens the menu. */
+  /** The button that opens it: a Button or IconButton (any React Aria button), with its own name. */
   trigger: ReactNode;
-  /** Names the button, and through it the menu. */
+  /** Names the menu. */
   'aria-label': string;
   items: MenuEntry[];
   placement?: PopoverProps['placement'];
 }
 
-/** An icon button that opens a menu. */
+/** A button that opens a menu. */
 export function MenuButton({ trigger, 'aria-label': ariaLabel, items, placement }: MenuButtonProps) {
   return (
     <MenuTrigger>
-      <IconButton aria-label={ariaLabel}>{trigger}</IconButton>
+      {trigger}
       <Popover placement={placement} className={cx(popoverStyles.surface, styles.popover)}>
-        <Menu className={styles.menu}>{items.map(renderEntry)}</Menu>
+        {/* MenuTrigger labels the menu by the button; emptying that lets aria-label name it. */}
+        <Menu aria-label={ariaLabel} aria-labelledby="" className={styles.menu}>{items.map(renderEntry)}</Menu>
       </Popover>
     </MenuTrigger>
   );
