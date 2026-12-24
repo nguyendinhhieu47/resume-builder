@@ -13,9 +13,18 @@ export interface SwitchProps extends Omit<SwitchFieldProps, 'children' | 'classN
   children: ReactNode;
 }
 
-export function Switch({ className, children, ...props }: SwitchProps) {
+export function Switch({
+  validationBehavior = 'aria',
+  className,
+  children,
+  ...props
+}: SwitchProps) {
   return (
-    <SwitchField {...props} className={cx(styles.switch, className)}>
+    <SwitchField
+      {...props}
+      validationBehavior={validationBehavior}
+      className={cx(styles.switch, className)}
+    >
       <SwitchButton className={styles.button}>
         <span className={styles.track} aria-hidden="true">
           <span className={styles.thumb}>

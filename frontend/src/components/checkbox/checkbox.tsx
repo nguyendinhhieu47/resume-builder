@@ -8,19 +8,34 @@ import {
   type CheckboxFieldProps,
 } from 'react-aria-components/Checkbox';
 
+import { FieldMessages } from '@/components/field';
 import { cx } from '@/lib/cx';
 
 import styles from './checkbox.module.css';
 
 export interface CheckboxProps
   extends Omit<CheckboxFieldProps, 'children' | 'className' | 'style'> {
+  /** Makes the checkbox invalid and says why. */
+  errorMessage?: ReactNode;
   className?: string;
   children: ReactNode;
 }
 
-export function Checkbox({ className, children, ...props }: CheckboxProps) {
+export function Checkbox({
+  errorMessage,
+  isInvalid,
+  validationBehavior = 'aria',
+  className,
+  children,
+  ...props
+}: CheckboxProps) {
   return (
-    <CheckboxField {...props} className={cx(styles.checkbox, className)}>
+    <CheckboxField
+      {...props}
+      validationBehavior={validationBehavior}
+      isInvalid={errorMessage ? true : isInvalid}
+      className={cx(styles.checkbox, className)}
+    >
       <CheckboxButton className={styles.button}>
         {({ isIndeterminate, isInvalid }) => (
           <>
@@ -32,6 +47,7 @@ export function Checkbox({ className, children, ...props }: CheckboxProps) {
           </>
         )}
       </CheckboxButton>
+      <FieldMessages errorMessage={errorMessage} errorClassName={styles.message} />
     </CheckboxField>
   );
 }

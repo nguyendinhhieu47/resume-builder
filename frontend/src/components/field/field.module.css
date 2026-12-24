@@ -7,7 +7,7 @@
   --field-icon-color: var(--md-sys-color-on-surface-variant);
   --field-line-color: var(--md-sys-color-on-surface-variant);
   --field-focus-color: var(--md-sys-color-primary);
-  --field-radius: var(--md-sys-shape-corner-extra-small);
+  --field-radius: var(--md-sys-shape-corner-medium);
 
   display: flex;
   flex-direction: column;
@@ -46,18 +46,20 @@
   border-radius: var(--field-radius);
 }
 
+/* Two rows: the label, then the text. A resting label shares the text's cell, so it can wrap and
+   the field grows with it. */
 .control {
-  position: relative;
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
   align-self: stretch;
-  justify-content: center;
   min-width: 0;
 }
 
 /* ── Input ────────────────────────────────────────────────── */
 .input {
+  grid-area: 2 / 1;
   width: 100%;
   min-width: 0;
   padding: 15px 0;
@@ -102,13 +104,14 @@ textarea.input {
 }
 
 /* ── Label ────────────────────────────────────────────────── */
-/* 56px in all: the 2px of line, then 7 + 16 + 24 + 7 floated, or 15 + 24 + 15 resting.
-   Floated (the default): in the flow above the text, so a long label wraps and is never cut. */
+/* 56px in all with a one-line label: the 2px of line, then 7 + 16 + 24 + 7 floated, or 15 + 24 + 15
+   resting. `top` carries the move between the two, and the bottom margin keeps the floated box
+   16px tall while the line height is still on its way there, so the field never jumps. */
 .label {
   position: relative;
   top: 0;
-  order: -1;
-  margin-top: 7px;
+  grid-area: 1 / 1;
+  margin: 7px 0 calc(var(--md-sys-typescale-body-small-line-height) - 1lh);
   color: var(--field-label-color);
   font-size: var(--md-sys-typescale-body-small-size);
   line-height: var(--md-sys-typescale-body-small-line-height);
@@ -132,6 +135,7 @@ textarea.input {
 /* Resting: empty, unfocused and not autofilled. The label stands where the text will be. An empty
    field always has a placeholder (a single space) so that :placeholder-shown can tell. */
 .field:not(.hideLabel) .input:placeholder-shown:not(:focus, :autofill) {
+  grid-row: 1;
   padding: 15px 0;
 }
 
@@ -146,14 +150,10 @@ textarea.input {
 }
 
 .field:not(.hideLabel) .input:placeholder-shown:not(:focus, :autofill) ~ .label {
-  position: absolute;
   top: 8px;
-  inset-inline: 0;
-  overflow: hidden;
+  margin-bottom: 23px;
   font-size: var(--md-sys-typescale-body-large-size);
   line-height: var(--md-sys-typescale-body-large-line-height);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .hideLabel .label {

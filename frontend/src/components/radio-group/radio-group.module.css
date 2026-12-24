@@ -16,6 +16,10 @@
   overflow-wrap: break-word;
 }
 
+.group .message {
+  padding-inline: 0;
+}
+
 .errorIcon {
   display: none;
   flex: none;

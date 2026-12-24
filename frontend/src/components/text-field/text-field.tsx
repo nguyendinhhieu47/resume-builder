@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { Input } from 'react-aria-components/Input';
 import { Label } from 'react-aria-components/Label';
@@ -33,6 +33,15 @@ export interface TextFieldProps
   className?: string;
 }
 
+/** The icons and padding around the input are part of the field: pressing them focuses it. */
+function focusInput(event: MouseEvent<HTMLDivElement>) {
+  // The input and its label do this themselves; a trailing control keeps its own press.
+  if (event.button !== 0 || (event.target as Element).closest('input, textarea, label, [data-trailing]')) return;
+  // Also keeps an already focused input from blurring and the label from dropping for a moment.
+  event.preventDefault();
+  event.currentTarget.querySelector<HTMLElement>('input, textarea')?.focus();
+}
+
 export function TextField({
   label,
   variant = 'filled',
@@ -45,16 +54,18 @@ export function TextField({
   placeholder,
   hideLabel,
   isInvalid,
+  validationBehavior = 'aria',
   className,
   ...props
 }: TextFieldProps) {
   return (
     <AriaTextField
       {...props}
+      validationBehavior={validationBehavior}
       isInvalid={errorMessage ? true : isInvalid}
       className={cx(fieldStyles.field, fieldStyles[variant], hideLabel && fieldStyles.hideLabel, className)}
     >
-      <div className={fieldStyles.container}>
+      <div className={fieldStyles.container} onMouseDown={focusInput}>
         {leadingIcon ? (
           <span className={fieldStyles.icon} aria-hidden="true">
             {leadingIcon}
@@ -77,7 +88,7 @@ export function TextField({
         <span className={fieldStyles.errorIcon} aria-hidden="true">
           <CircleAlert />
         </span>
-        {trailing ? <span className={fieldStyles.trailing}>{trailing}</span> : null}
+        {trailing ? <span className={fieldStyles.trailing} data-trailing="">{trailing}</span> : null}
       </div>
       <FieldMessages supportingText={supportingText} errorMessage={errorMessage} />
     </AriaTextField>

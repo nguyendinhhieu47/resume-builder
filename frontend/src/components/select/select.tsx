@@ -28,7 +28,18 @@ export interface SelectItem<T extends string> {
 export interface SelectProps<T extends string>
   extends Omit<
     AriaSelectProps<SelectItem<T>>,
-    'children' | 'className' | 'style' | 'selectedKey' | 'onSelectionChange' | 'placeholder'
+    | 'children'
+    | 'className'
+    | 'style'
+    | 'selectedKey'
+    | 'onSelectionChange'
+    | 'placeholder'
+    // A single, controlled selection through selectedKey only.
+    | 'selectionMode'
+    | 'defaultSelectedKey'
+    | 'value'
+    | 'defaultValue'
+    | 'onChange'
   > {
   label: string;
   items: Array<SelectItem<T>>;
@@ -56,6 +67,7 @@ export function Select<T extends string>({
   errorMessage,
   hideLabel,
   isInvalid,
+  validationBehavior = 'aria',
   className,
   ...props
 }: SelectProps<T>) {
@@ -64,6 +76,7 @@ export function Select<T extends string>({
   return (
     <AriaSelect<SelectItem<T>>
       {...props}
+      validationBehavior={validationBehavior}
       placeholder={placeholder}
       selectedKey={selectedKey}
       // Every key comes from `items`, so it is a T. A single select never clears itself.

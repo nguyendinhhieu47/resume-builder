@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { FieldError } from 'react-aria-components/FieldError';
 import { Text } from 'react-aria-components/Text';
 
+import { cx } from '@/lib/cx';
+
 import styles from './field.module.css';
 
 export type FieldVariant = 'filled' | 'outlined';
@@ -15,9 +17,12 @@ export type FieldVariant = 'filled' | 'outlined';
 export function FieldMessages({
   supportingText,
   errorMessage,
+  errorClassName,
 }: {
   supportingText?: ReactNode;
   errorMessage?: ReactNode;
+  /** Where a control without a field container puts its error. */
+  errorClassName?: string;
 }) {
   return (
     <>
@@ -26,9 +31,9 @@ export function FieldMessages({
           {supportingText}
         </Text>
       ) : null}
-      {/* Without a message of the caller's, a failed native check (required, type) shows the
-          browser's own text, so that a blocked submit is never silent. */}
-      <FieldError className={styles.error}>
+      {/* Without a message of the caller's, this shows what React Aria reports: a `validate` or
+          form error, and with validationBehavior="native" the browser's own text. */}
+      <FieldError className={cx(styles.error, errorClassName)}>
         {({ validationErrors }) => errorMessage || validationErrors.join(' ')}
       </FieldError>
     </>

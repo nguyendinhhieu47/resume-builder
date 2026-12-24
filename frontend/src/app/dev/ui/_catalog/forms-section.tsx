@@ -66,6 +66,8 @@ export function FormsSection() {
             />
             <TextField variant={variant} label={LONG_LABEL} />
             <TextField variant={variant} label={`${LONG_LABEL} (đã nhập)`} defaultValue="Trở thành kiến trúc sư phần mềm" />
+            <TextField variant={variant} label="これから五年間のキャリア目標を簡潔に説明してください（日本語）" />
+            <TextField variant={variant} label={LONG_LABEL} multiline />
             <TextField variant={variant} label="Tìm kiếm" type="search" placeholder="Tìm CV" hideLabel leadingIcon={<Search />} />
             <TextField variant={variant} label="Giới thiệu bản thân" multiline supportingText="Tự giãn theo nội dung" />
             <TextField variant={variant} label="Đã tắt" isDisabled />
@@ -74,6 +76,7 @@ export function FormsSection() {
             <TextField variant={variant} label="Sai, không có lời nhắn" isInvalid supportingText="Chữ gợi ý vẫn còn" />
 
             <Select variant={variant} label="Cấp bậc" placeholder="Chọn cấp bậc" items={LEVELS} selectedKey={level} onSelectionChange={setLevel} supportingText="Cấp bậc đang ứng tuyển" />
+            <Select variant={variant} label={LONG_LABEL} placeholder="Chọn cấp bậc" items={LEVELS} selectedKey={level} onSelectionChange={setLevel} />
             <Select variant={variant} label="Cấp bậc hiện tại" placeholder="Chọn cấp bậc" items={LEVELS} selectedKey={filled} onSelectionChange={setFilled} />
             <Select variant={variant} label="Cấp bậc (ẩn nhãn)" hideLabel placeholder="Lọc theo cấp bậc" items={LEVELS} selectedKey={level} onSelectionChange={setLevel} />
             <Select variant={variant} label="Cấp bậc đã tắt" placeholder="Chọn cấp bậc" items={LEVELS} selectedKey="junior" onSelectionChange={() => {}} isDisabled />
@@ -103,6 +106,11 @@ export function FormsSection() {
             <Radio value="ja" isDisabled>
               Tiếng Nhật (đã tắt)
             </Radio>
+          </RadioGroup>
+          <Checkbox errorMessage="Bạn cần đồng ý với điều khoản thì mới tiếp tục được.">Đồng ý điều khoản</Checkbox>
+          <RadioGroup label="Mẫu CV" errorMessage="Bạn cần chọn một mẫu CV.">
+            <Radio value="one">Một cột</Radio>
+            <Radio value="two">Hai cột</Radio>
           </RadioGroup>
           <RadioGroup label="Khổ giấy" orientation="horizontal" isInvalid>
             <Radio value="a4">A4</Radio>
@@ -139,11 +147,12 @@ export function FormsSection() {
         <form className={styles.phone} onSubmit={submit} lang="vi">
           <TextField label="Tên (bắt buộc)" name="fullName" isRequired autoComplete="name" />
           <TextField label="Ghi chú" name="note" multiline rows={2} />
+          <TextField label="Mã giới thiệu" name="code" defaultValue="ABC" errorMessage="Máy chủ báo mã này đã hết hạn." />
           <Select label="Cấp bậc" name="level" isRequired placeholder="Chọn cấp bậc" items={LEVELS} selectedKey={level} onSelectionChange={setLevel} />
-          <Checkbox name="terms" value="accepted">
+          <Checkbox name="terms" value="accepted" isRequired>
             Đồng ý
           </Checkbox>
-          <RadioGroup label="Ngôn ngữ" name="language" defaultValue="vi" orientation="horizontal">
+          <RadioGroup label="Ngôn ngữ" name="language" isRequired defaultValue="vi" orientation="horizontal">
             <Radio value="vi">Việt</Radio>
             <Radio value="en">Anh</Radio>
           </RadioGroup>
