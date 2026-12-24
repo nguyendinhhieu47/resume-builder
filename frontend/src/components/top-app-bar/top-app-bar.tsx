@@ -8,7 +8,7 @@ import styles from './top-app-bar.module.css';
 
 export interface TopAppBarProps {
   title: string;
-  size?: 'small' | 'large';
+  size?: 's' | 'l';
   leading?: ReactNode;
   trailing?: ReactNode;
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
@@ -17,7 +17,7 @@ export interface TopAppBarProps {
 
 export function TopAppBar({
   title,
-  size = 'small',
+  size = 's',
   leading,
   trailing,
   headingLevel = 1,

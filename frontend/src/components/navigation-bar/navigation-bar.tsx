@@ -2,7 +2,7 @@
 
 import { cx } from '@/lib/cx';
 
-import { NavigationLink, type NavigationItem } from '../navigation-rail/navigation-item';
+import { NavigationControl, type NavigationItem } from '../navigation-rail/navigation-item';
 import styles from './navigation-bar.module.css';
 
 export interface NavigationBarProps {
@@ -21,7 +21,7 @@ export function NavigationBar({ items, activeId, 'aria-label': ariaLabel, classN
         {items.map((item) =>
           item ? (
             <li key={item.id}>
-              <NavigationLink item={item} isActive={item.id === activeId} />
+              <NavigationControl item={item} isActive={item.id === activeId} />
             </li>
           ) : null,
         )}

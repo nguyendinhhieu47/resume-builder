@@ -15,6 +15,12 @@
   text-align: center;
 }
 
+/* A button item looks like a link item; the global reset has removed the rest of its chrome. */
+button.item {
+  justify-content: flex-start;
+  width: 100%;
+}
+
 .pill {
   display: flex;
   flex: none;
@@ -55,20 +61,20 @@
   left: calc(50% + 4px);
 }
 
-/* The pill and the heavier label mark the page, not the hue alone. */
-.item[aria-current='page'] {
+/* The pill and the heavier label mark the active item, not the hue alone. */
+.item:is([aria-current], [aria-pressed='true']) {
   --item-pill-color: var(--md-sys-color-secondary-container);
   --item-content-color: var(--md-sys-color-on-secondary-container);
 
   color: var(--md-sys-color-on-surface);
 }
 
-:global([data-theme='dark']) .item[aria-current='page'] {
+:global([data-theme='dark']) .item:is([aria-current], [aria-pressed='true']) {
   --item-pill-color: var(--md-sys-color-primary-container);
   --item-content-color: var(--md-sys-color-on-primary-container);
 }
 
-.item[aria-current='page'] .label {
+.item:is([aria-current], [aria-pressed='true']) .label {
   font-weight: var(--md-sys-typescale-title-small-weight);
 }
 
@@ -85,7 +91,7 @@
 }
 
 @media (forced-colors: active) {
-  .item[aria-current='page'] .pill {
+  .item:is([aria-current], [aria-pressed='true']) .pill {
     border-color: Highlight;
   }
 }

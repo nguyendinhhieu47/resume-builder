@@ -1,6 +1,6 @@
 /**
- * What Card, CardButton and CardLink share. CardLink (components/card-link) imports this file,
- * not this folder's index, so that it does not load React Aria.
+ * What Card, CardButton and CardLink share. CardButton (components/card-button) and CardLink
+ * (components/card-link) import this file and card.module.css directly.
  */
 
 import { cx } from '@/lib/cx';

@@ -3,6 +3,8 @@
   --divider-inset: 16px;
 
   flex: none;
+  /* An <hr> has a margin and a border of its own. */
+  margin: 0;
   align-self: stretch;
   border: 0 solid var(--divider-color);
 }

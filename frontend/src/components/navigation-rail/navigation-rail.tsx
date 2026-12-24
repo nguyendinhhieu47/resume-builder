@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 import { cx } from '@/lib/cx';
 
-import { NavigationLink, type NavigationItem } from './navigation-item';
+import { NavigationControl, type NavigationItem } from './navigation-item';
 import styles from './navigation-rail.module.css';
 
 export interface NavigationRailProps {
@@ -34,7 +34,7 @@ export function NavigationRail({
       <ul className={styles.list}>
         {items.map((item) => (
           <li key={item.id}>
-            <NavigationLink item={item} isActive={item.id === activeId} />
+            <NavigationControl item={item} isActive={item.id === activeId} />
           </li>
         ))}
       </ul>

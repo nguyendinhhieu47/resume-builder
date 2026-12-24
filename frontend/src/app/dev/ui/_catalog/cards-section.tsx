@@ -3,7 +3,8 @@
 import { useState } from 'react';
 
 import { Badge } from '@/components/badge';
-import { Card, CardButton, type CardVariant } from '@/components/card';
+import { Card, type CardVariant } from '@/components/card';
+import { CardButton } from '@/components/card-button';
 import { CardLink } from '@/components/card-link';
 import { Divider } from '@/components/divider';
 import { STATUS_ROLES, type StatusRole } from '@/lib/status-role';

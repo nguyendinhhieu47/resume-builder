@@ -27,14 +27,14 @@
   overflow-wrap: break-word;
 }
 
-.small .title {
+.s .title {
   font-size: var(--md-sys-typescale-title-large-size);
   font-weight: var(--md-sys-typescale-title-large-weight);
   line-height: var(--md-sys-typescale-title-large-line-height);
   letter-spacing: var(--md-sys-typescale-title-large-tracking);
 }
 
-.large .title {
+.l .title {
   flex-basis: 12rem;
   font-size: var(--md-sys-typescale-display-small-size);
   font-weight: var(--md-sys-typescale-display-small-weight);
@@ -43,7 +43,7 @@
 }
 
 /* With a leading control the large title takes its own row below the controls. */
-.large .leading ~ .title {
+.l .leading ~ .title {
   flex-basis: 100%;
   order: 1;
   padding-bottom: 12px;
