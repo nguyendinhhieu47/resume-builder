@@ -1,12 +1,12 @@
 # 04. Mô hình Dữ liệu & Bản đồ API
 
-Tài liệu này tóm tắt **9 bảng dữ liệu** trong PostgreSQL (7 bảng nghiệp vụ trong sơ đồ dưới đây và 2 bảng hệ thống `rate_limit_counters`, `idempotency_keys`) và **bản đồ các nhóm API / MCP tools** hiện có của hệ thống.
+Tài liệu này tóm tắt **11 bảng dữ liệu** trong PostgreSQL (7 bảng nghiệp vụ trong sơ đồ dưới đây và 4 bảng hệ thống `rate_limit_counters`, `idempotency_keys`, `email_challenges`, `former_usernames`) và **bản đồ các nhóm API / MCP tools** hiện có của hệ thống.
 
 ---
 
 ## 1. Mô hình dữ liệu tổng quan (PostgreSQL)
 
-Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0008_idempotency_keys.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
+Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0009_account_identity.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
 
 ```mermaid
 erDiagram
@@ -25,6 +25,8 @@ erDiagram
         string email
         string username
         boolean is_anonymous "true neu la Guest"
+        timestamp email_verified_at "null = chua xac nhan"
+        timestamp sessions_valid_after "token cap truoc moc nay bi tu choi"
         timestamp last_seen_at
     }
 
@@ -84,6 +86,9 @@ erDiagram
 - **`job_applications`**: Lưu từng cơ hội việc làm, liên kết tùy chọn tới `resume_id` và `cover_letter_id` để ứng viên biết mình đã nộp bản CV nào cho công ty nào.
 - **`agent_tokens` & `agent_audit_logs`**: Quản lý token cấp cho AI Agent (`pair` ngắn hạn gắn phiên, `pat` dài hạn) và lưu lịch sử gọi tool MCP kèm `version_id` snapshot trước khi chỉnh sửa.
 - **`rate_limit_counters` & `idempotency_keys`** (bảng hệ thống, không có trong sơ đồ): bộ đếm rate limit theo cửa sổ thời gian và khoá `Idempotency-Key` của các request tạo mới. Cả hai được dọn bởi job maintenance; role `ezcv_user_scope` không có quyền trên chúng.
+- **`email_challenges`** (hệ thống, migration `0009`): mã 6 số đang chờ, tối đa một dòng cho mỗi người và mỗi mục đích (`verify_email`, `change_email`, `reset_password`): địa chỉ nhận, mã đã băm HMAC-SHA256 (khóa suy ra từ `JWT_SECRET`), số lần thử, giờ gửi, giờ hết hạn, giờ đã dùng. Job maintenance xóa dòng hết hạn.
+- **`former_usernames`** (hệ thống, migration `0009`): tên người dùng đã bỏ và chủ của nó, để link cũ chuyển đúng chỗ và người khác không lấy được tên.
+- Hai bảng mới bật RLS, không có policy và không cấp quyền cho `ezcv_user_scope`. Xóa tài khoản thì dòng của cả hai bảng xóa theo.
 
 ---
 
@@ -100,6 +105,7 @@ erDiagram
 | | `POST /auth/register`, `POST /auth/login` | Đăng ký (`5/15m/IP`, pass <= 72B) / Đăng nhập (`10/15m/IP`, `8/15m/email`, timing-safe, hỗ trợ gộp Guest) | Công khai / Guest |
 | | `POST /auth/refresh` | Cấp lại access token ngắn hạn (`30 phút`) & xoay vòng refresh token (`30 req/15m/IP`) | Refresh token |
 | | `POST /auth/logout`, `GET /auth/me`, `GET /auth/guest/summary` | Đăng xuất (thu hồi refresh token), lấy thông tin user & đếm tài liệu Guest | JWT + DB User Check |
+| **Tài khoản (`identity`)** | xem mục 2.B | Xác nhận email, quên mật khẩu, đổi hồ sơ, email, mật khẩu, xóa tài khoản | tùy endpoint |
 | **Tài liệu (`document`)** | `GET /cv/active` | Lấy CV đang hoạt động gần nhất | JWT + DB User Check |
 | | `GET`, `POST /documents`, `POST /documents/import` | Liệt kê (còn hiệu lực hoặc Trash), tạo mới (kiểm tra sở hữu `linkedResumeId`), import JSON | JWT + DB User Check |
 | | `GET`, `PATCH`, `DELETE /documents/{id}` | Đọc, cập nhật (kiểm tra `expectedUpdatedAt`, `sharePassword` <= 72B), xóa mềm vào Trash | JWT + DB User Check |
@@ -110,6 +116,64 @@ erDiagram
 | | `POST`, `GET`, `DELETE /me/tokens` | Tạo/xem/thu hồi Personal Access Token (PAT) | JWT + DB User Check |
 | | `GET /agent/activity?since=` | Client polling (thay luồng SSE `/events` cũ) để biết Agent vừa sửa CV; trả `nextSince` làm cursor | JWT + DB User Check |
 
+### B. Tài khoản (`/api/v1/auth/*`)
+
+Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` hoặc `retryAfterSeconds`. "Đăng nhập" nghĩa là tài khoản đã đăng ký (khách nhận `403 REGISTRATION_REQUIRED`).
+
+| Endpoint | Gửi lên | Trả về | Xác thực |
+| :--- | :--- | :--- | :--- |
+| `POST /register` | `name, email, password, locale` | `201`, phiên đăng nhập + `verificationSent` | Công khai / Guest |
+| `POST /email/verification/send` | `locale` | `204` | Đăng nhập |
+| `POST /email/verification/confirm` | `code` | `200`, user | Đăng nhập |
+| `POST /password/forgot` | `email, locale` | `202 {}` (sau ít nhất 2,5 giây) | Công khai |
+| `POST /password/reset` | `email, code, newPassword, locale` | `204` (sau ít nhất 1 giây) | Công khai |
+| `PATCH /profile` | `name?, username?` | `200`, như `/me` | Đăng nhập, kiểm tra phiên không cache |
+| `POST /email/change` | `newEmail, currentPassword, locale` | `200`, như `/me` | như trên |
+| `POST /email/change/resend` | `locale` | `204` | như trên |
+| `POST /email/change/confirm` | `code, locale` | `200`, như `/me` | như trên |
+| `DELETE /email/change` | | `204` | như trên |
+| `POST /password/change` | `currentPassword, newPassword, locale` | `200`, phiên mới | như trên |
+| `POST /sessions/revoke-others` | | `200`, phiên mới | như trên |
+| `POST /account/delete` | `currentPassword, locale` | `204` | như trên |
+
+- Mọi đối tượng user có thêm `emailVerified` và `emailServiceEnabled`. `GET /me` có thêm `pendingEmail`, `resendAvailableAt` (của mã xác nhận email) và `pendingEmailResendAvailableAt` (của mã đổi email).
+- Ở hai nhóm khác: `PATCH /documents/{id}` bật `isPublic` khi email chưa xác nhận trả `403 EMAIL_NOT_VERIFIED` (cả request không lưu gì); `GET /public/{tên cũ}/{slug}` trả `404 USERNAME_CHANGED` kèm `username` hiện tại, chỉ khi CV đó đang công khai.
+
+**Mã lỗi:**
+
+| Mã | HTTP | Khi nào |
+| :--- | :--- | :--- |
+| `CODE_INVALID` | 400 | Sai mã (kèm `attemptsLeft`) |
+| `CODE_EXPIRED` | 400 | Mã hết hạn, đã dùng, hoặc không có |
+| `CODE_ATTEMPTS_EXCEEDED` | 400 | Đã sai đủ 5 lần |
+| `RESET_CODE_INVALID` | 422 | Mọi lỗi về mã ở bước đặt lại mật khẩu |
+| `CODE_COOLDOWN` | 429 | Xin email quá sớm (kèm `retryAfterSeconds`) |
+| `EMAIL_LIMIT` | 429 | Hết hạn mức gửi email |
+| `RATE_LIMITED` | 429 | Thử mã hoặc nhập mật khẩu hiện tại quá nhiều |
+| `EMAIL_NOT_CONFIGURED` | 503 | Máy chủ chưa bật email |
+| `EMAIL_SEND_FAILED` | 503 | Nhà cung cấp email lỗi |
+| `EMAIL_ALREADY_VERIFIED` | 409 | Email đã xác nhận (ứng dụng coi là thành công) |
+| `EMAIL_TAKEN` | 409 | Địa chỉ đã có người dùng |
+| `EMAIL_UNCHANGED` | 422 | Địa chỉ mới trùng địa chỉ cũ |
+| `USERNAME_INVALID`, `USERNAME_RESERVED` | 422 | Tên sai định dạng, hoặc tên dành riêng / bắt đầu bằng `guest-` |
+| `USERNAME_TAKEN` | 409 | Tên đang hoặc đã từng thuộc người khác |
+| `USERNAME_CHANGE_LIMIT` | 429 | Quá 3 lần đổi trong 30 ngày |
+| `CURRENT_PASSWORD_WRONG` | 403 | Sai mật khẩu hiện tại |
+| `PASSWORD_TOO_LONG` | 400 | Mật khẩu quá 72 byte (ngắn dưới 8 ký tự: `VALIDATION_ERROR`) |
+| `SESSION_INVALID` | 401 | Phiên đã bị cắt hoặc tài khoản đã xóa |
+
+**Giới hạn của backend** (đây là lớp bảo vệ chính):
+
+| Việc | Hạn mức |
+| :--- | :--- |
+| Email xác nhận và đổi email | 5 mỗi giờ, 10 mỗi ngày cho mỗi tài khoản |
+| Email đặt lại mật khẩu | 3 mỗi giờ, 10 mỗi ngày cho mỗi địa chỉ (vượt thì vẫn trả `202`, không gửi) |
+| Mọi yêu cầu gửi email | 10 mỗi giờ cho mỗi IP; **mỗi lần bấm "quên mật khẩu" đều tính**. Email gửi lúc đăng ký không tính vào đây (đăng ký đã giới hạn 5 lần / 15 phút / IP) |
+| Thử mã | 30 lần / 15 phút / IP, và 5 lần sai cho mỗi mã |
+| Kiểm tra mật khẩu hiện tại | 10 lần / 15 phút / tài khoản (chung cho đổi email, đổi mật khẩu, xóa) |
+
+**Email được gửi:** mã xác nhận email, mã xác nhận địa chỉ mới, mã đặt lại mật khẩu, và 3 email báo (đã đổi mật khẩu, đã đổi email, đã xóa tài khoản), theo ngôn ngữ giao diện lúc thao tác.
+
 ---
 
 ## 3. Next.js BFF & Font Routes (`frontend/src/app/api/*`)
@@ -117,6 +181,7 @@ erDiagram
 | Route Next.js | Nhiệm vụ |
 | :--- | :--- |
 | `/api/auth/{guest,logout,refresh}` | Quản lý phiên bằng **HttpOnly Cookie**, kiểm tra Origin cùng origin, truyền IP client về Go backend và giữ nguyên mã lỗi `429 RATE_LIMITED`. Đăng nhập/đăng ký không còn là route mà là Server Action gọi thẳng `POST /api/v1/auth/{login,register}`. |
+| Server Action của `/verify-email`, `/forgot-password`, `/settings/account` | Gọi các endpoint ở mục 2.B từ server Next.js. Token mới (đổi mật khẩu, đăng xuất thiết bị khác) được ghi thẳng vào cookie HttpOnly, không trả về trình duyệt. |
 | `/api/v1/*`, `/mcp` | Không phải route Next.js: trình duyệt gọi Go cùng origin (Vercel Services rewrite; local dùng `BACKEND_REWRITE_ORIGIN`). Request dùng cookie bị kiểm tra Origin: cùng host với request hoặc nằm trong `ALLOWED_ORIGINS` (`403` nếu sai), request Bearer (PAT/MCP) được bỏ qua. |
 | `/api/fonts/[pack]` | Tải theo nhu cầu các file TTF đầy đủ của **Noto Sans SC / TC / JP / KR** từ CDN, kiểm tra tính hợp lệ (`>= 500 KB`, header TrueType) và cache trên RAM server để trình duyệt tải cho `@formepdf` WASM. |
 | `/api/internal/render-pdf` | Endpoint nội bộ (bảo vệ bằng `X-Internal-Render-Token` HMAC) render CV/Cover Letter bằng `@formepdf` WASM phía server để phục vụ tool MCP `export_document_pdf`. |
@@ -138,6 +203,7 @@ Endpoint `/mcp` chạy chuẩn Streamable HTTP (cần header Bearer token cho th
 ## 5. Tóm tắt Cơ chế Bảo mật & Xác thực (Security Hardening)
 
 - **JWT & Edge/Server Verification**: Backend phát hành access token **30 phút** (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`, có `jti`). Cả Go middleware, Next.js Edge Proxy (`proxy.ts`) và `dal.ts` đều xác thực chữ ký và đầy đủ claims thay vì tin cookie `ezcv_user`.
+- **Cắt phiên**: token cấp trước `users.sessions_valid_after` bị từ chối ở `/api/v1` và `/mcp` (cache kiểm tra phiên tối đa 30 giây mỗi instance; endpoint đổi tài khoản và tạo token không dùng cache).
 - **Chống CSRF**: Request ghi (`POST/PUT/PATCH/DELETE`) tới `/api/v1/*` xác thực bằng cookie bị Go từ chối nếu `Origin` (hoặc `Referer`) không cùng host với chính request (`X-Forwarded-Host` khi `TRUST_PROXY_HEADERS=true`, ngược lại `Host`) và không nằm trong `ALLOWED_ORIGINS`; route `/api/auth/*` kiểm tra same-origin phía Next.
 - **Trusted Proxy IP & Bounded Rate Limiting**: Middleware `TrustedRealIP` chỉ tin header forwarding khi `TRUST_PROXY_HEADERS=true` (bật trên Vercel cho cả backend và frontend: server Next.js chuyển `X-Real-IP` của người dùng sang Go trên các lời gọi server-side). Bộ đếm rate limit lưu trong Postgres nên dùng chung giữa các instance serverless.
 - **Chống IDOR & Bảo vệ bí mật**: Xác minh quyền sở hữu tài liệu trên `linkedResumeId` (`document`), `documentId` (`agentaccess`), `resumeId`/`coverLetterId` (`tracker`); không truyền mật khẩu chia sẻ qua URL query hay lưu plaintext trên Web Storage.

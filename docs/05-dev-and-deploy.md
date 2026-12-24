@@ -94,6 +94,9 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `healt
 | `INTERNAL_RENDER_SECRET` | *(trống)* | Secret chung giữa backend và frontend cho route render PDF (so sánh constant-time). Đặt cùng giá trị ở cả hai. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | *(trống)* | Biến hệ thống Vercel tự cấp khi bật *Protection Bypass for Automation*. Nếu có, backend gửi nó trong header `x-vercel-protection-bypass` khi gọi `FRONTEND_INTERNAL_URL`, để render PDF chạy được trên deployment có Deployment Protection (mục 6.9). Không tự đặt tay. |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | *(trống)* | Key/URL mặc định phía server cho AI. |
+| `RESEND_API_KEY` | *(trống)* | API key của Resend để gửi email tài khoản. Phải đặt **cùng** `EMAIL_FROM` (đặt một trong hai thì app không khởi động). Trống ở `development`: email, kèm mã, được **in ra log backend**. Trống ở `staging`/`production`: app vẫn chạy, ghi một cảnh báo, tắt yêu cầu xác nhận email, quên mật khẩu và đổi email. |
+| `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Domain phải đã được Resend xác minh. |
+| `SUPPORT_EMAIL` | *(trống)* | Tuỳ chọn. Địa chỉ hỗ trợ ghi trong các email báo. |
 
 ### Frontend Next.js
 
@@ -136,7 +139,7 @@ go build ./cmd/ezcv
 
 - **Migration & `sqlc`**: Migration dùng goose, nằm ở `backend/migrations/*.sql` và áp bằng `ezcv migrate up` (workflow `migrate.yml` chạy tay **trước khi merge** PR có migration, xem mục 6.5; service `migrate` trong compose). `ezcv migrate` chỉ đọc `APP_ENV`, `DATABASE_URL`, `DATABASE_DIRECT_URL`, không cần `JWT_SECRET`/`CRON_SECRET`. Khi sửa schema hoặc `queries.sql`, chạy lại `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate` trong `backend/`.
 - **Tải font CJK lần đầu (`/api/fonts/[pack]`)**: Lần đầu mở/xuất CV tiếng Trung/Nhật/Hàn, Next.js server tải font từ **jsDelivr** (fallback **GitHub raw**), sau đó cache RAM server và `CacheStorage` của trình duyệt.
-- **Dọn dữ liệu định kỳ**: Không còn goroutine chạy nền. Việc dọn Guest không hoạt động, refresh token hết hạn, khoá idempotency và bộ đếm rate limit nằm ở `POST /api/v1/internal/jobs/maintenance`, được Vercel Schedules gọi mỗi 6 giờ (mục 6.8).
+- **Dọn dữ liệu định kỳ**: Không còn goroutine chạy nền. Việc dọn Guest không hoạt động, refresh token hết hạn, khoá idempotency, mã email hết hạn và bộ đếm rate limit nằm ở `POST /api/v1/internal/jobs/maintenance`, được Vercel Schedules gọi mỗi 6 giờ (mục 6.8).
 - **Thông báo từ AI Agent**: Luồng SSE `/events` đã bị thay bằng polling `GET /api/v1/agent/activity?since=` ở client.
 - **Health**: `GET /api/v1/health` (alias của `/readyz`), `/api/v1/healthz` (liveness), `/api/v1/readyz` (ping DB trong 2 giây). Body chỉ là `{"status":"ok"}` (HTTP 200) hoặc `{"status":"unavailable"}` (HTTP 503); trường `"db": true` cũ đã bị bỏ.
 
@@ -184,6 +187,7 @@ Trong Cloudflare, tạo bản ghi cho domain theo đúng giá trị Vercel hiể
 | `COOKIE_SECURE` | `true` |
 | `NEXT_PUBLIC_USE_MOCK` | `false` |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | Tuỳ chọn |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `SUPPORT_EMAIL` | Gửi email tài khoản, xem mục 6.11. Chỉ service backend dùng |
 
 Không đặt `AUTO_MIGRATE` (mặc định `false`), `PORT`, `BACKEND_REWRITE_ORIGIN` hay `BACKEND_ORIGIN` (binding tự cấp) trên Vercel. Xác nhận trong dashboard rằng biến cấp project được cả hai service nhìn thấy: frontend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, `COOKIE_SECURE`, `NEXT_PUBLIC_USE_MOCK` và **`TRUST_PROXY_HEADERS`**; backend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, **`TRUST_PROXY_HEADERS`** và phần còn lại. Thiếu `TRUST_PROXY_HEADERS` ở frontend thì đăng nhập, đăng ký, tạo guest và refresh token đều bị rate limit theo IP của server Next.js (chung cho mọi người dùng): chỉ khoảng 5 phiên guest mỗi giờ cho cả site và 30 lần refresh mỗi 15 phút. Kiểm tra bằng bước 3 của mục 6.9.
 
@@ -224,7 +228,11 @@ Nếu role của chuỗi kết nối không phải `postgres`, dùng `SELECT pg_
 
 ### 6.7 Firewall (Vercel WAF)
 
-`deploy/vercel/firewall-rules.sh` chỉ tạo rule ở dạng **draft** và đặt rate limit ở chế độ **log**; script không bao giờ publish. Quy trình do chủ dự án làm: chạy script sau `vercel link`, xem log vài ngày, chỉnh ngưỡng, rồi chuyển sang enforce và **tự publish** (`vercel firewall publish`). Rule bảo vệ `/api/internal/render-pdf` (Task 13) cũng nằm trong script này. Đăng nhập/đăng ký từ trình duyệt là Server Action (POST tới `/login`, `/register` kèm header `next-action`), nên script tạo rule riêng cho hai path đó bên cạnh rule cho `/api/v1/auth/*` của API client. Rule đã tạo bởi phiên bản script cũ được giữ nguyên (script bỏ qua tên đã tồn tại); xoá hoặc sửa nó bằng `vercel firewall rules update` nếu muốn điều kiện mới.
+`deploy/vercel/firewall-rules.sh` chỉ tạo rule ở dạng **draft** và đặt rate limit ở chế độ **log**; script không bao giờ publish. Quy trình do chủ dự án làm: chạy script sau `vercel link`, xem log vài ngày, chỉnh ngưỡng, rồi chuyển sang enforce và **tự publish** (`vercel firewall publish`). Rule bảo vệ `/api/internal/render-pdf` (Task 13) cũng nằm trong script này. Đăng nhập/đăng ký từ trình duyệt là Server Action (POST tới `/login`, `/register` kèm header `next-action`), nên script tạo rule riêng cho hai path đó bên cạnh rule cho `/api/v1/auth/*` của API client. Với tài khoản có thêm 4 rule `ezcv-rl-auth-email-send`, `-code`, `-account` (các endpoint `/api/v1/auth/*` mới) và `-account-action` (Server Action của `/forgot-password`, `/verify-email`, `/settings/account`). Lớp bảo vệ thật là giới hạn của backend (mục 2.B trong `docs/04`: theo tài khoản, địa chỉ email, IP, tính theo giờ và ngày); Firewall chỉ thêm một việc: chặn request dồn dập theo IP ngay ở cửa, trước khi nó chạy hàm và ghi vào database. Không có Firewall, các giới hạn kia vẫn đúng.
+
+**Lưu ý gói Hobby:** Vercel chỉ cho **1 rule rate limit** (trong tổng 3 custom rule) mỗi project trên Hobby, Pro được 40 ([tài liệu Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)). Script này tạo nhiều hơn thế nên trên Hobby nó sẽ dừng với lỗi sau rule đầu tiên. Khi đó cứ dựa vào giới hạn của backend, hoặc tự tạo đúng một rule trong dashboard cho đường dẫn bạn lo nhất.
+
+Rule đã tạo bởi phiên bản script cũ được giữ nguyên (script bỏ qua tên đã tồn tại); xoá hoặc sửa nó bằng `vercel firewall rules update` nếu muốn điều kiện mới.
 
 ### 6.8 Maintenance (Vercel Schedules)
 
@@ -271,6 +279,35 @@ Services và Schedules đều ở trạng thái **beta**. Hãy làm theo thứ t
 - Supabase Free chỉ vài chục kết nối: giữ `DB_MAX_CONNS` nhỏ, dùng Transaction pooler.
 - Vercel Services và Schedules là beta; cấu hình có thể đổi.
 
+### 6.11 Bật email tài khoản (việc của chủ dự án)
+
+Làm theo đúng thứ tự. `<domain-cua-ban>` là domain thật của bạn. Giao diện Resend, Cloudflare, Vercel có thể đổi tên nút; nếu không thấy, tìm mục có nghĩa tương đương.
+
+1. **Có domain** đang quản lý DNS ở Cloudflare (mục 6.2).
+2. **Thêm domain vào Resend:** tạo tài khoản tại `resend.com`, vào **Domains**, bấm **Add Domain**, gõ `<domain-cua-ban>`, chọn vùng gần Việt Nam nhất trong danh sách. Bạn sẽ thấy một bảng bản ghi DNS và trạng thái chưa xác minh.
+3. **Thêm bản ghi DNS trong Cloudflare:** mở domain, vào **DNS > Records**, bấm **Add record** cho từng dòng Resend đưa ra, chép nguyên giá trị. Ô **Name** chỉ gõ phần đứng trước domain. Thường gồm:
+   - `MX`, Name `send`, Priority `10` (SPF, nhận thư trả lại);
+   - `TXT`, Name `send`, giá trị bắt đầu `v=spf1` (SPF);
+   - `TXT`, Name `resend._domainkey`, giá trị bắt đầu `p=` (DKIM).
+
+   Proxy phải là **DNS only**. Quay lại Resend bấm **Verify DNS Records**: trạng thái phải thành **Verified** (thường vài phút, có khi tới 72 giờ). Để nguyên **tắt** theo dõi mở thư và bấm link (open/click tracking) vì nó sửa nội dung email.
+4. **Địa chỉ hỗ trợ `hotro@<domain-cua-ban>`** chuyển tiếp về hộp thư của bạn: trong Cloudflare vào **Email Routing** (menu **Compute > Email Service**), bấm **Onboard Domain**, chọn domain, **Done**. Vào **Destination Addresses**, nhập email cá nhân, mở thư Cloudflare gửi tới và bấm **Verify email address**. Vào tab **Routing Rules**, **Create routing rule**: phần trước @ là `hotro`, hành động **Send to an email**, đích là email vừa xác minh, **Save**. Thử gửi một thư tới `hotro@<domain-cua-ban>` từ địa chỉ khác: thư phải về hộp của bạn (xem cả spam). Bản ghi MX của bước này nằm ở domain gốc, không đụng bản ghi `send` của Resend. Nếu domain đã có dịch vụ email khác thì đừng bật Email Routing, hãy tạo `hotro` ở dịch vụ đó.
+5. **Tạo API key:** Resend > **API Keys** > **Create API Key**, đặt tên, **Permission = Sending access**, chọn domain của bạn. Key chỉ hiện **một lần**: chép ngay, không gửi qua chat, không commit vào git.
+6. **Đặt biến trong Vercel:** project > **Settings > Environment Variables**, scope **Production**:
+   - `RESEND_API_KEY` = key vừa chép (đánh dấu Sensitive nếu có);
+   - `EMAIL_FROM` = `EzCV <no-reply@<domain-cua-ban>>` (không thêm dấu nháy);
+   - `SUPPORT_EMAIL` = `hotro@<domain-cua-ban>`.
+
+   Đặt đủ cả `RESEND_API_KEY` và `EMAIL_FROM`, thiếu một cái backend sẽ không khởi động. Preview không cần đặt, trừ khi bạn muốn staging gửi email thật.
+7. **Áp migration `0009` trước khi deploy** (quy trình ở mục 6.5): GitHub > **Actions > Migrate > Run workflow**, chọn nhánh của PR, đợi job xanh, bước *Migration status* phải ghi `0009_account_identity` là `Applied`. Migration chỉ thêm cột và bảng, bản đang chạy không bị ảnh hưởng.
+8. **Deploy:** merge PR. Biến môi trường chỉ có hiệu lực ở bản deploy mới; nếu bạn thêm hoặc sửa biến sau đó, vào **Deployments**, mở bản mới nhất, chọn **Redeploy**.
+9. **Gửi một email thật:** đăng ký một tài khoản bằng địa chỉ email của bạn. Trong vài giây phải thấy màn **Xác nhận email của bạn** và nhận được mã (xem cả spam); nhập mã, thấy đã xác nhận. Rồi đăng xuất, thử **Quên mật khẩu?**. Trong Resend > **Emails**, hai thư phải ở trạng thái **Delivered**. Không thấy thư: xem log backend trong Vercel, tìm `email code send failed` hoặc `email is not configured`.
+10. Chạy `deploy/vercel/firewall-rules.sh` theo mục 6.7.
+
+Tài khoản đã có từ trước sẽ ở trạng thái chưa xác nhận: họ thấy dòng nhắc, link công khai đang bật vẫn chạy. Gói miễn phí của Resend có hạn mức theo ngày và tháng; xem trang giá của Resend trước khi quảng bá rộng. Đổi `JWT_SECRET` sẽ làm mọi mã đang chờ mất hiệu lực (cùng với việc đăng xuất mọi người).
+
+Khi chạy thử ở máy bạn (`APP_ENV=development`, không đặt key), không có email nào được gửi; lấy mã bằng `docker compose --env-file .env.local logs backend` và tìm dòng `email not sent`.
+
 ---
 
 ## 7. Cấu hình theo môi trường (`local` / `staging` / `production`)
@@ -295,6 +332,12 @@ Services và Schedules đều ở trạng thái **beta**. Hãy làm theo thứ t
 - **Backup hằng tuần**: workflow `.github/workflows/backup.yml` chạy cron `0 19 * * 0` (UTC; tức 02:00 Thứ Hai giờ ICT) và có thể chạy tay bằng `workflow_dispatch`, dùng `pg_dump --format=custom --no-owner --schema=public` qua secret `DATABASE_DIRECT_URL` (Session pooler IPv4, mục 6.4), mã hoá AES256 bằng `BACKUP_PASSPHRASE` và upload `ezcv.dump.gpg` làm artifact (giữ 30 ngày). Workflow thất bại nếu thiếu một trong hai secret.
   - Chỉ dump schema `public` của app (kể cả bảng `goose_db_version`). Các schema do Supabase quản lý (`auth`, `storage`, `realtime`, `extensions`, `graphql`, `vault`, `supabase_functions`...) bị loại vì role `postgres` không xoá/tạo lại được chúng khi restore; app không dùng chúng.
   - Dump **giữ quyền** (không còn `--no-privileges`): các `GRANT ... TO ezcv_user_scope` của migration `0007` đi kèm bảng. Policy RLS luôn nằm trong dump và tham chiếu role `ezcv_user_scope`, nên role này phải tồn tại **trước** khi restore. Bản backup cũ (tạo bằng `--no-privileges`, trước bản sửa này) không có các grant; quy trình dưới đây sửa được cả hai loại.
+- **Tài khoản đã xóa còn trong backup bao lâu:** xóa tài khoản là xóa ngay khỏi database, nhưng bản sao lưu tạo trước đó vẫn còn dữ liệu:
+  - artifact của workflow Backup: **30 ngày** rồi GitHub tự xóa;
+  - backup hằng ngày của Supabase, nếu bạn dùng gói Pro: **7 ngày** ([tài liệu Supabase](https://supabase.com/docs/guides/platform/backups); gói Free không có);
+  - bản bạn tự tải về máy: còn tới khi bạn xóa.
+  
+  Restore một bản cũ sẽ làm tài khoản đã xóa xuất hiện lại: sau khi restore, hãy xóa lại những tài khoản đó. Ngoài database, Resend vẫn giữ lịch sử email đã gửi theo chính sách của họ.
 - **Khôi phục từ backup** (vào project hiện tại hoặc một project Supabase mới). Dùng `DATABASE_DIRECT_URL` của project đích (Session pooler `:5432`) và cùng role mà API kết nối (`postgres` trên Supabase):
 
 ```bash

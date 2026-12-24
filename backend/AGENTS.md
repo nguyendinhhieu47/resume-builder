@@ -74,6 +74,7 @@ backend/
   - Always decode JSON via `httpx.DecodeJSON` or `httpx.DecodeOptionalJSON` (`2MB` `http.MaxBytesReader`).
   - Read env vars ONLY in `internal/platform/config` (never call `os.Getenv` in handlers/services).
   - Validate user-supplied URLs against private/loopback/metadata IPs (SSRF) and escape path/query params (`url.PathEscape` / `url.QueryEscape`).
+- **Session Check**: `RequireAuthWithUserCheck` refuses a deleted user and any token issued before `users.sessions_valid_after` (moved by password reset, password change and "sign out other devices"); `RequireAgentAuth` applies the same to access tokens on `/mcp`. `wiring/app` caches the answer 30 s per instance (`checkSessions`). A route that changes the account or creates something that outlives the session (the account endpoints, `POST /me/tokens`, `POST /agent/pairings`) takes the uncached `loadSessions`, and a write that ends or replaces sessions re-checks on the locked user row.
 - **Logging**: Use structured `log/slog` (`slog.InfoContext` / `slog.ErrorContext`), never `fmt.Println` or `log.Printf`. `StructuredLogger` logs successful requests at Debug and each failure (status >= 400) as one `request failed` line (WARN 4xx / ERROR 5xx) with `traceId`, `status`, `method`, `route`, `durationMs`.
 
 ## 4. Adding a New Feature / Bounded Context

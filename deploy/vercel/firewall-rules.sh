@@ -62,6 +62,20 @@ rate_rule "ezcv-rl-auth-login-action"    "$LOGIN_PAGE"    POST 20 60 "$SERVER_AC
 rate_rule "ezcv-rl-auth-register"        "$REGISTER_API"  POST 10 60
 rate_rule "ezcv-rl-auth-register-action" "$REGISTER_PAGE" POST 10 60 "$SERVER_ACTION"
 rate_rule "ezcv-rl-auth-guest"           "$GUEST"         POST 10 3600
+
+# Account and identity. The backend's own limits (per account, per address, per IP, over
+# hours and days) are the real protection. These rules only stop a flood at the edge,
+# before it starts a function and writes to the database.
+# API clients call the backend paths; browsers post Server Actions to the three pages.
+EMAIL_SEND_API='{"type":"path","op":"inc","value":["/api/v1/auth/password/forgot","/api/v1/auth/email/verification/send","/api/v1/auth/email/change","/api/v1/auth/email/change/resend"]}'
+CODE_API='{"type":"path","op":"inc","value":["/api/v1/auth/password/reset","/api/v1/auth/email/verification/confirm","/api/v1/auth/email/change/confirm"]}'
+ACCOUNT_API='{"type":"path","op":"inc","value":["/api/v1/auth/profile","/api/v1/auth/password/change","/api/v1/auth/sessions/revoke-others","/api/v1/auth/account/delete"]}'
+ACCOUNT_PAGES='{"type":"path","op":"inc","value":["/forgot-password","/verify-email","/settings/account"]}'
+
+rate_rule "ezcv-rl-auth-email-send"      "$EMAIL_SEND_API" POST 10 60
+rate_rule "ezcv-rl-auth-code"            "$CODE_API"       POST 20 60
+rate_rule "ezcv-rl-auth-account"         "$ACCOUNT_API"    ""   20 60
+rate_rule "ezcv-rl-auth-account-action"  "$ACCOUNT_PAGES"  POST 30 60 "$SERVER_ACTION"
 rate_rule "ezcv-rl-ai"  '{"type":"path","op":"pre","value":"/api/v1/ai/"}' "" 60 60
 rate_rule "ezcv-rl-mcp" '{"type":"path","op":"pre","value":"/mcp"}'        "" 120 60
 

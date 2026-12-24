@@ -19,7 +19,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 | Vai trò | Cách bắt đầu | Quyền hạn & giới hạn nghiệp vụ |
 | :--- | :--- | :--- |
 | **Khách (Guest / Anonymous)** | Truy cập `/cv-builder` hoặc `/dashboard` tự động khởi tạo phiên ẩn danh qua BFF `/api/auth/guest` (giới hạn tạo mới **5 phiên / giờ / IP**). | Tạo/sửa tối đa **5 tài liệu**, **20 đơn ứng tuyển** và **2 Pairing Token** cho AI Agent; chưa được mở liên kết chia sẻ công khai (`isPublic`) hoặc cấp PAT dài hạn. Tài khoản ẩn danh tự động bị dọn dẹp nếu **không hoạt động quá 90 ngày**. |
-| **Người dùng đăng ký (User)** | Đăng ký tại `/register` hoặc đăng nhập `/login`. | Lưu tài liệu vĩnh viễn trên PostgreSQL, đồng bộ đa thiết bị, tạo link chia sẻ công khai `/r/{username}/{slug}`, cấp và thu hồi Personal Access Token (PAT) dài hạn cho MCP. |
+| **Người dùng đăng ký (User)** | Đăng ký tại `/register` hoặc đăng nhập `/login`. | Lưu tài liệu vĩnh viễn trên PostgreSQL, đồng bộ đa thiết bị, tạo link chia sẻ công khai `/r/{username}/{slug}` (phải xác nhận email trước khi bật, khi máy chủ có cấu hình email), cấp và thu hồi Personal Access Token (PAT) dài hạn cho MCP. |
 | **Nâng cấp từ Guest → User** | Khi Guest bấm **Lưu tài khoản** (đăng ký) hoặc đăng nhập tài khoản có sẵn (tùy chọn `mergeGuest`). | Hệ thống tự động chuyển quyền sở hữu toàn bộ `documents` và `job_applications` của phiên Guest sang tài khoản chính thức và thu hồi các token tạm cũ. |
 
 *(Ở môi trường dev cục bộ khi `NEXT_PUBLIC_USE_MOCK=true`, frontend có thể hoạt động ở chế độ dữ liệu mock offline không cần backend).*
@@ -39,8 +39,11 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 | | `/dashboard/templates` | Chọn mẫu CV trực tiếp trong Workspace để khởi tạo tài liệu mới |
 | | `/applications` | **Job Tracker**: theo dõi tiến độ ứng tuyển dạng bảng Kanban hoặc Table, gắn CV/Cover Letter cho từng job, nhập/xuất CSV |
 | | `/settings/integrations` | Tạo/thu hồi Personal Access Token (PAT) cho AI Agent và xem nhật ký thao tác MCP + khôi phục snapshot trước khi Agent sửa |
-| **Xác thực & Chia sẻ công khai** | `/login`, `/register` | Đăng nhập, đăng ký (có tóm tắt số CV / đơn ứng tuyển của Guest để gộp) |
-| | `/r/[username]/[slug]` | Trang xem CV công khai dạng chỉ đọc (read-only), hỗ trợ đặt mật khẩu, xem PDF trực tiếp, tải PDF và thống kê lượt xem / tải |
+| **Xác thực** | `/login`, `/register` | Đăng nhập, đăng ký (có tóm tắt số CV / đơn ứng tuyển của Guest để gộp) |
+| | `/verify-email` | Nhập mã 6 số để xác nhận email (mở ngay sau khi đăng ký; có nút **Để sau**) |
+| | `/forgot-password` | Quên mật khẩu: nhập email, rồi nhập mã 6 số và mật khẩu mới |
+| **Tài khoản** | `/settings/account` | Đổi họ tên, tên người dùng, email, mật khẩu; đăng xuất thiết bị khác; xóa tài khoản (mở từ menu avatar) |
+| **Chia sẻ công khai** | `/r/[username]/[slug]` | Trang xem CV công khai dạng chỉ đọc (read-only), hỗ trợ đặt mật khẩu, xem PDF trực tiếp, tải PDF và thống kê lượt xem / tải |
 
 ---
 
@@ -64,3 +67,17 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - Tại `/dashboard`, nút **Nhập CV** hỗ trợ các định dạng `PDF`, `DOCX`, `JSON` (JSON Resume / EzCV), `TXT` và `MD`.
    - Với file **PDF được xuất từ chính EzCV**, `@formepdf/core` đã nhúng kèm dữ liệu có cấu trúc (`forme-data.json`), nên hệ thống khôi phục chính xác **100% schema gốc** (mục, ngày tháng, kỹ năng, `templateId`, `designConfig`) mà không mất mát thông tin.
    - Với PDF/DOCX từ bên ngoài, bộ phân tích theo tọa độ trang (`pdfjs-dist` + dựng lại dòng/cột) và parser đa ngôn ngữ trích xuất về schema chuẩn, hiển thị màn hình rà soát/cảnh báo trước khi lưu thẳng vào PostgreSQL qua `POST /api/v1/documents` và mở ngay `/cv-builder`.
+7. **Xác nhận email bằng mã 6 số**:
+   - Đăng ký xong là dùng được ngay; email chứa mã được gửi kèm. Không xác nhận vẫn dùng bình thường, chỉ **chưa bật được link công khai** cho CV đang để riêng tư. CV đã công khai từ trước vẫn công khai và vẫn sửa được mật khẩu, đường dẫn.
+   - Trang trong workspace (không phải trình soạn thảo) hiện một dòng nhắc, đóng được cho tới phiên trình duyệt sau.
+   - Tài khoản tạo trước khi có tính năng này được coi là **chưa xác nhận**; không gửi email hàng loạt.
+   - Mã dùng được **30 phút**, sai **5 lần** thì phải xin mã mới, hai email cùng loại cách nhau **60 giây**. Trong email chỉ có mã, không có nút hay link xác nhận.
+8. **Quên mật khẩu**:
+   - Màn hình trả lời giống nhau dù email có tài khoản hay không.
+   - Đặt lại thành công sẽ đăng xuất mọi thiết bị, thu hồi mọi token của AI Agent (phải kết nối lại), và coi email đã được xác nhận.
+9. **Đổi thông tin tài khoản**:
+   - **Tên người dùng**: 3 đến 40 ký tự (chữ thường, số, gạch nối đơn), tối đa 3 lần đổi trong 30 ngày. Tên cũ được giữ riêng cho bạn: link `/r/<tên cũ>/...` tự chuyển sang địa chỉ mới, người khác không lấy được.
+   - **Email**: cần mật khẩu hiện tại; mã gửi tới địa chỉ **mới**; địa chỉ cũ vẫn dùng cho tới khi xác nhận xong.
+   - **Mật khẩu**: 8 ký tự trở lên, tối đa 72 byte. Đổi xong, thiết bị khác bị đăng xuất, token AI Agent vẫn giữ.
+10. **Xóa tài khoản**: cần mật khẩu; xóa ngay CV, thư, lịch sử phiên bản, đơn ứng tuyển, link công khai và token, **không có thùng rác 30 ngày**. Bản sao lưu database còn giữ dữ liệu một thời gian (xem `docs/05`, mục 8).
+11. **Máy chủ chưa cấu hình email** (staging/production thiếu `RESEND_API_KEY`): không đòi xác nhận, không hiện dòng nhắc; màn quên mật khẩu và đổi email báo là máy chủ chưa bật email.

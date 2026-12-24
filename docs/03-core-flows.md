@@ -1,6 +1,6 @@
 # 03. Các Luồng chạy Cốt lõi
 
-Tài liệu này minh họa **6 luồng hoạt động quan trọng nhất** của EzCV để bạn nắm nhanh đường đi của dữ liệu từ giao diện đến database hoặc AI Agent.
+Tài liệu này minh họa **9 luồng hoạt động quan trọng nhất** của EzCV để bạn nắm nhanh đường đi của dữ liệu từ giao diện đến database hoặc AI Agent.
 
 ---
 
@@ -139,3 +139,63 @@ flowchart TD
 
 - **Điểm cần biết**:
   - `createWorkspaceDocument` luôn yêu cầu lưu thật lên backend khi tạo từ luồng Import (nếu phiên Guest bị hết hạn/invalid sẽ tự recover session và retry, không giữ ID cục bộ giả gây lỗi `404` khi `PATCH` auto-save trong builder).
+
+---
+
+## 7. Đăng ký, xác nhận email và bật link công khai
+
+```mermaid
+sequenceDiagram
+    participant U as Trình duyệt
+    participant N as Next.js (Server Action)
+    participant API as Go Backend
+    participant DB as PostgreSQL
+    participant M as Resend
+
+    U->>N: Đăng ký
+    N->>API: POST /api/v1/auth/register (kèm locale)
+    API->>DB: Tạo tài khoản
+    API->>DB: Lưu mã (chỉ lưu dạng băm HMAC)
+    API->>M: Gửi email chứa mã 6 số
+    API-->>N: Phiên đăng nhập + verificationSent
+    N-->>U: Chuyển tới /verify-email
+    U->>N: Nhập mã
+    N->>API: POST /api/v1/auth/email/verification/confirm
+    API->>DB: Ghi users.email_verified_at
+    API-->>U: Đã xác nhận, đi tiếp tới trang định đến
+```
+
+- Gửi email lỗi thì đăng ký **vẫn thành công**; màn hình báo chưa gửi được và cho bấm gửi lại.
+- Email được gửi ngay trong request (không có tiến trình chạy nền), mỗi lần gọi Resend có giới hạn thời gian.
+- Tải lại trang không gửi thêm email. Bấm đúp hay mở hai tab chỉ tạo một email và một lần xác nhận.
+- Bấm **Để sau** rồi bật link công khai: hộp thoại chia sẻ khóa công tắc và dẫn tới màn xác nhận. Server cũng từ chối (`403 EMAIL_NOT_VERIFIED`), nên gọi thẳng API không lách được.
+
+---
+
+## 8. Quên mật khẩu
+
+1. Ở `/login` bấm **Quên mật khẩu?**, nhập email. `POST /api/v1/auth/password/forgot` luôn trả `202` và **không sớm hơn 2,5 giây**, dù email có tài khoản hay không.
+2. Nhập mã 6 số cùng mật khẩu mới. `POST /api/v1/auth/password/reset` trả lời không sớm hơn 1 giây; mọi lỗi về mã đều là một thông báo (`RESET_CODE_INVALID`).
+3. Thành công thì trong **một transaction**: đổi mật khẩu, đánh dấu email đã xác nhận, xóa refresh token, ghi `users.sessions_valid_after` (access token cũ bị từ chối), thu hồi token AI Agent. Sau đó gửi email báo "mật khẩu đã đổi" và đưa về trang đăng nhập.
+
+Access token sống 30 phút nhưng phiên bị cắt không phải chờ lâu vậy: kiểm tra phiên được cache tối đa **30 giây** mỗi instance. Các thao tác đổi tài khoản và tạo token AI Agent luôn hỏi thẳng database.
+
+---
+
+## 9. Trang Tài khoản: đổi email, đổi tên người dùng, xóa
+
+```mermaid
+flowchart TD
+    Page["/settings/account"] --> Email["Đổi email: mật khẩu + địa chỉ mới"]
+    Email --> Code["Mã gửi tới địa chỉ MỚI"]
+    Code --> Done["Xác nhận xong mới chuyển; báo cho địa chỉ cũ nếu nó đã xác nhận"]
+    Page --> Name["Đổi tên người dùng"]
+    Name --> Former["Tên cũ vào former_usernames"]
+    Former --> Redirect["/r/tên-cũ/slug: API trả 404 USERNAME_CHANGED, trình duyệt chuyển sang tên mới rồi mới hỏi mật khẩu CV"]
+    Page --> Delete["Xóa tài khoản: mật khẩu + nút xóa"]
+    Delete --> Cascade["Xóa dòng users, mọi dữ liệu liên quan xóa theo; gửi email báo"]
+```
+
+- Access token hết hạn khi trang đang mở: trình duyệt tự làm mới phiên rồi làm lại thao tác, không đăng xuất.
+- Trang `/settings/account` không bị `proxy.ts` chặn: trang tự kiểm tra cookie, để người quay lại sau 30 phút (ví dụ đi đọc mã trong hộp thư) không bị đẩy ra màn đăng nhập. Người chưa đăng nhập được chuyển tới `/login`, khách tới `/register`.
+- Trang `/r/<tên cũ>/...` vẫn trả HTTP 200 rồi mới chuyển bằng JavaScript, nên công cụ tìm kiếm không chạy JavaScript có thể giữ địa chỉ cũ một thời gian.
