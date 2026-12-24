@@ -10,7 +10,6 @@
 @import './motion.css';
 @import './components.css';
 @import './sections.css';
-@import './blog.css';
 
 /* ── PDF-Matched @font-face declarations for 1:1 inline overlay typography ── */
 @font-face {

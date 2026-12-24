@@ -97,19 +97,10 @@
     "targetRoles": "Phù hợp với",
     "useTemplateAndCreate": "Sử dụng Mẫu & Tạo CV"
   },
-  "blog": {
-    "sectionBar": "BÀI VIẾT & HƯỚNG DẪN",
-    "sectionBadge": "KINH NGHIỆM VIẾT CV & KIẾN TRÚC HỆ THỐNG",
-    "heroTitle": "Cẩm nang &",
-    "heroTitleAccent": "Ghi chú Kỹ thuật.",
-    "heroDesc": "Chia sẻ thực tế về cách trình bày CV rõ ràng, cách hệ thống tuyển dụng đọc PDF và kiến trúc phía sau EzCV."
-  },
   "blogPage": {
     "fallbackNotice": "",
     "hero": {
-      "title": "Cẩm nang",
-      "titleAccent": "viết CV.",
-      "desc": "Cách sắp xếp bố cục CV, viết thành tích nổi bật, vượt qua hệ thống lọc hồ sơ ATS và điều chỉnh CV cho từng vị trí ứng tuyển."
+      "title": "Cẩm nang viết CV"
     },
     "categories": {
       "basics": "Cơ bản",
@@ -117,12 +108,13 @@
       "writing": "Cách viết"
     },
     "filterBar": {
-      "all": "Tất cả bài viết",
+      "all": "Tất cả",
       "categoriesAria": "Chủ đề bài viết",
       "searchPlaceholder": "Tìm bài viết...",
       "searchAria": "Tìm kiếm bài viết",
       "showingSummary": "Hiển thị {visible} / {total} bài viết",
-      "empty": "Không có bài viết nào khớp với tìm kiếm."
+      "empty": "Không có bài viết nào khớp với tìm kiếm.",
+      "clear": "Xoá tìm kiếm"
     },
     "card": {
       "readMinutes": "{minutes} phút đọc"

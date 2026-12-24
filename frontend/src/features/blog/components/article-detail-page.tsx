@@ -1,7 +1,15 @@
 import React from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
-import { formatArticleDate, type Article, type ArticleLink } from '../lib/blog-data';
+import { ArrowLeft, ArrowRight, Languages, Plus } from 'lucide-react';
+import { CardLink } from '@/components/card-link';
+import { LinkButton } from '@/components/link-button';
+import { cx } from '@/lib/cx';
+import { ArticleCategoryIcon } from './category-icon';
+import styles from './article-detail.module.css';
+import tones from './category-tone.module.css';
+import type { Article, ArticleLink } from '../lib/blog-data';
+import { foreignArticleLang, formatArticleDate } from '../lib/blog-list';
 
 export interface ArticleDetailPageProps {
   article: Article;
@@ -17,69 +25,76 @@ export function ArticleDetailPage({
 }: ArticleDetailPageProps) {
   const locale = useLocale();
   const t = useTranslations('editorial.blogPage');
-  const categoryLabel = t(`categories.${article.category}`);
+  const lang = foreignArticleLang(locale);
+  const fallbackNotice = t('fallbackNotice');
 
   return (
-    <article className="article-page">
-      <nav className="article-page__subbar" aria-label={t('detail.breadcrumbAria')}>
-        <Link href="/blog" className="article-page__back-btn">
-          <span aria-hidden="true">←</span>
-          <span>{t('detail.backNav')}</span>
-        </Link>
-        <Link href={`/blog?category=${article.category}`} className="tag">
-          {categoryLabel}
+    <article className={cx(styles.page, tones.tone)} data-category={article.category}>
+      <nav className={styles.subbar} aria-label={t('detail.breadcrumbAria')}>
+        <LinkButton href="/blog" variant="text" icon={<ArrowLeft />}>
+          {t('detail.backNav')}
+        </LinkButton>
+        <Link href={`/blog?category=${article.category}`} className={styles.category}>
+          <ArticleCategoryIcon category={article.category} size={18} />
+          {t(`categories.${article.category}`)}
         </Link>
       </nav>
 
-      <div className="article-page__container">
-        <header className="article-page__header">
-          <div className="article-page__meta-grid">
-            <span>{categoryLabel}</span>
-            <span aria-hidden="true">·</span>
-            <time dateTime={article.publishedAt}>{formatArticleDate(article.publishedAt, locale)}</time>
-            <span aria-hidden="true">·</span>
-            <span>{t('card.readMinutes', { minutes: article.readMinutes })}</span>
-          </div>
+      <header className={styles.header}>
+        <div className={styles.meta}>
+          <time dateTime={article.publishedAt}>{formatArticleDate(article.publishedAt, locale)}</time>
+          <span aria-hidden="true">·</span>
+          <span>{t('card.readMinutes', { minutes: article.readMinutes })}</span>
+        </div>
+        <h1 className={styles.title} lang={lang}>
+          {article.title}
+        </h1>
+      </header>
 
-          <h1 className="article-page__title">{article.title}</h1>
-        </header>
+      {fallbackNotice ? (
+        <p className={styles.notice}>
+          <Languages size={20} aria-hidden="true" />
+          {fallbackNotice}
+        </p>
+      ) : null}
 
-        {/* Hand-written article HTML from the blog dataset, never user input. */}
-        <div
-          className="article-page__content"
-          dangerouslySetInnerHTML={{ __html: article.content }}
-        />
+      {/* Hand-written article HTML from the blog dataset, never user input. */}
+      <div className={styles.content} lang={lang} dangerouslySetInnerHTML={{ __html: article.content }} />
 
-        <aside className="article-page__cta">
-          <div>
-            <p className="article-page__cta-title">{t('detail.ctaTitle')}</p>
-            <p className="article-page__cta-desc">{t('detail.ctaDesc')}</p>
-          </div>
-          <Link href="/dashboard?create=1" className="btn btn--primary">
-            {t('detail.ctaButton')}
-          </Link>
-        </aside>
+      <aside className={styles.cta}>
+        <div>
+          <p className={styles.ctaTitle}>{t('detail.ctaTitle')}</p>
+          <p>{t('detail.ctaDesc')}</p>
+        </div>
+        <LinkButton href="/dashboard?create=1" icon={<Plus />}>
+          {t('detail.ctaButton')}
+        </LinkButton>
+      </aside>
 
-        <nav className="article-page__nav-footer" aria-label={t('detail.pagerAria')}>
-          {prevArticle ? (
-            <Link href={`/blog/${prevArticle.slug}`} className="article-page__pager">
-              <span className="article-page__pager-label">← {t('detail.prevArticle')}</span>
-              <span className="article-page__pager-title">{prevArticle.title}</span>
-            </Link>
-          ) : (
-            <span />
-          )}
-          {nextArticle ? (
-            <Link
-              href={`/blog/${nextArticle.slug}`}
-              className="article-page__pager article-page__pager--next"
-            >
-              <span className="article-page__pager-label">{t('detail.nextArticle')} →</span>
-              <span className="article-page__pager-title">{nextArticle.title}</span>
-            </Link>
-          ) : null}
-        </nav>
-      </div>
+      <nav className={styles.pager} aria-label={t('detail.pagerAria')}>
+        {prevArticle ? (
+          <CardLink href={`/blog/${prevArticle.slug}`} className={styles.pagerLink}>
+            <span className={styles.pagerLabel}>
+              <ArrowLeft size={16} aria-hidden="true" />
+              {t('detail.prevArticle')}
+            </span>
+            <span className={styles.pagerTitle} lang={lang}>
+              {prevArticle.title}
+            </span>
+          </CardLink>
+        ) : null}
+        {nextArticle ? (
+          <CardLink href={`/blog/${nextArticle.slug}`} className={cx(styles.pagerLink, styles.next)}>
+            <span className={styles.pagerLabel}>
+              {t('detail.nextArticle')}
+              <ArrowRight size={16} aria-hidden="true" />
+            </span>
+            <span className={styles.pagerTitle} lang={lang}>
+              {nextArticle.title}
+            </span>
+          </CardLink>
+        ) : null}
+      </nav>
     </article>
   );
 }
