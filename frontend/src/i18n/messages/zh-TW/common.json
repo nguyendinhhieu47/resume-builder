@@ -28,6 +28,7 @@
     "signOut": "登出",
     "sharedPcMode": "公用電腦模式",
     "sharedPcActiveHint": "僅於此瀏覽器工作階段暫存",
+    "sharedPcUnchanged": "無法切換公用電腦模式，因為瀏覽器未能儲存資料。設定和資料都維持不變。",
     "clearGuestSession": "清除訪客資料",
     "clearGuestConfirm": "這台裝置上的所有訪客履歷、求職信和求職申請都會被清除，且無法復原。",
     "more": "更多",

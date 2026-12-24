@@ -28,6 +28,7 @@
     "signOut": "Đăng xuất",
     "sharedPcMode": "Máy dùng chung",
     "sharedPcActiveHint": "Chỉ lưu tạm trong phiên trình duyệt này",
+    "sharedPcUnchanged": "Không đổi được chế độ máy dùng chung vì trình duyệt không lưu được dữ liệu. Chế độ và dữ liệu vẫn như cũ.",
     "clearGuestSession": "Xóa phiên khách",
     "clearGuestConfirm": "Toàn bộ CV, thư xin việc và hồ sơ ứng tuyển của khách sẽ bị xóa khỏi máy này. Không thể hoàn tác.",
     "more": "Thêm",

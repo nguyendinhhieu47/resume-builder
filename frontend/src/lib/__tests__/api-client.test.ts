@@ -154,6 +154,21 @@ test('a 401 refreshes via /api/auth/refresh and retries once', async () => {
   );
 });
 
+test('a slow refresh gets longer than the backend takes a used token for', async (t) => {
+  const limits: number[] = [];
+  const { timeout } = AbortSignal;
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    limits.push(ms);
+    return timeout.call(AbortSignal, ms);
+  });
+  await inBrowser(
+    (url) => json(url === '/api/auth/refresh' ? 200 : 401, {}),
+    () => assert.rejects(apiClient('/documents/d1')),
+  );
+  assert.ok(limits.includes(30_000), String(limits));
+  assert.ok(!limits.includes(10_000));
+});
+
 const noSleep = async () => {};
 
 test('a GET returning 503 then 200 resolves with the 200 body after one retry', async () => {

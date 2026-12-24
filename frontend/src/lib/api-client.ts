@@ -60,7 +60,11 @@ function isMockEnabled(): boolean {
   return process.env.NEXT_PUBLIC_USE_MOCK === 'true' && process.env.NODE_ENV !== 'production';
 }
 
-const REFRESH_TIMEOUT_MS = 10000;
+/**
+ * Well over the 10 s in which the backend takes a used refresh token once more: giving up that
+ * soon and sending it again could end the session.
+ */
+const REFRESH_TIMEOUT_MS = 30_000;
 
 let refreshInFlight: Promise<ClientRefreshOutcome> | null = null;
 

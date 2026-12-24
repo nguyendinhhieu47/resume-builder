@@ -28,6 +28,7 @@
     "signOut": "Sign out",
     "sharedPcMode": "Shared PC",
     "sharedPcActiveHint": "Session-only storage while browser is open",
+    "sharedPcUnchanged": "Shared PC could not be changed because the browser could not store the data. The setting and your data are as before.",
     "clearGuestSession": "Clear guest data",
     "clearGuestConfirm": "All guest CVs, cover letters and applications will be removed from this device. This can't be undone.",
     "more": "More",

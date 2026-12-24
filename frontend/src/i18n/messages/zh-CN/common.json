@@ -28,6 +28,7 @@
     "signOut": "退出登录",
     "sharedPcMode": "公用电脑模式",
     "sharedPcActiveHint": "仅在当前浏览器会话临时保存",
+    "sharedPcUnchanged": "无法切换公用电脑模式，因为浏览器未能保存数据。设置和数据都保持不变。",
     "clearGuestSession": "清除访客数据",
     "clearGuestConfirm": "此设备上的所有访客简历、求职信和求职申请都将被清除，且无法恢复。",
     "more": "更多",

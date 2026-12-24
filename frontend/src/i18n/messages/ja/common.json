@@ -28,6 +28,7 @@
     "signOut": "ログアウト",
     "sharedPcMode": "共有PCモード",
     "sharedPcActiveHint": "このブラウザセッション内のみ一時保存",
+    "sharedPcUnchanged": "ブラウザがデータを保存できなかったため、共有PCモードを切り替えられませんでした。設定とデータは元のままです。",
     "clearGuestSession": "ゲストデータを消去",
     "clearGuestConfirm": "この端末にあるゲストの履歴書、カバーレター、応募情報がすべて消去されます。元に戻すことはできません。",
     "more": "その他",

@@ -25,7 +25,8 @@ type Router = ReturnType<typeof useRouter>;
 export interface WorkspaceSession {
   account: WorkspaceAccount;
   isSharedPc: boolean;
-  changeSharedPc(isShared: boolean): void;
+  /** `false` when the browser could not do it; the mode is then what it was. */
+  changeSharedPc(isShared: boolean): boolean;
   signOut(): Promise<void>;
   clearGuestSession(): Promise<void>;
 }
@@ -78,8 +79,9 @@ export function useWorkspaceSession(): WorkspaceSession {
     account: workspaceAccount(user, isSharedPc),
     isSharedPc,
     changeSharedPc(isShared) {
-      setSharedPcMode(isShared);
+      const isChanged = setSharedPcMode(isShared);
       reread();
+      return isChanged;
     },
     async signOut() {
       await endSession();
