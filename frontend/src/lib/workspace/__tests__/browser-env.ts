@@ -86,7 +86,7 @@ export function registerSourceResolver(): void {
       if (specifier.startsWith('@/')) {
         return nextResolve(new URL(`${specifier.slice(2)}.ts`, srcUrl).href, context);
       }
-      if (/^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier)) {
+      if (/^\.\.?\//.test(specifier) && !/\.(?:[cm]?[jt]s|json)$/.test(specifier)) {
         return nextResolve(`${specifier}.ts`, context);
       }
       return nextResolve(specifier, context);

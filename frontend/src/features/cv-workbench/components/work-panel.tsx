@@ -35,7 +35,7 @@ const PANELS: Record<ToolMode, { Panel: ComponentType<PanelProps>; isFullBleed?:
   split: { Panel: EditorPanel, isFullBleed: true },
   templates: { Panel: TemplatePickerPanel, isFullBleed: true },
   design: { Panel: DesignPanel, isFullBleed: true },
-  ai: { Panel: AiAssistantPanel, isFullBleed: true },
+  ai: { Panel: AiAssistantPanel },
   ats: { Panel: AtsLiveAnalyzer, isFullBleed: true },
 };
 

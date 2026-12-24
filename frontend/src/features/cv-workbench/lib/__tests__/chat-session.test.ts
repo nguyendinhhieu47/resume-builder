@@ -1,0 +1,248 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import type { AiChatEvent } from '../../../../contracts/ai.contract.ts';
+import { recordDocumentMoves } from '../../../../lib/workspace/document-moves.ts';
+import {
+  clearGuestWorkspaceClientData,
+  moveDocumentScopedData,
+} from '../../../../lib/workspace/storage.ts';
+import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
+import { loadChat, saveChat } from '../chat-history-store.ts';
+import { chatSession, followChatId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
+import { ChatFailure } from '../chat-stream.ts';
+
+/** A reply that arrives piece by piece, when the test says so. */
+function stubReply() {
+  const queue: AiChatEvent[] = [];
+  let wake = () => {};
+  let isOver = false;
+  let error: unknown;
+  const requests: ReplyRequest[] = [];
+  async function* open(request: ReplyRequest): AsyncGenerator<AiChatEvent> {
+    requests.push(request);
+    request.signal.addEventListener('abort', () => wake());
+    for (;;) {
+      if (request.signal.aborted) throw new DOMException('stopped', 'AbortError');
+      const next = queue.shift();
+      if (next) yield next;
+      else if (error) throw error;
+      else if (isOver) return;
+      else await new Promise<void>((resolve) => (wake = resolve));
+    }
+  }
+  return {
+    open,
+    requests,
+    send: (...events: AiChatEvent[]) => {
+      queue.push(...events);
+      wake();
+    },
+    end: (failure?: unknown) => {
+      error = failure;
+      isOver = true;
+      wake();
+    },
+  };
+}
+
+const texts = (key: string) => loadChat(key).map((m) => m.text);
+const shown = (key: string) => chatSession(key).getState().messages.map((m) => m.text);
+
+test('a panel opened again while a reply is on its way shows it, and the next message keeps it', async () => {
+  await withBrowser('', async () => {
+    const first = stubReply();
+    const closePanel = subscribeChats(() => {});
+    const turn = chatSession('reopen').ask({ text: 'câu một', attachments: [], openReply: first.open });
+    closePanel();
+
+    let updates = 0;
+    const close = subscribeChats(() => (updates += 1));
+    chatSession('reopen').refresh();
+    assert.equal(chatSession('reopen').getState().isRunning, true);
+    assert.deepEqual(shown('reopen'), ['câu một', '']);
+
+    first.send({ type: 'delta', delta: 'trả lời một' }, { type: 'done' });
+    first.end();
+    await turn;
+    assert.ok(updates > 0);
+    assert.deepEqual(shown('reopen'), ['câu một', 'trả lời một']);
+
+    const second = stubReply();
+    const next = chatSession('reopen').ask({ text: 'câu hai', attachments: [], openReply: second.open });
+    assert.deepEqual(second.requests[0].history.map((m) => m.content), ['câu một', 'trả lời một', 'câu hai']);
+    second.send({ type: 'delta', delta: 'trả lời hai' }, { type: 'done' });
+    second.end();
+    await next;
+    assert.deepEqual(texts('reopen'), ['câu một', 'trả lời một', 'câu hai', 'trả lời hai']);
+    close();
+  });
+});
+
+test('a running reply follows a CV that gets another id', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const turn = chatSession('move-old').ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    moveDocumentScopedData('move-old', 'move-new');
+    recordDocumentMoves([{ id: 'move-old', to: 'move-new', updatedAt: null }]);
+    assert.equal(chatSession('move-new'), chatSession('move-old'));
+    reply.send({ type: 'delta', delta: 'đáp' }, { type: 'done' });
+    reply.end();
+    await turn;
+    assert.deepEqual(shown('move-new'), ['hỏi', 'đáp']);
+    assert.deepEqual(texts('move-new'), ['hỏi', 'đáp']);
+  });
+});
+
+test('a first save gives the open chat its id', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const turn = chatSession('unsaved').ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    assert.deepEqual(shown('saved-id'), []);
+    followChatId('unsaved', 'saved-id');
+    reply.send({ type: 'delta', delta: 'đáp' }, { type: 'done' });
+    reply.end();
+    await turn;
+    assert.deepEqual(shown('saved-id'), ['hỏi', 'đáp']);
+    assert.deepEqual(texts('saved-id'), ['hỏi', 'đáp']);
+    assert.deepEqual(texts('unsaved'), []);
+  });
+});
+
+test('stopping keeps what had arrived, and nothing later is added', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const session = chatSession('stop');
+    const turn = session.ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    reply.send({ type: 'delta', delta: 'một nửa' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    session.stop();
+    reply.send({ type: 'delta', delta: ' còn lại' });
+    await turn;
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const last = loadChat('stop')[1] as { text: string; notice?: string };
+    assert.equal(last.text, 'một nửa');
+    assert.equal(last.notice, 'stopped');
+    assert.equal(session.getState().isRunning, false);
+  });
+});
+
+test('a second message waits its turn: it is not sent while a reply is running', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const session = chatSession('double');
+    const turn = session.ask({ text: 'một', attachments: [], openReply: reply.open });
+    assert.equal(await session.ask({ text: 'hai', attachments: [], openReply: reply.open }), false);
+    reply.send({ type: 'done' });
+    reply.end();
+    assert.equal(await turn, true);
+    assert.equal(reply.requests.length, 1);
+  });
+});
+
+test('failures leave a reason to translate, never the raw message', async () => {
+  await withBrowser('', async () => {
+    const cases: Array<[AiChatEvent[], unknown, string]> = [
+      [[], new ChatFailure('busy'), 'busy'],
+      [[], new TypeError('sk-secret leaked'), 'failed'],
+      [[{ type: 'error', error: 'AI provider request failed for sk-secret' }], undefined, 'provider'],
+      [[{ type: 'delta', delta: 'dở' }], undefined, 'cut'],
+    ];
+    for (const [index, [events, failure, notice]] of cases.entries()) {
+      const key = `fail-${index}`;
+      const reply = stubReply();
+      const turn = chatSession(key).ask({ text: 'hỏi', attachments: [], provider: 'openai', openReply: reply.open });
+      reply.send(...events);
+      reply.end(failure);
+      await turn;
+      assert.equal(chatSession(key).getState().messages[1].notice, notice);
+      assert.doesNotMatch(JSON.stringify(loadChat(key)), /sk-secret/);
+    }
+  });
+});
+
+test('says so when the built-in rules answered for another provider', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const turn = chatSession('fallback').ask({
+      text: 'hỏi', attachments: [], provider: 'openai', openReply: reply.open,
+    });
+    reply.send({ type: 'delta', delta: 'đáp', provider: 'builtin' }, { type: 'done', provider: 'builtin' });
+    reply.end();
+    await turn;
+    assert.equal(chatSession('fallback').getState().messages[1].insteadOf, 'openai');
+  });
+});
+
+test('proposals arrive pending, with the text they were made from and without the copy of the result', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const turn = chatSession('prop').ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    reply.send(
+      { type: 'proposal', proposal: { id: 'prop_1', kind: 'patch_content', toolName: 'x', summary: 's', before: { a: 1 }, after: { a: 2 }, payload: { skills: [] } } },
+      { type: 'done' },
+    );
+    reply.end();
+    await turn;
+    const [proposal] = loadChat('prop')[1].proposals ?? [];
+    assert.equal(proposal.status, 'pending');
+    assert.deepEqual(proposal.before, { a: 1 });
+    assert.ok(!('after' in proposal));
+  });
+});
+
+test('clearing can be undone, and stops the reply on its way', async () => {
+  await withBrowser('', async () => {
+    saveChat('clear', [{ id: 'm1', role: 'user', text: 'cũ' }]);
+    const reply = stubReply();
+    const session = chatSession('clear');
+    const turn = session.ask({ text: 'mới', attachments: [], openReply: reply.open });
+    const restore = session.clear();
+    await turn;
+    assert.deepEqual(texts('clear'), []);
+    restore();
+    assert.deepEqual(texts('clear'), ['cũ', 'mới', '']); // The last one is marked as stopped.
+    assert.equal(chatSession('clear').getState().isRunning, false);
+  });
+});
+
+test('an idle chat picks up what another tab stored; one the browser could not store stays', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = chatSession('tabs');
+    saveChat('tabs', [{ id: 'm1', role: 'user', text: 'tab kia' }]);
+    session.refresh();
+    assert.deepEqual(shown('tabs'), ['tab kia']);
+
+    localStorage.full = true;
+    const reply = stubReply();
+    const turn = session.ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    reply.send({ type: 'delta', delta: 'đáp' }, { type: 'done' });
+    reply.end();
+    await turn;
+    session.refresh();
+    assert.deepEqual(shown('tabs'), ['tab kia', 'hỏi', 'đáp']);
+  });
+});
+
+test('clearing the workspace ends every chat and a late reply is not stored', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const turn = chatSession('wipe').ask({ text: 'riêng tư', attachments: [], openReply: reply.open });
+    clearGuestWorkspaceClientData();
+    reply.send({ type: 'delta', delta: 'muộn' });
+    await turn;
+    assert.deepEqual(shown('wipe'), []);
+    assert.deepEqual(texts('wipe'), []);
+  });
+});
+
+test('files are sent with their text but not kept in the chat', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const file = { id: 'f1', name: 'jd.txt', size: 3, content: 'abc' };
+    const turn = chatSession('files').ask({ text: '', attachments: [file], openReply: reply.open });
+    reply.send({ type: 'done' });
+    reply.end();
+    await turn;
+    assert.deepEqual(loadChat('files')[0].attachments, [{ id: 'f1', name: 'jd.txt', size: 3 }]);
+  });
+});
