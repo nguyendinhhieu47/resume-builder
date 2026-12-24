@@ -156,3 +156,79 @@ func TestRouter_DeleteAccountLeavesNoRows(t *testing.T) {
 		`{"name":"An Nguyen","email":"an@example.com","password":"old-password"}`, http.StatusCreated)
 	c.call(http.MethodPatch, authAPI+"/profile", again["accessToken"].(string), `{"username":"nguyen-an"}`, http.StatusOK)
 }
+
+// These answers hold a refresh token, and the access cookie goes along with any
+// request a page makes: only a caller that holds the token itself may have them.
+func TestRouter_NewSessionsAreOnlyGivenToABearer(t *testing.T) {
+	const origin = "http://localhost:3000"
+	for _, tc := range []struct{ path, body string }{
+		{"/sessions/revoke-others", ``},
+		{"/password/change", `{"currentPassword":"old-password","newPassword":"new-password"}`},
+	} {
+		t.Run(tc.path, func(t *testing.T) {
+			c, _ := newAPIClient(t)
+			session := c.call(http.MethodPost, authAPI+"/register", "",
+				`{"name":"An Nguyen","email":"an@example.com","password":"old-password"}`, http.StatusCreated)
+			token, _ := session["accessToken"].(string)
+			cookie := "access_token=" + token
+			refresh := func(want int) {
+				t.Helper()
+				got := c.call(http.MethodPost, authAPI+"/refresh", "", `{"refreshToken":"`+session["refreshToken"].(string)+`"}`, want)
+				if want == http.StatusOK {
+					session = got
+				}
+			}
+
+			for name, header := range map[string][]string{
+				"cookie only":              {"Cookie", cookie, "Origin", origin},
+				"cookie and a bad Bearer":  {"Cookie", cookie, "Origin", origin, "Authorization", "Bearer nonsense"},
+				"cookie and another shape": {"Cookie", cookie, "Origin", origin, "Authorization", token},
+			} {
+				got := c.call(http.MethodPost, authAPI+tc.path, "", tc.body, http.StatusUnauthorized, header...)
+				if got["code"] != "UNAUTHORIZED" || got["accessToken"] != nil {
+					t.Fatalf("%s = %v", name, got)
+				}
+				refresh(http.StatusOK) // nothing was ended
+			}
+			c.call(http.MethodPost, authAPI+"/login", "", `{"email":"an@example.com","password":"old-password"}`, http.StatusOK)
+
+			got := c.call(http.MethodPost, authAPI+tc.path, token, tc.body, http.StatusOK, "Cookie", "access_token=nonsense", "Origin", origin)
+			if got["accessToken"] == nil || got["refreshToken"] == nil {
+				t.Fatalf("Bearer = %v", got)
+			}
+			refresh(http.StatusUnauthorized)
+		})
+	}
+}
+
+// Registering turns the caller's guest into an account, and signing in takes
+// over its documents. Both answer with a session, so the cookie is not enough.
+func TestRouter_GuestIsOnlyTakenOverByABearer(t *testing.T) {
+	c, _ := newAPIClient(t)
+	guest := c.call(http.MethodPost, authAPI+"/guest", "", "", http.StatusCreated)
+	token, _ := guest["accessToken"].(string)
+	guestID := guest["user"].(map[string]any)["id"]
+	c.call(http.MethodPost, "/api/v1/documents", token, `{"docType":"resume","title":"Draft"}`, http.StatusCreated, "Idempotency-Key", "draft")
+	documents := func(token string) int {
+		t.Helper()
+		summary := c.call(http.MethodGet, authAPI+"/guest/summary", token, "", http.StatusOK)
+		return int(summary["documentsCount"].(float64))
+	}
+	cookie := []string{"Cookie", "access_token=" + token, "Origin", "http://localhost:3000"}
+
+	other := c.call(http.MethodPost, authAPI+"/register", "",
+		`{"name":"Other","email":"other@example.com","password":"old-password"}`, http.StatusCreated, cookie...)
+	if other["user"].(map[string]any)["id"] == guestID {
+		t.Fatal("the cookie alone turned the guest into an account")
+	}
+	c.call(http.MethodPost, authAPI+"/login", "", `{"email":"other@example.com","password":"old-password"}`, http.StatusOK, cookie...)
+	if n := documents(token); n != 1 {
+		t.Fatalf("the guest has %d documents left", n)
+	}
+
+	own := c.call(http.MethodPost, authAPI+"/register", token,
+		`{"name":"An Nguyen","email":"an@example.com","password":"old-password"}`, http.StatusCreated)
+	if own["user"].(map[string]any)["id"] != guestID {
+		t.Fatal("the Bearer must keep the guest's work")
+	}
+}

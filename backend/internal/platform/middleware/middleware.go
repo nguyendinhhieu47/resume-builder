@@ -36,10 +36,14 @@ type jwtClaims struct {
 	jwt.RegisteredClaims
 }
 
+func extractBearer(r *http.Request) (string, bool) {
+	raw, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+	return strings.TrimSpace(raw), ok
+}
+
 func extractBearerOrCookie(r *http.Request) string {
-	authHeader := r.Header.Get("Authorization")
-	if strings.HasPrefix(authHeader, "Bearer ") {
-		return strings.TrimSpace(strings.TrimPrefix(authHeader, "Bearer "))
+	if raw, ok := extractBearer(r); ok {
+		return raw
 	}
 	if c, err := r.Cookie("access_token"); err == nil && c.Value != "" {
 		return c.Value
@@ -137,7 +141,7 @@ func RequireAuthWithUserCheck(jwtSecret string, sessions SessionChecker) func(ht
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			p, issuedAt, ok := parseJWT(extractBearerOrCookie(r), jwtSecret)
 			if !ok {
-				httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Authentication required"))
+				httpx.WriteError(w, r, errAuthenticationRequired())
 				return
 			}
 			if !verifySession(w, r, sessions, p.UserID, issuedAt) {
@@ -148,11 +152,31 @@ func RequireAuthWithUserCheck(jwtSecret string, sessions SessionChecker) func(ht
 	}
 }
 
-// OptionalAuth attaches AuthPrincipal when a valid JWT is present and leaves unauthenticated requests untouched.
+// RequireBearer refuses a caller that sent no Authorization: Bearer header. The
+// access cookie goes along with every request a page makes, so an endpoint that
+// answers with a refresh token must not accept it alone. Put it before
+// RequireAuth, which then checks the header and not the cookie.
+func RequireBearer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := extractBearer(r); !ok {
+			httpx.WriteError(w, r, errAuthenticationRequired())
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func errAuthenticationRequired() error {
+	return errs.Unauthorized("UNAUTHORIZED", "Authentication required")
+}
+
+// OptionalAuth attaches AuthPrincipal when the Authorization header holds a valid JWT and leaves other requests
+// untouched. It ignores the cookie, for the reason given at RequireBearer: sign-in and registration answer with a session.
 func OptionalAuth(jwtSecret string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if p, ok := parseJWTPrincipal(extractBearerOrCookie(r), jwtSecret); ok {
+			raw, _ := extractBearer(r)
+			if p, ok := parseJWTPrincipal(raw, jwtSecret); ok {
 				r = r.WithContext(WithPrincipal(r.Context(), p))
 			}
 			next.ServeHTTP(w, r)

@@ -171,20 +171,24 @@ func (h *Handler) Routes() chi.Router {
 	r.Post("/password/forgot", h.ForgotPassword)
 	r.Post("/password/reset", h.ResetPassword)
 
+	fresh := middleware.RequireAuth(h.jwtSecret)
+	if h.freshCheck != nil {
+		fresh = middleware.RequireAuthWithUserCheck(h.jwtSecret, h.freshCheck)
+	}
 	r.Group(func(account chi.Router) {
-		fresh := middleware.RequireAuth(h.jwtSecret)
-		if h.freshCheck != nil {
-			fresh = middleware.RequireAuthWithUserCheck(h.jwtSecret, h.freshCheck)
-		}
 		account.Use(fresh)
 		account.Patch("/profile", h.UpdateProfile)
 		account.Post("/email/change", h.RequestEmailChange)
 		account.Post("/email/change/resend", h.ResendEmailChange)
 		account.Post("/email/change/confirm", h.ConfirmEmailChange)
 		account.Delete("/email/change", h.CancelEmailChange)
+		account.Post("/account/delete", h.DeleteAccount)
+	})
+	// These two answer with a refresh token.
+	r.Group(func(account chi.Router) {
+		account.Use(middleware.RequireBearer, fresh)
 		account.Post("/password/change", h.ChangePassword)
 		account.Post("/sessions/revoke-others", h.RevokeOtherSessions)
-		account.Post("/account/delete", h.DeleteAccount)
 	})
 	return r
 }
