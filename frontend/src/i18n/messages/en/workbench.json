@@ -250,6 +250,8 @@
     "appliedLabel": "Applied",
     "rejectedLabel": "Rejected",
     "undoChange": "Undo",
+    "applyFailed": "Couldn’t apply “{summary}”. The suggestion is still there, so you can try again.",
+    "applyQuota": "Guest mode is full, so “{summary}” wasn’t applied. Sign in to save more.",
     "openCoverLetter": "Open Cover Letter",
     "openTracker": "Open Job Tracker"
   },

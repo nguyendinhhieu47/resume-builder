@@ -7,7 +7,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useLocale } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
+import { snackbars } from '@/components/snackbar';
 import type {
   AiChatAttachment,
   AiChatEvent,
@@ -26,6 +27,7 @@ import {
   writeScopedJson,
 } from '@/lib/workspace-store';
 import type { UseCvBuilderReturn } from './use-cv-builder';
+import { ApiError } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import {
   clearByokKeys,
@@ -68,6 +70,7 @@ function nextMsgId(prefix: string): string {
 
 export function useAiAssistant(builder: UseCvBuilderReturn) {
   const locale = useLocale();
+  const t = useTranslations();
   const docKey = builder.documentId || builder.cv.id || 'active';
 
   const [settings, setSettings] = useState<AiSettingsState>(DEFAULT_SETTINGS);
@@ -477,8 +480,20 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       const target = msg?.proposals?.find((p) => p.id === proposalId);
       if (!target || target.status === 'applied') return;
 
-      const outcome = await executeProposal(target);
-      if (!outcome.ok) return;
+      let error: unknown;
+      const outcome = await executeProposal(target).catch((err: unknown) => {
+        error = err;
+        return { ok: false, createdResourceId: undefined };
+      });
+      if (!outcome.ok) {
+        // The proposal stays pending, and "Apply all" goes on with the next one.
+        const isFull = error instanceof ApiError && error.code === 'GUEST_QUOTA_EXCEEDED';
+        snackbars.add({
+          text: t(isFull ? 'workbench.ai.applyQuota' : 'workbench.ai.applyFailed', { summary: target.summary }),
+          closeLabel: t('common.workspace.close'),
+        });
+        return;
+      }
 
       updateMessages((prev) =>
         prev.map((m) =>
@@ -499,7 +514,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         )
       );
     },
-    [executeProposal, updateMessages]
+    [executeProposal, t, updateMessages]
   );
 
   const rejectProposal = useCallback(

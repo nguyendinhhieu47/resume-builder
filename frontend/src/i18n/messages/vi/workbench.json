@@ -250,6 +250,8 @@
     "appliedLabel": "Đã áp dụng",
     "rejectedLabel": "Đã bỏ qua",
     "undoChange": "Hoàn tác",
+    "applyFailed": "Chưa áp dụng được “{summary}”. Đề xuất vẫn còn đó để bạn thử lại.",
+    "applyQuota": "Chế độ khách đã hết chỗ nên chưa áp dụng được “{summary}”. Hãy đăng nhập để lưu thêm.",
     "openCoverLetter": "Mở Cover Letter",
     "openTracker": "Mở Job Tracker"
   },
