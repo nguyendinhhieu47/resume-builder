@@ -9,7 +9,7 @@ const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts'
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
 const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
 const { createWriteLog } = await import('../document-sync.ts');
-const { writeDraft } = await import('../draft-store.ts');
+const { isOnlyOnPage, writeDraft } = await import('../draft-store.ts');
 const { createSaveSession } = await import('../save-session.ts');
 const { createCvSaver } = await import('../cv-saver.ts');
 const { loadBuilderDocument } = await import('../load-document.ts');
@@ -22,6 +22,7 @@ const cvOf = (name: string, over: Partial<CvDetail> = {}) =>
   ({ id: 'doc-1', docType: 'resume', title: 'CV', templateId: 't', content: { personalInfo: { fullName: name } }, updatedAt: T0, ...over }) as unknown as CvDetail;
 const nameOf = (raw: string | null) =>
   raw === null ? null : (JSON.parse(raw) as CvDetail).content.personalInfo.fullName;
+const all = (storage: Storage) => keys(storage).map((key) => storage.getItem(key)).join();
 const keys = (storage: Storage) => Array.from({ length: storage.length }, (_, index) => storage.key(index)!);
 
 beforeEach(() => continueAsGuest());
@@ -130,23 +131,109 @@ test('an unsent edit survives when another CV is edited before it could be sent'
   }
 });
 
-test('in a nearly full browser the other CV’s unsent edit moves, or stays and the new one is not kept', async (t) => {
-  const long = 'dài '.repeat(1000);
-  for (const [free, isKept] of [[3000, true], [100, false]] as const) {
-    const browser = stubBrowser(t);
-    browser.signIn(ANN);
-    const first = builder('doc-1');
-    const second = builder('doc-2');
-    browser.signIn(null);
-    await first.edit(long);
+const LONG = 'dài '.repeat(1000);
+const DRAFT = 'ezcv_user:ann:active_draft_v1';
+
+/** Ann's CV one has an unsent edit, and CV two is edited while they are signed out. */
+async function twoUnsent(t: Parameters<typeof stubBrowser>[0], rememberMe = true) {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const first = builder('doc-1');
+  browser.signIn(null);
+  await first.edit(LONG);
+  browser.signIn({ ...ANN, rememberMe });
+  const second = builder('doc-2');
+  const reopenFirst = async () => {
+    browser.respond = (_method, path) => ({ status: 200, body: { ...cvOf('cũ'), id: path.split('/').at(-1) } });
+    const loaded = await loadBuilderDocument({ docId: 'doc-1' });
+    return [loaded.cv?.content.personalInfo.fullName, loaded.unsaved];
+  };
+  return { browser, second, reopenFirst };
+}
+
+test('the other CV’s unsent edit is never lost to a nearly full browser', async (t) => {
+  for (const [free, isKept] of [[1e6, true], [3000, true], [100, false]] as const) {
+    const { browser, second, reopenFirst } = await twoUnsent(t);
     const makeRoom = limitRoom(browser.local, free);
     assert.equal(second.writeMirror(cvOf('sửa CV hai')), isKept, `${free} characters free`);
     makeRoom();
-    browser.signIn(ANN);
-    browser.respond = (_method, path) => ({ status: 200, body: { ...cvOf('cũ'), id: path.split('/').at(-1) } });
-    const loaded = await loadBuilderDocument({ docId: 'doc-1' });
-    assert.deepEqual([loaded.cv?.content.personalInfo.fullName, loaded.unsaved], [long, true]);
+    assert.deepEqual(await reopenFirst(), [LONG, true], `${free} characters free`);
   }
+});
+
+test('with room for both, the only copy of an edit is not taken away before it is stored again', async (t) => {
+  const { browser, second } = await twoUnsent(t);
+  const setItem = browser.local.setItem;
+  browser.local.setItem = (key, value) => {
+    if (key.endsWith('documents_v1')) assert.ok(browser.local.getItem(DRAFT)?.includes(LONG));
+    setItem.call(browser.local, key, value);
+  };
+  assert.equal(second.writeMirror(cvOf('sửa CV hai')), true);
+});
+
+test('a draft goes back to the storage it came from', async (t) => {
+  const { browser, second, reopenFirst } = await twoUnsent(t, false);
+  limitRoom(browser.session, 200);
+  assert.equal(second.writeMirror(cvOf('sửa CV hai')), false);
+  assert.ok(browser.local.getItem(DRAFT)?.includes(LONG));
+  assert.deepEqual(await reopenFirst(), [LONG, true]);
+});
+
+test('a tab with a draft of its own does not lose the newer one of the other tab', async (t) => {
+  const { browser, second, reopenFirst } = await twoUnsent(t, false);
+  // Left in this tab by the same person, from before they signed in elsewhere.
+  const own = { ...cvOf('sửa CV hai'), id: 'doc-2', unsent: true, serverUpdatedAt: T0, draftSavedAt: T0 };
+  browser.session.setItem(DRAFT, JSON.stringify(own));
+  assert.equal(second.writeMirror(cvOf('sửa CV hai, thêm')), true);
+  assert.deepEqual(await reopenFirst(), [LONG, true]);
+});
+
+test('with no way back either, the page keeps the edit and says so until there is room', async (t) => {
+  const { browser, second, reopenFirst } = await twoUnsent(t);
+  limitRoom(browser.local, 1000);
+  // Another tab takes the room as soon as it is free.
+  const removeItem = browser.local.removeItem;
+  browser.local.removeItem = (key) => {
+    removeItem.call(browser.local, key);
+    if (key === DRAFT) browser.local.setItem('tab khác', 'x'.repeat(4500));
+  };
+  assert.equal(second.writeMirror(cvOf('sửa CV hai')), false);
+  assert.equal(browser.local.getItem(DRAFT), null);
+  browser.local.removeItem = removeItem;
+
+  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-2', ...body, updatedAt: T1 } });
+  assert.equal((await second.edit('sửa CV hai')).status, 'error', 'also when the server has CV two');
+  second.session.dirty = false;
+  assert.equal(isOnlyOnPage(second.session, second.writeLog), true);
+  assert.deepEqual(await reopenFirst(), [LONG, true]);
+
+  browser.local.removeItem('tab khác');
+  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-2', ...body, updatedAt: T1 } });
+  assert.equal((await second.edit('sửa CV hai, thêm')).status, 'saved');
+  assert.ok(all(browser.local).includes(LONG));
+  second.session.dirty = false;
+  assert.equal(isOnlyOnPage(second.session, second.writeLog), false);
+  assert.deepEqual(await reopenFirst(), [LONG, true]);
+});
+
+test('closing the page warns while the text is nowhere else', (t) => {
+  const browser = stubBrowser(t);
+  const { session, writeLog } = builder(undefined);
+  const isLost = () => isOnlyOnPage(session, writeLog);
+  assert.equal(isLost(), false);
+  Object.assign(session, { cv: cvOf('gõ'), dirty: true });
+  assert.equal(isLost(), false, 'kept as a draft');
+  const makeRoom = limitRoom(browser.local, -200);
+  session.cv = cvOf('gõ thêm nữa');
+  assert.equal(isLost(), true, 'no room');
+  makeRoom();
+  assert.equal(isLost(), false);
+  noteGuestChoice(false);
+  browser.signIn(BOB);
+  settleGuestWork();
+  assert.equal(isLost(), true, 'deleted in another tab');
+  session.clearedCv = session.cv;
+  assert.equal(isLost(), false, 'cleared here');
 });
 
 test('a save without an answer is still known as our own after another CV took the draft', async (t) => {

@@ -13,11 +13,11 @@ import {
   refreshLocalDocument,
   settleLocalEdit,
   toCvDetail,
-  WORKSPACE_KEYS,
 } from '@/lib/workspace-store';
-import { createWorkOwner, readScopeJson, type WorkOwner } from '@/lib/workspace/work-owner';
+import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import { documentFingerprint, isNewerTimestamp, lastSeenServerVersion } from './document-sync';
-import { pickNewerDraft, pickNewestDraft, type DraftRecord } from './draft-recovery';
+import { pickNewerDraft, pickNewestDraft } from './draft-recovery';
+import { readDraft } from './draft-store';
 import { SAMPLE_CV_DATA } from './sample-data';
 
 export interface LoadedDocument {
@@ -46,7 +46,7 @@ export async function loadBuilderDocument(input: {
   owner?: WorkOwner;
 }): Promise<LoadedDocument> {
   const { docId, initialCv, initialDocument, owner = createWorkOwner() } = input;
-  const draft = readScopeJson<DraftRecord | null>(owner.scope(), WORKSPACE_KEYS.activeDraft, null);
+  const draft = readDraft(owner.scope(), docId);
 
   if (!docId) {
     if (!draft?.content?.personalInfo) return { baseUpdatedAt: null, unsaved: false, missing: false };

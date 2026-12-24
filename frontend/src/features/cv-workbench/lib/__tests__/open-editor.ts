@@ -23,7 +23,7 @@ export async function openEditor(documentId?: string) {
   const loaded = await loadBuilderDocument({ docId: documentId, owner });
   const empty = { id: 'mau', title: 'CV', templateId: 't', content: { personalInfo: { fullName: '' } } } as unknown as CvDetail;
   const cv = loaded.cv ?? empty;
-  const session = createSaveSession({ cv, dirty: false, atsScore: 0, atsScoredCv: cv, documentId, owner });
+  const session = createSaveSession({ cv, dirty: loaded.unsaved, atsScore: 0, atsScoredCv: cv, documentId, owner });
   Object.assign(session, { hydrated: true, serverUpdatedAt: loaded.baseUpdatedAt, loadFailed: loaded.missing });
   const writeLog = createWriteLog();
   const writeMirror = (next: CvDetail) => writeDraft(session, writeLog, next);
@@ -34,7 +34,7 @@ export async function openEditor(documentId?: string) {
     scheduleMirror: (next) => void writeMirror(next),
     noteServerVersion: (updatedAt) => (session.serverUpdatedAt = updatedAt),
     followDocumentMove: () => {},
-    adoptDocumentId: (id) => (session.documentId = id),
+    adoptDocumentId: (documentId, serverUpdatedAt) => void Object.assign(session, { documentId, serverUpdatedAt }),
     markLoaded: () => {},
     hydrate: () => {},
     markUnsaved: () => {},

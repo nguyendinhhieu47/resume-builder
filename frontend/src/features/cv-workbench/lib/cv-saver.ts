@@ -16,7 +16,7 @@ import { toCvDetail } from '@/lib/workspace/seed-data';
 import { hasActiveClientSession, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { checkAuthor } from '@/lib/workspace/work-owner';
 import { documentFingerprint, type WriteLog } from './document-sync';
-import { settleStoredDraft } from './draft-store';
+import { hasPlaceForDrafts, settleStoredDraft } from './draft-store';
 import { resolveSaveOutcome, type SaveOutcome } from './save-outcome';
 import type { SaveSession } from './save-session';
 import { buildUnloadPatch } from './unload-patch';
@@ -148,7 +148,9 @@ export function createCvSaver(deps: CvSaverDeps) {
         if (patch.atsScore !== undefined) scoredDocumentId = result.documentId;
         noteServerVersion(updatedAt);
         settleStoredDraft(result.documentId, fingerprint, updatedAt, author.scope());
-        return resolveSaveOutcome({ ...result, savedOnServer: true });
+        // Another CV's edit that had to make room for this one may exist on this page only.
+        const savedOnServer = hasPlaceForDrafts(author.scope());
+        return resolveSaveOutcome({ ...result, savedOnServer, stored: false });
       }
       if (result.hasSession) writeLog.lost(fingerprint);
       else writeLog.refused(fingerprint);
