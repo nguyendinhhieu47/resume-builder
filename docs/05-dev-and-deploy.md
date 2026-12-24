@@ -230,7 +230,19 @@ Nếu role của chuỗi kết nối không phải `postgres`, dùng `SELECT pg_
 
 `deploy/vercel/firewall-rules.sh` chỉ tạo rule ở dạng **draft** và đặt rate limit ở chế độ **log**; script không bao giờ publish. Quy trình do chủ dự án làm: chạy script sau `vercel link`, xem log vài ngày, chỉnh ngưỡng, rồi chuyển sang enforce và **tự publish** (`vercel firewall publish`). Rule bảo vệ `/api/internal/render-pdf` (Task 13) cũng nằm trong script này. Đăng nhập/đăng ký từ trình duyệt là Server Action (POST tới `/login`, `/register` kèm header `next-action`), nên script tạo rule riêng cho hai path đó bên cạnh rule cho `/api/v1/auth/*` của API client. Với tài khoản có thêm 4 rule `ezcv-rl-auth-email-send`, `-code`, `-account` (các endpoint `/api/v1/auth/*` mới) và `-account-action` (Server Action của `/forgot-password`, `/verify-email`, `/settings/account`). Lớp bảo vệ thật là giới hạn của backend (mục 2.B trong `docs/04`: theo tài khoản, địa chỉ email, IP, tính theo giờ và ngày); Firewall chỉ thêm một việc: chặn request dồn dập theo IP ngay ở cửa, trước khi nó chạy hàm và ghi vào database. Không có Firewall, các giới hạn kia vẫn đúng.
 
-**Lưu ý gói Hobby:** Vercel chỉ cho **1 rule rate limit** (trong tổng 3 custom rule) mỗi project trên Hobby, Pro được 40 ([tài liệu Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)). Script này tạo nhiều hơn thế nên trên Hobby nó sẽ dừng với lỗi sau rule đầu tiên. Khi đó cứ dựa vào giới hạn của backend, hoặc tự tạo đúng một rule trong dashboard cho đường dẫn bạn lo nhất.
+**Lưu ý gói Hobby:** Vercel chỉ cho **1 rule rate limit** (trong tổng 3 custom rule) mỗi project trên Hobby, Pro được 40 ([tài liệu Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)). Script này tạo nhiều hơn thế nên trên Hobby nó sẽ dừng với lỗi khi tạo rule rate limit **thứ hai**. Khi đó:
+
+- Bản nháp `ezcv-rl-auth-login` đã chiếm suất rate limit duy nhất. Nếu bạn lo đường dẫn khác hơn, **xoá nó trước** (trong dashboard, hoặc `vercel firewall rules remove "ezcv-rl-auth-login"`), rồi mới tạo rule của bạn. Không tạo thêm gì cũng được: giới hạn của backend vẫn bảo vệ.
+- Rule `ezcv-internal-render-token` (bảo vệ `/api/internal/`, không phải rate limit) nằm **sau** chỗ dừng nên **chưa hề được tạo**. Hãy tự thêm:
+
+  ```bash
+  vercel firewall rules add "ezcv-internal-render-token" \
+    --condition '{"type":"path","op":"pre","value":"/api/internal/"}' \
+    --condition '{"type":"header","key":"x-internal-render-token","op":"nex"}' \
+    --action log --yes
+  ```
+
+  Sau đó xem lại bằng `vercel firewall diff` rồi mới publish.
 
 Rule đã tạo bởi phiên bản script cũ được giữ nguyên (script bỏ qua tên đã tồn tại); xoá hoặc sửa nó bằng `vercel firewall rules update` nếu muốn điều kiện mới.
 
@@ -299,7 +311,7 @@ Làm theo đúng thứ tự. `<domain-cua-ban>` là domain thật của bạn. G
    - `SUPPORT_EMAIL` = `hotro@<domain-cua-ban>`.
 
    Đặt đủ cả `RESEND_API_KEY` và `EMAIL_FROM`, thiếu một cái backend sẽ không khởi động. Preview không cần đặt, trừ khi bạn muốn staging gửi email thật.
-7. **Áp migration `0009` trước khi deploy** (quy trình ở mục 6.5): GitHub > **Actions > Migrate > Run workflow**, chọn nhánh của PR, đợi job xanh, bước *Migration status* phải ghi `0009_account_identity` là `Applied`. Migration chỉ thêm cột và bảng, bản đang chạy không bị ảnh hưởng.
+7. **Áp migration `0009` trước khi deploy** (quy trình ở mục 6.5): GitHub > **Actions > Migrate > Run workflow**, chọn nhánh của PR, đợi job xanh, bước *Migration status* phải có dòng `applied 0009_account_identity.sql <thời điểm>`. Migration chỉ thêm cột và bảng, bản đang chạy không bị ảnh hưởng.
 8. **Deploy:** merge PR. Biến môi trường chỉ có hiệu lực ở bản deploy mới; nếu bạn thêm hoặc sửa biến sau đó, vào **Deployments**, mở bản mới nhất, chọn **Redeploy**.
 9. **Gửi một email thật:** đăng ký một tài khoản bằng địa chỉ email của bạn. (Nếu địa chỉ đó đã có tài khoản: đăng nhập rồi bấm **Xác nhận** ở dòng nhắc, sau đó **Gửi mã**.) Trong vài giây phải thấy màn **Xác nhận email của bạn** và nhận được mã (xem cả spam); nhập mã, thấy đã xác nhận. Rồi đăng xuất, thử **Quên mật khẩu?**. Trong Resend > **Emails**, hai thư phải ở trạng thái **Delivered**. Không thấy thư: xem log backend trong Vercel, tìm `email code send failed` hoặc `email is not configured`.
 10. Chạy `deploy/vercel/firewall-rules.sh` theo mục 6.7.
