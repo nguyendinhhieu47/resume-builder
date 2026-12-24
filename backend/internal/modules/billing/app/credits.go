@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	"github.com/google/uuid"
@@ -40,8 +41,19 @@ func (s *Service) Hold(ctx context.Context, userID uuid.UUID, feature domain.Fea
 			return id, err
 		}
 	}
-	full := domain.Standing{Access: access, Month: s.settings.Budget}
-	return uuid.Nil, full.Decide(now, s.settings.Budget).Refusal
+	// What was lost may be one budget of the two, so look at what holds now.
+	account, err := s.Credits.Account(ctx, userID)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	standing, err := s.standing(ctx, userID, access, account.Balance, now)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if refusal := standing.Decide(now, s.settings.Budget).Refusal; refusal != nil {
+		return uuid.Nil, refusal
+	}
+	return uuid.Nil, errs.Unavailable(domain.CodeBusy, "EzCV AI is busy; please try again")
 }
 
 func (s *Service) tryHold(ctx context.Context, userID uuid.UUID, feature domain.Feature, access domain.Access, now time.Time) (uuid.UUID, error) {
@@ -93,7 +105,7 @@ func (s *Service) tryHold(ctx context.Context, userID uuid.UUID, feature domain.
 
 // standing adds what the decision needs beyond the balance.
 func (s *Service) standing(ctx context.Context, userID uuid.UUID, access domain.Access, balance domain.Balance, now time.Time) (domain.Standing, error) {
-	returned, err := s.Requests.CountReturned(ctx, userID, domain.StartOfDay(now))
+	returnedOrHeld, err := s.Requests.CountReturnedOrHeld(ctx, userID, domain.StartOfDay(now))
 	if err != nil {
 		return domain.Standing{}, err
 	}
@@ -101,7 +113,7 @@ func (s *Service) standing(ctx context.Context, userID uuid.UUID, access domain.
 	if err != nil {
 		return domain.Standing{}, err
 	}
-	return domain.Standing{Access: access, Balance: balance, ReturnedToday: returned, Month: month}, nil
+	return domain.Standing{Access: access, Balance: balance, ReturnedOrHeld: returnedOrHeld, Month: month}, nil
 }
 
 // Settle ends a request: the credit is spent when something usable was
@@ -112,6 +124,12 @@ func (s *Service) Settle(ctx context.Context, requestID uuid.UUID, delivered boo
 	state := domain.StateReturned
 	if delivered {
 		state = domain.StateSpent
+	}
+	if usage.CostMicros < 0 {
+		// It would make the budget larger. Nobody knows the real cost, so the
+		// whole reservation stays counted.
+		slog.ErrorContext(ctx, "negative AI cost; keeping the reservation", "requestId", requestID, "costMicros", usage.CostMicros)
+		usage.CostMicros = domain.ReserveMicros
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), settleTimeout)
 	defer cancel()

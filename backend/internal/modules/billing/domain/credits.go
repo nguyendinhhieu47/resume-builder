@@ -17,6 +17,7 @@ const (
 	MaxGrantsPerIP = 3
 	// MaxReturnsPerDay is how many credits come back to one account in a day
 	// before EzCV AI pauses for it: starting and stopping costs the owner money.
+	// Running requests count too, since each of them may still come back.
 	MaxReturnsPerDay = 10
 	// ReserveMicros is the most one request may cost, counted while it runs.
 	// Money the AI costs is in micro-USD: 1 USD is 1,000,000.
@@ -32,6 +33,8 @@ const (
 	CodePausedToday          = "AI_PAUSED_TODAY"
 	CodeBudgetReached        = "AI_BUDGET_REACHED"
 	CodeCreditsExhausted     = "CREDITS_EXHAUSTED"
+	// CodeBusy is Hold's alone: nothing stands in the way, trying again helps.
+	CodeBusy = "AI_BUSY"
 )
 
 // Feature is what a request to EzCV AI was for.
@@ -170,8 +173,9 @@ func (a Access) Refusal() *errs.Error {
 // Standing is everything that decides whether a request may start now.
 type Standing struct {
 	Access
-	Balance       Balance
-	ReturnedToday int
+	Balance Balance
+	// ReturnedOrHeld is how many credits came back today or are held now.
+	ReturnedOrHeld int
 	// Month is what this month's requests cost so far, running ones included.
 	Month Spend
 }
@@ -205,7 +209,7 @@ func (s Standing) Decide(now time.Time, limit Spend) Decision {
 	if e := s.Refusal(); e != nil {
 		return refuse(e, time.Time{})
 	}
-	if !s.Unlimited && s.ReturnedToday >= MaxReturnsPerDay {
+	if !s.Unlimited && s.ReturnedOrHeld >= MaxReturnsPerDay {
 		return refuse(errs.TooManyRequests(CodePausedToday, "Too many requests were stopped today; EzCV AI is paused until tomorrow"), NextDay(now))
 	}
 	if !s.Month.Fits(KindPaid.Cost(ReserveMicros), limit) {

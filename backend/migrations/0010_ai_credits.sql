@@ -48,7 +48,7 @@ CREATE TABLE IF NOT EXISTS ai_requests (
     model         TEXT        NOT NULL,
     input_tokens  INT         NOT NULL DEFAULT 0,
     output_tokens INT         NOT NULL DEFAULT 0,
-    cost_micros   BIGINT      NOT NULL DEFAULT 0,
+    cost_micros   BIGINT      NOT NULL DEFAULT 0 CHECK (cost_micros >= 0),
     created_at    TIMESTAMPTZ NOT NULL,
     settled_at    TIMESTAMPTZ
 );
@@ -62,8 +62,8 @@ CREATE INDEX IF NOT EXISTS idx_ai_requests_month
 -- One row for everybody, so it is locked last and briefly.
 CREATE TABLE IF NOT EXISTS ai_budget_months (
     month           DATE     PRIMARY KEY,
-    trial_micros    BIGINT   NOT NULL DEFAULT 0,
-    total_micros    BIGINT   NOT NULL DEFAULT 0,
+    trial_micros    BIGINT   NOT NULL DEFAULT 0 CHECK (trial_micros >= 0),
+    total_micros    BIGINT   NOT NULL DEFAULT 0 CHECK (total_micros >= 0),
     alerted_percent SMALLINT NOT NULL DEFAULT 0
 );
 

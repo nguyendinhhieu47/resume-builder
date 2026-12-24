@@ -61,8 +61,8 @@ func (q *Queries) AddCreditEntry(ctx context.Context, arg AddCreditEntryParams) 
 
 const adjustBudgetMonth = `-- name: AdjustBudgetMonth :exec
 UPDATE ai_budget_months
-SET trial_micros = trial_micros + $2::bigint,
-    total_micros = total_micros + $3::bigint
+SET trial_micros = GREATEST(trial_micros + $2::bigint, 0),
+    total_micros = GREATEST(total_micros + $3::bigint, 0)
 WHERE month = $1
 `
 
@@ -72,6 +72,8 @@ type AdjustBudgetMonthParams struct {
 	ByTotal int64
 }
 
+// A month somebody reset by hand stops at zero instead of failing: a request
+// that cannot be settled would keep its credit.
 func (q *Queries) AdjustBudgetMonth(ctx context.Context, arg AdjustBudgetMonthParams) error {
 	_, err := q.db.Exec(ctx, adjustBudgetMonth, arg.Month, arg.ByTrial, arg.ByTotal)
 	return err
@@ -96,21 +98,20 @@ func (q *Queries) ClaimTrialAddress(ctx context.Context, arg ClaimTrialAddressPa
 	return result.RowsAffected(), nil
 }
 
-const countReturnedAIRequests = `-- name: CountReturnedAIRequests :one
+const countReturnedOrHeldAIRequests = `-- name: CountReturnedOrHeldAIRequests :one
 SELECT count(*) FROM ai_requests
 WHERE user_id = $1::uuid
-  AND settled_at >= $2::timestamptz
-  AND state = 'returned'
   AND kind <> 'unlimited'
+  AND (state = 'held' OR (state = 'returned' AND settled_at >= $2::timestamptz))
 `
 
-type CountReturnedAIRequestsParams struct {
+type CountReturnedOrHeldAIRequestsParams struct {
 	UserID uuid.UUID
 	Since  time.Time
 }
 
-func (q *Queries) CountReturnedAIRequests(ctx context.Context, arg CountReturnedAIRequestsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countReturnedAIRequests, arg.UserID, arg.Since)
+func (q *Queries) CountReturnedOrHeldAIRequests(ctx context.Context, arg CountReturnedOrHeldAIRequestsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countReturnedOrHeldAIRequests, arg.UserID, arg.Since)
 	var count int64
 	err := row.Scan(&count)
 	return count, err

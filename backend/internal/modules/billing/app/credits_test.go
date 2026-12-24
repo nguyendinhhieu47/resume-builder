@@ -178,6 +178,34 @@ func TestPausedAfterTenReturnsInADay(t *testing.T) {
 	b.hold(id)
 }
 
+// Requests that still run may all come back, so they count with the returned ones.
+func TestPausedWithTenRunning(t *testing.T) {
+	b := newBench(t)
+	id := b.person(0, 20)
+	var running []uuid.UUID
+	for range domain.MaxReturnsPerDay {
+		running = append(running, b.hold(id))
+	}
+	_ = b.refused(id, "AI_PAUSED_TODAY")
+	b.settle(running[0], false, 0) // returned instead of running: still ten
+	_ = b.refused(id, "AI_PAUSED_TODAY")
+	b.settle(running[1], true, 0)
+	b.hold(id)
+}
+
+// A negative cost would make the budget larger with every request.
+func TestSettle_NegativeCostKeepsTheReservation(t *testing.T) {
+	b := newBench(t)
+	req := b.hold(b.person(1, 0))
+	b.settle(req, true, -1)
+	if got := b.month(); got != (domain.Spend{Trial: 20_000, Total: 20_000}) {
+		t.Fatalf("month = %+v", got)
+	}
+	if got := b.store.requests[req].Usage; got != (domain.Usage{InputTokens: 10, OutputTokens: 5, CostMicros: 20_000}) {
+		t.Fatalf("usage = %+v", got)
+	}
+}
+
 func TestSettle_OnceAndWithTheGivenCost(t *testing.T) {
 	b := newBench(t)
 	id := b.person(0, 2)
@@ -320,12 +348,26 @@ func TestHold_BudgetTakenMeanwhile(t *testing.T) {
 		t.Fatalf("balance = %+v", got)
 	}
 
-	// It cannot go on for ever.
+	// It cannot go on for ever. Here the month has room again each time.
 	b.store.months[month] = domain.Spend{}
 	b.store.beforeReserve = func() { b.store.months[month] = domain.Spend{Total: 50_000_000} }
-	b.store.afterRollback = nil // each time the month looks free again
+	b.store.afterRollback = nil
 	_, err := b.Hold(t.Context(), b.person(0, 1), domain.FeatureChat)
-	if e, ok := errs.As(err); !ok || e.Code != "AI_BUDGET_REACHED" {
+	e, ok := errs.As(err)
+	if !ok || e.Code != "AI_BUSY" || e.Kind != errs.KindUnavailable || e.Meta["resumesAt"] != nil {
+		t.Fatalf("Hold = %v", err)
+	}
+
+	// Lost for the last time: the answer is the reason that holds now.
+	tries := 0
+	b.store.afterRollback = func() {
+		if tries++; tries == holdAttempts {
+			b.store.months[month] = taken
+		}
+	}
+	_, err = b.Hold(t.Context(), b.person(1, 0), domain.FeatureChat)
+	e, ok = errs.As(err)
+	if !ok || e.Code != "CREDITS_EXHAUSTED" || e.Meta["resumesAt"] != nextMonth {
 		t.Fatalf("Hold = %v", err)
 	}
 }

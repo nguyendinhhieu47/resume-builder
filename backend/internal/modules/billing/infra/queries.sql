@@ -70,12 +70,11 @@ SET state = $2, input_tokens = $3, output_tokens = $4, cost_micros = $5,
     settled_at = sqlc.arg(settled_at)::timestamptz
 WHERE id = $1;
 
--- name: CountReturnedAIRequests :one
+-- name: CountReturnedOrHeldAIRequests :one
 SELECT count(*) FROM ai_requests
 WHERE user_id = sqlc.arg(user_id)::uuid
-  AND settled_at >= sqlc.arg(since)::timestamptz
-  AND state = 'returned'
-  AND kind <> 'unlimited';
+  AND kind <> 'unlimited'
+  AND (state = 'held' OR (state = 'returned' AND settled_at >= sqlc.arg(since)::timestamptz));
 
 -- name: ListStaleAIRequests :many
 SELECT id FROM ai_requests
@@ -102,7 +101,9 @@ WHERE m.total_micros + EXCLUDED.total_micros <= sqlc.arg(limit_total)::bigint
   AND (EXCLUDED.trial_micros = 0 OR m.trial_micros + EXCLUDED.trial_micros <= sqlc.arg(limit_trial)::bigint);
 
 -- name: AdjustBudgetMonth :exec
+-- A month somebody reset by hand stops at zero instead of failing: a request
+-- that cannot be settled would keep its credit.
 UPDATE ai_budget_months
-SET trial_micros = trial_micros + sqlc.arg(by_trial)::bigint,
-    total_micros = total_micros + sqlc.arg(by_total)::bigint
+SET trial_micros = GREATEST(trial_micros + sqlc.arg(by_trial)::bigint, 0),
+    total_micros = GREATEST(total_micros + sqlc.arg(by_total)::bigint, 0)
 WHERE month = $1;

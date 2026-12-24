@@ -198,11 +198,13 @@ func (m memRequests) Finish(_ context.Context, id uuid.UUID, state domain.Reques
 	return m.mustBeInTx()
 }
 
-func (m memRequests) CountReturned(_ context.Context, userID uuid.UUID, since time.Time) (int, error) {
+func (m memRequests) CountReturnedOrHeld(_ context.Context, userID uuid.UUID, since time.Time) (int, error) {
 	n := 0
 	for _, r := range m.requests {
-		if r.UserID != nil && *r.UserID == userID && r.State == domain.StateReturned &&
-			r.Kind != domain.KindUnlimited && !r.SettledAt.Before(since) {
+		if r.UserID == nil || *r.UserID != userID || r.Kind == domain.KindUnlimited {
+			continue
+		}
+		if r.State == domain.StateHeld || (r.State == domain.StateReturned && !r.SettledAt.Before(since)) {
 			n++
 		}
 	}

@@ -112,8 +112,8 @@ func (r *PostgresRequestRepo) Finish(ctx context.Context, id uuid.UUID, state do
 	return nil
 }
 
-func (r *PostgresRequestRepo) CountReturned(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
-	n, err := r.queries(ctx).CountReturnedAIRequests(ctx, sqlcgen.CountReturnedAIRequestsParams{UserID: userID, Since: since})
+func (r *PostgresRequestRepo) CountReturnedOrHeld(ctx context.Context, userID uuid.UUID, since time.Time) (int, error) {
+	n, err := r.queries(ctx).CountReturnedOrHeldAIRequests(ctx, sqlcgen.CountReturnedOrHeldAIRequestsParams{UserID: userID, Since: since})
 	if err != nil {
 		return 0, errs.Internal("DB_COUNT_AI_REQUESTS", "Failed to read the credits", err)
 	}

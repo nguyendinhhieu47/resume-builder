@@ -52,7 +52,7 @@ func TestTrialAddress(t *testing.T) {
 func TestDecide_OneReasonInOrder(t *testing.T) {
 	now := time.Date(2026, 12, 25, 3, 0, 0, 0, time.UTC)
 	limit := Spend{Trial: 5_000_000, Total: 50_000_000}
-	s := Standing{ReturnedToday: MaxReturnsPerDay, Month: limit}
+	s := Standing{ReturnedOrHeld: MaxReturnsPerDay, Month: limit}
 	expect := func(code string, resumesAt time.Time) {
 		t.Helper()
 		d := s.Decide(now, limit)
@@ -74,7 +74,7 @@ func TestDecide_OneReasonInOrder(t *testing.T) {
 	expect(CodeNotConfigured, time.Time{})
 	s.Configured = true
 	expect(CodePausedToday, time.Date(2026, 12, 25, 17, 0, 0, 0, time.UTC))
-	s.ReturnedToday--
+	s.ReturnedOrHeld--
 	expect(CodeBudgetReached, time.Date(2026, 12, 31, 17, 0, 0, 0, time.UTC))
 	s.Month = Spend{}
 	expect(CodeCreditsExhausted, time.Time{})

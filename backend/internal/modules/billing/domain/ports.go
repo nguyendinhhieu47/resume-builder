@@ -62,8 +62,9 @@ type RequestRepository interface {
 	Get(ctx context.Context, id uuid.UUID) (AIRequest, error)
 	Lock(ctx context.Context, id uuid.UUID) (AIRequest, error)
 	Finish(ctx context.Context, id uuid.UUID, state RequestState, usage Usage, at time.Time) error
-	// CountReturned counts the credits returned to a user since a moment.
-	CountReturned(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
+	// CountReturnedOrHeld counts a user's credits that were returned since a
+	// moment or are held now.
+	CountReturnedOrHeld(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
 	// Stale lists held requests created before a moment, oldest first, of one
 	// user or, with nil, of everybody.
 	Stale(ctx context.Context, userID *uuid.UUID, before time.Time, limit int) ([]uuid.UUID, error)
@@ -74,6 +75,7 @@ type BudgetRepository interface {
 	Month(ctx context.Context, month time.Time) (Spend, error)
 	// Reserve adds to the month if that Fits within limit; false otherwise.
 	Reserve(ctx context.Context, month time.Time, add, limit Spend) (bool, error)
+	// Adjust changes what a month has cost. It stops at zero.
 	Adjust(ctx context.Context, month time.Time, by Spend) error
 }
 

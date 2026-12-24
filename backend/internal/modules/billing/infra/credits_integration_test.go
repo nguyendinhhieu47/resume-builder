@@ -338,6 +338,95 @@ func TestBooksAgreeAfterRandomUse(t *testing.T) {
 	s.booksAgree()
 }
 
+func TestDailyPause_CountsReturnedAndHeld(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	today := domain.StartOfDay(time.Now())
+	yesterday := today.Add(-time.Second)
+	type rows struct {
+		n           int
+		state, kind string
+		settled     *time.Time
+	}
+	for name, tc := range map[string]struct {
+		rows   []rows
+		paused bool
+	}{
+		"ten returned today":          {[]rows{{10, "returned", "paid", &today}}, true},
+		"nine returned today":         {[]rows{{9, "returned", "paid", &today}}, false},
+		"ten returned yesterday":      {[]rows{{10, "returned", "paid", &yesterday}}, false},
+		"spent ones do not count":     {[]rows{{9, "returned", "free", &today}, {5, "spent", "paid", &today}}, false},
+		"unlimited ones do not count": {[]rows{{9, "returned", "paid", &today}, {5, "returned", "unlimited", &today}, {5, "held", "unlimited", nil}}, false},
+		"ten held":                    {[]rows{{10, "held", "paid", nil}}, true},
+		"a few held":                  {[]rows{{4, "held", "free", nil}}, false},
+		"returned and held together":  {[]rows{{6, "returned", "paid", &today}, {4, "held", "free", nil}}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			id := s.user(5)
+			for _, r := range tc.rows {
+				s.exec(`INSERT INTO ai_requests (id, user_id, feature, kind, state, month, model, created_at, settled_at)
+					SELECT gen_random_uuid(), $1, 'chat', $2, $3, $4::date, 'm', now(), $5::timestamptz FROM generate_series(1, $6::int)`,
+					id, r.kind, r.state, domain.MonthOf(time.Now()), r.settled, r.n)
+			}
+			o, err := s.Overview(t.Context(), id, "203.0.113.7")
+			if err != nil || (o.Reason == domain.CodePausedToday) != tc.paused {
+				t.Fatalf("Overview = %+v, %v", o, err)
+			}
+			_, err = s.Hold(t.Context(), id, domain.FeatureChat)
+			if tc.paused && code(err) != domain.CodePausedToday || !tc.paused && err != nil {
+				t.Fatalf("Hold = %v", err)
+			}
+		})
+	}
+}
+
+func TestHold_TwentyStartsAtOncePauseAfterTen(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	id := s.user(20)
+	won := 0
+	for _, err := range together(20, func(int) error {
+		_, err := s.Hold(context.Background(), id, domain.FeatureChat)
+		return err
+	}) {
+		switch {
+		case err == nil:
+			won++
+		case code(err) != domain.CodePausedToday:
+			t.Errorf("Hold = %v", err)
+		}
+	}
+	if won != domain.MaxReturnsPerDay {
+		t.Fatalf("%d holds succeeded, want %d", won, domain.MaxReturnsPerDay)
+	}
+	s.booksAgree()
+}
+
+// The database refuses what would enlarge a budget. A month somebody reset by
+// hand must not keep a request from being settled.
+func TestCostsNeverBelowZero(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	id := s.user(1)
+	req := s.hold(id)
+	for _, sql := range []string{
+		`UPDATE ai_requests SET cost_micros = -1`,
+		`UPDATE ai_budget_months SET trial_micros = -1`,
+		`UPDATE ai_budget_months SET total_micros = -1`,
+	} {
+		if _, err := s.pool.Exec(t.Context(), sql); err == nil {
+			t.Errorf("accepted: %s", sql)
+		}
+	}
+	s.exec(`UPDATE ai_budget_months SET trial_micros = 0, total_micros = 0`)
+	if err := s.Settle(t.Context(), req, false, domain.Usage{}); err != nil {
+		t.Fatalf("Settle: %v", err)
+	}
+	if n := s.number(`SELECT paid_balance FROM credit_accounts WHERE user_id = $1`, id); n != 1 {
+		t.Fatalf("balance = %d, want the credit back", n)
+	}
+	if n := s.number(`SELECT total_micros FROM ai_budget_months`); n != 0 {
+		t.Fatalf("month = %d", n)
+	}
+}
+
 func TestStaleHold_ReturnedOnce(t *testing.T) {
 	s := newStack(t, pgtest.New(t))
 	mine, other := s.user(1), s.user(1)
