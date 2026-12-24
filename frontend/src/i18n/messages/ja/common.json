@@ -68,13 +68,15 @@
     "createAccount": "アカウント登録",
     "noAccount": "アカウントをお持ちでないですか？",
     "hasAccount": "すでにアカウントをお持ちですか？",
-    "mergeTitle": "ゲスト下書きを検出（履歴書 {docs}件、応募 {apps}件）",
-    "mergeOption": "現在のゲスト下書きと応募記録をこのアカウントに引き継ぐ",
-    "mergeHint": "ログイン後、ゲストモードで作成した履歴書や応募管理データが自動的にアカウントへ統合されます。",
     "guestUpgradeTitle": "現在の下書きデータを保持",
     "guestUpgradeNotice": "ゲストモードで作成した履歴書や連携設定は、新しいアカウントに自動で引き継がれます。",
     "rememberMe": "ログイン状態を保持",
-    "rememberMeHint": "共有PCではオフのままにしてください。ブラウザを閉じると自動ログアウトされローカルキャッシュも消去されます。"
+    "rememberMeHint": "共有PCではオフのままにしてください。ブラウザを閉じると自動ログアウトされローカルキャッシュも消去されます。",
+    "mergeBoth": "作成中の履歴書・送付状 {docs} 件と応募記録 {apps} 件を残す",
+    "mergeDocs": "作成中の履歴書・送付状 {docs} 件を残す",
+    "mergeApps": "応募記録 {apps} 件を残す",
+    "mergeMoved": "ログイン後、アカウントに移されます。",
+    "mergeDiscarded": "チェックを外すと、ゲストで作成したデータはログイン時に削除されます。"
   },
   "languageSwitcher": {
     "ariaLabel": "表示言語を選択"
@@ -106,7 +108,13 @@
     "confirm": "確定",
     "back": "戻る",
     "loading": "読み込み中...",
-    "atsScore": "ATS スコア"
+    "atsScore": "ATS スコア",
+    "notFound": "ページが見つかりません。",
+    "pageError": "このページでエラーが発生しました。",
+    "builderError": "履歴書エディターでエラーが発生しました。",
+    "retry": "もう一度試す",
+    "home": "ホームに戻る",
+    "errorCode": "エラーコード：{code}"
   },
   "photoTemplates": {
     "photo-sage": {

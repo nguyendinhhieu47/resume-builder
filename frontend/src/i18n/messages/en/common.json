@@ -68,13 +68,15 @@
     "createAccount": "Create Account",
     "noAccount": "Don't have an account?",
     "hasAccount": "Already have an account?",
-    "mergeTitle": "Guest drafts found ({docs} CV, {apps} applications)",
-    "mergeOption": "Keep my current guest drafts and applications in this account",
-    "mergeHint": "Your unsaved guest resumes and job tracker entries will be moved into your account after signing in.",
     "guestUpgradeTitle": "Guest drafts included",
     "guestUpgradeNotice": "Your current guest resumes and connected tools stay linked to this new account automatically.",
     "rememberMe": "Remember me",
-    "rememberMeHint": "Leave unchecked on shared computers to sign out and wipe local cache when you close the browser."
+    "rememberMeHint": "Leave unchecked on shared computers to sign out and wipe local cache when you close the browser.",
+    "mergeBoth": "Keep my drafts (CVs and letters: {docs}, applications: {apps})",
+    "mergeDocs": "Keep my drafts (CVs and letters: {docs})",
+    "mergeApps": "Keep my tracked applications ({apps})",
+    "mergeMoved": "Moved into your account when you sign in.",
+    "mergeDiscarded": "If left unchecked, your guest drafts are deleted when you sign in."
   },
   "languageSwitcher": {
     "ariaLabel": "Select interface language"
@@ -106,7 +108,13 @@
     "confirm": "Confirm",
     "back": "Back",
     "loading": "Loading...",
-    "atsScore": "ATS Score"
+    "atsScore": "ATS Score",
+    "notFound": "We could not find this page.",
+    "pageError": "Something went wrong on this page.",
+    "builderError": "The CV editor ran into a problem.",
+    "retry": "Try again",
+    "home": "Go to home page",
+    "errorCode": "Error code: {code}"
   },
   "photoTemplates": {
     "photo-sage": {

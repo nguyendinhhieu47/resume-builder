@@ -68,13 +68,15 @@
     "createAccount": "注册账号",
     "noAccount": "还没有账号？",
     "hasAccount": "已有账号？",
-    "mergeTitle": "发现本地草稿（{docs} 份简历，{apps} 条投递）",
-    "mergeOption": "保留我当前的访客简历和求职记录到此账号",
-    "mergeHint": "登录后，您在访客模式下创建的简历与求职追踪数据将自动迁移至该账号。",
     "guestUpgradeTitle": "保留当前草稿数据",
     "guestUpgradeNotice": "您当前在访客模式下的简历与工具连接将自动关联到新注册的账号。",
     "rememberMe": "记住登录状态",
-    "rememberMeHint": "在公用电脑上请保持未勾选状态，关闭浏览器时将自动退出并清除本地缓存。"
+    "rememberMeHint": "在公用电脑上请保持未勾选状态，关闭浏览器时将自动退出并清除本地缓存。",
+    "mergeBoth": "保留正在编辑的 {docs} 份简历和求职信，以及 {apps} 条投递记录",
+    "mergeDocs": "保留正在编辑的 {docs} 份简历和求职信",
+    "mergeApps": "保留 {apps} 条投递记录",
+    "mergeMoved": "登录后移入你的账户。",
+    "mergeDiscarded": "如果不勾选，登录时会删除访客模式下的数据。"
   },
   "languageSwitcher": {
     "ariaLabel": "选择界面语言"
@@ -106,7 +108,13 @@
     "confirm": "确认",
     "back": "返回",
     "loading": "加载中...",
-    "atsScore": "ATS 评分"
+    "atsScore": "ATS 评分",
+    "notFound": "找不到这个页面。",
+    "pageError": "这个页面出错了。",
+    "builderError": "简历编辑器出错了。",
+    "retry": "重试",
+    "home": "返回首页",
+    "errorCode": "错误代码：{code}"
   },
   "photoTemplates": {
     "photo-sage": {

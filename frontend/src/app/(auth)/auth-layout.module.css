@@ -1,19 +1,151 @@
 /**
  * @file auth-layout.module.css
- * @description Scoped styles for the (auth) route group layout.
+ * @description The (auth) pages: brand panel and form column.
  */
 
-.authWrapper {
+.auth {
+  /* The site header above these pages. */
+  --auth-header-height: 64px;
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: calc(100dvh - var(--auth-header-height));
+}
+
+.aside {
+  display: none;
+}
+
+.column {
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: calc(100vh - var(--p-header-h) - 40px);
-  padding: var(--p-sp-32) var(--p-sp-24);
-  background-color: transparent;
+  padding: 32px 16px;
 }
 
-.authCard {
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   width: 100%;
-  max-width: 400px;
-  animation: ez-fade-up-soft 360ms var(--p-ease-spring) both;
+  max-width: 420px;
+}
+
+/* ── The pages' own parts ─────────────────────────────────── */
+.title {
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-headline-large-size);
+  font-weight: 800;
+  line-height: var(--md-sys-typescale-headline-large-line-height);
+  letter-spacing: -0.025em;
+  overflow-wrap: break-word;
+}
+
+.lead {
+  margin-bottom: 8px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+}
+
+.lead a {
+  display: inline-block;
+  color: var(--md-sys-color-primary);
+  font-weight: 700;
+}
+
+.back {
+  align-self: center;
+}
+
+@media (pointer: coarse) {
+  .lead a {
+    min-height: 48px;
+    padding-block: 12px;
+  }
+}
+
+@media (min-width: 900px) {
+  .auth {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .aside {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 10px;
+    overflow: hidden;
+    margin: 16px;
+    /* The top padding keeps the title clear of the logo and the shape. */
+    padding: 260px 44px 36px;
+    /* Also the panel's edge in forced-colors mode. */
+    border: 1px solid transparent;
+    border-radius: 32px;
+    background-color: var(--md-sys-color-primary-container);
+    color: var(--md-sys-color-on-primary-container);
+  }
+
+  .logo {
+    position: absolute;
+    top: 32px;
+    left: 40px;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 14px 22px;
+    background-color: var(--md-sys-color-primary);
+    color: var(--md-sys-color-on-primary);
+    font-size: 18px;
+    font-weight: 800;
+  }
+
+  .shape {
+    position: absolute;
+    top: -50px;
+    right: -50px;
+    background-color: var(--md-sys-color-primary);
+  }
+
+  .asideTitle {
+    color: inherit;
+    margin-bottom: 12px;
+    font-size: var(--md-sys-typescale-display-medium-size);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.025em;
+    overflow-wrap: break-word;
+  }
+
+  .promises {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    list-style: none;
+    padding: 0;
+  }
+
+  .promises li {
+    display: flex;
+    gap: 10px;
+    font-weight: 600;
+  }
+
+  .promises svg {
+    flex: none;
+    width: 18px;
+    height: 18px;
+    margin-top: 3px;
+  }
+
+  .column {
+    padding: 48px 32px;
+  }
+
+  .title {
+    font-size: var(--md-sys-typescale-display-medium-size);
+    line-height: var(--md-sys-typescale-display-medium-line-height);
+  }
 }

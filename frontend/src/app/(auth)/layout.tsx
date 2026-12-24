@@ -1,32 +1,48 @@
 /**
  * @file layout.tsx
- * @description Layout for the (auth) Route Group.
- *
- * Dedicated layout for authentication pages (Login, Register).
- * Centers content in a focused security card frame.
+ * @description Layout for the (auth) Route Group: a brand panel beside the form from 900px,
+ * the form alone below.
  */
 
 import React from 'react';
+import { Check } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
+import { Shape } from '@/components/shape';
 import { ScopedIntlProvider } from '@/i18n/scoped-intl-provider';
 
 import styles from './auth-layout.module.css';
 
-/**
- * AuthLayout component.
- *
- * @param props - Layout props containing children
- * @returns React Server Component
- */
-export default function AuthLayout({
+const PROMISES = ['asideSync', 'asideKeep', 'asideFree'] as const;
+
+export default async function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const t = await getTranslations('workspace.auth');
+
   return (
     <ScopedIntlProvider namespaces={['workspace']}>
-      <div className={styles.authWrapper}>
-        <div className={styles.authCard}>{children}</div>
+      <div className={styles.auth}>
+        <aside className={styles.aside}>
+          <span className={styles.logo} aria-hidden="true">
+            Ez
+          </span>
+          <Shape name="flower" size={300} className={styles.shape} />
+          <p className={styles.asideTitle}>{t('asideTitle')}</p>
+          <ul className={styles.promises}>
+            {PROMISES.map((key) => (
+              <li key={key}>
+                <Check aria-hidden="true" />
+                <span>{t(key)}</span>
+              </li>
+            ))}
+          </ul>
+        </aside>
+        <div className={styles.column}>
+          <div className={styles.content}>{children}</div>
+        </div>
       </div>
     </ScopedIntlProvider>
   );

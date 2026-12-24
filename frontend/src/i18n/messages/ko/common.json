@@ -68,13 +68,15 @@
     "createAccount": "회원가입",
     "noAccount": "계정이 없으신가요?",
     "hasAccount": "이미 계정이 있으신가요?",
-    "mergeTitle": "게스트 초안 발견 (이력서 {docs}개, 지원 {apps}건)",
-    "mergeOption": "현재 게스트 이력서와 지원 기록을 이 계정에 유지하기",
-    "mergeHint": "로그인 후 게스트 모드에서 작성한 이력서와 지원 현황 데이터가 계정에 자동으로 병합됩니다.",
     "guestUpgradeTitle": "기존 초안 유지됨",
     "guestUpgradeNotice": "현재 게스트 모드에서 작성한 이력서와 연동 설정이 새 계정에 자동으로 유지됩니다.",
     "rememberMe": "로그인 상태 유지",
-    "rememberMeHint": "공용 PC에서는 체크를 해제해 두세요. 브라우저를 닫으면 자동 로그아웃되고 로컬 캐시도 삭제됩니다."
+    "rememberMeHint": "공용 PC에서는 체크를 해제해 두세요. 브라우저를 닫으면 자동 로그아웃되고 로컬 캐시도 삭제됩니다.",
+    "mergeBoth": "작업 중인 이력서·자기소개서 {docs}개와 지원 기록 {apps}개 유지",
+    "mergeDocs": "작업 중인 이력서·자기소개서 {docs}개 유지",
+    "mergeApps": "지원 기록 {apps}개 유지",
+    "mergeMoved": "로그인하면 계정으로 옮겨집니다.",
+    "mergeDiscarded": "선택을 해제하면 로그인할 때 게스트 데이터가 삭제됩니다."
   },
   "languageSwitcher": {
     "ariaLabel": "인터페이스 언어 선택"
@@ -106,7 +108,13 @@
     "confirm": "확인",
     "back": "뒤로",
     "loading": "불러오는 중...",
-    "atsScore": "ATS 점수"
+    "atsScore": "ATS 점수",
+    "notFound": "페이지를 찾을 수 없습니다.",
+    "pageError": "이 페이지에서 오류가 발생했습니다.",
+    "builderError": "이력서 편집기에서 오류가 발생했습니다.",
+    "retry": "다시 시도",
+    "home": "홈으로 가기",
+    "errorCode": "오류 코드: {code}"
   },
   "photoTemplates": {
     "photo-sage": {

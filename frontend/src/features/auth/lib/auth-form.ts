@@ -1,0 +1,125 @@
+/**
+ * @file auth-form.ts
+ * @description Pure decisions of the sign-in and sign-up forms. Every value returned is a key in
+ * `workspace.auth` or `common.auth`; the components only translate it.
+ */
+
+import {
+  LoginRequestSchema,
+  RegisterRequestSchema,
+  type GuestSummary,
+} from '../../../contracts/auth.contract.ts';
+
+export type AuthField = 'name' | 'email' | 'password' | 'confirmPassword';
+
+export type AuthErrorKey =
+  | 'emailRequired'
+  | 'emailInvalid'
+  | 'emailTooLong'
+  | 'passwordRequired'
+  | 'passwordTooShort'
+  | 'passwordTooLong'
+  | 'nameRequired'
+  | 'nameTooShort'
+  | 'nameTooLong'
+  | 'confirmRequired'
+  | 'passwordMismatch'
+  | 'invalidCredentials'
+  | 'emailTaken'
+  | 'alreadyRegistered'
+  | 'tooManyAttempts'
+  | 'serviceUnavailable'
+  | 'signInFailed'
+  | 'registrationFailed';
+
+export type AuthFieldErrors = Partial<Record<AuthField, AuthErrorKey>>;
+
+/** The server hashes with bcrypt, which reads 72 bytes and rejects longer passwords. */
+const PASSWORD_MAX_BYTES = 72;
+
+type SchemaField = 'name' | 'email' | 'password';
+
+const SCHEMA_KEYS: Record<SchemaField, Record<'short' | 'long' | 'format', AuthErrorKey>> = {
+  name: { short: 'nameTooShort', long: 'nameTooLong', format: 'nameRequired' },
+  email: { short: 'emailInvalid', long: 'emailTooLong', format: 'emailInvalid' },
+  password: { short: 'passwordTooShort', long: 'passwordTooLong', format: 'passwordRequired' },
+};
+
+/** The request schema the server action applies, read as one error per field. */
+function schemaErrors(
+  schema: typeof LoginRequestSchema | typeof RegisterRequestSchema,
+  values: Record<string, string>
+): AuthFieldErrors {
+  const errors: AuthFieldErrors = {};
+  const result = schema.safeParse(values);
+  if (result.success) return errors;
+  for (const issue of result.error.issues) {
+    const field = issue.path[0] as SchemaField;
+    const kind = issue.code === 'too_small' ? 'short' : issue.code === 'too_big' ? 'long' : 'format';
+    errors[field] ??= SCHEMA_KEYS[field][kind];
+  }
+  return errors;
+}
+
+export function validateLogin(values: { email: string; password: string }): AuthFieldErrors {
+  const errors = schemaErrors(LoginRequestSchema, values);
+  if (!values.email) errors.email = 'emailRequired';
+  if (!values.password) errors.password = 'passwordRequired';
+  return errors;
+}
+
+export function validateRegister(values: {
+  name: string;
+  email: string;
+  password: string;
+  confirmPassword: string;
+}): AuthFieldErrors {
+  const { confirmPassword, ...request } = values;
+  const name = request.name.trim();
+  // Spaces alone are not a name; the schema would count them.
+  const errors = schemaErrors(RegisterRequestSchema, { ...request, name });
+  if (!name) errors.name = 'nameRequired';
+  if (!request.email) errors.email = 'emailRequired';
+  if (!request.password) errors.password = 'passwordRequired';
+  else if (new TextEncoder().encode(request.password).length > PASSWORD_MAX_BYTES) {
+    errors.password = 'passwordTooLong';
+  }
+  if (!confirmPassword) errors.confirmPassword = 'confirmRequired';
+  else if (confirmPassword !== request.password) errors.confirmPassword = 'passwordMismatch';
+  return errors;
+}
+
+export function firstInvalid(errors: AuthFieldErrors, order: AuthField[]): AuthField | undefined {
+  return order.find((field) => errors[field]);
+}
+
+/** The server answers in English; these are its messages (backend identity module, auth.action). */
+const SERVER_MESSAGES: Record<string, AuthErrorKey> = {
+  'Invalid email or password': 'invalidCredentials',
+  'Email already registered': 'emailTaken',
+  'This session is already linked to a registered account': 'alreadyRegistered',
+  'Authentication service is currently unavailable': 'serviceUnavailable',
+  'Password must be at most 72 bytes': 'passwordTooLong',
+  'Valid email address is required': 'emailInvalid',
+};
+
+export function authErrorKey(error: string | undefined, fallback: AuthErrorKey): AuthErrorKey {
+  if (!error) return fallback;
+  if (error.startsWith('Too many ')) return 'tooManyAttempts';
+  return SERVER_MESSAGES[error] ?? fallback;
+}
+
+export type MergeSummary =
+  | { key: 'mergeBoth'; values: { docs: number; apps: number } }
+  | { key: 'mergeDocs'; values: { docs: number } }
+  | { key: 'mergeApps'; values: { apps: number } };
+
+/** What a signing-in guest is offered to keep, or null when there is nothing. */
+export function mergeSummary(summary: GuestSummary | null): MergeSummary | null {
+  if (!summary) return null;
+  const { documentsCount: docs, applicationsCount: apps } = summary;
+  if (docs > 0 && apps > 0) return { key: 'mergeBoth', values: { docs, apps } };
+  if (docs > 0) return { key: 'mergeDocs', values: { docs } };
+  if (apps > 0) return { key: 'mergeApps', values: { apps } };
+  return null;
+}

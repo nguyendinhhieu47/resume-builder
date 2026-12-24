@@ -1,0 +1,98 @@
+/* The sign-in and sign-up forms. */
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+}
+
+/* Under the label of the checkbox above it. */
+.hint {
+  padding-inline-start: 45px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.merge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 12px 12px 5px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.merge .mergeCheck {
+  --checkbox-content-color: var(--on-status-container);
+  --checkbox-outline-color: var(--on-status-container);
+  --checkbox-state-color: var(--on-status-container);
+
+  font-weight: 600;
+}
+
+.mergeHint {
+  display: flex;
+  gap: 8px;
+  padding-inline-start: 11px;
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.mergeHint svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.guestHint {
+  display: flex;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.guestHint svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.guestHint p {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.formError {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.formError svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.submit {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* Paragraphs take their own colour globally; these follow their container. */
+.mergeHint,
+.guestHint p,
+.formError span {
+  color: inherit;
+}
