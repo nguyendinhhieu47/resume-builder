@@ -1,0 +1,31 @@
+.back {
+  --back-container-color: transparent;
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--back-container-color);
+  color: var(--md-sys-color-on-surface);
+}
+
+.back svg {
+  width: 24px;
+  height: 24px;
+}
+
+.back:hover {
+  background-color: color-mix(in srgb, var(--back-container-color), var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.back:focus-visible {
+  background-color: color-mix(in srgb, var(--back-container-color), var(--md-sys-color-on-surface) var(--md-sys-state-focus-opacity));
+}
+
+.back:active {
+  background-color: color-mix(in srgb, var(--back-container-color), var(--md-sys-color-on-surface) var(--md-sys-state-pressed-opacity));
+}
