@@ -5,7 +5,8 @@ export interface TemplateDisplayText {
   subtitle: string;
   description: string;
   bestFor: string;
-  features: string[];
+  /** Only photo templates have their own list. */
+  features?: string[];
 }
 
 /**
@@ -15,7 +16,7 @@ export interface TemplateDisplayText {
  */
 export function resolveTemplateDisplay(tpl: CvTemplate, translate: (key: string) => string): TemplateDisplayText {
   if (tpl.category !== 'photo') {
-    return { name: tpl.name, subtitle: tpl.subtitle, description: tpl.description, bestFor: tpl.bestFor, features: tpl.features };
+    return { name: tpl.name, subtitle: tpl.subtitle, description: tpl.description, bestFor: tpl.bestFor };
   }
   const base = `photoTemplates.${tpl.id}`;
   return {

@@ -1,5 +1,9 @@
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 
+import { isGuestFull } from '../../../lib/api-failure.ts';
+
+export { isSignedOut } from '../../../lib/api-failure.ts';
+
 export type StoredChange =
   | { type: 'trash' | 'restore' | 'duplicate' }
   | { type: 'rename'; title: string }
@@ -33,17 +37,10 @@ export function isStored(
   }
 }
 
-const read = (error: unknown) => (error ?? {}) as { status?: unknown; code?: unknown };
-
-/** The session is over. An outage of the sign-in service is a 503 and must not sign anyone out. */
-export function isSignedOut(error: unknown): boolean {
-  return read(error).status === 401;
-}
-
 /** Two refusals that trying again does not change: a guest needs an account for them. */
 export function failureReason(error: unknown): 'guest-full' | 'guest-share' | 'other' {
-  const { code } = read(error);
-  if (code === 'GUEST_QUOTA_EXCEEDED') return 'guest-full';
+  if (isGuestFull(error)) return 'guest-full';
+  const { code } = (error ?? {}) as { code?: unknown };
   if (code === 'GUEST_PUBLIC_SHARE_FORBIDDEN') return 'guest-share';
   return 'other';
 }
