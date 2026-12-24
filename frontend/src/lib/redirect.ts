@@ -24,3 +24,13 @@ export function sanitizeInternalRedirect(target?: string, fallback = '/dashboard
   }
   return trimmed;
 }
+
+/**
+ * The confirm-your-email page, which goes on to `redirectTo` afterwards. `isSent: false` makes it
+ * say that the email from registration did not go out.
+ */
+export function verifyEmailPath(redirectTo: string, { isSent = true }: { isSent?: boolean } = {}): string {
+  const params = new URLSearchParams({ redirectTo });
+  if (!isSent) params.set('sent', '0');
+  return `/verify-email?${params}`;
+}

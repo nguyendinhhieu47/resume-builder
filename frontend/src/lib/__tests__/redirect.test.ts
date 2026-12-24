@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { sanitizeInternalRedirect } from '../redirect.ts';
+import { sanitizeInternalRedirect, verifyEmailPath } from '../redirect.ts';
 
 test('sanitizeInternalRedirect keeps internal app paths with query strings', () => {
   assert.equal(sanitizeInternalRedirect('/cv-builder?id=1'), '/cv-builder?id=1');
@@ -24,4 +24,9 @@ test('sanitizeInternalRedirect rejects control characters that browsers strip', 
   assert.equal(sanitizeInternalRedirect('/\r/evil.com'), '/dashboard');
   assert.equal(sanitizeInternalRedirect('/dashboard\u0000'), '/dashboard');
   assert.equal(sanitizeInternalRedirect('/x\u007F'), '/dashboard');
+});
+
+test('verifyEmailPath carries where to go next, and that the email did not go out', () => {
+  assert.equal(verifyEmailPath('/cv-builder?id=1&tab=a'), '/verify-email?redirectTo=%2Fcv-builder%3Fid%3D1%26tab%3Da');
+  assert.equal(verifyEmailPath('/dashboard', { isSent: false }), '/verify-email?redirectTo=%2Fdashboard&sent=0');
 });

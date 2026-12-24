@@ -24,6 +24,34 @@ import { z } from 'zod';
  * REQUEST SCHEMAS
  * ========================================================================= */
 
+/** The server hashes with bcrypt, which reads 72 bytes and rejects longer passwords. */
+export const PASSWORD_MAX_BYTES = 72;
+export const PASSWORD_MIN_CHARACTERS = 8;
+
+/**
+ * Schema for a password being set, with the server's own limits: characters are Unicode code
+ * points and the maximum is in bytes, neither of which `min` and `max` count.
+ */
+export const NewPasswordSchema = z.string().superRefine((password, ctx) => {
+  if ([...password].length < PASSWORD_MIN_CHARACTERS) {
+    ctx.addIssue({
+      code: 'too_small',
+      origin: 'string',
+      minimum: PASSWORD_MIN_CHARACTERS,
+      inclusive: true,
+      message: `Password must be at least ${PASSWORD_MIN_CHARACTERS} characters`,
+    });
+  } else if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) {
+    ctx.addIssue({
+      code: 'too_big',
+      origin: 'string',
+      maximum: PASSWORD_MAX_BYTES,
+      inclusive: true,
+      message: `Password must be at most ${PASSWORD_MAX_BYTES} bytes`,
+    });
+  }
+});
+
 /**
  * Schema for login form submission.
  */
@@ -50,11 +78,11 @@ export const RegisterRequestSchema = z.object({
     .string()
     .email('Please enter a valid email address')
     .max(255, 'Email must not exceed 255 characters'),
-  password: z
-    .string()
-    .min(8, 'Password must be at least 8 characters')
-    .max(128, 'Password must not exceed 128 characters'),
+  password: NewPasswordSchema,
 });
+
+/** Schema for asking for a password reset code. */
+export const ForgotPasswordRequestSchema = LoginRequestSchema.pick({ email: true });
 
 /* =========================================================================
  * RESPONSE SCHEMAS
@@ -72,6 +100,13 @@ export const AuthUserSchema = z.object({
   isAnonymous: z.boolean().default(false),
   avatarUrl: z.string().nullable().optional(),
   createdAt: z.string(),
+  emailVerified: z.boolean().default(false),
+  /** Whether this server can send email; without it nobody is asked to confirm an address. */
+  emailServiceEnabled: z.boolean().default(false),
+  /** `/auth/me` only: the new address of an email change that waits for its code. */
+  pendingEmail: z.string().nullable().optional(),
+  /** `/auth/me` only: when another code may be sent. Set, even in the past, while a code is live. */
+  resendAvailableAt: z.string().nullable().optional(),
 });
 
 export const GuestSummarySchema = z.object({
@@ -86,6 +121,8 @@ export const AuthResponseSchema = z.object({
   accessToken: z.string(),
   refreshToken: z.string(),
   user: AuthUserSchema,
+  /** Registration only: whether the email with the confirmation code went out. */
+  verificationSent: z.boolean().optional(),
 });
 
 /* =========================================================================

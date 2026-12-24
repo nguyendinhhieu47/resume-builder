@@ -26,6 +26,18 @@ export interface SessionUserSummary {
   isAnonymous?: boolean;
 }
 
+/** Who the browser says it is signed in as. For display and clean-up only, never for permission. */
+export async function readSessionUser(): Promise<SessionUserSummary | null> {
+  const raw = (await cookies()).get('ezcv_user')?.value;
+  if (!raw) return null;
+  try {
+    const user = JSON.parse(raw) as Partial<SessionUserSummary> | null;
+    return typeof user?.id === 'string' ? (user as SessionUserSummary) : null;
+  } catch {
+    return null;
+  }
+}
+
 export interface SetAuthCookieOptions {
   rememberMe?: boolean;
 }
