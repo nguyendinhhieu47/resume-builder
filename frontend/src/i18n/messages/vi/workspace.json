@@ -475,6 +475,7 @@
     "saveErrorSession": "Phiên đăng nhập đã hết nên thư chưa được lưu. Nội dung vẫn còn trên trình duyệt này. Hãy đăng nhập lại để lưu tiếp.",
     "saveErrorQuota": "Thư chưa được lưu vì chế độ khách đã đủ số tài liệu. Hãy đăng ký tài khoản để lưu thêm, hoặc xóa bớt một tài liệu. Nội dung vẫn còn trên trình duyệt này.",
     "saveErrorAccount": "Thư chưa được lưu vì trình duyệt đang đăng nhập một tài khoản khác. Hãy tải thư về trước khi đóng trang.",
+    "saveErrorDiscarded": "Dữ liệu khách đã bị xóa khỏi trình duyệt này ở một thẻ khác, nên nội dung đang mở không lưu được nữa. Hãy tải về nếu bạn còn cần.",
     "saveSignedOut": "Hết phiên, chưa lưu",
     "signIn": "Đăng nhập",
     "openLetter": "Mở thư",

@@ -475,6 +475,7 @@
     "saveErrorSession": "Your session has ended, so the letter was not saved. Your text is still in this browser. Sign in again to go on saving.",
     "saveErrorQuota": "The letter was not saved because guest mode has reached its number of documents. Create an account to save more, or delete one. Your text is still in this browser.",
     "saveErrorAccount": "The letter was not saved because another account is signed in in this browser. Download it before you close the page.",
+    "saveErrorDiscarded": "The guest data was removed from this browser in another tab, so what is open here can no longer be saved. Download it if you still need it.",
     "saveSignedOut": "Signed out, not saved",
     "signIn": "Sign in",
     "openLetter": "Open letter",

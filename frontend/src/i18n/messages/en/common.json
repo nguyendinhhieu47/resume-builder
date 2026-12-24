@@ -40,7 +40,9 @@
     "guestLocalHint": "Your CVs are saved on this device",
     "guestSharedHint": "Your CVs are kept only until you close this tab",
     "guestUnsavedHint": "Create an account to keep your CVs",
-    "clearGuestTitle": "Clear guest data?"
+    "clearGuestTitle": "Clear guest data?",
+    "guestWorkKept": "An account signed in in another tab and kept the guest data. What is open here is now saved to that account.",
+    "guestWorkDeleted": "The guest data was removed from this browser in another tab, so what is open here can no longer be saved. Download it if you still need it."
   },
   "snackbar": {
     "regionLabel": "Notifications"

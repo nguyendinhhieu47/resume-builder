@@ -14,6 +14,8 @@ const { releaseLetter } = await import('../letter-lock.ts');
 const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts');
 const { clearAllWorkspaceClientData } = await import('../../../../lib/workspace/storage.ts');
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
+const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
+const { isTextKept } = await import('../letter-session.ts');
 const repo = await import('../../../../lib/workspace/documents-repo.ts');
 
 type Session = ReturnType<typeof startLetter>;
@@ -317,3 +319,38 @@ test('without a copy here a letter of an ended session is behind the sign-in pag
   assert.equal(found?.phase, 'missing');
   assert.equal(found?.phase === 'missing' && Boolean(found.signInHref), true);
 });
+
+for (const kept of [true, false]) {
+  test(`somebody signs in in another tab and ${kept ? 'keeps' : 'does not keep'} the open letter`, async (t) => {
+    const { browser, server, openNew } = await setUp(t);
+    server.docs.clear();
+    clearAllWorkspaceClientData();
+    server.signIn({ id: 'guest-0', isAnonymous: true });
+    const page = await openNew();
+    page.type('khách');
+    await wait();
+    page.type('khách, sửa');
+    await wait();
+    const id = page.session.documentId!;
+
+    noteGuestChoice(kept);
+    if (kept) server.merge('guest-0', 'ann');
+    else server.docs.clear();
+    server.signIn(ANN);
+    settleGuestWork();
+    page.type('gõ sau');
+    const requests = browser.requests.length;
+    await wait();
+    const keys = Array.from({ length: browser.local.length }, (_, index) => browser.local.key(index)!);
+    assert.deepEqual(keys.filter((key) => key.startsWith('ezcv_guest:')), []);
+    assert.equal(isTextKept(page.session), kept);
+    if (kept) {
+      assert.equal(page.states.at(-1), 'saved');
+      assert.deepEqual(server.active('ann').map((doc) => [doc.id, (doc.content as { greeting: string }).greeting]), [[id, 'gõ sau']]);
+    } else {
+      assert.deepEqual([page.problems, page.states.at(-1)], [['discarded'], 'discarded']);
+      assert.equal(browser.requests.length, requests);
+      assert.deepEqual(keys.filter((key) => key.startsWith('ezcv_user:')), []);
+    }
+  });
+}

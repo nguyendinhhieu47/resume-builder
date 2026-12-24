@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
+import { useGuestHandover } from '@/components/guest-handover';
 import { snackbars } from '@/components/snackbar';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
@@ -164,33 +165,42 @@ export function useCoverLetter() {
 
   useEffect(() => {
     const flush = () => session.current?.saver.flush({ keepalive: true });
-    const onVisibility = () => (document.visibilityState === 'hidden' ? flush() : recheckAuthor());
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
     const onOnline = () => session.current?.saver.saveAgain();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       const now = session.current;
       if (now?.saver.hasUnsaved() && !isTextKept(now)) event.preventDefault();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', recheckAuthor);
     window.addEventListener('pagehide', flush);
     window.addEventListener('online', onOnline);
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', recheckAuthor);
       window.removeEventListener('pagehide', flush);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('beforeunload', onBeforeUnload);
       close();
     };
-  }, [close, recheckAuthor]);
+  }, [close]);
+
+  useGuestHandover({
+    owner: () => session.current?.owner,
+    onReturn: recheckAuthor,
+    onDiscarded: () => {
+      if (!session.current) return;
+      setSaveState('discarded');
+      problems.tell(session.current, 'discarded');
+    },
+  });
 
   useEffect(
     () =>
       subscribeAuthBroadcast((kind) => {
-        // Clearing here would take the letter's draft with it. Each account has its own data, and
-        // the workspace removes a guest's.
-        if (kind === 'login') return recheckAuthor();
+        // Clearing here would take the letter's draft with it, and each account has its own data.
+        if (kind === 'login') return;
         // Signed out in another tab: nothing may be written back to this browser.
         session.current?.saver.stop();
         close();
@@ -198,7 +208,7 @@ export function useCoverLetter() {
         router.replace(kind === 'logout' ? '/login' : '/dashboard');
         router.refresh();
       }),
-    [router, close, recheckAuthor],
+    [router, close],
   );
 
   const change = useCallback((updater: (letter: CoverLetterDetail) => CoverLetterDetail) => {
@@ -250,7 +260,7 @@ export function useCoverLetter() {
     const now = session.current;
     if (!now) return;
     const access = now.owner.access();
-    if (access === 'other-account') return problems.download(now);
+    if (access === 'other-account' || access === 'discarded') return problems.download(now);
     if (access === 'signed-out' || now.toldProblem === 'signed-out') return problems.signIn(now);
     now.toldProblem = null;
     now.saver.retry();

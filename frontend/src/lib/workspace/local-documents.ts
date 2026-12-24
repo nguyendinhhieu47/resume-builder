@@ -38,7 +38,7 @@ export function holdDocuments(owner: WorkOwner): DocumentsHolder {
   return {
     isCurrent: () => cleared === clearedBefore && getWorkspaceScope().prefix === prefix,
     scope: () => {
-      const isTakenOver = owner.isGuest && owner.access() === 'other-account';
+      const isTakenOver = owner.isGuest && owner.access() !== 'open';
       return cleared === clearedBefore && !isTakenOver ? owner.scope() : null;
     },
   };

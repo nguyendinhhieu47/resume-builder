@@ -40,7 +40,9 @@
     "guestLocalHint": "CV đang lưu trên máy này",
     "guestSharedHint": "CV chỉ được giữ đến khi bạn đóng tab này",
     "guestUnsavedHint": "Tạo tài khoản để không mất CV",
-    "clearGuestTitle": "Xóa phiên khách?"
+    "clearGuestTitle": "Xóa phiên khách?",
+    "guestWorkKept": "Tài khoản đã đăng nhập ở một thẻ khác và giữ lại dữ liệu khách. Nội dung đang mở giờ được lưu vào tài khoản đó.",
+    "guestWorkDeleted": "Dữ liệu khách đã bị xóa khỏi trình duyệt này ở một thẻ khác, nên nội dung đang mở không lưu được nữa. Hãy tải về nếu bạn còn cần."
   },
   "snackbar": {
     "regionLabel": "Thông báo"

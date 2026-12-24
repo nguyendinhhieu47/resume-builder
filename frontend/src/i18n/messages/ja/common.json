@@ -40,7 +40,9 @@
     "guestLocalHint": "履歴書はこの端末に保存中",
     "guestSharedHint": "履歴書はこのタブを閉じるまで保存",
     "guestUnsavedHint": "アカウントを作成すると履歴書を残せます",
-    "clearGuestTitle": "ゲストデータを消去しますか？"
+    "clearGuestTitle": "ゲストデータを消去しますか？",
+    "guestWorkKept": "別のタブでログインし、ゲストデータを引き継ぎました。ここで開いている内容は、今後そのアカウントに保存されます。",
+    "guestWorkDeleted": "別のタブでゲストデータがこのブラウザから削除されたため、ここで開いている内容はもう保存できません。必要な場合はダウンロードしてください。"
   },
   "snackbar": {
     "regionLabel": "通知"

@@ -15,6 +15,7 @@ import styles from './letter-top-bar.module.css';
 const SOLUTION_KEYS = {
   'signed-out': 'signIn',
   'other-account': 'downloadPdf',
+  discarded: 'downloadPdf',
   quota: 'retry',
   failed: 'retry',
 } as const;

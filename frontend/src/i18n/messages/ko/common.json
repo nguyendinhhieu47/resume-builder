@@ -40,7 +40,9 @@
     "guestLocalHint": "이력서가 이 기기에 저장됨",
     "guestSharedHint": "이력서는 이 탭을 닫을 때까지만 보관됨",
     "guestUnsavedHint": "계정을 만들면 이력서를 계속 보관할 수 있습니다",
-    "clearGuestTitle": "게스트 데이터를 삭제할까요?"
+    "clearGuestTitle": "게스트 데이터를 삭제할까요?",
+    "guestWorkKept": "다른 탭에서 계정에 로그인하면서 게스트 데이터를 유지했습니다. 여기에 열린 내용은 이제 그 계정에 저장됩니다.",
+    "guestWorkDeleted": "다른 탭에서 게스트 데이터가 이 브라우저에서 삭제되어, 여기에 열린 내용은 더 이상 저장할 수 없습니다. 필요하면 내려받아 주세요."
   },
   "snackbar": {
     "regionLabel": "알림"

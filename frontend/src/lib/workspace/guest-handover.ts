@@ -7,6 +7,8 @@
  */
 
 import type { JobApplication } from '@/contracts/job-tracker.contract';
+import { MOVES_KEY, movesScopeOf } from './document-moves';
+import { readHandover, writeHandover, type Handover } from './handover-note';
 import { getLocalDocuments, saveLocalDocuments } from './local-documents';
 import { applyUnsentPatch, type StoredDraft } from './local-edits';
 import { isOnlyHereFor } from './new-documents';
@@ -18,29 +20,41 @@ import {
   getWorkspaceScope,
   GUEST_CHOICE_KEY,
   joinLists,
+  isSharedPcMode,
   WORKSPACE_KEYS,
   type WorkspaceScope,
 } from './storage';
-import { readClientUserCookie, readLocalJson, writeLocalJson, type StoredDocumentRecord } from './types';
+import {
+  readClientUserCookie,
+  readLocalJson,
+  writeLocalJson,
+  type ClientUserCookie,
+  type StoredDocumentRecord,
+} from './types';
 
 interface GuestChoice {
-  kept: boolean;
+  /** Of the note for the other tabs, the same one however often the work is tried to move. */
+  id: string;
+  /** `null` when nobody was asked. */
+  kept: boolean | null;
   /** The guest's id on the server, if they had a session. */
   guestId: string | null;
 }
 
-/** Call it right before signing in or up, and with `null` when nothing was asked or it failed. */
+/** Call it right before signing in or up; `null` when there was nothing to ask about. */
 export function noteGuestChoice(kept: boolean | null): void {
-  if (kept === null) {
-    try {
-      window.localStorage.removeItem(GUEST_CHOICE_KEY);
-    } catch {
-      // Blocked storage: then nothing was written down either.
-    }
-    return;
-  }
   const user = readClientUserCookie();
-  writeLocalJson<GuestChoice>(GUEST_CHOICE_KEY, { kept, guestId: user?.isAnonymous ? user.id : null });
+  const guestId = user?.isAnonymous ? user.id : null;
+  writeLocalJson<GuestChoice>(GUEST_CHOICE_KEY, { id: crypto.randomUUID(), kept, guestId });
+}
+
+/** Nobody was signed in after all. */
+export function forgetGuestChoice(): void {
+  try {
+    window.localStorage.removeItem(GUEST_CHOICE_KEY);
+  } catch {
+    // Blocked storage: then nothing was written down either.
+  }
 }
 
 type Scopes = { from: WorkspaceScope; to: WorkspaceScope };
@@ -154,19 +168,59 @@ function moveWork(guestId: string | null): boolean {
   const scopes = { from: getGuestScope(), to: getWorkspaceScope() };
   const isMoved = [moveDocuments(scopes, guestId), moveApplications(scopes)];
   for (const key of listScopeKeys(scopes.from)) {
-    if (!NOT_BY_KEY.includes(key)) isMoved.push(moveKey(scopes, key));
+    if (NOT_BY_KEY.includes(key)) continue;
+    isMoved.push(moveKey(key === MOVES_KEY ? { from: scopes.from, to: movesScopeOf(scopes.to) } : scopes, key));
   }
   return isMoved.every(Boolean);
 }
 
-/** Call it when an account may have signed in, before its drafts are read. */
+/** Tells the other tabs, whose editors may still hold the guest's work. */
+function announce({ id, kept, guestId }: GuestChoice, user: ClientUserCookie): Handover {
+  const known = readHandover();
+  if (known?.id === id) return known;
+  const waiting = kept ? unsentDocuments(getGuestScope(), guestId).filter((doc) => doc.localEdit?.create) : [];
+  const handover: Handover = {
+    id,
+    kept,
+    account: { id: user.id, rememberMe: Boolean(user.rememberMe) },
+    guestId,
+    waiting: waiting.map((doc) => doc.id),
+    at: Date.now(),
+  };
+  writeHandover(handover);
+  return handover;
+}
+
+/** In shared computer mode each tab has a guest's part of its own, and follows the same choice once. */
+const TAB_KEY = 'ezcv_tab_handover';
+
+function isSettledHere(handover: Handover): boolean {
+  try {
+    return !isSharedPcMode() || window.sessionStorage.getItem(TAB_KEY) === handover.id;
+  } catch {
+    return true;
+  }
+}
+
+/** Call it when an account may have signed in, in this tab or another, before its drafts are read. */
 export function settleGuestWork(): void {
   if (typeof window === 'undefined') return;
   const user = readClientUserCookie();
+  if (!user || user.isAnonymous) return;
   const choice = readLocalJson<GuestChoice | null>(GUEST_CHOICE_KEY, null);
-  if (!user || user.isAnonymous || !choice) return;
+  // Before anything moves, so that nothing is written behind it.
+  const handover = choice ? announce(choice, user) : readHandover();
+  if (!handover || handover.account?.id !== user.id || handover.kept === null) return forgetGuestChoice();
+  if (!choice && isSettledHere(handover)) return;
   // Tried again at the next visit when it did not fit.
-  if (choice.kept === true && !moveWork(choice.guestId)) return;
+  if (handover.kept && !moveWork(handover.guestId)) return;
   // The choice goes with it.
   clearGuestWorkspaceClientData();
+  // The browser may have been full before.
+  if (readHandover()?.id !== handover.id) writeHandover(handover);
+  try {
+    window.sessionStorage.setItem(TAB_KEY, handover.id);
+  } catch {
+    // Blocked storage: then there was nothing of a guest in it.
+  }
 }

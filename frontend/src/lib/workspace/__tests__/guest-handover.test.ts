@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach, type TestContext } from 'node:test';
 
-import { resolveSourceImports, skipRetryPauses, stubBrowser } from './stub-browser.ts';
+import { memoryStorage, resolveSourceImports, skipRetryPauses, stubBrowser } from './stub-browser.ts';
 import { offline, stubServer } from './stub-server.ts';
 
 resolveSourceImports();
-const { noteGuestChoice, settleGuestWork } = await import('../guest-handover.ts');
+const { forgetGuestChoice, noteGuestChoice, settleGuestWork } = await import('../guest-handover.ts');
 const repo = await import('../documents-repo.ts');
 const apps = await import('../applications-repo.ts');
 const storage = await import('../storage.ts');
@@ -108,12 +108,50 @@ test('nothing moves and nothing is deleted without a choice, or after a refused 
   noteGuestChoice(true);
   // Nobody is signed in yet.
   settleGuestWork();
-  noteGuestChoice(null);
+  forgetGuestChoice();
   const before = guestKeys(browser);
   become(ANN, false);
   settleGuestWork();
   assert.deepEqual(guestKeys(browser), before);
+  // Signed in where there was nothing to ask about.
+  noteGuestChoice(null);
+  settleGuestWork();
+  assert.deepEqual(guestKeys(browser), before);
   assert.deepEqual(await repo.fetchWorkspaceDocuments(), []);
+});
+
+test('in shared computer mode each tab moves or deletes its own part', async (t) => {
+  for (const kept of [true, false]) {
+    const browser = stubBrowser(t);
+    const server = stubServer(browser);
+    server.before = offline;
+    const tabs = [browser.session, memoryStorage()];
+    for (const [index, tab] of tabs.entries()) {
+      browser.session = tab;
+      storage.setSharedPcMode(true);
+      await make(`CV ${index}`);
+    }
+    browser.session = tabs[0];
+    noteGuestChoice(kept);
+    server.before = null;
+    server.signIn({ id: 'ann' });
+    settleGuestWork();
+    browser.session = tabs[1];
+    settleGuestWork();
+    const listed = await repo.fetchWorkspaceDocuments();
+    assert.deepEqual(listed.map((doc) => doc.title), kept ? ['CV 1'] : []);
+    // Once: what a guest makes in this tab after that is not covered by the choice.
+    browser.signIn(null);
+    continueAsGuest();
+    storage.setSharedPcMode(true);
+    assert.ok(storage.writeScopedRaw(activeDraft, '{"id":"x"}'));
+    server.signIn({ id: 'ann' });
+    settleGuestWork();
+    assert.ok(guestKeys(browser).some((key) => key.includes(activeDraft)));
+    for (const tab of tabs) tab.clear();
+    storage.clearAllWorkspaceClientData();
+    continueAsGuest();
+  }
 });
 
 test('the account keeps its own work; two unsent CV drafts are both kept', async (t) => {

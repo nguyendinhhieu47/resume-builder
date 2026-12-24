@@ -50,14 +50,15 @@ export function createCvSaver(deps: CvSaverDeps) {
   const { session, writeLog, writeMirror, noteServerVersion } = deps;
   const isAuthorHere = () => session.owner.access() === 'open';
 
-  /** For anybody but the author an answer says nothing about the CV, only that they are gone. */
-  const refused = (httpStatus: number | null, stored: boolean): SaveOutcome =>
-    resolveSaveOutcome({
-      savedOnServer: false,
-      hasSession: true,
-      httpStatus: isAuthorHere() ? httpStatus : 401,
-      stored,
-    });
+  /**
+   * For anybody but the author an answer says nothing about the CV, only that they are gone. What
+   * a guest did not keep has no author to wait for: it is refused for good.
+   */
+  const refused = (httpStatus: number | null, stored: boolean): SaveOutcome => {
+    const access = session.owner.access();
+    const status = access === 'open' ? httpStatus : access === 'discarded' ? 403 : 401;
+    return resolveSaveOutcome({ savedOnServer: false, hasSession: true, httpStatus: status, stored });
+  };
 
   /**
    * 409: our own earlier save whose answer we missed, a newer version with the content we have

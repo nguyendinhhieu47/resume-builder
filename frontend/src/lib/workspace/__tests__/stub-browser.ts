@@ -22,7 +22,7 @@ export function resolveSourceImports(): void {
   });
 }
 
-function memoryStorage(): Storage {
+export function memoryStorage(): Storage {
   const store = new Map<string, string>();
   return {
     get length() {
@@ -46,6 +46,7 @@ export function skipRetryPauses(t: { after: (fn: () => void) => void }): void {
 
 export interface StubBrowser {
   local: Storage;
+  /** Of the tab in front: a test may put another tab's here. */
   session: Storage;
   /** `null` signs out. */
   signIn: (user: { id: string; isAnonymous?: boolean; rememberMe?: boolean } | null) => void;
@@ -78,7 +79,13 @@ export function stubBrowser(t: { after: (fn: () => void) => void }): StubBrowser
     },
   };
   g.document = doc;
-  g.window = { localStorage: browser.local, sessionStorage: browser.session, dispatchEvent: () => true };
+  g.window = {
+    localStorage: browser.local,
+    get sessionStorage() {
+      return browser.session;
+    },
+    dispatchEvent: () => true,
+  };
   g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const [method, path] = [init?.method ?? 'GET', String(input)];
     browser.requests.push(`${method} ${path}`);

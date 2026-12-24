@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
+import { useGuestHandover } from '@/components/guest-handover';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { registerWorkspaceCleanupHook, resolveMigratedDocumentId } from '@/lib/workspace-store';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
@@ -196,27 +197,33 @@ export function useCvSave(input: UseCvSaveInput) {
       clearSaveTimer();
       queueRef.current?.flush();
     };
-    /** Saving goes on when the author is back, for example after signing in in another tab. */
-    const recheckAuthor = () => {
-      if (!waitsForAuthor.current || sessionRef.current.owner.access() !== 'open') return;
-      waitsForAuthor.current = false;
-      queueRef.current?.retry();
-    };
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushNow();
-      else recheckAuthor();
     };
-    window.addEventListener('focus', recheckAuthor);
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', flushNow);
     window.addEventListener('beforeunload', flushMirrorForUnload);
     return () => {
-      window.removeEventListener('focus', recheckAuthor);
       window.removeEventListener('beforeunload', flushMirrorForUnload);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', flushNow);
     };
   }, [clearSaveTimer, flushMirrorForUnload]);
+
+  useGuestHandover({
+    owner: () => sessionRef.current.owner,
+    /** Saving goes on when the author is back, for example after signing in in another tab. */
+    onReturn: () => {
+      if (!waitsForAuthor.current || sessionRef.current.owner.access() !== 'open') return;
+      waitsForAuthor.current = false;
+      queueRef.current?.retry();
+    },
+    onDiscarded: (tell) => {
+      tell();
+      // The status then says that it is not saved.
+      setCv({ __op: 'markUnsaved' });
+    },
+  });
 
   useEffect(() => {
     const session = sessionRef.current;

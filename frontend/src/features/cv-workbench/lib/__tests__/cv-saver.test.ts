@@ -7,6 +7,7 @@ import { resolveSourceImports, stubBrowser, type StubBrowser } from '../../../..
 resolveSourceImports();
 const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts');
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
+const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
 const { createWriteLog } = await import('../document-sync.ts');
 const { writeDraft } = await import('../draft-store.ts');
 const { createSaveSession } = await import('../save-session.ts');
@@ -152,6 +153,23 @@ test('a guest goes on as another guest', async (t) => {
     return { status: 201, body: { user: { id: 'guest-1' } } };
   };
   assert.equal((await edit('một')).status, 'saved');
+});
+
+test('a guest\'s open CV after somebody signed in in another tab', async (t) => {
+  for (const kept of [true, false]) {
+    const browser = stubBrowser(t);
+    browser.signIn({ id: 'guest-0', isAnonymous: true });
+    const { edit } = builder('doc-1');
+    noteGuestChoice(kept);
+    browser.signIn(ANN);
+    settleGuestWork();
+    browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+    const outcome = await edit('gõ sau');
+    // Signing in would not bring back what was not kept.
+    assert.deepEqual([outcome.status, outcome.errorKind], kept ? ['saved', null] : ['error', 'other']);
+    assert.equal(outcome.autoRetry, false);
+    assert.equal(browser.requests.length, kept ? 1 : 0);
+  }
 });
 
 /** Two builders of one CV over a server with versions, as the hook opens them. */

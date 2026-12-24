@@ -12,7 +12,7 @@ import type { WorkOwner } from '@/lib/workspace/work-owner';
 /** Browsers refuse a keepalive request with a larger body. */
 const KEEPALIVE_LIMIT = 60_000;
 
-export type SaveProblem = 'signed-out' | 'other-account' | 'quota' | 'failed';
+export type SaveProblem = 'signed-out' | 'other-account' | 'discarded' | 'quota' | 'failed';
 
 const hasStatus = (error: unknown, status: number) => error instanceof ApiError && error.status === status;
 

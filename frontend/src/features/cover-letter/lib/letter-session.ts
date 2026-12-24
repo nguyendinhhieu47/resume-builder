@@ -100,9 +100,9 @@ export function takeOverLetter(documentIds: string[], owner: WorkOwner): LetterD
   return null;
 }
 
-/** A guest's drafts are removed from this browser once an account is signed in. */
+/** A guest's drafts can be removed from this browser once an account is signed in. */
 export const isTextKept = ({ isDraftKept, owner }: LetterSession) =>
-  isDraftKept && !(owner.isGuest && owner.access() === 'other-account');
+  isDraftKept && !(owner.isGuest && owner.access() !== 'open');
 
 type Identity = Pick<LetterSession, 'letter'> & { cameFrom?: string };
 

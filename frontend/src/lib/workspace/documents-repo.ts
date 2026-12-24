@@ -2,7 +2,8 @@ import type { CvContent, CvVersionSnapshot, DesignConfig } from '@/contracts/cv.
 import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
-import { findDocumentMove, resolveMigratedDocumentId } from './document-moves';
+import { findDocumentMove, resolveMigratedDocumentId, waitForDocumentMove } from './document-moves';
+import { isSentElsewhere } from './handover-note';
 import {
   getLocalDocuments,
   holdDocuments,
@@ -205,7 +206,11 @@ export async function saveWorkspaceDocument(
   // The unload/keepalive path must fire immediately; never await a session refresh there.
   if (!options?.keepalive) await ensureSession();
   checkAuthor(owner);
-  const move = findDocumentMove(id);
+  let move = findDocumentMove(id);
+  if (!move && !options?.keepalive && isSentElsewhere(id) && !getLocalDocuments().some((d) => d.id === id)) {
+    move = await waitForDocumentMove(id);
+    checkAuthor(owner);
+  }
   const targetId = move?.to ?? id;
   // A timestamp known for the old id says nothing about the imported copy; its own one does.
   const change =

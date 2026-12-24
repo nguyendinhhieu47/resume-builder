@@ -4,11 +4,12 @@ import { useRef, useState, useSyncExternalStore, useTransition, type FormEvent }
 import { unstable_rethrow } from 'next/navigation';
 
 import {
+  broadcastAuthEvent,
   getClientSessionSnapshot,
   getServerSessionSnapshot,
   subscribeClientSession,
 } from '@/lib/auth/client-session';
-import { noteGuestChoice, settleGuestWork } from '@/lib/workspace/guest-handover';
+import { forgetGuestChoice, noteGuestChoice, settleGuestWork } from '@/lib/workspace/guest-handover';
 
 import type { AuthActionResult } from '../actions/auth.action';
 import {
@@ -20,6 +21,13 @@ import {
 } from '../lib/auth-form';
 
 const subscribeNothing = () => () => {};
+
+/** Before the next page reads the account's drafts, and before the other tabs look. */
+function finishSignIn(): void {
+  settleGuestWork();
+  const user = getClientSessionSnapshot();
+  if (user && !user.isAnonymous) broadcastAuthEvent('login');
+}
 
 interface AuthFormOptions<Values, Extra> {
   initial: Values;
@@ -101,18 +109,17 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
         noteGuestChoice(keepsGuestWork({ isGuest }, extra));
         const result = await send(values, extra);
         if (!result.success) {
-          noteGuestChoice(null);
+          forgetGuestChoice();
           setFormError(authErrorKey(result.error, fallbackError));
         } else {
-          settleGuestWork();
+          finishSignIn();
           onSuccess?.();
         }
       } catch (error) {
-        // Signed in: before the next page reads the account's drafts.
-        settleGuestWork();
         // The action's redirect arrives as a thrown error and must reach the router.
+        finishSignIn();
         unstable_rethrow(error);
-        noteGuestChoice(null);
+        forgetGuestChoice();
         setFormError('serviceUnavailable');
       }
     });
