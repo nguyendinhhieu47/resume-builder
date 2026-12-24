@@ -28,9 +28,13 @@ function sources(): string[] {
   );
 }
 
-/** Scans src/ once: every variable defined, and every variable used with the last file using it. */
-function scan(): { defined: Set<string>; used: Map<string, string> } {
+/**
+ * Scans src/ once: every variable defined, those defined in a CSS module, and every variable used;
+ * the maps keep the last file seen.
+ */
+function scan() {
   const defined = new Set<string>();
+  const moduleDefined = new Map<string, string>();
   const used = new Map<string, string>();
 
   for (const file of sources()) {
@@ -39,12 +43,24 @@ function scan(): { defined: Set<string>; used: Map<string, string> } {
     if (isCss) text = text.replace(/\/\*[\s\S]*?\*\//g, '');
     for (const match of text.matchAll(isCss ? CSS_DEFINITION : TS_DEFINITION)) {
       defined.add(match[1] ?? match[2]);
+      if (file.endsWith('.module.css')) moduleDefined.set(match[1] ?? match[2], file);
     }
     for (const [, name] of text.matchAll(USE)) used.set(name, file);
   }
 
-  return { defined, used };
+  return { defined, moduleDefined, used };
 }
+
+// A module's custom property is there to be read: one that nothing reads is a misspelled override
+// (`--buton-height`) or a leftover. The limit: a misspelling that happens to be the name of a
+// variable read somewhere else still passes, because names are not tied to their component.
+test('every custom property defined in a CSS module is read somewhere', () => {
+  const { used, moduleDefined } = scan();
+  const unread = [...moduleDefined]
+    .filter(([name]) => !used.has(name))
+    .map(([name, file]) => `${name} (defined in ${file.replace(/\\/g, '/')})`);
+  assert.deepEqual(unread.sort(), []);
+});
 
 test('every CSS variable that is used is defined somewhere', () => {
   const { defined, used } = scan();

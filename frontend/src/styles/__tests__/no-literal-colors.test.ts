@@ -6,7 +6,38 @@ import { fileURLToPath } from 'node:url';
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url));
 
-const COLOR = /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/;
+const LITERAL = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/;
+
+// The CSS named colours. `transparent` and `currentColor` are not here: they carry no colour.
+const NAMED = (
+  'aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet ' +
+  'brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan ' +
+  'darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta ' +
+  'darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue ' +
+  'darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey ' +
+  'dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray ' +
+  'green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush ' +
+  'lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray ' +
+  'lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray ' +
+  'lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon ' +
+  'mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue ' +
+  'mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin ' +
+  'navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen ' +
+  'paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple ' +
+  'rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna ' +
+  'silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle ' +
+  'tomato turquoise violet wheat white whitesmoke yellow yellowgreen'
+).split(' ');
+// Not part of a longer name, such as `--md-ref-palette-red40` or `white-space`.
+const NAMED_COLOR = new RegExp(`(?<![\\w-])(?:${NAMED.join('|')})(?![\\w-])`, 'i');
+
+// A declaration; its value ends at `;` or `}`, so a selector such as `a:hover {` is not one.
+const CSS_DECLARATION = /[\w-]+\s*:\s*([^;{}]+)(?=[;}])/g;
+// In TypeScript a named colour counts after a property or attribute that takes a colour, on the
+// same line. A name passed any other way (a variable, a function argument) is not seen.
+const TS_COLOR_PROPERTY =
+  /(?:[\w-]*[cC]olor|\bbackground|\bborder(?:Top|Right|Bottom|Left)?|\boutline|\bfill|\bstroke|[sS]hadow|fillStyle|strokeStyle)['"]?\s*[:=](?!=)(.*)/;
+const STRING = /(['"`])(?:(?!\1).)*\1/g;
 
 interface Allowance {
   reason: string;
@@ -43,22 +74,78 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'shows the approved mockup colours beside the generated ones',
     only: /hex: '#(3d5afe|dde1ff|d8f08f|ffdcb0|f2dbff|ebe9f2)'/g,
   },
+  'styles/components.css': {
+    reason: 'the alpha of a fading mask, not a visible colour',
+    only: /black (?:8|92)%/g,
+  },
+  'features/cv-workbench/lib/templates.ts': {
+    reason: 'CV template data: the colours of the document',
+    only: /themeColor: '#[0-9a-f]{6}'|\(`#[0-9a-f]{6}`\)/g,
+  },
+  'features/cv-workbench/lib/templates-photo.ts': {
+    reason: 'CV template data: the colours of the document',
+    only: /themeColor: '#[0-9a-f]{6}'/g,
+  },
+  'features/cv-workbench/lib/export-utils.ts': {
+    reason: 'style sheet of the exported Word document',
+    only: /color:#111;|solid #333;/g,
+  },
+  'features/cover-letter/lib/export-cover-letter.ts': {
+    reason: 'style sheet of the exported letter',
+    only: /color: #(?:111827|4b5563);|solid #d1d5db;/g,
+  },
+  'features/cv-workbench/lib/avatar-utils.ts': {
+    reason: 'white behind a transparent CV photo saved as JPEG',
+    only: /ctx\.fillStyle = '#ffffff'/g,
+  },
   'components/ghost-fibers/': { reason: 'canvas effect with its own palette' },
   'components/ui/shutter-glyph-footer.tsx': { reason: 'mixes its colours from hex values' },
 };
 
-function sources(): { file: string; lines: string[] }[] {
+interface Line {
+  text: string;
+  /** The values on this line that may name a colour. */
+  values: string;
+}
+
+/** For each line of a stylesheet, what stands in value position, without strings and url(). */
+function cssValues(text: string): string[] {
+  const values = text.split('\n').map(() => '');
+  for (const match of text.matchAll(CSS_DECLARATION)) {
+    const value = match[1].replace(STRING, '').replace(/url\([^)]*\)/g, '');
+    const start = match.index + match[0].length - match[1].length;
+    const first = text.slice(0, start).split('\n').length - 1;
+    value.split('\n').forEach((part, index) => {
+      values[first + index] += ` ${part}`;
+    });
+  }
+  return values;
+}
+
+/** The strings that follow a colour property on a line of TypeScript. */
+function tsValues(line: string): string {
+  return line.match(TS_COLOR_PROPERTY)?.[1].match(STRING)?.join(' ') ?? '';
+}
+
+function sources(): { file: string; lines: Line[] }[] {
   return readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     .map((file) => file.replace(/\\/g, '/'))
-    .filter((file) => ['.css', '.tsx'].includes(extname(file)) && !/(^|\/)__tests__\//.test(file))
+    .filter(
+      (file) =>
+        ['.css', '.ts', '.tsx'].includes(extname(file)) && !/(^|\/)__tests__\//.test(file),
+    )
     .map((file) => {
+      const isCss = extname(file) === '.css';
       // Comments are blanked rather than removed so line numbers stay true.
-      const comments =
-        extname(file) === '.css' ? /\/\*[\s\S]*?\*\//g : /\/\*[\s\S]*?\*\/|(?<![:\\'"])\/\/.*/g;
-      const text = readFileSync(join(SRC, file), 'utf8').replace(comments, (comment) =>
-        comment.replace(/[^\n]/g, ''),
-      );
-      return { file, lines: text.split('\n') };
+      const comments = isCss ? /\/\*[\s\S]*?\*\//g : /\/\*[\s\S]*?\*\/|(?<![:\\'"])\/\/.*/g;
+      const text = readFileSync(join(SRC, file), 'utf8')
+        .replace(/\r\n/g, '\n')
+        .replace(comments, (comment) => comment.replace(/[^\n]/g, ''));
+      const values = isCss ? cssValues(text) : undefined;
+      const lines = text
+        .split('\n')
+        .map((line, index) => ({ text: line, values: values ? values[index] : tsValues(line) }));
+      return { file, lines };
     });
 }
 
@@ -69,27 +156,43 @@ function allowanceFor(file: string): Allowance | undefined {
   return key ? ALLOWED[key] : undefined;
 }
 
-function hits(matches: (line: string, file: string) => boolean): string[] {
+function hits(matches: (line: Line, file: string) => boolean): string[] {
   return sources().flatMap(({ file, lines }) =>
     lines.flatMap((line, index) =>
-      matches(line, file) ? [`${file}:${index + 1}  ${line.trim()}`] : [],
+      matches(line, file) ? [`${file}:${index + 1}  ${line.text.trim()}`] : [],
     ),
   );
 }
 
+const isColor = ({ text, values }: Line) => LITERAL.test(text) || NAMED_COLOR.test(values);
+
+test('the named-colour check reads values, not names', () => {
+  assert.deepEqual(
+    cssValues('.a:hover {\n  color: red;\n  white-space: nowrap;\n  border: 1px solid\n    var(--x-red40);\n}').map(
+      (value) => NAMED_COLOR.test(value),
+    ),
+    [false, true, false, false, false, false],
+  );
+  assert.ok(NAMED_COLOR.test(tsValues("style={{ color: on ? 'White' : undefined }}")));
+  assert.ok(NAMED_COLOR.test(tsValues('<path fill="black" />')));
+  assert.ok(!NAMED_COLOR.test(tsValues("tone: 'tomato', status === 'red'")));
+});
+
 test('no colour is written by hand outside the token files', () => {
   const literals = hits((line, file) => {
     const allowance = allowanceFor(file);
-    if (!allowance) return COLOR.test(line);
-    return allowance.only ? COLOR.test(line.replace(allowance.only, '')) : false;
+    if (!allowance) return isColor(line);
+    if (!allowance.only) return false;
+    const strip = (part: string) => part.replace(allowance.only!, '');
+    return isColor({ text: strip(line.text), values: strip(line.values) });
   });
   assert.deepEqual(literals, []);
 });
 
 test('no glass or prism styling is left', () => {
   const leftovers = hits(
-    (line, file) =>
-      !file.startsWith('components/ghost-fibers/') && /backdrop-filter|prism-/i.test(line),
+    ({ text }, file) =>
+      !file.startsWith('components/ghost-fibers/') && /backdrop-filter|prism-/i.test(text),
   );
   assert.deepEqual(leftovers, []);
 });
