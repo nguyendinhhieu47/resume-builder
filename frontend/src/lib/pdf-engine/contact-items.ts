@@ -136,3 +136,21 @@ export function splitBreakableChunks(value: string): string[] {
   if (current) chunks.push(current);
   return chunks;
 }
+
+export interface DetailTextLine {
+  text: string;
+  /** A word too long for a side column, typically a link. */
+  isLongWord: boolean;
+}
+
+/** Puts each very long word on a line of its own; the words around it stay together. */
+export function splitLongWords(value: string): DetailTextLine[] {
+  const lines: DetailTextLine[] = [];
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const isLongWord = splitBreakableChunks(word).length > 1;
+    const last = lines.at(-1);
+    if (!isLongWord && last && !last.isLongWord) last.text += ` ${word}`;
+    else lines.push({ text: word, isLongWord });
+  }
+  return lines;
+}

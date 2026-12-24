@@ -3,6 +3,7 @@ import { View, Text } from '@formepdf/react';
 import type { CvContent, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
+import { buildDetailLine } from './pdf-detail-line';
 import {
   BulletRows,
   SectionHeading,
@@ -11,7 +12,7 @@ import {
   renderSkillPills,
   renderTimelineEntry,
 } from './pdf-primitives';
-import { readableSidebarInk, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
+import { readableSidebarInk, visiblePillBg, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
 import {
   isLightHex,
   mixHex,
@@ -114,12 +115,13 @@ function resolveSectionTheme(
 
   const darkSidebar = spec.sidebarStyle === 'solid-dark' || spec.isDarkPaper;
   const titleInk = readableSidebarInk(spec.id, palette.secTitleInk, sBg);
+  const pillBg = isSolid ? palette.accentSoft : visiblePillBg(palette.pillBg, sBg);
   return {
     bodyInk: sInk,
     subInk: sSub,
     secTitleInk: titleInk,
     secRule: palette.secRule,
-    pillBg: isSolid ? palette.accentSoft : palette.pillBg,
+    pillBg,
     pillInk: isSolid ? sInk : palette.pillInk,
     barFill: titleInk,
     barTrack: darkSidebar ? mixHex(sBg, '#ffffff', 0.82) : mixHex(sBg, '#09090b', 0.88),
@@ -1431,41 +1433,17 @@ export function buildResumePdfSections({
               )
             : null}
         </View>
-        {(c.issuer || c.description) && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}>
-            {tagPdfField(
-              pdfFieldKeys.itemField('certifications', certId, 'issuer'),
-              {
-                fontCategory,
-                fontSizePt: subFs,
-                fontStyle: 'italic',
-                color: certTheme.subInk,
-                bgColor: certTheme.bgColor,
-                editorKind: 'inline',
-              },
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: certTheme.subInk }}>
-                {c.issuer}
-              </Text>
-            )}
-            {c.description
-              ? tagPdfField(
-                  pdfFieldKeys.itemField('certifications', certId, 'description'),
-                  {
-                    fontCategory,
-                    fontSizePt: subFs,
-                    fontStyle: 'italic',
-                    color: certTheme.subInk,
-                    bgColor: certTheme.bgColor,
-                    textAlign: 'right',
-                    editorKind: 'inline',
-                  },
-                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: certTheme.subInk }}>
-                    {c.description}
-                  </Text>
-                )
-              : null}
-          </View>
-        )}
+        {buildDetailLine({
+          sectionKey: 'certifications',
+          itemId: certId,
+          first: { field: 'issuer', value: c.issuer },
+          second: { field: 'description', value: c.description },
+          isNarrow: isTwoCol && sidebarKeys.has('certifications'),
+          fontSize: subFs,
+          ink: certTheme.subInk,
+          bgColor: certTheme.bgColor,
+          fontCategory,
+        })}
       </View>
     );
   });
@@ -1530,41 +1508,17 @@ export function buildResumePdfSections({
               )
             : null}
         </View>
-        {(a.awarder || a.url) && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}>
-            {tagPdfField(
-              pdfFieldKeys.itemField('awards', awardId, 'awarder'),
-              {
-                fontCategory,
-                fontSizePt: subFs,
-                fontStyle: 'italic',
-                color: awardTheme.subInk,
-                bgColor: awardTheme.bgColor,
-                editorKind: 'inline',
-              },
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: awardTheme.subInk }}>
-                {a.awarder}
-              </Text>
-            )}
-            {a.url
-              ? tagPdfField(
-                  pdfFieldKeys.itemField('awards', awardId, 'url'),
-                  {
-                    fontCategory,
-                    fontSizePt: subFs,
-                    fontStyle: 'italic',
-                    color: awardTheme.subInk,
-                    bgColor: awardTheme.bgColor,
-                    textAlign: 'right',
-                    editorKind: 'inline',
-                  },
-                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: awardTheme.subInk }}>
-                    {a.url}
-                  </Text>
-                )
-              : null}
-          </View>
-        )}
+        {buildDetailLine({
+          sectionKey: 'awards',
+          itemId: awardId,
+          first: { field: 'awarder', value: a.awarder },
+          second: { field: 'url', value: a.url },
+          isNarrow: isTwoCol && sidebarKeys.has('awards'),
+          fontSize: subFs,
+          ink: awardTheme.subInk,
+          bgColor: awardTheme.bgColor,
+          fontCategory,
+        })}
         {a.description
           ? tagPdfField(
               pdfFieldKeys.itemField('awards', awardId, 'description'),

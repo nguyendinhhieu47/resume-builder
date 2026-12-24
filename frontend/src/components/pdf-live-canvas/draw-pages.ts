@@ -49,8 +49,9 @@ export async function drawPages(blob: Blob, zoom: number, isStale: () => boolean
       const cssViewport = page.getViewport({ scale: cssScale });
       const viewport = page.getViewport({ scale: cssScale * dpr });
       const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(viewport.width);
-      canvas.height = Math.ceil(viewport.height);
+      // Rounded down: a last row the page only half covers would be a white line on dark paper.
+      canvas.width = Math.floor(viewport.width);
+      canvas.height = Math.floor(viewport.height);
       const canvasContext = canvas.getContext('2d');
       if (!canvasContext) throw new Error('The browser gave no canvas to draw on');
       await page.render({ canvasContext, viewport }).promise;

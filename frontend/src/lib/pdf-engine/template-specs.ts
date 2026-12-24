@@ -678,10 +678,10 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     defaultLineHeight: 1.36,
     defaultMarginMm: 15,
     defaultBaseFontSize: 10,
-    colors: lightColors('#d97706', {
+    colors: lightColors('#b06005', {
       nameInk: '#ffffff',
       rule: '#fde68a',
-      headerBg: '#d97706',
+      headerBg: '#b06005',
       headerInk: '#ffffff',
     }),
   },

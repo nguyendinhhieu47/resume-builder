@@ -133,7 +133,7 @@ export const PHOTO_TEMPLATE_SPECS: Record<PhotoTemplateId, TemplateStyleSpec> = 
     defaultAvatarShape: 'square',
     avatarSizePt: 104,
     nameUppercase: true,
-    colors: solidSidebar('#2f7383'),
+    colors: solidSidebar('#2f7383', { sidebarSubInk: '#e4edf0' }),
   }),
   'photo-elegant': photoSpec('photo-elegant', {
     columns: 2,
@@ -196,7 +196,7 @@ export const PHOTO_TEMPLATE_SPECS: Record<PhotoTemplateId, TemplateStyleSpec> = 
     contactStyle: 'icon-rows',
     defaultAvatarShape: 'circle',
     avatarSizePt: 84,
-    colors: tintedSidebar('#c9788a', { sidebarBg: '#f6e1e6', sidebarInk: '#3f2a30' }),
+    colors: tintedSidebar('#bb7081', { sidebarBg: '#f6e1e6', sidebarInk: '#3f2a30', sidebarSubInk: '#905562' }),
   }),
   'photo-sunrise': photoSpec('photo-sunrise', {
     columns: 2,
@@ -210,7 +210,7 @@ export const PHOTO_TEMPLATE_SPECS: Record<PhotoTemplateId, TemplateStyleSpec> = 
     contactStyle: 'icon-inline',
     defaultAvatarShape: 'circle',
     avatarSizePt: 70,
-    colors: lightColors('#e07a2f'),
+    colors: lightColors('#b55d1a'),
   }),
   'photo-burgundy': photoSpec('photo-burgundy', {
     columns: 2,
@@ -255,7 +255,7 @@ export const PHOTO_TEMPLATE_SPECS: Record<PhotoTemplateId, TemplateStyleSpec> = 
     contactStyle: 'icon-rows',
     defaultAvatarShape: 'circle',
     avatarSizePt: 84,
-    colors: solidSidebar('#2f80d1'),
+    colors: solidSidebar('#2a74bd', { sidebarSubInk: '#f6fafe' }),
   }),
   'photo-lavender': photoSpec('photo-lavender', {
     columns: 2,

@@ -32,7 +32,7 @@ import {
   resolvePdfPalette,
   type ResumePdfLabels,
 } from './pdf-theme';
-import { computeSidebarStripe, encodeStripePng } from './sidebar-stripe';
+import { computeSidebarStripe, encodePlainPng, encodeStripePng } from './sidebar-stripe';
 import { getTemplateSpec } from './template-specs';
 import { isPhotoHeaderStyle, resolveTwoColGapPt, templateSidebarKeys } from './photo-layout';
 
@@ -142,6 +142,7 @@ export function buildResumeFormeDocument({
     (spec.sidebarStyle === 'tinted' ||
       spec.sidebarStyle === 'solid-primary' ||
       spec.sidebarStyle === 'solid-dark');
+  // Only an image reaches the paper: the engine draws nothing for the `backgroundColor` of a page.
   const pageBackgroundImage = sidebarBleed
     ? encodeStripePng({
         pageWidthPt,
@@ -155,7 +156,9 @@ export function buildResumeFormeDocument({
         stripeHex: palette.sidebarBg || palette.pageBg,
         pageHex: palette.pageBg,
       })
-    : undefined;
+    : spec.isDarkPaper
+      ? encodePlainPng(palette.pageBg)
+      : undefined;
 
   const sidebarBorderStyle =
     spec.sidebarStyle === 'bordered'

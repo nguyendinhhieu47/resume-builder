@@ -456,7 +456,8 @@ export function buildResumeHeader({
                 bgColor: bg,
                 editorKind: 'inline',
               },
-              <Text style={{ fontSize: baseFs + 0.5, fontWeight: 'bold', color: palette.hdrRule }}>
+              // Takes what the contacts leave, so that these keep the width their lines are packed for.
+              <Text style={{ flex: 1, fontSize: baseFs + 0.5, fontWeight: 'bold', color: palette.hdrRule }}>
                 {personalInfo.title}
               </Text>
             )

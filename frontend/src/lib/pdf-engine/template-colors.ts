@@ -34,6 +34,12 @@ export function isLightHex(hex: string): boolean {
   return lum > 0.62;
 }
 
+/** Largest difference between two colours in one of red, green and blue (0 to 255). */
+export function channelDistance(hexA: string, hexB: string): number {
+  const b = parseHexRgb(hexB);
+  return Math.max(...parseHexRgb(hexA).map((channel, index) => Math.abs(channel - b[index])));
+}
+
 function relativeLuminance(hex: string): number {
   const [r, g, b] = parseHexRgb(hex).map((c) => {
     const v = c / 255;

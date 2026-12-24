@@ -7,7 +7,7 @@
 import type { AppLocale } from '../../i18n/locales.ts';
 import type { PdfFontCategory } from './forme-client';
 import { getTemplateSpec, isLightHex, mixHex } from './template-specs.ts';
-import { ensureContrast } from './template-colors.ts';
+import { channelDistance, ensureContrast } from './template-colors.ts';
 import { isPhotoTemplate } from './template-specs-photo.ts';
 
 export interface ResumePdfLabels {
@@ -70,6 +70,11 @@ export interface PdfPalette {
  */
 export function readableSidebarInk(templateId: string, ink: string, sidebarBg: string): string {
   return isPhotoTemplate(templateId) ? ensureContrast(ink, sidebarBg) : ink;
+}
+
+/** A pill in nearly the colour of the column behind it has no edge; white shows there. */
+export function visiblePillBg(pillBg: string, columnBg: string): string {
+  return channelDistance(pillBg, columnBg) < 12 ? '#ffffff' : pillBg;
 }
 
 export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette {

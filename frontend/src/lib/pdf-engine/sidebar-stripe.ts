@@ -121,3 +121,8 @@ export function encodeStripePng(input: StripePngInput): string {
   ]);
   return `data:image/png;base64,${toBase64(png)}`;
 }
+
+/** The same for one colour over the whole page, as the dark papers need. */
+export function encodePlainPng(hex: string): string {
+  return encodeStripePng({ pageWidthPt: 1, startPt: 0, endPt: 1, stripeHex: hex, pageHex: hex, widthPx: 2 });
+}
