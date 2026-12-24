@@ -93,3 +93,21 @@ test('attention is told apart from warning and error', () => {
     }
   }
 });
+
+// The footer needs hex values (it mixes them), so it keeps copies of two roles.
+test('the footer colours match the tokens', () => {
+  const source = readFileSync(
+    new URL('../../components/ui/shutter-glyph-footer.tsx', import.meta.url),
+    'utf8',
+  );
+  const tokens = buildTokens();
+  for (const theme of THEMES) {
+    const copy = source.match(
+      new RegExp(`${theme}: \\{ background: "(#[0-9a-f]{6})", ink: "(#[0-9a-f]{6})" \\}`),
+    );
+    assert.deepEqual(copy?.slice(1), [
+      tokens[theme]['md-sys-color-surface-container-low'],
+      tokens[theme]['md-sys-color-on-surface'],
+    ]);
+  }
+});

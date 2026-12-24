@@ -157,6 +157,14 @@ img, video, svg {
   height: auto;
 }
 
+/* Text fields would otherwise fall back to the browser font. Sizes are left alone. */
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-variation-settings: inherit;
+}
+
 button {
   font: inherit;
   color: inherit;

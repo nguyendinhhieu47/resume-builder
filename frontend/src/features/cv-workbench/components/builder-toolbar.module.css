@@ -367,8 +367,7 @@
     width: min(300px, calc(100vw - 16px));
     max-height: calc(100dvh - 76px);
     overflow-y: auto;
-  box-shadow: var(--md-sys-elevation-level2);
-}
+  }
 
   .exportMenu {
     max-width: calc(100vw - 16px);
