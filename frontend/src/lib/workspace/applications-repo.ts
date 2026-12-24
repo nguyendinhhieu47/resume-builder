@@ -1,7 +1,8 @@
 import type { JobApplication, JobContact } from '@/contracts/job-tracker.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { beforeSessionEnds } from '@/lib/auth/end-session';
-import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
+import { ensureSession } from '@/lib/auth/ensure-session';
+import { resolveMigratedDocumentId } from './document-moves';
 import { SEED_APPLICATIONS } from './seed-data';
 import { hasActiveClientSession, hasRegisteredSession, isGuestSession } from './types';
 import {

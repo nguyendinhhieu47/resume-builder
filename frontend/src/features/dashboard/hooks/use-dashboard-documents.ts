@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 
-import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
+import { ensureSession } from '@/lib/auth/ensure-session';
+import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import {
   clearAllWorkspaceClientData,
