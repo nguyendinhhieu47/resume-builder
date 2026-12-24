@@ -315,6 +315,8 @@
     "cannotApply": "此建議有誤，無法套用。請重新詢問 AI。",
     "jobPostAttached": "您加入的徵才資訊會一併儲存。",
     "undoOverwrote": "已復原。您在 AI 文字上所做的修改也恢復為原文。頂端的復原按鈕可以找回您的修改。",
+    "undoPartly": "部分原內容無法放回，因為您已修改或刪除該處。您仍可在建議卡片中找到它。",
+    "originalsLeft": "這部分原內容目前不在履歷中。如有需要，您可以複製回去。",
     "sections": {
       "summary": "個人簡介",
       "personalInfo": "個人資料",

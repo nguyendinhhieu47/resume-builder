@@ -12,6 +12,7 @@ import { loadChat, removeChat, saveChat, type ChatMessage } from './chat-history
 import { ChatFailure, type ChatNotice } from './chat-stream.ts';
 import { createChatTurns } from './chat-turns.ts';
 import { createDeltaBuffer, type DeltaBuffer } from './delta-buffer.ts';
+import { withProposal } from './with-proposal.ts';
 
 /** How many messages a question takes along. */
 const HISTORY_LENGTH = 12;
@@ -60,6 +61,9 @@ export class ChatSession {
   key: string;
   private state: ChatState;
   private isStored = true;
+  private isDropped = false;
+  /** The reply that is coming in. */
+  private runningId: string | null = null;
   private readonly turns = createChatTurns();
   private buffer: DeltaBuffer | null = null;
 
@@ -71,13 +75,25 @@ export class ChatSession {
   getState = (): ChatState => this.state;
 
   update(patch: Partial<ChatState>): void {
+    if (this.isDropped) return;
     this.state = { ...this.state, ...patch };
     emit();
   }
 
   private setMessages(messages: ChatMessage[], store = true): void {
-    if (store) this.isStored = saveChat(this.key, messages);
+    if (this.isDropped) return;
+    if (store) {
+      // A page that is reloaded now has a reply that was cut off.
+      const cut = (m: ChatMessage): ChatMessage => (m.id === this.runningId ? { ...m, notice: 'cut', stopped: true } : m);
+      this.isStored = saveChat(this.key, messages.map(cut));
+    }
     this.update({ messages });
+  }
+
+  /** Changes messages and stores them at once: the CV has the change too, whatever happens next. */
+  edit(change: (messages: ChatMessage[]) => ChatMessage[]): void {
+    const messages = change(this.state.messages);
+    if (messages !== this.state.messages) this.setMessages(messages);
   }
 
   private patchMessage(id: string, patch: (message: ChatMessage) => ChatMessage, store = false): void {
@@ -94,7 +110,7 @@ export class ChatSession {
   /** Resolves to false when the question was not sent: it was empty, or a reply is still running. */
   async ask({ text, attachments, provider, openReply }: Question): Promise<boolean> {
     const content = text.trim();
-    if ((!content && attachments.length === 0) || this.turns.isRunning()) return false;
+    if ((!content && attachments.length === 0) || this.turns.isRunning() || this.isDropped) return false;
     this.refresh();
 
     const now = new Date().toISOString();
@@ -108,6 +124,7 @@ export class ChatSession {
     const turn = this.turns.start();
     const buffer = createDeltaBuffer((delta) => this.patchMessage(id, (m) => ({ ...m, text: m.text + delta })));
     this.buffer = buffer;
+    this.runningId = id;
     const reply: ChatMessage = { id, role: 'assistant', text: '', createdAt: now };
     this.update({ messages: [...this.state.messages, question, reply], isRunning: true, tool: null, settledId: null });
 
@@ -154,6 +171,7 @@ export class ChatSession {
 
   private settle(id: string, notice?: ChatNotice): void {
     this.buffer = null;
+    this.runningId = null;
     this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true } : m), true);
     this.update({ isRunning: false, tool: null, settledId: id });
   }
@@ -162,8 +180,7 @@ export class ChatSession {
     if (!this.turns.isRunning()) return;
     this.buffer?.flushNow();
     this.turns.stop();
-    const last = this.state.messages.at(-1);
-    if (last) this.settle(last.id, 'stopped');
+    if (this.runningId) this.settle(this.runningId, 'stopped');
   }
 
   /** Empties the chat and returns the way back. */
@@ -172,22 +189,26 @@ export class ChatSession {
     const { messages } = this.state;
     this.setMessages([]);
     this.update({ settledId: null });
-    return () => {
-      if (!this.turns.isRunning()) this.setMessages([...messages, ...this.state.messages]);
-    };
+    return () => this.edit((now) => {
+      const missing = messages.filter(({ id }) => !now.some((m) => m.id === id));
+      return missing.length > 0 ? [...missing, ...now] : now;
+    });
   }
 
-  /** Ends the reply without a trace: the workspace it belongs to is gone. */
+  /**
+   * Ends the chat without a trace: the workspace it belongs to is gone. An "Undo" still on screen
+   * or a letter still being created must not bring it back into the next person's.
+   */
   drop(): void {
+    this.isDropped = true;
     this.turns.stop();
     this.buffer = null;
+    this.runningId = null;
+    this.state = EMPTY;
   }
 
   setProposal(messageId: string, proposalId: string, patch: Partial<ChatProposal>): void {
-    this.patchMessage(messageId, (m) => ({
-      ...m,
-      proposals: m.proposals?.map((p) => (p.id === proposalId ? { ...p, ...patch } : p)),
-    }), !this.turns.isRunning()); // A running turn is stored when it settles.
+    this.edit((messages) => withProposal(messages, messageId, proposalId, patch));
   }
 
   moveTo(key: string): void {

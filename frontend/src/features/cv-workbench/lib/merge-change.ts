@@ -5,77 +5,22 @@
  * swapped, so neither touches what the person typed elsewhere.
  */
 
-type Obj = Record<string, unknown>;
-
-export const isObject = (value: unknown): value is Obj =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/** Deep equality; a missing key and an undefined one are the same, as they are once stored. */
-export function isEqual(a: unknown, b: unknown): boolean {
-  if (Object.is(a, b)) return true;
-  if (Array.isArray(a) && Array.isArray(b)) {
-    return a.length === b.length && a.every((item, i) => isEqual(item, b[i]));
-  }
-  if (!isObject(a) || !isObject(b)) return false;
-  return keysOf(a, b).every((key) => isEqual(a[key], b[key]));
-}
-
-export const keysOf = (...objects: Obj[]): string[] => [...new Set(objects.flatMap((o) => Object.keys(o)))];
-
-const idOf = (item: unknown): string | null =>
-  isObject(item) && typeof item.id === 'string' && item.id !== '' ? item.id : null;
-
-function haveOwnIds(items: readonly unknown[]): boolean {
-  const ids = items.map(idOf);
-  return !ids.includes(null) && new Set(ids).size === ids.length;
-}
-
-const withoutId = (item: unknown) => (isObject(item) ? { ...item, id: undefined } : item);
-
-/** The longest run of equal items in both lists, as index pairs. */
-function commonItems(from: readonly unknown[], to: readonly unknown[]): Array<[number, number]> {
-  const length = Array.from({ length: from.length + 1 }, () => new Array<number>(to.length + 1).fill(0));
-  const same = from.map((a) => to.map((b) => isEqual(a, b)));
-  for (let i = from.length - 1; i >= 0; i--) {
-    for (let j = to.length - 1; j >= 0; j--) {
-      length[i][j] = same[i][j] ? length[i + 1][j + 1] + 1 : Math.max(length[i + 1][j], length[i][j + 1]);
-    }
-  }
-  const pairs: Array<[number, number]> = [];
-  for (let i = 0, j = 0; i < from.length && j < to.length; ) {
-    if (same[i][j]) pairs.push([i++, j++]);
-    else if (length[i + 1][j] >= length[i][j + 1]) i++;
-    else j++;
-  }
-  return pairs;
-}
+import { isEqual, isObject, keysOf, type Obj } from './deep-equal.ts';
+import { editedFrom, idOf, isIncreasing, matchItems, matchSurely } from './match-items.ts';
 
 /**
- * For each item of `to`, the index of the same item in `from`, or -1. Entries are the same by id;
- * lines of text by their words, or by standing between the same neighbours when they were reworded.
+ * What happens where `current` is no longer `from`.
+ * `apply`: the change wins; the person sees it in the preview first.
+ * `undo`: the change wins over an edit of `from`; text of another origin stays.
+ * `keep`: `current` always stays.
  */
-export function matchItems(from: readonly unknown[], to: readonly unknown[]): number[] {
-  const matches = new Array<number>(to.length).fill(-1);
-  if (haveOwnIds(from) && haveOwnIds(to)) {
-    const at = new Map(from.map((item, i) => [idOf(item), i]));
-    to.forEach((item, j) => (matches[j] = at.get(idOf(item)) ?? -1));
-    // Entries that only got another id.
-    to.forEach((item, j) => {
-      if (matches[j] >= 0) return;
-      matches[j] = from.findIndex((old, i) => !matches.includes(i) && isEqual(withoutId(old), withoutId(item)));
-    });
-    return matches;
-  }
-  let [i, j] = [0, 0];
-  for (const [nextI, nextJ] of [...commonItems(from, to), [from.length, to.length] as [number, number]]) {
-    for (; i < nextI && j < nextJ; i++, j++) matches[j] = i;
-    if (nextJ < to.length) matches[nextJ] = nextI;
-    [i, j] = [nextI + 1, nextJ + 1];
-  }
-  return matches;
-}
+export type MergeMode = 'apply' | 'undo' | 'keep';
 
-export const isIncreasing = (list: number[]) => list.every((n, i) => i === 0 || n > list[i - 1]);
+interface MergeReport {
+  mode: MergeMode;
+  /** An edit of `from` was replaced. */
+  overwritten: boolean;
+}
 
 /** Puts each of `extra` behind the nearest item that comes before it in `order`. */
 function insertInOrder(keys: string[], extra: string[], order: string[]): string[] {
@@ -88,26 +33,43 @@ function insertInOrder(keys: string[], extra: string[], order: string[]): string
   return result;
 }
 
-interface MergeReport {
-  /** Text at `current` was neither side of the change, and the change won. */
-  overwritten: boolean;
+/** Whether the change goes through at a place where `current` is not `from`. */
+function wins(from: unknown, to: unknown, current: unknown, { mode }: MergeReport): boolean {
+  return mode === 'apply' || (mode === 'undo' && editedFrom(from, current, to) > 0);
 }
 
 function mergeLists(from: unknown[], to: unknown[], current: unknown[], report: MergeReport): unknown[] {
   // Every item gets the name of its counterpart in `from`, or its own when it has none.
-  const name = (side: string) => (item: unknown, index: number, at: number) =>
-    at >= 0 ? `=${at}` : idOf(item) ? `id:${idOf(item)}` : `${side}${index}`;
   const toMatch = matchItems(from, to);
-  const currentMatch = matchItems(from, current);
-  const toKeys = to.map((item, i) => name('to')(item, i, toMatch[i]));
-  const currentKeys = current.map((item, i) => name('current')(item, i, currentMatch[i]));
+  const toKeys = to.map((item, i) => (toMatch[i] >= 0 ? `=${toMatch[i]}` : idOf(item) ? `id:${idOf(item)}` : `to${i}`));
   const toByKey = new Map(toKeys.map((key, i) => [key, to[i]]));
+
+  const becomes: unknown[] = [];
+  toMatch.forEach((at, i) => {
+    if (at >= 0) becomes[at] = to[i];
+  });
+  const currentMatch = report.mode === 'apply'
+    ? matchItems(from, current)
+    : matchSurely(from, current, becomes, report.mode === 'undo');
+  const taken = new Set<string>();
+  const currentKeys = current.map((item, i) => {
+    if (currentMatch[i] >= 0) return `=${currentMatch[i]}`;
+    if (idOf(item)) return `id:${idOf(item)}`;
+    // An item that the change adds may be there already.
+    const same = toKeys.find((key) => key.startsWith('to') && !taken.has(key) && isEqual(toByKey.get(key), item));
+    if (same) taken.add(same);
+    return same ?? `current${i}`;
+  });
   const currentByKey = new Map(currentKeys.map((key, i) => [key, current[i]]));
 
   const removed = new Set(from.map((_, i) => `=${i}`).filter((key) => !toByKey.has(key)));
   for (const key of removed) {
-    if (currentByKey.has(key) && !isEqual(currentByKey.get(key), from[+key.slice(1)])) report.overwritten = true;
+    const [old, now] = [from[+key.slice(1)], currentByKey.get(key)];
+    if (!currentByKey.has(key) || isEqual(now, old)) continue;
+    if (wins(old, undefined, now, report)) report.overwritten = true;
+    else removed.delete(key);
   }
+
   const kept = currentKeys.filter((key) => !removed.has(key));
   const added = toKeys.filter((key) => !key.startsWith('=') && !currentByKey.has(key));
   const isReordered = !isIncreasing(toMatch.filter((i) => i >= 0));
@@ -141,11 +103,14 @@ function merge(from: unknown, to: unknown, current: unknown, report: MergeReport
   if (Array.isArray(from) && Array.isArray(to) && Array.isArray(current)) {
     return mergeLists(from, to, current, report);
   }
-  report.overwritten = true;
-  return to;
+  if (wins(from, to, current, report)) {
+    report.overwritten = true;
+    return to;
+  }
+  return current;
 }
 
-export function mergeChange<T>(from: T, to: T, current: T): { value: T; overwritten: boolean } {
-  const report: MergeReport = { overwritten: false };
+export function mergeChange<T>(from: T, to: T, current: T, mode: MergeMode = 'apply'): { value: T; overwritten: boolean } {
+  const report: MergeReport = { mode, overwritten: false };
   return { value: merge(from, to, current, report) as T, overwritten: report.overwritten };
 }

@@ -60,6 +60,13 @@
   line-height: var(--md-sys-typescale-body-small-line-height);
 }
 
+.originals {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
 /* Its text lines up with the text above. */
 .toggle {
   align-self: flex-start;

@@ -185,6 +185,29 @@ test('a proposal that does not say what the section was replaces it, and shows t
   assert.equal(proposalView({ ...patch({ personalInfo: { summary: 'Mới' } }), before: {} }, cv).state, 'pending');
 });
 
+test('one section the CV did not have leaves the others as they were typed since', () => {
+  // The server sends null for it.
+  const now = edit(cv, (c) => {
+    c.experience[1].highlights.push('Vừa gõ thêm');
+  });
+  const languages = [{ id: E3, language: 'Anh', fluency: 'fluent' }];
+  const next = cvAfterProposal(now, {
+    ...patch({ ...rewrite.payload, languages }), before: { experience: cv.content.experience, languages: null },
+  });
+  assert.deepEqual(next?.content.experience[1].highlights, ['Sửa lỗi', 'Vừa gõ thêm']);
+  assert.equal(next?.content.experience[0].highlights[0], 'Viết 12 API cho 3 đội');
+  assert.equal(next?.content.languages?.[0].language, 'Anh');
+});
+
+test('moved lines are shown as a new order', () => {
+  const now = edit(cv, (c) => void (c.experience[0].highlights = ['Một', 'Hai', 'Ba']));
+  const { state, changes } = proposalView(patch({ experience: [job(E1, 'Acme', ['Ba', 'Một', 'Hai']), now.content.experience[1]] }), now);
+  assert.equal(state, 'pending');
+  assert.deepEqual(changes[0].rows, [
+    { field: 'highlights', kind: 'moved', before: ['Một', 'Hai', 'Ba'], after: ['Ba', 'Một', 'Hai'] },
+  ]);
+});
+
 test('an entry hidden since the question stays hidden', () => {
   // Older CVs have no flag; the schema fills it in on both sides alike.
   const asked = cv.content.experience.map((entry) => ({ ...entry, hidden: undefined }));
@@ -265,7 +288,7 @@ test('an applied change taken back with the editor’s own undo can be applied a
   assert.equal(proposalView(applied, next).canUndo, true);
   assert.equal(proposalView(applied, cv).state, 'pending');
   // Applied before undo records existed.
-  assert.deepEqual({ ...proposalView({ ...rewrite, status: 'applied' }, next), changes: [] }, { state: 'applied', canUndo: false, changes: [] });
+  assert.deepEqual({ ...proposalView({ ...rewrite, status: 'applied' }, next), changes: [] }, { state: 'applied', canUndo: false, changes: [], originals: [] });
 });
 
 test('a letter and an application show everything that will be created', () => {

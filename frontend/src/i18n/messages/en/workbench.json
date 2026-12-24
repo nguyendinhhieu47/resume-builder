@@ -315,6 +315,8 @@
     "cannotApply": "This suggestion is broken and cannot be applied. Ask the AI again.",
     "jobPostAttached": "The job post you added will be saved with it.",
     "undoOverwrote": "Undone. Where you had edited the AI’s text, the original text is back too. The Undo button at the top brings your edit back.",
+    "undoPartly": "Some original text could not go back because you changed or removed that part. You can still find it on the suggestion card.",
+    "originalsLeft": "This original content is not in your CV now. You can copy it back if you need it.",
     "sections": {
       "summary": "Summary",
       "personalInfo": "Personal details",

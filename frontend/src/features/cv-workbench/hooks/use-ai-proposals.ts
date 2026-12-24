@@ -13,12 +13,11 @@ import {
   changesCv,
   cvAfterProposal,
   letterOf,
-  proposalView,
   undoProposal,
-  undoRecord,
   type ChatProposal,
 } from '../lib/ai-proposal';
 import { chatSession } from '../lib/chat-session';
+import { applyInChat, undoInChat, viewInChat } from '../lib/proposal-history';
 import type { UseCvBuilderReturn } from './use-cv-builder';
 
 /** Carries out, takes back and skips what the AI proposes. */
@@ -76,15 +75,15 @@ export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
     async (messageId: string, proposalId: string) => {
       const session = chatSession(docKey);
       const proposal = find(messageId, proposalId);
-      if (!proposal || proposalView(proposal, cvRef.current).state !== 'pending') return;
+      const { messages } = session.getState();
+      if (!proposal || viewInChat(messages, messageId, proposalId, cvRef.current).state !== 'pending') return;
 
       if (changesCv(proposal)) {
-        const before = cvRef.current;
-        const after = cvAfterProposal(before, proposal);
-        if (!after) return;
-        cvRef.current = after;
+        const applied = applyInChat(messages, messageId, proposalId, cvRef.current);
+        if (!applied) return;
+        cvRef.current = applied.cv;
         applyAiCvUpdater((cv) => cvAfterProposal(cv, proposal) ?? cv);
-        session.setProposal(messageId, proposalId, { status: 'applied', undo: undoRecord(before, after) });
+        session.edit(() => applied.messages);
         return;
       }
 
@@ -130,18 +129,21 @@ export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
   /** Takes back an applied change, or a "skip". */
   const undoProposalById = useCallback(
     (messageId: string, proposalId: string) => {
-      const undo = find(messageId, proposalId)?.undo;
-      if (undo) {
-        const { cv, overwritten } = undoProposal(cvRef.current, undo);
+      const session = chatSession(docKey);
+      const undone = undoInChat(session.getState().messages, messageId, proposalId, cvRef.current);
+      if (!undone) return;
+      const { cv, record, overwritten, isPartial } = undone;
+      if (record) {
         cvRef.current = cv;
-        applyAiCvUpdater((current) => undoProposal(current, undo).cv);
-        if (overwritten) {
-          snackbars.add({ text: t('workbench.ai.undoOverwrote'), closeLabel: t('common.workspace.close'), timeoutMs: 10000 });
-        }
+        applyAiCvUpdater((current) => undoProposal(current, record).cv);
       }
-      chatSession(docKey).setProposal(messageId, proposalId, { status: 'pending', undo: undefined });
+      session.edit(() => undone.messages);
+      const notes = [overwritten && t('workbench.ai.undoOverwrote'), isPartial && t('workbench.ai.undoPartly')].filter(Boolean);
+      if (notes.length > 0) {
+        snackbars.add({ text: notes.join(' '), closeLabel: t('common.workspace.close'), timeoutMs: 10000 });
+      }
     },
-    [applyAiCvUpdater, docKey, find, t],
+    [applyAiCvUpdater, docKey, t],
   );
 
   return { applyProposal, applyAllProposals, rejectProposal, undoProposal: undoProposalById };

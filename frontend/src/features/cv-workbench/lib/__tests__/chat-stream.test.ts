@@ -28,6 +28,23 @@ test('a last event without its empty line is still read', async () => {
   assert.deepEqual(events, [{ type: 'done' }]);
 });
 
+test('whoever stops reading early closes the connection', async () => {
+  let cancelled = false;
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"type":"error"}\n\n'));
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  for await (const event of readChatEvents(stream)) {
+    if (event.type === 'error') break;
+  }
+  assert.equal(cancelled, true);
+  assert.equal(stream.locked, false);
+});
+
 test('a refused request becomes a reason', () => {
   assert.equal(noticeForStatus(401), 'session');
   assert.equal(noticeForStatus(403), 'session');

@@ -315,6 +315,8 @@
     "cannotApply": "Đề xuất này bị lỗi nên không áp dụng được. Hãy hỏi lại AI.",
     "jobPostAttached": "Tin tuyển dụng bạn đã thêm sẽ được lưu kèm.",
     "undoOverwrote": "Đã hoàn tác. Chỗ bạn sửa trên chữ của AI cũng trở về như ban đầu. Nút Hoàn tác phía trên lấy lại được phần bạn vừa sửa.",
+    "undoPartly": "Có phần gốc chưa về chỗ cũ vì bạn đã sửa hoặc xóa chỗ đó. Phần này vẫn còn ở thẻ đề xuất.",
+    "originalsLeft": "Phần gốc này hiện không có trong CV. Bạn có thể chép lại nếu cần.",
     "sections": {
       "summary": "Tóm tắt",
       "personalInfo": "Thông tin cá nhân",

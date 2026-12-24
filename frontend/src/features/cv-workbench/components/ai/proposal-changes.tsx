@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { ArrowRight, Minus, Plus } from 'lucide-react';
+import { ArrowRight, Minus, Plus, TextQuote } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
@@ -16,6 +16,8 @@ import hidden from './visually-hidden.module.css';
 const CHOICES = new Set([
   'gender', 'proficiency', 'fluency', 'fontFamily', 'sidebarPosition', 'skillStyle', 'avatarShape', 'industry', 'status',
 ]);
+/** Lists whose items are sentences. */
+const LINES = new Set(['highlights', 'paragraphs']);
 const FIRST_ROWS = 8;
 const SHORT = 28;
 
@@ -35,7 +37,7 @@ function useValueText(): (field: string, value: unknown) => string {
     if (typeof value === 'number') return field === 'marginMm' ? `${value} mm` : String(value);
     if (Array.isArray(value)) {
       if (value.length === 0) return t('values.empty');
-      return value.map((item) => (field === 'sectionOrder' ? nameOf('sections', String(item)) : String(item))).join(', ');
+      return value.map((item) => (field === 'sectionOrder' ? nameOf('sections', String(item)) : String(item))).join(LINES.has(field) ? '\n' : ', ');
     }
     if (typeof value === 'object') {
       return Object.entries(value).map(([key, item]) => `${nameOf('sections', key)}: ${String(item)}`).join('\n');
@@ -56,7 +58,7 @@ function RowText({ row }: { row: ChangeRow }) {
   const t = useTranslations('workbench.ai');
   const textOf = useValueText();
   const before = row.kind === 'added' ? null : textOf(row.field, row.before);
-  const after = row.kind === 'removed' ? null : textOf(row.field, row.after);
+  const after = row.kind === 'removed' || row.kind === 'original' ? null : textOf(row.field, row.after);
 
   if (before !== null && after !== null && before.length <= SHORT && after.length <= SHORT) {
     return (
@@ -73,8 +75,8 @@ function RowText({ row }: { row: ChangeRow }) {
     <>
       {before !== null ? (
         <p className={styles.line}>
-          <Minus aria-hidden="true" />
-          <span className={hidden.hidden}>{t(after === null ? 'changeRemoved' : 'changeBefore')}: </span>
+          {row.kind === 'original' ? <TextQuote aria-hidden="true" /> : <Minus aria-hidden="true" />}
+          <span className={hidden.hidden}>{t(row.kind === 'removed' ? 'changeRemoved' : 'changeBefore')}: </span>
           <span className={styles.lineText}>{before}</span>
         </p>
       ) : null}

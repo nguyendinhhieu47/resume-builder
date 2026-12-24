@@ -3,6 +3,7 @@ import test from 'node:test';
 import type { AiChatEvent } from '../../../../contracts/ai.contract.ts';
 import { recordDocumentMoves } from '../../../../lib/workspace/document-moves.ts';
 import {
+  clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
   moveDocumentScopedData,
 } from '../../../../lib/workspace/storage.ts';
@@ -202,6 +203,83 @@ test('clearing can be undone, and stops the reply on its way', async () => {
     restore();
     assert.deepEqual(texts('clear'), ['cũ', 'mới', '']); // The last one is marked as stopped.
     assert.equal(chatSession('clear').getState().isRunning, false);
+  });
+});
+
+test('a cleared chat comes back once, in front, also while a reply is running', async () => {
+  await withBrowser('', async () => {
+    saveChat('restore', [{ id: 'm1', role: 'user', text: 'cũ' }]);
+    const session = chatSession('restore');
+    const restore = session.clear();
+    const reply = stubReply();
+    const turn = session.ask({ text: 'mới', attachments: [], openReply: reply.open });
+    reply.send({ type: 'delta', delta: 'đáp' });
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    restore();
+    restore();
+    assert.deepEqual(shown('restore'), ['cũ', 'mới', 'đáp']);
+    reply.send({ type: 'delta', delta: ' xong' }, { type: 'done' });
+    reply.end();
+    await turn;
+    restore();
+    assert.deepEqual(shown('restore'), ['cũ', 'mới', 'đáp xong']);
+    assert.deepEqual(texts('restore'), ['cũ', 'mới', 'đáp xong']);
+    assert.equal(session.getState().messages[2].notice, undefined);
+  });
+});
+
+test('an older proposal applied while a reply runs is stored at once', async () => {
+  await withBrowser('', async () => {
+    const old = { id: 'p1', kind: 'patch_content' as const, toolName: 'x', summary: 's', payload: {}, status: 'pending' as const };
+    saveChat('during', [{ id: 'm1', role: 'assistant', text: 'cũ', proposals: [old] }]);
+    const reply = stubReply();
+    const session = chatSession('during');
+    const turn = session.ask({ text: 'mới', attachments: [], openReply: reply.open });
+    session.setProposal('m1', 'p1', { status: 'applied', undo: { before: {}, after: {} } });
+    const stored = loadChat('during');
+    assert.equal(stored[0].proposals?.[0].status, 'applied');
+    assert.ok(stored[0].proposals?.[0].undo);
+    // Should the page be reloaded now, the reply is one that was cut off.
+    assert.equal(stored[2].notice, 'cut');
+    assert.equal(session.getState().messages[2].notice, undefined);
+    reply.send({ type: 'delta', delta: 'đáp' }, { type: 'done' });
+    reply.end();
+    await turn;
+    assert.equal(loadChat('during')[2].notice, undefined);
+  });
+});
+
+test('after signing out nothing of the chat is left or written, whatever was still open', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const p1 = { id: 'p1', kind: 'create_application' as const, toolName: 'x', summary: 's', payload: {}, status: 'pending' as const };
+    saveChat('out', [{ id: 'm1', role: 'assistant', text: 'riêng tư', proposals: [p1] }]);
+    const session = chatSession('out');
+    const restore = session.clear();
+    restore();
+    const late = session.clear();
+    restore();
+    session.update({ draft: 'chưa gửi' });
+    const reply = stubReply();
+    const turn = session.ask({ text: 'riêng tư', attachments: [], openReply: reply.open });
+    clearAllWorkspaceClientData();
+    assert.deepEqual([session.getState().messages, session.getState().draft, session.getState().isRunning], [[], '', false]);
+
+    late();
+    session.setProposal('m1', 'p1', { status: 'applied', createdResourceId: 'x' });
+    session.update({ applying: ['m1/p1'], draft: 'riêng tư' });
+    session.stop();
+    reply.send({ type: 'delta', delta: 'riêng tư' }, { type: 'done' });
+    reply.end();
+    await turn;
+    assert.equal(await session.ask({ text: 'riêng tư', attachments: [], openReply: reply.open }), false);
+    chatSession('out').setProposal('m1', 'p1', { status: 'applied' });
+
+    assert.deepEqual(session.getState().messages, []);
+    assert.equal(session.getState().draft, '');
+    assert.deepEqual(shown('out'), []);
+    const disk = Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i) ?? ''));
+    assert.doesNotMatch(disk.join('\n'), /riêng tư/);
+    assert.deepEqual(texts('out'), []);
   });
 });
 

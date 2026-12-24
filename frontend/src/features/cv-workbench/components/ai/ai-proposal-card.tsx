@@ -35,9 +35,10 @@ export interface AiProposalCardProps {
 export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply, onReject, onUndo }: AiProposalCardProps) {
   const t = useTranslations('workbench.ai');
   const changesId = useId();
+  const originalsId = useId();
   const cardRef = useRef<HTMLElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  const { state, canUndo, changes } = view;
+  const { state, canUndo, changes, originals } = view;
   const [isOpenByHand, setOpenByHand] = useState<boolean | null>(null);
   const isOpen = isOpenByHand ?? state === 'pending';
   const { label, Icon } = KINDS[proposal.kind];
@@ -83,7 +84,7 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
 
       <p className={styles.summary}>{proposal.summary}</p>
 
-      {state === 'nothing' || state === 'invalid' ? (
+      {(state === 'nothing' && originals.length === 0) || state === 'invalid' ? (
         <p className={styles.note}>
           <Info aria-hidden="true" />
           {t(state === 'nothing' ? 'nothingToApply' : 'cannotApply')}
@@ -111,6 +112,16 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
             </p>
           ) : null}
         </>
+      ) : null}
+
+      {originals.length > 0 ? (
+        <div className={styles.originals}>
+          <p className={styles.note}>
+            <Info aria-hidden="true" />
+            {t('originalsLeft')}
+          </p>
+          <ProposalChanges id={originalsId} changes={originals} />
+        </div>
       ) : null}
 
       <div ref={actionsRef} className={styles.actions}>

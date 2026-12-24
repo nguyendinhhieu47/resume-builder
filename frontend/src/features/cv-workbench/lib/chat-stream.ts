@@ -47,6 +47,8 @@ export async function* readChatEvents(stream: ReadableStream<Uint8Array>): Async
       if (done) return;
     }
   } finally {
+    // Whoever stops reading early, after an error event for one, wants no more: let the server know.
+    reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }

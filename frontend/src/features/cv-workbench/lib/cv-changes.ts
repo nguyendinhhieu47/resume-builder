@@ -4,9 +4,11 @@
  * shortened or left out, except ids, which nobody sees.
  */
 
-import { isEqual, isIncreasing, isObject, keysOf, matchItems } from './merge-change.ts';
+import { isEqual, isObject, keysOf, type Obj } from './deep-equal.ts';
+import { isIncreasing, matchItems } from './match-items.ts';
 
-export type ChangeKind = 'changed' | 'added' | 'removed' | 'moved';
+/** `original`: what was there before, by itself. */
+export type ChangeKind = 'changed' | 'added' | 'removed' | 'moved' | 'original';
 
 export interface ChangeRow {
   /** The key under `workbench.ai.fields`. */
@@ -31,8 +33,6 @@ export interface CvPart {
   designConfig?: object;
   content?: object;
 }
-
-type Obj = Record<string, unknown>;
 
 /** Lists of sentences are compared line by line; short words are shown as one line. */
 const LINE_LISTS = new Set(['highlights', 'paragraphs']);
@@ -71,6 +71,11 @@ function lineRows(field: string, before: unknown[], after: unknown[]): ChangeRow
     if (matches[j] < 0 && !isBlank(line)) rows.push({ field, kind: 'added', after: line });
     if (matches[j] >= 0 && !looksSame(before[matches[j]], line)) rows.push(scalarRow(field, before[matches[j]], line));
   });
+  const order = matches.filter((i) => i >= 0);
+  if (!isIncreasing(order)) {
+    const lines = (indexes: number[]) => indexes.map((i) => before[i]);
+    rows.push({ field, kind: 'moved', before: lines([...order].sort((a, b) => a - b)), after: lines(order) });
+  }
   return rows;
 }
 
