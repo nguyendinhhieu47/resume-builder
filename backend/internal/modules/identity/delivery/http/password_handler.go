@@ -45,36 +45,27 @@ func (h *Handler) ForgotPassword(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusAccepted, struct{}{})
 }
 
-// forgotPassword counts a request against the limits only if it may send.
-//
-// The IP limit is answered with a 429, so whether a request counts against it
-// must not depend on the account: a repeat is told by the address alone. The
-// address's own limits are silent, so they can also skip a known account whose
+// forgotPassword counts every request against the IP limit before it looks at
+// the address: that limit is answered with a 429, so it must count alike for
+// every address, and a refused request must leave nothing behind for one. The
+// address's own limits are silent, so they can skip a known account whose
 // cooldown is still running.
 func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	ctx, l := r.Context(), h.limiters
 	if err := h.service.EmailAvailable(); err != nil {
 		return err
 	}
-	var req ForgotPasswordRequest
-	decodeErr := httpx.DecodeJSON(w, r, &req)
-	// The same key for every spelling of an address, account or not.
-	email, emailErr := domain.NormalizeEmail(req.Email)
-	valid := decodeErr == nil && emailErr == nil
-	key := "email:" + email
-	if valid && !l.EmailResetRepeat.Permit(ctx, l.Store, key) {
-		return nil
-	}
 	if !l.EmailIP.Permit(ctx, l.Store, ratelimit.ClientIP(r)) {
 		return errEmailLimit()
 	}
-	if decodeErr != nil {
-		return decodeErr
+	var req ForgotPasswordRequest
+	if err := httpx.DecodeJSON(w, r, &req); err != nil {
+		return err
 	}
-	if valid {
-		if h.service.ResetCoolingDown(ctx, email) {
-			return nil
-		}
+	// The same key for every spelling of an address, account or not. A malformed
+	// one is left for the service to refuse.
+	if email, err := domain.NormalizeEmail(req.Email); err == nil && !h.service.ResetCoolingDown(ctx, email) {
+		key := "email:" + email
 		if !l.EmailResetHour.Permit(ctx, l.Store, key) || !l.EmailResetDay.Permit(ctx, l.Store, key) {
 			// Answered like any other request: a 429 here would be a second answer.
 			slog.WarnContext(ctx, "password reset email limit reached", "traceId", httpx.TraceID(r))

@@ -2,6 +2,7 @@ package httpdelivery
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -89,8 +90,8 @@ func (codes) Generate() (string, error)     { return "123456", nil }
 func (codes) Hash(uuid.UUID, string) string { return "h" }
 
 type mailbox struct {
-	codes      int
-	off, hangs bool
+	codes               int
+	off, hangs, refuses bool
 }
 
 func (m *mailbox) Enabled() bool { return !m.off }
@@ -99,6 +100,9 @@ func (m *mailbox) SendCode(ctx context.Context, _ string, _ domain.ChallengePurp
 	if m.hangs {
 		<-ctx.Done()
 		return ctx.Err()
+	}
+	if m.refuses {
+		return errors.New("resend: status 422")
 	}
 	return nil
 }
@@ -276,14 +280,13 @@ func accessToken(t *testing.T) string {
 
 func allLimits(store ratelimit.Store) RateLimiters {
 	return RateLimiters{
-		Store:            store,
-		EmailIP:          limit("email_ip", 10),
-		EmailVerifyHour:  limit("email_verify_hour", 5),
-		EmailVerifyDay:   limit("email_verify_day", 10),
-		EmailResetRepeat: limit("email_reset_repeat", 1),
-		EmailResetHour:   limit("email_reset_hour", 3),
-		EmailResetDay:    limit("email_reset_day", 10),
-		EmailCodeIP:      limit("email_code_ip", 30),
+		Store:           store,
+		EmailIP:         limit("email_ip", 10),
+		EmailVerifyHour: limit("email_verify_hour", 5),
+		EmailVerifyDay:  limit("email_verify_day", 10),
+		EmailResetHour:  limit("email_reset_hour", 3),
+		EmailResetDay:   limit("email_reset_day", 10),
+		EmailCodeIP:     limit("email_code_ip", 30),
 	}
 }
 
@@ -312,39 +315,72 @@ func TestVerificationSend_RefusedPressesCountNothing(t *testing.T) {
 
 // The IP limit answers 429, so what counts against it must not depend on whether
 // the address has an account.
-func TestForgot_RepeatedPressesCountOnce(t *testing.T) {
+func TestForgot_EveryPressCountsAgainstTheIP(t *testing.T) {
 	for _, email := range []string{known.Email, "nobody@example.com"} {
 		store := newCountingStore()
-		h, mail := newEmailHandler(allLimits(store))
+		h, _ := newEmailHandler(allLimits(store))
 		for range 4 {
 			rec := post(t.Context(), h, "/password/forgot", `{"email":"`+email+`"}`, "")
 			if rec.Code != http.StatusAccepted || rec.Body.String() != "{}\n" {
 				t.Fatalf("%s = %d %s", email, rec.Code, rec.Body.String())
 			}
 		}
-		for _, name := range []string{"email_ip", "email_reset_hour", "email_reset_day"} {
-			if store.hits[name] != 1 {
-				t.Errorf("%s: %s hits = %d, want 1", email, name, store.hits[name])
-			}
-		}
-		if mail.codes > 1 {
-			t.Errorf("%s: %d codes sent", email, mail.codes)
+		if store.hits["email_ip"] != 4 {
+			t.Errorf("%s: email_ip hits = %d, want 4", email, store.hits["email_ip"])
 		}
 	}
 }
 
-// A press that lands in the next repeat window while the code's cooldown still
-// runs leaves the address's own limits alone.
+// Presses while the code's cooldown runs leave the address's own limits alone.
 func TestForgot_CooldownDoesNotUseTheAddressLimits(t *testing.T) {
 	store := newCountingStore()
-	limiters := allLimits(store)
-	limiters.EmailResetRepeat = ratelimit.Policy{}
-	h, mail := newEmailHandler(limiters)
+	h, mail := newEmailHandler(allLimits(store))
 	for range 4 {
 		post(t.Context(), h, "/password/forgot", `{"email":"`+known.Email+`"}`, "")
 	}
 	if store.hits["email_reset_hour"] != 1 || store.hits["email_reset_day"] != 1 || mail.codes != 1 {
 		t.Fatalf("hits = %v, codes %d", store.hits, mail.codes)
+	}
+}
+
+// A refused request leaves nothing behind for the address: it is refused again,
+// and someone else's request for that address is not held up.
+func TestForgot_OverTheIPLimitTouchesNothingForTheAddress(t *testing.T) {
+	store := newCountingStore()
+	limiters := allLimits(store)
+	limiters.EmailIP = limit("email_ip", 1)
+	h, mail := newEmailHandler(limiters)
+	post(t.Context(), h, "/password/forgot", `{"email":"x@example.com"}`, "")
+
+	body := `{"email":"` + known.Email + `"}`
+	before := store.hits["email_reset_hour"]
+	for i := range 2 {
+		if rec := post(t.Context(), h, "/password/forgot", body, ""); rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("press %d over the limit = %d %s", i, rec.Code, rec.Body.String())
+		}
+	}
+	if store.hits["email_reset_hour"] != before || mail.codes != 0 {
+		t.Fatalf("hits = %v, codes %d", store.hits, mail.codes)
+	}
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/password/forgot", strings.NewReader(body))
+	req.RemoteAddr = "198.51.100.7:1234"
+	rec := httptest.NewRecorder()
+	h.Routes().ServeHTTP(rec, req)
+	if rec.Code != http.StatusAccepted || mail.codes != 1 {
+		t.Fatalf("from another address = %d, codes %d", rec.Code, mail.codes)
+	}
+}
+
+func TestForgot_SendsAgainAfterARefusedSend(t *testing.T) {
+	h, mail := newEmailHandler(allLimits(ratelimit.NewMemoryStore()))
+	body := `{"email":"` + known.Email + `"}`
+	mail.refuses = true
+	post(t.Context(), h, "/password/forgot", body, "")
+	mail.refuses = false
+	post(t.Context(), h, "/password/forgot", body, "")
+	if mail.codes != 2 {
+		t.Fatalf("sends = %d, want 2", mail.codes)
 	}
 }
 

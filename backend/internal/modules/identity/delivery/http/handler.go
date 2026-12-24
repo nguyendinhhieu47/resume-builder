@@ -106,11 +106,8 @@ type RateLimiters struct {
 	EmailIP         ratelimit.Policy
 	EmailVerifyHour ratelimit.Policy
 	EmailVerifyDay  ratelimit.Policy
-	// EmailResetRepeat lets one forgot request per address through in a window;
-	// a repeat is answered alike and counted nowhere else.
-	EmailResetRepeat ratelimit.Policy
-	EmailResetHour   ratelimit.Policy
-	EmailResetDay    ratelimit.Policy
+	EmailResetHour  ratelimit.Policy
+	EmailResetDay   ratelimit.Policy
 	// EmailCodeIP limits how many codes one address may try.
 	EmailCodeIP ratelimit.Policy
 }
