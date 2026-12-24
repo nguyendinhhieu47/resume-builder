@@ -13,7 +13,6 @@
   justify-content: center;
   gap: var(--fab-gap);
   max-width: 100%;
-  min-width: var(--fab-size);
   min-height: var(--fab-size);
   border: 1px solid transparent;
   border-radius: var(--fab-radius);
@@ -46,6 +45,12 @@
   line-height: var(--md-sys-typescale-title-large-line-height);
 }
 
+/* Only the icon-only FAB: on the extended one this would replace the automatic minimum,
+   and a tight row could then break its label mid-word. */
+.fab:not(.extended) {
+  min-width: var(--fab-size);
+}
+
 .extended {
   padding: var(--fab-padding);
 }
@@ -64,7 +69,7 @@
 
 .label {
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 /* ── States ───────────────────────────────────────────────── */
