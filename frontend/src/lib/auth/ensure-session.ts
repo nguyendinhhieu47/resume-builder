@@ -19,6 +19,8 @@ import {
   writeScopedJson,
 } from '@/lib/workspace/storage';
 import { recordDocumentMoves, type DocumentMove } from '@/lib/workspace/document-moves';
+import { ApiError } from '@/lib/api-client';
+import { endedAccountId } from '@/lib/auth/ended-session';
 import {
   payloadFingerprint,
   resolveImportKey,
@@ -134,9 +136,15 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
 /**
  * Lazily ensures an active server session (registered user or server-backed guest).
  * Deduplicates concurrent calls so rapid clicks never spawn duplicate anonymous accounts.
+ *
+ * Rejects with a 401 where a signed-in session has just ended: what is open there belongs to that
+ * account, so no guest takes over until the person signs in or chooses to go on as one.
  */
 export async function ensureSession(): Promise<boolean> {
   if (typeof window === 'undefined') return false;
+  if (endedAccountId() !== null) {
+    throw new ApiError(401, 'SESSION_ENDED', 'The session has ended; sign in again');
+  }
 
   if (hasActiveClientSession()) {
     if (isGuestSession()) {

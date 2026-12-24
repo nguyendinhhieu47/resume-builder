@@ -16,6 +16,7 @@ import {
   toCvDetail,
   WORKSPACE_KEYS,
 } from '@/lib/workspace-store';
+import { createWorkOwner } from '@/lib/workspace/work-owner';
 import { documentFingerprint, isNewerTimestamp, lastSeenServerVersion } from './document-sync';
 import { pickNewerDraft, pickNewestDraft, type DraftRecord } from './draft-recovery';
 import { SAMPLE_CV_DATA } from './sample-data';
@@ -91,11 +92,12 @@ export async function loadBuilderDocument(input: {
     return recover(initialDocument);
   }
 
+  const reader = createWorkOwner();
   const fetched = hasActiveClientSession()
     ? await fetchServerDocument(docId).catch(() => null)
     : null;
   if (fetched) {
-    refreshLocalDocument(fetched);
+    if (reader.access() === 'open') refreshLocalDocument(fetched);
     return recover(toCvDetail(fetched, initialCv ?? SAMPLE_CV_DATA));
   }
 

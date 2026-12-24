@@ -6,6 +6,7 @@ import {
   moveDocumentScopedData,
   subscribeDocumentMoves,
 } from '@/lib/workspace-store';
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { isNewerTimestamp, rememberServerVersion } from '../lib/document-sync';
 import type { SaveSession } from '../lib/save-session';
 
@@ -15,7 +16,7 @@ export const UNSAVED_DOCUMENT_KEY = 'unsaved';
 interface UseDocumentIdentityInput {
   sessionRef: RefObject<SaveSession>;
   setActiveDocumentId: (id: string) => void;
-  openVersions: (docId: string) => void;
+  openVersions: (docId: string, owner: WorkOwner) => void;
   renameTargetJd: (docId: string) => void;
 }
 
@@ -48,7 +49,7 @@ export function useDocumentIdentity(input: UseDocumentIdentityInput) {
       noteServerVersion(serverUpdatedAt);
       if (session.hydratedDocumentId !== null) session.hydratedDocumentId = nextId;
       renameTargetJd(nextId);
-      openVersions(nextId);
+      openVersions(nextId, session.owner);
       setActiveDocumentId(nextId);
       if (!session.mounted) return;
       const url = new URL(window.location.href);

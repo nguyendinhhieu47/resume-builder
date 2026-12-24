@@ -9,3 +9,4 @@ export * from './workspace/seed-data';
 export * from './workspace/document-moves';
 export * from './workspace/documents-repo';
 export * from './workspace/applications-repo';
+export * from './workspace/ended-workspace';

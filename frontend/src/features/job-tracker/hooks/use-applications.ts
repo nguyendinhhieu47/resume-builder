@@ -13,7 +13,7 @@ import { snackbars } from '@/components/snackbar';
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
 import { beforeSessionEnds } from '@/lib/auth/end-session';
 import {
-  clearAllWorkspaceClientData,
+  clearWorkspaceFor,
   createJobApplication,
   deleteJobApplicationItem,
   fetchWorkspaceDocumentSummaries,
@@ -68,7 +68,7 @@ export function useApplications() {
   const explain = useCallback(
     (error: unknown, text: string): string => {
       if (failureOf(error) !== 'signedOut' || !wasRegistered.current || hasLeft.current) return text;
-      clearAllWorkspaceClientData();
+      clearWorkspaceFor('expired');
       router.replace('/login?redirectTo=/applications');
       return t('signedOut');
     },

@@ -5,6 +5,7 @@
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 
 export interface SaveSession {
   /** The content on screen and whether it holds edits that are not saved. */
@@ -14,6 +15,8 @@ export interface SaveSession {
   /** The CV the ATS score was computed from (evaluation reads the deferred value). */
   atsScoredCv: CvDetail;
   documentId: string | undefined;
+  /** Whose CV it is: only they may save it, and its draft stays with them. */
+  owner: WorkOwner;
   /** Only a timestamp the server gave; a local one would make it refuse the next save. */
   serverUpdatedAt: string | null;
   mounted: boolean;
@@ -27,7 +30,7 @@ export interface SaveSession {
 }
 
 export function createSaveSession(
-  current: Pick<SaveSession, 'cv' | 'dirty' | 'atsScore' | 'atsScoredCv' | 'documentId'>
+  current: Pick<SaveSession, 'cv' | 'dirty' | 'atsScore' | 'atsScoredCv' | 'documentId' | 'owner'>
 ): SaveSession {
   return {
     ...current,

@@ -364,6 +364,7 @@
     "tooManyAttempts": "尝试次数过多，请稍后再试。",
     "serviceUnavailable": "无法连接服务器，请重试。",
     "signInFailed": "登录失败，请重试。",
+    "continueAsGuest": "以访客身份继续",
     "backToDashboard": "返回工作台",
     "asideTitle": "你的简历，换台设备登录也在。",
     "asideSync": "自动保存并同步",

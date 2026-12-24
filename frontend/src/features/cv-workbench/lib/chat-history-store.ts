@@ -7,21 +7,24 @@
 
 import type { AiChatMessage } from '@/contracts/ai.contract';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
-import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '../../../lib/workspace/storage.ts';
+import { readScopeJson, writeScopeRaw } from '../../../lib/workspace/scope-storage.ts';
+import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 
 export const MAX_CHAT_MESSAGES = 40;
 
 type ChatMap = Record<string, AiChatMessage[]>;
-const readMap = () => readScopedJson<ChatMap>(WORKSPACE_KEYS.aiChatHistory, {});
+const readMap = (scope: WorkspaceScope) => readScopeJson<ChatMap>(scope, WORKSPACE_KEYS.aiChatHistory, {});
 
-export function loadChat(docKey: string): AiChatMessage[] {
-  const chat = readMap()[resolveMigratedDocumentId(docKey)];
+/** `scope` is the part of the browser's data of whoever opened the CV. */
+export function loadChat(docKey: string, scope = getWorkspaceScope()): AiChatMessage[] {
+  const chat = readMap(scope)[resolveMigratedDocumentId(docKey)];
   return Array.isArray(chat) ? chat : [];
 }
 
-export function saveChat(docKey: string, messages: AiChatMessage[]): void {
-  writeScopedJson(WORKSPACE_KEYS.aiChatHistory, {
-    ...readMap(),
+export function saveChat(docKey: string, messages: AiChatMessage[], scope = getWorkspaceScope()): void {
+  const chats: ChatMap = {
+    ...readMap(scope),
     [resolveMigratedDocumentId(docKey)]: messages.slice(-MAX_CHAT_MESSAGES),
-  });
+  };
+  writeScopeRaw(scope, WORKSPACE_KEYS.aiChatHistory, JSON.stringify(chats));
 }

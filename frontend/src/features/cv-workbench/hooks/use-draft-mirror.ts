@@ -2,9 +2,8 @@
 
 import { useCallback, useRef, type RefObject } from 'react';
 import type { CvDetail } from '@/contracts/cv.contract';
-import { WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
-import { documentFingerprint, type WriteLog } from '../lib/document-sync';
-import type { DraftRecord } from '../lib/draft-recovery';
+import type { WriteLog } from '../lib/document-sync';
+import { writeDraft } from '../lib/draft-store';
 import type { SaveSession } from '../lib/save-session';
 import { selectUnloadMirror } from '../lib/unload-mirror';
 
@@ -34,18 +33,7 @@ export function useDraftMirror(
       timerRef.current = null;
       pendingRef.current = null;
       const session = sessionRef.current;
-      const isDocument = session.hydrated && !session.loadFailed;
-      if (!session.mounted || !isDocument || cv === session.clearedCv) return false;
-      const record: DraftRecord = {
-        ...cv,
-        // Loading a sample or importing gives the content another id; it is still this document.
-        id: session.documentId ?? cv.id,
-        draftSavedAt: new Date().toISOString(),
-        pendingWrites: writeLog.pending(),
-        serverUpdatedAt: session.serverUpdatedAt,
-        unsent: !writeLog.isConfirmed(documentFingerprint(cv)),
-      };
-      return writeScopedJson(WORKSPACE_KEYS.activeDraft, record);
+      return session.mounted && writeDraft(session, writeLog, cv);
     },
     [sessionRef, writeLog]
   );

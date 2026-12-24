@@ -364,6 +364,7 @@
     "tooManyAttempts": "試行回数が多すぎます。しばらくしてからお試しください。",
     "serviceUnavailable": "サーバーに接続できません。もう一度お試しください。",
     "signInFailed": "ログインできませんでした。もう一度お試しください。",
+    "continueAsGuest": "ゲストとして続ける",
     "backToDashboard": "ダッシュボードに戻る",
     "asideTitle": "あなたの履歴書を、どの端末でも。",
     "asideSync": "自動で保存して同期",

@@ -4,11 +4,18 @@ import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { findDocumentMove, resolveMigratedDocumentId } from './document-moves';
 import {
+  getLocalDocuments,
+  holdDocuments,
+  refreshLocalDocument,
+  saveLocalDocuments,
+  startContentSave,
+  upsertLocalDocument,
+} from './local-documents';
+import {
   applyUnsentPatch,
   keepUnsentEdits,
   patchUnsentDraft,
   UNKNOWN_SERVER_VERSION,
-  withUnsentEdit,
 } from './local-edits';
 import {
   hasActiveClientSession,
@@ -19,110 +26,29 @@ import {
   type StoredDocumentRecord,
   type StoredDocumentSummary,
 } from './types';
-import {
-  getWorkspaceScope,
-  isGuestOwnedDocument,
-  readScopedJson,
-  registerWorkspaceCleanupHook,
-  WORKSPACE_KEYS,
-  writeScopedJson,
-} from './storage';
+import { checkAuthor, createWorkOwner } from './work-owner';
 
 export { serverUpdatedAtOf } from './local-edits';
+export {
+  getLocalDocuments,
+  refreshLocalDocument,
+  saveLocalDocuments,
+  settleLocalEdit,
+  upsertLocalDocument,
+} from './local-documents';
 
-const LEGACY_DOCS_KEY = 'ezcv_documents_v1';
-
-/** Counts clearings (sign-out), so that a late answer does not write a CV back. */
-let cleared = 0;
-registerWorkspaceCleanupHook(() => {
-  cleared += 1;
-});
-const workspaceStamp = () => `${cleared} ${getWorkspaceScope().prefix}`;
-
-/** Per document, the number of the last content save that started; answers can overtake. */
-const lastContentSave = new Map<string, number>();
-let contentSaves = 0;
-
-export function getLocalDocuments(): StoredDocumentRecord[] {
-  const parsed = readScopedJson<unknown>(WORKSPACE_KEYS.documents, []);
-  let docs = Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
-
-  if (!hasRegisteredSession()) {
-    if (typeof window !== 'undefined') {
-      try {
-        const legacyRaw = window.localStorage.getItem(LEGACY_DOCS_KEY);
-        if (legacyRaw) {
-          const legacyParsed = JSON.parse(legacyRaw) as unknown;
-          window.localStorage.removeItem(LEGACY_DOCS_KEY);
-          if (Array.isArray(legacyParsed)) {
-            const guestLegacy = (legacyParsed as StoredDocumentRecord[]).filter((d) =>
-              isGuestOwnedDocument(d)
-            );
-            if (guestLegacy.length > 0) {
-              const seen = new Set(docs.map((d) => d.id));
-              const merged = [...docs, ...guestLegacy.filter((d) => !seen.has(d.id))];
-              writeScopedJson(WORKSPACE_KEYS.documents, merged);
-              docs = merged;
-            }
-          }
-        }
-      } catch {
-        // Ignore malformed legacy storage
-      }
-    }
-    return docs.filter((d) => isGuestOwnedDocument(d));
-  }
-
-  return docs;
-}
-
-/** Returns false when the browser could not store the list. */
-export function saveLocalDocuments(docs: StoredDocumentRecord[]): boolean {
-  return writeScopedJson(WORKSPACE_KEYS.documents, docs);
-}
-
-function putLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
-  const docs = getLocalDocuments();
-  const idx = docs.findIndex((d) => d.id === doc.id);
-  const next = idx >= 0 ? docs.map((d, i) => (i === idx ? doc : d)) : [doc, ...docs];
-  saveLocalDocuments(next);
-  return doc;
-}
-
-/** Replaces the local record, unsent changes included; a save still running is outdated by it. */
-export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
-  lastContentSave.set(doc.id, ++contentSaves);
-  return putLocalDocument(doc);
-}
-
-/** Takes over what the server has, except the user's unsent changes. Returns the local record. */
-export function refreshLocalDocument(
-  doc: StoredDocumentRecord,
-  sent?: WorkspaceDocumentPatch
-): StoredDocumentRecord {
-  const mine = getLocalDocuments().find((d) => d.id === doc.id);
-  const next = withUnsentEdit(doc, mine, sent);
-  if (sent) patchUnsentDraft(mine, next, sent);
-  return putLocalDocument(next);
-}
-
-/** The server turned out to have this content already: nothing is unsent any more. */
-export function settleLocalEdit(id: string, serverUpdatedAt: string): void {
-  const mine = getLocalDocuments().find((d) => d.id === id);
-  if (!mine?.localEdit) return;
-  putLocalDocument({ ...mine, updatedAt: serverUpdatedAt, localEdit: undefined });
-}
 
 export async function fetchWorkspaceDocuments(includeTrash = false): Promise<StoredDocumentRecord[]> {
   if (hasActiveClientSession()) {
     const wasRegistered = hasRegisteredSession();
+    const holder = holdDocuments(createWorkOwner());
     try {
       const data = await apiClient<{ items: StoredDocumentRecord[] }>(
         `/documents${includeTrash ? '?trash=true' : ''}`,
         { cache: 'no-store' }
       );
       if (Array.isArray(data.items)) {
-        if (!includeTrash) {
+        if (!includeTrash && holder.isCurrent()) {
           const allLocal = getLocalDocuments();
           const localActive = allLocal.filter((d) => !d.deletedAt);
           if (data.items.length === 0 && isGuestSession() && localActive.length > 0) {
@@ -188,9 +114,10 @@ export function fetchServerDocument(id: string): Promise<StoredDocumentRecord> {
 export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {
   const docId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
+    const holder = holdDocuments(createWorkOwner());
     try {
       const doc = await fetchServerDocument(docId);
-      refreshLocalDocument(doc);
+      if (holder.isCurrent()) refreshLocalDocument(doc);
       return doc;
     } catch {
       // Fall through to local mirror
@@ -208,7 +135,9 @@ export async function createWorkspaceDocument(params: {
   content: CvContent | CoverLetterContent;
 }): Promise<StoredDocumentRecord> {
   const slug = makeSlug(params.title);
+  const owner = createWorkOwner();
   await ensureSession();
+  checkAuthor(owner);
 
   if (hasActiveClientSession()) {
     const wasRegistered = hasRegisteredSession();
@@ -223,25 +152,23 @@ export async function createWorkspaceDocument(params: {
     };
     // One key per user action: the 401 re-send and the transport retry reuse it.
     const idempotencyKey = crypto.randomUUID();
-    try {
+    const send = async () => {
+      const holder = holdDocuments(owner);
       const created = await apiClient<StoredDocumentRecord>('/documents', {
         method: 'POST',
         headers: { 'Idempotency-Key': idempotencyKey },
         body: requestBody,
       });
-      return upsertLocalDocument(created);
+      return holder.isCurrent() ? upsertLocalDocument(created) : created;
+    };
+    try {
+      return await send();
     } catch (err) {
       if (err instanceof ApiError) {
         if (err.status === 401 && !wasRegistered) {
           await ensureSession();
-          if (hasActiveClientSession()) {
-            const retried = await apiClient<StoredDocumentRecord>('/documents', {
-              method: 'POST',
-              headers: { 'Idempotency-Key': idempotencyKey },
-              body: requestBody,
-            });
-            return upsertLocalDocument(retried);
-          }
+          checkAuthor(owner);
+          if (hasActiveClientSession()) return send();
         }
         throw err;
       }
@@ -317,8 +244,10 @@ export async function saveWorkspaceDocument(
   patch: WorkspaceDocumentPatch,
   options?: DocumentSaveOptions
 ): Promise<DocumentSaveResult> {
+  const owner = createWorkOwner();
   // The unload/keepalive path must fire immediately; never await a session refresh there.
   if (!options?.keepalive) await ensureSession();
+  checkAuthor(owner);
   const move = findDocumentMove(id);
   const targetId = move?.to ?? id;
   // A timestamp known for the old id says nothing about the imported copy; its own one does.
@@ -327,13 +256,13 @@ export async function saveWorkspaceDocument(
       ? { ...patch, expectedUpdatedAt: move.updatedAt }
       : patch;
   const savesContent = patch.content !== undefined;
-  const saveNumber = savesContent ? ++contentSaves : 0;
-  if (savesContent) lastContentSave.set(targetId, saveNumber);
-  const isNewest = () => lastContentSave.get(targetId) === saveNumber;
-  const workspace = workspaceStamp();
+  const isNewest = savesContent ? startContentSave(targetId) : () => false;
+  const holder = holdDocuments(owner);
   const keepLocally = (): { document: StoredDocumentRecord | null; stored: boolean } => {
-    if (workspaceStamp() !== workspace) return { document: null, stored: false };
-    const docs = getLocalDocuments();
+    const scope = holder.scope();
+    // A smaller change is not worth keeping for somebody who is gone.
+    if (!scope || (!savesContent && !holder.isCurrent())) return { document: null, stored: false };
+    const docs = getLocalDocuments(scope);
     const existing = docs.find((d) => d.id === targetId);
     const basedOn = move ? undefined : options?.basedOn;
     const next = applyUnsentPatch(
@@ -345,7 +274,8 @@ export async function saveWorkspaceDocument(
     );
     if (!next) return { document: null, stored: false };
     const stored = saveLocalDocuments(
-      existing ? docs.map((d) => (d === existing ? next : d)) : [next, ...docs]
+      existing ? docs.map((d) => (d === existing ? next : d)) : [next, ...docs],
+      scope
     );
     if (!savesContent) patchUnsentDraft(existing, next, patch);
     return { document: next, stored };
@@ -365,7 +295,7 @@ export async function saveWorkspaceDocument(
           keepalive: options?.keepalive,
         }
       );
-      if (workspaceStamp() === workspace) {
+      if (holder.isCurrent()) {
         // Sending the content sends every unsent change with it.
         if (savesContent && isNewest()) upsertLocalDocument(updated);
         // An older save that lands late says nothing about the edit made after it.

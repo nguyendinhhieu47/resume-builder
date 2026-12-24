@@ -10,7 +10,7 @@ import { snackbars } from '@/components/snackbar';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
 import {
-  clearAllWorkspaceClientData,
+  clearWorkspaceFor,
   createDefaultCoverLetterContent,
   fetchWorkspaceDocumentById,
   resolveMigratedDocumentId,
@@ -288,7 +288,7 @@ export function useCoverLetter() {
         // Signed out in another tab: nothing may be written back to this browser.
         session.current?.saver.stop();
         close();
-        clearAllWorkspaceClientData();
+        clearWorkspaceFor(kind);
         router.replace(kind === 'logout' ? '/login' : '/dashboard');
         router.refresh();
       }),

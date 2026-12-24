@@ -4,8 +4,12 @@
  * before it sends anything, and keeps its draft in the author's part of the browser storage.
  */
 
+import { ApiError } from '../api-client.ts';
+import { endedAccountId } from '../auth/ended-session.ts';
 import { getWorkspaceScope, type WorkspaceScope } from './storage.ts';
 import { readClientUserCookie } from './types.ts';
+
+export { listScopeKeys, readScopeJson, removeScopeKey, writeScopeRaw } from './scope-storage.ts';
 
 /**
  * `open`: the author is here, so work may be sent. `signed-out`: the author's session ended.
@@ -27,6 +31,8 @@ export interface WorkOwner {
  * account is the same person only when it has the guest's id, which is what signing up gives it.
  */
 export function createWorkOwner(): WorkOwner {
+  // Who is here now is remembered, so that it is noticed when their session ends.
+  endedAccountId();
   const started = getWorkspaceScope();
   const isGuest = started.kind === 'guest';
   let guestId: string | undefined;
@@ -50,56 +56,8 @@ export function createWorkOwner(): WorkOwner {
   return { isGuest, access, scope: () => (access() === 'open' ? getWorkspaceScope() : started) };
 }
 
-/** The storage in use, then the one an account uses with the other answer to "remember me". */
-function storagesOf({ kind, storage }: WorkspaceScope): Storage[] {
-  if (!storage) return [];
-  if (kind === 'guest') return [storage];
-  const { localStorage, sessionStorage } = window;
-  return [storage, storage === localStorage ? sessionStorage : localStorage];
-}
-
-export function readScopeJson<T>(scope: WorkspaceScope, key: string, fallback: T): T {
-  try {
-    for (const storage of storagesOf(scope)) {
-      const raw = storage.getItem(scope.prefix + key);
-      if (raw !== null) return JSON.parse(raw) as T;
-    }
-  } catch {
-    // Blocked storage or a broken value.
-  }
-  return fallback;
-}
-
-/** The keys in use, without the scope's prefix. */
-export function listScopeKeys(scope: WorkspaceScope): string[] {
-  try {
-    return storagesOf(scope)
-      .flatMap((storage) => Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? ''))
-      .filter((key) => key.startsWith(scope.prefix))
-      .map((key) => key.slice(scope.prefix.length));
-  } catch {
-    return [];
-  }
-}
-
-/** `false` when the browser did not keep it (storage full or blocked). */
-export function writeScopeRaw(scope: WorkspaceScope, key: string, raw: string): boolean {
-  try {
-    const [storage, ...others] = storagesOf(scope);
-    if (!storage) return false;
-    storage.setItem(scope.prefix + key, raw);
-    // An older copy must not come back later.
-    for (const other of others) other.removeItem(scope.prefix + key);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export function removeScopeKey(scope: WorkspaceScope, key: string): void {
-  try {
-    for (const storage of storagesOf(scope)) storage.removeItem(scope.prefix + key);
-  } catch {
-    // Blocked storage.
-  }
+/** Rejects as a signed-out session does. Starting one takes time, in which somebody else can sign in. */
+export function checkAuthor(owner: WorkOwner): void {
+  if (owner.access() === 'open') return;
+  throw new ApiError(401, 'SESSION_CHANGED', 'The author of this document is not signed in');
 }

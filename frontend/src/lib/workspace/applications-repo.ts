@@ -11,6 +11,7 @@ import {
   WORKSPACE_KEYS,
   writeScopedJson,
 } from './storage';
+import { checkAuthor, createWorkOwner } from './work-owner';
 
 export function getLocalApplications(): JobApplication[] {
   if (typeof window === 'undefined') return [];
@@ -146,11 +147,13 @@ export async function loadJobApplications(): Promise<{ items: JobApplication[]; 
   let items: JobApplication[] | null = null;
   let error: unknown = null;
 
+  const owner = createWorkOwner();
   if (hasActiveClientSession()) {
     try {
       const data = await apiClient<{ items: JobApplication[] }>('/applications', {
         cache: 'no-store',
       });
+      if (Array.isArray(data.items) && owner.access() !== 'open') return { items: data.items, error };
       if (Array.isArray(data.items)) {
         // Not getLocalApplications(), which would add the samples.
         const stored = isGuestSession()
@@ -175,7 +178,7 @@ export async function fetchJobApplications(): Promise<JobApplication[]> {
 
 /** Rejects when there is a server session and the server did not store it. */
 export async function createJobApplication(input: NewJobApplication): Promise<JobApplication> {
-  const wasRegistered = hasRegisteredSession();
+  const owner = createWorkOwner();
   // One key per user action: the 401 re-send and the transport retry reuse it.
   const idempotencyKey = crypto.randomUUID();
   const contacts = input.contacts ?? [];
@@ -186,18 +189,23 @@ export async function createJobApplication(input: NewJobApplication): Promise<Jo
       headers: { 'Idempotency-Key': idempotencyKey },
       body: { ...withServerDocumentIds(input), contacts },
     });
-    saveLocalApplications([created, ...getLocalApplications().filter((a) => a.id !== created.id)]);
+    // Not in the part of whoever is here by now.
+    if (owner.access() === 'open') {
+      saveLocalApplications([created, ...getLocalApplications().filter((a) => a.id !== created.id)]);
+    }
     return created;
   };
 
   await ensureSession();
+  checkAuthor(owner);
   if (hasActiveClientSession()) {
     try {
       return await send();
     } catch (err) {
-      const isExpiredGuest = err instanceof ApiError && err.status === 401 && !wasRegistered;
+      const isExpiredGuest = err instanceof ApiError && err.status === 401 && owner.isGuest;
       if (!isExpiredGuest) throw err;
       await ensureSession();
+      checkAuthor(owner);
       if (hasActiveClientSession()) return send();
     }
   }

@@ -255,7 +255,6 @@ test('a save refused after the workspace was cleared writes nothing back', async
   const guest = userCookie({ id: 'g9', name: 'G', email: '', isAnonymous: true });
   const signOut: Array<[string, (env: BrowserEnv) => void]> = [
     [registered, () => storage.clearAllWorkspaceClientData()],
-    [registered, (env) => env.setCookie('')],
     [guest, () => storage.clearGuestWorkspaceClientData()],
   ];
   for (const status of [401, 500]) {
@@ -277,6 +276,23 @@ test('a save refused after the workspace was cleared writes nothing back', async
       });
     }
   }
+});
+
+test('a save refused after the session ended stays with its author, not with whoever is next', async () => {
+  let env: BrowserEnv | null = null;
+  const respond = () => {
+    env!.setCookie('');
+    return json(500, {});
+  };
+  await scenario(registered, respond, async (e) => {
+    env = e;
+    repo.saveLocalDocuments([record()]);
+    const res = await repo.saveWorkspaceDocument('doc-1', { content: contentOf('Mine') });
+    assert.equal(res.stored, true);
+    assert.deepEqual(local(), []);
+    env.setCookie(registered);
+    assert.deepEqual(local().map(nameOf), ['Mine']);
+  });
 });
 
 test('an older save that is refused late does not replace what a newer one stored', async () => {

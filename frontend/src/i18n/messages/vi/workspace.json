@@ -364,6 +364,7 @@
     "tooManyAttempts": "Bạn thử quá nhiều lần. Hãy đợi một lúc rồi thử lại.",
     "serviceUnavailable": "Không kết nối được máy chủ. Hãy thử lại.",
     "signInFailed": "Đăng nhập không thành công. Hãy thử lại.",
+    "continueAsGuest": "Dùng tiếp ở chế độ khách",
     "backToDashboard": "Về bảng điều khiển",
     "asideTitle": "CV của bạn, mở ở máy nào cũng có.",
     "asideSync": "Tự lưu và đồng bộ",

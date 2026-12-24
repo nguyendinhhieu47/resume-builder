@@ -10,6 +10,7 @@
 
 import { z } from 'zod';
 
+import { endedAccountId, rememberSender } from './auth/ended-session.ts';
 import { clientRefreshOutcome, type ClientRefreshOutcome } from './auth/refresh-failure.ts';
 import { backendApiUrl } from './backend-url.ts';
 import { RETRY_DELAYS_MS, defaultSleep, shouldRetry } from './retry-policy.ts';
@@ -106,6 +107,12 @@ export async function apiClient<T>(
   }
 
   const isBrowser = typeof window !== 'undefined';
+  if (isBrowser) endedAccountId();
+  const isSenderHere = rememberSender();
+  /** A request made by one person is never repeated in the name of another. */
+  const checkSender = () => {
+    if (!isSenderHere()) throw new ApiError(401, 'SESSION_CHANGED', 'Another account is signed in now');
+  };
   const requestHeaders = new Headers(headers);
   if (body !== undefined && !(body instanceof FormData)) {
     requestHeaders.set('Content-Type', 'application/json');
@@ -149,6 +156,7 @@ export async function apiClient<T>(
           shouldRetry({ method, networkError: true, hasIdempotencyKey, attempt })
         ) {
           await sleep(RETRY_DELAYS_MS[attempt]);
+          checkSender();
           continue;
         }
         throw err;
@@ -156,6 +164,7 @@ export async function apiClient<T>(
       if (shouldRetry({ method, status: response.status, networkError: false, hasIdempotencyKey, attempt })) {
         await response.body?.cancel().catch(() => {});
         await sleep(RETRY_DELAYS_MS[attempt]);
+        checkSender();
         continue;
       }
       return response;
@@ -174,6 +183,7 @@ export async function apiClient<T>(
     ) {
       const outcome = await refreshClientSession();
       if (outcome === 'refreshed') {
+        checkSender();
         response = await fetchWithRetry();
       } else if (outcome === 'unavailable') {
         // Not the 401: that reads as "signed out".

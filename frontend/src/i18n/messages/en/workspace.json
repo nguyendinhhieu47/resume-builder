@@ -364,6 +364,7 @@
     "tooManyAttempts": "Too many attempts. Wait a while and try again.",
     "serviceUnavailable": "Cannot reach the server. Try again.",
     "signInFailed": "Sign-in failed. Try again.",
+    "continueAsGuest": "Continue as a guest",
     "backToDashboard": "Back to dashboard",
     "asideTitle": "Your CV, on every device you sign in to.",
     "asideSync": "Saves and syncs by itself",

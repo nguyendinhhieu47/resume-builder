@@ -1,0 +1,65 @@
+/**
+ * Remembers, per tab, the account that was signed in, to notice when its session ends without the
+ * person signing out. What they had open is still theirs then: nothing goes on as a guest until
+ * they sign in or choose to.
+ */
+
+import { registerWorkspaceCleanupHook } from '../workspace/storage.ts';
+import { readClientUserCookie } from '../workspace/types.ts';
+
+/** In `sessionStorage`, so that it is of this tab and survives a reload. */
+const ACCOUNT_KEY = 'ezcv_tab_account';
+
+/** Only what the storage did not take (blocked or full). */
+let unstored: string | null = null;
+
+function remember(id: string | null): void {
+  unstored = null;
+  try {
+    const { sessionStorage } = window;
+    if (id === null) sessionStorage.removeItem(ACCOUNT_KEY);
+    else if (sessionStorage.getItem(ACCOUNT_KEY) !== id) sessionStorage.setItem(ACCOUNT_KEY, id);
+  } catch {
+    unstored = id;
+  }
+}
+
+function recall(): string | null {
+  try {
+    return unstored ?? window.sessionStorage.getItem(ACCOUNT_KEY);
+  } catch {
+    return unstored;
+  }
+}
+
+/** The account whose session ended in this tab, or null when somebody is here or nobody was. */
+export function endedAccountId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const user = readClientUserCookie();
+  if (!user) return recall();
+  remember(user.isAnonymous ? null : user.id);
+  return null;
+}
+
+/** The person chose to go on without the account whose session ended. */
+export function continueAsGuest(): void {
+  if (typeof window !== 'undefined') remember(null);
+}
+
+// Signing out by choice: nobody is waited for.
+registerWorkspaceCleanupHook(continueAsGuest);
+
+/**
+ * Call it when a request is made. The returned function tells whether the person it was made for
+ * is still the one it would be sent for. A guest may meanwhile have become another guest, or the
+ * account with the same id, which is what signing up gives.
+ */
+export function rememberSender(): () => boolean {
+  const before = readClientUserCookie();
+  return () => {
+    const now = readClientUserCookie();
+    if (!before) return true;
+    if (before.isAnonymous && (!now || now.isAnonymous)) return true;
+    return now?.id === before.id;
+  };
+}

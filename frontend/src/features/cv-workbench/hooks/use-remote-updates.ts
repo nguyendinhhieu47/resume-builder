@@ -67,6 +67,7 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
         }
         void fetchServerDocument(activeDocumentId)
           .then((doc) => {
+            if (sessionRef.current.owner.access() !== 'open') return;
             // Our own later save is already on screen.
             if (isNewerTimestamp(sessionRef.current.serverUpdatedAt, doc.updatedAt)) return;
             const info: RemoteAgentNotice = {

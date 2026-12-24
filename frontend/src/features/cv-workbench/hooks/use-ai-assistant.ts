@@ -29,6 +29,7 @@ import {
 import type { UseCvBuilderReturn } from './use-cv-builder';
 import { ApiError } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { checkAuthor, createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import {
   clearByokKeys,
   getByokKey,
@@ -60,7 +61,7 @@ const DEFAULT_SETTINGS: AiSettingsState = {
 };
 
 // BYOK keys live in memory only; drop them whenever workspace data is cleared.
-registerWorkspaceCleanupHook(clearByokKeys);
+registerWorkspaceCleanupHook(clearByokKeys, { whenSessionEnds: true });
 
 let msgSeq = 0;
 function nextMsgId(prefix: string): string {
@@ -87,6 +88,8 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const hydratedRef = useRef(false);
   // Read when writing: the CV can get another id while an answer is still coming in.
   const docKeyRef = useRef(docKey);
+  /** Who opened the CV. */
+  const ownerRef = useRef<WorkOwner | null>(null);
 
   useEffect(() => {
     docKeyRef.current = docKey;
@@ -115,7 +118,8 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
 
       // Same CV, new id: the running chat is not stored yet and is written when it settles.
       if (turns.isRunning()) return;
-      const docMessages = loadChat(docKey);
+      ownerRef.current ??= createWorkOwner();
+      const docMessages = loadChat(docKey, ownerRef.current.scope());
       messagesRef.current = docMessages;
       setMessages(docMessages);
       hydratedRef.current = true;
@@ -123,8 +127,16 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     return () => cancelAnimationFrame(raf);
   }, [docKey, turns]);
 
+  /** What is asked and made here is in the name of whoever opened the CV, or not at all. */
+  const startAsAuthor = useCallback(async () => {
+    const owner = (ownerRef.current ??= createWorkOwner());
+    checkAuthor(owner);
+    await ensureSession();
+    checkAuthor(owner);
+  }, []);
+
   const persistMessages = useCallback((next: AiChatMessage[]) => {
-    if (hydratedRef.current) saveChat(docKeyRef.current, next);
+    if (hydratedRef.current) saveChat(docKeyRef.current, next, ownerRef.current?.scope());
   }, []);
 
   // The ref is the synchronous source of truth, so persisting never happens inside a setState
@@ -223,7 +235,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       deltaBufferRef.current = deltaBuffer;
 
       try {
-        await ensureSession();
+        await startAsAuthor();
         const res = await fetch('/api/v1/ai/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -342,7 +354,11 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       } catch (err) {
         if ((err as Error)?.name !== 'AbortError') {
           const message =
-            err instanceof Error && err.message ? err.message : 'Unable to reach AI Assistant.';
+            err instanceof ApiError && err.status === 401
+              ? t('workspace.integrations.sessionEnded')
+              : err instanceof Error && err.message
+                ? err.message
+                : 'Unable to reach AI Assistant.';
           deltaBuffer.flushNow();
           patchAssistant((m) => ({ ...m, text: m.text || message, stopped: true }));
         }
@@ -371,6 +387,8 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       builder.targetJd,
       locale,
       persistMessages,
+      startAsAuthor,
+      t,
       turns,
       updateMessages,
     ]
@@ -394,6 +412,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
 
   const executeProposal = useCallback(
     async (prop: AiProposedChange): Promise<{ ok: boolean; createdResourceId?: string }> => {
+      if (prop.kind === 'create_cover_letter' || prop.kind === 'create_application') await startAsAuthor();
       if (prop.kind === 'patch_content') {
         builder.applyAiCvUpdater((prev) => applyContentPatchToCv(prev, prop.payload));
         return { ok: true };
@@ -459,7 +478,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       }
       return { ok: false };
     },
-    [builder]
+    [builder, startAsAuthor]
   );
 
   const applyProposal = useCallback(

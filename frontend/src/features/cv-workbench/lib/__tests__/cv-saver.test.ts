@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+import test, { beforeEach } from 'node:test';
+
+import type { CvDetail } from '../../../../contracts/cv.contract.ts';
+import { resolveSourceImports, stubBrowser, type StubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
+
+resolveSourceImports();
+const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts');
+const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
+const { createWriteLog } = await import('../document-sync.ts');
+const { writeDraft } = await import('../draft-store.ts');
+const { createSaveSession } = await import('../save-session.ts');
+const { createCvSaver } = await import('../cv-saver.ts');
+const { loadBuilderDocument } = await import('../load-document.ts');
+
+const ANN = { id: 'ann', rememberMe: true };
+const BOB = { id: 'bob', rememberMe: true };
+const T0 = '2026-12-25T00:00:00.000Z';
+const T1 = '2026-12-25T01:00:00.000Z';
+const cvOf = (name: string, over: Partial<CvDetail> = {}) =>
+  ({ id: 'doc-1', docType: 'resume', title: 'CV', templateId: 't', content: { personalInfo: { fullName: name } }, updatedAt: T0, ...over }) as unknown as CvDetail;
+const nameOf = (raw: string | null) =>
+  raw === null ? null : (JSON.parse(raw) as CvDetail).content.personalInfo.fullName;
+const keys = (storage: Storage) => Array.from({ length: storage.length }, (_, index) => storage.key(index)!);
+
+beforeEach(() => continueAsGuest());
+
+/** The saver of a builder that has `documentId` open. */
+function builder(documentId: string | undefined) {
+  const cv = cvOf('cũ');
+  const session = createSaveSession({
+    cv, dirty: false, atsScore: 0, atsScoredCv: cv, documentId, owner: createWorkOwner(),
+  });
+  Object.assign(session, { hydrated: true, serverUpdatedAt: documentId ? T0 : null });
+  const writeLog = createWriteLog();
+  const writeMirror = (next: CvDetail) => writeDraft(session, writeLog, next);
+  const asked: string[] = [];
+  const saver = createCvSaver({
+    session,
+    writeLog,
+    writeMirror,
+    scheduleMirror: () => {},
+    noteServerVersion: (updatedAt) => (session.serverUpdatedAt = updatedAt),
+    followDocumentMove: () => {},
+    adoptDocumentId: (id) => (session.documentId = id),
+    markLoaded: () => {},
+    hydrate: () => {},
+    markUnsaved: () => {},
+    askAboutVersion: (latest) => asked.push(latest.id),
+  });
+  const edit = (name: string, keepalive = false) => {
+    session.cv = cvOf(name);
+    session.dirty = true;
+    return saver.send(session.cv, { keepalive });
+  };
+  return { session, saver, edit, asked };
+}
+
+/** The server ends the session: the refused refresh takes the cookies with it. */
+const endSession = (browser: StubBrowser) => {
+  browser.respond = (_method, path) => {
+    if (path === '/api/auth/refresh') browser.signIn(null);
+    return { status: 401, body: { code: path === '/api/auth/refresh' ? 'REFRESH_EXPIRED' : 'UNAUTHORIZED' } };
+  };
+};
+
+test('after a 401 a signed-in CV is sent nowhere, and its author finds the text', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const { edit, saver } = builder('doc-1');
+  endSession(browser);
+
+  const first = await edit('một');
+  assert.deepEqual([first.status, first.errorKind, first.autoRetry], ['error', 'session', false]);
+  const after401 = browser.requests.length;
+
+  assert.equal((await edit('hai')).errorKind, 'session');
+  // Something else on the page or in another tab started a guest session.
+  browser.signIn({ id: 'guest-9', isAnonymous: true });
+  assert.equal((await edit('ba')).errorKind, 'session');
+  assert.equal((await edit('bốn', true)).errorKind, 'session');
+  await assert.rejects(saver.ensurePersisted());
+  browser.signIn(BOB);
+  assert.equal((await edit('năm')).errorKind, 'session');
+
+  assert.deepEqual(browser.requests.slice(after401), []);
+  assert.deepEqual(keys(browser.local).filter((key) => !key.startsWith('ezcv_user:ann:')), []);
+
+  // The same person again, without "remember me" this time.
+  browser.signIn({ ...ANN, rememberMe: false });
+  browser.respond = () => ({ status: 200, body: { ...cvOf('cũ'), updatedAt: T0 } });
+  const loaded = await loadBuilderDocument({ docId: 'doc-1' });
+  assert.equal(loaded.cv?.content.personalInfo.fullName, 'năm');
+  assert.equal(loaded.unsaved, true);
+  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+  assert.equal((await edit('sáu')).status, 'saved');
+});
+
+test('a CV that is not a document yet is not created for somebody else', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const { edit, saver } = builder(undefined);
+  browser.signIn(null);
+  assert.equal((await edit('một')).errorKind, 'session');
+  await assert.rejects(saver.ensurePersisted());
+  assert.deepEqual(browser.requests, []);
+  assert.equal(nameOf(browser.local.getItem('ezcv_user:ann:active_draft_v1')), 'một');
+});
+
+test('what the server answers to another account is a session problem, not a conflict or a lost CV', async (t) => {
+  for (const status of [404, 409, 500]) {
+    const browser = stubBrowser(t);
+    browser.signIn(ANN);
+    const { edit, asked } = builder('doc-1');
+    browser.respond = (method) => {
+      browser.signIn(BOB);
+      return method === 'GET' ? { status: 200, body: cvOf('của Bob') } : { status, body: {} };
+    };
+    const outcome = await edit('một');
+    assert.deepEqual([outcome.errorKind, outcome.conflict], ['session', false], String(status));
+    assert.deepEqual(asked, []);
+    assert.equal(nameOf(browser.local.getItem('ezcv_user:ann:active_draft_v1')), 'một');
+    assert.deepEqual(keys(browser.local).filter((key) => key.startsWith('ezcv_user:bob')), []);
+  }
+});
+
+test('a guest goes on as another guest', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn({ id: 'guest-0', isAnonymous: true });
+  browser.local.setItem('ezcv_local_migrated_v1', 'guest-0');
+  const { edit } = builder('doc-1');
+  browser.signIn(null);
+  browser.respond = (_method, path, body) => {
+    if (path !== '/api/auth/guest') return { status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } };
+    browser.signIn({ id: 'guest-1', isAnonymous: true });
+    return { status: 201, body: { user: { id: 'guest-1' } } };
+  };
+  assert.equal((await edit('một')).status, 'saved');
+});

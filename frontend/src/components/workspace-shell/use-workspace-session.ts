@@ -12,8 +12,8 @@ import {
 } from '@/lib/auth/client-session';
 import { endSession } from '@/lib/auth/end-session';
 import {
-  clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
+  clearWorkspaceFor,
   isSharedPcMode,
   setSharedPcMode,
 } from '@/lib/workspace-store';
@@ -62,7 +62,7 @@ export function useWorkspaceSession(): WorkspaceSession {
   useEffect(
     () =>
       subscribeAuthBroadcast((kind) => {
-        clearAllWorkspaceClientData();
+        clearWorkspaceFor(kind);
         if (kind === 'logout') {
           router.replace('/login');
           router.refresh();
@@ -82,14 +82,14 @@ export function useWorkspaceSession(): WorkspaceSession {
     },
     async signOut() {
       await endSession();
-      clearAllWorkspaceClientData();
+      clearWorkspaceFor('logout');
       broadcastAuthEvent('logout');
       router.push('/');
       router.refresh();
     },
     async clearGuestSession() {
       await endSession();
-      clearAllWorkspaceClientData();
+      clearWorkspaceFor('guest-reset');
       broadcastAuthEvent('guest-reset');
       openEmptyDashboard(router);
     },

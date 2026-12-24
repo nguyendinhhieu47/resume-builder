@@ -8,7 +8,7 @@ import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import {
-  clearAllWorkspaceClientData,
+  clearWorkspaceFor,
   createDefaultCoverLetterContent,
   createWorkspaceDocument,
   duplicateWorkspaceDocument,
@@ -77,7 +77,7 @@ export function useDashboardDocuments() {
   const isCreatingNow = useRef(false);
 
   const leaveSignedOut = useCallback(() => {
-    clearAllWorkspaceClientData();
+    clearWorkspaceFor('expired');
     router.replace('/login');
   }, [router]);
 

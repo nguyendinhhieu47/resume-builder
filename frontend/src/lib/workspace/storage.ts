@@ -1,3 +1,4 @@
+import { readScopeJson, readScopeRaw, removeScopeKey, writeScopeRaw } from './scope-storage.ts';
 import { moveGuestKeys } from './shared-pc-transfer.ts';
 import { readClientUserCookie, type StoredDocumentRecord } from './types.ts';
 
@@ -32,7 +33,7 @@ export const GUEST_MARKER_KEY = 'ezcv_guest_marker';
 export const LOCAL_MIGRATED_KEY = 'ezcv_local_migrated_v1';
 export const SHARED_PC_MODE_KEY = 'ezcv_shared_pc_mode';
 
-const USER_PREFIX = 'ezcv_user:';
+export const USER_PREFIX = 'ezcv_user:';
 const GUEST_PREFIX = 'ezcv_guest:';
 
 export interface WorkspaceScope {
@@ -42,16 +43,29 @@ export interface WorkspaceScope {
 }
 
 const cleanupHooks = new Set<() => void>();
+const sessionEndHooks = new Set<() => void>();
 
-export function registerWorkspaceCleanupHook(fn: () => void): () => void {
+/**
+ * Runs `fn` when this browser is cleared. With `whenSessionEnds` also when the session ran out:
+ * for what is in memory and must not wait for the next person, but not for unsaved work.
+ */
+export function registerWorkspaceCleanupHook(
+  fn: () => void,
+  { whenSessionEnds = false }: { whenSessionEnds?: boolean } = {}
+): () => void {
   cleanupHooks.add(fn);
+  if (whenSessionEnds) sessionEndHooks.add(fn);
   return () => {
     cleanupHooks.delete(fn);
+    sessionEndHooks.delete(fn);
   };
 }
 
-function runCleanupHooks(): void {
-  for (const fn of cleanupHooks) {
+const runCleanupHooks = () => runHooks(cleanupHooks);
+export const runSessionEndHooks = () => runHooks(sessionEndHooks);
+
+function runHooks(hooks: ReadonlySet<() => void>): void {
+  for (const fn of hooks) {
     try {
       fn();
     } catch {
@@ -126,35 +140,16 @@ export function getWorkspaceScope(): WorkspaceScope {
 }
 
 export function readScopedRaw(baseKey: string): string | null {
-  const scope = getWorkspaceScope();
-  if (!scope.storage) return null;
-  try {
-    return scope.storage.getItem(`${scope.prefix}${baseKey}`);
-  } catch {
-    return null;
-  }
+  return readScopeRaw(getWorkspaceScope(), baseKey);
 }
 
 /** Returns false when the browser could not store the value (full or blocked storage). */
 export function writeScopedRaw(baseKey: string, raw: string): boolean {
-  const scope = getWorkspaceScope();
-  if (!scope.storage) return false;
-  try {
-    scope.storage.setItem(`${scope.prefix}${baseKey}`, raw);
-    return true;
-  } catch {
-    return false;
-  }
+  return writeScopeRaw(getWorkspaceScope(), baseKey, raw);
 }
 
 export function readScopedJson<T>(baseKey: string, fallback: T): T {
-  const raw = readScopedRaw(baseKey);
-  if (raw === null) return fallback;
-  try {
-    return JSON.parse(raw) as T;
-  } catch {
-    return fallback;
-  }
+  return readScopeJson(getWorkspaceScope(), baseKey, fallback);
 }
 
 export function writeScopedJson<T>(baseKey: string, value: T): boolean {
@@ -162,13 +157,7 @@ export function writeScopedJson<T>(baseKey: string, value: T): boolean {
 }
 
 export function removeScopedKey(baseKey: string): void {
-  const scope = getWorkspaceScope();
-  if (!scope.storage) return;
-  try {
-    scope.storage.removeItem(`${scope.prefix}${baseKey}`);
-  } catch {
-    // Ignore storage errors
-  }
+  removeScopeKey(getWorkspaceScope(), baseKey);
 }
 
 /** Key for data that belongs to one document; use it with the scoped read and write functions. */
