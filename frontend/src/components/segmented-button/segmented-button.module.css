@@ -1,0 +1,129 @@
+.group {
+  --segment-container-color: var(--md-sys-color-surface-container-high);
+  --segment-content-color: var(--md-sys-color-on-surface-variant);
+  --segment-height: 40px;
+  /* Half the height, not corner-full: a huge radius would shrink the inner corners to nothing. */
+  --segment-end-radius: 20px;
+  --segment-inner-radius: var(--md-sys-shape-corner-small);
+  --segment-pressed-radius: var(--md-sys-shape-corner-extra-small);
+  /* Room inside the scroll box for the focus ring, taken back by the negative margin. */
+  --segment-ring-room: calc(var(--md-sys-focus-ring-width) + var(--md-sys-focus-ring-offset));
+
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  min-width: 0;
+  max-width: calc(100% + 2 * var(--segment-ring-room));
+  margin: calc(-1 * var(--segment-ring-room));
+  padding: var(--segment-ring-room);
+  /* Scrolling a focused segment into view keeps that room around it. */
+  scroll-padding-inline: var(--segment-ring-room);
+  scrollbar-width: thin;
+  overflow-x: auto;
+}
+
+.segment {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 48px;
+  min-height: var(--segment-height);
+  padding: 8px 16px;
+  border: 1px solid transparent;
+  border-radius: var(--segment-inner-radius);
+  background-color: var(--segment-container-color);
+  color: var(--segment-content-color);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    border-radius var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.segment:first-child {
+  border-start-start-radius: var(--segment-end-radius);
+  border-end-start-radius: var(--segment-end-radius);
+}
+
+.segment:last-child {
+  border-start-end-radius: var(--segment-end-radius);
+  border-end-end-radius: var(--segment-end-radius);
+}
+
+/* Selected: a full pill and another container. */
+.segment[data-selected] {
+  --segment-container-color: var(--md-sys-color-primary);
+  --segment-content-color: var(--md-sys-color-on-primary);
+
+  border-radius: var(--segment-end-radius);
+}
+
+.segment[data-hovered] {
+  background-color: color-mix(in srgb, var(--segment-container-color), var(--segment-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.segment[data-focus-visible] {
+  background-color: color-mix(in srgb, var(--segment-container-color), var(--segment-content-color) var(--md-sys-state-focus-opacity));
+}
+
+.segment[data-pressed] {
+  background-color: color-mix(in srgb, var(--segment-container-color), var(--segment-content-color) var(--md-sys-state-pressed-opacity));
+  border-radius: var(--segment-pressed-radius);
+}
+
+.segment[data-disabled] {
+  --segment-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+
+  cursor: default;
+}
+
+.segment[data-disabled][data-selected] {
+  --segment-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.count {
+  margin-inline-start: 2px;
+  font-weight: var(--md-sys-typescale-title-small-weight);
+}
+
+/* Only up and down: every segment is already 48px wide, and sideways would cover a neighbour. */
+@media (pointer: coarse) {
+  .segment::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2) 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .segment {
+    border-color: ButtonText;
+  }
+
+  .segment[data-selected] {
+    border: 3px solid Highlight;
+  }
+
+  .segment[data-disabled] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

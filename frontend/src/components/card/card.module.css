@@ -1,0 +1,85 @@
+/* Shared by Card, CardButton (state from React Aria's data attributes) and CardLink (state from
+   :hover and :active), so the state selectors name both. */
+
+.card {
+  --card-container-color: var(--md-sys-color-surface-container-highest);
+  --card-content-color: var(--md-sys-color-on-surface);
+  --card-outline-color: transparent;
+  --card-shadow: var(--md-sys-elevation-level0);
+  --card-hover-shadow: var(--md-sys-elevation-level1);
+  --card-radius: var(--md-sys-shape-corner-extra-large);
+  --card-pressed-radius: var(--md-sys-shape-corner-large);
+
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--card-outline-color);
+  border-radius: var(--card-radius);
+  background-color: var(--card-container-color);
+  box-shadow: var(--card-shadow);
+  color: var(--card-content-color);
+  overflow-wrap: break-word;
+}
+
+.elevated {
+  --card-container-color: var(--md-sys-color-surface-container-low);
+  --card-shadow: var(--md-sys-elevation-level1);
+  --card-hover-shadow: var(--md-sys-elevation-level2);
+}
+
+.outlined {
+  --card-container-color: var(--md-sys-color-surface);
+  --card-outline-color: var(--md-sys-color-outline-variant);
+}
+
+.card[data-status] {
+  --card-container-color: var(--status-container);
+  --card-content-color: var(--on-status-container);
+}
+
+/* ── CardButton and CardLink ──────────────────────────────── */
+.interactive {
+  display: block;
+  width: 100%;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    border-radius var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.interactive:is([data-hovered], a:hover) {
+  background-color: color-mix(in srgb, var(--card-container-color), var(--card-content-color) var(--md-sys-state-hover-opacity));
+  box-shadow: var(--card-hover-shadow);
+}
+
+.interactive:is([data-focus-visible], a:focus-visible) {
+  background-color: color-mix(in srgb, var(--card-container-color), var(--card-content-color) var(--md-sys-state-focus-opacity));
+}
+
+.interactive:is([data-pressed], a:active) {
+  background-color: color-mix(in srgb, var(--card-container-color), var(--card-content-color) var(--md-sys-state-pressed-opacity));
+  border-radius: var(--card-pressed-radius);
+  box-shadow: var(--card-shadow);
+}
+
+.interactive[data-disabled] {
+  --card-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+
+  cursor: default;
+}
+
+/* Every card needs an edge when backgrounds are replaced. */
+@media (forced-colors: active) {
+  .card {
+    border-color: CanvasText;
+  }
+
+  .interactive[data-disabled] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

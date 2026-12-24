@@ -1,0 +1,168 @@
+.chip {
+  --chip-container-color: transparent;
+  --chip-content-color: var(--md-sys-color-on-surface);
+  --chip-icon-color: var(--md-sys-color-primary);
+  --chip-outline-color: var(--md-sys-color-outline-variant);
+  --chip-radius: var(--md-sys-shape-corner-small);
+  --chip-pressed-radius: var(--md-sys-shape-corner-extra-small);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 5px 16px;
+  border: 1px solid var(--chip-outline-color);
+  border-radius: var(--chip-radius);
+  background-color: var(--chip-container-color);
+  color: var(--chip-content-color);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  text-align: center;
+}
+
+.pressable {
+  cursor: pointer;
+  transition:
+    border-radius var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+/* ── Variants ─────────────────────────────────────────────── */
+.suggestion {
+  --chip-content-color: var(--md-sys-color-on-surface-variant);
+  --chip-icon-color: var(--md-sys-color-on-surface-variant);
+}
+
+.chip[data-status] {
+  --chip-container-color: var(--status-container);
+  --chip-content-color: var(--on-status-container);
+  --chip-icon-color: var(--on-status-container);
+  --chip-outline-color: transparent;
+}
+
+.filter {
+  --chip-content-color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Selected: a different container and a check mark, not hue alone. */
+.filter[data-selected] {
+  --chip-container-color: var(--md-sys-color-primary-container);
+  --chip-content-color: var(--md-sys-color-on-primary-container);
+  --chip-icon-color: var(--md-sys-color-on-primary-container);
+  --chip-outline-color: transparent;
+}
+
+.input {
+  --chip-content-color: var(--md-sys-color-on-surface-variant);
+
+  gap: 4px;
+  padding: 3px 3px 3px 12px;
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.pressable[data-hovered] {
+  background-color: color-mix(in srgb, var(--chip-container-color), var(--chip-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.pressable[data-focus-visible] {
+  background-color: color-mix(in srgb, var(--chip-container-color), var(--chip-content-color) var(--md-sys-state-focus-opacity));
+}
+
+.pressable[data-pressed] {
+  background-color: color-mix(in srgb, var(--chip-container-color), var(--chip-content-color) var(--md-sys-state-pressed-opacity));
+  border-radius: var(--chip-pressed-radius);
+}
+
+.pressable[data-disabled] {
+  --chip-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --chip-icon-color: var(--chip-content-color);
+  --chip-outline-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+
+  cursor: default;
+}
+
+.filter[data-disabled][data-selected] {
+  --chip-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+/* ── Content ──────────────────────────────────────────────── */
+.icon {
+  display: flex;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--chip-icon-color);
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.count {
+  margin-inline-start: 2px;
+  font-weight: var(--md-sys-typescale-title-small-weight);
+}
+
+.remove {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.remove svg {
+  width: 18px;
+  height: 18px;
+}
+
+.remove[data-hovered] {
+  background-color: color-mix(in srgb, transparent, var(--chip-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.remove[data-focus-visible] {
+  background-color: color-mix(in srgb, transparent, var(--chip-content-color) var(--md-sys-state-focus-opacity));
+}
+
+.remove[data-pressed] {
+  background-color: color-mix(in srgb, transparent, var(--chip-content-color) var(--md-sys-state-pressed-opacity));
+}
+
+/* ── Input and display modes ──────────────────────────────── */
+/* An unseen 48px target. Keep 8px between chips so that no target covers a neighbour. */
+@media (pointer: coarse) {
+  .pressable::after,
+  .remove::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2);
+  }
+}
+
+@media (forced-colors: active) {
+  .filter[data-selected] {
+    border: 2px solid Highlight;
+  }
+
+  .pressable[data-disabled] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

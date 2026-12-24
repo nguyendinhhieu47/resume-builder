@@ -1,0 +1,33 @@
+.avatar {
+  display: inline-flex;
+  flex: none;
+}
+
+.primary,
+.secondary,
+.tertiary {
+  --avatar-container-color: var(--md-sys-color-primary-container);
+  --avatar-content-color: var(--md-sys-color-on-primary-container);
+
+  background-color: var(--avatar-container-color);
+  color: var(--avatar-content-color);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.secondary {
+  --avatar-container-color: var(--md-sys-color-secondary-container);
+  --avatar-content-color: var(--md-sys-color-on-secondary-container);
+}
+
+.tertiary {
+  --avatar-container-color: var(--md-sys-color-tertiary-container);
+  --avatar-content-color: var(--md-sys-color-on-tertiary-container);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

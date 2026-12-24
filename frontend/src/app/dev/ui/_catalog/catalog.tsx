@@ -6,8 +6,11 @@ import { Button } from '@/components/button';
 import { useTheme } from '@/lib/theme';
 
 import { ButtonsSection } from './buttons-section';
+import { CardsSection } from './cards-section';
 import styles from './catalog.module.css';
 import { ColorsSection } from './colors-section';
+import { SelectionSection } from './selection-section';
+import { ShapesSection } from './shapes-section';
 
 export function Catalog() {
   const { theme, toggleTheme } = useTheme();
@@ -22,6 +25,9 @@ export function Catalog() {
       </header>
       <ColorsSection />
       <ButtonsSection />
+      <ShapesSection />
+      <CardsSection />
+      <SelectionSection />
     </div>
   );
 }

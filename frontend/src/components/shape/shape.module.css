@@ -1,0 +1,13 @@
+.shape {
+  position: relative;
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+}
+
+/* Out of the layout, but not display:none, which would disable the clip path in some browsers. */
+.defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}

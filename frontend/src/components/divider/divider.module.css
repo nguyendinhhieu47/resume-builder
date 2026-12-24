@@ -1,0 +1,24 @@
+.divider {
+  --divider-color: var(--md-sys-color-outline-variant);
+  --divider-inset: 16px;
+
+  flex: none;
+  align-self: stretch;
+  border: 0 solid var(--divider-color);
+}
+
+.horizontal {
+  border-top-width: 1px;
+}
+
+.vertical {
+  border-inline-start-width: 1px;
+}
+
+.horizontal.inset {
+  margin-inline: var(--divider-inset);
+}
+
+.vertical.inset {
+  margin-block: var(--divider-inset);
+}

@@ -1,0 +1,126 @@
+.tabs {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.list {
+  --tab-content-color: var(--md-sys-color-on-surface-variant);
+  --tab-active-color: var(--md-sys-color-primary);
+  --tab-indicator-color: var(--md-sys-color-primary);
+  --tab-indicator-height: 3px;
+  --tab-padding-block: 10px;
+
+  display: flex;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.secondary {
+  --tab-active-color: var(--md-sys-color-on-surface);
+  --tab-indicator-height: 2px;
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-height: 48px;
+  padding: var(--tab-padding-block) 16px;
+  color: var(--tab-content-color);
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.secondary .tab {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.tab[data-selected] {
+  color: var(--tab-active-color);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+}
+
+.tab[data-hovered] {
+  background-color: color-mix(in srgb, transparent, var(--tab-content-color) var(--md-sys-state-hover-opacity));
+}
+
+/* The ring goes inside: the list scrolls, and would cut off one drawn outside. */
+.tab[data-focus-visible] {
+  outline-offset: calc(-1 * var(--md-sys-focus-ring-width));
+  background-color: color-mix(in srgb, transparent, var(--tab-content-color) var(--md-sys-state-focus-opacity));
+}
+
+.tab[data-pressed] {
+  background-color: color-mix(in srgb, transparent, var(--tab-content-color) var(--md-sys-state-pressed-opacity));
+}
+
+.tab[data-disabled] {
+  color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  cursor: default;
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.primary .label {
+  position: relative;
+}
+
+.count {
+  margin-inline-start: 2px;
+}
+
+/* React Aria slides it by animating the properties listed in `transition`; `width` has to be a
+   length or percentage for that, so it is not stretched with left and right. */
+.indicator {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: var(--tab-indicator-height);
+  background-color: var(--tab-indicator-color);
+}
+
+.slides .indicator {
+  transition:
+    translate var(--md-sys-motion-spring-default-spatial-duration) var(--md-sys-motion-spring-default-spatial),
+    width var(--md-sys-motion-spring-default-spatial-duration) var(--md-sys-motion-spring-default-spatial);
+}
+
+.primary .indicator {
+  bottom: calc(-1 * var(--tab-padding-block));
+  border-radius: var(--tab-indicator-height) var(--tab-indicator-height) 0 0;
+}
+
+.panel {
+  padding: 16px 0;
+}
+
+@media (forced-colors: active) {
+  .indicator {
+    background-color: Highlight;
+    forced-color-adjust: none;
+  }
+}
