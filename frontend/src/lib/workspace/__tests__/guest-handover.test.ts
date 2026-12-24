@@ -10,6 +10,7 @@ const repo = await import('../../workspace-store.ts');
 const apps = await import('../applications-repo.ts');
 const storage = await import('../storage.ts');
 const { resolveMigratedDocumentId } = await import('../document-moves.ts');
+const { ensureSession } = await import('../../auth/ensure-session.ts');
 const { continueAsGuest } = await import('../../auth/ended-session.ts');
 
 const GUEST = { id: 'guest-0', isAnonymous: true };
@@ -283,4 +284,30 @@ test('a choice the browser could not store is still followed', async (t) => {
     assert.equal(guestKeys(browser).length, 1);
     storage.clearAllWorkspaceClientData();
   }
+});
+
+test('while somebody signs in, nothing is sent as the guest and no other guest takes over', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-25T08:00:00Z') });
+  const { browser } = await setUp(t);
+  const server = stubServer(browser);
+  server.signIn(GUEST);
+  const doc = await make('Đang mở');
+  noteGuestChoice(true);
+  // The server has done its part already, and this tab has not heard of it.
+  server.before = (_method, path) => (path === '/api/auth/refresh' ? { status: 401 } : { status: 401, body: { code: 'SESSION_INVALID' } });
+  browser.requests.length = 0;
+  const saved = await repo.saveWorkspaceDocument(doc.id, { content: cv('gõ thêm') });
+  assert.deepEqual([saved.source, saved.stored, browser.requests], ['local', true, []]);
+  browser.signIn(null);
+  assert.equal(await ensureSession(), false);
+  assert.deepEqual(browser.requests, []);
+
+  // Refused after all, or the tab that was signing in is gone.
+  server.before = null;
+  server.signIn(GUEST);
+  t.mock.timers.tick(61_000);
+  assert.equal((await repo.saveWorkspaceDocument(doc.id, { content: cv('gõ tiếp') })).source, 'server');
+  noteGuestChoice(true);
+  forgetGuestChoice();
+  assert.equal((await repo.saveWorkspaceDocument(doc.id, { content: cv('gõ nữa') })).source, 'server');
 });

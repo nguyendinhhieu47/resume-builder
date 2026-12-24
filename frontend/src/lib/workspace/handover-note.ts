@@ -4,7 +4,7 @@
  * depends on a tab being told in time. It holds ids only, and no account after a sign-out.
  */
 
-import { registerWorkspaceCleanupHook } from './storage.ts';
+import { GUEST_CHOICE_KEY, registerWorkspaceCleanupHook } from './storage.ts';
 import { readLocalJson, writeLocalJson } from './types.ts';
 
 const NOTE_KEY = 'ezcv_handover_v1';
@@ -36,6 +36,19 @@ registerWorkspaceCleanupHook((whose) => {
   if (whose === 'guest' || !note?.account) return;
   writeHandover({ ...note, kept: false, account: null, guestId: null, waiting: [] });
 });
+
+/** A sign-in takes less; the tab it ran in may have been closed. */
+const SIGNING_IN_MS = 60_000;
+
+/**
+ * Whether somebody is signing in, in any tab. The server moves or deletes the guest's work before
+ * this browser knows who is here. What is sent as the guest then looks deleted, or starts another
+ * guest whose session takes the place of the new one.
+ */
+export function isSigningIn(): boolean {
+  const at = readLocalJson<{ at?: number } | null>(GUEST_CHOICE_KEY, null)?.at ?? 0;
+  return Math.abs(Date.now() - at) < SIGNING_IN_MS;
+}
 
 /** How long the tab that signed in is given to send a document. */
 const SENDING_MS = 60_000;

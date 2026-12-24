@@ -14,6 +14,8 @@ import { endedAccountId, rememberSender } from './auth/ended-session.ts';
 import { clientRefreshOutcome, type ClientRefreshOutcome } from './auth/refresh-failure.ts';
 import { backendApiUrl } from './backend-url.ts';
 import { RETRY_DELAYS_MS, defaultSleep, shouldRetry } from './retry-policy.ts';
+import { isSigningIn } from './workspace/handover-note.ts';
+import { hasRegisteredSession } from './workspace/types.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -112,6 +114,10 @@ export async function apiClient<T>(
 
   const isBrowser = typeof window !== 'undefined';
   if (isBrowser) endedAccountId();
+  if (isBrowser && !endpoint.startsWith('/auth/') && !hasRegisteredSession() && isSigningIn()) {
+    // Not reachable for now: what was to be sent is kept here and sent by whoever has it then.
+    throw new ApiError(503, 'SIGNING_IN', 'Somebody is signing in');
+  }
   const isSenderHere = rememberSender();
   /** A request made by one person is never repeated in the name of another. */
   const checkSender = () => {

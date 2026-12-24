@@ -2,6 +2,7 @@
 
 import { ApiError } from '@/lib/api-client';
 import { endedAccountId } from '@/lib/auth/ended-session';
+import { isSigningIn } from '@/lib/workspace/handover-note';
 import { importGuestDocuments } from '@/lib/workspace/new-documents';
 import { GUEST_MARKER_KEY, isSharedPcMode } from '@/lib/workspace/storage';
 import {
@@ -62,6 +63,9 @@ export async function ensureSession(): Promise<boolean> {
     }
     return true;
   }
+
+  // Another guest would take the place of the account that is about to be here.
+  if (isSigningIn()) return false;
 
   if (!bootstrapInFlight) {
     bootstrapInFlight = (async () => {

@@ -41,6 +41,8 @@ interface GuestChoice {
   kept: boolean | null;
   /** The guest's id on the server, if they had a session. */
   guestId: string | null;
+  /** When the sign-in started. */
+  at: number;
 }
 
 /** Only what the storage did not take (full). It is followed on this very page. */
@@ -51,7 +53,7 @@ export function noteGuestChoice(kept: boolean | null): void {
   forgetGuestChoice();
   const user = readClientUserCookie();
   const guestId = user?.isAnonymous ? user.id : null;
-  const choice: GuestChoice = { id: crypto.randomUUID(), kept, guestId };
+  const choice: GuestChoice = { id: crypto.randomUUID(), kept, guestId, at: Date.now() };
   writeLocalJson(GUEST_CHOICE_KEY, choice);
   if (readChoice()?.id !== choice.id) unstored = choice;
 }
