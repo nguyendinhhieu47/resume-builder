@@ -44,15 +44,18 @@ export interface WorkspaceScope {
   storage: Storage | null;
 }
 
-const cleanupHooks = new Set<() => void>();
-const sessionEndHooks = new Set<() => void>();
+/** Whose data was cleared. An account that is signed out keeps its own when a guest's goes. */
+export type ClearedWork = 'guest' | 'everyone';
+
+const cleanupHooks = new Set<(whose: ClearedWork) => void>();
+const sessionEndHooks = new Set<(whose: ClearedWork) => void>();
 
 /**
  * Runs `fn` when this browser is cleared. With `whenSessionEnds` also when the session ran out:
  * for what is in memory and must not wait for the next person, but not for unsaved work.
  */
 export function registerWorkspaceCleanupHook(
-  fn: () => void,
+  fn: (whose: ClearedWork) => void,
   { whenSessionEnds = false }: { whenSessionEnds?: boolean } = {}
 ): () => void {
   cleanupHooks.add(fn);
@@ -63,13 +66,13 @@ export function registerWorkspaceCleanupHook(
   };
 }
 
-const runCleanupHooks = () => runHooks(cleanupHooks);
-export const runSessionEndHooks = () => runHooks(sessionEndHooks);
+const runCleanupHooks = (whose: ClearedWork) => runHooks(cleanupHooks, whose);
+export const runSessionEndHooks = () => runHooks(sessionEndHooks, 'everyone');
 
-function runHooks(hooks: ReadonlySet<() => void>): void {
+function runHooks(hooks: ReadonlySet<(whose: ClearedWork) => void>, whose: ClearedWork): void {
   for (const fn of hooks) {
     try {
-      fn();
+      fn(whose);
     } catch {
       // Ignore cleanup hook errors
     }
@@ -269,7 +272,7 @@ export function purgeLegacySharedKeys(): void {
 
 export function clearGuestWorkspaceClientData(): void {
   if (typeof window === 'undefined') {
-    runCleanupHooks();
+    runCleanupHooks('guest');
     return;
   }
   for (const storage of [window.localStorage, window.sessionStorage]) {
@@ -293,13 +296,13 @@ export function clearGuestWorkspaceClientData(): void {
   }
   const activeUser = readClientUserCookie();
   if (!activeUser || activeUser.isAnonymous) {
-    runCleanupHooks();
+    runCleanupHooks('guest');
   }
 }
 
 export function clearAllWorkspaceClientData(): void {
   if (typeof window === 'undefined') {
-    runCleanupHooks();
+    runCleanupHooks('everyone');
     return;
   }
   for (const storage of [window.localStorage, window.sessionStorage]) {
@@ -321,5 +324,5 @@ export function clearAllWorkspaceClientData(): void {
       // Ignore storage errors
     }
   }
-  runCleanupHooks();
+  runCleanupHooks('everyone');
 }

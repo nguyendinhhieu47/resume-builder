@@ -76,6 +76,11 @@ test("a guest who clears their session does not take an account's unsent work wi
     'ezcv_guest:documents_v1': [{ id: 'x' }],
     'ezcv_guest:cover_letter_draft_v1': { id: 'y' },
   });
+  // An open editor asks whose work was cleared: that of a signed-out account still has to be kept.
+  const cleared: string[] = [];
+  t.after(registerWorkspaceCleanupHook((whose) => cleared.push(whose)));
   clearWorkspaceFor('guest-reset');
   assert.deepEqual(keys(local), ['ezcv_user:ann:active_draft_v1']);
+  clearWorkspaceFor('logout');
+  assert.deepEqual(cleared, ['guest', 'everyone']);
 });

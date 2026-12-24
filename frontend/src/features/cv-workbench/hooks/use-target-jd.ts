@@ -73,7 +73,8 @@ export function useTargetJd(): UseTargetJdReturn {
   useEffect(() => {
     window.addEventListener('pagehide', flushTargetJd);
     // Signing out clears the workspace; a late write must not bring the text back.
-    const unregister = registerWorkspaceCleanupHook(() => {
+    const unregister = registerWorkspaceCleanupHook((whose) => {
+      if (whose === 'guest' && ownerRef.current?.isGuest === false) return;
       dropTimer();
       pendingRef.current = null;
     });

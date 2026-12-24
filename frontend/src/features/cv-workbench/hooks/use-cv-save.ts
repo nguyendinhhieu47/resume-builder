@@ -258,7 +258,9 @@ export function useCvSave(input: UseCvSaveInput) {
     });
     queueRef.current = queue;
     window.addEventListener('online', queue.online);
-    const unregister = registerWorkspaceCleanupHook(() => {
+    const unregister = registerWorkspaceCleanupHook((whose) => {
+      // An account's CV that waits for its author to sign in again is not the guest's.
+      if (whose === 'guest' && !session.owner.isGuest) return;
       session.clearedCv = session.cv;
       dropMirror();
       queue.cancel();
