@@ -1,7 +1,6 @@
 {
   "nav": {
     "home": "首页",
-    "portfolio": "作品集",
     "createCv": "创建简历",
     "templates": "简历模板",
     "dashboard": "文档",
@@ -10,7 +9,10 @@
     "cta": "创建简历",
     "guestBadge": "访客",
     "saveAccount": "保存账号",
-    "agents": "Agents / MCP"
+    "label": "主导航",
+    "menu": "菜单",
+    "toDarkTheme": "切换到深色主题",
+    "toLightTheme": "切换到浅色主题"
   },
   "workspace": {
     "label": "工作空间",
@@ -51,24 +53,8 @@
     "invalidEmailMessage": "请输入有效的电子邮箱地址。",
     "failedMessage": "操作失败 — 请稍后再试。",
     "socialAria": "导航",
-    "legalAria": "法律声明",
-    "github": "GitHub",
-    "privacy": "隐私政策",
-    "terms": "服务条款",
-    "brandDesc": "开源、免费且注重隐私的简历与求职信编辑器，专注于清晰排版、职位匹配分析与高质量 PDF 导出。",
-    "platform": "平台功能",
-    "createCv": "创建简历",
-    "templatesCatalog": "简历模板库",
-    "jdMatcher": "职位匹配检查",
-    "skillGap": "缺失技能提示",
-    "blogLink": "求职与简历指南",
-    "resources": "相关资源",
-    "documentation": "使用文档",
-    "engineeringGuides": "简历撰写指南",
-    "connect": "联系我们",
-    "email": "电子邮箱",
-    "copyright": "© 2026 EzCV by Kassa. 保留所有权利。",
-    "meta": "开源 · 免费使用 · 隐私优先"
+    "sourceAria": "源代码",
+    "github": "GitHub"
   },
   "auth": {
     "signIn": "登录",
@@ -93,7 +79,8 @@
     "createAnyway": "仍然创建账号"
   },
   "languageSwitcher": {
-    "ariaLabel": "选择界面语言"
+    "ariaLabel": "选择界面语言",
+    "current": "语言：{language}"
   },
   "metadata": {
     "homeTitle": "EzCV — 免费 ATS 简历编辑器与优化工具",

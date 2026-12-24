@@ -1,0 +1,16 @@
+/* One tone per article category; put `.tone` and data-category on the same element. */
+
+.tone[data-category='basics'] {
+  --category-container: var(--md-sys-color-primary-container);
+  --on-category-container: var(--md-sys-color-on-primary-container);
+}
+
+.tone[data-category='ats'] {
+  --category-container: var(--md-sys-color-status-success-container);
+  --on-category-container: var(--md-sys-color-on-status-success-container);
+}
+
+.tone[data-category='writing'] {
+  --category-container: var(--md-sys-color-status-warning-container);
+  --on-category-container: var(--md-sys-color-on-status-warning-container);
+}

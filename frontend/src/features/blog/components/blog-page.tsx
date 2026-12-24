@@ -1,66 +1,19 @@
 /**
  * @file blog-page.tsx
- * @description Resume-writing guide listing: category filter, search, and article grid.
+ * @description Resume-writing guide listing. Picks the articles on the server, so the
+ * article bodies never reach the browser; `BlogBrowser` does the filtering and search.
  */
 
-'use client';
-
-import React, { useMemo, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import { useShallowQueryParam } from '@/lib/url-state';
-import { BlogHero } from './blog-hero';
-import { BlogFilterBar } from './blog-filter-bar';
-import { BlogArticlesGrid } from './blog-articles-grid';
-import { ARTICLE_CATEGORIES, getArticles } from '../lib/blog-data';
-
-const BLOG_FILTERS = ['all', ...ARTICLE_CATEGORIES] as const;
+import React from 'react';
+import { useLocale } from 'next-intl';
+import { BlogBrowser } from './blog-browser';
+import { getArticles } from '../lib/blog-data';
+import { parseCategory, toSummaries } from '../lib/blog-list';
 
 export function BlogPage({ initialCategory }: { initialCategory?: string | string[] } = {}) {
   const locale = useLocale();
-  const t = useTranslations('editorial.blogPage');
-  const fallbackNotice = t('fallbackNotice');
-  const allArticles = getArticles(locale);
-  const [selectedCategory, setSelectedCategory] = useShallowQueryParam('category', {
-    defaultValue: 'all',
-    allowedValues: BLOG_FILTERS,
-    initialValue: initialCategory,
-  });
-  const [searchQuery, setSearchQuery] = useState<string>('');
-
-  const filteredArticles = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return allArticles.filter((article) => {
-      if (selectedCategory !== 'all' && article.category !== selectedCategory) return false;
-      if (!query) return true;
-      return (
-        article.title.toLowerCase().includes(query) ||
-        article.excerpt.toLowerCase().includes(query)
-      );
-    });
-  }, [allArticles, selectedCategory, searchQuery]);
 
   return (
-    <div className="blog-page">
-      <BlogHero />
-      {fallbackNotice ? (
-        <div className="blog-notice-wrap">
-          <p className="blog-notice">{fallbackNotice}</p>
-        </div>
-      ) : null}
-      <BlogFilterBar
-        filters={BLOG_FILTERS}
-        activeCategory={selectedCategory}
-        onSelectCategory={(category) => setSelectedCategory(category as (typeof BLOG_FILTERS)[number])}
-        searchQuery={searchQuery}
-        onSearchChange={setSearchQuery}
-        visibleCount={filteredArticles.length}
-        totalCount={allArticles.length}
-      />
-      {filteredArticles.length > 0 ? (
-        <BlogArticlesGrid articles={filteredArticles} />
-      ) : (
-        <p className="blog-empty">{t('filterBar.empty')}</p>
-      )}
-    </div>
+    <BlogBrowser articles={toSummaries(getArticles(locale))} category={parseCategory(initialCategory)} />
   );
 }

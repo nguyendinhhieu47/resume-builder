@@ -4,8 +4,8 @@ import React, { useEffect } from 'react';
 import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-import { Button } from '@/components/button';
 import { LinkButton } from '@/components/link-button';
+import { NativeButton } from '@/components/native-button';
 
 import { StatusView } from './status-view';
 
@@ -34,7 +34,7 @@ export function ErrorBoundaryView({
       note={error.digest && t('errorCode', { code: error.digest })}
       isError
     >
-      <Button onPress={() => retry()}>{t('retry')}</Button>
+      <NativeButton onClick={() => retry()}>{t('retry')}</NativeButton>
       <LinkButton href="/" variant="text">
         {t('home')}
       </LinkButton>

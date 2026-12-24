@@ -1,7 +1,6 @@
 {
   "nav": {
     "home": "홈",
-    "portfolio": "포트폴리오",
     "createCv": "이력서 만들기",
     "templates": "템플릿",
     "dashboard": "문서",
@@ -10,7 +9,10 @@
     "cta": "이력서 만들기",
     "guestBadge": "게스트",
     "saveAccount": "계정 저장",
-    "agents": "Agents / MCP"
+    "label": "주 메뉴",
+    "menu": "메뉴",
+    "toDarkTheme": "어두운 테마로 전환",
+    "toLightTheme": "밝은 테마로 전환"
   },
   "workspace": {
     "label": "워크스페이스",
@@ -51,24 +53,8 @@
     "invalidEmailMessage": "올바른 이메일 주소를 입력해 주세요.",
     "failedMessage": "오류가 발생했습니다 — 다시 시도해 주세요.",
     "socialAria": "탐색",
-    "legalAria": "법적 고지",
-    "github": "GitHub",
-    "privacy": "개인정보 처리방침",
-    "terms": "이용약관",
-    "brandDesc": "명확한 문장 작성, 채용 공고 매칭, 선명한 PDF 내보내기에 집중한 오픈소스 이력서 및 자기소개서 빌더입니다.",
-    "platform": "플랫폼",
-    "createCv": "이력서 만들기",
-    "templatesCatalog": "이력서 템플릿",
-    "jdMatcher": "채용 공고 매칭",
-    "skillGap": "부족 역량 제안",
-    "blogLink": "커리어 & 이력서 가이드",
-    "resources": "리소스",
-    "documentation": "문서",
-    "engineeringGuides": "이력서 작성 가이드",
-    "connect": "연결",
-    "email": "이메일",
-    "copyright": "© 2026 EzCV by Kassa. All rights reserved.",
-    "meta": "오픈소스 · 무료 · 개인정보 보호 중심"
+    "sourceAria": "소스 코드",
+    "github": "GitHub"
   },
   "auth": {
     "signIn": "로그인",
@@ -93,7 +79,8 @@
     "createAnyway": "그대로 계정 만들기"
   },
   "languageSwitcher": {
-    "ariaLabel": "인터페이스 언어 선택"
+    "ariaLabel": "인터페이스 언어 선택",
+    "current": "언어: {language}"
   },
   "metadata": {
     "homeTitle": "EzCV — 무료 ATS 이력서 빌더 & 최적화 도구",
