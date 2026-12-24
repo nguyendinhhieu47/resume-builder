@@ -99,9 +99,11 @@ export function useCvSave(input: UseCvSaveInput) {
     setLoadFailed(false);
   }, []);
 
+  const saverRef = useRef<CvSaver | null>(null);
   const { showRemoteVersion, ...remoteUpdates } = useRemoteUpdates({
     sessionRef,
     queueRef,
+    saverRef,
     activeDocumentId,
     writeLog,
     setCv,
@@ -110,7 +112,6 @@ export function useCvSave(input: UseCvSaveInput) {
     writeMirror,
   });
 
-  const saverRef = useRef<CvSaver | null>(null);
   const checkScore = useScoreSave({ saverRef, cv, dirty, hydrated, atsScoredCv });
   const ensurePersistedDocument = useCallback(async (): Promise<string> => {
     if (!saverRef.current) throw new Error('The CV is not open');

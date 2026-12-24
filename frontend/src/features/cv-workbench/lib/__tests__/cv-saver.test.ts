@@ -286,3 +286,75 @@ test('the CV the page opened is the same one as the record of the server', async
   const outcome = await second.edit('sửa');
   assert.deepEqual([outcome.conflict, outcome.resend, second.asked], [false, true, []]);
 });
+
+const contentOf = (name: string) => ({ content: { personalInfo: { fullName: name } } });
+
+/** A tab whose CV an agent has just changed, as the page takes that over. */
+async function afterAgent(t: Parameters<typeof stubBrowser>[0]) {
+  const all = await openInTabs(t, 72);
+  const tab = await all.openTab();
+  all.change(contentOf('của trợ lý'));
+  tab.session.cv = tab.saver.takeServerVersion(all.stored() as never);
+  return { ...all, tab };
+}
+
+test('undoing what an agent changed is an edit, also when the page closes before it is saved', async (t) => {
+  const { browser, tab, openTab } = await afterAgent(t);
+  browser.signIn(null);
+  await tab.edit('cũ', true);
+  browser.signIn(ANN);
+  const again = await openTab();
+  assert.deepEqual([again.loaded.cv?.content.personalInfo.fullName, again.loaded.unsaved], ['cũ', true]);
+  assert.equal((await again.edit('cũ')).status, 'saved');
+});
+
+test('after an agent changed the CV, the version before that is somebody else’s change', async (t) => {
+  const { tab, change } = await afterAgent(t);
+  change(contentOf('cũ'));
+  assert.equal((await tab.edit('mới')).conflict, true);
+  assert.deepEqual(tab.asked, ['doc-1']);
+});
+
+test('another tab’s score is no conflict after an agent update, a late load, or creating the CV here', async (t) => {
+  const scored = async ({ tab, change }: Pick<Awaited<ReturnType<typeof afterAgent>>, 'tab' | 'change'>) => {
+    change({ atsScore: 90 });
+    const outcome = await tab.edit('sửa');
+    assert.deepEqual([outcome.conflict, outcome.resend, tab.asked], [false, true, []]);
+  };
+  await scored(await afterAgent(t));
+
+  const late = await openInTabs(t, 72);
+  const lateTab = builder('doc-1');
+  Object.assign(lateTab.session, { loadFailed: true, serverUpdatedAt: null });
+  assert.equal((await lateTab.saver.send(lateTab.session.cv, { keepalive: false })).status, 'saved');
+  lateTab.session.loadFailed = false;
+  await scored({ tab: lateTab as never, change: late.change });
+
+  const made = await openInTabs(t, 72);
+  const newTab = builder(undefined);
+  const respond = made.browser.respond;
+  made.browser.respond = (method, path, body) => {
+    if (method === 'POST') made.change(body);
+    return method === 'POST' ? { status: 201, body: made.stored() } : respond(method, path, body);
+  };
+  newTab.session.cv = cvOf('mới tạo');
+  await newTab.saver.ensurePersisted();
+  newTab.session.serverUpdatedAt = made.stored().updatedAt as string;
+  await scored({ tab: newTab as never, change: made.change });
+});
+
+test('a stored score is left alone, and one that went with an edit is not sent again', async (t) => {
+  const old = await openInTabs(t, 60);
+  await (await old.openTab(72)).saveScore();
+  assert.deepEqual(old.patches, []);
+
+  const { openTab, patches } = await openInTabs(t, null);
+  const tab = await openTab();
+  // A recovered draft: it is saved with its score, and only then is the CV settled.
+  tab.session.cv = tab.session.atsScoredCv = cvOf('nháp');
+  tab.session.dirty = true;
+  assert.equal((await tab.saver.send(tab.session.cv, { keepalive: false })).status, 'saved');
+  tab.session.dirty = false;
+  await tab.saveScore();
+  assert.deepEqual(patches.map((patch) => patch.atsScore), [72]);
+});
