@@ -170,15 +170,6 @@
   line-height: var(--md-sys-typescale-body-large-line-height);
 }
 
-.previewError {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-  padding: 48px 16px;
-  text-align: center;
-}
-
 .field {
   width: 100%;
   text-align: start;

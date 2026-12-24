@@ -10,12 +10,3 @@
   flex: 1;
   min-height: 0;
 }
-
-.failed {
-  margin: 0;
-  padding: 10px 16px;
-  background-color: var(--md-sys-color-error-container);
-  color: var(--md-sys-color-on-error-container);
-  font-size: var(--md-sys-typescale-body-medium-size);
-  line-height: var(--md-sys-typescale-body-medium-line-height);
-}
