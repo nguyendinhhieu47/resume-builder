@@ -6,12 +6,13 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
 import { Dialog } from '@/components/dialog';
 import { FormError, PasswordField, useIsOnPage, type useOneAtATime } from '@/features/auth';
-import { accountErrorMessage, type AccountErrorMessage } from '@/lib/auth/account-errors';
+import { accountErrorMessage } from '@/lib/auth/account-errors';
 import { broadcastAccountChange } from '@/lib/auth/client-session';
 import { runWithFreshSession } from '@/lib/auth/fresh-session';
 import { useAccount } from '@/lib/auth/use-account';
 
 import { changePasswordAction } from '../actions/account-page.action';
+import { useAccountMessage } from '../hooks/use-account-message';
 import { useNotice } from '../hooks/use-notice';
 import { checkPasswords, NO_PASSWORD_ERRORS, passwordRefused, type PasswordFormState } from '../lib/password-form';
 import { AccountIdentifier } from './account-identifier';
@@ -30,6 +31,7 @@ export interface ChangePasswordDialogProps {
 export function ChangePasswordDialog({ email, isBusy, run, onClose }: ChangePasswordDialogProps) {
   const t = useTranslations('workspace.account');
   const tAuth = useTranslations('workspace.auth');
+  const message = useAccountMessage();
   const tWorkspace = useTranslations('common.workspace');
   const tGeneral = useTranslations('common.general');
   const formId = useId();
@@ -42,8 +44,6 @@ export function ChangePasswordDialog({ email, isBusy, run, onClose }: ChangePass
   const [state, setState] = useState(NO_PASSWORD_ERRORS);
   const currentRef = useRef<Input>(null);
   const nextRef = useRef<Input>(null);
-
-  const message = (error: AccountErrorMessage | null | undefined) => error && tAuth(error.key, error.values);
 
   const show = (shown: PasswordFormState) => {
     setState(shown);
@@ -69,7 +69,8 @@ export function ChangePasswordDialog({ email, isBusy, run, onClose }: ChangePass
     if (result.ok) {
       broadcastAccountChange();
       notify(t('passwordChanged'));
-      onClose();
+      // Closed meanwhile: another dialog may be open now.
+      if (isDialogOpen()) onClose();
       return;
     }
     const refused = passwordRefused(result);

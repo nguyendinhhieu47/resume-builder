@@ -12,6 +12,7 @@ import { FormError, ResendCode } from '@/features/auth';
 import { cx } from '@/lib/cx';
 import { verifyEmailPath } from '@/lib/redirect';
 
+import { useAccountMessage } from '../hooks/use-account-message';
 import { useEmailChange } from '../hooks/use-email-change';
 import { useNotice } from '../hooks/use-notice';
 import { ACCOUNT_PATH, EDIT_EMAIL_PATH } from '../lib/paths';
@@ -29,6 +30,7 @@ export interface EmailCardProps {
 export function EmailCard({ account, isEditing }: EmailCardProps) {
   const t = useTranslations('workspace.account');
   const tAuth = useTranslations('workspace.auth');
+  const message = useAccountMessage();
   const notify = useNotice();
   const change = useEmailChange(account);
   const [isOpen, setOpen] = useState(isEditing);
@@ -101,7 +103,7 @@ export function EmailCard({ account, isEditing }: EmailCardProps) {
         {emailServiceEnabled ? (
           <>
             {pendingEmail ? <p className={styles.text}>{t.rich('emailPending', { email: pendingEmail, b: bold })}</p> : null}
-            <FormError message={error && tAuth(error.key, error.values)} />
+            <FormError message={message(error)} />
             <div className={styles.row}>
               {/* One button with two names, so that it keeps the focus when the dialog closes. */}
               <Button ref={mainButton} variant="tonal" onPress={() => setOpen(true)}>

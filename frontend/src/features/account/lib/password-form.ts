@@ -4,9 +4,9 @@
  * Messages are keys of `workspace.auth`.
  */
 
-import { NewPasswordSchema } from '../../../contracts/auth.contract.ts';
 import { accountErrorMessage, type AccountErrorMessage } from '../../../lib/auth/account-errors.ts';
 import type { AccountRefusal } from '../../../lib/auth/account-result.ts';
+import { newPasswordProblem } from '../../../lib/auth/field-problems.ts';
 
 export interface PasswordErrors {
   current?: AccountErrorMessage;
@@ -25,20 +25,17 @@ export function checkPasswords({ current, next }: { current: string; next?: stri
   const errors: PasswordErrors = {};
   // Nothing more: old passwords may be outside today's limits.
   if (!current) errors.current = { key: 'passwordRequired' };
-  if (next === '') {
-    errors.next = { key: 'passwordRequired' };
-  } else if (next !== undefined) {
-    const issue = NewPasswordSchema.safeParse(next).error?.issues[0];
-    if (issue) errors.next = { key: issue.code === 'too_big' ? 'passwordTooLong' : 'passwordTooShort' };
-  }
+  const problem = next === undefined ? undefined : newPasswordProblem(next);
+  if (problem) errors.next = { key: problem };
   return errors;
 }
 
-export function passwordRefused({ code, meta }: AccountRefusal): PasswordFormState {
+/** `hasNew`: the form also asks for a new password. Without that field its errors go under the form. */
+export function passwordRefused({ code, meta }: AccountRefusal, { hasNew } = { hasNew: true }): PasswordFormState {
   const message = accountErrorMessage(code, meta);
+  if (code === 'CURRENT_PASSWORD_WRONG') return { errors: { current: message }, formError: null };
+  if (!hasNew) return { errors: {}, formError: message };
   switch (code) {
-    case 'CURRENT_PASSWORD_WRONG':
-      return { errors: { current: message }, formError: null };
     case 'PASSWORD_TOO_LONG':
       return { errors: { next: message }, formError: null };
     case 'VALIDATION_ERROR':

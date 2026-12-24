@@ -8,8 +8,8 @@ import { CodeField } from '@/components/code-field';
 import { Dialog } from '@/components/dialog';
 import { TextField } from '@/components/text-field';
 import { FormError, FormSuccess, PasswordField, ResendCode } from '@/features/auth';
-import type { AccountErrorMessage } from '@/lib/auth/account-errors';
 
+import { useAccountMessage } from '../hooks/use-account-message';
 import type { EmailChange } from '../hooks/use-email-change';
 import { AccountIdentifier } from './account-identifier';
 
@@ -73,16 +73,11 @@ function SubmitLabel({ isCode, pending }: { isCode: boolean; pending: EmailChang
   return pending === 'request' ? t('sendingCode') : t('sendCode');
 }
 
-function useMessage() {
-  const t = useTranslations('workspace.auth');
-  return (error: AccountErrorMessage | null | undefined) => error && t(error.key, error.values);
-}
-
 function AddressStep({ change, email }: { change: EmailChange; email: string }) {
   const t = useTranslations('workspace.account');
   const tAuth = useTranslations('workspace.auth');
-  const message = useMessage();
-  const { state, pending, secondsLeft, refs, type } = change;
+  const message = useAccountMessage();
+  const { state, pending, secondsLeft, waitAsked, refs, type } = change;
   // The address is known to be good; only the password has to be typed again.
   const isPasswordNext = Boolean(state.formError && state.address);
 
@@ -118,7 +113,12 @@ function AddressStep({ change, email }: { change: EmailChange; email: string }) 
       />
       <FormError message={message(state.formError)} />
       <div role="status" className={styles.status}>
-        {secondsLeft > 0 ? <span className={styles.srOnly}>{tAuth('codeCooldown')}</span> : null}
+        {/* Keyed: a new element, so that pressing too early has it read out again. */}
+        {secondsLeft > 0 ? (
+          <span key={waitAsked} className={styles.srOnly}>
+            {tAuth('codeCooldown')}
+          </span>
+        ) : null}
       </div>
       {/* Outside the live region, which would read every second. */}
       {secondsLeft > 0 ? (
@@ -130,7 +130,7 @@ function AddressStep({ change, email }: { change: EmailChange; email: string }) 
 
 function CodeStep({ change }: { change: EmailChange }) {
   const t = useTranslations('workspace.auth');
-  const message = useMessage();
+  const message = useAccountMessage();
   const { state, pending, secondsLeft, refs, type } = change;
 
   const resend = async () => {

@@ -11,6 +11,7 @@ import { runWithFreshSession } from '@/lib/auth/fresh-session';
 import { useAccount } from '@/lib/auth/use-account';
 
 import { signOutOthersAction } from '../actions/account-page.action';
+import { useAccountMessage } from '../hooks/use-account-message';
 import { useNotice } from '../hooks/use-notice';
 
 import styles from '../account.module.css';
@@ -24,7 +25,7 @@ export interface SignOutOthersDialogProps {
 /** Asks first; stays open, saying why, when it does not work. */
 export function SignOutOthersDialog({ isBusy, run, onClose }: SignOutOthersDialogProps) {
   const t = useTranslations('workspace.account');
-  const tAuth = useTranslations('workspace.auth');
+  const message = useAccountMessage();
   const tWorkspace = useTranslations('common.workspace');
   const tGeneral = useTranslations('common.general');
   const { reload } = useAccount();
@@ -68,7 +69,7 @@ export function SignOutOthersDialog({ isBusy, run, onClose }: SignOutOthersDialo
     >
       <div className={styles.dialogFields}>
         <p>{t('signOutOthersBody')}</p>
-        <FormError message={error && tAuth(error.key, error.values)} />
+        <FormError message={message(error)} />
       </div>
     </AlertDialog>
   );

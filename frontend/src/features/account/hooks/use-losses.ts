@@ -3,24 +3,22 @@
 import { useEffect, useState } from 'react';
 
 import { apiClient } from '@/lib/api-client';
-import { loadJobApplications, type StoredDocumentSummary } from '@/lib/workspace-store';
+import type { StoredDocumentSummary } from '@/lib/workspace-store';
 
 import { countLosses, type Losses } from '../lib/deletion';
 
-/** Not through the repository, which answers with this browser's copy when the server does not. */
-async function fetchSummaries(query: string): Promise<StoredDocumentSummary[] | null> {
-  const data = await apiClient<{ items?: StoredDocumentSummary[] }>(`/documents?view=summary${query}`, {
-    cache: 'no-store',
-  });
-  return Array.isArray(data.items) ? data.items : null;
+/**
+ * A list as the server has it, or null. Not through the repositories, which answer with this
+ * browser's copy when the server does not.
+ */
+async function fetchItems<T>(path: string): Promise<T[] | null> {
+  try {
+    const { items } = await apiClient<{ items?: T[] }>(path, { cache: 'no-store' });
+    return Array.isArray(items) ? items : null;
+  } catch {
+    return null;
+  }
 }
-
-async function fetchApplications(): Promise<unknown[] | null> {
-  const { items, error } = await loadJobApplications();
-  return error ? null : items;
-}
-
-const orNull = <T>(request: Promise<T | null>) => request.catch(() => null);
 
 /** What deleting the account would take, read from the server now. No numbers until it is known. */
 export function useLosses(): Losses {
@@ -29,9 +27,9 @@ export function useLosses(): Losses {
   useEffect(() => {
     let isCurrent = true;
     void Promise.all([
-      orNull(fetchSummaries('')),
-      orNull(fetchSummaries('&trash=true')),
-      orNull(fetchApplications()),
+      fetchItems<StoredDocumentSummary>('/documents?view=summary'),
+      fetchItems<StoredDocumentSummary>('/documents?view=summary&trash=true'),
+      fetchItems('/applications'),
     ]).then(([active, trashed, applications]) => {
       if (isCurrent) setLosses(countLosses([active, trashed], applications));
     });

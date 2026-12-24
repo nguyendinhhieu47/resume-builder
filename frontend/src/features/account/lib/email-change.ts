@@ -6,9 +6,9 @@
  */
 
 import type { AuthUser } from '../../../contracts/auth.contract.ts';
-import { ForgotPasswordRequestSchema } from '../../../contracts/auth.contract.ts';
 import { accountErrorMessage, type AccountErrorMessage } from '../../../lib/auth/account-errors.ts';
 import type { AccountRefusal, AccountResult } from '../../../lib/auth/account-result.ts';
+import { emailProblem } from '../../../lib/auth/field-problems.ts';
 
 export type EmailAccount = Pick<AuthUser, 'email' | 'pendingEmail' | 'pendingEmailResendAvailableAt'>;
 
@@ -75,12 +75,8 @@ export function typed(state: EmailChangeState, field: Field, value: string): Ema
 export function checkRequest(state: EmailChangeState): EmailChangeState {
   const address = state.address.trim();
   const errors: EmailChangeState['errors'] = {};
-  if (!address) {
-    errors.address = { key: 'emailRequired' };
-  } else {
-    const issue = ForgotPasswordRequestSchema.safeParse({ email: address }).error?.issues[0];
-    if (issue) errors.address = { key: issue.code === 'too_big' ? 'emailTooLong' : 'emailInvalid' };
-  }
+  const problem = emailProblem(address);
+  if (problem) errors.address = { key: problem };
   if (!state.password) errors.password = { key: 'passwordRequired' };
   return { ...state, ...NO_MESSAGES, address, errors };
 }

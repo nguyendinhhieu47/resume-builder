@@ -5,13 +5,12 @@
  */
 
 import {
-  ForgotPasswordRequestSchema,
   LoginRequestSchema,
-  NewPasswordSchema,
   RegisterRequestSchema,
   type GuestSummary,
 } from '../../../contracts/auth.contract.ts';
 import { normalizeCode } from '../../../lib/account-code.ts';
+import { emailProblem, newPasswordProblem } from '../../../lib/auth/field-problems.ts';
 
 export type AuthField = 'name' | 'email' | 'password' | 'confirmPassword' | 'code';
 
@@ -49,7 +48,7 @@ const SCHEMA_KEYS: Record<SchemaField, Record<'short' | 'long' | 'format', AuthE
 
 /** The request schema the server action applies, read as one error per field. */
 function schemaErrors(
-  schema: typeof LoginRequestSchema | typeof RegisterRequestSchema | typeof ForgotPasswordRequestSchema,
+  schema: typeof LoginRequestSchema | typeof RegisterRequestSchema,
   values: Record<string, string>
 ): AuthFieldErrors {
   const errors: AuthFieldErrors = {};
@@ -89,8 +88,8 @@ export function validateRegister(values: {
 }
 
 export function validateForgot(values: { email: string }): AuthFieldErrors {
-  if (!values.email) return { email: 'emailRequired' };
-  return schemaErrors(ForgotPasswordRequestSchema, values);
+  const email = emailProblem(values.email);
+  return email ? { email } : {};
 }
 
 /** What is wrong with a code as typed, or undefined. */
@@ -103,12 +102,8 @@ export function validateReset(values: { code: string; password: string }): AuthF
   const errors: AuthFieldErrors = {};
   const code = codeProblem(values.code);
   if (code) errors.code = code;
-  if (!values.password) {
-    errors.password = 'passwordRequired';
-  } else {
-    const issue = NewPasswordSchema.safeParse(values.password).error?.issues[0];
-    if (issue) errors.password = issue.code === 'too_big' ? 'passwordTooLong' : 'passwordTooShort';
-  }
+  const password = newPasswordProblem(values.password);
+  if (password) errors.password = password;
   return errors;
 }
 

@@ -16,6 +16,7 @@ import { runWithFreshSession } from '@/lib/auth/fresh-session';
 import { useAccount } from '@/lib/auth/use-account';
 
 import { updateProfileAction } from '../actions/account-page.action';
+import { useAccountMessage } from '../hooks/use-account-message';
 import { useNotice } from '../hooks/use-notice';
 import {
   profileChanges,
@@ -33,7 +34,7 @@ type Input = HTMLInputElement | HTMLTextAreaElement;
 
 export function ProfileCard({ account }: { account: AuthUser }) {
   const t = useTranslations('workspace.account');
-  const tAuth = useTranslations('workspace.auth');
+  const message = useAccountMessage();
   const { reload, update } = useAccount();
   const notify = useNotice();
   const { pending, run } = useOneAtATime<'save'>();
@@ -49,7 +50,6 @@ export function ProfileCard({ account }: { account: AuthUser }) {
   const shown = shownProfile(saved, draft);
   const changes = profileChanges(saved, draft);
   const hasChanges = Object.keys(changes).length > 0;
-  const message = (error: AccountErrorMessage | null | undefined) => error && tAuth(error.key, error.values);
 
   const type = (field: keyof ProfileValues) => (value: string) => {
     setDraft((current) => ({ ...current, [field]: value }));

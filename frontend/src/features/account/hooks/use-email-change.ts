@@ -45,6 +45,8 @@ export function useEmailChange(account: AuthUser) {
   const notify = useNotice();
   const { pending, run } = useOneAtATime<'request' | 'resend' | 'confirm' | 'cancel'>();
 
+  /** How often a code was asked for while there was still a wait. */
+  const [waitAsked, setWaitAsked] = useState(0);
   const [stored, setState] = useState(() => startEmailChange(account));
   const state = seeAccount(stored, account);
   if (state !== stored) setState(state);
@@ -69,12 +71,12 @@ export function useEmailChange(account: AuthUser) {
   };
 
   const request = async () => {
-    // The countdown on screen says why.
-    if (secondsLeft > 0) return;
     const checked = checkRequest(state);
     setState(checked);
     if (checked.errors.address) return correct(addressRef.current);
     if (checked.errors.password) return correct(passwordRef.current);
+    // The countdown on screen says why; have it read out again.
+    if (secondsLeft > 0) return setWaitAsked((times) => times + 1);
 
     const { address: email, password: currentPassword } = checked;
     const result = await run('request', () =>
@@ -145,6 +147,7 @@ export function useEmailChange(account: AuthUser) {
     state,
     pending,
     secondsLeft,
+    waitAsked,
     refs: { address: addressRef, password: passwordRef, code: codeRef },
     type: (field: 'address' | 'password' | 'code', value: string) =>
       setState((current) => typed(current, field, value)),

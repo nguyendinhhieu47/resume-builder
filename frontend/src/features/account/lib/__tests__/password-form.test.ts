@@ -31,3 +31,10 @@ test('any other refusal shows under the form', () => {
   assert.deepEqual(limited.errors, {});
   assert.equal(limited.formError?.key, 'tooManyAttempts');
 });
+
+test('a form without a new password shows under the form what would be about one', () => {
+  for (const [code, key] of [['VALIDATION_ERROR', 'checkInput'], ['PASSWORD_TOO_LONG', 'passwordTooLong']]) {
+    assert.deepEqual(passwordRefused(refusal(code), { hasNew: false }), { errors: {}, formError: { key } });
+  }
+  assert.equal(passwordRefused(refusal('CURRENT_PASSWORD_WRONG'), { hasNew: false }).errors.current?.key, 'currentPasswordWrong');
+});
