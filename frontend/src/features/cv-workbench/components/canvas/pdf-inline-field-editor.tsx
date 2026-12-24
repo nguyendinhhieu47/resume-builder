@@ -9,25 +9,24 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import type { PdfFontCategory } from '@/lib/pdf-engine/forme-client';
 import type { PageMapFieldNode } from '@/lib/pdf-engine/page-map';
-import styles from './pdf-inline-field-editor.module.css';
+import { cx } from '@/lib/cx';
 
-export interface CanvasPageRect {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
+import type { PxRect } from './canvas-geometry';
+import inkStyles from './canvas-ink.module.css';
+import styles from './pdf-inline-field-editor.module.css';
 
 export interface PdfInlineFieldEditorProps {
   field: PageMapFieldNode;
-  pageRect: CanvasPageRect;
+  /** Names the input: what is edited. */
+  label: string;
+  pageRect: PxRect;
   pageSizePt: { width: number; height: number };
   value: string;
   preserveDelimiterDraft?: boolean;
   darkPaper?: boolean;
   onChange: (nextValue: string) => void;
-  onCommitAndClose: () => void;
-  onCancel: () => void;
+  /** Closes the input. What was typed stays: every change went through onChange already. */
+  onClose: () => void;
   onBulletEnter?: () => void;
   onBulletBackspaceEmpty?: () => void;
 }
@@ -40,14 +39,14 @@ const FONT_STACK_MAP: Record<PdfFontCategory, string> = {
 
 export function PdfInlineFieldEditor({
   field,
+  label,
   pageRect,
   pageSizePt,
   value,
   preserveDelimiterDraft = false,
   darkPaper = false,
   onChange,
-  onCommitAndClose,
-  onCancel,
+  onClose,
   onBulletEnter,
   onBulletBackspaceEmpty,
 }: PdfInlineFieldEditorProps) {
@@ -95,8 +94,6 @@ export function PdfInlineFieldEditor({
       : undefined,
     textTransform: field.style.uppercase ? 'uppercase' : 'none',
     minHeight: `${minHeight}px`,
-    ['--inline-border' as string]: darkPaper ? '#ffffff' : '#09090b',
-    ['--inline-ring' as string]: darkPaper ? 'rgba(255,255,255,0.22)' : 'rgba(9,9,11,0.14)',
   };
 
   useLayoutEffect(() => {
@@ -135,7 +132,7 @@ export function PdfInlineFieldEditor({
 
     if (e.key === 'Escape') {
       e.preventDefault();
-      onCancel();
+      onClose();
       return;
     }
 
@@ -147,12 +144,12 @@ export function PdfInlineFieldEditor({
       }
       if (!isMultiline) {
         e.preventDefault();
-        onCommitAndClose();
+        onClose();
         return;
       }
       if ((e.metaKey || e.ctrlKey)) {
         e.preventDefault();
-        onCommitAndClose();
+        onClose();
       }
     }
 
@@ -168,38 +165,36 @@ export function PdfInlineFieldEditor({
 
   return (
     <div
-      className={styles.editorWrap}
+      className={cx(styles.editorWrap, inkStyles.ink, darkPaper && inkStyles.onDark)}
       style={{
         left: `${adjustedLeft}px`,
         top: `${boxTop}px`,
         width: `${effectiveWidth}px`,
       }}
-      onClick={(e) => e.stopPropagation()}
-      onPointerDown={(e) => e.stopPropagation()}
     >
       {isMultiline ? (
         <textarea
           ref={textareaRef}
           rows={1}
           value={displayValue}
-          placeholder={field.style.placeholder}
+          aria-label={label}
           className={styles.fieldControl}
           style={controlStyle}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          onBlur={onCommitAndClose}
+          onBlur={onClose}
         />
       ) : (
         <input
           ref={inputRef}
           type="text"
           value={displayValue}
-          placeholder={field.style.placeholder}
+          aria-label={label}
           className={styles.fieldControl}
           style={controlStyle}
           onChange={(e) => handleChange(e.target.value)}
           onKeyDown={handleKeyDown}
-          onBlur={onCommitAndClose}
+          onBlur={onClose}
         />
       )}
     </div>

@@ -229,11 +229,24 @@ export async function resolveCombinedPdfFonts(
   };
 }
 
+async function loadEngineModule(): Promise<WebAssembly.Module> {
+  const response = await fetch('/forme_bg.wasm');
+  if (!response.ok) throw new Error(`Failed to load the PDF engine (${response.status})`);
+  // Compiling while it downloads needs the right type; `application/octet-stream` works too.
+  return response.headers.get('Content-Type')?.startsWith('application/wasm')
+    ? WebAssembly.compileStreaming(response)
+    : WebAssembly.compile(await response.arrayBuffer());
+}
+
+/**
+ * The engine, loaded once. Its `init` remembers a failure for ever, so it only gets a file that has
+ * arrived and compiled; until then a failed attempt is forgotten and the next call tries again.
+ */
 export async function getFormeEngine() {
   if (!wasmReadyPromise) {
-    wasmReadyPromise = import('@formepdf/core/worker')
-      .then(async (forme) => {
-        await forme.init(fetch('/forme_bg.wasm'));
+    wasmReadyPromise = Promise.all([import('@formepdf/core/worker'), loadEngineModule()])
+      .then(async ([forme, module]) => {
+        await forme.init(module);
         return forme;
       })
       .catch((err) => {

@@ -100,7 +100,7 @@ export function ButtonsSection() {
         </div>
       ))}
 
-      <h3 className={styles.groupTitle}>IconButton: default, disabled</h3>
+      <h3 className={styles.groupTitle}>IconButton: default, disabled, loading</h3>
       {ICON_VARIANTS.map((variant) => (
         <div key={variant} className={styles.row}>
           {SIZES.map((size) => (
@@ -119,6 +119,9 @@ export function ButtonsSection() {
               <Trash2 />
             </IconButton>
           ))}
+          <IconButton variant={variant} aria-label={`Delete, ${variant}, loading`} isLoading>
+            <Trash2 />
+          </IconButton>
         </div>
       ))}
 
