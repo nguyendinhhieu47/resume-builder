@@ -12,6 +12,7 @@ import type { AiAssistant } from '../../hooks/use-ai-assistant';
 import { proposalView } from '../../lib/ai-proposal';
 import type { ChatMessage as Message } from '../../lib/chat-history-store';
 import { parseMessage, type TextLine } from '../../lib/chat-text';
+import { undosIn } from '../../lib/proposal-history';
 import { AiProposalCard } from './ai-proposal-card';
 import styles from './chat-message.module.css';
 import hidden from './visually-hidden.module.css';
@@ -48,11 +49,12 @@ function Proposals({ message, cv, hasJobPost, assistant }: Omit<ChatMessageProps
   const t = useTranslations('workbench.ai');
   const listRef = useRef<HTMLDivElement>(null);
   const { proposals } = message;
+  const { applying, messages } = assistant.chat;
+  const undos = undosIn(messages);
   const cards = useMemo(
-    () => (proposals ?? []).map((proposal) => ({ proposal, view: proposalView(proposal, cv) })),
-    [cv, proposals],
+    () => (proposals ?? []).map((proposal) => ({ proposal, view: proposalView(proposal, cv, undos) })),
+    [cv, proposals, undos],
   );
-  const { applying } = assistant.chat;
   const pending = cards.filter(({ view }) => view.state === 'pending').length;
   const isBusy = applying.some((key) => key.startsWith(`${message.id}/`));
 

@@ -38,7 +38,7 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
   const leftId = useId();
   const cardRef = useRef<HTMLElement>(null);
   const actionsRef = useRef<HTMLDivElement>(null);
-  const { state, canUndo, changes, originals, reworked } = view;
+  const { state, canUndo, changes, originals, reworked, isCovered } = view;
   const left = [
     { note: 'originalsLeft', groups: originals },
     { note: 'reworkedLeft', groups: reworked },
@@ -92,6 +92,13 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
         <p className={styles.note}>
           <Info aria-hidden="true" />
           {t(state === 'nothing' ? 'nothingToApply' : 'cannotApply')}
+        </p>
+      ) : null}
+
+      {isCovered ? (
+        <p className={styles.note}>
+          <Info aria-hidden="true" />
+          {t('coveredByLater')}
         </p>
       ) : null}
 

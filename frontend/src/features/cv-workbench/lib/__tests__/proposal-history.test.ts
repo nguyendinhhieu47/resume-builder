@@ -7,7 +7,7 @@ import type { ChatMessage } from '../chat-history-store.ts';
 
 registerSourceResolver();
 const { proposalView } = await import('../ai-proposal.ts');
-const { applyInChat, findProposal, undoInChat } = await import('../proposal-history.ts');
+const { applyInChat, findProposal, undoInChat, undosIn } = await import('../proposal-history.ts');
 
 const E1 = '11111111-1111-4111-8111-111111111111';
 const E2 = '22222222-2222-4222-8222-222222222222';
@@ -59,7 +59,7 @@ class Story {
     this.cv = result.takeBack(this.cv);
     return { originals: result.view.originals.length > 0, reworked: result.view.reworked.length > 0 };
   }
-  view = (id: string) => proposalView(findProposal(this.messages, id, 'prop_1')!, this.cv);
+  view = (id: string) => proposalView(findProposal(this.messages, id, 'prop_1')!, this.cv, undosIn(this.messages));
   state = (id: string) => `${this.view(id).state}${this.view(id).canUndo ? '+undo' : ''}`;
   edit(change: (content: CvDetail['content']) => void) {
     this.cv = structuredClone(this.cv);
@@ -336,6 +336,68 @@ test('a proposal taken back with the editor’s undo does not come back with a l
   assert.equal(story.text, 'Tóm tắt gốc');
 });
 
+test('a proposal below a later one says so, and only while undoing what came after brings its undo back', () => {
+  const story = new Story();
+  const ids = ['Bản một của AI', 'Ngắn hơn hẳn', 'Viết lại lần cuối'].map(story.summary);
+  const covered = () => ids.map((id) => story.view(id).isCovered);
+  assert.deepEqual(covered(), [true, true, false]);
+  story.undo(ids[2]);
+  assert.deepEqual(covered(), [true, false, false]); // The third is offered again, nothing lies on it.
+  story.undo(ids[1]);
+  assert.deepEqual(covered(), [false, false, false]);
+  assert.equal(story.state(ids[0]), 'applied+undo');
+
+  // Replaced by the person and not by a later proposal; one on another part covers nothing.
+  story.edit((c) => void (c.personalInfo.summary = 'Hoàn toàn khác'));
+  story.lines(AI);
+  assert.deepEqual([story.state(ids[0]), ...covered()], ['pending', false, false, false]);
+});
+
+test('no undo comes back for a text the person had changed before the later proposal', () => {
+  const story = new Story();
+  const first = story.summary('Kỹ sư có năm năm kinh nghiệm');
+  story.edit((c) => void (c.personalInfo.summary = 'Kỹ sư có bảy năm kinh nghiệm'));
+  story.summary('Ngắn hơn hẳn');
+  assert.equal(story.view(first).isCovered, false);
+});
+
+test('“you changed it” is said of what the person changed, not of what a later proposal changed', () => {
+  const added = 'Dẫn dắt nhóm năm kỹ sư';
+  const later = 'Dẫn dắt nhóm năm kỹ sư và hai thực tập sinh';
+  const story = new Story();
+  const first = story.lines([...LINES, added]);
+  const second = story.lines([...LINES, later]);
+  assert.deepEqual([reworked(story, first), story.view(first).isCovered], [[], true]);
+  story.edit((c) => void (c.experience[0].highlights[4] = `${later}.`));
+  assert.deepEqual([reworked(story, first), story.view(first).isCovered], [[`${later}.`], false]);
+  assert.deepEqual(reworked(story, second), []); // It had only reworded a line.
+
+  // The same for a whole entry, and for the message after undoing the first.
+  const other = new Story();
+  const { experience } = other.cv.content;
+  const id = other.apply(other.propose({ personalInfo: { summary: 'Bản của AI' }, experience: [...experience, job(uuid(9), 'AI Corp', ['Dòng của AI'])] }));
+  other.apply(other.propose({ experience: [...experience, job(uuid(9), 'AI Corp', ['Dòng của AI', 'Dòng nữa của AI'])] }));
+  assert.deepEqual(other.view(id).reworked, []);
+  assert.deepEqual(other.undo(id), ALL_BACK);
+  other.edit((c) => void c.experience[2].highlights.push('Dòng tự viết'));
+  assert.equal(other.view(id).reworked.length, 1);
+});
+
+test('undoing a design leaves no note, also when the CV had no settings of its own', () => {
+  for (const designConfig of [undefined, null, {}]) {
+    for (const [payload, margin] of [
+      [{ designConfig: { fontSize: 9.5 } }], [{ templateId: 'compact-dense' }], [{ templateId: 'compact-dense', designConfig: { fontSize: 9 } }],
+      [{ designConfig: { fontSize: 9.5 } }, 20], // Chosen by the person afterwards.
+    ] as const) {
+      const story = new Story({ ...cv, designConfig } as unknown as CvDetail);
+      const id = story.apply(story.propose(payload, 'update_design'));
+      if (margin) story.cv = { ...story.cv, designConfig: { ...story.cv.designConfig!, marginMm: margin } };
+      assert.deepEqual(story.undo(id), ALL_BACK);
+      assert.deepEqual([story.view(id).originals, story.view(id).reworked], [[], []]);
+    }
+  }
+});
+
 /** Repeatable random numbers. */
 function randomFrom(seed: number) {
   let state = seed;
@@ -472,6 +534,13 @@ function tell(seed: number, types: boolean) {
   }
   const orders = [ids.toReversed(), ids, ids.map((id) => [next(1000), id] as const).sort((a, b) => a[0] - b[0]).map(([, id]) => id)];
   const order = orders[seed % 3];
+  // What a card says of the proposals on top of it holds: without them it can be undone.
+  for (const id of ids.filter((i) => story.view(i).isCovered)) {
+    const copy = new Story(story.cv);
+    copy.messages = story.messages;
+    for (const later of ids.slice(ids.indexOf(id) + 1).reverse()) if (copy.view(later).canUndo) copy.undo(later);
+    assert.equal(copy.view(id).canUndo, true, `${id} is not covered, ${why()}`);
+  }
   let again = next(3);
   while (order.some((id) => story.view(id).canUndo)) {
     for (const id of order) {

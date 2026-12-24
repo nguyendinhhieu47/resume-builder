@@ -283,7 +283,7 @@ test('an applied change taken back with the editor’s own undo can be applied a
   assert.equal(proposalView(applied, next).canUndo, true);
   assert.equal(proposalView(applied, cv).state, 'pending');
   // Applied before undo records existed.
-  assert.deepEqual({ ...proposalView({ ...rewrite, status: 'applied' }, next), changes: [] }, { state: 'applied', canUndo: false, changes: [], originals: [], reworked: [] });
+  assert.deepEqual({ ...proposalView({ ...rewrite, status: 'applied' }, next), changes: [] }, { state: 'applied', canUndo: false, changes: [], originals: [], reworked: [], isCovered: false });
 });
 
 test('a letter and an application show everything that will be created', () => {

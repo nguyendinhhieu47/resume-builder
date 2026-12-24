@@ -31,8 +31,9 @@ export function undoRecord(before: CvPart, after: CvPart, order = 1): ProposalUn
   }
   // With another template both are needed to tell what the page looked like.
   if (record.after.templateId || !isEqual(before.designConfig, after.designConfig)) {
-    record.before.designConfig = before.designConfig;
-    record.after.designConfig = after.designConfig;
+    // A CV without settings of its own has empty ones: stored, a missing one would say nothing.
+    record.before.designConfig = before.designConfig ?? {};
+    record.after.designConfig = after.designConfig ?? {};
   }
   const [old, next] = [contentOf(before), contentOf(after)];
   for (const section of keysOf(old, next)) {
@@ -67,6 +68,10 @@ export function undoProposal<T extends CvPart>(part: T, { before, after }: Propo
   result.content = mergeChange(from, to, now, 'undo');
   return result;
 }
+
+/** Takes several changes back, the last one first. */
+export const undoAll = <T extends CvPart>(part: T, records: readonly ProposalUndo[]): T =>
+  [...records].sort((a, b) => b.order - a.order).reduce(undoProposal<T>, part);
 
 /** Every place where `part` does not say what it said before the change. */
 export function notBack(part: CvPart, { before, after }: ProposalUndo): Difference[] {

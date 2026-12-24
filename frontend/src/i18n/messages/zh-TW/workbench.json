@@ -321,6 +321,7 @@
     "undoPartly": "之後修改或刪除的部分維持不變。原文保留在建議卡片上。",
     "reworkedLeft": "這部分由 AI 新增並經您修改，因此仍保留在履歷中。",
     "originalsLeft": "這部分原內容目前不在履歷中。如有需要，您可以複製回去。",
+    "coveredByLater": "之後套用的建議已取代這則建議。復原之後套用的建議，這裡就會重新出現「復原」按鈕。",
     "sections": {
       "summary": "個人簡介",
       "personalInfo": "個人資料",
