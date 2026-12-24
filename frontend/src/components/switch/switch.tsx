@@ -1,11 +1,11 @@
 'use client';
 
 import type { ReactNode, Ref } from 'react';
-import { Check } from 'lucide-react';
 import { SwitchButton, SwitchField, type SwitchFieldProps } from 'react-aria-components/Switch';
 
 import { cx } from '@/lib/cx';
 
+import { SwitchTrack } from './switch-track';
 import styles from './switch.module.css';
 
 export interface SwitchProps extends Omit<SwitchFieldProps, 'children' | 'className' | 'style'> {
@@ -27,11 +27,7 @@ export function Switch({
       className={cx(styles.switch, className)}
     >
       <SwitchButton className={styles.button}>
-        <span className={styles.track} aria-hidden="true">
-          <span className={styles.thumb}>
-            <Check />
-          </span>
-        </span>
+        <SwitchTrack />
         <span className={styles.label}>{children}</span>
       </SwitchButton>
     </SwitchField>

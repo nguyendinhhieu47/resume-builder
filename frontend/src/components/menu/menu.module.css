@@ -2,6 +2,35 @@
   min-width: 200px;
 }
 
+/* A menu with a header is a small panel: wider, rounder, with more air. */
+.popover.withHeader {
+  width: 340px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+/* React Aria's max height leaves out one screen margin when the menu opens beside its trigger. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: calc(100dvh - 26px);
+}
+
+.header {
+  flex: none;
+  padding: 20px 20px 8px;
+}
+
+.withHeader .menu {
+  max-width: none;
+  padding: 4px 12px 12px;
+}
+
+.withHeader .item {
+  font-weight: var(--md-sys-typescale-label-large-weight);
+}
+
 .menu {
   display: flex;
   flex-direction: column;
@@ -62,7 +91,23 @@
   --item-icon-color: var(--md-sys-color-error);
 }
 
-.item[data-selected] {
+.item[data-primary] {
+  --item-container-color: var(--md-sys-color-primary);
+  --item-content-color: var(--md-sys-color-on-primary);
+  --item-icon-color: var(--md-sys-color-on-primary);
+
+  justify-content: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  text-align: center;
+}
+
+/* The switch shows a toggle's state. */
+.item[data-selected]:not(.toggle) {
   --item-container-color: var(--md-sys-color-secondary-container);
   --item-content-color: var(--md-sys-color-on-secondary-container);
   --item-icon-color: var(--md-sys-color-on-secondary-container);
@@ -108,6 +153,15 @@
   visibility: hidden;
 }
 
+.item[data-primary] .text {
+  flex: 0 1 auto;
+}
+
+.item[data-primary] .icon {
+  width: 20px;
+  height: 20px;
+}
+
 .item[data-selected] .check {
   visibility: visible;
 }
@@ -123,11 +177,34 @@
 .description {
   color: var(--item-icon-color);
   font-size: var(--md-sys-typescale-body-small-size);
+  font-weight: var(--md-sys-typescale-body-small-weight);
   line-height: var(--md-sys-typescale-body-small-line-height);
 }
 
+/* The chosen option of a submenu. */
+.value {
+  max-width: 50%;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  font-weight: var(--md-sys-typescale-body-medium-weight);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  overflow-wrap: break-word;
+}
+
+.chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--item-icon-color);
+}
+
 @media (forced-colors: active) {
-  .item[data-selected] {
+  .item[data-primary] {
+    outline: 1px solid ButtonBorder;
+    outline-offset: -1px;
+  }
+
+  .item[data-selected]:not(.toggle) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
