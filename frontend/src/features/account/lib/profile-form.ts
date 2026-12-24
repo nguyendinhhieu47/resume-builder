@@ -6,6 +6,7 @@
 
 import { accountErrorMessage, type AccountErrorMessage } from '../../../lib/auth/account-errors.ts';
 import type { AccountRefusal } from '../../../lib/auth/account-result.ts';
+import { nameProblem } from '../../../lib/auth/field-problems.ts';
 import { usernameProblem, type UsernameProblem } from './username.ts';
 
 export interface ProfileValues {
@@ -20,13 +21,9 @@ export type ProfileErrors = Partial<Record<keyof ProfileValues, AccountErrorMess
 
 export const UNTOUCHED: ProfileDraft = { name: null, username: null };
 
-const NAME_MIN = 2;
-const NAME_MAX = 100;
-
 const USERNAME_KEYS: Record<UsernameProblem, string> = {
   length: 'usernameLength',
   format: 'usernameFormat',
-  reserved: 'usernameReserved',
 };
 
 export function shownProfile(account: ProfileValues, draft: ProfileDraft): ProfileValues {
@@ -43,17 +40,9 @@ export function profileChanges(account: ProfileValues, draft: ProfileDraft): Par
   return changes;
 }
 
-function nameProblem(name: string): string | null {
-  if (!name) return 'nameRequired';
-  // Characters, as the server counts them, not UTF-16 units.
-  const { length } = [...name];
-  if (length < NAME_MIN) return 'nameTooShort';
-  return length > NAME_MAX ? 'nameTooLong' : null;
-}
-
 export function profileProblems({ name, username }: Partial<ProfileValues>): ProfileErrors {
   const errors: ProfileErrors = {};
-  const inName = name === undefined ? null : nameProblem(name);
+  const inName = name === undefined ? undefined : nameProblem(name);
   if (inName) errors.name = { key: inName };
   const inUsername = username === undefined ? null : usernameProblem(username);
   if (inUsername) errors.username = { key: USERNAME_KEYS[inUsername] };

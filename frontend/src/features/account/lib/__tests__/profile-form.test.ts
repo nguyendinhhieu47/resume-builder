@@ -41,9 +41,8 @@ test('a changed field says what is wrong with it', () => {
   assert.equal(profileProblems({ name: '𠮷' }).name?.key, 'nameTooShort');
   assert.equal(profileProblems({ name: '𠮷'.repeat(100) }).name, undefined);
   assert.equal(profileProblems({ name: 'a'.repeat(101) }).name?.key, 'nameTooLong');
-  assert.equal(profileProblems({ username: 'an' }).username?.key, 'usernameLength');
+  assert.equal(profileProblems({ username: '' }).username?.key, 'usernameLength');
   assert.equal(profileProblems({ username: 'An Nguyen' }).username?.key, 'usernameFormat');
-  assert.equal(profileProblems({ username: 'admin' }).username?.key, 'usernameReserved');
 });
 
 test('the server’s refusals of a username show at that field, the others under the form', () => {

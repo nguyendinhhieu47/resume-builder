@@ -4,7 +4,7 @@
  * that keeps the viewer from going round in circles.
  */
 
-import { USERNAME_MAX_LENGTH, USERNAME_MIN_LENGTH, USERNAME_PATTERN } from '../../../contracts/auth.contract.ts';
+import { USERNAME_PATTERN } from '../../../contracts/auth.contract.ts';
 import { ApiError } from '../../../lib/api-client.ts';
 
 interface Address {
@@ -17,10 +17,7 @@ interface Address {
 function newUsername(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.status !== 404 || error.code !== 'USERNAME_CHANGED') return null;
   const { username } = (error.details ?? {}) as { username?: unknown };
-  if (typeof username !== 'string') return null;
-  const isUsername =
-    username.length >= USERNAME_MIN_LENGTH && username.length <= USERNAME_MAX_LENGTH && USERNAME_PATTERN.test(username);
-  return isUsername ? username : null;
+  return typeof username === 'string' && USERNAME_PATTERN.test(username) ? username : null;
 }
 
 /** `/r/<new username>/<slug>` with the query and hash of `here`, or `null` to stay. */

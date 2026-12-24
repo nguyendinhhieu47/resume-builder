@@ -17,10 +17,15 @@ test('the new address keeps the slug, the query and the hash', () => {
 });
 
 test('nothing that is not a username goes into the address', () => {
-  for (const username of ['', 'ab', 'a'.repeat(41), 'Lan', 'a/b', '..', 'a?b', 'a#b', '-ab', 'a--b', '//evil.com', 7, null, undefined]) {
+  for (const username of ['', 'Lan', 'a/b', '..', 'a?b', 'a#b', '-ab', 'a--b', '//evil.com', 7, null, undefined]) {
     assert.equal(movedLink(moved(username), here), null, String(username));
   }
   assert.equal(movedLink(new ApiError(404, 'USERNAME_CHANGED', 'x'), here), null);
+});
+
+test('a name from before today’s rules, taken back by its owner, is one as well', () => {
+  const old = `${'a'.repeat(50)}-1f2e`;
+  assert.equal(movedLink(moved(old), { ...here, search: '', hash: '' }), `/r/${old}/my-cv`);
 });
 
 test('only the answer about a changed username moves, and never to where we are', () => {

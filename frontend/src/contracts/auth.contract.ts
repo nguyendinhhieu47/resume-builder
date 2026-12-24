@@ -52,9 +52,35 @@ export const NewPasswordSchema = z.string().superRefine((password, ctx) => {
   }
 });
 
-/** The backend's rules for a username being set (`ValidateUsername`). */
-export const USERNAME_MIN_LENGTH = 3;
-export const USERNAME_MAX_LENGTH = 40;
+const NAME_MIN_CHARACTERS = 2;
+const NAME_MAX_CHARACTERS = 100;
+
+/** A person's name being set, by the server's rules (`CleanAccountName`): trimmed, in code points. */
+export const AccountNameSchema = z
+  .string()
+  .trim()
+  .superRefine((name, ctx) => {
+    const { length } = [...name];
+    if (length < NAME_MIN_CHARACTERS) {
+      ctx.addIssue({
+        code: 'too_small',
+        origin: 'string',
+        minimum: NAME_MIN_CHARACTERS,
+        inclusive: true,
+        message: `Name must be at least ${NAME_MIN_CHARACTERS} characters`,
+      });
+    } else if (length > NAME_MAX_CHARACTERS) {
+      ctx.addIssue({
+        code: 'too_big',
+        origin: 'string',
+        maximum: NAME_MAX_CHARACTERS,
+        inclusive: true,
+        message: `Name must not exceed ${NAME_MAX_CHARACTERS} characters`,
+      });
+    }
+  });
+
+/** What every username looks like, however old (`IsUsernameShaped` in the backend). */
 export const USERNAME_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /**
@@ -75,10 +101,7 @@ export const LoginRequestSchema = z.object({
  * Schema for user registration form submission.
  */
 export const RegisterRequestSchema = z.object({
-  name: z
-    .string()
-    .min(2, 'Name must be at least 2 characters')
-    .max(100, 'Name must not exceed 100 characters'),
+  name: AccountNameSchema,
   email: z
     .string()
     .email('Please enter a valid email address')
