@@ -12,6 +12,8 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
+import { Button } from '@/components/button';
+import { PageHeader } from '@/components/page-header';
 import { PillTabs } from '@/components/pill-tabs';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import { resolveDocumentLanguage } from '@/i18n/locales';
@@ -314,30 +316,22 @@ export function DashboardView() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div>
-          <h1 className={styles.heroTitle}>{t('title')}</h1>
-        </div>
-
-        <div className={styles.heroActions}>
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => setImportModalOpen(true)}
-          >
-            <Upload size={14} />
-            <span>{t('importResume')}</span>
-          </button>
-          <button type="button" className="btn btn--secondary" onClick={handleCreateCoverLetter}>
-            <Mail size={14} />
-            <span>{t('newCoverLetter')}</span>
-          </button>
-          <button type="button" className="btn btn--primary" onClick={handleCreateResume}>
-            <Plus size={15} />
-            <span>{t('newResume')}</span>
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title={t('title')}
+        actions={
+          <>
+            <Button variant="tonal" icon={<Upload />} onPress={() => setImportModalOpen(true)}>
+              {t('importResume')}
+            </Button>
+            <Button variant="tonal" icon={<Mail />} onPress={() => void handleCreateCoverLetter()}>
+              {t('newCoverLetter')}
+            </Button>
+            <Button icon={<Plus />} onPress={handleCreateResume}>
+              {t('newResume')}
+            </Button>
+          </>
+        }
+      />
 
       <div className={styles.toolbar}>
         {filter === 'trash' ? (

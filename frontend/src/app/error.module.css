@@ -1,48 +1,75 @@
 /**
  * @file error.module.css
- * @description Scoped styling for error boundaries.
+ * @description The 404 page and the error boundaries.
  */
 
-.errorContainer {
+.page {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  min-height: 80dvh;
-  padding: var(--p-sp-24);
+  gap: 20px;
+  min-height: 70dvh;
+  padding: 32px 16px;
   text-align: center;
-  gap: var(--p-sp-16);
 }
 
-.errorCode {
-  font-family: var(--md-sys-typescale-font-code);
-  font-size: var(--md-sys-typescale-body-medium-size);
-  color: var(--md-sys-color-error);
-  letter-spacing: 0.1em;
+.shape,
+.errorShape {
+  display: grid;
+  place-items: center;
+  flex: none;
 }
 
-.errorMessage {
-  font-size: var(--md-sys-typescale-title-large-size);
-  font-weight: var(--p-fw-semibold);
-  color: var(--md-sys-color-on-surface);
+.shape {
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.errorShape {
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.icon {
+  display: flex;
+}
+
+.icon svg {
+  width: 56px;
+  height: 56px;
+}
+
+.title {
   max-width: 600px;
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-headline-medium-size);
+  font-weight: 800;
+  line-height: var(--md-sys-typescale-headline-medium-line-height);
+  overflow-wrap: break-word;
 }
 
-.retryButton {
+.note {
+  max-width: 100%;
+  color: var(--md-sys-color-on-surface-variant);
   font-family: var(--md-sys-typescale-font-code);
   font-size: var(--md-sys-typescale-body-small-size);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  background-color: var(--md-sys-color-surface-container-high);
-  color: var(--md-sys-color-on-surface);
-  border: 1px solid var(--md-sys-color-outline-variant);
-  padding: var(--p-sp-12) var(--p-sp-24);
-  border-radius: var(--md-sys-shape-corner-medium);
-  cursor: pointer;
-  transition: all var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+  overflow-wrap: anywhere;
 }
 
-.retryButton:hover {
-  border-color: var(--md-sys-color-primary);
-  color: var(--md-sys-color-primary);
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+/* The shape is only a background, which forced colors replace. */
+@media (forced-colors: active) {
+  .shape,
+  .errorShape {
+    background-color: CanvasText;
+    color: Canvas;
+    forced-color-adjust: none;
+  }
 }

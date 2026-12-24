@@ -14,6 +14,8 @@ import {
   ChevronRight,
   ChevronLeft,
 } from 'lucide-react';
+import { Button } from '@/components/button';
+import { PageHeader } from '@/components/page-header';
 import { PillTabs } from '@/components/pill-tabs';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import { useShallowQueryParam } from '@/lib/url-state';
@@ -230,38 +232,23 @@ export function JobTrackerView() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.hero}>
-        <div>
-          <h1 className={styles.heroTitle}>{t('title')}</h1>
-          <p className={styles.heroSub}>{t('subtitle')}</p>
-        </div>
-
-        <div className={styles.actionsRow}>
-          <input
-            ref={csvInputRef}
-            type="file"
-            accept=".csv,text/csv"
-            style={{ display: 'none' }}
-            onChange={handleImportCsv}
-          />
-          <button
-            type="button"
-            className="btn btn--secondary"
-            onClick={() => csvInputRef.current?.click()}
-          >
-            <Upload size={13} />
-            <span>{t('importCsv')}</span>
-          </button>
-          <button type="button" className="btn btn--secondary" onClick={handleExportCsv}>
-            <Download size={13} />
-            <span>{t('exportCsv')}</span>
-          </button>
-          <button type="button" className="btn btn--primary" onClick={openCreateModal}>
-            <Plus size={15} />
-            <span>{t('addApplication')}</span>
-          </button>
-        </div>
-      </header>
+      <PageHeader
+        title={t('title')}
+        actions={
+          <>
+            <input ref={csvInputRef} type="file" accept=".csv,text/csv" hidden onChange={handleImportCsv} />
+            <Button variant="tonal" icon={<Upload />} onPress={() => csvInputRef.current?.click()}>
+              {t('importCsv')}
+            </Button>
+            <Button variant="tonal" icon={<Download />} onPress={handleExportCsv}>
+              {t('exportCsv')}
+            </Button>
+            <Button icon={<Plus />} onPress={openCreateModal}>
+              {t('addApplication')}
+            </Button>
+          </>
+        }
+      />
 
       <section className={styles.statsGrid}>
         <div className={styles.statCard}>

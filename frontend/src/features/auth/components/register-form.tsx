@@ -1,23 +1,26 @@
 /**
  * @file register-form.tsx
- * @description Clean, minimalist Client Component for user registration (supports in-place guest upgrade).
+ * @description Sign-up form. A guest's account is upgraded in place by the server.
  */
 
 'use client';
 
-import React, { useState, useSyncExternalStore, useTransition } from 'react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
-import { InfoTooltip } from '@/components';
-import {
-  getClientSessionSnapshot,
-  getServerSessionSnapshot,
-  subscribeClientSession,
-} from '@/lib/auth/client-session';
-import { clearGuestMarker } from '@/lib/auth/ensure-session';
-import { registerAction } from '../actions/auth.action';
+import { Button } from '@/components/button';
+import { Checkbox } from '@/components/checkbox';
+import { TextField } from '@/components/text-field';
 
-import styles from './login-form.module.css';
+import { registerAction } from '../actions/auth.action';
+import { validateRegister } from '../lib/auth-form';
+import { FormError, FormNotice } from './form-error';
+import { hasGuestSessionEnded, loadGuestSummary } from './guest-session';
+import { PasswordField } from './password-field';
+import { RegisterGuestHint } from './register-guest-hint';
+import { useAuthForm } from './use-auth-form';
+
+import styles from './auth-form.module.css';
 
 export interface RegisterFormProps {
   onSuccess?: () => void;
@@ -27,155 +30,103 @@ export interface RegisterFormProps {
 export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterFormProps) {
   const t = useTranslations('common.auth');
   const tAuth = useTranslations('workspace.auth');
-  const sessionUser = useSyncExternalStore(
-    subscribeClientSession,
-    getClientSessionSnapshot,
-    getServerSessionSnapshot
-  );
-  const isGuest = Boolean(sessionUser?.isAnonymous);
-
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
+  const rememberHintId = useId();
+  const [notice, setNotice] = useState<'upgradeUnsure' | 'guestEnded' | null>(null);
 
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setErrorMessage(null);
+  // Set while we cannot tell whether the work will move; outlives the notice.
+  const [isUnsure, setUnsure] = useState(false);
 
-    if (password !== confirmPassword) {
-      setErrorMessage(tAuth('passwordMismatch'));
-      return;
-    }
-
-    if (password.length < 8) {
-      setErrorMessage(tAuth('passwordTooShort'));
-      return;
-    }
-
-    startTransition(async () => {
-      if (isGuest) {
-        clearGuestMarker();
-      }
-      const result = await registerAction({ name, email, password, rememberMe, redirectTo });
-      if (!result.success) {
-        setErrorMessage(result.error ?? tAuth('registrationFailed'));
-      } else {
-        onSuccess?.();
-      }
-    });
+  // A guest's account is upgraded only with a good token, so renew it before sending.
+  const prepare = async ({ isGuest, force }: { isGuest: boolean; force: boolean }) => {
+    if (!isGuest || force) return true;
+    const fresh = await loadGuestSummary();
+    const ended = hasGuestSessionEnded();
+    setUnsure(ended || fresh === 'failed');
+    if (!ended && fresh !== 'failed') return true;
+    setNotice(ended ? 'guestEnded' : 'upgradeUnsure');
+    return null;
   };
 
-  const isFormValid =
-    name.trim().length >= 2 &&
-    email.trim().length > 0 &&
-    password.length >= 8 &&
-    confirmPassword.length >= 8;
+  const { isReady, isPending, errors, formError, field, onSubmit, submit } = useAuthForm({
+    initial: { name: '', email: '', password: '', confirmPassword: '' },
+    order: ['name', 'email', 'password', 'confirmPassword'],
+    validate: validateRegister,
+    prepare,
+    onAttempt: () => setNotice(null),
+    send: ({ name, email, password }) =>
+      registerAction({ name, email, password, rememberMe, redirectTo }),
+    fallbackError: 'registrationFailed',
+    onSuccess,
+  });
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit} noValidate>
-      <div className={styles.fieldGroup}>
-        <label htmlFor="register-name" className={styles.label}>
-          {tAuth('fullNameLabel')}
-        </label>
-        <input
-          id="register-name"
-          type="text"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className={styles.input}
-          placeholder={tAuth('fullNamePlaceholder')}
-          required
-          autoComplete="name"
-          disabled={isPending}
-        />
+    <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
+      {/* No promise while we cannot tell whether the work will move. */}
+      {isUnsure ? null : <RegisterGuestHint />}
+
+      <TextField
+        {...field('name')}
+        label={tAuth('fullNameLabel')}
+        autoComplete="name"
+        placeholder={tAuth('fullNamePlaceholder')}
+        errorMessage={errors.name && tAuth(errors.name)}
+      />
+      <TextField
+        {...field('email')}
+        label={tAuth('emailLabel')}
+        type="email"
+        autoComplete="email"
+        placeholder={tAuth('emailPlaceholder')}
+        errorMessage={errors.email && tAuth(errors.email)}
+      />
+      <PasswordField
+        {...field('password')}
+        label={tAuth('passwordLabel')}
+        autoComplete="new-password"
+        revealLabel={tAuth('showPassword')}
+        supportingText={tAuth('passwordHint')}
+        errorMessage={errors.password && tAuth(errors.password)}
+      />
+      <PasswordField
+        {...field('confirmPassword')}
+        label={tAuth('confirmPasswordLabel')}
+        autoComplete="new-password"
+        revealLabel={tAuth('showConfirmPassword')}
+        errorMessage={errors.confirmPassword && tAuth(errors.confirmPassword)}
+      />
+
+      <div>
+        <Checkbox
+          isSelected={rememberMe}
+          onChange={setRememberMe}
+          isReadOnly={isPending}
+          aria-describedby={rememberHintId}
+        >
+          {t('rememberMe')}
+        </Checkbox>
+        <p className={styles.hint} id={rememberHintId}>
+          {t('rememberMeHint')}
+        </p>
       </div>
 
-      <div className={styles.fieldGroup}>
-        <label htmlFor="register-email" className={styles.label}>
-          {tAuth('emailLabel')}
-        </label>
-        <input
-          id="register-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className={styles.input}
-          placeholder={tAuth('emailPlaceholder')}
-          required
-          autoComplete="email"
-          disabled={isPending}
-        />
-      </div>
+      <FormError message={formError && tAuth(formError)} />
+      <FormNotice message={notice && t(notice)} />
 
-      <div className={styles.fieldGroup}>
-        <label htmlFor="register-password" className={styles.label}>
-          {tAuth('passwordLabel')}
-        </label>
-        <input
-          id="register-password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className={styles.input}
-          placeholder={tAuth('passwordHintPlaceholder')}
-          required
-          autoComplete="new-password"
-          disabled={isPending}
-        />
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label htmlFor="register-confirm-password" className={styles.label}>
-          {tAuth('confirmPasswordLabel')}
-        </label>
-        <input
-          id="register-confirm-password"
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          className={styles.input}
-          placeholder={tAuth('passwordPlaceholder')}
-          required
-          autoComplete="new-password"
-          disabled={isPending}
-        />
-      </div>
-
-      <div className={styles.mergeRow}>
-        <label className={styles.mergeOption}>
-          <input
-            type="checkbox"
-            checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
-            disabled={isPending}
-          />
-          <span>{t('rememberMe')}</span>
-        </label>
-        <InfoTooltip
-          icon="info"
-          title={t('rememberMe')}
-          content={t('rememberMeHint')}
-          align="right"
-        />
-      </div>
-
-      {errorMessage ? (
-        <div className={styles.errorMessage} role="alert">
-          {errorMessage}
-        </div>
-      ) : null}
-
-      <button
+      <Button
         type="submit"
-        className={styles.submitButton}
-        disabled={isPending || !isFormValid}
+        size="l"
+        className={styles.submit}
+        isDisabled={!isReady}
+        isLoading={isPending}
       >
         {isPending ? tAuth('creatingAccount') : tAuth('createAccount')}
-      </button>
+      </Button>
+      {notice === 'upgradeUnsure' ? (
+        <Button variant="text" onPress={() => submit(true)} isDisabled={isPending}>
+          {t('createAnyway')}
+        </Button>
+      ) : null}
     </form>
   );
 }

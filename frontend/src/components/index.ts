@@ -17,5 +17,4 @@ export * from './pill-tabs';
 export * from './skeleton';
 export * from './lazy-preview-image';
 export * from './pdf-live-canvas';
-export * from './workspace-shell';
 export * from './info-tooltip';

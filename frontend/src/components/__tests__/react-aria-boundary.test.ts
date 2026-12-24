@@ -23,10 +23,14 @@ const LIGHT = [
     'navigation-rail',
     'navigation-bar',
     'editor-shell',
+    'page-header',
     'skeleton',
   ].map((name) => `components/${name}/index.ts`),
   // The snackbar region is on every page; its list is loaded on demand.
   'components/snackbar/index.ts',
+  'components/native-button/index.ts',
+  // The page behind a shared link; its password gate is loaded on demand.
+  'features/public-viewer/index.ts',
 ];
 
 // `import … from 'x'`, `export … from 'x'` and `import 'x'`. Not `import('x')`, which is lazy.

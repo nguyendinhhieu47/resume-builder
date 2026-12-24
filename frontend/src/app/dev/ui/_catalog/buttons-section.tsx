@@ -12,6 +12,7 @@ import {
   type IconButtonVariant,
 } from '@/components/icon-button';
 import { LinkButton } from '@/components/link-button';
+import { NativeButton } from '@/components/native-button';
 
 import { CatalogSection } from './catalog-section';
 import styles from './catalog.module.css';
@@ -77,6 +78,23 @@ export function ButtonsSection() {
               {variant} {size}
             </LinkButton>
           ))}
+        </div>
+      ))}
+
+      <h3 className={styles.groupTitle}>NativeButton: default, disabled, loading</h3>
+      {VARIANTS.map((variant) => (
+        <div key={variant} className={styles.row}>
+          {SIZES.map((size) => (
+            <NativeButton key={size} variant={variant} size={size} icon={<Download />}>
+              {variant} {size}
+            </NativeButton>
+          ))}
+          <NativeButton variant={variant} disabled>
+            Disabled
+          </NativeButton>
+          <NativeButton variant={variant} isLoading>
+            Loading
+          </NativeButton>
         </div>
       ))}
 
