@@ -1,0 +1,27 @@
+.form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.wide,
+.error {
+  grid-column: 1 / -1;
+}
+
+.error {
+  color: var(--md-sys-color-error);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.error:empty {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

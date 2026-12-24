@@ -1,0 +1,114 @@
+.scroll {
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-low);
+  overflow-x: auto;
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.table {
+  width: 100%;
+  min-width: 760px;
+  border-collapse: collapse;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  text-align: start;
+}
+
+.table :is(th, td) {
+  max-width: 280px;
+  padding: 10px 14px;
+  text-align: start;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.table thead th {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.table tbody tr {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.table tbody tr[data-selected] {
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.company {
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.company:hover {
+  text-decoration: underline;
+}
+
+.stage {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.stage svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+/* Two lines here; the details show it all. */
+.notes {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
+@media (max-width: 639px) {
+  .scroll {
+    /* The create button floats over the end of the list. */
+    margin-bottom: 88px;
+  }
+}
+
+@media (pointer: coarse) {
+  .company {
+    min-height: 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .scroll {
+    border-color: CanvasText;
+  }
+
+  .table tbody tr[data-selected] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

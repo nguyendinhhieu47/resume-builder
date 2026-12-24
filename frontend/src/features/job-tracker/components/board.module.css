@@ -1,0 +1,27 @@
+/* Scrolls sideways when five columns do not fit. The padding is room for the focus ring, which
+   the scroll box would cut off; the margin takes it back. */
+.board {
+  --board-ring-room: calc(var(--md-sys-focus-ring-width) + var(--md-sys-focus-ring-offset));
+
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
+  min-height: 320px;
+  margin: calc(-1 * var(--board-ring-room));
+  padding: var(--board-ring-room);
+  overflow-x: auto;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dragged {
+  opacity: 0.5;
+}
