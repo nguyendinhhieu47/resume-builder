@@ -250,6 +250,8 @@
     "appliedLabel": "適用済み",
     "rejectedLabel": "却下済み",
     "undoChange": "元に戻す",
+    "applyFailed": "「{summary}」を適用できませんでした。提案は残っているので、もう一度お試しください。",
+    "applyQuota": "ゲストモードの上限に達したため、「{summary}」を適用できませんでした。ログインすると続けて保存できます。",
     "openCoverLetter": "カバーレターを開く",
     "openTracker": "応募トラッカーを開く"
   },

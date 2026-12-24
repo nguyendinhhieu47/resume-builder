@@ -250,6 +250,8 @@
     "appliedLabel": "已套用",
     "rejectedLabel": "已略過",
     "undoChange": "復原",
+    "applyFailed": "無法套用「{summary}」。該建議仍然保留，您可以再試一次。",
+    "applyQuota": "訪客模式已滿，無法套用「{summary}」。請登入後繼續儲存。",
     "openCoverLetter": "開啟求職信",
     "openTracker": "開啟應徵追蹤"
   },

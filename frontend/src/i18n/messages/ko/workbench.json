@@ -250,6 +250,8 @@
     "appliedLabel": "적용됨",
     "rejectedLabel": "거절됨",
     "undoChange": "실행 취소",
+    "applyFailed": "‘{summary}’ 제안을 적용하지 못했습니다. 제안은 그대로 있으니 다시 시도해 주세요.",
+    "applyQuota": "게스트 모드가 가득 차 ‘{summary}’ 제안을 적용하지 못했습니다. 로그인하면 계속 저장할 수 있습니다.",
     "openCoverLetter": "자기소개서 열기",
     "openTracker": "지원 트래커 열기"
   },

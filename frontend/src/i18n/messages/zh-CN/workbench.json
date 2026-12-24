@@ -250,6 +250,8 @@
     "appliedLabel": "已应用",
     "rejectedLabel": "已忽略",
     "undoChange": "撤销",
+    "applyFailed": "未能应用“{summary}”。该建议仍然保留，您可以重试。",
+    "applyQuota": "访客模式已满，未能应用“{summary}”。请登录后继续保存。",
     "openCoverLetter": "打开求职信",
     "openTracker": "打开求职追踪"
   },

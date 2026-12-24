@@ -10,6 +10,7 @@ import {
   subscribeAuthBroadcast,
   subscribeClientSession,
 } from '@/lib/auth/client-session';
+import { endSession } from '@/lib/auth/end-session';
 import {
   clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
@@ -37,15 +38,6 @@ function openEmptyDashboard(router: Router): void {
   }
   router.replace('/dashboard');
   router.refresh();
-}
-
-/** Ends the server session. Offline, the caller still clears what this browser holds. */
-async function endServerSession(): Promise<void> {
-  try {
-    await fetch('/api/auth/logout', { method: 'POST' });
-  } catch {
-    // The local data is cleared either way.
-  }
 }
 
 /**
@@ -89,14 +81,14 @@ export function useWorkspaceSession(): WorkspaceSession {
       reread();
     },
     async signOut() {
-      await endServerSession();
+      await endSession();
       clearAllWorkspaceClientData();
       broadcastAuthEvent('logout');
       router.push('/');
       router.refresh();
     },
     async clearGuestSession() {
-      await endServerSession();
+      await endSession();
       clearAllWorkspaceClientData();
       broadcastAuthEvent('guest-reset');
       openEmptyDashboard(router);

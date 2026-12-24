@@ -1,0 +1,122 @@
+.root {
+  min-width: 0;
+}
+
+/* Two classes: these must win over the card's own values. */
+.root .card {
+  --card-container-color: var(--md-sys-color-surface-container-lowest);
+  --card-radius: var(--md-sys-shape-corner-large-increased);
+
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.root .card:hover {
+  background-color: color-mix(in srgb, var(--card-container-color), var(--card-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.root .card:active {
+  background-color: color-mix(in srgb, var(--card-container-color), var(--card-content-color) var(--md-sys-state-pressed-opacity));
+}
+
+.root .selected {
+  outline: 2px solid var(--status-accent);
+}
+
+/* The button is the company's name, but it acts for the card, so the card shows its focus. */
+.root .card:has(.company:focus-visible) {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.names {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A very long name is cut here; the details show it all. */
+.company {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-display-small-weight);
+  line-height: 1.25;
+  text-align: start;
+  overflow: hidden;
+  overflow-wrap: break-word;
+  cursor: pointer;
+}
+
+.company:focus-visible {
+  outline: none;
+}
+
+.position {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  overflow-wrap: break-word;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  list-style: none;
+}
+
+.meta li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.meta svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 639px) {
+  .root .card {
+    --card-container-color: var(--md-sys-color-surface-container-low);
+    --card-radius: var(--md-sys-shape-corner-extra-large);
+
+    padding: 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .root .selected {
+    outline-color: Highlight;
+  }
+}
