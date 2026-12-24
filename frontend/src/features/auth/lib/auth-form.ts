@@ -142,16 +142,19 @@ export function nextShown(shown: GuestLoad, incoming: GuestLoad): GuestLoad {
 
 export type MergeDecision =
   | { send: true; mergeGuest: boolean; shows: GuestLoad }
-  | { send: false; shows: GuestLoad };
+  | { send: false; reason: 'ask' | 'unreachable'; shows: GuestLoad };
 
 /**
  * A guest signs in. `shown` is what was on screen at the press, `fresh` the reload made just before
- * sending. Sending mergeGuest false deletes the guest's work, so it is sent only when the person
- * unticked the box or there is nothing; a choice they have not been shown is not sent at all.
+ * sending, `warned` that the last reload had failed and the page says so.
+ * Sending mergeGuest false deletes the guest's work, so it is sent only when the person unticked
+ * the box or there is nothing; a choice they have not been shown is not sent at all. A failed
+ * reload may mean an expired token, which would leave the work behind: hold once before that.
  */
-export function decideMerge(shown: GuestLoad, fresh: GuestLoad, checked: boolean): MergeDecision {
+export function decideMerge(shown: GuestLoad, fresh: GuestLoad, checked: boolean, warned: boolean): MergeDecision {
   const shows = nextShown(shown, fresh);
   if (!mergeView(shows)) return { send: true, mergeGuest: false, shows };
-  if (!mergeView(shown)) return { send: false, shows };
+  if (fresh === 'failed' && checked && !warned) return { send: false, reason: 'unreachable', shows };
+  if (!mergeView(shown)) return { send: false, reason: 'ask', shows };
   return { send: true, mergeGuest: checked, shows };
 }

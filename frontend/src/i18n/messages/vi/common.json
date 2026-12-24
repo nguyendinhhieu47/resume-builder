@@ -80,7 +80,8 @@
     "mergeUnknown": "Giữ lại dữ liệu đang làm ở chế độ khách",
     "mergeUnknownHint": "Chưa kiểm tra được dữ liệu khách. Để nguyên dấu chọn để thử chuyển vào tài khoản.",
     "mergeAsk": "Xem lựa chọn về dữ liệu khách ở phía trên rồi bấm Đăng nhập lần nữa.",
-    "guestEnded": "Phiên khách đã hết hạn nên không chuyển được dữ liệu khách vào tài khoản. Bấm lại để tiếp tục.",
+    "mergeUnreachable": "Chưa kết nối được với dữ liệu khách. Nếu đăng nhập lúc này, dữ liệu đó có thể không được chuyển vào tài khoản. Bấm Đăng nhập lần nữa để thử lại và tiếp tục.",
+    "guestEnded": "Phiên khách đã hết hạn nên không chuyển được dữ liệu khách vào tài khoản. Bạn vẫn đăng nhập hoặc tạo tài khoản được như bình thường.",
     "upgradeUnsure": "Chưa kết nối được với dữ liệu khách, nên không chắc dữ liệu đó sẽ sang tài khoản mới. Bấm Tạo tài khoản để thử lại, hoặc vẫn tạo tài khoản.",
     "createAnyway": "Vẫn tạo tài khoản"
   },

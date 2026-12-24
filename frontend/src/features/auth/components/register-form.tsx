@@ -34,12 +34,15 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
   const rememberHintId = useId();
   const [notice, setNotice] = useState<'upgradeUnsure' | 'guestEnded' | null>(null);
 
+  // Set while we cannot tell whether the work will move; outlives the notice.
+  const [isUnsure, setUnsure] = useState(false);
+
   // A guest's account is upgraded only with a good token, so renew it before sending.
   const prepare = async ({ isGuest, force }: { isGuest: boolean; force: boolean }) => {
     if (!isGuest || force) return true;
-    setNotice(null);
     const fresh = await loadGuestSummary();
     const ended = hasGuestSessionEnded();
+    setUnsure(ended || fresh === 'failed');
     if (!ended && fresh !== 'failed') return true;
     setNotice(ended ? 'guestEnded' : 'upgradeUnsure');
     return null;
@@ -50,6 +53,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
     order: ['name', 'email', 'password', 'confirmPassword'],
     validate: validateRegister,
     prepare,
+    onAttempt: () => setNotice(null),
     send: ({ name, email, password }) =>
       registerAction({ name, email, password, rememberMe, redirectTo }),
     fallbackError: 'registrationFailed',
@@ -59,7 +63,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
   return (
     <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
       {/* No promise while we cannot tell whether the work will move. */}
-      {notice ? null : <RegisterGuestHint />}
+      {isUnsure ? null : <RegisterGuestHint />}
 
       <TextField
         {...field('name')}

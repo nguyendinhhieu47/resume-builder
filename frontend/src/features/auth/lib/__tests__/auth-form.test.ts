@@ -9,6 +9,7 @@ import {
   mergeView,
   validateLogin,
   validateRegister,
+  type GuestLoad,
 } from '../auth-form.ts';
 
 const register = { name: 'An', email: 'a@b.co', password: '12345678', confirmPassword: '12345678' };
@@ -97,30 +98,37 @@ test('mergeView: no checkbox while loading or with nothing, one without counts w
   assert.equal(mergeView(data)?.key, 'mergeBoth');
 });
 
-test('decideMerge: the person was asked, so their choice is sent', () => {
-  assert.deepEqual(decideMerge(data, data, true), { send: true, mergeGuest: true, shows: data });
-  assert.deepEqual(decideMerge(data, data, false), { send: true, mergeGuest: false, shows: data });
+const sends = (mergeGuest: boolean, shows: GuestLoad) => ({ send: true, mergeGuest, shows });
+const holds = (reason: 'ask' | 'unreachable', shows: GuestLoad) => ({ send: false, reason, shows });
+
+test('decideMerge: the person was asked and the reload works, so their choice is sent', () => {
+  assert.deepEqual(decideMerge(data, data, true, false), sends(true, data));
+  assert.deepEqual(decideMerge(data, data, false, false), sends(false, data));
+  assert.deepEqual(decideMerge('failed', data, false, false), sends(false, data));
 });
 
-test('decideMerge: unknown on screen sends what the checkbox says', () => {
-  assert.deepEqual(decideMerge('failed', 'failed', true), { send: true, mergeGuest: true, shows: 'failed' });
-  assert.deepEqual(decideMerge('failed', data, false), { send: true, mergeGuest: false, shows: data });
+test('decideMerge: ticked and the reload fails holds once, then goes on', () => {
+  // The token may have expired since the counts loaded: the promise to move no longer holds.
+  assert.deepEqual(decideMerge(data, 'failed', true, false), holds('unreachable', data));
+  assert.deepEqual(decideMerge(data, 'failed', true, true), sends(true, data));
+  assert.deepEqual(decideMerge('failed', 'failed', true, false), holds('unreachable', 'failed'));
+  assert.deepEqual(decideMerge('failed', 'failed', true, true), sends(true, 'failed'));
+  // Submitted before the first load ended, or after a zero that may be stale.
+  assert.deepEqual(decideMerge('loading', 'failed', true, false), holds('unreachable', 'failed'));
+  assert.deepEqual(decideMerge(none, 'failed', true, false), holds('unreachable', 'failed'));
 });
 
-test('decideMerge: a failed reload keeps the counts already on screen', () => {
-  assert.deepEqual(decideMerge(data, 'failed', true), { send: true, mergeGuest: true, shows: data });
+test('decideMerge: an unticked box is sent as is when the reload fails', () => {
+  assert.deepEqual(decideMerge(data, 'failed', false, false), sends(false, data));
+  assert.deepEqual(decideMerge('failed', 'failed', false, false), sends(false, 'failed'));
 });
 
 test('decideMerge: nothing to keep is sent as false, as before', () => {
-  assert.deepEqual(decideMerge('loading', none, true), { send: true, mergeGuest: false, shows: none });
-  assert.deepEqual(decideMerge(data, none, true), { send: true, mergeGuest: false, shows: none });
+  assert.deepEqual(decideMerge('loading', none, true, false), sends(false, none));
+  assert.deepEqual(decideMerge(data, none, true, false), sends(false, none));
 });
 
 test('decideMerge: never sends a choice the person has not been shown', () => {
-  // Known only during submit, or submitted before the first load ended.
-  assert.deepEqual(decideMerge('loading', data, true), { send: false, shows: data });
-  assert.deepEqual(decideMerge(none, data, true), { send: false, shows: data });
-  assert.deepEqual(decideMerge('loading', 'failed', true), { send: false, shows: 'failed' });
-  // A stale zero says nothing once the reload fails.
-  assert.deepEqual(decideMerge(none, 'failed', true), { send: false, shows: 'failed' });
+  assert.deepEqual(decideMerge('loading', data, true, false), holds('ask', data));
+  assert.deepEqual(decideMerge(none, data, true, false), holds('ask', data));
 });

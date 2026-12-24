@@ -32,6 +32,8 @@ interface AuthFormOptions<Values, Extra> {
    */
   prepare: (session: { isGuest: boolean; force: boolean }) => Promise<Extra | null>;
   send: (values: Values, extra: Extra) => Promise<AuthActionResult>;
+  /** Every submit starts here, valid or not: what the last one said is out of date. */
+  onAttempt: () => void;
   fallbackError: AuthErrorKey;
   onSuccess?: () => void;
 }
@@ -43,6 +45,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
   validate,
   prepare,
   send,
+  onAttempt,
   fallbackError,
   onSuccess,
 }: AuthFormOptions<Values, Extra>) {
@@ -78,6 +81,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
   const submit = (force = false) => {
     if (isPending) return;
     setFormError(null);
+    onAttempt();
 
     const found = validate(values);
     setErrors(found);

@@ -47,7 +47,9 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
     view: mergeChoice,
     isChecked,
     setChecked,
+    isUnreachable,
     notice,
+    dismissNotice,
     checkboxRef,
     prepare,
   } = useGuestMerge(Boolean(sessionUser?.isAnonymous));
@@ -57,6 +59,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
     order: ['email', 'password'],
     validate: validateLogin,
     prepare,
+    onAttempt: dismissNotice,
     send: ({ email, password }, mergeGuest) =>
       loginAction({ email, password, mergeGuest, rememberMe, redirectTo }),
     fallbackError: 'signInFailed',
@@ -65,7 +68,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
   const view = isGuest ? mergeChoice : null;
   const mergeHint = !isChecked
     ? 'mergeDiscarded'
-    : view?.key === 'mergeUnknown'
+    : view?.key === 'mergeUnknown' || isUnreachable
       ? 'mergeUnknownHint'
       : 'mergeMoved';
 

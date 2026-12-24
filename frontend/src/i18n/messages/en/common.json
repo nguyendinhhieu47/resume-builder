@@ -80,7 +80,8 @@
     "mergeUnknown": "Keep my guest work",
     "mergeUnknownHint": "Your guest work could not be checked. Leave this ticked to try moving it into your account.",
     "mergeAsk": "Check the choice about your guest work above, then press Sign In again.",
-    "guestEnded": "Your guest session has ended, so its work cannot be moved to the account. Press again to continue.",
+    "mergeUnreachable": "We could not reach your guest work just now. If you sign in now, it may stay in the guest session. Press Sign In again to retry and go on.",
+    "guestEnded": "Your guest session has ended, so its work cannot be moved to an account. You can still sign in or create an account.",
     "upgradeUnsure": "We could not reach your guest work, so it may not move to the new account. Press Create Account to try again, or create the account anyway.",
     "createAnyway": "Create the account anyway"
   },
