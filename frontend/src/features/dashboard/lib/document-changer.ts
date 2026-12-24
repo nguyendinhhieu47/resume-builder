@@ -49,8 +49,12 @@ export function createDocumentChanger({ ensureSession, resolveId, send, load, on
       return { status: 'failed', error };
     }
     const active = await load();
-    // A document that was only in this browser has been sent for the change, or with the list.
-    const isSent = !stored || stored.isSent || resolveId(stored.id) !== stored.id;
+    // A document that was only in this browser may have been sent with the list.
+    const isSentNow = (sentId: string) => {
+      const listed = active.find((doc) => doc.id === resolveId(sentId));
+      return resolveId(sentId) !== sentId && !listed?.localEdit;
+    };
+    const isSent = !stored || stored.isSent || isSentNow(stored.id);
     return { status: 'done', id: resolveId(id), isSent, active };
   };
 

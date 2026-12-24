@@ -80,7 +80,10 @@ async function trySend(id: string, owner: WorkOwner): Promise<StoredAction> {
   if (!hasActiveClientSession()) return onlyHere;
   try {
     const move = await sendNewDocument(id, owner);
-    return move ? { id: move.to, isSent: true } : onlyHere;
+    if (!move) return onlyHere;
+    // It can be there without the change, which was made after it was first sent.
+    const isEdited = getLocalDocuments().some((doc) => doc.id === move.to && doc.localEdit);
+    return { id: move.to, isSent: !isEdited };
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) throw error;
     return onlyHere;

@@ -44,6 +44,17 @@ test('a change of a document that is only here says whether the server has it no
   assert.deepEqual(await renameWorkspaceDocument(sent.id, 'Lần nữa'), sent);
 });
 
+test('a new name that did not reach the server with its document is on this device only', async (t) => {
+  const { server } = setUp(t);
+  server.signIn(GUEST);
+  server.loseAnswer = (method) => method === 'POST';
+  const doc = await make('Tên cũ');
+  server.loseAnswer = null;
+  server.before = (method) => (method === 'PATCH' ? { status: 503 } : undefined);
+  const { id, isSent } = await renameWorkspaceDocument(doc.id, 'Tên mới');
+  assert.deepEqual([server.docs.get(id)?.title, isSent], ['Tên cũ', false]);
+});
+
 test('a sixth CV of a guest is restored on this device only', async (t) => {
   const { server } = setUp(t);
   server.before = offline;
