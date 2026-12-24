@@ -12,6 +12,7 @@
   --md-ref-palette-primary24: #0023aa;
   --md-ref-palette-primary30: #002ccd;
   --md-ref-palette-primary35: #1238e3;
+  --md-ref-palette-primary37: #1c3fe7;
   --md-ref-palette-primary40: #2848ee;
   --md-ref-palette-primary50: #4d67ff;
   --md-ref-palette-primary60: #7387ff;
@@ -37,6 +38,7 @@
   --md-ref-palette-secondary24: #323756;
   --md-ref-palette-secondary30: #404565;
   --md-ref-palette-secondary35: #4c5071;
+  --md-ref-palette-secondary37: #505576;
   --md-ref-palette-secondary40: #585c7e;
   --md-ref-palette-secondary50: #707598;
   --md-ref-palette-secondary60: #8a8eb3;
@@ -62,6 +64,7 @@
   --md-ref-palette-tertiary24: #542070;
   --md-ref-palette-tertiary30: #632f7f;
   --md-ref-palette-tertiary35: #703b8c;
+  --md-ref-palette-tertiary37: #754091;
   --md-ref-palette-tertiary40: #7d4899;
   --md-ref-palette-tertiary50: #9861b4;
   --md-ref-palette-tertiary60: #b37ad0;
@@ -87,6 +90,7 @@
   --md-ref-palette-neutral24: #39393d;
   --md-ref-palette-neutral30: #47464b;
   --md-ref-palette-neutral35: #525257;
+  --md-ref-palette-neutral37: #57575c;
   --md-ref-palette-neutral40: #5e5e63;
   --md-ref-palette-neutral50: #77767c;
   --md-ref-palette-neutral60: #919095;
@@ -112,6 +116,7 @@
   --md-ref-palette-neutral-variant24: #383842;
   --md-ref-palette-neutral-variant30: #454650;
   --md-ref-palette-neutral-variant35: #51525c;
+  --md-ref-palette-neutral-variant37: #565661;
   --md-ref-palette-neutral-variant40: #5d5d68;
   --md-ref-palette-neutral-variant50: #767681;
   --md-ref-palette-neutral-variant60: #90909b;
@@ -137,6 +142,7 @@
   --md-ref-palette-error24: #790006;
   --md-ref-palette-error30: #930009;
   --md-ref-palette-error35: #a8060f;
+  --md-ref-palette-error37: #af0f13;
   --md-ref-palette-error40: #ba1a1a;
   --md-ref-palette-error50: #de372f;
   --md-ref-palette-error60: #ff5449;
@@ -162,6 +168,7 @@
   --md-ref-palette-success24: #313e00;
   --md-ref-palette-success30: #3d4d00;
   --md-ref-palette-success35: #475900;
+  --md-ref-palette-success37: #4c5e02;
   --md-ref-palette-success40: #53650b;
   --md-ref-palette-success50: #6b7f26;
   --md-ref-palette-success60: #84993d;
@@ -187,6 +194,7 @@
   --md-ref-palette-warning24: #513300;
   --md-ref-palette-warning30: #633f00;
   --md-ref-palette-warning35: #734a00;
+  --md-ref-palette-warning37: #794e00;
   --md-ref-palette-warning40: #825507;
   --md-ref-palette-warning50: #9f6d22;
   --md-ref-palette-warning60: #bc863a;
@@ -212,6 +220,7 @@
   --md-ref-palette-attention24: #6c1e00;
   --md-ref-palette-attention30: #832600;
   --md-ref-palette-attention35: #953008;
+  --md-ref-palette-attention37: #9b350d;
   --md-ref-palette-attention40: #a53c14;
   --md-ref-palette-attention50: #c6542b;
   --md-ref-palette-attention60: #e76c41;
@@ -237,6 +246,7 @@
   --md-ref-palette-progress24: #00413a;
   --md-ref-palette-progress30: #005048;
   --md-ref-palette-progress35: #005d53;
+  --md-ref-palette-progress37: #006358;
   --md-ref-palette-progress40: #006b5f;
   --md-ref-palette-progress50: #2c8478;
   --md-ref-palette-progress60: #4a9e92;
@@ -262,6 +272,7 @@
   --md-ref-palette-closed24: #4b3337;
   --md-ref-palette-closed30: #594044;
   --md-ref-palette-closed35: #664c50;
+  --md-ref-palette-closed37: #6b5054;
   --md-ref-palette-closed40: #73575b;
   --md-ref-palette-closed50: #8d7074;
   --md-ref-palette-closed60: #a8898d;
@@ -281,7 +292,7 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --md-sys-color-primary: var(--md-ref-palette-primary40);
+  --md-sys-color-primary: var(--md-ref-palette-primary37);
   --md-sys-color-on-primary: var(--md-ref-palette-primary100);
   --md-sys-color-primary-container: var(--md-ref-palette-primary90);
   --md-sys-color-on-primary-container: var(--md-ref-palette-primary10);
@@ -294,7 +305,7 @@
   --md-sys-color-on-tertiary: var(--md-ref-palette-tertiary100);
   --md-sys-color-tertiary-container: var(--md-ref-palette-tertiary90);
   --md-sys-color-on-tertiary-container: var(--md-ref-palette-tertiary10);
-  --md-sys-color-error: var(--md-ref-palette-error40);
+  --md-sys-color-error: var(--md-ref-palette-error37);
   --md-sys-color-on-error: var(--md-ref-palette-error100);
   --md-sys-color-error-container: var(--md-ref-palette-error90);
   --md-sys-color-on-error-container: var(--md-ref-palette-error10);
@@ -355,7 +366,7 @@
   --md-sys-color-on-primary: var(--md-ref-palette-primary20);
   --md-sys-color-primary-container: var(--md-ref-palette-primary30);
   --md-sys-color-on-primary-container: var(--md-ref-palette-primary90);
-  --md-sys-color-inverse-primary: var(--md-ref-palette-primary40);
+  --md-sys-color-inverse-primary: var(--md-ref-palette-primary37);
   --md-sys-color-secondary: var(--md-ref-palette-secondary80);
   --md-sys-color-on-secondary: var(--md-ref-palette-secondary20);
   --md-sys-color-secondary-container: var(--md-ref-palette-secondary30);

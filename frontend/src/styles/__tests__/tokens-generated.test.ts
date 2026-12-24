@@ -85,18 +85,39 @@ test('every contrast pair passes AA in both themes', () => {
   assert.deepEqual(failures, []);
 });
 
-// Text and outlined buttons draw primary on a state layer of primary over the surface behind them,
-// which on a dialog is surface-container-high.
-test('hovered primary text passes AA on surface-container-high', () => {
+// Text on its own state layer: text and outlined buttons, danger menu items and invalid field labels
+// draw the accent over a layer of itself, on surfaces up to surface-container-highest.
+test('accent text passes AA while hovered, focused and pressed', () => {
+  const css = readFileSync(new URL('../tokens.css', import.meta.url), 'utf8');
+  const layers = ['hover', 'focus', 'pressed'].map((state) => {
+    const percent = css.match(new RegExp(`--md-sys-state-${state}-opacity: (\\d+)%`))?.[1];
+    assert.ok(percent, `--md-sys-state-${state}-opacity`);
+    return { state, opacity: Number(percent) / 100 };
+  });
+  const cases = [
+    ...['primary', 'error'].flatMap((fg) =>
+      ['', '-container-low', '-container', '-container-high', '-container-highest'].map((suffix) => ({
+        fg,
+        bg: `surface${suffix}`,
+      })),
+    ),
+    { fg: 'inverse-primary', bg: 'inverse-surface' },
+  ];
   const tokens = buildTokens();
+  const failures: string[] = [];
   for (const theme of THEMES) {
-    const primary = tokens[theme]['md-sys-color-primary'];
-    const surface = channels(tokens[theme]['md-sys-color-surface-container-high']);
-    // color-mix(in srgb, …) at --md-sys-state-hover-opacity.
-    const layer = channels(primary).map((c, i) => Math.round(c * 0.08 + surface[i] * 0.92));
-    const ratio = contrast(primary, `#${layer.map((c) => c.toString(16).padStart(2, '0')).join('')}`);
-    assert.ok(ratio >= 4.5, `${theme}: ${ratio.toFixed(2)}`);
+    for (const { fg, bg } of cases) {
+      const text = tokens[theme][`md-sys-color-${fg}`];
+      const surface = channels(tokens[theme][`md-sys-color-${bg}`]);
+      for (const { state, opacity } of layers) {
+        // color-mix(in srgb, surface, text opacity)
+        const mixed = channels(text).map((c, i) => Math.round(c * opacity + surface[i] * (1 - opacity)));
+        const ratio = contrast(text, `#${mixed.map((c) => c.toString(16).padStart(2, '0')).join('')}`);
+        if (ratio < 4.5) failures.push(`${theme}: ${fg} ${state} on ${bg} is ${ratio.toFixed(2)}`);
+      }
+    }
   }
+  assert.deepEqual(failures, []);
 });
 
 test('attention is told apart from warning and error', () => {

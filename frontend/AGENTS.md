@@ -97,7 +97,7 @@ Older components still on the bridge tokens. Do not use them in new or migrated 
 | A CSS module defines a custom property nothing reads (`css-variables`) | Usually a misspelled override. Fix the name or delete it. |
 | Committed file differs from the generator (`tokens-generated`) | Run `npm run tokens` and commit the result; do not hand-edit. |
 | A required surface or accent pair is not listed (`tokens-generated`) | Put it back in `CONTRAST_PAIRS`. |
-| Contrast below WCAG AA, hovered primary text included, or an on-colour role without a pair (`tokens-generated`) | Change the tone in `ROLES` or add the pair to `CONTRAST_PAIRS`, then `npm run tokens`. Do not lower the threshold. |
+| Contrast below WCAG AA, hover, focus and press layers included, or an on-colour role without a pair (`tokens-generated`) | Change the tone in `ROLES` or add the pair to `CONTRAST_PAIRS`, then `npm run tokens`. Do not lower the threshold. |
 | Primary loses the seed's hue or vividness, or `attention` looks like `warning`/`error` (`tokens-generated`) | Revisit the seed or tone you changed. |
 | Footer colours differ (`tokens-generated`) | Copy the new hex values into `src/components/ui/shutter-glyph-footer.tsx`. |
 | A light component or the barrel reaches React Aria (`react-aria-boundary`) | Move the React Aria part to its own folder, or import it with `import()`. |

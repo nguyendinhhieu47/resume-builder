@@ -28,7 +28,7 @@ export const SEEDS = {
 };
 
 const REF_TONES = [
-  0, 4, 6, 10, 12, 17, 20, 22, 24, 30, 35, 40, 50, 60, 70, 80, 87, 90, 92, 94, 95, 96, 98, 99, 100,
+  0, 4, 6, 10, 12, 17, 20, 22, 24, 30, 35, 37, 40, 50, 60, 70, 80, 87, 90, 92, 94, 95, 96, 98, 99, 100,
 ];
 
 /** @typedef {{ palette: keyof typeof SEEDS, light: number, dark: number }} ToneRole */
@@ -74,18 +74,19 @@ const statusAliases = (name, target) => ({
 
 /** @type {Record<string, ToneRole | AliasRole>} */
 export const ROLES = {
-  // Light tone is 40, not the seed's own 46: primary is text on every surface up to
-  // surface-container-highest (text buttons in dialogs, focused field labels), and on their state
-  // layers.
-  primary: role('primary', 40, 80),
+  // Light tone is 37, not the seed's own 46: primary and error are text on every surface up to
+  // surface-container-highest (text buttons in dialogs, field labels), and on the hover, focus and
+  // press layers over them.
+  primary: role('primary', 37, 80),
   'on-primary': role('primary', 100, 20),
   'primary-container': role('primary', 90, 30),
   'on-primary-container': role('primary', 10, 90),
-  'inverse-primary': role('primary', 80, 40),
+  'inverse-primary': role('primary', 80, 37),
 
   ...accentRoles('secondary'),
   ...accentRoles('tertiary'),
   ...accentRoles('error'),
+  error: role('error', 37, 80),
 
   surface: role('neutral', 98, 6),
   'surface-dim': role('neutral', 87, 6),
