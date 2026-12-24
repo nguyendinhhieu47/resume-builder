@@ -33,8 +33,8 @@ const AtsLiveAnalyzer = dynamic(() => import('./analyzer/ats-live-analyzer').the
  */
 const PANELS: Record<ToolMode, { Panel: ComponentType<PanelProps>; isFullBleed?: boolean }> = {
   split: { Panel: EditorPanel, isFullBleed: true },
-  templates: { Panel: TemplatePickerPanel, isFullBleed: true },
-  design: { Panel: DesignPanel, isFullBleed: true },
+  templates: { Panel: TemplatePickerPanel },
+  design: { Panel: DesignPanel },
   ai: { Panel: AiAssistantPanel, isFullBleed: true },
   ats: { Panel: AtsLiveAnalyzer, isFullBleed: true },
 };

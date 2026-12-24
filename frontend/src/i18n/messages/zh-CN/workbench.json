@@ -158,14 +158,13 @@
     "title": "排版与设计",
     "resetDefaults": "恢复默认",
     "documentLanguage": "简历文档语言",
-    "documentLanguageAuto": "自动（跟随界面）",
+    "documentLanguageAuto": "自动（{language}）",
     "documentLanguageHint": "控制 PDF 栏目标题、“至今”标识，并在使用中文/日文/韩文时按需加载对应字体。",
     "paperSize": "纸张尺寸",
     "paperA4": "A4 (210 × 297mm)",
     "paperLetter": "US Letter",
     "fontFamily": "字体风格",
     "autoTemplate": "自动（跟随模板）",
-    "templateDefault": "模板默认",
     "fontSerif": "衬线体 (Harvard)",
     "fontSans": "无衬线体 (Inter)",
     "fontMono": "等宽体 (JetBrains)",
@@ -187,12 +186,30 @@
     "sidebarRight": "右侧边栏",
     "avatarTitle": "PDF 简历头像显示",
     "avatarShow": "显示头像",
-    "avatarHide": "隐藏头像",
     "avatarShape": "头像形状",
     "avatarCircle": "圆形",
     "avatarRounded": "圆角",
     "avatarSquare": "方形",
-    "avatarAtsNote": "不建议在欧美 ATS 门户中使用头像；您可以随时隐藏而不会删除已上传的照片。"
+    "avatarAtsNote": "不建议在欧美 ATS 门户中使用头像；您可以随时隐藏而不会删除已上传的照片。",
+    "groups": {
+      "document": "文档",
+      "type": "字体与颜色",
+      "layout": "版式"
+    },
+    "colors": {
+      "black": "黑色",
+      "slate": "石板灰",
+      "sky": "天蓝",
+      "green": "绿色",
+      "indigo": "靛蓝",
+      "violet": "深紫",
+      "rust": "赭红",
+      "rose": "玫红",
+      "custom": "自定义（{hex}）"
+    },
+    "resetDone": "已恢复默认设计",
+    "undo": "撤销",
+    "dismiss": "关闭"
   },
   "ai": {
     "title": "AI 助手",
@@ -649,14 +666,6 @@
   "templatePicker": {
     "title": "简历模板",
     "active": "当前使用：{name}",
-    "searchPlaceholder": "搜索 46 款模板（如 Swiss、Timeline、Azurill、Dark）...",
-    "filterAll": "全部 ({count})",
-    "filter1Col": "单栏",
-    "filter2Col": "双栏",
-    "industryPrefix": "行业：{label}",
-    "stylePrefix": "风格：{label}",
-    "selectTemplate": "选择 {name} 模板",
-    "atsReadable": "可被招聘管理系统顺利读取",
     "industries": {
       "all": "全部行业",
       "engineering": "工程与技术",
@@ -664,16 +673,7 @@
       "finance": "金融与商务",
       "creative": "设计与产品"
     },
-    "noResults": "没有符合筛选条件的模板。",
-    "styles": {
-      "all": "全部风格",
-      "atsStandard": "ATS 标准",
-      "modern": "现代",
-      "creative": "创意",
-      "engineering": "工程",
-      "executive": "高管",
-      "photo": "照片与色彩"
-    }
+    "columnsLabel": "分栏"
   },
   "mobileNav": {
     "aria": "简历工具",

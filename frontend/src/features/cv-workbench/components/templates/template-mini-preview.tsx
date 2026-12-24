@@ -3,7 +3,7 @@
 /**
  * @file template-mini-preview.tsx
  * @description Spec-driven miniature template wireframe + IntersectionObserver-gated live
- * PDF thumbnail loader shared by `TemplatePickerPanel` and `TemplateGallery`.
+ * PDF thumbnail loader. Nothing imports it at the moment.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -13,7 +13,7 @@ import { resolvePdfPalette } from '@/lib/pdf-engine/pdf-theme';
 import type { ResumePdfLabels } from '@/lib/pdf-engine/resume-pdf-document';
 import { getTemplateSpec } from '@/lib/pdf-engine/template-specs';
 import type { CvTemplate } from '../../lib/templates';
-import styles from './template-picker-panel.module.css';
+import styles from './template-mini-preview.module.css';
 
 function MiniTemplateSchematic({ template }: { template: CvTemplate }) {
   const spec = getTemplateSpec(template.id);
@@ -377,12 +377,12 @@ export function LazyTemplateThumbnail({
         <img
           src={dataUrl}
           alt={`${template.name} live preview`}
-          className={className || styles.cardImage}
+          className={className || styles.image}
         />
       ) : (
         <MiniTemplateSchematic template={template} />
       )}
-      {loading && <span className={styles.thumbLoadingOverlay}>Rendering...</span>}
+      {loading && <span className={styles.loading}>Rendering...</span>}
     </div>
   );
 }

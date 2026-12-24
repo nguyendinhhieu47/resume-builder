@@ -158,14 +158,13 @@
     "title": "Thiết kế & Bố cục",
     "resetDefaults": "Khôi phục mặc định",
     "documentLanguage": "Ngôn ngữ tài liệu CV",
-    "documentLanguageAuto": "Tự động (Theo web)",
+    "documentLanguageAuto": "Tự động ({language})",
     "documentLanguageHint": "Quyết định tiêu đề mục PDF, chữ \"Hiện tại\" và tự động tải font CJK khi viết CV tiếng Trung, Nhật, Hàn.",
     "paperSize": "Khổ giấy",
     "paperA4": "A4 (210 × 297mm)",
     "paperLetter": "US Letter",
     "fontFamily": "Kiểu chữ (Typography)",
     "autoTemplate": "Tự động (Theo mẫu)",
-    "templateDefault": "Mặc định của mẫu",
     "fontSerif": "Serif (Harvard)",
     "fontSans": "Sans (Inter)",
     "fontMono": "Mono (JetBrains)",
@@ -187,12 +186,30 @@
     "sidebarRight": "Cột phải",
     "avatarTitle": "Ảnh chân dung trên PDF",
     "avatarShow": "Hiển thị ảnh",
-    "avatarHide": "Ẩn ảnh",
     "avatarShape": "Khung ảnh",
     "avatarCircle": "Tròn",
     "avatarRounded": "Bo góc",
     "avatarSquare": "Vuông",
-    "avatarAtsNote": "Không khuyến khích dùng ảnh với cổng ATS Âu/Mỹ; có thể tắt hiển thị bất cứ lúc nào mà không mất ảnh đã tải."
+    "avatarAtsNote": "Không khuyến khích dùng ảnh với cổng ATS Âu/Mỹ; có thể tắt hiển thị bất cứ lúc nào mà không mất ảnh đã tải.",
+    "groups": {
+      "document": "Tài liệu",
+      "type": "Chữ và màu",
+      "layout": "Bố cục"
+    },
+    "colors": {
+      "black": "Đen",
+      "slate": "Xám xanh đậm",
+      "sky": "Xanh da trời",
+      "green": "Xanh lá",
+      "indigo": "Chàm",
+      "violet": "Tím đậm",
+      "rust": "Nâu gạch",
+      "rose": "Đỏ hồng",
+      "custom": "Màu riêng ({hex})"
+    },
+    "resetDone": "Đã khôi phục thiết kế mặc định",
+    "undo": "Hoàn tác",
+    "dismiss": "Đóng"
   },
   "ai": {
     "title": "AI Assistant",
@@ -649,14 +666,6 @@
   "templatePicker": {
     "title": "Mẫu CV",
     "active": "Đang dùng: {name}",
-    "searchPlaceholder": "Tìm 46 mẫu CV (VD: Swiss, Timeline, Azurill, Dark)...",
-    "filterAll": "Tất cả ({count})",
-    "filter1Col": "1 Cột",
-    "filter2Col": "2 Cột",
-    "industryPrefix": "Ngành: {label}",
-    "stylePrefix": "Phong cách: {label}",
-    "selectTemplate": "Chọn mẫu {name}",
-    "atsReadable": "Đọc tốt với hệ thống lọc tự động",
     "industries": {
       "all": "Tất cả ngành nghề",
       "engineering": "Kỹ thuật & Công nghệ",
@@ -664,16 +673,7 @@
       "finance": "Tài chính & Doanh nghiệp",
       "creative": "Sáng tạo & Sản phẩm"
     },
-    "noResults": "Không có mẫu nào khớp bộ lọc.",
-    "styles": {
-      "all": "Tất cả phong cách",
-      "atsStandard": "Chuẩn ATS",
-      "modern": "Hiện đại",
-      "creative": "Sáng tạo",
-      "engineering": "Kỹ thuật",
-      "executive": "Điều hành",
-      "photo": "Có ảnh & màu sắc"
-    }
+    "columnsLabel": "Số cột"
   },
   "mobileNav": {
     "aria": "Công cụ soạn CV",

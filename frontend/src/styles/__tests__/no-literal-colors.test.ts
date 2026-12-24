@@ -62,7 +62,7 @@ const ALLOWED: Record<string, Allowance> = {
   'features/cv-workbench/components/canvas/pdf-block-action-bar.module.css': {
     reason: 'floats on the paper and uses its ink',
   },
-  'features/cv-workbench/components/design/design-panel.tsx': { reason: 'CV accent swatches' },
+  'features/cv-workbench/components/design/design-colors.ts': { reason: 'CV accent swatches' },
   'features/cv-workbench/components/templates/template-mini-preview.tsx': {
     reason: 'draws the CV document itself',
   },
