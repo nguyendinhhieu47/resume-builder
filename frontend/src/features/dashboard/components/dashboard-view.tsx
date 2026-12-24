@@ -1,681 +1,249 @@
 'use client';
 
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  Plus,
-  Mail,
-  Upload,
-  Search,
-  LayoutGrid,
-  List,
-  Trash2,
-} from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import { Button } from '@/components/button';
-import { PageHeader } from '@/components/page-header';
-import { PillTabs } from '@/components/pill-tabs';
-import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
-import { resolveDocumentLanguage } from '@/i18n/locales';
-import { createBlankCv, createStarterCvForIndustry } from '@/lib/resume-presets';
-import { ApiError } from '@/lib/api-client';
-import type { ImportedCvDraft } from '@/lib/cv-import';
-import { detectCjkFontPack, warmPdfEngine } from '@/lib/pdf-engine/forme-client';
-import {
-  type StoredDocumentRecord,
-  clearAllWorkspaceClientData,
-  fetchWorkspaceDocuments,
-  createWorkspaceDocument,
-  updateWorkspaceDocument,
-  softDeleteWorkspaceDocument,
-  restoreWorkspaceDocument,
-  duplicateWorkspaceDocument,
-  createDefaultCoverLetterContent,
-  readClientUserCookie,
-} from '@/lib/workspace-store';
-import { DocumentCard } from './document-card';
-import { ImportCvModal } from './import-cv-modal';
-import { NewResumeModal, type NewResumeChoice } from './new-resume-modal';
-import styles from './dashboard-view.module.css';
+import { Mail, Plus, Upload } from 'lucide-react';
+import { useTranslations } from 'next-intl';
 
-type DocFilter = 'all' | 'resume' | 'cover_letter' | 'trash';
+import { Button } from '@/components/button';
+import { Fab } from '@/components/fab';
+import { IconButton } from '@/components/icon-button';
+import { PageHeader } from '@/components/page-header';
+import {
+  getClientSessionSnapshot,
+  getServerSessionSnapshot,
+  subscribeClientSession,
+} from '@/lib/auth/client-session';
+import { cx } from '@/lib/cx';
+import type { StoredDocumentRecord } from '@/lib/workspace-store';
+import type { NewResumeChoice } from '@/lib/workspace/create-resume';
+
+import { useApplicationsSummary } from '../hooks/use-applications-summary';
+import { useDashboardDocuments } from '../hooks/use-dashboard-documents';
+import { useDashboardLayout } from '../hooks/use-dashboard-layout';
+import {
+  countDocuments,
+  filterDocuments,
+  parseDocumentFilter,
+  type DocumentFilter,
+} from '../lib/document-filter';
+import { pickNextStep } from '../lib/next-step';
+import { ApplicationsCard } from './applications-card';
+import { DashboardEmpty, type DashboardEmptyKind } from './dashboard-empty';
+import { DashboardSkeleton } from './dashboard-skeleton';
+import { DashboardTools } from './dashboard-tools';
+import styles from './dashboard-view.module.css';
+import type { DocumentActions } from './document-actions';
+import { DocumentGrid } from './document-grid';
+import { DocumentList } from './document-list';
+import { ImportCvModal } from './import-cv-modal';
+import { NewResumeModal } from './new-resume-modal';
+import { NextStepCard } from './next-step-card';
+import { RenameDialog } from './rename-dialog';
+import { ShareDialog } from './share-dialog';
+
+type OpenDialog =
+  | { kind: 'create'; templateId: string | null }
+  | { kind: 'import' }
+  | { kind: 'rename' | 'share'; doc: StoredDocumentRecord };
+
+const EMPTY_KIND: Record<DocumentFilter, DashboardEmptyKind> = {
+  all: 'resumes',
+  resume: 'resumes',
+  cover_letter: 'letters',
+  trash: 'trash',
+};
 
 export function DashboardView() {
-  const locale = useLocale();
   const t = useTranslations('workspace.dashboard');
+  const tNav = useTranslations('common.nav');
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tabParam = searchParams.get('tab');
   const createParam = searchParams.get('create');
   const templateParam = searchParams.get('template');
+  const filter = parseDocumentFilter(searchParams.get('tab'));
+  const isTrash = filter === 'trash';
 
-  const filter: DocFilter =
-    tabParam === 'resume' || tabParam === 'cover_letter' || tabParam === 'trash'
-      ? tabParam
-      : 'all';
-
-  const handleFilterChange = useCallback(
-    (next: DocFilter) => {
-      router.replace(next === 'all' ? '/dashboard' : `/dashboard?tab=${next}`, {
-        scroll: false,
-      });
-    },
-    [router]
-  );
-
+  const user = useSyncExternalStore(subscribeClientSession, getClientSessionSnapshot, getServerSessionSnapshot);
+  const documents = useDashboardDocuments();
+  const applications = useApplicationsSummary();
+  const [layout, setLayout] = useDashboardLayout();
   const [search, setSearch] = useState('');
-  const [layout, setLayout] = useState<'grid' | 'list'>('grid');
-  const [docs, setDocs] = useState<StoredDocumentRecord[]>([]);
-  const [trashedDocs, setTrashedDocs] = useState<StoredDocumentRecord[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [userSummary, setUserSummary] = useState<{ username?: string; name: string } | null>(null);
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const documentsRef = useRef<HTMLElement>(null);
 
-  const [shareDoc, setShareDoc] = useState<StoredDocumentRecord | null>(null);
-  const [sharePassword, setSharePassword] = useState('');
-  const [sharePasswordUnlocked, setSharePasswordUnlocked] = useState(false);
-  const [shareError, setShareError] = useState<string | null>(null);
-  const [shareSaving, setShareSaving] = useState(false);
-  const [renameDoc, setRenameDoc] = useState<StoredDocumentRecord | null>(null);
-  const [renameTitle, setRenameTitle] = useState('');
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [importModalOpen, setImportModalOpen] = useState(false);
-  const [newResumeModalOpen, setNewResumeModalOpen] = useState(false);
-  const [preselectedTemplateId, setPreselectedTemplateId] = useState<string | null>(null);
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const { active, trashed, loadedAt, creating, busyIds } = documents;
+  const stored = isTrash ? trashed : active;
+  const shown = useMemo(() => filterDocuments(stored ?? [], filter, search), [stored, filter, search]);
+  const nextStep = useMemo(() => pickNextStep(active ?? []), [active]);
+  const isOverviewShown =
+    filter === 'all' && !search.trim() && active !== null && (nextStep.kind !== 'none' || applications !== null);
 
-  useEffect(() => {
-    if (!openMenuId) return;
-    const handlePointerDown = (e: PointerEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (!target?.closest('[data-card-menu="true"]')) {
-        setOpenMenuId(null);
-      }
-    };
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setOpenMenuId(null);
-      }
-    };
-    document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [openMenuId]);
-
-  const reloadAll = useCallback(async () => {
-    setLoading(true);
-    try {
-      const active = await fetchWorkspaceDocuments(false);
-      const trash = await fetchWorkspaceDocuments(true);
-      setDocs(active);
-      setTrashedDocs(trash);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearAllWorkspaceClientData();
-        router.replace('/login');
-        return;
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [router]);
-
-  useEffect(() => {
-    const id = window.requestAnimationFrame(() => {
-      setUserSummary(readClientUserCookie());
-      void reloadAll();
-    });
-    return () => window.cancelAnimationFrame(id);
-  }, [reloadAll]);
-
+  // `?create=1` and `?template=` open the dialog.
   useEffect(() => {
     if (createParam !== '1' && !templateParam) return;
-    const id = window.requestAnimationFrame(() => {
-      setPreselectedTemplateId(templateParam || null);
-      setNewResumeModalOpen(true);
-    });
-    return () => window.cancelAnimationFrame(id);
+    const frame = requestAnimationFrame(() => setDialog({ kind: 'create', templateId: templateParam }));
+    return () => cancelAnimationFrame(frame);
   }, [createParam, templateParam]);
 
-  const handleCloseNewResumeModal = useCallback(() => {
-    setNewResumeModalOpen(false);
-    setPreselectedTemplateId(null);
-    if (createParam || templateParam) {
-      router.replace('/dashboard', { scroll: false });
-    }
+  const closeCreate = useCallback(() => {
+    setDialog(null);
+    if (createParam || templateParam) router.replace('/dashboard', { scroll: false });
   }, [createParam, templateParam, router]);
 
-  const handleCreateResume = () => {
-    setPreselectedTemplateId(null);
-    setNewResumeModalOpen(true);
-  };
+  const openCreate = () => setDialog({ kind: 'create', templateId: null });
+  const openImport = () => setDialog({ kind: 'import' });
+  const createLetter = () => void documents.createLetter();
+  /** On success the dialog stays, busy, until the editor replaces the page. */
+  const createResume = (choice: NewResumeChoice) => void documents.createResume(choice);
 
-  const handleConfirmCreateResume = async ({ mode, industry, docLang }: NewResumeChoice) => {
-    const chosenTemplateId = preselectedTemplateId;
-    const resolvedDocLang = resolveDocumentLanguage(docLang, locale);
-    setNewResumeModalOpen(false);
-    setPreselectedTemplateId(null);
-    const resumeCount = docs.filter((d) => d.docType === 'resume').length + 1;
-    const draft =
-      mode === 'blank'
-        ? { ...createBlankCv(resolvedDocLang), title: t('blankResumeTitle') }
-        : createStarterCvForIndustry(industry, resolvedDocLang);
-    try {
-      const created = await createWorkspaceDocument({
-        docType: 'resume',
-        title: `${draft.title} (${resumeCount})`,
-        templateId: chosenTemplateId || draft.templateId,
-        designConfig: draft.designConfig,
-        content: draft.content,
-      });
-      router.push(`/cv-builder?id=${created.id}`);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearAllWorkspaceClientData();
-        router.replace('/login');
-      }
-    }
-  };
-
-  const handleCreateCoverLetter = async () => {
-    const firstResume = docs.find((d) => d.docType === 'resume');
-    try {
-      const created = await createWorkspaceDocument({
-        docType: 'cover_letter',
-        title: `${t('defaultCoverLetterTitle')} (${docs.filter((d) => d.docType === 'cover_letter').length + 1})`,
-        templateId: firstResume?.templateId || 'harvard-ats-clean',
-        linkedResumeId: firstResume?.id ?? null,
-        designConfig: firstResume?.designConfig,
-        content: createDefaultCoverLetterContent(),
-      });
-      router.push(`/cover-letter-builder?id=${created.id}`);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearAllWorkspaceClientData();
-        router.replace('/login');
-      }
-    }
-  };
-
-  const handleConfirmImport = async (draft: ImportedCvDraft, title: string) => {
-    try {
-      const created = await createWorkspaceDocument({
-        docType: 'resume',
-        title: title.trim() || draft.title,
-        templateId: draft.templateId || 'harvard-ats-clean',
-        designConfig: draft.designConfig,
-        content: draft.content,
-      });
-      setImportModalOpen(false);
-      router.push(`/cv-builder?id=${created.id}`);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 401) {
-        clearAllWorkspaceClientData();
-        setImportModalOpen(false);
-        router.replace('/login');
-        return;
-      }
-      throw err;
-    }
-  };
-
-  const handleDuplicate = async (id: string) => {
-    await duplicateWorkspaceDocument(id);
-    await reloadAll();
-  };
-
-  const handleTrash = async (id: string) => {
-    await softDeleteWorkspaceDocument(id);
-    await reloadAll();
-  };
-
-  const handleRestore = async (id: string) => {
-    await restoreWorkspaceDocument(id);
-    await reloadAll();
-  };
-
-  const handleSaveRename = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!renameDoc || !renameTitle.trim()) return;
-    await updateWorkspaceDocument(renameDoc.id, { title: renameTitle.trim() });
-    setRenameDoc(null);
-    await reloadAll();
-  };
-
-  const handleTogglePublic = async (doc: StoredDocumentRecord, nextPublic: boolean) => {
-    setShareSaving(true);
-    setShareError(null);
-    try {
-      const updated = await updateWorkspaceDocument(doc.id, {
-        isPublic: nextPublic,
-        ...(sharePassword ? { sharePassword } : {}),
-      });
-      if (updated) {
-        setShareDoc(updated);
-        setDocs((prev) =>
-          prev.map((d) => (d.id === doc.id || d.id === updated.id ? updated : d))
-        );
-      }
-    } catch (err) {
-      setShareError(
-        err instanceof ApiError ? err.message : 'Unable to update share settings'
-      );
-    } finally {
-      setShareSaving(false);
-    }
-  };
-
-  const visibleItems = useMemo(() => {
-    const source = filter === 'trash' ? trashedDocs : docs;
-    return source.filter((item) => {
-      const matchType =
-        filter === 'all' || filter === 'trash' ? true : item.docType === filter;
-      const q = search.trim().toLowerCase();
-      const matchQuery =
-        !q ||
-        item.title.toLowerCase().includes(q) ||
-        item.slug.toLowerCase().includes(q) ||
-        item.templateId.toLowerCase().includes(q);
-      return matchType && matchQuery;
+  /** The card goes with the document: focus must not fall to the top of the page. */
+  const removeCard = async (change: Promise<boolean>) => {
+    await change;
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body) documentsRef.current?.focus({ preventScroll: true });
     });
-  }, [docs, trashedDocs, filter, search]);
+  };
 
-  /** No active documents at all, as opposed to a search or tab filter matching nothing. */
-  const isWorkspaceEmpty = docs.length === 0 && !search.trim();
+  const actions: DocumentActions = {
+    username: user?.username || 'guest',
+    onShare: (doc) => setDialog({ kind: 'share', doc }),
+    onRename: (doc) => setDialog({ kind: 'rename', doc }),
+    onDuplicate: (id) => void documents.duplicate(id),
+    onTrash: (id) => void removeCard(documents.trash(id)),
+    onRestore: (id) => void removeCard(documents.restore(id)),
+  };
 
-  const tabItems = useMemo(
-    () => [
-      { id: 'all' as DocFilter, label: t('tabAll', { count: docs.length }) },
-      {
-        id: 'resume' as DocFilter,
-        label: t('tabResumes', { count: docs.filter((d) => d.docType === 'resume').length }),
-      },
-      {
-        id: 'cover_letter' as DocFilter,
-        label: t('tabCoverLetters', {
-          count: docs.filter((d) => d.docType === 'cover_letter').length,
-        }),
-      },
-    ],
-    [docs, t]
-  );
-
-  const warmForDoc = useCallback((doc: StoredDocumentRecord) => {
-    const preferredLang =
-      doc.designConfig?.documentLanguage &&
-      doc.designConfig.documentLanguage !== 'auto'
-        ? doc.designConfig.documentLanguage
-        : undefined;
-    const cjkPack = detectCjkFontPack(JSON.stringify(doc.content), preferredLang);
-    warmPdfEngine('serif', cjkPack);
-  }, []);
-
-  const username = userSummary?.username || 'guest';
+  const renderDocuments = () => {
+    if (stored === null && !documents.isLoadFailed) return <DashboardSkeleton layout={layout} />;
+    if (shown.length > 0) {
+      const Collection = layout === 'grid' ? DocumentGrid : DocumentList;
+      return <Collection docs={shown} now={loadedAt} isTrash={isTrash} busyIds={busyIds} actions={actions} />;
+    }
+    const hasMatchesWithoutSearch = search.trim() !== '' && filterDocuments(stored ?? [], filter, '').length > 0;
+    return (
+      <DashboardEmpty
+        kind={stored === null ? 'loadError' : hasMatchesWithoutSearch ? 'noMatch' : EMPTY_KIND[filter]}
+        isCreatingLetter={creating === 'letter'}
+        onCreateResume={openCreate}
+        onImport={openImport}
+        onCreateLetter={createLetter}
+        onClearSearch={() => setSearch('')}
+        onRetry={documents.retryLoad}
+      />
+    );
+  };
 
   return (
-    <div className={styles.page}>
+    <div className={cx(styles.page, !isTrash && styles.withCreate)}>
       <PageHeader
-        title={t('title')}
+        title={isTrash ? t('tabTrash') : t('title')}
+        count={isTrash && trashed ? t('trashCount', { count: trashed.length }) : undefined}
         actions={
-          <>
-            <Button variant="tonal" icon={<Upload />} onPress={() => setImportModalOpen(true)}>
-              {t('importResume')}
-            </Button>
-            <Button variant="tonal" icon={<Mail />} onPress={() => void handleCreateCoverLetter()}>
-              {t('newCoverLetter')}
-            </Button>
-            <Button icon={<Plus />} onPress={handleCreateResume}>
-              {t('newResume')}
-            </Button>
-          </>
+          isTrash ? undefined : (
+            <>
+              <div className={styles.wideActions}>
+                <Button variant="tonal" icon={<Upload />} onPress={openImport}>
+                  {t('importResume')}
+                </Button>
+                <Button
+                  variant="tonal"
+                  icon={<Mail />}
+                  aria-label={t('newCoverLetter')}
+                  isLoading={creating === 'letter'}
+                  onPress={createLetter}
+                >
+                  {t('badgeCoverLetter')}
+                </Button>
+                <Button icon={<Plus />} isLoading={creating === 'resume'} onPress={openCreate}>
+                  {t('newResume')}
+                </Button>
+              </div>
+              <div className={styles.narrowActions}>
+                <IconButton variant="tonal" aria-label={t('importResume')} onPress={openImport}>
+                  <Upload />
+                </IconButton>
+                <IconButton
+                  variant="tonal"
+                  aria-label={t('newCoverLetter')}
+                  isDisabled={creating === 'letter'}
+                  onPress={createLetter}
+                >
+                  <Mail />
+                </IconButton>
+              </div>
+            </>
+          )
         }
       />
+      {isTrash && trashed && trashed.length > 0 ? <p className={styles.trashHint}>{t('trashHint')}</p> : null}
 
-      <div className={styles.toolbar}>
-        {filter === 'trash' ? (
-          <div className={styles.trashHeading}>
-            <Trash2 size={14} />
-            <span>{t('tabTrash', { count: trashedDocs.length })}</span>
-          </div>
-        ) : (
-          <PillTabs
-            items={tabItems}
-            value={filter}
-            onChange={handleFilterChange}
-            ariaLabel={t('title')}
-          />
-        )}
+      <DashboardTools
+        search={search}
+        onSearchChange={setSearch}
+        filter={filter}
+        onFilterChange={(next) =>
+          router.replace(next === 'all' ? '/dashboard' : `/dashboard?tab=${next}`, { scroll: false })
+        }
+        counts={active ? countDocuments(active) : undefined}
+        layout={layout}
+        onLayoutChange={setLayout}
+      />
 
-        <div className={styles.rightTools}>
-          <label className={styles.searchWrap}>
-            <Search size={14} />
-            <input
-              type="search"
-              name="workspace-document-search"
-              autoComplete="off"
-              spellCheck={false}
-              data-lpignore="true"
-              data-1p-ignore="true"
-              data-form-type="other"
-              className={styles.searchInput}
-              placeholder={t('searchPlaceholder')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+      {isOverviewShown ? (
+        <div className={styles.overview}>
+          {nextStep.kind === 'none' ? null : (
+            <NextStepCard
+              step={nextStep}
+              name={user && !user.isAnonymous ? user.name.trim() || user.username || '' : ''}
             />
-          </label>
-
-          <div className={styles.viewToggle} role="group" aria-label={t('gridView')}>
-            <button
-              type="button"
-              className={`${styles.viewBtn} ${layout === 'grid' ? styles.viewBtnActive : ''}`}
-              onClick={() => setLayout('grid')}
-              title={t('gridView')}
-            >
-              <LayoutGrid size={14} />
-            </button>
-            <button
-              type="button"
-              className={`${styles.viewBtn} ${layout === 'list' ? styles.viewBtnActive : ''}`}
-              onClick={() => setLayout('list')}
-              title={t('listView')}
-            >
-              <List size={14} />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {loading ? (
-        <DelayedSkeletonContainer
-          className={layout === 'grid' ? styles.grid : styles.list}
-          ariaLabel={t('loadingDocs')}
-        >
-          {Array.from({ length: layout === 'grid' ? 6 : 5 }).map((_, idx) =>
-            layout === 'grid' ? (
-              <article
-                key={idx}
-                style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}
-                aria-hidden="true"
-              >
-                <div className={styles.skeletonPreview}>
-                  <Skeleton width="100%" height="100%" radius={14} />
-                </div>
-                <Skeleton width={idx % 2 === 0 ? '72%' : '58%'} height={18} radius={6} />
-                <Skeleton width={idx % 2 === 0 ? '54%' : '44%'} height={12} radius={4} />
-                <Skeleton width={74} height={22} radius={9999} />
-              </article>
-            ) : (
-              <article
-                key={idx}
-                className={`${styles.card} ${styles.cardList}`}
-                aria-hidden="true"
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
-                  <div className={styles.badgeRow}>
-                    <Skeleton width={68} height={20} radius={9999} />
-                    <Skeleton width={88} height={20} radius={9999} />
-                  </div>
-                  <Skeleton width={idx % 2 === 0 ? '68%' : '54%'} height={20} radius={6} />
-                  <Skeleton width={idx % 2 === 0 ? '52%' : '44%'} height={12} radius={4} />
-                </div>
-              </article>
-            )
           )}
-        </DelayedSkeletonContainer>
-      ) : visibleItems.length === 0 ? (
-        <div className={styles.emptyState}>
-          <strong>
-            {filter === 'trash'
-              ? t('trashEmpty')
-              : isWorkspaceEmpty
-                ? t('emptyWorkspaceTitle')
-                : t('noDocsFound')}
-          </strong>
-          <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
-            {filter === 'trash' ? t('trashHint') : t('emptyHint')}
-          </span>
-          {isWorkspaceEmpty && filter !== 'trash' ? (
-            <button
-              type="button"
-              className="btn btn--primary"
-              onClick={handleCreateResume}
-            >
-              <Plus size={15} />
-              <span>{t('newResume')}</span>
-            </button>
-          ) : null}
+          {applications ? <ApplicationsCard summary={applications} /> : null}
         </div>
-      ) : (
-        <div className={layout === 'grid' ? styles.grid : styles.list}>
-          {visibleItems.map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              doc={doc}
-              locale={locale}
-              username={username}
-              layout={layout}
-              isTrash={filter === 'trash'}
-              menuOpen={openMenuId === doc.id}
-              onToggleMenu={() => setOpenMenuId((prev) => (prev === doc.id ? null : doc.id))}
-              onCloseMenu={() => setOpenMenuId(null)}
-              onWarm={warmForDoc}
-              onRename={(target) => {
-                setRenameDoc(target);
-                setRenameTitle(target.title);
-              }}
-              onDuplicate={handleDuplicate}
-              onShare={(target) => {
-                setShareDoc(target);
-                setSharePassword('');
-                setSharePasswordUnlocked(false);
-                setShareError(null);
-              }}
-              onTrash={handleTrash}
-              onRestore={handleRestore}
-            />
-          ))}
+      ) : null}
+
+      <section
+        ref={documentsRef}
+        tabIndex={-1}
+        aria-label={isTrash ? t('tabTrash') : t('title')}
+        className={styles.documents}
+      >
+        {renderDocuments()}
+      </section>
+
+      {isTrash ? null : (
+        <div className={styles.create}>
+          <Fab icon={<Plus />} label={tNav('createCv')} className={styles.createButton} onPress={openCreate} />
         </div>
       )}
 
-      {/* Import CV Modal */}
-      {importModalOpen && (
-        <ImportCvModal
-          open={importModalOpen}
-          onClose={() => setImportModalOpen(false)}
-          onConfirmImport={handleConfirmImport}
-        />
-      )}
-
-      {newResumeModalOpen && (
+      {dialog?.kind === 'create' ? (
         <NewResumeModal
-          preselectedTemplateId={preselectedTemplateId}
-          onClose={handleCloseNewResumeModal}
-          onConfirm={(choice) => void handleConfirmCreateResume(choice)}
+          preselectedTemplateId={dialog.templateId}
+          isCreating={creating !== null}
+          onClose={closeCreate}
+          onConfirm={createResume}
         />
-      )}
-
-      {/* Rename Modal */}
-      {renameDoc && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={() => setRenameDoc(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <form
-            className={styles.modalCard}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={handleSaveRename}
-          >
-            <h3 style={{ margin: 0, fontSize: '18px', lineHeight: 1.35 }}>
-              {t('modalRenameTitle')}
-            </h3>
-            <input
-              type="text"
-              className={styles.input}
-              value={renameTitle}
-              onChange={(e) => setRenameTitle(e.target.value)}
-              autoFocus
-            />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                onClick={() => setRenameDoc(null)}
-              >
-                {t('cancel')}
-              </button>
-              <button type="submit" className="btn btn--primary">
-                {t('saveTitle')}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Public Share & Password Modal */}
-      {shareDoc && (
-        <div
-          className={styles.modalBackdrop}
-          onClick={() => {
-            setShareDoc(null);
-            setSharePasswordUnlocked(false);
-            setShareError(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
-            <h3 style={{ margin: 0, fontSize: '18px', lineHeight: 1.35 }}>
-              {t('modalShareTitle')} — “{shareDoc.title}”
-            </h3>
-            <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-secondary)' }}>
-              {t('modalShareSubtitle')}
-            </p>
-
-            <label style={{ display: 'flex', alignItems: 'center', gap: '10px', fontSize: '13px' }}>
-              <input
-                type="checkbox"
-                checked={shareDoc.isPublic}
-                disabled={shareSaving}
-                onChange={(e) => void handleTogglePublic(shareDoc, e.target.checked)}
-              />
-              <span>
-                {t('sharePublicToggle', {
-                  username: shareDoc.ownerUsername || username,
-                  slug: shareDoc.slug,
-                })}
-              </span>
-            </label>
-
-            <form
-              autoComplete="off"
-              style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}
-              onSubmit={async (e) => {
-                e.preventDefault();
-                setShareSaving(true);
-                setShareError(null);
-                try {
-                  const updated = await updateWorkspaceDocument(shareDoc.id, {
-                    isPublic: true,
-                    sharePassword,
-                  });
-                  if (updated) {
-                    setShareDoc(updated);
-                    setSharePassword('');
-                    setDocs((prev) =>
-                      prev.map((d) =>
-                        d.id === shareDoc.id || d.id === updated.id ? updated : d
-                      )
-                    );
-                  }
-                } catch (err) {
-                  setShareError(
-                    err instanceof ApiError
-                      ? err.message
-                      : 'Unable to update share settings'
-                  );
-                } finally {
-                  setShareSaving(false);
-                }
-              }}
-            >
-              <label style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                {t('sharePasswordLabel')}
-              </label>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="password"
-                  name="share-access-code"
-                  autoComplete="new-password"
-                  readOnly={!sharePasswordUnlocked}
-                  onFocus={() => setSharePasswordUnlocked(true)}
-                  onPointerDown={() => setSharePasswordUnlocked(true)}
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  data-form-type="other"
-                  className={styles.input}
-                  placeholder={t('sharePasswordPlaceholder')}
-                  value={sharePassword}
-                  onChange={(e) => setSharePassword(e.target.value)}
-                />
-                <button
-                  type="submit"
-                  className="btn btn--secondary"
-                  disabled={shareSaving}
-                >
-                  {t('saveShareSettings')}
-                </button>
-              </div>
-            </form>
-
-            {shareError && (
-              <div style={{ fontSize: '12px', color: 'var(--md-sys-color-error)' }}>
-                {shareError}
-              </div>
-            )}
-
-            {shareDoc.isPublic && (
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="text"
-                  readOnly
-                  className={styles.input}
-                  value={`${typeof window !== 'undefined' ? window.location.origin : ''}/r/${shareDoc.ownerUsername || username}/${shareDoc.slug}`}
-                />
-                <button
-                  type="button"
-                  className="btn btn--primary"
-                  onClick={() => {
-                    const url = `${window.location.origin}/r/${shareDoc.ownerUsername || username}/${shareDoc.slug}`;
-                    void navigator.clipboard.writeText(url);
-                    setCopiedId(shareDoc.id);
-                    setTimeout(() => setCopiedId(null), 2000);
-                  }}
-                >
-                  {copiedId === shareDoc.id ? t('copied') : t('copyShareLink')}
-                </button>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-              <button
-                type="button"
-                className="btn btn--ghost"
-                onClick={() => {
-                  setShareDoc(null);
-                  setSharePasswordUnlocked(false);
-                  setShareError(null);
-                }}
-              >
-                {t('close')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      ) : null}
+      {dialog?.kind === 'import' ? (
+        <ImportCvModal open onClose={() => setDialog(null)} onConfirmImport={documents.importResume} />
+      ) : null}
+      {dialog?.kind === 'rename' ? (
+        <RenameDialog
+          doc={dialog.doc}
+          isBusy={busyIds.has(dialog.doc.id)}
+          onClose={() => setDialog(null)}
+          onRename={documents.rename}
+        />
+      ) : null}
+      {dialog?.kind === 'share' ? (
+        <ShareDialog
+          doc={dialog.doc}
+          username={actions.username}
+          onClose={() => setDialog(null)}
+          onSave={documents.updateSharing}
+        />
+      ) : null}
     </div>
   );
 }

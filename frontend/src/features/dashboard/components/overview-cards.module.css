@@ -1,0 +1,141 @@
+/* The two cards on top of all documents. They stand together, so their facing corners are small. */
+
+.nextStep.nextStep {
+  --card-container-color: var(--md-sys-color-primary-container);
+  --card-content-color: var(--md-sys-color-on-primary-container);
+  --card-radius: var(--md-sys-shape-corner-extra-large-increased);
+
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 26px;
+}
+
+.applications.applications {
+  --card-radius: var(--md-sys-shape-corner-extra-large-increased);
+
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 26px;
+}
+
+/* One above the other. */
+.nextStep.nextStep:not(:last-child) {
+  --card-radius: 32px 32px 12px 12px;
+}
+
+.applications.applications:not(:first-child) {
+  --card-radius: 12px 12px 32px 32px;
+}
+
+/* Beside each other, as in dashboard-view.module.css. */
+@media (min-width: 1200px) {
+  .nextStep.nextStep:not(:last-child) {
+    --card-radius: 32px 12px 12px 32px;
+  }
+
+  .applications.applications:not(:first-child) {
+    --card-radius: 12px 32px 32px 12px;
+  }
+}
+
+.shape {
+  display: flex;
+  flex: none;
+}
+
+.flower {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: var(--md-sys-typescale-headline-large-size);
+  font-weight: var(--md-sys-typescale-headline-large-weight);
+}
+
+.guestIcon {
+  width: 40px;
+  height: 40px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.kicker {
+  color: inherit;
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+}
+
+.headline {
+  font-size: var(--md-sys-typescale-headline-small-size);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  letter-spacing: var(--md-sys-typescale-headline-small-tracking);
+  line-height: var(--md-sys-typescale-headline-small-line-height);
+  overflow-wrap: break-word;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.applicationsText {
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+
+.action {
+  flex: none;
+}
+
+/* A long title is cut; the link's name and its tooltip have all of it. */
+.actionLabel {
+  display: block;
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--status-accent);
+  color: var(--on-status-accent);
+}
+
+.part {
+  display: inline-block;
+}
+
+@media (max-width: 639px) {
+  .nextStep.nextStep {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 20px;
+  }
+
+  .shape {
+    display: none;
+  }
+
+  .applications.applications {
+    padding: 12px 12px 12px 20px;
+  }
+
+  .applicationsText {
+    font-size: var(--md-sys-typescale-title-medium-size);
+    line-height: var(--md-sys-typescale-title-medium-line-height);
+  }
+}

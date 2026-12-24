@@ -1,6 +1,9 @@
 .group {
   --segment-container-color: var(--md-sys-color-surface-container-high);
   --segment-content-color: var(--md-sys-color-on-surface-variant);
+  --segment-selected-container-color: var(--md-sys-color-primary);
+  --segment-selected-content-color: var(--md-sys-color-on-primary);
+  --segment-icon-display: flex;
   --segment-height: 40px;
   /* Half the height, not corner-full: a huge radius would shrink the inner corners to nothing. */
   --segment-end-radius: 20px;
@@ -58,8 +61,8 @@
 
 /* Selected: a full pill and another container. */
 .segment[data-selected] {
-  --segment-container-color: var(--md-sys-color-primary);
-  --segment-content-color: var(--md-sys-color-on-primary);
+  --segment-container-color: var(--segment-selected-container-color);
+  --segment-content-color: var(--segment-selected-content-color);
 
   border-radius: var(--segment-end-radius);
 }
@@ -88,7 +91,7 @@
 }
 
 .icon {
-  display: flex;
+  display: var(--segment-icon-display);
   flex: none;
   width: 18px;
   height: 18px;

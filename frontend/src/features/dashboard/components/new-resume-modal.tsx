@@ -10,26 +10,24 @@ import {
   type DocumentLanguage,
 } from '@/i18n/locales';
 import { getIndustryCopy } from '@/lib/resume-presets';
-import styles from './dashboard-view.module.css';
-
-/** `blank` starts from empty fields; `sample` pre-fills industry example content to edit. */
-export type NewResumeStartMode = 'blank' | 'sample';
-
-export interface NewResumeChoice {
-  mode: NewResumeStartMode;
-  industry: IndustryPresetId;
-  docLang: DocumentLanguage;
-}
+import type { NewResumeChoice, NewResumeStartMode } from '@/lib/workspace/create-resume';
+import styles from './legacy-dialogs.module.css';
 
 interface NewResumeModalProps {
   preselectedTemplateId: string | null;
+  isCreating: boolean;
   onClose: () => void;
   onConfirm: (choice: NewResumeChoice) => void;
 }
 
 const INDUSTRIES: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
 
-export function NewResumeModal({ preselectedTemplateId, onClose, onConfirm }: NewResumeModalProps) {
+export function NewResumeModal({
+  preselectedTemplateId,
+  isCreating,
+  onClose,
+  onConfirm,
+}: NewResumeModalProps) {
   const locale = useLocale();
   const t = useTranslations('workspace.dashboard');
   const [mode, setMode] = useState<NewResumeStartMode>('blank');
@@ -123,7 +121,10 @@ export function NewResumeModal({ preselectedTemplateId, onClose, onConfirm }: Ne
           <button
             type="button"
             className="btn btn--primary"
-            onClick={() => onConfirm({ mode, industry, docLang })}
+            disabled={isCreating}
+            onClick={() =>
+              onConfirm({ mode, industry, docLang, templateId: preselectedTemplateId ?? undefined })
+            }
           >
             {t('createAndOpen')}
           </button>
