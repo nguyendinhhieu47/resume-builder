@@ -316,3 +316,32 @@ test('url-state helpers parse allow-listed params and preserve unrelated query p
     '/applications'
   );
 });
+
+test('an entry opened from a deep-linked section has no overview behind it to go back to', () => {
+  const toItem = planSelectionTransition({
+    viewMode: 'split',
+    currentSelection: { kind: 'section', sectionId: 'experience' },
+    nextSelection: { kind: 'item', sectionId: 'experience', itemId: 'exp-1' },
+    currentMarker: null,
+    location: { pathname: '/cv-builder', search: '?id=doc-1&section=experience' },
+  });
+  assert.equal(toItem.type, 'push');
+  const marker = toItem.type === 'push' ? toItem.marker : null;
+  assert.deepEqual(marker, { kind: 'drill', depth: 2, stepsToOverview: 0, parentSteps: 1 });
+
+  const from = {
+    viewMode: 'split',
+    currentSelection: { kind: 'item', sectionId: 'experience', itemId: 'exp-1' },
+    currentMarker: marker,
+    location: { pathname: '/cv-builder', search: '?id=doc-1&section=experience&entry=exp-1' },
+  } as const;
+  assert.deepEqual(planSelectionTransition({ ...from, nextSelection: null }), {
+    type: 'replace',
+    url: '/cv-builder?id=doc-1',
+    marker: null,
+  });
+  assert.deepEqual(
+    planSelectionTransition({ ...from, nextSelection: { kind: 'section', sectionId: 'experience' } }),
+    { type: 'back', delta: -1 }
+  );
+});

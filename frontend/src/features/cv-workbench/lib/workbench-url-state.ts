@@ -387,7 +387,8 @@ export function planSelectionTransition(params: {
         marker: {
           kind: 'drill',
           depth: 2,
-          stepsToOverview: prevSteps + 1,
+          // Without steps the section came from a link, and there is no overview behind it.
+          stepsToOverview: prevSteps > 0 ? prevSteps + 1 : 0,
           parentSteps: 1,
         },
       };
