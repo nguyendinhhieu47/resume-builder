@@ -16,11 +16,14 @@ export function DesignDocument({ design, apply }: DesignGroupProps) {
   const language = (design.documentLanguage ?? 'auto') as DocumentLanguage;
   const automatic = LOCALE_META[resolveDocumentLanguage('auto', locale)].nativeLabel;
 
-  const chooseLanguage = (next: DocumentLanguage) =>
+  const chooseLanguage = (next: DocumentLanguage) => {
+    // The cleaned headings are a new object, which would count as a change.
+    if (next === language) return;
     apply({
       documentLanguage: next === 'auto' ? undefined : next,
       ...(design.sectionTitles ? { sectionTitles: ownSectionTitles(design.sectionTitles) } : {}),
     });
+  };
 
   return (
     <DesignCard title={t('groups.document')}>

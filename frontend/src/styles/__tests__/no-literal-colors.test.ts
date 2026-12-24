@@ -63,9 +63,6 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'floats on the paper and uses its ink',
   },
   'features/cv-workbench/components/design/design-colors.ts': { reason: 'CV accent swatches' },
-  'features/cv-workbench/components/templates/template-mini-preview.tsx': {
-    reason: 'draws the CV document itself',
-  },
   'features/cover-letter/lib/letter-content.ts': {
     reason: 'default colour of the CV document',
     only: /primaryColor: '#1e293b'/g,

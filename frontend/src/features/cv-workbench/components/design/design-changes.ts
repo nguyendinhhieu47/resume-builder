@@ -1,10 +1,13 @@
 /**
- * What the design panel changes in a CV's design. A key that is absent follows the template.
- * The server replaces the whole design with what it is sent, and `undefined` is not sent at all,
- * so these always give an object (possibly `{}`) once there was something to change.
+ * What the design panel changes in a CV's design.
+ *
+ * The PDF engine takes an absent size, margin or paper from the template, but the contract fills
+ * absent ones with its own numbers when the server's copy is read. So a change writes what the
+ * sheet shows for every such value, and the saved design looks the same when it is read again.
  */
 
 import type { DesignConfig, ResumeSectionOrderKey } from '../../../../contracts/cv.contract.ts';
+import type { TemplateStyleSpec } from '../../../../lib/pdf-engine/template-specs.ts';
 import { isBuiltInDefaultSectionTitle } from '../../../../lib/resume-presets.ts';
 
 /** `undefined` removes the key. */
@@ -19,11 +22,29 @@ const isKept = (key: string) => (KEPT_KEYS as readonly string[]).includes(key);
 const asDesign = (entries: [string, unknown][]) =>
   Object.fromEntries(entries.filter(([, value]) => value !== undefined)) as DesignConfig;
 
+/** What the engine draws when these are absent. */
+const templateValues = (spec: TemplateStyleSpec) => ({
+  paperSize: 'a4' as const,
+  fontSize: spec.defaultBaseFontSize,
+  marginMm: spec.defaultMarginMm,
+  // The engine takes the line height from the template whatever is stored.
+  lineHeight: spec.defaultLineHeight,
+});
+
+/** The design with every value the contract would otherwise fill in. */
+export function pinDesign(design: DesignConfig | undefined, spec: TemplateStyleSpec): DesignConfig {
+  return { ...templateValues(spec), ...asDesign(Object.entries(design ?? {})) };
+}
+
 /** The design with the patch applied, or the very same object when that changes nothing. */
-export function patchDesign(design: DesignConfig | undefined, patch: DesignPatch): DesignConfig | undefined {
-  const current: Record<string, unknown> = design ?? {};
-  if (Object.entries(patch).every(([key, value]) => current[key] === value)) return design;
-  return asDesign(Object.entries({ ...current, ...patch }));
+export function patchDesign(
+  design: DesignConfig | undefined,
+  patch: DesignPatch,
+  spec: TemplateStyleSpec,
+): DesignConfig | undefined {
+  const shown: Record<string, unknown> = pinDesign(design, spec);
+  if (Object.entries(patch).every(([key, value]) => shown[key] === value)) return design;
+  return pinDesign(asDesign(Object.entries({ ...design, ...patch })), spec);
 }
 
 /** Section headings the person typed; the default ones of a language would stay in that language. */
@@ -35,25 +56,57 @@ export function ownSectionTitles(titles: Record<string, string>): Record<string,
   );
 }
 
-export function resetDesign(design: DesignConfig | undefined): DesignConfig {
+export function resetDesign(design: DesignConfig | undefined, spec: TemplateStyleSpec): DesignConfig {
   const titles = design?.sectionTitles && ownSectionTitles(design.sectionTitles);
-  return asDesign(
-    Object.entries({
-      industry: design?.industry,
-      sectionOrder: design?.sectionOrder,
-      sectionTitles: titles && Object.keys(titles).length > 0 ? titles : undefined,
-    }),
+  return pinDesign(
+    asDesign(
+      Object.entries({
+        industry: design?.industry,
+        sectionOrder: design?.sectionOrder,
+        sectionTitles: titles && Object.keys(titles).length > 0 ? titles : undefined,
+      }),
+    ),
+    spec,
   );
 }
 
-export function isDesignDefault(design: DesignConfig | undefined): boolean {
-  return Object.entries(design ?? {}).every(([key, value]) => isKept(key) || value === undefined);
+/** Nothing to reset: every value the panel sets is absent or the template's own. */
+export function isDesignDefault(design: DesignConfig | undefined, spec: TemplateStyleSpec): boolean {
+  const defaults: Record<string, unknown> = templateValues(spec);
+  return Object.entries(design ?? {}).every(
+    // The stored line height is not drawn, so it cannot make a design differ.
+    ([key, value]) => isKept(key) || key === 'lineHeight' || value === undefined || value === defaults[key],
+  );
 }
 
-/** Undoes a reset: what the panel sets comes from `before`, the rest stays as it is now. */
-export function restoreDesign(current: DesignConfig | undefined, before: DesignConfig | undefined): DesignConfig {
-  return asDesign([
+const sorted = (value: unknown) =>
+  JSON.stringify(value, (_key, v: unknown) =>
+    v && typeof v === 'object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)))
+      : v,
+  );
+
+/**
+ * Undoes a reset: what the panel sets comes from `before`, with the headings the reset dropped;
+ * the rest stays as it is now. Gives `current` itself when that is already what is on screen.
+ */
+export function restoreDesign(
+  current: DesignConfig | undefined,
+  before: DesignConfig,
+  spec: TemplateStyleSpec,
+): DesignConfig | undefined {
+  const own = ownSectionTitles(before.sectionTitles ?? {});
+  const dropped = Object.entries(before.sectionTitles ?? {}).filter(([key]) => !(key in own));
+  const titles = { ...Object.fromEntries(dropped), ...current?.sectionTitles };
+  const restored = asDesign([
     ...Object.entries(current ?? {}).filter(([key]) => isKept(key)),
-    ...Object.entries(before ?? {}).filter(([key]) => !isKept(key)),
+    ...Object.entries(before).filter(([key]) => !isKept(key)),
+    ['sectionTitles', Object.keys(titles).length > 0 ? titles : undefined],
   ]);
+  return sorted(pinDesign(restored, spec)) === sorted(pinDesign(current, spec)) ? current : restored;
 }
+
+let steps = 0;
+
+/** A history key no other change has, so that change is an undo step of its own. */
+export const ownStepKey = () => `design:${++steps}`;

@@ -16,6 +16,11 @@
   padding: 4px 4px 4px 8px;
 }
 
+/* Wrapped under the title, it stays at the end of the row instead of looking indented. */
+.header > button {
+  margin-inline-start: auto;
+}
+
 .title {
   min-width: 0;
   font-size: var(--md-sys-typescale-title-large-size);

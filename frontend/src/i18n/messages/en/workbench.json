@@ -193,7 +193,7 @@
     "avatarAtsNote": "Not recommended for strict US/EU ATS systems; toggle off anytime without deleting your uploaded photo.",
     "groups": {
       "document": "Document",
-      "type": "Text and colour",
+      "type": "Text and color",
       "layout": "Layout"
     },
     "colors": {

@@ -9,7 +9,7 @@ import type { DesignConfig } from '@/contracts/cv.contract';
 import { getTemplateSpec } from '@/lib/pdf-engine/template-specs';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { isDesignDefault, patchDesign, resetDesign, restoreDesign } from './design-changes';
+import { isDesignDefault, ownStepKey, patchDesign, pinDesign, resetDesign, restoreDesign } from './design-changes';
 import { DesignDocument } from './design-document';
 import type { DesignGroupProps } from './design-group';
 import { DesignLayout } from './design-layout';
@@ -31,23 +31,24 @@ export function DesignPanel({ builder }: DesignPanelProps) {
       const designConfig = next(prev.designConfig);
       return designConfig === prev.designConfig ? prev : { ...prev, designConfig };
     });
-  const ownStep = () => `design:${performance.now()}`;
 
+  const spec = getTemplateSpec(cv.templateId);
   const group: DesignGroupProps = {
     design: cv.designConfig ?? {},
-    spec: getTemplateSpec(cv.templateId),
+    spec,
     apply: (patch, dragKey) =>
-      change(dragKey ? `design:${dragKey}` : ownStep(), (design) => patchDesign(design, patch)),
+      change(dragKey ? `design:${dragKey}` : ownStepKey(), (design) => patchDesign(design, patch, spec)),
   };
 
   const reset = () => {
-    const before = cv.designConfig;
-    change(ownStep(), resetDesign);
+    // What is on screen now, written out, so that Undo saves it as it looks.
+    const before = pinDesign(cv.designConfig, spec);
+    change(ownStepKey(), (design) => resetDesign(design, spec));
     snackbars.add({
       text: t('resetDone'),
       actionLabel: t('undo'),
       closeLabel: t('dismiss'),
-      onAction: () => change(ownStep(), (design) => restoreDesign(design, before)),
+      onAction: () => change(ownStepKey(), (design) => restoreDesign(design, before, spec)),
     });
   };
 
@@ -58,7 +59,7 @@ export function DesignPanel({ builder }: DesignPanelProps) {
         <Button
           variant="text"
           icon={<RotateCcw />}
-          isDisabled={isDesignDefault(cv.designConfig)}
+          isDisabled={isDesignDefault(cv.designConfig, spec)}
           onPress={reset}
         >
           {t('resetDefaults')}
