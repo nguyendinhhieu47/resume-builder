@@ -70,4 +70,9 @@
     display: block;
     flex: none;
   }
+
+  /* While typing, the on-screen keyboard needs the room. */
+  .shell:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, [contenteditable='true']):focus) .bottomBar.bottomBar {
+    display: none;
+  }
 }

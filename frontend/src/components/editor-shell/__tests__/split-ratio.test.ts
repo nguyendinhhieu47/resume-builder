@@ -48,3 +48,8 @@ test('arrows move 2, Home and End go to the limits, other keys do nothing', () =
   assert.equal(ratioForKey('End', 50, bounds), 60);
   assert.equal(ratioForKey('Tab', 50, bounds), null);
 });
+
+test('an editor can start from another ratio', () => {
+  assert.equal(clampSplitRatio(null, 37), 37);
+  assert.equal(clampSplitRatio('60', 37), 60);
+});
