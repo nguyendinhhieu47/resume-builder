@@ -12,11 +12,19 @@ import type { LetterSaveState } from '../hooks/use-cover-letter';
 import type { LetterExports } from '../hooks/use-letter-exports';
 import styles from './letter-top-bar.module.css';
 
+const SOLUTION_KEYS = {
+  'signed-out': 'signIn',
+  'other-account': 'downloadPdf',
+  quota: 'retry',
+  failed: 'retry',
+} as const;
+
 interface LetterTopBarProps {
   title: string;
   onTitleChange: (title: string) => void;
   saveState: LetterSaveState;
-  onRetrySave: () => void;
+  /** Tries again, signs in or downloads: what the save problem needs. */
+  onSolveSave: () => void;
   exports: LetterExports;
   onSyncFromCv: () => void;
   back: EditorBack;
@@ -28,7 +36,7 @@ export function LetterTopBar({
   title,
   onTitleChange,
   saveState,
-  onRetrySave,
+  onSolveSave,
   exports,
   onSyncFromCv,
   back,
@@ -36,6 +44,8 @@ export function LetterTopBar({
 }: LetterTopBarProps) {
   const t = useTranslations('workspace.coverLetter');
   const { isPdfLoading, downloadPdf, download, print } = exports;
+
+  const isProblem = saveState !== 'new' && saveState !== 'saving' && saveState !== 'saved';
 
   const formats: MenuEntry[] = [
     { id: 'word', label: t('exportWord'), icon: <FileText />, onAction: () => download('word') },
@@ -72,10 +82,10 @@ export function LetterTopBar({
           <span className={styles.newLetter}>{t('newLetter')}</span>
         ) : (
           <SaveStatus
-            state={saveState}
-            label={t(saveState === 'error' ? 'saveError' : saveState)}
-            retryLabel={t('retry')}
-            onRetry={onRetrySave}
+            state={isProblem ? 'error' : saveState}
+            label={t(isProblem ? (saveState === 'signed-out' ? 'saveSignedOut' : 'saveError') : saveState)}
+            retryLabel={t(isProblem ? SOLUTION_KEYS[saveState] : 'retry')}
+            onRetry={onSolveSave}
           />
         )
       }

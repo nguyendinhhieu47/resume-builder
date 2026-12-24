@@ -10,15 +10,24 @@ import type { CvDetail } from '@/contracts/cv.contract';
 import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
 import { apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
-import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
+import { getWorkspaceScope, readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
+import { readScopeJson } from '@/lib/workspace/work-owner';
 
-import { insertParagraph, removeParagraph, senderFromCv, splitParagraphs, withContent } from '../lib/letter-content';
+import {
+  insertParagraph,
+  removeParagraph,
+  senderFromCv,
+  splitParagraphs,
+  undoChange,
+  withContent,
+} from '../lib/letter-content';
 import type { CoverLetterEditor } from './use-cover-letter';
 
 const AI_TIMEOUT_MS = 90_000;
 
-export function readActiveCv(): CvDetail | null {
-  return readScopedJson<CvDetail | null>(WORKSPACE_KEYS.activeDraft, null);
+/** The CV that the owner of `scope` opened last in this browser. */
+export function readActiveCv(scope = getWorkspaceScope()): CvDetail | null {
+  return readScopeJson<CvDetail | null>(scope, WORKSPACE_KEYS.activeDraft, null);
 }
 
 async function requestDraft(letter: CoverLetterDetail, jobDescription: string): Promise<string[]> {
@@ -46,7 +55,7 @@ async function requestDraft(letter: CoverLetterDetail, jobDescription: string): 
   return typeof result === 'string' ? splitParagraphs(result) : [];
 }
 
-export function useLetterActions({ change, current, notify }: CoverLetterEditor) {
+export function useLetterActions({ change, current, notify, requireAuthor }: CoverLetterEditor) {
   const t = useTranslations('workspace.coverLetter');
   const [isDrafting, setDrafting] = useState(false);
   /** The paragraphs that the last draft replaced. */
@@ -76,13 +85,14 @@ export function useLetterActions({ change, current, notify }: CoverLetterEditor)
 
   const draftWithAi = async (jobDescription: string) => {
     const session = current();
-    if (!session || isDrafting) return;
+    // The request would start a guest session in place of the author's.
+    if (!session || isDrafting || !requireAuthor()) return;
     setDrafting(true);
     const paragraphs = await requestDraft(session.letter, jobDescription).catch(() => []);
     if (!session.isOpen) return;
     setDrafting(false);
     if (paragraphs.length > 0) replaceParagraphs(paragraphs, t('draftDone'));
-    else notify(t('draftFailed'), { label: t('useTemplate'), onAction: fillTemplate });
+    else if (requireAuthor()) notify(t('draftFailed'), { label: t('useTemplate'), onAction: fillTemplate });
   };
 
   const addParagraph = () =>
@@ -103,19 +113,26 @@ export function useLetterActions({ change, current, notify }: CoverLetterEditor)
   };
 
   const syncFromCv = () => {
-    const before = current()?.letter;
-    const cv = readActiveCv();
+    const session = current();
+    const cv = readActiveCv(session?.owner.scope());
     const person = cv?.content?.personalInfo;
-    if (!before || !cv || !person) return void notify(t('syncError'));
-    const { designConfig, content } = before;
+    if (!session || !cv || !person) return void notify(t('syncError'));
+    const before = session.letter;
     change((letter) => ({
       ...withContent(letter, { sender: senderFromCv(letter.content.sender, person) }),
       designConfig: cv.designConfig ?? letter.designConfig,
     }));
+    const after = session.letter;
     notify(t('syncSuccess'), {
       label: t('undo'),
       onAction: () =>
-        change((letter) => ({ ...withContent(letter, { sender: content.sender }), designConfig })),
+        change((now) => ({
+          ...withContent(now, { sender: undoChange(now.content.sender, after.content.sender, before.content.sender) }),
+          designConfig:
+            now.designConfig && after.designConfig && before.designConfig
+              ? undoChange(now.designConfig, after.designConfig, before.designConfig)
+              : before.designConfig,
+        })),
     });
   };
 

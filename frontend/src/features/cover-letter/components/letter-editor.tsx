@@ -69,7 +69,7 @@ export function LetterEditor({ letter, editor, backHref }: LetterEditorProps) {
           title={letter.title}
           onTitleChange={(title) => change((now) => ({ ...now, title }))}
           saveState={editor.saveState}
-          onRetrySave={editor.retrySave}
+          onSolveSave={editor.solveSave}
           exports={exports}
           onSyncFromCv={actions.syncFromCv}
           back={back}

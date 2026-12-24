@@ -10,6 +10,7 @@ import {
   removeParagraph,
   senderFromCv,
   splitParagraphs,
+  undoChange,
   withDesign,
 } from '../letter-content.ts';
 
@@ -63,4 +64,17 @@ test('senderFromCv keeps what the CV does not have', () => {
 
 test('escapeHtml keeps text that looks like markup', () => {
   assert.equal(escapeHtml('p95 <2ms & "fast"'), 'p95 &lt;2ms &amp; &quot;fast&quot;');
+});
+
+test('undoChange keeps what was edited after the change', () => {
+  const before = { fullName: 'Alex', email: 'a@x', phone: '1' };
+  const after = { fullName: 'Lan', email: 'lan@x', phone: '1', website: 'lan.vn' };
+  const now = { ...after, email: 'moi@x', phone: '2' };
+  assert.deepEqual(undoChange(now, after, before), {
+    fullName: 'Alex',
+    email: 'moi@x',
+    phone: '2',
+    website: undefined,
+  });
+  assert.deepEqual(undoChange(after, after, before), { ...before, website: undefined });
 });

@@ -78,6 +78,15 @@ export function senderFromCv(
 
 const ENTITIES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
+/** Takes a change back, field by field, except where a field was edited after it. */
+export function undoChange<T extends object>(now: T, after: T, before: T): T {
+  const undone = { ...now };
+  for (const key of new Set([...Object.keys(after), ...Object.keys(before)]) as Set<keyof T>) {
+    if (JSON.stringify(now[key]) === JSON.stringify(after[key])) undone[key] = before[key];
+  }
+  return undone;
+}
+
 /** For the Word export, which is an HTML page. */
 export function escapeHtml(text: string): string {
   return text.replace(/[&<>"]/g, (character) => ENTITIES[character]);
