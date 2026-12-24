@@ -91,8 +91,9 @@ func TestService_UserMethodsRunInUserScope(t *testing.T) {
 				t.Fatal(err)
 			}
 			tx := &scopeUoW{}
-			svc := NewService(tx, repo, &memVerRepo{}, stubHasher{})
-			if err := call(svc, doc.ID, uuid.New()); err != nil {
+			version := domain.DocumentVersion{ID: uuid.New(), DocumentID: doc.ID}
+			svc := NewService(tx, repo, &memVerRepo{created: []domain.DocumentVersion{version}}, stubHasher{})
+			if err := call(svc, doc.ID, version.ID); err != nil {
 				t.Fatalf("%s: %v", name, err)
 			}
 			if len(tx.users) == 0 {
