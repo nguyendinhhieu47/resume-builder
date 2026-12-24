@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
+import { argbFromHex, Hct } from '@material/material-color-utilities';
+
 import { buildTokens, CONTRAST_PAIRS, renderCss } from '../../../scripts/design-tokens/palette.mjs';
 
 const THEMES = ['light', 'dark'] as const;
@@ -34,11 +36,12 @@ test('committed file matches the generator', () => {
   assert.equal(committed.replace(/\r\n/g, '\n'), renderCss(buildTokens()));
 });
 
+// The tone is set by contrast, so the channels move away from the seed; hue and vividness must not.
 test("brand primary keeps the seed's indigo", () => {
-  const primary = channels(buildTokens().light['md-sys-color-primary']);
-  channels('#3d5afe').forEach((seed, i) => {
-    assert.ok(Math.abs(primary[i] - seed) <= 6, `channel ${i}: ${primary[i]} vs ${seed}`);
-  });
+  const seed = Hct.fromInt(argbFromHex('#3d5afe'));
+  const primary = Hct.fromInt(argbFromHex(buildTokens().light['md-sys-color-primary']));
+  assert.ok(Math.abs(primary.hue - seed.hue) <= 5, `hue ${primary.hue} vs ${seed.hue}`);
+  assert.ok(primary.chroma >= seed.chroma * 0.85, `chroma ${primary.chroma} vs ${seed.chroma}`);
 });
 
 test('every on-colour role has a contrast pair', () => {
@@ -53,7 +56,7 @@ test('the required surface and accent pairs are listed', () => {
   const listed = new Set(CONTRAST_PAIRS.map(({ fg, bg, min }) => `${fg} on ${bg} at ${min}`));
   const surfaces = ['', '-container-lowest', '-container-low', '-container', '-container-high',
     '-container-highest'].map((suffix) => `surface${suffix}`);
-  const accentSurfaces = ['surface', 'surface-container-low', 'surface-container'];
+  const accentSurfaces = surfaces.filter((name) => name !== 'surface-container-lowest');
   const statuses = ['success', 'warning', 'attention', 'progress', 'closed', 'info', 'letter',
     'neutral'];
   const accents = ['primary', 'error', ...statuses.map((name) => `status-${name}`)];
@@ -80,6 +83,20 @@ test('every contrast pair passes AA in both themes', () => {
     }
   }
   assert.deepEqual(failures, []);
+});
+
+// Text and outlined buttons draw primary on a state layer of primary over the surface behind them,
+// which on a dialog is surface-container-high.
+test('hovered primary text passes AA on surface-container-high', () => {
+  const tokens = buildTokens();
+  for (const theme of THEMES) {
+    const primary = tokens[theme]['md-sys-color-primary'];
+    const surface = channels(tokens[theme]['md-sys-color-surface-container-high']);
+    // color-mix(in srgb, …) at --md-sys-state-hover-opacity.
+    const layer = channels(primary).map((c, i) => Math.round(c * 0.08 + surface[i] * 0.92));
+    const ratio = contrast(primary, `#${layer.map((c) => c.toString(16).padStart(2, '0')).join('')}`);
+    assert.ok(ratio >= 4.5, `${theme}: ${ratio.toFixed(2)}`);
+  }
 });
 
 test('attention is told apart from warning and error', () => {

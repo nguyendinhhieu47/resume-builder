@@ -74,9 +74,10 @@ const statusAliases = (name, target) => ({
 
 /** @type {Record<string, ToneRole | AliasRole>} */
 export const ROLES = {
-  // Light tone is 45, not the seed's own 46: at 46, primary text on surface-container is
-  // 4.475:1, just under AA.
-  primary: role('primary', 45, 80),
+  // Light tone is 40, not the seed's own 46: primary is text on every surface up to
+  // surface-container-highest (text buttons in dialogs, focused field labels), and on their state
+  // layers.
+  primary: role('primary', 40, 80),
   'on-primary': role('primary', 100, 20),
   'primary-container': role('primary', 90, 30),
   'on-primary-container': role('primary', 10, 90),
@@ -131,7 +132,13 @@ const SURFACES = [
   'surface-container-highest',
 ];
 
-const ACCENT_SURFACES = ['surface', 'surface-container-low', 'surface-container'];
+const ACCENT_SURFACES = [
+  'surface',
+  'surface-container-low',
+  'surface-container',
+  'surface-container-high',
+  'surface-container-highest',
+];
 
 const STATUS_ACCENTS = [
   'success',

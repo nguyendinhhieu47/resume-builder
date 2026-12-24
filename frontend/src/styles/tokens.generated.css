@@ -281,7 +281,7 @@
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --md-sys-color-primary: #3956fb;
+  --md-sys-color-primary: var(--md-ref-palette-primary40);
   --md-sys-color-on-primary: var(--md-ref-palette-primary100);
   --md-sys-color-primary-container: var(--md-ref-palette-primary90);
   --md-sys-color-on-primary-container: var(--md-ref-palette-primary10);
