@@ -1,0 +1,111 @@
+/* Everything is a share of the box, so the picture keeps its layout at any width. */
+.sheets {
+  position: relative;
+  width: 100%;
+  max-width: 600px;
+  aspect-ratio: 568 / 520;
+  margin-inline: auto;
+}
+
+.spot {
+  position: absolute;
+  aspect-ratio: 1;
+  animation: settle var(--md-sys-motion-spring-slow-spatial-duration) var(--md-sys-motion-spring-slow-spatial);
+}
+
+@keyframes settle {
+  from {
+    transform: scale(0.92);
+  }
+}
+
+.left {
+  top: 0;
+  left: 0;
+  width: 47.5%;
+  transform: rotate(-7deg);
+}
+
+.right {
+  top: 3%;
+  right: 0;
+  width: 51%;
+  transform: rotate(8deg);
+}
+
+.front {
+  z-index: 1;
+  top: 23%;
+  left: 15%;
+  width: 68.6%;
+}
+
+.left .shape {
+  background-color: var(--md-sys-color-status-success-container);
+}
+
+.right .shape {
+  background-color: var(--md-sys-color-tertiary-container);
+}
+
+.front .shape {
+  background-color: var(--md-sys-color-primary-container);
+}
+
+.sheet {
+  position: absolute;
+  top: 12%;
+  left: 22%;
+  width: 56%;
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--ezcv-paper);
+  box-shadow: var(--md-sys-elevation-level4);
+  transition: transform var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+}
+
+.front .sheet {
+  top: 5%;
+}
+
+.sheet:hover {
+  transform: translateY(-6px);
+}
+
+.sheet:active {
+  transform: none;
+}
+
+.sheet img {
+  width: 100%;
+  height: auto;
+}
+
+@media (max-width: 599px) {
+  .sheets {
+    aspect-ratio: 500 / 510;
+  }
+
+  .left {
+    width: 54%;
+  }
+
+  .right {
+    width: 58%;
+  }
+
+  .front {
+    left: 11%;
+    width: 78%;
+  }
+}
+
+@media (forced-colors: active) {
+  .sheet {
+    outline: 1px solid CanvasText;
+  }
+
+  .sheet:focus-visible {
+    outline: var(--md-sys-focus-ring-width) solid Highlight;
+  }
+}

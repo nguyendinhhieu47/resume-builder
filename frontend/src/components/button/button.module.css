@@ -99,7 +99,7 @@
   box-shadow: var(--button-hover-shadow);
 }
 
-.button:is([data-focus-visible], a:focus-visible, button[data-native]:focus-visible) {
+.button:is([data-focus-visible], a:focus-visible, button:where([data-native]):focus-visible) {
   background-color: color-mix(in srgb, var(--button-container-color), var(--button-content-color) var(--md-sys-state-focus-opacity));
 }
 

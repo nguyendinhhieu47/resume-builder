@@ -1,7 +1,6 @@
 {
   "nav": {
     "home": "Home",
-    "portfolio": "Portfolio",
     "createCv": "Create CV",
     "templates": "Templates",
     "dashboard": "Documents",
@@ -10,7 +9,10 @@
     "cta": "Create CV",
     "guestBadge": "Guest",
     "saveAccount": "Save Account",
-    "agents": "Agents / MCP"
+    "label": "Main",
+    "menu": "Menu",
+    "toDarkTheme": "Switch to dark theme",
+    "toLightTheme": "Switch to light theme"
   },
   "workspace": {
     "label": "Workspace",
@@ -51,24 +53,8 @@
     "invalidEmailMessage": "Please enter a valid email address.",
     "failedMessage": "Something went wrong — please try again.",
     "socialAria": "Navigation",
-    "legalAria": "Legal",
-    "github": "GitHub",
-    "privacy": "Privacy Policy",
-    "terms": "Terms & Conditions",
-    "brandDesc": "An open-source resume and cover letter builder focused on clear writing, helpful job matching, and reliable PDF export.",
-    "platform": "Platform",
-    "createCv": "Create CV",
-    "templatesCatalog": "Resume Templates",
-    "jdMatcher": "Job Match Check",
-    "skillGap": "Skill Gap Hints",
-    "blogLink": "Career & Resume Guides",
-    "resources": "Resources",
-    "documentation": "Documentation",
-    "engineeringGuides": "Resume Writing Guides",
-    "connect": "Connect",
-    "email": "Email",
-    "copyright": "© 2026 EzCV by Kassa. All rights reserved.",
-    "meta": "Open Source · Free to Use · Privacy-First"
+    "sourceAria": "Source code",
+    "github": "GitHub"
   },
   "auth": {
     "signIn": "Sign In",
@@ -93,7 +79,8 @@
     "createAnyway": "Create the account anyway"
   },
   "languageSwitcher": {
-    "ariaLabel": "Select interface language"
+    "ariaLabel": "Select interface language",
+    "current": "Language: {language}"
   },
   "metadata": {
     "homeTitle": "EzCV — Free ATS CV Builder & Resume Optimizer",
