@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
 import { CvContentSchema, type CvDetail } from '../../../../contracts/cv.contract.ts';
-import { resolveSourceImports, stubBrowser, type StubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
+import { limitRoom, resolveSourceImports, stubBrowser, type StubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
 
 resolveSourceImports();
 const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts');
@@ -54,7 +54,7 @@ function builder(documentId: string | undefined) {
     session.dirty = true;
     return saver.send(session.cv, { keepalive });
   };
-  return { session, writeLog, saver, edit, asked };
+  return { session, writeLog, writeMirror, saver, edit, asked };
 }
 
 /** The server ends the session: the refused refresh takes the cookies with it. */
@@ -128,6 +128,41 @@ test('an unsent edit survives when another CV is edited before it could be sent'
     const loaded = await loadBuilderDocument({ docId });
     assert.deepEqual([loaded.cv?.content.personalInfo.fullName, loaded.unsaved, loaded.baseUpdatedAt], [text, true, T0]);
   }
+});
+
+test('in a nearly full browser the other CV’s unsent edit moves, or stays and the new one is not kept', async (t) => {
+  const long = 'dài '.repeat(1000);
+  for (const [free, isKept] of [[3000, true], [100, false]] as const) {
+    const browser = stubBrowser(t);
+    browser.signIn(ANN);
+    const first = builder('doc-1');
+    const second = builder('doc-2');
+    browser.signIn(null);
+    await first.edit(long);
+    const makeRoom = limitRoom(browser.local, free);
+    assert.equal(second.writeMirror(cvOf('sửa CV hai')), isKept, `${free} characters free`);
+    makeRoom();
+    browser.signIn(ANN);
+    browser.respond = (_method, path) => ({ status: 200, body: { ...cvOf('cũ'), id: path.split('/').at(-1) } });
+    const loaded = await loadBuilderDocument({ docId: 'doc-1' });
+    assert.deepEqual([loaded.cv?.content.personalInfo.fullName, loaded.unsaved], [long, true]);
+  }
+});
+
+test('a save without an answer is still known as our own after another CV took the draft', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const first = builder('doc-1');
+  const second = builder('doc-2');
+  await first.edit('đã tới máy chủ');
+  browser.signIn(null);
+  await first.edit('gõ tiếp');
+  await second.edit('CV hai');
+  browser.signIn(ANN);
+  browser.respond = () => ({ status: 200, body: { ...cvOf('đã tới máy chủ'), updatedAt: T1 } });
+  const loaded = await loadBuilderDocument({ docId: 'doc-1' });
+  assert.deepEqual([loaded.cv?.content.personalInfo.fullName, loaded.baseUpdatedAt], ['gõ tiếp', T1]);
+  assert.ok(loaded.pendingWrites?.length);
 });
 
 test('a CV that is not a document yet is not created for somebody else', async (t) => {

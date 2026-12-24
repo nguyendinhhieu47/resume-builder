@@ -10,7 +10,7 @@ import type { JobApplication } from '@/contracts/job-tracker.contract';
 import { movesScopeOf } from './document-moves';
 import { readHandover, writeHandover, type Handover } from './handover-note';
 import { getLocalDocuments, saveLocalDocuments } from './local-documents';
-import { applyUnsentPatch, type StoredDraft } from './local-edits';
+import { draftAsEdit, type StoredDraft } from './local-edits';
 import { isOnlyHereFor } from './new-documents';
 import { listScopeKeys, readScopeJson, readScopeRaw, removeScopeKey, writeScopeRaw } from './scope-storage';
 import { isSampleApplication } from './seed-data';
@@ -109,14 +109,13 @@ const isUnsent = (draft: CvDraft | null): draft is CvDraft => Boolean(draft?.con
  * There is one draft of a CV per person: where the account has its own, the guest's becomes an
  * unsent edit of its document, or a document of its own.
  */
-function draftAsEdit({ from }: Scopes, docs: StoredDocumentRecord[], draft: CvDraft): StoredDocumentRecord[] {
+function withDraft({ from }: Scopes, docs: StoredDocumentRecord[], draft: CvDraft): StoredDocumentRecord[] {
   const doc = docs.find((item) => item.id === draft.id);
-  const { title, templateId, designConfig, content, serverUpdatedAt = null } = draft;
+  const { serverUpdatedAt = null } = draft;
   const isNew = !doc && serverUpdatedAt === null;
   // Every CV that is not a document starts with the same id.
   const id = isNew || !draft.id ? crypto.randomUUID() : draft.id;
-  const next = applyUnsentPatch(id, doc, { title, templateId, designConfig, content, expectedUpdatedAt: serverUpdatedAt });
-  if (!next) return docs;
+  const next = draftAsEdit(id, doc, { ...draft, serverUpdatedAt });
   if (isNew) {
     moveDocumentScopedData(UNSAVED_DOCUMENT_KEY, id, null, from);
     // Its chat.
@@ -133,7 +132,7 @@ function moveDocuments(scopes: Scopes, guestId: string | null): boolean {
 
   const draft = readScopeJson<CvDraft | null>(from, activeDraft, null);
   if (isUnsent(draft)) {
-    if (isUnsent(readScopeJson<CvDraft | null>(to, activeDraft, null))) moved = draftAsEdit(scopes, moved, draft);
+    if (isUnsent(readScopeJson<CvDraft | null>(to, activeDraft, null))) moved = withDraft(scopes, moved, draft);
     else if (!put(scopes, activeDraft, JSON.stringify(draft))) return false;
   }
   // With their keys: when the rest does not fit, the next visit sends the same documents again.

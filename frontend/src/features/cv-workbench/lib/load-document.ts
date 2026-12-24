@@ -63,7 +63,9 @@ export async function loadBuilderDocument(input: {
   }
 
   const unsent = getLocalDocuments(owner.scope()).find((d) => d.id === docId && d.localEdit);
-  const pendingWrites = draft?.id === docId ? draft.pendingWrites : undefined;
+  const ofRecord = unsent?.localEdit?.pendingWrites;
+  const ofDraft = draft?.id === docId ? draft.pendingWrites : undefined;
+  const pendingWrites = ofDraft && ofRecord ? [...ofRecord, ...ofDraft] : (ofDraft ?? ofRecord);
   /** `stored` is what the server has, or had when this browser last asked. */
   const recover = (stored: CvDetail, storedScore?: number | null): LoadedDocument => {
     const mine = unsent && toCvDetail(unsent, stored);
@@ -76,6 +78,7 @@ export async function loadBuilderDocument(input: {
         ...mine,
         draftSavedAt: unsent.updatedAt,
         serverUpdatedAt: unsent.localEdit?.serverUpdatedAt,
+        pendingWrites: ofRecord,
         unsent: true,
       },
     ]);

@@ -36,6 +36,22 @@ export function memoryStorage(): Storage {
   };
 }
 
+/** Leaves room for `free` more characters. Returns a function that takes the limit away. */
+export function limitRoom(storage: Storage, free: number): () => void {
+  const setItem = storage.setItem;
+  const used = () =>
+    Array.from({ length: storage.length }, (_, index) => storage.key(index)!)
+      .reduce((sum, key) => sum + key.length + storage.getItem(key)!.length, 0);
+  const limit = used() + free;
+  storage.setItem = (key, value) => {
+    const before = storage.getItem(key);
+    const freed = before === null ? 0 : key.length + before.length;
+    if (used() - freed + key.length + value.length > limit) throw new Error('QuotaExceededError');
+    setItem.call(storage, key, value);
+  };
+  return () => void (storage.setItem = setItem);
+}
+
 /** Lets the client's pauses between two tries pass at once. */
 export function skipRetryPauses(t: { after: (fn: () => void) => void }): void {
   const real = globalThis.setTimeout;

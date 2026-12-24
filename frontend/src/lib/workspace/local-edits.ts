@@ -104,6 +104,7 @@ export function applyUnsentPatch(
           ? serverUpdatedAtOf(target)
           : patch.expectedUpdatedAt,
       ...(target.localEdit?.create ? { create: target.localEdit.create } : {}),
+      ...(target.localEdit?.pendingWrites ? { pendingWrites: target.localEdit.pendingWrites } : {}),
     },
   };
 }
@@ -112,6 +113,21 @@ export interface StoredDraft {
   id?: string;
   draftSavedAt?: string;
   unsent?: boolean;
+}
+
+/** What a CV's draft holds of its text, and where that comes from. */
+type DraftText = Pick<StoredDocumentRecord, 'title' | 'templateId' | 'designConfig' | 'content'> & {
+  serverUpdatedAt?: string | null;
+  pendingWrites?: string[];
+};
+
+/** The record of a CV with the text of its unsent draft. */
+export function draftAsEdit(id: string, existing: StoredDocumentRecord | undefined, draft: DraftText): StoredDocumentRecord {
+  const { title, templateId, designConfig, content, serverUpdatedAt, pendingWrites } = draft;
+  const patch = { title, templateId, designConfig, content, expectedUpdatedAt: serverUpdatedAt };
+  // There is always one: the draft has a content.
+  const next = applyUnsentPatch(id, existing, patch)!;
+  return pendingWrites ? { ...next, localEdit: { ...next.localEdit!, pendingWrites } } : next;
 }
 
 /**

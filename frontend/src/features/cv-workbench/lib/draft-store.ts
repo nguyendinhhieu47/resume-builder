@@ -4,9 +4,9 @@
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
-import { readScopeJson, writeScopeRaw } from '@/lib/workspace/scope-storage';
+import { readScopeJson, removeScopeKey, writeScopeRaw } from '@/lib/workspace/scope-storage';
 import { getLocalDocuments, saveLocalDocuments } from '@/lib/workspace/local-documents';
-import { applyUnsentPatch } from '@/lib/workspace/local-edits';
+import { draftAsEdit } from '@/lib/workspace/local-edits';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from '@/lib/workspace/storage';
 import { documentFingerprint, type WriteLog } from './document-sync';
 import type { DraftRecord } from './draft-recovery';
@@ -14,19 +14,23 @@ import type { SaveSession } from './save-session';
 
 /**
  * There is one draft per person. An unsent one of another document may be the only copy of that
- * edit, so it moves to the document's own record before this CV takes its place.
+ * edit, so it moves to the document's own record before this CV takes its place. `false` when it
+ * has to stay where it is.
  */
-function keepOtherDraft(scope: WorkspaceScope, id: string): void {
+function keepOtherDraft(scope: WorkspaceScope, id: string): boolean {
   const draft = readScopeJson<DraftRecord | null>(scope, WORKSPACE_KEYS.activeDraft, null);
-  if (!draft?.content || draft.id === id || draft.unsent !== true) return;
+  if (!draft?.content || draft.id === id || draft.unsent !== true) return true;
   const docs = getLocalDocuments(scope);
   const doc = docs.find((item) => item.id === draft.id);
   // A CV that is not a document has no record to move to.
-  if (!doc && !draft.serverUpdatedAt) return;
-  if (doc?.localEdit && Date.parse(doc.updatedAt) > Date.parse(draft.draftSavedAt ?? '')) return;
-  const { title, templateId, designConfig, content, serverUpdatedAt } = draft;
-  const next = applyUnsentPatch(draft.id, doc, { title, templateId, designConfig, content, expectedUpdatedAt: serverUpdatedAt });
-  if (next) saveLocalDocuments([next, ...docs.filter((item) => item !== doc)], scope);
+  if (!doc && !draft.serverUpdatedAt) return true;
+  if (doc?.localEdit && Date.parse(doc.updatedAt) > Date.parse(draft.draftSavedAt ?? '')) return true;
+  const next = draftAsEdit(draft.id, doc, draft);
+  // Remove first: a nearly full storage has no room for both copies.
+  removeScopeKey(scope, WORKSPACE_KEYS.activeDraft);
+  if (saveLocalDocuments([next, ...docs.filter((item) => item !== doc)], scope)) return true;
+  writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, JSON.stringify(draft));
+  return false;
 }
 
 /** Returns whether the browser kept it. */
@@ -43,8 +47,7 @@ export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetai
     unsent: !writeLog.isConfirmed(documentFingerprint(cv)),
   };
   const scope = session.owner.scope();
-  keepOtherDraft(scope, draft.id);
-  return writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, JSON.stringify(draft));
+  return keepOtherDraft(scope, draft.id) && writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, JSON.stringify(draft));
 }
 
 /**

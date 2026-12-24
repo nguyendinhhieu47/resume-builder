@@ -44,6 +44,8 @@ export type StoredDocumentRecord = {
      * sent under that key without an answer. The same two again give the same document.
      */
     create?: { key: string; body?: NewDocumentBody };
+    /** Of a CV: fingerprints of what was sent without an answer, or is what the edit started from. */
+    pendingWrites?: string[];
   };
 };
 
