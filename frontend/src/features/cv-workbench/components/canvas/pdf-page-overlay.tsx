@@ -13,7 +13,7 @@ import type { PageMap, PageMapFieldNode, PageMapNode } from '@/lib/pdf-engine/pa
 import { cx } from '@/lib/cx';
 
 import { isSameSelection, type EditorSelection, type ListSectionId } from '../../lib/editor-selection';
-import { barPlacement } from './canvas-geometry';
+import { barMaxWidth, barPlacement, isBarCompact } from './canvas-geometry';
 import inkStyles from './canvas-ink.module.css';
 import { PdfBlockActionBar, type PdfBlockActionBarProps } from './pdf-block-action-bar';
 import styles from './pdf-page-overlay.module.css';
@@ -37,6 +37,10 @@ export interface PdfPageOverlayProps {
   /** The page's drawn size, in pixels. */
   width: number;
   height: number;
+  /** Width of the visible canvas, which can be less than the page. */
+  viewportWidth: number;
+  /** The buttons are large enough for a finger. */
+  isCoarse: boolean;
   pageMap: PageMap | null;
   selection: EditorSelection | null;
   onSelect: (selection: EditorSelection) => void;
@@ -48,7 +52,7 @@ export interface PdfPageOverlayProps {
   activeFieldKey: string | null;
   onActivateField: (field: PageMapFieldNode) => void;
   /** Null when the page is only looked at. */
-  bar: Omit<PdfBlockActionBarProps, 'node' | 'placement' | 'isCompact'> | null;
+  bar: Omit<PdfBlockActionBarProps, 'node' | 'maxWidth' | 'isCompact'> | null;
 }
 
 function toEditorSelection(node: PageMapNode): EditorSelection | null {
@@ -58,13 +62,12 @@ function toEditorSelection(node: PageMapNode): EditorSelection | null {
   return node.kind === 'section' ? { kind: 'section', sectionId } : { kind: 'item', sectionId, itemId: node.itemId };
 }
 
-/** On a page narrower than this the bar's buttons are icons only. */
-const COMPACT_PAGE_WIDTH = 600;
-
 export function PdfPageOverlay({
   pageIndex,
   width,
   height,
+  viewportWidth,
+  isCoarse,
   pageMap,
   selection,
   onSelect,
@@ -100,6 +103,8 @@ export function PdfPageOverlay({
   const openSections = nodes.filter((node) => node.kind === 'section' && node.sectionId === openSectionId);
   const focusedNode = selectedBlocks[0] ?? openSections[0];
 
+  const place = focusedNode && barPlacement(focusedNode, page, height, isCoarse);
+
   const boxOf = (
     box: { x: number; y: number; width: number; height: number },
     padX: number,
@@ -109,6 +114,12 @@ export function PdfPageOverlay({
     top: `calc(${(box.y / page.height) * 100}% - ${padY}px)`,
     width: `calc(${(box.width / page.width) * 100}% + ${2 * padX}px)`,
     height: `calc(${(box.height / page.height) * 100}% + ${2 * padY}px)`,
+  });
+
+  /** The block's height, over the whole width of the page. */
+  const rowOf = (box: { y: number; height: number }): CSSProperties => ({
+    top: `calc(${(box.y / page.height) * 100}% - 3px)`,
+    height: `calc(${(box.height / page.height) * 100}% + 6px)`,
   });
 
   return (
@@ -155,14 +166,17 @@ export function PdfPageOverlay({
         ))}
       </div>
 
-      {bar && focusedNode ? (
-        <div className={styles.tagAnchor} style={boxOf(focusedNode, 5, 3)}>
-          <PdfBlockActionBar
-            {...bar}
-            node={focusedNode}
-            placement={barPlacement(focusedNode, page, height)}
-            isCompact={width < COMPACT_PAGE_WIDTH}
-          />
+      {bar && place ? (
+        <div className={cx(styles.barAnchor, place.below && styles.below)} style={rowOf(focusedNode)}>
+          <div className={cx(styles.barRow, place.atStart && styles.atStart)}>
+            <PdfBlockActionBar
+              {...bar}
+              node={focusedNode}
+              maxWidth={barMaxWidth(viewportWidth)}
+              isCompact={isBarCompact(width, viewportWidth)}
+            />
+            <span className={styles.barInset} style={{ width: `calc(${place.inset * 100}% - 7px)` }} />
+          </div>
         </div>
       ) : null}
     </div>

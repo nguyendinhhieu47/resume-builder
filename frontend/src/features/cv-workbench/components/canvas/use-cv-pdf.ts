@@ -14,24 +14,6 @@ const RENDER_DELAY_MS = 140;
 /** Frames drawn later than the newest one still need their map; more than this never wait. */
 const KEPT_MAPS = 6;
 
-let engineCheck: Promise<void> | null = null;
-
-/**
- * The PDF engine remembers for ever that its WASM file did not load, and trying again would never
- * help. So it only gets to load it when the file can be reached.
- */
-function reachEngine(): Promise<void> {
-  engineCheck ??= fetch('/forme_bg.wasm', { method: 'HEAD' })
-    .then((response) => {
-      if (!response.ok) throw new Error(`The PDF engine cannot be reached (${response.status})`);
-    })
-    .catch((error) => {
-      engineCheck = null;
-      throw error;
-    });
-  return engineCheck;
-}
-
 interface CvPdfOptions {
   cv: CvDetail;
   labels: ResumePdfLabels;
@@ -51,16 +33,10 @@ export function useCvPdf({ cv, labels, activeHighlight, onDrawn }: CvPdfOptions)
   const lastId = useRef(0);
 
   useEffect(() => {
-    // Ahead of the first PDF, which asks again if this fails.
-    reachEngine().catch(() => {});
-  }, []);
-
-  useEffect(() => {
     let isCancelled = false;
     const timer = window.setTimeout(() => {
       setRendering(true);
-      reachEngine()
-        .then(() => generateResumePdfWithPageMap(cv, labels, { activeHighlight }))
+      generateResumePdfWithPageMap(cv, labels, { activeHighlight })
         .then(
           ({ blob, pageMap }) => {
             if (isCancelled) return;

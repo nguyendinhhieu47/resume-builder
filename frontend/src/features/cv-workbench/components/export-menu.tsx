@@ -9,8 +9,8 @@ import { IconButton } from '@/components/icon-button';
 import { MenuButton, type MenuEntry } from '@/components/menu';
 import { snackbars } from '@/components/snackbar';
 import type { CvDetail } from '@/contracts/cv.contract';
+import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 
-import { cvPdfLabels } from '../lib/cv-pdf-labels';
 import { downloadTypstPdf, exportCvJson, exportCvMarkdown, exportCvWordDoc } from '../lib/export-utils';
 import styles from './export-menu.module.css';
 

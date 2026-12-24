@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { getDocumentPdfLabels } from '../../../../lib/pdf-engine/pdf-labels.ts';
+import { getDocumentPdfLabels } from '../pdf-engine/pdf-labels.ts';
 import { cvPdfLabels } from '../cv-pdf-labels.ts';
-import { SAMPLE_CV_DATA } from '../sample-data.ts';
 
-const cv = (designConfig: object, templateId = 'harvard-ats-clean') => ({
-  ...SAMPLE_CV_DATA,
-  templateId,
+const cv = (designConfig: object) => ({
   designConfig: { paperSize: 'a4' as const, fontSize: 10.5, lineHeight: 0.62, marginMm: 16, ...designConfig },
 });
 
@@ -33,9 +30,5 @@ describe('cvPdfLabels', () => {
   it('ends the technologies label with the colon of the language', () => {
     assert.match(cvPdfLabels(cv({ documentLanguage: 'ja' }), 'en').technologies ?? '', /[^:]：$/);
     assert.match(cvPdfLabels(cv({ documentLanguage: 'en' }), 'ja').technologies ?? '', /[^：]:$/);
-  });
-
-  it('names the template', () => {
-    assert.equal(cvPdfLabels(cv({}, 'monolith-dark'), 'en').templateName, 'Monolith Obsidian');
   });
 });

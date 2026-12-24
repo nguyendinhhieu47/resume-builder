@@ -10,12 +10,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { PdfLiveCanvas } from '@/components/pdf-live-canvas';
+import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 import type { PageMap } from '@/lib/pdf-engine/page-map';
 import { isDarkPaperTemplate } from '@/lib/pdf-engine/pdf-theme';
-import { useIsCompactLayout } from '@/lib/use-media-query';
+import { useIsCompactLayout, useMediaQuery } from '@/lib/use-media-query';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { cvPdfLabels } from '../../lib/cv-pdf-labels';
 import { getEntrySummaries } from '../../lib/editor-selection';
 import { CanvasEditLayer } from './canvas-edit-layer';
 import { moveLimits } from './canvas-sections';
@@ -50,12 +50,13 @@ export function A4CanvasPreview({ builder, onFailedChange }: A4CanvasPreviewProp
 
   // Tapping tiny text on a phone-sized page is too imprecise: compact screens edit through the forms.
   const isCompactLayout = useIsCompactLayout();
+  const isCoarse = useMediaQuery('(pointer: coarse)');
   const isSelectable = Boolean(setSelection) && !hoveredTemplateId && !isCompactLayout;
   const isEditable =
     isSelectable && (viewMode === 'split' || viewMode === 'preview') && Boolean(builder.applyInlinePatch);
 
-  const { designConfig, templateId } = cv;
-  const pdfLabels = useMemo(() => cvPdfLabels({ designConfig, templateId }, locale), [designConfig, templateId, locale]);
+  const { designConfig } = cv;
+  const pdfLabels = useMemo(() => cvPdfLabels({ designConfig }, locale), [designConfig, locale]);
   const sectionLabels: Record<string, string> = useMemo(
     () => ({
       basics: tSections('basics'),
@@ -144,11 +145,13 @@ export function A4CanvasPreview({ builder, onFailedChange }: A4CanvasPreviewProp
       }}
       renderPageOverlay={
         isSelectable
-          ? ({ pageIndex, width, height }) => (
+          ? ({ pageIndex, width, height, viewportWidth }) => (
               <PdfPageOverlay
                 pageIndex={pageIndex}
                 width={width}
                 height={height}
+                viewportWidth={viewportWidth}
+                isCoarse={isCoarse}
                 pageMap={pageMap}
                 selection={selection}
                 onSelect={selectBlock}

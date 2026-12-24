@@ -67,13 +67,33 @@ export function popoverPlacement(anchor: PxRect, stack: Size) {
   };
 }
 
-/** The action bar's height and its distance from the block. */
+/** The action bar's height and its distance from the block: see pdf-block-action-bar.module.css. */
 const BAR_ROOM = 44;
+/** The same where the buttons are large enough for a finger. */
+const COARSE_BAR_ROOM = 64;
 
-export function barPlacement(block: PtBox, pageSizePt: Size, pageHeightPx: number) {
+export function barPlacement(block: PtBox, pageSizePt: Size, pageHeightPx: number, isCoarse: boolean) {
+  const right = block.x + block.width;
+  // The bar is wider than a side column, so there it grows towards the middle of the page.
+  const atStart = right < pageSizePt.width / 2;
   return {
-    below: (block.y / pageSizePt.height) * pageHeightPx < BAR_ROOM,
-    // The bar is wider than a side column, so there it grows towards the middle of the page.
-    atStart: block.x + block.width < pageSizePt.width / 2,
+    below: (block.y / pageSizePt.height) * pageHeightPx < (isCoarse ? COARSE_BAR_ROOM : BAR_ROOM),
+    atStart,
+    /** From the page's edge to the bar, as a share of the page's width. */
+    inset: (atStart ? block.x : pageSizePt.width - right) / pageSizePt.width,
   };
+}
+
+/** The widest bar that has words, which is also its `max-width`. */
+const FULL_BAR_WIDTH = 640;
+/** The canvas's own padding: `.bar` sticks inside of it. */
+const CANVAS_GUTTER = 16;
+
+export function barMaxWidth(viewportWidth: number) {
+  return Math.min(FULL_BAR_WIDTH, viewportWidth - 2 * CANVAS_GUTTER);
+}
+
+/** Whether the bar's buttons are icons only. */
+export function isBarCompact(pageWidth: number, viewportWidth: number) {
+  return Math.min(pageWidth, barMaxWidth(viewportWidth)) < FULL_BAR_WIDTH;
 }

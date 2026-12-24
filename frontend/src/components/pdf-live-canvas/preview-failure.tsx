@@ -6,17 +6,17 @@ import styles from './preview-failure.module.css';
 interface PreviewFailureProps {
   message: string;
   retryLabel: string;
-  /** How often it failed in a row: every new failure is announced. */
-  count: number;
+  /** A new number announces the message again. */
+  alertId: number;
   isRetrying: boolean;
   onRetry: () => void;
 }
 
-export function PreviewFailure({ message, retryLabel, count, isRetrying, onRetry }: PreviewFailureProps) {
+export function PreviewFailure({ message, retryLabel, alertId, isRetrying, onRetry }: PreviewFailureProps) {
   return (
     <div className={styles.failure}>
       <FileWarning className={styles.icon} aria-hidden="true" />
-      <p key={count} role="alert" className={styles.message}>
+      <p key={alertId} role="alert" className={styles.message}>
         {message}
       </p>
       <NativeButton size="s" icon={<RotateCw />} isLoading={isRetrying} onClick={onRetry}>

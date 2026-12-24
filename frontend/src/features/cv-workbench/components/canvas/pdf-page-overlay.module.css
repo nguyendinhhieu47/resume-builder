@@ -32,9 +32,33 @@
   border-radius: 6px;
 }
 
-.tagAnchor {
+.barAnchor {
   position: absolute;
+  inset-inline: 0;
   z-index: 8;
+}
+
+/* As wide as the page, so that the bar can stick to the visible part of it (`position: sticky`). */
+.barRow {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(100% + 4px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.below .barRow {
+  top: calc(100% + 4px);
+  bottom: auto;
+}
+
+.atStart {
+  flex-direction: row-reverse;
+}
+
+/* Gives way before the bar does. */
+.barInset {
+  flex: 0 10000 auto;
 }
 
 .fieldHit {

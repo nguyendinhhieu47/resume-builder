@@ -12,6 +12,7 @@ import { COMPACT_LAYOUT_QUERY, matchesMediaQuery } from '@/lib/use-media-query';
 
 import { A4DocumentSkeleton } from '../skeleton';
 import { drawPages, loadPdfJs, revokeBitmaps, type PageBitmap } from './draw-pages';
+import { NO_FAILURE, afterCount, afterRetry } from './failure-alert';
 import { PAGE_CSS_WIDTH, computeFitZoom, minZoomFor } from './fit-zoom';
 import { PreviewFailure } from './preview-failure';
 import { ZoomBar } from './zoom-bar';
@@ -48,6 +49,8 @@ interface PdfLiveCanvasProps {
     pageIndex: number;
     width: number;
     height: number;
+    /** Width of the visible canvas; 0 until it was measured. */
+    viewportWidth: number;
   }) => React.ReactNode;
   renderCanvasOverlay?: (args: {
     pages: ReadonlyArray<PdfCanvasPageMetric>;
@@ -79,14 +82,15 @@ export function PdfLiveCanvas({
   const [pages, setPages] = useState<PageBitmap[]>([]);
   const activeBitmapsRef = useRef<PageBitmap[]>([]);
   const onFrameCommittedRef = useRef(onFrameCommitted);
-  const [fitZoom, setFitZoom] = useState(1);
+  const [viewportWidth, setViewportWidth] = useState(0);
+  const fitZoom = computeFitZoom(viewportWidth);
   const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
   const zoomRef = useRef(zoom);
   const onZoomChangeRef = useRef(onZoomChange);
   // The PDF was made, but could not be drawn.
   const [drawFailures, setDrawFailures] = useState(0);
   const [drawAttempt, setDrawAttempt] = useState(0);
-  const [isRedrawing, setRedrawing] = useState(false);
+  const [alert, setAlert] = useState(NO_FAILURE);
   const wasRetried = useRef(false);
 
   useEffect(() => {
@@ -113,13 +117,12 @@ export function PdfLiveCanvas({
       const width = (entries[0]?.target as HTMLElement | undefined)?.clientWidth ?? 0;
       if (width <= 0 || Math.abs(width - lastWidth) < 1) return;
       lastWidth = width;
-      const fit = computeFitZoom(width);
-      setFitZoom(fit);
+      setViewportWidth(width);
       if (
         matchesMediaQuery(COMPACT_LAYOUT_QUERY) &&
         PAGE_CSS_WIDTH * zoomRef.current > width - 32
       ) {
-        onZoomChangeRef.current(fit);
+        onZoomChangeRef.current(computeFitZoom(width));
       }
     });
     observer.observe(viewportEl);
@@ -151,9 +154,6 @@ export function PdfLiveCanvas({
       .catch((error) => {
         console.error('[PdfLiveCanvas] Failed to render PDF preview:', error);
         if (!isStale) setDrawFailures((count) => count + 1);
-      })
-      .finally(() => {
-        if (!isStale) setRedrawing(false);
       });
     return () => {
       isStale = true;
@@ -161,13 +161,12 @@ export function PdfLiveCanvas({
   }, [blob, zoom, frameId, drawAttempt]);
 
   const failureCount = failures + drawFailures;
+  if (failureCount !== alert.count) setAlert(afterCount(alert, failureCount));
   const retry = () => {
     wasRetried.current = true;
+    setAlert(afterRetry);
     if (failures > 0) onRetry?.();
-    if (drawFailures > 0) {
-      setRedrawing(true);
-      setDrawAttempt((count) => count + 1);
-    }
+    if (drawFailures > 0) setDrawAttempt((count) => count + 1);
   };
 
   // The retry button is gone, and the keyboard focus with it.
@@ -186,15 +185,15 @@ export function PdfLiveCanvas({
           onZoomChange={onZoomChange}
           onReset={() => onZoomChange(matchesMediaQuery(COMPACT_LAYOUT_QUERY) ? Math.min(1, fitZoom) : 1)}
           pageCount={pages.length || null}
-          isBusy={rendering || isRedrawing}
+          isBusy={rendering || alert.isRetrying}
           labels={labels}
         />
         {failureCount > 0 ? (
           <PreviewFailure
             message={labels.failed}
             retryLabel={labels.retry}
-            count={failureCount}
-            isRetrying={rendering || isRedrawing}
+            alertId={alert.alerts}
+            isRetrying={alert.isRetrying}
             onRetry={retry}
           />
         ) : null}
@@ -223,7 +222,7 @@ export function PdfLiveCanvas({
               height={pg.height}
               className={styles.canvasSheet}
             />
-            {renderPageOverlay?.({ pageIndex: pg.pageNumber - 1, width: pg.width, height: pg.height })}
+            {renderPageOverlay?.({ pageIndex: pg.pageNumber - 1, width: pg.width, height: pg.height, viewportWidth })}
           </div>
         ))}
         {pages.length > 0 ? renderCanvasOverlay?.({ pages }) : null}

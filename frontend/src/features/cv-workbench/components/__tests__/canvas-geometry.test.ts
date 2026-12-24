@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { anchorRectOf, barPlacement, pageRectsOf, popoverPlacement } from '../canvas/canvas-geometry.ts';
+import { anchorRectOf, barPlacement, isBarCompact, pageRectsOf, popoverPlacement } from '../canvas/canvas-geometry.ts';
 
 describe('pageRectsOf', () => {
   it('stacks the pages with the 24px gap of the page stack', () => {
@@ -66,23 +66,45 @@ describe('popoverPlacement', () => {
 
 describe('barPlacement', () => {
   const page = { width: 595, height: 842 };
+  const place = (block: object, heightPx = 1123, isCoarse = false) =>
+    barPlacement({ x: 45, y: 300, width: 505, height: 90, ...block }, page, heightPx, isCoarse);
 
   it('sits above the block, at its right edge', () => {
-    assert.deepEqual(barPlacement({ x: 45, y: 300, width: 505, height: 90 }, page, 1123), { below: false, atStart: false });
+    const { below, atStart, inset } = place({});
+    assert.deepEqual([below, atStart], [false, false]);
+    assert.equal(inset.toFixed(3), ((595 - 550) / 595).toFixed(3));
   });
 
   it('goes under a block that starts at the top of the page', () => {
-    assert.equal(barPlacement({ x: 45, y: 20, width: 505, height: 90 }, page, 1123).below, true);
+    assert.equal(place({ y: 20 }).below, true);
   });
 
   it('needs the same room in pixels at every zoom', () => {
-    const block = { x: 45, y: 45, width: 505, height: 90 };
-    assert.equal(barPlacement(block, page, 1684).below, false);
-    assert.equal(barPlacement(block, page, 562).below, true);
+    assert.equal(place({ y: 45 }, 1684).below, false);
+    assert.equal(place({ y: 45 }, 562).below, true);
   });
 
-  it('starts at the left edge of a block in the left column, so it does not leave the page', () => {
-    assert.equal(barPlacement({ x: 30, y: 300, width: 160, height: 90 }, page, 1123).atStart, true);
-    assert.equal(barPlacement({ x: 400, y: 300, width: 160, height: 90 }, page, 1123).atStart, false);
+  it('needs more room where the buttons are large enough for a finger', () => {
+    assert.equal(place({ y: 40 }).below, false);
+    assert.equal(place({ y: 40 }, 1123, true).below, true);
+    assert.equal(place({ y: 50 }, 1123, true).below, false);
+  });
+
+  it('starts at the left edge of a block in the left column', () => {
+    const { atStart, inset } = place({ x: 30, width: 160 });
+    assert.equal(atStart, true);
+    assert.equal(inset.toFixed(3), (30 / 595).toFixed(3));
+    assert.equal(place({ x: 400, width: 160 }).atStart, false);
+  });
+});
+
+describe('isBarCompact', () => {
+  it('has words where both the page and the visible canvas have room for them', () => {
+    assert.equal(isBarCompact(794, 820), false);
+  });
+
+  it('has icons only on a small page, and on a large page in a narrow canvas', () => {
+    assert.equal(isBarCompact(595, 1200), true);
+    assert.equal(isBarCompact(1191, 440), true);
   });
 });

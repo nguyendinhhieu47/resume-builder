@@ -23,7 +23,8 @@ export interface PdfBlockActionBarProps {
   node: PageMapNode;
   /** The block's section, and its title when it is an entry. */
   label: string;
-  placement: { below: boolean; atStart: boolean };
+  maxWidth: number;
+  /** Icons only. */
   isCompact: boolean;
   actions: BlockActions;
   isHidden: boolean;
@@ -60,19 +61,22 @@ const DETAIL_CAPABLE_SECTIONS = new Set<string>([
 
 interface ActionProps {
   icon: ReactNode;
-  label: string;
+  /** The full name, with a verb. */
+  name: string;
+  /** Shorter words on the button; without them, or with `isIconOnly`, it is an icon only. */
+  label?: string;
   isIconOnly?: boolean;
   isDisabled?: boolean;
   onPress: () => void;
 }
 
-function Action({ icon, label, isIconOnly = false, isDisabled = false, onPress }: ActionProps) {
+function Action({ icon, name, label, isIconOnly = false, isDisabled = false, onPress }: ActionProps) {
   return (
     <button
       type="button"
-      className={cx(styles.action, isIconOnly && styles.iconOnly)}
-      title={isIconOnly ? label : undefined}
-      aria-label={isIconOnly ? label : undefined}
+      className={cx(styles.action, (isIconOnly || !label) && styles.iconOnly)}
+      title={name}
+      aria-label={name}
       // Not `disabled`: the button would lose the focus on the press that reaches the end.
       aria-disabled={isDisabled || undefined}
       // An open field keeps the focus, and is closed by the action itself where it has to be.
@@ -88,7 +92,7 @@ function Action({ icon, label, isIconOnly = false, isDisabled = false, onPress }
 export function PdfBlockActionBar({
   node,
   label,
-  placement,
+  maxWidth,
   isCompact,
   actions,
   isHidden,
@@ -108,6 +112,7 @@ export function PdfBlockActionBar({
         {isHighlightSection(node.sectionId) ? (
           <Action
             icon={<Plus />}
+            name={t('addBulletName')}
             label={t('addBullet')}
             isIconOnly={isCompact}
             onPress={() => onAddBullet(node.sectionId as HighlightSectionId, itemId)}
@@ -116,6 +121,7 @@ export function PdfBlockActionBar({
         {DETAIL_CAPABLE_SECTIONS.has(sectionId) ? (
           <Action
             icon={<SlidersHorizontal />}
+            name={t('addDetailsName')}
             label={t('addDetails')}
             isIconOnly={isCompact}
             onPress={() => onOpenDetails(sectionId, itemId, node)}
@@ -123,28 +129,24 @@ export function PdfBlockActionBar({
         ) : null}
         <Action
           icon={<ArrowUp />}
-          label={t('moveItemUp')}
-          isIconOnly
+          name={t('moveItemUp')}
           isDisabled={!canMoveUp}
           onPress={() => actions.moveItem(sectionId, itemId, 'up')}
         />
         <Action
           icon={<ArrowDown />}
-          label={t('moveItemDown')}
-          isIconOnly
+          name={t('moveItemDown')}
           isDisabled={!canMoveDown}
           onPress={() => actions.moveItem(sectionId, itemId, 'down')}
         />
         <Action
           icon={isHidden ? <EyeOff /> : <Eye />}
-          label={t(isHidden ? 'showEntry' : 'hideEntry')}
-          isIconOnly
+          name={t(isHidden ? 'showEntry' : 'hideEntry')}
           onPress={() => actions.toggleHide(sectionId, itemId)}
         />
         <Action
           icon={<Trash2 />}
-          label={t('deleteEntry')}
-          isIconOnly
+          name={t('deleteEntry')}
           onPress={() => actions.deleteItem(sectionId, itemId)}
         />
       </>
@@ -158,6 +160,7 @@ export function PdfBlockActionBar({
       <>
         <Action
           icon={<Plus />}
+          name={t('addEntryName')}
           label={t('addEntry')}
           isIconOnly={isCompact}
           onPress={() => actions.addItem(node.sectionId as ListSectionId)}
@@ -166,15 +169,13 @@ export function PdfBlockActionBar({
           <>
             <Action
               icon={<ArrowUp />}
-              label={t('moveSectionUp')}
-              isIconOnly
+              name={t('moveSectionUp')}
               isDisabled={!canMoveUp}
               onPress={() => actions.moveSection(sectionKey, 'up')}
             />
             <Action
               icon={<ArrowDown />}
-              label={t('moveSectionDown')}
-              isIconOnly
+              name={t('moveSectionDown')}
               isDisabled={!canMoveDown}
               onPress={() => actions.moveSection(sectionKey, 'down')}
             />
@@ -189,12 +190,8 @@ export function PdfBlockActionBar({
     <div
       role="group"
       aria-label={label}
-      className={cx(
-        styles.bar,
-        placement.below && styles.below,
-        placement.atStart && styles.atStart,
-        isCompact && styles.isCompact
-      )}
+      className={cx(styles.bar, isCompact && styles.isCompact)}
+      style={{ maxWidth }}
     >
       <span className={styles.label} title={label}>
         {label}
@@ -202,7 +199,13 @@ export function PdfBlockActionBar({
       {itemActions()}
       {sectionActions()}
       {askAi ? (
-        <Action icon={<Sparkles />} label={t('askAi')} isIconOnly={isCompact} onPress={() => askAi(node)} />
+        <Action
+          icon={<Sparkles />}
+          name={t('askAi')}
+          label={t('askAi')}
+          isIconOnly={isCompact}
+          onPress={() => askAi(node)}
+        />
       ) : null}
     </div>
   );

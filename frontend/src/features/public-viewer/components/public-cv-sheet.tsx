@@ -5,9 +5,9 @@ import { useLocale } from 'next-intl';
 
 // Not from the feature's index: that would bring the whole editor to this public page.
 import { A4CanvasPreview } from '@/features/cv-workbench/components/canvas/a4-canvas-preview';
-import { cvPdfLabels } from '@/features/cv-workbench/lib/cv-pdf-labels';
 import { downloadTypstPdf } from '@/features/cv-workbench/lib/export-utils';
 import { SAMPLE_CV_DATA } from '@/features/cv-workbench/lib/sample-data';
+import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 import { toCvDetail, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { ViewerFrame, type SheetProps } from './viewer-frame';

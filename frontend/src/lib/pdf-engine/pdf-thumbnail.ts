@@ -11,10 +11,11 @@ import { useEffect, useState } from 'react';
 import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage } from '@/i18n/locales';
+import { cvPdfLabels } from '@/lib/cv-pdf-labels';
+import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
 import { registerWorkspaceCleanupHook } from '@/lib/workspace/storage';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import { generateCoverLetterPdfBlob } from './cover-letter-pdf-document';
-import { getDocumentPdfLabels } from './pdf-labels';
 import { generateResumePdfBlob, type ResumePdfLabels } from './resume-pdf-document';
 
 const THUMB_WIDTH = 380;
@@ -169,12 +170,8 @@ export async function generateStoredDocumentPdfBlob(
   if (doc.docType === 'cover_letter') {
     return generateCoverLetterPdfBlob(toCoverLetterDetail(doc));
   }
-  const docLang = resolveDocumentLanguage(doc.designConfig?.documentLanguage, uiLocale);
-  const labels: ResumePdfLabels = {
-    ...getDocumentPdfLabels(docLang),
-    docLang,
-  };
-  return generateResumePdfBlob(toCvDetail(doc), labels);
+  // As the builder opens it: with the old LinkedIn and GitHub fields among the profiles.
+  return generateResumePdfBlob(normalizeLegacyPersonalLinks(toCvDetail(doc)), cvPdfLabels(doc, uiLocale));
 }
 
 export async function downloadStoredDocumentPdf(
