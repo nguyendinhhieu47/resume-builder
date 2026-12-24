@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/google/uuid"
@@ -72,13 +73,30 @@ func TestUpdate_UnconfirmedEmailKeepsOtherEdits(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			confirmation := &stubConfirmation{required: true}
-			svc, _, _, doc := publishFixture(t, confirmation, tc.public)
+			svc, repo, _, doc := publishFixture(t, confirmation, tc.public)
 			updated, err := svc.Update(context.Background(), doc.UserID, doc.ID, tc.cmd)
 			if err != nil {
 				t.Fatalf("update: %v", err)
 			}
-			if tc.cmd.IsPublic != nil && updated.IsPublic != *tc.cmd.IsPublic {
-				t.Fatalf("isPublic = %v", updated.IsPublic)
+			// What the command names is changed, and nothing else.
+			want := doc
+			if tc.cmd.Title != nil {
+				want.Title = *tc.cmd.Title
+			}
+			if tc.cmd.Slug != nil {
+				want.Slug = *tc.cmd.Slug
+			}
+			if tc.cmd.IsPublic != nil {
+				want.IsPublic = *tc.cmd.IsPublic
+			}
+			if tc.cmd.SharePassword != nil {
+				want.SharePasswordHash = ptr("pw:" + *tc.cmd.SharePassword)
+			}
+			for where, got := range map[string]domain.Document{"answered": updated, "stored": repo.docs[doc.ID]} {
+				got.UpdatedAt = want.UpdatedAt
+				if !reflect.DeepEqual(got, want) {
+					t.Fatalf("%s %+v, want %+v", where, got, want)
+				}
 			}
 			if asks := tc.cmd.IsPublic != nil && *tc.cmd.IsPublic; (confirmation.asked > 0) != asks {
 				t.Fatalf("port asked %d times", confirmation.asked)
@@ -132,6 +150,28 @@ func TestNewDocumentsArePrivate(t *testing.T) {
 	imported, err := svc.BulkImport(ctx, source.UserID, false, []domain.NewDocumentParams{{Title: "Imported"}})
 	if err != nil || len(imported) != 1 || imported[0].IsPublic {
 		t.Fatalf("import = %+v, %v", imported, err)
+	}
+}
+
+// A version from when the document was public must not publish it again.
+func TestRestoreVersion_KeepsADocumentPrivate(t *testing.T) {
+	ctx := context.Background()
+	svc, repo, versions, doc := publishFixture(t, &stubConfirmation{required: true}, true)
+	doc.TemplateID = "from-the-version"
+	repo.docs[doc.ID] = doc
+	version, err := svc.CreateVersion(ctx, doc.UserID, doc.ID, ptr("while public"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc.IsPublic, doc.TemplateID = false, "now"
+	repo.docs[doc.ID] = doc
+
+	restored, snapshotID, err := svc.RestoreVersion(ctx, doc.UserID, doc.ID, version.ID, ptr("before"))
+	if err != nil || snapshotID == nil || len(versions.created) != 2 {
+		t.Fatalf("restore: %v, snapshot %v", err, snapshotID)
+	}
+	if restored.TemplateID != "from-the-version" || restored.IsPublic || repo.docs[doc.ID].IsPublic {
+		t.Fatalf("restored = %+v", restored)
 	}
 }
 

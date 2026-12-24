@@ -74,9 +74,10 @@ func TestRouter_PublicLinks(t *testing.T) {
 		t.Fatalf("released name = %v", got)
 	}
 
-	// Public-read limit: 60 a minute, former names included.
+	// Public-read limit: 60 a minute, former names included. Twice as many and one
+	// more: when a new minute starts on the way, 60 may pass in each.
 	var limited bool
-	for range 61 {
+	for range 121 {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/v1/public/an-renamed/cv", nil)
 		rec := httptest.NewRecorder()
 		c.router.ServeHTTP(rec, req)

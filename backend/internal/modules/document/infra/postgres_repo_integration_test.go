@@ -155,3 +155,35 @@ func TestPrune_KeepsNewest(t *testing.T) {
 		t.Fatalf("second prune = %d, %v; want 0, nil", again, err)
 	}
 }
+
+// A guest's documents move to the account they sign in to. The new owner's name
+// must not make one public, whether or not its slug is taken there.
+func TestDocumentRepo_TransferKeepsDocumentsPrivate(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	guest := insertUser(t, pool, "guest@example.com", "guest-1")
+	owner := insertUser(t, pool, "owner@example.com", "owner")
+	repo := infra.NewPostgresDocumentRepo(pool)
+	taken := createDoc(t, repo, owner, "cv")
+	moved := []domain.Document{createDoc(t, repo, guest, "cv"), createDoc(t, repo, guest, "letter")}
+	if _, err := pool.Exec(ctx, "UPDATE documents SET is_public = TRUE WHERE id = $1", taken.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := repo.TransferOwnership(ctx, guest, owner); err != nil {
+		t.Fatal(err)
+	}
+	for _, doc := range moved {
+		got, err := repo.GetByID(ctx, owner, doc.ID)
+		if err != nil || got.IsPublic || got.HasSharePassword() {
+			t.Fatalf("%s after the transfer = public %v, %v", doc.Slug, got.IsPublic, err)
+		}
+		public, err := repo.GetPublicBySlug(ctx, "owner", got.Slug)
+		if err == nil {
+			t.Fatalf("%s is served to the public: %v", got.Slug, public.ID)
+		}
+	}
+	if got, err := repo.GetPublicBySlug(ctx, "owner", "cv"); err != nil || got.ID != taken.ID {
+		t.Fatalf("the owner's own link = %v, %v", got.ID, err)
+	}
+}

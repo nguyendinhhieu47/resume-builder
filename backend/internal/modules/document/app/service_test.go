@@ -130,8 +130,13 @@ func (r *memVerRepo) Prune(_ context.Context, _ uuid.UUID, keep int) (int64, err
 func (r *memVerRepo) ListByDocument(context.Context, uuid.UUID) ([]domain.DocumentVersion, error) {
 	return r.created, nil
 }
-func (r *memVerRepo) GetByID(context.Context, uuid.UUID, uuid.UUID) (domain.DocumentVersion, error) {
-	return domain.DocumentVersion{}, nil
+func (r *memVerRepo) GetByID(_ context.Context, docID, versionID uuid.UUID) (domain.DocumentVersion, error) {
+	for _, v := range r.created {
+		if v.DocumentID == docID && v.ID == versionID {
+			return v, nil
+		}
+	}
+	return domain.DocumentVersion{}, errs.NotFound("NOT_FOUND", "not found")
 }
 
 func TestDocumentUpdateAndProtectedPublicShare(t *testing.T) {
