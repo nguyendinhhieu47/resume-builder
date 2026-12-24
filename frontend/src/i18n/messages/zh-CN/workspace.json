@@ -219,6 +219,7 @@
     "unlinkFailed": "已保存，但未能取消关联的简历或求职信。",
     "quotaReached": "访客模式下的投递记录已满。请登录后继续添加。",
     "signedOut": "登录已过期，请重新登录。",
+    "otherAccount": "未能保存：打开此页面后，浏览器已切换到另一个账号。",
     "loadFailed": "未能加载最新列表，当前显示的是本设备上保存的内容。",
     "loadFailedTitle": "未能加载投递记录",
     "loadFailedBody": "您的记录仍然保留。请检查网络后重试。",

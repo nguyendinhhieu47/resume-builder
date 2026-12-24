@@ -5,31 +5,27 @@ import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from './document-moves';
 import { sendNewApplications } from './new-applications';
 import { isSampleApplication, SEED_APPLICATIONS } from './seed-data';
-import { hasActiveClientSession, hasRegisteredSession, isGuestSession } from './types';
-import {
-  readScopedJson,
-  readScopedRaw,
-  WORKSPACE_KEYS,
-  writeScopedJson,
-} from './storage';
-import { checkAuthor, createWorkOwner } from './work-owner';
+import { readScopeJson, readScopeRaw, writeScopeRaw } from './scope-storage';
+import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from './storage';
+import { hasActiveClientSession, isGuestSession } from './types';
+import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
-export function getLocalApplications(): JobApplication[] {
-  if (typeof window === 'undefined') return [];
-  const raw = readScopedRaw(WORKSPACE_KEYS.applications);
-  if (!raw) {
-    if (hasRegisteredSession()) {
-      return [];
-    }
-    writeScopedJson(WORKSPACE_KEYS.applications, SEED_APPLICATIONS);
-    return SEED_APPLICATIONS;
-  }
-  const parsed = readScopedJson<unknown>(WORKSPACE_KEYS.applications, []);
-  return Array.isArray(parsed) ? (parsed as JobApplication[]) : [];
+/** Not getLocalApplications(), which would add the samples. */
+function readStored(scope: WorkspaceScope): JobApplication[] {
+  const stored = readScopeJson<unknown>(scope, WORKSPACE_KEYS.applications, []);
+  return Array.isArray(stored) ? (stored as JobApplication[]) : [];
 }
 
-export function saveLocalApplications(items: JobApplication[]): void {
-  writeScopedJson(WORKSPACE_KEYS.applications, items);
+/** Without a `scope`, those of whoever is here now. A guest who has none gets the samples. */
+export function getLocalApplications(scope: WorkspaceScope = getWorkspaceScope()): JobApplication[] {
+  if (typeof window === 'undefined') return [];
+  if (scope.kind === 'user' || readScopeRaw(scope, WORKSPACE_KEYS.applications)) return readStored(scope);
+  saveLocalApplications(SEED_APPLICATIONS, scope);
+  return SEED_APPLICATIONS;
+}
+
+export function saveLocalApplications(items: JobApplication[], scope: WorkspaceScope = getWorkspaceScope()): void {
+  writeScopeRaw(scope, WORKSPACE_KEYS.applications, JSON.stringify(items));
 }
 
 /** What a new application is made from. */
@@ -45,12 +41,15 @@ function isOnlyHere(item: JobApplication): boolean {
   return !('userId' in item);
 }
 
-function findLocal(id: string): JobApplication | undefined {
-  return getLocalApplications().find((item) => item.id === id);
+function findLocal(id: string, scope: WorkspaceScope): JobApplication | undefined {
+  return getLocalApplications(scope).find((item) => item.id === id);
 }
 
-function removeLocal(id: string): void {
-  saveLocalApplications(getLocalApplications().filter((item) => item.id !== id));
+function removeLocal(id: string, scope: WorkspaceScope): void {
+  saveLocalApplications(
+    getLocalApplications(scope).filter((item) => item.id !== id),
+    scope,
+  );
 }
 
 /* ── Deletes that have not been confirmed ─────────────────────
@@ -59,49 +58,54 @@ function removeLocal(id: string): void {
 
 type DeleteList = typeof WORKSPACE_KEYS.applicationsDeleting | typeof WORKSPACE_KEYS.applicationsDeleteHeld;
 
-function readIds(list: DeleteList): string[] {
-  const ids = readScopedJson<unknown>(list, []);
+function readIds(list: DeleteList, scope: WorkspaceScope): string[] {
+  const ids = readScopeJson<unknown>(scope, list, []);
   return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
 }
 
-function setListed(list: DeleteList, id: string, isListed: boolean): void {
-  const others = readIds(list).filter((other) => other !== id);
-  writeScopedJson(list, isListed ? [...others, id] : others);
+function setListed(list: DeleteList, id: string, isListed: boolean, scope: WorkspaceScope): boolean {
+  const others = readIds(list, scope).filter((other) => other !== id);
+  return writeScopeRaw(scope, list, JSON.stringify(isListed ? [...others, id] : others));
 }
 
-const setUnconfirmedDelete = (id: string, isUnconfirmed: boolean) =>
-  setListed(WORKSPACE_KEYS.applicationsDeleting, id, isUnconfirmed);
+const setUnconfirmedDelete = (id: string, isUnconfirmed: boolean, scope: WorkspaceScope) =>
+  setListed(WORKSPACE_KEYS.applicationsDeleting, id, isUnconfirmed, scope);
 
 const runningDeletes = new Map<string, Promise<void>>();
 
-function deleteOnServer(id: string): Promise<void> {
+function deleteOnServer(id: string, owner: WorkOwner): Promise<void> {
   const running = runningDeletes.get(id);
   if (running) return running;
-  const request = requestDelete(id).finally(() => runningDeletes.delete(id));
+  const request = requestDelete(id, owner).finally(() => runningDeletes.delete(id));
   runningDeletes.set(id, request);
   return request;
 }
 
-async function requestDelete(id: string): Promise<void> {
+async function requestDelete(id: string, owner: WorkOwner): Promise<void> {
+  checkAuthor(owner);
   try {
     // Not after an `await`, and `keepalive`: this also runs while the page is closing.
     await apiClient(`/applications/${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true });
   } catch (err) {
+    // Somebody else's answer says nothing about it.
+    checkAuthor(owner);
     // Someone else deleted it first.
     if (!(err instanceof ApiError && err.status === 404)) throw err;
   }
-  removeLocal(id);
-  setUnconfirmedDelete(id, false);
+  const scope = owner.scope();
+  removeLocal(id, scope);
+  setUnconfirmedDelete(id, false, scope);
 }
 
-function finishUnconfirmedDeletes(serverItems: JobApplication[]): void {
-  for (const id of readIds(WORKSPACE_KEYS.applicationsDeleting)) {
+function finishUnconfirmedDeletes(serverItems: JobApplication[], owner: WorkOwner): void {
+  const scope = owner.scope();
+  for (const id of readIds(WORKSPACE_KEYS.applicationsDeleting, scope)) {
     if (runningDeletes.has(id)) continue;
     if (serverItems.some((item) => item.id === id)) {
       // Still written down when this fails; the next load tries again.
-      void deleteOnServer(id).catch(() => {});
+      void deleteOnServer(id, owner).catch(() => {});
     } else {
-      setUnconfirmedDelete(id, false);
+      setUnconfirmedDelete(id, false, scope);
     }
   }
 }
@@ -110,45 +114,47 @@ function finishUnconfirmedDeletes(serverItems: JobApplication[]): void {
    The page may be killed without notice. Whoever loads the list next finishes them. */
 
 /** False when it could not be written down. */
-export function holdApplicationDelete(id: string): boolean {
-  setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, true);
-  return readIds(WORKSPACE_KEYS.applicationsDeleteHeld).includes(id);
+export function holdApplicationDelete(id: string, owner: WorkOwner = createWorkOwner()): boolean {
+  return setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, true, owner.scope());
 }
 
 /** False when another page has taken it over; it can no longer be undone then. */
-export function releaseApplicationDelete(id: string): boolean {
-  if (!readIds(WORKSPACE_KEYS.applicationsDeleteHeld).includes(id)) return false;
-  setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false);
+export function releaseApplicationDelete(id: string, owner: WorkOwner = createWorkOwner()): boolean {
+  const scope = owner.scope();
+  if (!readIds(WORKSPACE_KEYS.applicationsDeleteHeld, scope).includes(id)) return false;
+  setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false, scope);
   return true;
 }
 
-function takeOverHeldDeletes(): void {
-  for (const id of readIds(WORKSPACE_KEYS.applicationsDeleteHeld)) {
-    const local = findLocal(id);
-    if (local && isOnlyHere(local)) removeLocal(id);
-    else setUnconfirmedDelete(id, true);
-    setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false);
+function takeOverHeldDeletes(scope: WorkspaceScope): void {
+  for (const id of readIds(WORKSPACE_KEYS.applicationsDeleteHeld, scope)) {
+    const local = findLocal(id, scope);
+    if (local && isOnlyHere(local)) removeLocal(id, scope);
+    else setUnconfirmedDelete(id, true, scope);
+    setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false, scope);
   }
 }
 
 // The lists are cleared with the rest of what this browser holds, so nothing could finish them.
 beforeSessionEnds(async () => {
   if (!hasActiveClientSession()) return;
-  takeOverHeldDeletes();
-  const unconfirmed = readIds(WORKSPACE_KEYS.applicationsDeleting).map(deleteOnServer);
+  const owner = createWorkOwner();
+  takeOverHeldDeletes(owner.scope());
+  const unconfirmed = readIds(WORKSPACE_KEYS.applicationsDeleting, owner.scope()).map((id) => deleteOnServer(id, owner));
   await Promise.allSettled([...unconfirmed, ...runningDeletes.values()]);
 });
 
 /* ── Reading and writing ────────────────────────────────────── */
 
 /** The applications, with the `error` that made them the copy stored on this device. */
-export async function loadJobApplications(): Promise<{ items: JobApplication[]; error: unknown }> {
-  takeOverHeldDeletes();
-  const deleting = readIds(WORKSPACE_KEYS.applicationsDeleting);
+export async function loadJobApplications(
+  owner: WorkOwner = createWorkOwner()
+): Promise<{ items: JobApplication[]; error: unknown }> {
+  takeOverHeldDeletes(owner.scope());
+  const deleting = readIds(WORKSPACE_KEYS.applicationsDeleting, owner.scope());
   let items: JobApplication[] | null = null;
   let error: unknown = null;
 
-  const owner = createWorkOwner();
   if (hasActiveClientSession()) {
     try {
       const data = await apiClient<{ items: JobApplication[] }>('/applications', {
@@ -156,9 +162,7 @@ export async function loadJobApplications(): Promise<{ items: JobApplication[]; 
       });
       if (Array.isArray(data.items) && owner.access() !== 'open') return { items: data.items, error };
       if (Array.isArray(data.items)) {
-        // Not getLocalApplications(), which would add the samples.
-        const stored = readScopedJson<unknown>(WORKSPACE_KEYS.applications, []);
-        let onlyHere = Array.isArray(stored) ? (stored as JobApplication[]).filter(isOnlyHere) : [];
+        let onlyHere = readStored(owner.scope()).filter(isOnlyHere);
         if (!isGuestSession()) {
           // From when they were a guest.
           const isAuthorHere = () => owner.access() === 'open';
@@ -169,15 +173,15 @@ export async function loadJobApplications(): Promise<{ items: JobApplication[]; 
         const sent = new Set(onlyHere.map((item) => item.id));
         items = [...onlyHere.filter((item) => !isOnlyHere(item)), ...data.items.filter((item) => !sent.has(item.id))];
         items.push(...onlyHere.filter(isOnlyHere));
-        saveLocalApplications(items);
-        finishUnconfirmedDeletes(data.items);
+        saveLocalApplications(items, owner.scope());
+        finishUnconfirmedDeletes(data.items, owner);
       }
     } catch (err) {
       error = err;
     }
   }
 
-  items ??= getLocalApplications();
+  items ??= getLocalApplications(owner.scope());
   return { items: items.filter((item) => !deleting.includes(item.id)), error };
 }
 
@@ -185,9 +189,14 @@ export async function fetchJobApplications(): Promise<JobApplication[]> {
   return (await loadJobApplications()).items;
 }
 
-/** Rejects when there is a server session and the server did not store it. */
-export async function createJobApplication(input: NewJobApplication): Promise<JobApplication> {
-  const owner = createWorkOwner();
+/**
+ * Rejects when there is a server session and the server did not store it. Like the other changes,
+ * it is made for the `owner` of the open list and never as whoever has signed in since.
+ */
+export async function createJobApplication(
+  input: NewJobApplication,
+  owner: WorkOwner = createWorkOwner()
+): Promise<JobApplication> {
   // One key per user action: the 401 re-send and the transport retry reuse it.
   const idempotencyKey = crypto.randomUUID();
   const contacts = input.contacts ?? [];
@@ -205,6 +214,7 @@ export async function createJobApplication(input: NewJobApplication): Promise<Jo
     return created;
   };
 
+  checkAuthor(owner);
   await ensureSession();
   checkAuthor(owner);
   if (hasActiveClientSession()) {
@@ -251,47 +261,62 @@ function toServerPatch(patch: Partial<JobApplication>): Partial<JobApplication> 
 /** Rejects when the server did not store it; null when there is nothing to change. */
 export async function updateJobApplicationItem(
   id: string,
-  patch: Partial<JobApplication>
+  patch: Partial<JobApplication>,
+  owner: WorkOwner = createWorkOwner()
 ): Promise<JobApplication | null> {
-  const local = findLocal(id);
-  if (!local || !isOnlyHere(local)) {
-    await ensureSession();
-    if (!hasActiveClientSession()) return null;
-    const updated = await apiClient<JobApplication>(`/applications/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: toServerPatch(patch),
-    }).catch((err: unknown) => {
-      // Deleted elsewhere. Another 404 means that the attached document is missing.
-      if (err instanceof ApiError && err.status === 404 && err.code === 'NOT_FOUND') removeLocal(id);
-      throw err;
-    });
-    saveLocalApplications(getLocalApplications().map((a) => (a.id === id ? updated : a)));
+  const store = (updated: JobApplication) => {
+    const scope = owner.scope();
+    saveLocalApplications(
+      getLocalApplications(scope).map((a) => (a.id === id ? updated : a)),
+      scope,
+    );
     return updated;
-  }
+  };
 
-  const updated: JobApplication = { ...local, ...patch, updatedAt: new Date().toISOString() };
-  saveLocalApplications(getLocalApplications().map((a) => (a.id === id ? updated : a)));
-  return updated;
+  checkAuthor(owner);
+  const local = findLocal(id, owner.scope());
+  if (local && isOnlyHere(local)) return store({ ...local, ...patch, updatedAt: new Date().toISOString() });
+
+  await ensureSession();
+  checkAuthor(owner);
+  if (!hasActiveClientSession()) return null;
+  try {
+    return store(
+      await apiClient<JobApplication>(`/applications/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: toServerPatch(patch),
+      })
+    );
+  } catch (err) {
+    // Somebody else's 404 says nothing about it.
+    checkAuthor(owner);
+    // Deleted elsewhere. Another 404 means that the attached document is missing.
+    if (err instanceof ApiError && err.status === 404 && err.code === 'NOT_FOUND') removeLocal(id, owner.scope());
+    throw err;
+  }
 }
 
 /** Rejects when it may still be on the server and nothing will delete it there later. */
-export async function deleteJobApplicationItem(id: string): Promise<void> {
-  releaseApplicationDelete(id);
-  const local = findLocal(id);
-  if (local && isOnlyHere(local)) return removeLocal(id);
+export async function deleteJobApplicationItem(id: string, owner: WorkOwner = createWorkOwner()): Promise<void> {
+  releaseApplicationDelete(id, owner);
+  const scope = owner.scope();
+  const local = findLocal(id, scope);
+  if (local && isOnlyHere(local)) return removeLocal(id, scope);
 
-  if (!hasActiveClientSession()) {
-    if (!local) throw new ApiError(401, 'SESSION_ENDED', 'The session of this application has ended');
-    // The session is missing but not its data: the next load that has one finishes the delete.
-    setUnconfirmedDelete(id, true);
-    return removeLocal(id);
+  if (owner.access() !== 'open' || !hasActiveClientSession()) {
+    // The next load of its author finishes the delete. A guest without a session has no way back.
+    const isWritten = (local || !owner.isGuest) && setUnconfirmedDelete(id, true, scope);
+    if (!isWritten) throw new ApiError(401, 'SESSION_ENDED', 'The session of this application has ended');
+    return removeLocal(id, scope);
   }
 
-  setUnconfirmedDelete(id, true);
+  setUnconfirmedDelete(id, true, scope);
   try {
-    await deleteOnServer(id);
+    await deleteOnServer(id, owner);
   } catch (err) {
-    setUnconfirmedDelete(id, false);
+    // Written down for when the author is back.
+    if (owner.access() !== 'open') return;
+    setUnconfirmedDelete(id, false, scope);
     throw err;
   }
 }

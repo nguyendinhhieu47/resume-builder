@@ -219,6 +219,7 @@
     "unlinkFailed": "Đã lưu, nhưng chưa gỡ được CV hoặc thư đính kèm.",
     "quotaReached": "Chế độ khách đã hết chỗ cho hồ sơ mới. Hãy đăng nhập để thêm tiếp.",
     "signedOut": "Phiên đăng nhập đã hết. Hãy đăng nhập lại.",
+    "otherAccount": "Chưa lưu được vì trình duyệt này đã chuyển sang tài khoản khác sau khi bạn mở trang này.",
     "loadFailed": "Chưa tải được danh sách mới nhất. Bạn đang xem bản lưu trên máy này.",
     "loadFailedTitle": "Chưa tải được hồ sơ ứng tuyển",
     "loadFailedBody": "Hồ sơ của bạn vẫn còn đó. Hãy kiểm tra mạng rồi thử lại.",

@@ -219,6 +219,7 @@
     "unlinkFailed": "Saved, but the linked CV or letter couldn’t be removed.",
     "quotaReached": "Guest mode has no room for more applications. Sign in to add more.",
     "signedOut": "Your session has ended. Please sign in again.",
+    "otherAccount": "Not saved, because this browser switched to another account after you opened this page.",
     "loadFailed": "Couldn’t load the latest list. You’re seeing the copy saved on this device.",
     "loadFailedTitle": "Couldn’t load your applications",
     "loadFailedBody": "They are still there. Check your connection and try again.",
