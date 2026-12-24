@@ -1,420 +1,81 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-}
-
-.toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--p-sp-12);
-}
-
-.rightTools {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.searchWrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  min-width: 240px;
-  padding: 0 16px;
-  border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out);
-}
-
-.searchWrap:focus-within {
-  border-color: var(--border-hover);
-  box-shadow: var(--focus-ring);
-}
-
-.searchInput {
-  border: none;
-  outline: none;
-  background: transparent;
-  color: var(--text-primary);
-  font-size: var(--p-fs-xs);
-  width: 100%;
-}
-
-.viewToggle {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px;
-  border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  gap: 2px;
-}
-
-.viewBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: var(--p-radius-full);
-  border: none;
-  background: transparent;
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: background-color var(--p-dur-fast) var(--p-ease-out),
-              color var(--p-dur-fast) var(--p-ease-out),
-              transform var(--p-dur-micro) var(--p-ease-out);
-}
-
-.viewBtn:active {
-  transform: scale(0.985);
-}
-
-.viewBtnActive {
-  background-color: var(--interactive-bg);
-  color: var(--interactive-text);
-}
-
-.trashHeading {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  font-size: var(--p-fs-xs);
-  font-weight: var(--p-fw-semibold);
-  color: var(--text-primary);
-}
-
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: var(--p-sp-24);
-}
-
-.skeletonPreview {
-  width: 100%;
-  aspect-ratio: 210 / 297;
-}
-
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--p-sp-16);
-  padding: var(--p-sp-20);
-  border-radius: var(--p-radius);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out);
-}
-
-.card:hover {
-  border-color: var(--border-hover);
-}
-
-.cardList {
-  flex-direction: row;
-  align-items: center;
-}
-
-.cardTop {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.badgeRow {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.pillBadge {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 10px;
-  border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-sunken);
-  font-family: var(--p-font-mono);
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: var(--p-ls-caps);
-  color: var(--text-secondary);
-}
-
-.pillBadgeLive {
-  border-color: var(--border-hover);
-  color: var(--text-primary);
-}
-
-.cardTitle {
-  font-size: var(--p-fs-md);
-  font-weight: var(--p-fw-bold);
-  color: var(--text-primary);
-  margin: 8px 0 4px 0;
-}
-
-.cardMeta {
-  font-size: 12px;
-  color: var(--text-tertiary);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.cardActions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.pillAction {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
-  border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--interactive-bg-alt);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: var(--p-fw-semibold);
-  cursor: pointer;
-  text-decoration: none;
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              background-color var(--p-dur-fast) var(--p-ease-out),
-              color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out),
-              transform var(--p-dur-micro) var(--p-ease-out);
-}
-
-.pillAction:hover {
-  color: var(--text-primary);
-  border-color: var(--border-hover);
-  box-shadow: var(--border-glow);
-}
-
-.pillAction:active {
-  transform: scale(0.985);
-}
-
-.pillActionPrimary {
-  background-color: var(--interactive-bg);
-  color: var(--interactive-text);
-  border-color: var(--interactive-bg);
-}
-
-.pillActionPrimary:hover {
-  background-color: var(--interactive-hover);
-  color: var(--interactive-text);
-}
-
-.emptyState {
-  padding: var(--p-sp-64) var(--p-sp-24);
-  border-radius: var(--p-radius-lg);
-  border: 1px dashed var(--border-primary);
-  background-color: var(--bg-secondary);
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
-.modalBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  background-color: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  animation: ez-modal-backdrop-in 200ms var(--p-ease-out);
-}
-
-.modalCard {
-  width: 460px;
-  max-width: 95vw;
-  max-height: 90vh;
-  overflow-y: auto;
-  background-color: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--p-radius-lg);
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
   gap: 16px;
-  animation: ez-modal-card-in 240ms var(--p-ease-spring);
 }
 
-.modalCardWide {
-  width: 740px;
-  max-width: 94vw;
-  padding: 24px 28px;
-  gap: 18px;
-}
-
-.modalSection {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.modalSectionLabel {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.langPillRow {
-  display: flex;
-  flex-wrap: wrap;
+/* The header's text buttons, and the icons that stand for them on phones. */
+.wideActions,
+.narrowActions {
+  align-items: center;
   gap: 8px;
 }
 
-.langPill {
-  padding: 7px 14px;
-  border-radius: var(--p-radius-full);
-  font-size: 12.5px;
-  font-weight: 600;
-  cursor: pointer;
-  border: 1px solid var(--border-secondary);
-  background: var(--bg-sunken);
-  color: var(--text-primary);
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              background-color var(--p-dur-fast) var(--p-ease-out),
-              transform var(--p-dur-micro) var(--p-ease-out);
-}
-
-.langPill:hover {
-  border-color: var(--border-hover);
-}
-
-.langPill:active {
-  transform: scale(0.985);
-}
-
-.langPillActive {
-  border: 1.5px solid var(--signal-accent);
-  background: var(--bg-elevated);
-}
-
-.industryGrid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-
-.industryOption {
-  text-align: left;
-  padding: 12px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--border-secondary);
-  background: var(--bg-sunken);
-  color: var(--text-primary);
-  font-weight: 600;
-  font-size: 13px;
-  line-height: 1.35;
-  cursor: pointer;
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              background-color var(--p-dur-fast) var(--p-ease-out),
-              transform var(--p-dur-micro) var(--p-ease-out);
-}
-
-.industryOption:hover {
-  border-color: var(--border-hover);
-}
-
-.industryOption:active {
-  transform: scale(0.985);
-}
-
-.industryOptionActive {
-  border: 1.5px solid var(--signal-accent);
-  background: var(--bg-elevated);
-}
-
-.startModeHint {
-  display: block;
-  margin-top: 4px;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--text-secondary);
-}
-
-.modalFooter {
+.wideActions {
   display: flex;
-  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.narrowActions {
+  display: none;
+}
+
+.trashHint {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+}
+
+.overview {
+  display: grid;
   gap: 10px;
-  margin-top: 4px;
 }
 
-.input {
-  width: 100%;
-  padding: 9px 14px;
-  border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 13px;
+@media (min-width: 1200px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: 330px;
+    grid-auto-flow: column;
+  }
+}
+
+/* Focused by script when the card that had the focus is gone. */
+.documents:focus {
   outline: none;
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out);
 }
 
-.input:focus {
-  border-color: var(--border-hover);
-  box-shadow: var(--focus-ring);
+.create {
+  display: none;
 }
 
-@media (max-width: 640px) {
-  .toolbar > [role='tablist'] {
-    max-width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
+@media (max-width: 639px) {
+  .page {
+    gap: 12px;
   }
-  .rightTools {
-    width: 100%;
+
+  .wideActions {
+    display: none;
   }
-  .searchWrap {
-    flex: 1 1 auto;
-    min-width: 0;
+
+  .narrowActions {
+    display: flex;
   }
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+
+  /* Room to scroll the last card out from under the button. */
+  .withCreate {
+    padding-bottom: 72px;
   }
-  .cardList {
-    flex-direction: column;
-    align-items: stretch;
+
+  .create {
+    position: fixed;
+    right: var(--workspace-padding-inline);
+    bottom: calc(var(--workspace-bar-height) + 16px);
+    z-index: 2;
+    display: block;
   }
-  .modalCardWide {
-    padding: 20px;
-  }
-  .industryGrid {
-    grid-template-columns: 1fr;
+
+  .create > button {
+    --fab-container-color: var(--md-sys-color-primary);
+    --fab-content-color: var(--md-sys-color-on-primary);
   }
 }
