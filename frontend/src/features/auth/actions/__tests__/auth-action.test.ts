@@ -80,6 +80,18 @@ test('a registration whose answer is lost, cut off or a gateway’s never reads 
   assert.equal(await shown(register, 'registrationFailed'), 'emailTaken');
 });
 
+test('a name is measured and sent without the spaces around it', async () => {
+  const sent: string[] = [];
+  globalThis.fetch = async (_url, init) => {
+    sent.push((JSON.parse(String(init?.body)) as { name: string }).name);
+    return Response.json({ message: 'Email already registered' }, { status: 409 });
+  };
+  const name = 'ậ'.repeat(100);
+  const result = await registerAction({ name: `  ${name}  `, email: 'an@example.com', password: 'long-password' });
+  assert.equal(result.error, 'Email already registered');
+  assert.deepEqual(sent, [name]);
+});
+
 test('the text for it exists in all six locales', () => {
   for (const locale of SUPPORTED_LOCALES) {
     const file = path.join(src, `i18n/messages/${locale}/workspace.json`);
