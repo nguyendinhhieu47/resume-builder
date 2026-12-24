@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test \"src/**/__tests__/*.test.ts\"",
     "render:templates": "node scripts/render-templates.mjs",
-    "render:avatars": "node scripts/render-avatars.mjs"
+    "render:avatars": "node scripts/render-avatars.mjs",
+    "tokens": "node scripts/generate-tokens.mjs"
   },
   "dependencies": {
     "@formepdf/core": "^0.28.0",
@@ -26,6 +27,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@material/material-color-utilities": "0.3.0",
     "@napi-rs/canvas": "0.1.100",
     "@types/node": "^20",
     "@types/react": "^19",
