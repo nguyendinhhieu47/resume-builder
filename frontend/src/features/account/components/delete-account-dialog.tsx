@@ -7,12 +7,11 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
 import { AlertDialog } from '@/components/dialog';
 import { FormError, PasswordField } from '@/features/auth';
-import type { AccountErrorMessage } from '@/lib/auth/account-errors';
-import type { AccountRefusal } from '@/lib/auth/account-result';
 import { useAccount } from '@/lib/auth/use-account';
 
+import { useAccountMessage } from '../hooks/use-account-message';
 import { useLosses } from '../hooks/use-losses';
-import { checkPasswords, NO_PASSWORD_ERRORS, passwordRefused } from '../lib/password-form';
+import { checkPasswords, NO_PASSWORD_ERRORS, type PasswordFormState } from '../lib/password-form';
 import { AccountIdentifier } from './account-identifier';
 
 import styles from '../account.module.css';
@@ -20,14 +19,14 @@ import styles from '../account.module.css';
 export interface DeleteAccountDialogProps {
   email: string;
   isBusy: boolean;
-  /** Resolves to why the account is still there; null when it is gone. */
-  onDelete: (currentPassword: string) => Promise<AccountRefusal | null>;
+  /** Resolves to why it did not work; null when the page is being left. */
+  onDelete: (currentPassword: string) => Promise<PasswordFormState | null>;
   onClose: () => void;
 }
 
 export function DeleteAccountDialog({ email, isBusy, onDelete, onClose }: DeleteAccountDialogProps) {
   const t = useTranslations('workspace.account');
-  const tAuth = useTranslations('workspace.auth');
+  const message = useAccountMessage();
   const tWorkspace = useTranslations('common.workspace');
   const tGeneral = useTranslations('common.general');
   const formId = useId();
@@ -46,9 +45,8 @@ export function DeleteAccountDialog({ email, isBusy, onDelete, onClose }: Delete
       passwordRef.current?.focus();
       return;
     }
-    const refusal = await onDelete(password);
-    if (!refusal) return;
-    const refused = passwordRefused(refusal);
+    const refused = await onDelete(password);
+    if (!refused) return;
     setState(refused);
     if (refused.errors.current) {
       passwordRef.current?.focus();
@@ -59,7 +57,6 @@ export function DeleteAccountDialog({ email, isBusy, onDelete, onClose }: Delete
     }
   };
 
-  const message = (error: AccountErrorMessage | null | undefined) => error && tAuth(error.key, error.values);
   /** Without a number while the count is unknown; not at all when there is nothing to lose. */
   const lost = (key: 'deleteCvs' | 'deleteLetters' | 'deleteApplications', count: number | null) =>
     count === 0 ? null : <li>{count === null ? t(`${key}Uncounted`) : t(key, { count })}</li>;

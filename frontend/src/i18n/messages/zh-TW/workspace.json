@@ -452,7 +452,8 @@
     "resetting": "正在設定新密碼...",
     "otherEmail": "使用其他電子郵件",
     "backToSignIn": "返回登入",
-    "resetDone": "密碼已修改，請使用新密碼登入。其他裝置已登出，如連接過 AI 助理，需要重新連接。"
+    "resetDone": "密碼已修改，請使用新密碼登入。其他裝置已登出，如連接過 AI 助理，需要重新連接。",
+    "accountNotDeleted": "帳號未刪除，請重試。"
   },
   "account": {
     "title": "帳號",
@@ -505,7 +506,8 @@
     "deleteLinks": "所有已儲存的版本、公開連結和 AI 連線",
     "deleteConfirm": "永久刪除",
     "deleting": "正在刪除...",
-    "accountDeleted": "帳號已刪除。"
+    "accountDeleted": "帳號已刪除。",
+    "deleteUnconfirmed": "登入已失效。如果帳號仍然存在，重新登入即可看到。"
   },
   "publicViewer": {
     "loading": "正在載入分享的文件...",

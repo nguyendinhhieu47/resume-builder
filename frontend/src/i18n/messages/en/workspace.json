@@ -452,7 +452,8 @@
     "resetting": "Setting new password...",
     "otherEmail": "Use another email",
     "backToSignIn": "Back to sign-in",
-    "resetDone": "Your password was changed. Sign in with the new one. Other devices were signed out, and any AI agents must be connected again."
+    "resetDone": "Your password was changed. Sign in with the new one. Other devices were signed out, and any AI agents must be connected again.",
+    "accountNotDeleted": "Your account was not deleted. Try again."
   },
   "account": {
     "title": "Account",
@@ -505,7 +506,8 @@
     "deleteLinks": "All saved versions, public links and AI connections",
     "deleteConfirm": "Delete permanently",
     "deleting": "Deleting...",
-    "accountDeleted": "Account deleted."
+    "accountDeleted": "Account deleted.",
+    "deleteUnconfirmed": "Your session has ended. If the account still exists, signing in will show it."
   },
   "publicViewer": {
     "loading": "Loading shared document...",

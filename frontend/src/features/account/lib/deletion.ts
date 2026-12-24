@@ -1,4 +1,10 @@
-import { SERVICE_UNAVAILABLE, unavailableResult, type AccountResult } from '../../../lib/auth/account-result.ts';
+import {
+  SERVICE_UNAVAILABLE,
+  unavailableResult,
+  type AccountRefusal,
+  type AccountResult,
+} from '../../../lib/auth/account-result.ts';
+import type { ClientRefreshOutcome } from '../../../lib/auth/refresh-failure.ts';
 
 /** What deleting the account takes with it; null where the list could not be loaded. */
 export interface Losses {
@@ -24,20 +30,78 @@ export function countLosses(
   };
 }
 
+/** What the server says about this browser's session. `ended` does not say whether the user exists. */
+export type SessionCheck = 'valid' | 'ended' | 'user-gone' | 'unknown';
+
+/** The backend names a missing user only while it remembers the session; after that it refuses it. */
+const REFUSALS = new Map<string, SessionCheck | 'expired'>([
+  ['USER_NOT_FOUND', 'user-gone'],
+  ['SESSION_INVALID', 'ended'],
+  ['UNAUTHORIZED', 'expired'],
+]);
+
 /**
- * Runs the deletion. When its answer is lost on the way, the account may be gone all the same, so
- * `askForAccount` finds out. Only "no such user" counts: an ended session or an outage proves nothing.
+ * Asks after the session with a call that changes nothing. Only a refusal counts as ended: a server
+ * that cannot be reached, or cannot tell, proves nothing.
+ */
+export async function checkSession(
+  askForAccount: () => Promise<unknown>,
+  refresh: () => Promise<ClientRefreshOutcome>
+): Promise<SessionCheck> {
+  const ask = async (): Promise<SessionCheck | 'expired'> => {
+    try {
+      await askForAccount();
+      return 'valid';
+    } catch (error) {
+      return REFUSALS.get(String((error as { code?: unknown }).code)) ?? 'unknown';
+    }
+  };
+  const first = await ask();
+  if (first !== 'expired') return first;
+  const outcome = await refresh();
+  if (outcome !== 'refreshed') return outcome === 'refused' ? 'ended' : 'unknown';
+  const second = await ask();
+  return second === 'expired' ? 'unknown' : second;
+}
+
+export type Deletion =
+  | { outcome: 'deleted' }
+  /** No answer, and no session any more: most likely deleted, but nobody said so. */
+  | { outcome: 'ended' }
+  /** No answer, and the session still works: it did not happen. */
+  | { outcome: 'not-deleted' }
+  /** No answer, and no way to find out. */
+  | { outcome: 'unanswered'; refusal: AccountRefusal }
+  | { outcome: 'refused'; refusal: AccountRefusal };
+
+/** Our own code for no answer, and what an answer without a code of the backend reads as (a gateway's). */
+const NO_ANSWER = [SERVICE_UNAVAILABLE, 'UNKNOWN_ERROR'];
+
+/**
+ * Runs the deletion. When its answer is lost on the way the account may be gone all the same, so the
+ * session is checked. `isUnsure`: an earlier try was not answered, so a refused session is its answer.
  */
 export async function deleteForGood(
   act: () => Promise<AccountResult>,
-  askForAccount: () => Promise<unknown>
-): Promise<AccountResult> {
+  check: () => Promise<SessionCheck>,
+  isUnsure: boolean
+): Promise<Deletion> {
   const answer = await act().catch(() => unavailableResult);
-  if (answer.ok || answer.code !== SERVICE_UNAVAILABLE) return answer;
-  try {
-    await askForAccount();
-  } catch (error) {
-    if ((error as { code?: unknown }).code === 'USER_NOT_FOUND') return { ok: true, data: null };
+  if (answer.ok) return { outcome: 'deleted' };
+  if (!NO_ANSWER.includes(answer.code)) {
+    // UNAUTHORIZED comes after a refused refresh: see runWithFreshSession.
+    if (isUnsure && answer.code === 'USER_NOT_FOUND') return { outcome: 'deleted' };
+    if (isUnsure && REFUSALS.has(answer.code)) return { outcome: 'ended' };
+    return { outcome: 'refused', refusal: answer };
   }
-  return unavailableResult;
+  switch (await check()) {
+    case 'user-gone':
+      return { outcome: 'deleted' };
+    case 'ended':
+      return { outcome: 'ended' };
+    case 'valid':
+      return { outcome: 'not-deleted' };
+    case 'unknown':
+      return { outcome: 'unanswered', refusal: unavailableResult };
+  }
 }

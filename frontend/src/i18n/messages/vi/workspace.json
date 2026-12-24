@@ -452,7 +452,8 @@
     "resetting": "Đang đặt mật khẩu mới...",
     "otherEmail": "Dùng email khác",
     "backToSignIn": "Về trang đăng nhập",
-    "resetDone": "Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới. Các thiết bị khác đã bị đăng xuất, và bạn cần kết nối lại trợ lý AI nếu có dùng."
+    "resetDone": "Đã đổi mật khẩu. Hãy đăng nhập bằng mật khẩu mới. Các thiết bị khác đã bị đăng xuất, và bạn cần kết nối lại trợ lý AI nếu có dùng.",
+    "accountNotDeleted": "Tài khoản chưa bị xóa. Hãy thử lại."
   },
   "account": {
     "title": "Tài khoản",
@@ -505,7 +506,8 @@
     "deleteLinks": "Mọi phiên bản đã lưu, liên kết công khai và kết nối AI",
     "deleteConfirm": "Xóa vĩnh viễn",
     "deleting": "Đang xóa...",
-    "accountDeleted": "Đã xóa tài khoản."
+    "accountDeleted": "Đã xóa tài khoản.",
+    "deleteUnconfirmed": "Phiên đăng nhập đã kết thúc. Nếu tài khoản vẫn còn, bạn sẽ thấy khi đăng nhập lại."
   },
   "publicViewer": {
     "loading": "Đang tải tài liệu được chia sẻ...",

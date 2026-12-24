@@ -452,7 +452,8 @@
     "resetting": "正在设置新密码...",
     "otherEmail": "使用其他邮箱",
     "backToSignIn": "返回登录",
-    "resetDone": "密码已修改，请使用新密码登录。其他设备已退出登录，如连接过 AI 助手，需要重新连接。"
+    "resetDone": "密码已修改，请使用新密码登录。其他设备已退出登录，如连接过 AI 助手，需要重新连接。",
+    "accountNotDeleted": "账号未删除，请重试。"
   },
   "account": {
     "title": "账号",
@@ -505,7 +506,8 @@
     "deleteLinks": "所有已保存的版本、公开链接和 AI 连接",
     "deleteConfirm": "永久删除",
     "deleting": "正在删除...",
-    "accountDeleted": "账号已删除。"
+    "accountDeleted": "账号已删除。",
+    "deleteUnconfirmed": "登录已失效。如果账号仍然存在，重新登录即可看到。"
   },
   "publicViewer": {
     "loading": "正在加载分享的文档...",

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { countLosses, deleteForGood } from '../deletion.ts';
+import { checkSession, countLosses, deleteForGood } from '../deletion.ts';
 
 const doc = (docType: 'resume' | 'cover_letter') => ({ docType });
 
@@ -21,24 +21,69 @@ test('a list that could not be loaded gives no number, never a wrong one', () =>
 
 const refused = (code: string) => ({ ok: false, code, meta: {} }) as const;
 const lost = () => Promise.reject(new Error('Failed to fetch'));
-const neverAsked = () => Promise.reject(new Error('must not ask'));
+const answers = (code: string) => Promise.reject(Object.assign(new Error(code), { status: 401, code }));
+const mustNotRun = () => Promise.reject(new Error('must not run'));
 
-test('a plain answer is taken as it is', async () => {
-  assert.deepEqual(await deleteForGood(async () => ({ ok: true, data: null }), neverAsked), { ok: true, data: null });
-  const wrong = refused('PASSWORD_INCORRECT');
-  assert.equal(await deleteForGood(async () => wrong, neverAsked), wrong);
-});
-
-test('when the answer is lost on the way, the account itself says whether it is gone', async () => {
-  for (const act of [lost, async () => refused('SERVICE_UNAVAILABLE')]) {
-    assert.deepEqual(await deleteForGood(act, () => Promise.reject(refused('USER_NOT_FOUND'))), { ok: true, data: null });
-    assert.deepEqual(await deleteForGood(act, async () => ({ id: 'still here' })), refused('SERVICE_UNAVAILABLE'));
+test('an answer to the deletion is taken as it is', async () => {
+  assert.deepEqual(await deleteForGood(async () => ({ ok: true, data: null }), mustNotRun, false), { outcome: 'deleted' });
+  for (const code of ['CURRENT_PASSWORD_WRONG', 'RATE_LIMITED', 'SESSION_INVALID']) {
+    const refusal = refused(code);
+    assert.deepEqual(await deleteForGood(async () => refusal, mustNotRun, false), { outcome: 'refused', refusal });
   }
 });
 
-test('an outage or an ended session is no proof that the account is gone', async () => {
-  for (const code of ['UNAUTHORIZED', 'SESSION_INVALID', 'SERVICE_UNAVAILABLE']) {
-    assert.deepEqual(await deleteForGood(lost, () => Promise.reject(refused(code))), refused('SERVICE_UNAVAILABLE'));
+test('without an answer, the session decides', async () => {
+  // Lost in the browser, timed out on the server, or answered by a gateway in between.
+  for (const act of [lost, async () => refused('SERVICE_UNAVAILABLE'), async () => refused('UNKNOWN_ERROR')]) {
+    assert.deepEqual(await deleteForGood(act, async () => 'user-gone', false), { outcome: 'deleted' });
+    assert.deepEqual(await deleteForGood(act, async () => 'ended', false), { outcome: 'ended' });
+    assert.deepEqual(await deleteForGood(act, async () => 'valid', false), { outcome: 'not-deleted' });
+    assert.deepEqual(await deleteForGood(act, async () => 'unknown', false), {
+      outcome: 'unanswered',
+      refusal: refused('SERVICE_UNAVAILABLE'),
+    });
   }
-  assert.deepEqual(await deleteForGood(lost, lost), refused('SERVICE_UNAVAILABLE'));
+});
+
+test('trying again after no answer: a refused session is the end then, too', async () => {
+  for (const code of ['SESSION_INVALID', 'UNAUTHORIZED']) {
+    assert.deepEqual(await deleteForGood(async () => refused(code), mustNotRun, true), { outcome: 'ended' });
+  }
+  assert.deepEqual(await deleteForGood(async () => refused('USER_NOT_FOUND'), mustNotRun, true), { outcome: 'deleted' });
+  const wrong = refused('CURRENT_PASSWORD_WRONG');
+  assert.deepEqual(await deleteForGood(async () => wrong, mustNotRun, true), { outcome: 'refused', refusal: wrong });
+});
+
+test('a backend that still remembers the session says the user is gone', async () => {
+  assert.equal(await checkSession(() => answers('USER_NOT_FOUND'), mustNotRun), 'user-gone');
+});
+
+test('a backend that does not remember it only refuses the session', async () => {
+  assert.equal(await checkSession(() => answers('SESSION_INVALID'), mustNotRun), 'ended');
+});
+
+test('an expired access token: the refresh decides, and the account after it', async () => {
+  const expired = () => answers('UNAUTHORIZED');
+  assert.equal(await checkSession(expired, async () => 'refused'), 'ended');
+  assert.equal(await checkSession(expired, async () => 'unavailable'), 'unknown');
+
+  const then = (second: () => Promise<unknown>) => {
+    const steps = [expired, second];
+    return () => steps.shift()!();
+  };
+  assert.equal(await checkSession(then(async () => ({ id: 'u' })), async () => 'refreshed'), 'valid');
+  assert.equal(await checkSession(then(() => answers('SESSION_INVALID')), async () => 'refreshed'), 'ended');
+  // Another tab was renewing the token: its cookies may not be here yet.
+  assert.equal(await checkSession(then(expired), async () => 'refreshed'), 'unknown');
+});
+
+test('a session that still works is valid', async () => {
+  assert.equal(await checkSession(async () => ({ id: 'u' }), mustNotRun), 'valid');
+});
+
+test('a check that is not answered proves nothing', async () => {
+  assert.equal(await checkSession(lost, mustNotRun), 'unknown');
+  for (const code of ['AUTH_CHECK_FAILED', 'RATE_LIMITED', 'UNKNOWN_ERROR']) {
+    assert.equal(await checkSession(() => answers(code), mustNotRun), 'unknown');
+  }
 });

@@ -9,21 +9,21 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import type { AuthUser } from '@/contracts/auth.contract';
 import { useOneAtATime } from '@/features/auth';
-import { apiClient } from '@/lib/api-client';
-import type { AccountRefusal } from '@/lib/auth/account-result';
+import { apiClient, refreshClientSession } from '@/lib/api-client';
 import { runWithFreshSession } from '@/lib/auth/fresh-session';
 import { signOutBrowser } from '@/lib/auth/sign-out';
 
 import { deleteAccountAction } from '../actions/account-page.action';
 import { useNotice } from '../hooks/use-notice';
-import { deleteForGood } from '../lib/deletion';
+import { checkSession, deleteForGood, type Deletion } from '../lib/deletion';
+import { passwordRefused, type PasswordFormState } from '../lib/password-form';
 import { DeleteAccountDialog } from './delete-account-dialog';
 
 import styles from '../account.module.css';
 
 export interface DeleteAccountCardProps {
   account: AuthUser;
-  /** The account is gone; the page is about to be left. */
+  /** The account or its session is gone; the page is about to be left. */
   onDeleted: () => void;
 }
 
@@ -34,24 +34,44 @@ export function DeleteAccountCard({ account, onDeleted }: DeleteAccountCardProps
   const [isOpen, setOpen] = useState(false);
   const { pending, run } = useOneAtATime<'delete'>();
 
-  /** Resolves to why the account is still there, or null. */
-  const remove = async (currentPassword: string): Promise<AccountRefusal | null> => {
-    const result = await run('delete', async () => {
-      const answer = await deleteForGood(
+  // A try that was not answered: the next one may find the account gone.
+  const [isUnsure, setUnsure] = useState(false);
+
+  /** Resolves to what the form shows, or null when there is nothing left to show it to. */
+  const remove = async (currentPassword: string): Promise<PasswordFormState | null> => {
+    const result = await run<Deletion>('delete', async () => {
+      const deletion = await deleteForGood(
         () => runWithFreshSession(() => deleteAccountAction({ currentPassword })),
-        () => apiClient('/auth/me', { cache: 'no-store' })
+        () => checkSession(() => apiClient('/auth/me', { cache: 'no-store' }), refreshClientSession),
+        isUnsure
       );
-      if (!answer.ok) return answer;
-      onDeleted();
-      await signOutBrowser();
-      return { ok: true, data: null };
+      if (deletion.outcome === 'deleted' || deletion.outcome === 'ended') {
+        onDeleted();
+        await signOutBrowser();
+      }
+      return { ok: true, data: deletion };
     });
-    if (!result) return null;
-    if (!result.ok) return result;
-    notify(t('accountDeleted'));
-    router.replace('/');
-    router.refresh();
-    return null;
+    if (!result?.ok) return null;
+    const deletion = result.data;
+    switch (deletion.outcome) {
+      case 'deleted':
+      case 'ended': {
+        const isKnown = deletion.outcome === 'deleted';
+        notify(t(isKnown ? 'accountDeleted' : 'deleteUnconfirmed'));
+        // Signing in is how to find out.
+        router.replace(isKnown ? '/' : '/login');
+        router.refresh();
+        return null;
+      }
+      case 'not-deleted':
+        setUnsure(false);
+        return { errors: {}, formError: { key: 'accountNotDeleted' } };
+      case 'unanswered':
+        setUnsure(true);
+        return passwordRefused(deletion.refusal, { hasNew: false });
+      case 'refused':
+        return passwordRefused(deletion.refusal, { hasNew: false });
+    }
   };
 
   return (
