@@ -142,6 +142,56 @@ test('the same list on both sides is merged by id and the newest entry wins', as
   }
 });
 
+const doc = (name: string, updatedAt: string, over: object = {}) => ({
+  id: 'a',
+  title: 'CV',
+  content: { personalInfo: { fullName: name } },
+  updatedAt,
+  ...over,
+});
+
+test('two different copies of one CV: one is used, the other is kept beside it', async () => {
+  const key = `${G}documents_v1`;
+  await withBrowser('', ({ localStorage, sessionStorage }) => {
+    setSharedPcMode(true);
+    const only = { id: 'only', updatedAt: T1 };
+    sessionStorage.setItem(key, JSON.stringify([doc('older', T1), only]));
+    localStorage.setItem(key, JSON.stringify([doc('newer', T2)]));
+    assert.equal(setSharedPcMode(false), true);
+    assert.deepEqual(JSON.parse(localStorage.getItem(key)!), [doc('newer', T2), only]);
+    assert.deepEqual(JSON.parse(localStorage.getItem(`${key}#kept`)!), [doc('older', T1)]);
+  });
+});
+
+test('of two copies the one with an unsent edit is used, even when it looks older', async () => {
+  const key = `${G}documents_v1`;
+  const unsent = doc('unsent', T1, { localEdit: { serverUpdatedAt: null } });
+  for (const [active, other] of [
+    [unsent, doc('server', T2)],
+    [doc('server', T2), unsent],
+  ]) {
+    await withBrowser('', ({ localStorage, sessionStorage }) => {
+      setSharedPcMode(true);
+      sessionStorage.setItem(key, JSON.stringify([active]));
+      localStorage.setItem(key, JSON.stringify([other]));
+      assert.equal(setSharedPcMode(false), true);
+      assert.deepEqual(JSON.parse(localStorage.getItem(key)!), [unsent]);
+      assert.deepEqual(JSON.parse(localStorage.getItem(`${key}#kept`)!), [doc('server', T2)]);
+    });
+  }
+});
+
+test('copies of one CV that differ only in counters and dates leave no extra copy', async () => {
+  const key = `${G}documents_v1`;
+  await withBrowser('', ({ localStorage, sessionStorage }) => {
+    setSharedPcMode(true);
+    sessionStorage.setItem(key, JSON.stringify([doc('same', T1, { viewCount: 1 })]));
+    localStorage.setItem(key, JSON.stringify([doc('same', T2, { viewCount: 2 })]));
+    setSharedPcMode(false);
+    assert.deepEqual(Object.keys(dump(localStorage)), [key]);
+  });
+});
+
 test('versions of one CV on both sides are joined, newest first', async () => {
   await withBrowser('', ({ localStorage, sessionStorage }) => {
     const key = `${G}document_versions_v1:a`;

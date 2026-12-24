@@ -41,19 +41,42 @@ function timeOf(...candidates: unknown[]): number {
 
 const itemTime = (item: Item) => timeOf(item.updatedAt, item.createdAt);
 
-/** Every entry of both lists; for the same id the newest one, on a tie the one in use. */
-function mergeLists(active: Item[], other: Item[]): Item[] {
+/** Whether losing one of the two would lose something the user wrote. */
+function sameContent(a: Item, b: Item): boolean {
+  const essence = (item: PlainObject) =>
+    JSON.stringify(
+      'content' in item
+        ? [item.title, item.templateId, item.designConfig, item.content, item.deletedAt ?? null]
+        : { ...item, updatedAt: undefined }
+    );
+  return essence(a) === essence(b);
+}
+
+/** Of two entries with one id: the one with a change the server never got, else the newest. */
+function pickItem(active: Item, other: Item): [winner: Item, loser: Item] {
+  const unsent = (item: Item) => Boolean((item as PlainObject).localEdit);
+  const otherWins =
+    unsent(active) === unsent(other) ? itemTime(other) > itemTime(active) : unsent(other);
+  return otherWins ? [other, active] : [active, other];
+}
+
+/** Every entry of both lists, once per id; `lost` holds the copies that differ from the used one. */
+function mergeLists(active: Item[], other: Item[]): { merged: Item[]; lost: Item[] } {
   const otherById = new Map(other.map((item) => [item.id, item]));
   const activeIds = new Set(active.map((item) => item.id));
+  const lost: Item[] = [];
   const winners = active.map((item) => {
     const rival = otherById.get(item.id);
-    return rival && itemTime(rival) > itemTime(item) ? rival : item;
+    if (!rival) return item;
+    const [winner, loser] = pickItem(item, rival);
+    if (!sameContent(winner, loser)) lost.push(loser);
+    return winner;
   });
-  const onlyOther = other.filter((item) => !activeIds.has(item.id));
-  const merged = [...winners, ...onlyOther];
+  const merged = [...winners, ...other.filter((item) => !activeIds.has(item.id))];
   // Saved versions carry only a creation date and are listed newest first.
   const areVersions = merged.every((i) => i.updatedAt === undefined && i.createdAt !== undefined);
-  return areVersions ? merged.sort((a, b) => itemTime(b) - itemTime(a)) : merged;
+  if (areVersions) merged.sort((a, b) => itemTime(b) - itemTime(a));
+  return { merged, lost };
 }
 
 function mergeChats(active: Record<string, Item[]>, other: Record<string, Item[]>) {
@@ -71,7 +94,11 @@ function resolveClash(activeRaw: string, otherRaw: string): { value: string; kep
   const active = parse(activeRaw);
   const other = parse(otherRaw);
   if (isItemList(active) && isItemList(other)) {
-    return { value: JSON.stringify(mergeLists(active, other)) };
+    const { merged, lost } = mergeLists(active, other);
+    return {
+      value: JSON.stringify(merged),
+      ...(lost.length > 0 ? { kept: JSON.stringify(lost) } : {}),
+    };
   }
   if (isMapOfLists(active) && isMapOfLists(other)) {
     return { value: JSON.stringify(mergeChats(active, other)) };
@@ -86,8 +113,8 @@ function resolveClash(activeRaw: string, otherRaw: string): { value: string; kep
  * Copies every key with the prefix from `source` (the side in use) to `target`, then calls
  * `switchMode`, and only then removes the source keys. When a write or the switch fails, the
  * target is put back as it was and the result is false. When both sides hold a key, lists are
- * merged; of values that cannot be merged one is used and the other is stored next to it
- * under `<key>#kept`.
+ * merged; of values that cannot be merged, and of two different entries with one id, one is used
+ * and the other is stored next to it under `<key>#kept`.
  */
 export function moveGuestKeys(
   source: Storage,
