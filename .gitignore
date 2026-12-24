@@ -41,3 +41,6 @@ Thumbs.db
 
 # Brainstorming companion mockups
 .superpowers/
+
+# Parallel agent worktrees
+.worktrees/
