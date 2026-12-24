@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { getTranslations } from 'next-intl/server';
 import React from 'react';
 import { PublicResumeView } from '@/features/public-viewer';
 
@@ -8,9 +9,10 @@ interface PublicSharePageProps {
 
 export async function generateMetadata({ params }: PublicSharePageProps): Promise<Metadata> {
   const { username, slug } = await params;
+  const t = await getTranslations('workspace.publicViewer');
   return {
-    title: `${slug} — Shared Resume (@${username})`,
-    description: `Public resume shared by @${username} on EzCV.`,
+    title: t('metaTitle', { slug, username }),
+    description: t('metaDescription', { username }),
   };
 }
 
