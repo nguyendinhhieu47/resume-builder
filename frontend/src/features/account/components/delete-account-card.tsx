@@ -15,7 +15,7 @@ import { signOutBrowser } from '@/lib/auth/sign-out';
 
 import { deleteAccountAction } from '../actions/account-page.action';
 import { useNotice } from '../hooks/use-notice';
-import { checkSession, deleteForGood, type Deletion } from '../lib/deletion';
+import { checkSession, deleteForGood, isUnsureAfter, type Deletion } from '../lib/deletion';
 import { passwordRefused, type PasswordFormState } from '../lib/password-form';
 import { DeleteAccountDialog } from './delete-account-dialog';
 
@@ -53,6 +53,7 @@ export function DeleteAccountCard({ account, onDeleted }: DeleteAccountCardProps
     });
     if (!result?.ok) return null;
     const deletion = result.data;
+    setUnsure(isUnsureAfter(deletion, isUnsure));
     switch (deletion.outcome) {
       case 'deleted':
       case 'ended': {
@@ -64,11 +65,8 @@ export function DeleteAccountCard({ account, onDeleted }: DeleteAccountCardProps
         return null;
       }
       case 'not-deleted':
-        setUnsure(false);
         return { errors: {}, formError: { key: 'accountNotDeleted' } };
       case 'unanswered':
-        setUnsure(true);
-        return passwordRefused(deletion.refusal, { hasNew: false });
       case 'refused':
         return passwordRefused(deletion.refusal, { hasNew: false });
     }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { checkSession, countLosses, deleteForGood } from '../deletion.ts';
+import { checkSession, countLosses, deleteForGood, isUnsureAfter, type Deletion } from '../deletion.ts';
 
 const doc = (docType: 'resume' | 'cover_letter') => ({ docType });
 
@@ -46,12 +46,36 @@ test('without an answer, the session decides', async () => {
 });
 
 test('trying again after no answer: a refused session is the end then, too', async () => {
-  for (const code of ['SESSION_INVALID', 'UNAUTHORIZED']) {
-    assert.deepEqual(await deleteForGood(async () => refused(code), mustNotRun, true), { outcome: 'ended' });
-  }
+  assert.deepEqual(await deleteForGood(async () => refused('SESSION_INVALID'), mustNotRun, true), { outcome: 'ended' });
   assert.deepEqual(await deleteForGood(async () => refused('USER_NOT_FOUND'), mustNotRun, true), { outcome: 'deleted' });
   const wrong = refused('CURRENT_PASSWORD_WRONG');
   assert.deepEqual(await deleteForGood(async () => wrong, mustNotRun, true), { outcome: 'refused', refusal: wrong });
+});
+
+test('trying again after no answer: a token refused after a refresh proves nothing', async () => {
+  // Another tab was renewing the token, so the retry went out with the old one. Taking that for the
+  // end would clear this browser's data while the account is still there.
+  const expired = async () => refused('UNAUTHORIZED');
+  assert.deepEqual(await deleteForGood(expired, async () => 'unknown', true), {
+    outcome: 'unanswered',
+    refusal: refused('SERVICE_UNAVAILABLE'),
+  });
+  assert.deepEqual(await deleteForGood(expired, async () => 'valid', true), { outcome: 'not-deleted' });
+  assert.deepEqual(await deleteForGood(expired, async () => 'ended', true), { outcome: 'ended' });
+  assert.deepEqual(await deleteForGood(expired, async () => 'user-gone', true), { outcome: 'deleted' });
+});
+
+test('unsure until an answer proves that the account exists', () => {
+  const wrong: Deletion = { outcome: 'refused', refusal: refused('CURRENT_PASSWORD_WRONG') };
+  const limited: Deletion = { outcome: 'refused', refusal: refused('RATE_LIMITED') };
+  const lostAgain: Deletion = { outcome: 'unanswered', refusal: refused('SERVICE_UNAVAILABLE') };
+  for (const before of [true, false]) {
+    assert.equal(isUnsureAfter(lostAgain, before), true);
+    assert.equal(isUnsureAfter(wrong, before), false);
+    assert.equal(isUnsureAfter({ outcome: 'not-deleted' }, before), false);
+    // The limit is checked before the account is looked up.
+    assert.equal(isUnsureAfter(limited, before), before);
+  }
 });
 
 test('a backend that still remembers the session says the user is gone', async () => {

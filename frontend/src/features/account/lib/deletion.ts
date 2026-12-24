@@ -89,10 +89,11 @@ export async function deleteForGood(
   const answer = await act().catch(() => unavailableResult);
   if (answer.ok) return { outcome: 'deleted' };
   if (!NO_ANSWER.includes(answer.code)) {
-    // UNAUTHORIZED comes after a refused refresh: see runWithFreshSession.
-    if (isUnsure && answer.code === 'USER_NOT_FOUND') return { outcome: 'deleted' };
-    if (isUnsure && REFUSALS.has(answer.code)) return { outcome: 'ended' };
-    return { outcome: 'refused', refusal: answer };
+    const refusal = isUnsure ? REFUSALS.get(answer.code) : undefined;
+    if (refusal === 'user-gone') return { outcome: 'deleted' };
+    if (refusal === 'ended') return { outcome: 'ended' };
+    // A token refused although the refresh went well proves nothing: `check` finds out, by its rules.
+    if (refusal !== 'expired') return { outcome: 'refused', refusal: answer };
   }
   switch (await check()) {
     case 'user-gone':
@@ -103,5 +104,18 @@ export async function deleteForGood(
       return { outcome: 'not-deleted' };
     case 'unknown':
       return { outcome: 'unanswered', refusal: unavailableResult };
+  }
+}
+
+/** Whether the next try may find the account gone. Only an answer that proves it exists clears that. */
+export function isUnsureAfter(deletion: Deletion, isUnsure: boolean): boolean {
+  switch (deletion.outcome) {
+    case 'unanswered':
+      return true;
+    case 'refused':
+      // The password was compared with the account's; other refusals may come before that.
+      return isUnsure && deletion.refusal.code !== 'CURRENT_PASSWORD_WRONG';
+    default:
+      return false;
   }
 }

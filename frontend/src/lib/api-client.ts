@@ -71,6 +71,8 @@ export async function refreshClientSession(): Promise<ClientRefreshOutcome> {
       method: 'POST',
       credentials: 'include',
       cache: 'no-store',
+      // The old refresh token is spent once this is sent, so leaving the page must not lose the answer.
+      keepalive: true,
       signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
     })
       .then(async (res) => {

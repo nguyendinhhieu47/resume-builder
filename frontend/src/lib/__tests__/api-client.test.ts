@@ -154,6 +154,17 @@ test('a 401 refreshes via /api/auth/refresh and retries once', async () => {
   );
 });
 
+test('the refresh outlives the page: its new cookies must arrive even when the person leaves', async () => {
+  await inBrowser(
+    (url) => (url === '/api/auth/refresh' ? json(200, { success: true }) : json(401, { code: 'UNAUTHORIZED' })),
+    async (calls) => {
+      await assert.rejects(apiClient('/documents/d1'));
+      const refresh = calls.find((c) => c.url === '/api/auth/refresh');
+      assert.equal(refresh?.init?.keepalive, true);
+    }
+  );
+});
+
 const noSleep = async () => {};
 
 test('a GET returning 503 then 200 resolves with the 200 body after one retry', async () => {

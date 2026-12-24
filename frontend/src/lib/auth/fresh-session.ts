@@ -10,7 +10,8 @@ import type { ClientRefreshOutcome } from './refresh-failure.ts';
 
 /**
  * Runs `action`; when the access token has expired, refreshes it and runs `action` once more.
- * UNAUTHORIZED in the result therefore means the session is over: send the person to sign in.
+ * UNAUTHORIZED in the result therefore means the session is over: send the person to sign in. Rarely
+ * another tab was renewing the token and the second run still had the old one.
  */
 export async function runWithFreshSession<T>(
   action: () => Promise<AccountResult<T>>,
