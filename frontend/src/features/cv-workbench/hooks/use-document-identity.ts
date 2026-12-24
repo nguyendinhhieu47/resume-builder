@@ -5,13 +5,11 @@ import {
   findDocumentMove,
   moveDocumentScopedData,
   subscribeDocumentMoves,
+  UNSAVED_DOCUMENT_KEY,
 } from '@/lib/workspace-store';
 import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { isNewerTimestamp, rememberServerVersion } from '../lib/document-sync';
 import type { SaveSession } from '../lib/save-session';
-
-/** Where versions and the job description of a CV without an id are kept until it gets one. */
-export const UNSAVED_DOCUMENT_KEY = 'unsaved';
 
 interface UseDocumentIdentityInput {
   sessionRef: RefObject<SaveSession>;

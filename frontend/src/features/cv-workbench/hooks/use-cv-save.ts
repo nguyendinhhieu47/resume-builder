@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch } from 'react';
 import { useGuestHandover } from '@/components/guest-handover';
 import type { CvDetail } from '@/contracts/cv.contract';
-import { registerWorkspaceCleanupHook, resolveMigratedDocumentId } from '@/lib/workspace-store';
+import {
+  registerWorkspaceCleanupHook,
+  resolveMigratedDocumentId,
+  UNSAVED_DOCUMENT_KEY,
+} from '@/lib/workspace-store';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import type { CvHistoryAction } from '../lib/cv-history-reducer';
 import { createCvSaver, type CvSaver } from '../lib/cv-saver';
@@ -12,7 +16,7 @@ import { loadBuilderDocument, type LoadedDocument } from '../lib/load-document';
 import { deriveSaveStatus, type SaveOutcome } from '../lib/save-outcome';
 import { createSaveQueue, type SaveQueue } from '../lib/save-queue';
 import { createSaveSession, type SaveSession } from '../lib/save-session';
-import { UNSAVED_DOCUMENT_KEY, useDocumentIdentity } from './use-document-identity';
+import { useDocumentIdentity } from './use-document-identity';
 import { useDraftMirror } from './use-draft-mirror';
 import { useRemoteUpdates } from './use-remote-updates';
 import { useScoreSave } from './use-score-save';

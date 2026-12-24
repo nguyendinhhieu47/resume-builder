@@ -184,3 +184,103 @@ test('what does not fit stays the guest\'s and moves at the next visit', async (
   assert.deepEqual(guestKeys(browser), []);
   assert.ok(storage.readScopedRaw(`${coverLetterDraft}:new:n1`));
 });
+
+/** The account's part has no room for keys with `part` in them. */
+function fillUp(browser: ReturnType<typeof stubBrowser>, part: string): () => void {
+  const setItem = browser.local.setItem.bind(browser.local);
+  browser.local.setItem = (key: string, value: string) => {
+    if (key.startsWith('ezcv_user:') && key.includes(part)) throw new Error('QuotaExceededError');
+    setItem(key, value);
+  };
+  return () => void (browser.local.setItem = setItem);
+}
+
+test('a handover that fits in part makes one document of each, however often it is tried', async (t) => {
+  const browser = stubBrowser(t);
+  const server = stubServer(browser);
+  // From before documents had a key of their own.
+  const old = { docType: 'resume', templateId: 't', slug: '', ownerUsername: 'guest', createdAt: '', updatedAt: '' };
+  const own = { ...old, id: 'cu', title: 'Cũ', content: cv('cũ') };
+  storage.writeScopedJson(storage.WORKSPACE_KEYS.documents, [own]);
+  storage.writeScopedJson(activeDraft, { id: 'nhap', title: 'Nháp', templateId: 't', content: cv('nháp'), unsent: true, serverUpdatedAt: null });
+  storage.writeScopedJson(`${letterUnsent}:thu`, [{ id: 'u1' }]);
+  noteGuestChoice(true);
+  server.signIn(ANN);
+  storage.writeScopedJson(activeDraft, { id: 'cua-ann', title: 'Ann', content: cv('Ann'), unsent: true });
+  const makeRoom = fillUp(browser, 'unsent');
+  for (let visit = 0; visit < 3; visit++) {
+    settleGuestWork();
+    await repo.fetchWorkspaceDocuments();
+    assert.deepEqual(server.active('ann').map((doc) => doc.title).sort(), ['Cũ', 'Nháp']);
+  }
+  makeRoom();
+  settleGuestWork();
+  await repo.fetchWorkspaceDocuments();
+  assert.equal(server.active('ann').length, 2);
+  assert.deepEqual(guestKeys(browser), []);
+});
+
+test('two job descriptions and two chats of CVs without an id are both kept', async (t) => {
+  for (const hasDraft of [true, false]) {
+    const browser = stubBrowser(t);
+    const server = stubServer(browser);
+    const jd = storage.documentScopedKey(documentTargetJd, 'unsaved');
+    const chats = storage.WORKSPACE_KEYS.aiChatHistory;
+    storage.writeScopedRaw(jd, 'việc của khách');
+    storage.writeScopedJson(chats, { mau: [{ id: 'm1' }] });
+    if (hasDraft) storage.writeScopedJson(activeDraft, { id: 'mau', title: 'Khách', templateId: 't', content: cv('khách'), unsent: true, serverUpdatedAt: null });
+    noteGuestChoice(true);
+    server.signIn(ANN);
+    storage.writeScopedRaw(jd, 'việc của Ann');
+    storage.writeScopedJson(chats, { mau: [{ id: 'm2' }] });
+    storage.writeScopedJson(activeDraft, { id: 'mau', title: 'Ann', content: cv('Ann'), unsent: true, serverUpdatedAt: null });
+    settleGuestWork();
+    if (hasDraft) {
+      // The guest's CV became a document, and its job description went with it.
+      const [doc] = await repo.fetchWorkspaceDocuments();
+      assert.deepEqual([doc.title, storage.readScopedRaw(`${documentTargetJd}:${doc.id}`)], ['Khách', 'việc của khách']);
+      assert.equal(storage.readScopedRaw(jd), 'việc của Ann');
+      assert.deepEqual(storage.readScopedJson(chats, {}), { mau: [{ id: 'm2' }], [doc.id]: [{ id: 'm1' }] });
+    } else {
+      assert.equal(storage.readScopedRaw(jd), 'việc của Ann\n\nviệc của khách');
+      assert.deepEqual(storage.readScopedJson(chats, {}), { mau: [{ id: 'm2' }, { id: 'm1' }] });
+    }
+    assert.equal(storage.readScopedJson<{ title?: string }>(activeDraft, {}).title, 'Ann');
+    storage.clearAllWorkspaceClientData();
+  }
+});
+
+test('lists of plain ids are joined', async (t) => {
+  const browser = stubBrowser(t);
+  const key = storage.WORKSPACE_KEYS.applicationsDeleting;
+  storage.writeScopedJson(key, ['a1', 'a2']);
+  noteGuestChoice(true);
+  browser.signIn(ANN);
+  storage.writeScopedJson(key, ['a2', 'a3']);
+  settleGuestWork();
+  assert.deepEqual(storage.readScopedJson<string[]>(key, []).sort(), ['a1', 'a2', 'a3']);
+});
+
+test('a choice the browser could not store is still followed', async (t) => {
+  for (const kept of [true, false]) {
+    const { browser, become } = await setUp(t);
+    const setItem = browser.local.setItem.bind(browser.local);
+    browser.local.setItem = (key: string, value: string) => {
+      if (/choice|handover/.test(key)) throw new Error('QuotaExceededError');
+      setItem(key, value);
+    };
+    noteGuestChoice(kept);
+    become(ANN, kept);
+    settleGuestWork();
+    assert.deepEqual(guestKeys(browser), []);
+    assert.equal((await repo.fetchWorkspaceDocuments()).length, kept ? 2 : 0);
+    storage.clearAllWorkspaceClientData();
+    // Followed once.
+    browser.signIn(null);
+    storage.writeScopedRaw(activeDraft, '{"id":"x"}');
+    browser.signIn(ANN);
+    settleGuestWork();
+    assert.equal(guestKeys(browser).length, 1);
+    storage.clearAllWorkspaceClientData();
+  }
+});

@@ -20,7 +20,9 @@ import {
   getWorkspaceScope,
   GUEST_CHOICE_KEY,
   joinLists,
+  moveDocumentScopedData,
   isSharedPcMode,
+  UNSAVED_DOCUMENT_KEY,
   WORKSPACE_KEYS,
   type WorkspaceScope,
 } from './storage';
@@ -41,15 +43,24 @@ interface GuestChoice {
   guestId: string | null;
 }
 
+/** Only what the storage did not take (full). It is followed on this very page. */
+let unstored: GuestChoice | null = null;
+
 /** Call it right before signing in or up; `null` when there was nothing to ask about. */
 export function noteGuestChoice(kept: boolean | null): void {
+  forgetGuestChoice();
   const user = readClientUserCookie();
   const guestId = user?.isAnonymous ? user.id : null;
-  writeLocalJson<GuestChoice>(GUEST_CHOICE_KEY, { id: crypto.randomUUID(), kept, guestId });
+  const choice: GuestChoice = { id: crypto.randomUUID(), kept, guestId };
+  writeLocalJson(GUEST_CHOICE_KEY, choice);
+  if (readChoice()?.id !== choice.id) unstored = choice;
 }
 
-/** Nobody was signed in after all. */
+const readChoice = () => unstored ?? readLocalJson<GuestChoice | null>(GUEST_CHOICE_KEY, null);
+
+/** Nobody was signed in after all, or it was followed. */
 export function forgetGuestChoice(): void {
+  unstored = null;
   try {
     window.localStorage.removeItem(GUEST_CHOICE_KEY);
   } catch {
@@ -90,14 +101,25 @@ function unsentDocuments(from: WorkspaceScope, guestId: string | null): StoredDo
   });
 }
 
-/** There is one draft of a CV per person: where the account has its own, the guest's is saved as an edit. */
-function draftAsEdit(docs: StoredDocumentRecord[], draft: CvDraft): StoredDocumentRecord[] {
-  const id = draft.id ?? crypto.randomUUID();
-  const doc = docs.find((item) => item.id === id);
+const isUnsent = (draft: CvDraft | null): draft is CvDraft => Boolean(draft?.content) && draft?.unsent !== false;
+
+/**
+ * There is one draft of a CV per person: where the account has its own, the guest's becomes an
+ * unsent edit of its document, or a document of its own.
+ */
+function draftAsEdit({ from }: Scopes, docs: StoredDocumentRecord[], draft: CvDraft): StoredDocumentRecord[] {
+  const doc = docs.find((item) => item.id === draft.id);
   const { title, templateId, designConfig, content, serverUpdatedAt = null } = draft;
+  const isNew = !doc && serverUpdatedAt === null;
+  // Every CV that is not a document starts with the same id.
+  const id = isNew || !draft.id ? crypto.randomUUID() : draft.id;
   const next = applyUnsentPatch(id, doc, { title, templateId, designConfig, content, expectedUpdatedAt: serverUpdatedAt });
   if (!next) return docs;
-  const isNew = !doc && serverUpdatedAt === null;
+  if (isNew) {
+    moveDocumentScopedData(UNSAVED_DOCUMENT_KEY, id, null, from);
+    // Its chat.
+    if (draft.id) moveDocumentScopedData(draft.id, id, null, from);
+  }
   const record = isNew ? { ...next, localEdit: { serverUpdatedAt, create: { key: crypto.randomUUID() } } } : next;
   return [record, ...docs.filter((item) => item !== doc)];
 }
@@ -108,18 +130,19 @@ function moveDocuments(scopes: Scopes, guestId: string | null): boolean {
   let moved = unsentDocuments(from, guestId);
 
   const draft = readScopeJson<CvDraft | null>(from, activeDraft, null);
-  if (draft?.content && draft.unsent !== false) {
-    const theirs = readScopeJson<CvDraft | null>(to, activeDraft, null);
-    if (theirs?.content && theirs.unsent !== false) moved = draftAsEdit(moved, draft);
+  if (isUnsent(draft)) {
+    if (isUnsent(readScopeJson<CvDraft | null>(to, activeDraft, null))) moved = draftAsEdit(scopes, moved, draft);
     else if (!put(scopes, activeDraft, JSON.stringify(draft))) return false;
   }
+  // With their keys: when the rest does not fit, the next visit sends the same documents again.
+  if (saveLocalDocuments(moved, from)) removeScopeKey(from, activeDraft);
   if (moved.length === 0) return true;
   const theirs = getLocalDocuments(to);
   const edited = new Set(theirs.filter((doc) => doc.localEdit).map((doc) => doc.id));
   const added = moved.filter((doc) => !edited.has(doc.id));
   const ids = new Set(added.map((doc) => doc.id));
   const all = [...added, ...theirs.filter((doc) => !ids.has(doc.id))];
-  return saveLocalDocuments(all, to) || put(scopes, documents, JSON.stringify(all));
+  return put(scopes, documents, JSON.stringify(all));
 }
 
 function moveApplications(scopes: Scopes): boolean {
@@ -134,15 +157,30 @@ function moveApplications(scopes: Scopes): boolean {
   return put(scopes, key, JSON.stringify([...own, ...read(scopes.to).filter((item) => !ids.has(item.id))]));
 }
 
+/** Chats per CV; of a CV both have, one after the other. */
+function joinChats(mineRaw: string, theirsRaw: string): string {
+  try {
+    const joined = JSON.parse(theirsRaw) as Record<string, unknown>;
+    for (const [id, chat] of Object.entries(JSON.parse(mineRaw) as Record<string, unknown>)) {
+      const theirs = joined[id];
+      joined[id] = Array.isArray(theirs) && Array.isArray(chat) ? [...theirs, ...chat] : (theirs ?? chat);
+    }
+    return JSON.stringify(joined);
+  } catch {
+    return theirsRaw;
+  }
+}
+
 /** Versions, job descriptions, chats, letters and everything else kept under a key of its own. */
 function moveKey(scopes: Scopes, key: string): boolean {
   const mine = readScopeRaw(scopes.from, key);
   if (mine === null) return true;
   const theirs = readScopeRaw(scopes.to, key);
   if (theirs === null) return put(scopes, key, mine);
-  if (key === WORKSPACE_KEYS.aiChatHistory) {
-    const chats = (scope: WorkspaceScope) => readScopeJson<Record<string, unknown>>(scope, key, {});
-    return put(scopes, key, JSON.stringify({ ...chats(scopes.from), ...chats(scopes.to) }));
+  if (key === WORKSPACE_KEYS.aiChatHistory) return put(scopes, key, joinChats(mine, theirs));
+  if (key.startsWith(`${WORKSPACE_KEYS.documentTargetJd}:`)) {
+    // Plain texts of the person; the one that is not wanted is easy to delete.
+    return put(scopes, key, mine === theirs ? mine : `${theirs}\n\n${mine}`);
   }
   if (key === WORKSPACE_KEYS.coverLetterDraft) {
     // Both have an unsaved new letter: each has its own key today.
@@ -207,15 +245,15 @@ export function settleGuestWork(): void {
   if (typeof window === 'undefined') return;
   const user = readClientUserCookie();
   if (!user || user.isAnonymous) return;
-  const choice = readLocalJson<GuestChoice | null>(GUEST_CHOICE_KEY, null);
+  const choice = readChoice();
   // Before anything moves, so that nothing is written behind it.
   const handover = choice ? announce(choice, user) : readHandover();
   if (!handover || handover.account?.id !== user.id || handover.kept === null) return forgetGuestChoice();
   if (!choice && isSettledHere(handover)) return;
   // Tried again at the next visit when it did not fit.
   if (handover.kept && !moveWork(handover.guestId)) return;
-  // The choice goes with it.
   clearGuestWorkspaceClientData();
+  forgetGuestChoice();
   // The browser may have been full before.
   if (readHandover()?.id !== handover.id) writeHandover(handover);
   try {

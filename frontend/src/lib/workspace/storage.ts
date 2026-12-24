@@ -172,6 +172,9 @@ export function removeScopedKey(baseKey: string): void {
   removeScopeKey(getWorkspaceScope(), baseKey);
 }
 
+/** In place of the id, for what is kept of a CV that is not a document yet. */
+export const UNSAVED_DOCUMENT_KEY = 'unsaved';
+
 /** Key for data that belongs to one document; use it with the scoped read and write functions. */
 export function documentScopedKey(baseKey: string, documentId: string): string {
   return `${baseKey}:${documentId}`;
@@ -181,30 +184,34 @@ export function documentScopedKey(baseKey: string, documentId: string): string {
 export const MAX_VERSION_SNAPSHOTS = 30;
 
 type Dated = { id: string; createdAt?: string };
+/** Some lists hold ids only. */
+type Entry = Dated | string;
+const idOf = (entry: Entry) => (typeof entry === 'string' ? entry : entry.id);
 
-function parseList(raw: string): Dated[] | null {
+function parseList(raw: string): Entry[] | null {
   try {
     const parsed = JSON.parse(raw) as unknown;
-    return Array.isArray(parsed) ? (parsed as Dated[]) : null;
+    return Array.isArray(parsed) ? (parsed as Entry[]) : null;
   } catch {
     return null;
   }
 }
 
-/** Lists kept under both ids of one document: the newest entries, newest first. */
+/** Two lists of the same kind. Of dated entries only the newest stay, newest first. */
 export function joinLists(fromRaw: string, toRaw: string): string {
   const from = parseList(fromRaw);
   const to = parseList(toRaw);
   if (!from) return toRaw;
   if (!to) return fromRaw;
-  const ids = new Set(from.map((v) => v.id));
-  const all = [...from, ...to.filter((v) => !ids.has(v.id))];
-  const time = (entry: Dated) => Date.parse(entry.createdAt ?? '') || 0;
+  const ids = new Set(from.map(idOf));
+  const all = [...from, ...to.filter((entry) => !ids.has(idOf(entry)))];
+  const time = (entry: Entry) => (typeof entry === 'string' ? 0 : Date.parse(entry.createdAt ?? '') || 0);
+  if (!all.some(time)) return JSON.stringify(all);
   return JSON.stringify(all.sort((a, b) => time(b) - time(a)).slice(0, MAX_VERSION_SNAPSHOTS));
 }
 
 /**
- * A document got another id (first save, guest import): what the browser keeps for it follows.
+ * A document got another id (first save, guest import): what `scope` keeps for it follows.
  * Where both ids hold data, versions and chats are joined, and the job description of the id
  * that is moved wins: an open editor kept writing there. `serverUpdatedAt` is the server version
  * the document became.
@@ -212,24 +219,25 @@ export function joinLists(fromRaw: string, toRaw: string): string {
 export function moveDocumentScopedData(
   fromId: string,
   toId: string,
-  serverUpdatedAt?: string | null
+  serverUpdatedAt?: string | null,
+  scope: WorkspaceScope = getWorkspaceScope()
 ): void {
   if (fromId === toId) return;
   const { documentVersions, documentTargetJd, letterUnsent } = WORKSPACE_KEYS;
   for (const baseKey of [documentVersions, documentTargetJd, letterUnsent]) {
     const from = documentScopedKey(baseKey, fromId);
     const to = documentScopedKey(baseKey, toId);
-    const raw = readScopedRaw(from);
+    const raw = readScopeRaw(scope, from);
     if (raw === null) continue;
-    const present = readScopedRaw(to);
+    const present = readScopeRaw(scope, to);
     const isList = baseKey !== documentTargetJd;
     const next = present !== null && isList ? joinLists(raw, present) : raw;
     // Remove first: a nearly full storage has no room for both copies.
-    removeScopedKey(from);
-    if (!writeScopedRaw(to, next)) writeScopedRaw(from, raw);
+    removeScopeKey(scope, from);
+    if (!writeScopeRaw(scope, to, next)) writeScopeRaw(scope, from, raw);
   }
 
-  const chats = readScopedJson<Record<string, unknown> | null>(WORKSPACE_KEYS.aiChatHistory, null);
+  const chats = readScopeJson<Record<string, unknown> | null>(scope, WORKSPACE_KEYS.aiChatHistory, null);
   if (chats && fromId in chats) {
     const { [fromId]: chat, ...rest } = chats;
     const present = rest[toId];
@@ -238,16 +246,13 @@ export function moveDocumentScopedData(
       const ids = new Set((chat as Dated[]).map((m) => m.id));
       joined = [...(present as Dated[]).filter((m) => !ids.has(m.id)), ...(chat as Dated[])];
     }
-    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, { ...rest, [toId]: joined });
+    writeScopeRaw(scope, WORKSPACE_KEYS.aiChatHistory, JSON.stringify({ ...rest, [toId]: joined }));
   }
 
-  const draft = readScopedJson<{ id?: string } | null>(WORKSPACE_KEYS.activeDraft, null);
+  const draft = readScopeJson<{ id?: string } | null>(scope, WORKSPACE_KEYS.activeDraft, null);
   if (draft?.id === fromId) {
-    writeScopedJson(WORKSPACE_KEYS.activeDraft, {
-      ...draft,
-      id: toId,
-      ...(serverUpdatedAt ? { serverUpdatedAt } : {}),
-    });
+    const moved = { ...draft, id: toId, ...(serverUpdatedAt ? { serverUpdatedAt } : {}) };
+    writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, JSON.stringify(moved));
   }
 }
 
