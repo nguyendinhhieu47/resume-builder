@@ -29,6 +29,11 @@ export function HeaderMenu({ pathname, account }: HeaderMenuProps) {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const panelId = useId();
   const close = () => setOpenOn(null);
+  /** For closing from inside the panel: what had the focus is about to go. */
+  const closeToButton = () => {
+    buttonRef.current?.focus();
+    close();
+  };
 
   useDismiss(rootRef, isOpen, close);
 
@@ -37,9 +42,7 @@ export function HeaderMenu({ pathname, account }: HeaderMenuProps) {
       ref={rootRef}
       className={styles.narrow}
       onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !isOpen) return;
-        buttonRef.current?.focus();
-        close();
+        if (event.key === 'Escape' && isOpen) closeToButton();
       }}
     >
       <NativeIconButton
@@ -47,21 +50,26 @@ export function HeaderMenu({ pathname, account }: HeaderMenuProps) {
         aria-label={t('menu')}
         aria-expanded={isOpen}
         aria-controls={isOpen ? panelId : undefined}
-        onClick={() => setOpenOn(isOpen ? null : pathname)}
+        onClick={(event) => {
+          // Safari does not focus a pressed button, and Escape needs the focus in here.
+          event.currentTarget.focus();
+          setOpenOn(isOpen ? null : pathname);
+        }}
       >
         {isOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
       </NativeIconButton>
 
       {isOpen ? (
-        <div id={panelId} className={styles.panel}>
+        // Focusable, so that a press on an empty part keeps the focus, and with it the keys, in here.
+        <div id={panelId} className={styles.panel} tabIndex={-1}>
           <nav aria-label={t('label')}>
-            <NavLinks pathname={pathname} className={styles.panelLinks} onNavigate={close} />
+            <NavLinks pathname={pathname} className={styles.panelLinks} onNavigate={closeToButton} />
           </nav>
-          <div className={styles.panelActions}>
-            <LanguageSwitcher align="left" showLabel />
-            <ThemeButton showLabel />
+          <div className={styles.panelSettings}>
+            <LanguageSwitcher align="left" rowClassName={styles.link} />
+            <ThemeButton rowClassName={styles.link} />
           </div>
-          <AccountLinkButton account={account} variant="outlined" onClick={close} />
+          <AccountLinkButton account={account} variant="outlined" onClick={closeToButton} />
         </div>
       ) : null}
     </div>

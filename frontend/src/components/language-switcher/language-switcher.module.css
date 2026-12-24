@@ -3,6 +3,10 @@
   display: inline-flex;
 }
 
+.chevron {
+  margin-inline-start: auto;
+}
+
 .menu {
   position: absolute;
   z-index: 1;
@@ -19,6 +23,7 @@
   background-color: var(--md-sys-color-surface-container);
   box-shadow: var(--md-sys-elevation-level2);
   overflow-y: auto;
+  outline: none;
   animation: open var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 

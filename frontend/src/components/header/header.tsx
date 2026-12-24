@@ -60,8 +60,11 @@ function SiteHeader({ pathname }: { pathname: string }) {
             <AccountLinkButton account={account} variant="text" />
           </div>
           <HeaderMenu pathname={pathname} account={account} />
-          <LinkButton href="/dashboard?create=1" icon={<Plus />} className={styles.create}>
-            {t('cta')}
+          <LinkButton href="/dashboard?create=1">
+            <span className={styles.create}>
+              <Plus aria-hidden="true" />
+              {t('cta')}
+            </span>
           </LinkButton>
         </div>
       </div>

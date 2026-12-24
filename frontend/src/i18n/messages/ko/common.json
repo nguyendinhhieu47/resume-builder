@@ -53,7 +53,6 @@
     "invalidEmailMessage": "올바른 이메일 주소를 입력해 주세요.",
     "failedMessage": "오류가 발생했습니다 — 다시 시도해 주세요.",
     "socialAria": "탐색",
-    "sourceAria": "소스 코드",
     "github": "GitHub"
   },
   "auth": {

@@ -7,7 +7,6 @@
 .galleryPage {
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - var(--p-header-h, 64px));
   background-color: transparent;
   color: var(--text-primary);
   font-family: var(--p-font-display);

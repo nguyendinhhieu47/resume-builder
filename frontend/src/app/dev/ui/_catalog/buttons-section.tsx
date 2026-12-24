@@ -133,10 +133,9 @@ export function ButtonsSection() {
         </div>
       ))}
 
-      <h3 className={styles.groupTitle}>LanguageSwitcher: icon, with label</h3>
+      <h3 className={styles.groupTitle}>LanguageSwitcher</h3>
       <div className={styles.row}>
         <LanguageSwitcher align="left" />
-        <LanguageSwitcher align="left" showLabel />
       </div>
 
       <h3 className={styles.groupTitle}>ToggleIconButton: off, on, disabled off, disabled on</h3>

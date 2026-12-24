@@ -101,6 +101,18 @@
   margin-inline-start: auto;
 }
 
+.create {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.create svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
 .narrow {
   display: none;
 }
@@ -118,6 +130,8 @@
   border-radius: var(--md-sys-shape-corner-extra-large);
   background-color: var(--md-sys-color-surface-container-high);
   box-shadow: var(--md-sys-elevation-level3);
+  /* It takes the focus only when an empty part of it is pressed. */
+  outline: none;
   animation: panel-in var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 
@@ -128,23 +142,36 @@
   }
 }
 
-.panelLinks {
+.panelLinks,
+.panelSettings {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
-.panelLinks .link {
+.panelSettings {
+  padding-top: 12px;
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+/* Links and settings are rows of one list. */
+.panel .link {
+  width: 100%;
   min-height: 48px;
   border-radius: 24px;
   font-size: var(--md-sys-typescale-title-medium-size);
   line-height: var(--md-sys-typescale-title-medium-line-height);
 }
 
-.panelActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.panelSettings .link {
+  gap: 12px;
+  text-align: start;
+}
+
+.panelSettings .link svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
 }
 
 @media (max-width: 1099px) {
@@ -184,7 +211,7 @@
 }
 
 @media (max-width: 599px) {
-  .create [aria-hidden='true'] {
+  .create svg {
     display: none;
   }
 }

@@ -53,7 +53,6 @@
     "invalidEmailMessage": "Please enter a valid email address.",
     "failedMessage": "Something went wrong — please try again.",
     "socialAria": "Navigation",
-    "sourceAria": "Source code",
     "github": "GitHub"
   },
   "auth": {
