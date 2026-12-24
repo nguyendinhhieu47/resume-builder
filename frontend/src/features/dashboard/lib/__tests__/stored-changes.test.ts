@@ -18,7 +18,8 @@ const { resolveMigratedDocumentId } = await import('../../../../lib/workspace/do
 const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts');
 const { ensureSession } = await import('../../../../lib/auth/ensure-session.ts');
 const { createDocumentChanger } = await import('../document-changer.ts');
-const { sendChange } = await import('../send-change.ts');
+const { readServerDocument, sendChange } = await import('../send-change.ts');
+const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
 
 const ANN = { id: 'ann', rememberMe: true };
 const ACTIONS: StoredChange[] = [
@@ -38,7 +39,9 @@ function setUp(t: TestContext) {
   const browser = stubBrowser(t);
   const server = stubServer(browser);
   const shown = { active: [] as string[], trashed: [] as string[] };
+  let owner: ReturnType<typeof createWorkOwner> | undefined;
   const load = async () => {
+    owner = createWorkOwner();
     const active = await repo.fetchWorkspaceDocuments(false);
     shown.active = active.map((doc) => doc.title).sort();
     shown.trashed = (await repo.fetchWorkspaceDocuments(true)).map((doc) => doc.title).sort();
@@ -47,7 +50,7 @@ function setUp(t: TestContext) {
   const change = createDocumentChanger({
     ensureSession,
     resolveId: resolveMigratedDocumentId,
-    send: sendChange,
+    send: (id, change: StoredChange) => sendChange(id, change, owner),
     load,
     onBusyChange: () => {},
   });
@@ -136,6 +139,56 @@ test('a restore the server refuses leaves the trashed copy as it is', async (t) 
   assert.equal(result.status === 'failed' && (result.error as { code?: string }).code, 'GUEST_QUOTA_EXCEEDED');
   assert.deepEqual(repo.getLocalDocuments().find((doc) => doc.id === id), before);
   assert.deepEqual(shown.trashed, ['Bỏ']);
+});
+
+test('a list that is open when somebody else signs in changes nothing in their name', async (t) => {
+  for (const isOnlyHere of [false, true]) {
+    const { browser, server, load, change, make } = setUp(t);
+    server.signIn(ANN);
+    if (isOnlyHere) server.before = (method) => (method === 'POST' ? { status: 503 } : undefined);
+    const { id } = await make('Của Ann');
+    await load();
+    server.before = null;
+    const annOwner = createWorkOwner();
+    const stored = browser.local.getItem('ezcv_user:ann:documents_v1');
+    server.signIn({ id: 'bob', rememberMe: true });
+    const before = browser.requests.length;
+    for (const action of [...ACTIONS, { type: 'restore' } as const]) {
+      assert.equal((await change(id, action)).status, 'signed-out', action.type);
+    }
+    await assert.rejects(readServerDocument(id, annOwner), { status: 401 });
+    await assert.rejects(
+      repo.createWorkspaceDocument({ docType: 'cover_letter', title: 'Thư', linkedResumeId: id, content: {} as never }, annOwner),
+      { status: 401 },
+    );
+    assert.deepEqual(browser.requests.slice(before), []);
+    assert.equal(browser.local.getItem('ezcv_user:ann:documents_v1'), stored);
+    assert.equal(browser.local.getItem('ezcv_user:bob:documents_v1'), null);
+
+    // The list is read again, for Bob.
+    assert.deepEqual((await load()).length, 0);
+    clearAllWorkspaceClientData();
+  }
+});
+
+test('an answer to the one who asked is not stored for the one who is here by then', async (t) => {
+  const { browser, server, load, make } = setUp(t);
+  server.signIn(ANN);
+  const { id } = await make('Của Ann');
+  await load();
+  const owner = createWorkOwner();
+  for (const ask of [() => sendChange(id, { type: 'share', isPublic: true }, owner), () => readServerDocument(id, owner)]) {
+    server.signIn(ANN);
+    const respond = browser.respond;
+    browser.respond = (...args) => {
+      const answer = respond(...args);
+      server.signIn({ id: 'bob', rememberMe: true });
+      return answer;
+    };
+    await ask().catch(() => null);
+    browser.respond = respond;
+    assert.equal(browser.local.getItem('ezcv_user:bob:documents_v1'), null);
+  }
 });
 
 test('a CV that is only here is sent for what the server has to do', async (t) => {

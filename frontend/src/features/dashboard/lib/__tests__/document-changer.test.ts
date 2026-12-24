@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { StoredDocumentRecord } from '../../../../lib/workspace/types.ts';
+import type { StoredChange } from '../action-result.ts';
 import { createDocumentChanger, type ChangeSteps } from '../document-changer.ts';
 import { makeDoc } from './make-doc.ts';
 
@@ -9,11 +10,11 @@ const signedOut = { status: 401 };
 const outage = { status: 503, code: 'AUTH_UNAVAILABLE' };
 
 /** A changer over a small store. `calls` has what was called, in order. */
-function setUp(steps: Partial<ChangeSteps> = {}) {
+function setUp(steps: Partial<ChangeSteps<StoredChange>> = {}) {
   const calls: string[] = [];
   const busy: string[][] = [];
   let stored: StoredDocumentRecord[] = [makeDoc('a'), makeDoc('b')];
-  const change = createDocumentChanger({
+  const change = createDocumentChanger<StoredChange>({
     ensureSession: async () => void calls.push('session'),
     resolveId: (id) => id,
     send: async (id, { type }) => {
@@ -117,7 +118,7 @@ test('free again after a failure', async () => {
 });
 
 test('tells whether the server has it, also when it was sent with the list', async () => {
-  const isSentOf = async (steps: Partial<ChangeSteps>) => {
+  const isSentOf = async (steps: Partial<ChangeSteps<StoredChange>>) => {
     const result = await setUp(steps).change('a', { type: 'rename', title: 'x' });
     return result.status === 'done' && result.isSent;
   };
@@ -125,7 +126,7 @@ test('tells whether the server has it, also when it was sent with the list', asy
   assert.equal(await isSentOf({ send: async () => ({ id: 'a', isSent: true }) }), true);
   assert.equal(await isSentOf({ send: async () => ({ id: 'a', isSent: false }) }), false);
   let isMoved = false;
-  const moves: Partial<ChangeSteps> = {
+  const moves: Partial<ChangeSteps<StoredChange>> = {
     send: async () => ({ id: 'a', isSent: false }),
     load: async () => ((isMoved = true), []),
     resolveId: (id) => (isMoved ? `server-${id}` : id),

@@ -2,25 +2,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { apiClient } from '@/lib/api-client';
-import { serverDocumentId } from '@/lib/workspace/document-actions';
 import { hasActiveClientSession, hasRegisteredSession, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { isSignedOut } from '../lib/action-result';
 import { readSharing, type SharingState } from '../lib/sharing';
-
-async function fetchSharing(listedId: string, onRead: (doc: StoredDocumentRecord) => void): Promise<SharingState> {
-  return readSharing({
-    hasSession: hasActiveClientSession,
-    hasAccount: hasRegisteredSession,
-    fetch: async () => {
-      const id = encodeURIComponent(await serverDocumentId(listedId));
-      const doc = await apiClient<StoredDocumentRecord>(`/documents/${id}`, { cache: 'no-store' });
-      onRead(doc);
-      return doc;
-    },
-  });
-}
 
 /**
  * How a document is shared, as the server last said. `check` is `checking` until it has answered
@@ -29,8 +14,8 @@ async function fetchSharing(listedId: string, onRead: (doc: StoredDocumentRecord
 export function useShareState(
   id: string,
   isBusy: boolean,
-  /** Gets the document as just read, for the list to show the same. */
-  onRead: (doc: StoredDocumentRecord) => void,
+  /** Reads the document as the server has it. */
+  read: (id: string) => Promise<StoredDocumentRecord>,
   onSignedOut: () => void,
 ) {
   const [sharing, setSharing] = useState<SharingState | null>(null);
@@ -40,7 +25,11 @@ export function useShareState(
     // A change on its way would make the answer old at once.
     if (check !== 'checking' || isBusy) return;
     let isCurrent = true;
-    fetchSharing(id, onRead).then(
+    readSharing({
+      hasSession: hasActiveClientSession,
+      hasAccount: hasRegisteredSession,
+      fetch: () => read(id),
+    }).then(
       (next) => {
         if (!isCurrent) return;
         setSharing(next);
@@ -55,7 +44,7 @@ export function useShareState(
     return () => {
       isCurrent = false;
     };
-  }, [id, isBusy, check, onRead, onSignedOut]);
+  }, [id, isBusy, check, read, onSignedOut]);
 
   /** Takes what the server answered to a change. */
   const confirm = useCallback((doc: StoredDocumentRecord) => {

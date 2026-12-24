@@ -24,16 +24,23 @@ import {
 } from './types';
 import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
-/** Rejects when the server refuses it, or when neither the server nor this browser could keep it. */
-export async function createWorkspaceDocument(params: {
+interface NewDocument {
   docType: 'resume' | 'cover_letter';
   title: string;
   templateId?: string;
   linkedResumeId?: string | null;
   designConfig?: DesignConfig;
   content: CvContent | CoverLetterContent;
-}): Promise<StoredDocumentRecord> {
-  const owner = createWorkOwner();
+}
+
+/**
+ * Rejects when the server refuses it, when neither the server nor this browser could keep it, or
+ * when the `owner` is not here any more.
+ */
+export async function createWorkspaceDocument(
+  params: NewDocument,
+  owner: WorkOwner = createWorkOwner(),
+): Promise<StoredDocumentRecord> {
   await ensureSession();
   checkAuthor(owner);
 

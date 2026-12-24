@@ -24,18 +24,19 @@ interface Target {
   id: string;
   /** This browser's record, when the server does not have the document. */
   onlyHere: StoredDocumentRecord | undefined;
-  owner: WorkOwner;
 }
 
-/** Runs an action for whoever is here; for a guest whose session ran out, once more as the next. */
-async function act<T>(listedId: string, action: (target: Target) => Promise<T>): Promise<T> {
-  const owner = createWorkOwner();
+/**
+ * Runs an action for the `owner`, who has the list open, and rejects when they are not here any
+ * more; for a guest whose session ran out, once more as the next.
+ */
+async function act<T>(listedId: string, owner: WorkOwner, action: (target: Target) => Promise<T>): Promise<T> {
   const run = async () => {
     await ensureSession();
     checkAuthor(owner);
     const id = resolveMigratedDocumentId(listedId);
     const local = getLocalDocuments().find((doc) => doc.id === id);
-    return action({ id, onlyHere: local && isOnlyHere(local) ? local : undefined, owner });
+    return action({ id, onlyHere: local && isOnlyHere(local) ? local : undefined });
   };
   try {
     return await run();
@@ -91,15 +92,15 @@ async function trySend(id: string, owner: WorkOwner): Promise<StoredAction> {
 }
 
 /** The id the server knows a document by. One that is only here is sent first, or this rejects. */
-export function serverDocumentId(listedId: string): Promise<string> {
-  return act(listedId, async ({ id, onlyHere, owner }) => {
+export function serverDocumentId(listedId: string, owner = createWorkOwner()): Promise<string> {
+  return act(listedId, owner, async ({ id, onlyHere }) => {
     if (!onlyHere) return id;
     return (await sendNewDocument(id, owner))?.to ?? id;
   });
 }
 
-export function softDeleteWorkspaceDocument(listedId: string): Promise<void> {
-  return act(listedId, async ({ id: localId, onlyHere, owner }) => {
+export function softDeleteWorkspaceDocument(listedId: string, owner = createWorkOwner()): Promise<void> {
+  return act(listedId, owner, async ({ id: localId, onlyHere }) => {
     let id = localId;
     let isOnServer = !onlyHere;
     if (onlyHere?.localEdit?.create?.body && hasActiveClientSession()) {
@@ -120,8 +121,8 @@ export function softDeleteWorkspaceDocument(listedId: string): Promise<void> {
 }
 
 /** One that was only here is sent when that is possible. */
-export function restoreWorkspaceDocument(listedId: string): Promise<StoredAction> {
-  return act(listedId, async ({ id, onlyHere, owner }) => {
+export function restoreWorkspaceDocument(listedId: string, owner = createWorkOwner()): Promise<StoredAction> {
+  return act(listedId, owner, async ({ id, onlyHere }) => {
     if (onlyHere) {
       changeLocal(id, (doc) => ({ ...doc, deletedAt: null, updatedAt: new Date().toISOString() }));
       return trySend(id, owner);
@@ -135,8 +136,8 @@ export function restoreWorkspaceDocument(listedId: string): Promise<StoredAction
   });
 }
 
-export function renameWorkspaceDocument(listedId: string, title: string): Promise<StoredAction> {
-  return act(listedId, async ({ id, onlyHere, owner }) => {
+export function renameWorkspaceDocument(listedId: string, title: string, owner = createWorkOwner()): Promise<StoredAction> {
+  return act(listedId, owner, async ({ id, onlyHere }) => {
     if (onlyHere) {
       const next = applyUnsentPatch(id, onlyHere, { title });
       if (next) {
@@ -151,8 +152,8 @@ export function renameWorkspaceDocument(listedId: string, title: string): Promis
   });
 }
 
-export function duplicateWorkspaceDocument(listedId: string): Promise<StoredDocumentRecord> {
-  return act(listedId, async ({ id: localId, onlyHere, owner }) => {
+export function duplicateWorkspaceDocument(listedId: string, owner = createWorkOwner()): Promise<StoredDocumentRecord> {
+  return act(listedId, owner, async ({ id: localId, onlyHere }) => {
     if (onlyHere && !hasActiveClientSession()) return duplicateHere(onlyHere);
     const id = onlyHere ? ((await sendNewDocument(localId, owner))?.to ?? localId) : localId;
     const { answer, isCurrent } = await ask<StoredDocumentRecord>(owner, `${pathOf(id)}/duplicate`, {

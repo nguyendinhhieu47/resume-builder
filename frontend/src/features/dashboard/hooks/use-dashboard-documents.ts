@@ -16,12 +16,13 @@ import {
 } from '@/lib/workspace-store';
 import { isOnlyHere } from '@/lib/workspace/new-documents';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
+import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { failureReason, isSignedOut, type StoredChange } from '../lib/action-result';
 import { createDocumentChanger, type ChangeResult } from '../lib/document-changer';
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
-import { sendChange } from '../lib/send-change';
+import { readServerDocument, sendChange } from '../lib/send-change';
 import { mirrorServerDocument } from '../lib/server-document';
 import { withServerDocument, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
@@ -44,11 +45,26 @@ interface Outcome {
   undo?: (id: string) => void;
 }
 
+interface OwnedChange {
+  change: StoredChange;
+  /** Whose list it was made in. */
+  owner: WorkOwner;
+}
+
+/** Another account is here, or what a guest had was not kept. */
+const isElsewhere = (owner: WorkOwner | null) => {
+  const access = owner?.access();
+  return access === 'other-account' || access === 'discarded';
+};
+
 /**
  * The documents of the dashboard and everything that changes them. Each action tells how it went,
  * runs once at a time, and leaves the list as it is stored.
+ *
+ * `onOwnerChange` is called when the list becomes that of somebody else, who signed in in another
+ * tab; it must not change between renders.
  */
-export function useDashboardDocuments() {
+export function useDashboardDocuments(onOwnerChange: () => void) {
   const t = useTranslations('workspace.dashboard');
   const tWorkspace = useTranslations('common.workspace');
   const locale = useLocale();
@@ -66,17 +82,19 @@ export function useDashboardDocuments() {
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
   const lastLoad = useRef(0);
   const isCreatingNow = useRef(false);
-
-  const leaveSignedOut = useCallback(() => {
-    clearWorkspaceFor('expired');
-    router.replace('/login');
-  }, [router]);
+  /** Whose list is on screen. What is done in it is done for them, whoever is here by then. */
+  const listOwner = useRef<WorkOwner>(null);
+  const ownerOf = useCallback(() => listOwner.current ?? createWorkOwner(), []);
 
   /** Reads what is stored and shows it, unless a later call has started. */
   const load = useCallback(async (): Promise<StoredDocumentRecord[]> => {
     const call = ++lastLoad.current;
+    const owner = createWorkOwner();
     const show = (part: Partial<Lists>) => {
-      if (call === lastLoad.current) setLists((shown) => ({ ...shown, ...part, loadedAt: new Date() }));
+      if (call !== lastLoad.current) return;
+      if (isElsewhere(listOwner.current)) onOwnerChange();
+      listOwner.current = owner;
+      setLists((shown) => ({ ...shown, ...part, loadedAt: new Date() }));
     };
     const idsHere = (docs: StoredDocumentRecord[]) => new Set(docs.filter(isOnlyHere).map((doc) => doc.id));
     const active = await fetchWorkspaceDocuments(false);
@@ -84,20 +102,36 @@ export function useDashboardDocuments() {
     const trashed = await fetchWorkspaceDocuments(true);
     show({ trashed, onlyHereIds: idsHere([...active, ...trashed]) });
     return active;
-  }, []);
+  }, [onOwnerChange]);
 
-  /** A document read on its own, newer than the list and the local copy. */
-  const showServerDocument = useCallback((doc: StoredDocumentRecord) => {
-    const record = mirrorServerDocument(doc);
-    setLists((shown) => (shown.active ? { ...shown, active: withServerDocument(shown.active, record) } : shown));
-  }, []);
+  /** The author of the list is not here: whoever is gets their own list, or the sign-in page. */
+  const leaveSignedOut = useCallback(() => {
+    if (!isElsewhere(listOwner.current)) {
+      clearWorkspaceFor('expired');
+      router.replace('/login');
+      return;
+    }
+    notify(t('otherAccount'));
+    load().catch(() => setLoadFailed(true));
+  }, [load, notify, router, t]);
 
-  const changer = useRef<ReturnType<typeof createDocumentChanger>>(null);
-  const change = (id: string, request: StoredChange): Promise<ChangeResult> => {
-    changer.current ??= createDocumentChanger({
+  /** Reads one document, newer than the list and the local copy, and shows it in the list too. */
+  const readDocument = useCallback(
+    async (listedId: string): Promise<StoredDocumentRecord> => {
+      const doc = await readServerDocument(listedId, ownerOf());
+      const record = mirrorServerDocument(doc);
+      setLists((shown) => (shown.active ? { ...shown, active: withServerDocument(shown.active, record) } : shown));
+      return doc;
+    },
+    [ownerOf],
+  );
+
+  const changer = useRef<ReturnType<typeof createDocumentChanger<OwnedChange>>>(null);
+  const change = (id: string, request: OwnedChange): Promise<ChangeResult> => {
+    changer.current ??= createDocumentChanger<OwnedChange>({
       ensureSession,
       resolveId: resolveMigratedDocumentId,
-      send: sendChange,
+      send: (sentId, { change: asked, owner }) => sendChange(sentId, asked, owner),
       load,
       onBusyChange: setBusyIds,
     });
@@ -125,6 +159,7 @@ export function useDashboardDocuments() {
   }, [loadOrSay]);
 
   const failureText = (error: unknown, fallback: string): string => {
+    if (isSignedOut(error)) return t('otherAccount');
     const reason = failureReason(error);
     if (reason === 'guest-full') return t('guestFull');
     return reason === 'guest-share' ? t('shareNeedsAccount') : fallback;
@@ -145,8 +180,9 @@ export function useDashboardDocuments() {
     id: string,
     request: StoredChange,
     { done, doneHere = done, failed, undo }: Outcome,
+    owner = ownerOf(),
   ): Promise<boolean> => {
-    const result = await change(id, request);
+    const result = await change(id, { change: request, owner });
     if (result.status === 'done') {
       notify(result.isSent ? done : doneHere, undo ? { label: t('undo'), onAction: () => undo(result.id) } : undefined);
     } else if (result.status === 'signed-out') leaveSignedOut();
@@ -155,19 +191,19 @@ export function useDashboardDocuments() {
     return result.status === 'done';
   };
 
-  const restore = (id: string) =>
+  const restore = (id: string, owner?: WorkOwner) =>
     changeAndSay(
       id,
       { type: 'restore' },
       { done: t('restoreDone'), doneHere: t('restoreDoneHere'), failed: t('restoreFailed') },
+      owner,
     );
 
-  const trash = (id: string) =>
-    changeAndSay(
-      id,
-      { type: 'trash' },
-      { done: t('trashDone'), failed: t('trashFailed'), undo: (storedId) => void restore(storedId) },
-    );
+  const trash = (id: string) => {
+    const owner = ownerOf();
+    const undo = (storedId: string) => void restore(storedId, owner);
+    return changeAndSay(id, { type: 'trash' }, { done: t('trashDone'), failed: t('trashFailed'), undo }, owner);
+  };
 
   const duplicate = (id: string) =>
     changeAndSay(
@@ -184,14 +220,14 @@ export function useDashboardDocuments() {
     );
 
   /**
-   * Returns the stored document, or `null` when the session is over and the page is being left. The
+   * Returns the stored document, or `null` when the session is over and the list is being left. The
    * dialog shows an error itself, so this throws one with a translated message.
    */
   const updateSharing = async (
     listedId: string,
     patch: SharePatch,
   ): Promise<StoredDocumentRecord | null> => {
-    const result = await change(listedId, { type: 'share', ...patch });
+    const result = await change(listedId, { change: { type: 'share', ...patch }, owner: ownerOf() });
     if (result.status === 'signed-out') {
       leaveSignedOut();
       return null;
@@ -204,26 +240,27 @@ export function useDashboardDocuments() {
 
   /**
    * Creates one document and opens it. After a success nothing else can be created: the editor is
-   * on its way. Errors other than a sign-out are the caller's to show. Returns `false` when another
-   * one is being created.
+   * on its way. Errors are the caller's to show, unless the page is being left. Returns `false`
+   * when another one is being created.
    */
   const create = async (
     kind: 'resume' | 'letter',
-    make: () => Promise<StoredDocumentRecord>,
+    make: (owner: WorkOwner) => Promise<StoredDocumentRecord>,
     done: string,
   ): Promise<boolean> => {
     if (isCreatingNow.current) return false;
     isCreatingNow.current = true;
     setCreating(kind);
     try {
-      const doc = await make();
+      const doc = await make(ownerOf());
       notify(done);
       router.push(editorHref(doc));
     } catch (error) {
       isCreatingNow.current = false;
       setCreating(null);
-      if (!isSignedOut(error)) throw error;
-      leaveSignedOut();
+      const isGone = isSignedOut(error);
+      if (isGone) leaveSignedOut();
+      if (!isGone || isElsewhere(listOwner.current)) throw error;
     }
     return true;
   };
@@ -235,12 +272,10 @@ export function useDashboardDocuments() {
     try {
       await create(
         'resume',
-        () =>
-          createResumeFromChoice(choice, {
-            uiLocale: locale,
-            blankTitle: t('blankResumeTitle'),
-            resumeCount: countDocuments(active).resume,
-          }),
+        (owner) => {
+          const resumeCount = countDocuments(active).resume;
+          return createResumeFromChoice(choice, { uiLocale: locale, blankTitle: t('blankResumeTitle'), resumeCount }, owner);
+        },
         t('createResumeDone'),
       );
     } catch (error) {
@@ -252,17 +287,20 @@ export function useDashboardDocuments() {
 
   const createLetter = async (): Promise<void> => {
     const resume = active.find((doc) => doc.docType === 'resume');
-    const make = async () => {
+    const make = async (owner: WorkOwner) => {
       // Before the link to the résumé, whose id this can change.
       await ensureSession();
-      return createWorkspaceDocument({
-        docType: 'cover_letter',
-        title: `${t('defaultCoverLetterTitle')} (${countDocuments(active).cover_letter + 1})`,
-        templateId: resume?.templateId || 'harvard-ats-clean',
-        linkedResumeId: resume ? resolveMigratedDocumentId(resume.id) : null,
-        designConfig: resume?.designConfig,
-        content: createDefaultCoverLetterContent(),
-      });
+      return createWorkspaceDocument(
+        {
+          docType: 'cover_letter',
+          title: `${t('defaultCoverLetterTitle')} (${countDocuments(active).cover_letter + 1})`,
+          templateId: resume?.templateId || 'harvard-ats-clean',
+          linkedResumeId: resume ? resolveMigratedDocumentId(resume.id) : null,
+          designConfig: resume?.designConfig,
+          content: createDefaultCoverLetterContent(),
+        },
+        owner,
+      );
     };
     try {
       await create('letter', make, t('createLetterDone'));
@@ -273,14 +311,17 @@ export function useDashboardDocuments() {
 
   /** Throws an error with a translated message, which the dialog shows. */
   const importResume = async (draft: ImportedCvDraft, title: string): Promise<void> => {
-    const make = () =>
-      createWorkspaceDocument({
-        docType: 'resume',
-        title: title.trim() || draft.title,
-        templateId: draft.templateId || 'harvard-ats-clean',
-        designConfig: draft.designConfig,
-        content: draft.content,
-      });
+    const make = (owner: WorkOwner) =>
+      createWorkspaceDocument(
+        {
+          docType: 'resume',
+          title: title.trim() || draft.title,
+          templateId: draft.templateId || 'harvard-ats-clean',
+          designConfig: draft.designConfig,
+          content: draft.content,
+        },
+        owner,
+      );
     let isStarted: boolean;
     try {
       isStarted = await create('resume', make, t('importDone'));
@@ -305,7 +346,7 @@ export function useDashboardDocuments() {
     duplicate,
     rename,
     updateSharing,
-    showServerDocument,
+    readDocument,
     createResume,
     createLetter,
     importResume,

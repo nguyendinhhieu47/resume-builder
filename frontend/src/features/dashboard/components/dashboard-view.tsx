@@ -65,11 +65,13 @@ export function DashboardView() {
   const isTrash = filter === 'trash';
 
   const user = useSyncExternalStore(subscribeClientSession, getClientSessionSnapshot, getServerSessionSnapshot);
-  const documents = useDashboardDocuments();
   const applications = useApplicationsSummary();
   const [layout, setLayout] = useDashboardLayout();
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  /** The document of the dialog is gone: the list is somebody else's now. */
+  const closeDocumentDialog = useCallback(() => setDialog((open) => (open && 'doc' in open ? null : open)), []);
+  const documents = useDashboardDocuments(closeDocumentDialog);
   const documentsRef = useRef<HTMLElement>(null);
 
   const { active, trashed, loadedAt, creating, busyIds, onlyHereIds } = documents;
@@ -244,7 +246,7 @@ export function DashboardView() {
           isBusy={busyIds.has(dialog.doc.id)}
           onClose={() => setDialog(null)}
           onSave={documents.updateSharing}
-          onRead={documents.showServerDocument}
+          read={documents.readDocument}
           onSignedOut={documents.leaveSignedOut}
         />
       ) : null}
