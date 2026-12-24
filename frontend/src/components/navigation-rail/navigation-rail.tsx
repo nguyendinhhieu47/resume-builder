@@ -9,6 +9,8 @@ import styles from './navigation-rail.module.css';
 
 export interface NavigationRailProps {
   items: NavigationItem[];
+  /** Destinations at the bottom, above the footer. */
+  bottomItems?: NavigationItem[];
   activeId: string;
   fab?: ReactNode;
   header?: ReactNode;
@@ -20,6 +22,7 @@ export interface NavigationRailProps {
 /** The vertical navigation of wide screens. */
 export function NavigationRail({
   items,
+  bottomItems,
   activeId,
   fab,
   header,
@@ -31,14 +34,25 @@ export function NavigationRail({
     <nav className={cx(styles.rail, className)} aria-label={ariaLabel}>
       {header}
       {fab}
-      <ul className={styles.list}>
-        {items.map((item) => (
-          <li key={item.id}>
-            <NavigationControl item={item} isActive={item.id === activeId} />
-          </li>
-        ))}
-      </ul>
-      {footer ? <div className={styles.footer}>{footer}</div> : null}
+      <RailList items={items} activeId={activeId} />
+      {bottomItems || footer ? (
+        <div className={styles.bottom}>
+          {bottomItems ? <RailList items={bottomItems} activeId={activeId} /> : null}
+          {footer}
+        </div>
+      ) : null}
     </nav>
+  );
+}
+
+function RailList({ items, activeId }: { items: NavigationItem[]; activeId: string }) {
+  return (
+    <ul className={styles.list}>
+      {items.map((item) => (
+        <li key={item.id}>
+          <NavigationControl item={item} isActive={item.id === activeId} />
+        </li>
+      ))}
+    </ul>
   );
 }

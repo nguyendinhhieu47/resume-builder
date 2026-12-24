@@ -1,5 +1,6 @@
-/* Shared by Button (state from React Aria's data attributes) and LinkButton (state from
-   :hover and :active), so every state selector names both. */
+/* Shared by Button (state from React Aria's data attributes), LinkButton and NativeButton (state
+   from :hover and :active), so every state selector names them all. :where keeps the native ones
+   as specific as the link ones. */
 
 .button {
   --button-container-color: var(--md-sys-color-primary);
@@ -93,33 +94,33 @@
 }
 
 /* ── States ───────────────────────────────────────────────── */
-.button:is([data-hovered], a:hover) {
+.button:is([data-hovered], a:hover, button:where([data-native]:not([aria-disabled='true'], :disabled)):hover) {
   background-color: color-mix(in srgb, var(--button-container-color), var(--button-content-color) var(--md-sys-state-hover-opacity));
   box-shadow: var(--button-hover-shadow);
 }
 
-.button:is([data-focus-visible], a:focus-visible) {
+.button:is([data-focus-visible], a:focus-visible, button:where([data-native]):focus-visible) {
   background-color: color-mix(in srgb, var(--button-container-color), var(--button-content-color) var(--md-sys-state-focus-opacity));
 }
 
-.button:is([data-pressed], a:active) {
+.button:is([data-pressed], a:active, button:where([data-native]:not([aria-disabled='true'], :disabled)):active) {
   background-color: color-mix(in srgb, var(--button-container-color), var(--button-content-color) var(--md-sys-state-pressed-opacity));
   border-radius: var(--button-pressed-radius);
   box-shadow: var(--button-shadow);
 }
 
-.button[data-disabled] {
+.button:is([data-disabled], :disabled) {
   --button-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
   --button-shadow: var(--md-sys-elevation-level0);
 
   cursor: default;
 }
 
-.button[data-disabled]:not(.text, .outlined) {
+.button:is([data-disabled], :disabled):not(.text, .outlined) {
   --button-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
 }
 
-.button[data-disabled].outlined {
+.button:is([data-disabled], :disabled).outlined {
   --button-outline-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
 }
 
@@ -187,7 +188,7 @@
 }
 
 @media (forced-colors: active) {
-  .button[data-disabled] {
+  .button:is([data-disabled], :disabled) {
     border-color: GrayText;
     color: GrayText;
   }

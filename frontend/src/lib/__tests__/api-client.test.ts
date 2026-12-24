@@ -272,3 +272,57 @@ test('a 401 is never a retry case', async () => {
     }
   );
 });
+
+/** A 401 from the API, then whatever the refresh route does. */
+const expiredSession = (refresh: () => Response) => (url: string) =>
+  url === '/api/auth/refresh' ? refresh() : json(401, { code: 'UNAUTHORIZED' });
+
+const rejectsWith = (status: number, code: string) => (err: unknown) =>
+  err instanceof ApiError && err.status === status && err.code === code;
+
+const outage: [string, () => Response][] = [
+  ['503', () => json(503, { code: 'AUTH_UNAVAILABLE' })],
+  ['500', () => json(500, {})],
+  ['429', () => json(429, { code: 'RATE_LIMITED' })],
+  [
+    'a rejected fetch',
+    () => {
+      throw new TypeError('fetch failed');
+    },
+  ],
+];
+
+for (const [name, refresh] of outage) {
+  test(`a 401 whose refresh answers ${name} is "unavailable", not "signed out"`, async () => {
+    for (const method of ['GET', 'POST']) {
+      await inBrowser(expiredSession(refresh), async (calls) => {
+        await assert.rejects(
+          apiClient('/documents', { method, sleep: noSleep, headers: { 'Idempotency-Key': 'k' } }),
+          rejectsWith(503, 'AUTH_UNAVAILABLE')
+        );
+        // One request, one refresh: the retry policy neither repeats it nor replays the write.
+        assert.deepEqual(
+          calls.map((c) => c.url),
+          ['/api/v1/documents', '/api/auth/refresh']
+        );
+      });
+    }
+  });
+}
+
+test('a refused refresh still throws the 401', async () => {
+  await inBrowser(expiredSession(() => json(401, { code: 'REFRESH_EXPIRED' })), async () => {
+    await assert.rejects(apiClient('/documents'), rejectsWith(401, 'UNAUTHORIZED'));
+  });
+});
+
+test('calls that expire together share one refresh and its outcome', async () => {
+  await inBrowser(expiredSession(() => json(503, {})), async (calls) => {
+    const unavailable = rejectsWith(503, 'AUTH_UNAVAILABLE');
+    await Promise.all([
+      assert.rejects(apiClient('/documents'), unavailable),
+      assert.rejects(apiClient('/applications'), unavailable),
+    ]);
+    assert.equal(calls.filter((c) => c.url === '/api/auth/refresh').length, 1);
+  });
+});

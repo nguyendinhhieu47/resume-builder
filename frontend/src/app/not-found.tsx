@@ -1,30 +1,22 @@
 /**
  * @file not-found.tsx
- * @description Global Not Found (404) page component.
- *
- * Rendered when `notFound()` is invoked or a route does not match.
+ * @description The 404 page, for `notFound()` and unmatched routes.
  */
 
-import Link from 'next/link';
 import React from 'react';
+import { SearchX } from 'lucide-react';
+import { getTranslations } from 'next-intl/server';
 
-import styles from './error.module.css';
+import { LinkButton } from '@/components/link-button';
 
-/**
- * NotFound component for unmatched routes.
- *
- * @returns React Server Component
- */
-export default function NotFound() {
+import { StatusView } from './status-view';
+
+export default async function NotFound() {
+  const t = await getTranslations('common.general');
+
   return (
-    <div className={styles.errorContainer}>
-      <div className={styles.errorCode}>[HTTP_STATUS_404: RESOURCE_NOT_FOUND]</div>
-      <h2 className={styles.errorMessage}>
-        The requested system route or entity does not exist in the routing table.
-      </h2>
-      <Link href="/" className={styles.retryButton}>
-        Return to Control Center
-      </Link>
-    </div>
+    <StatusView shape="flower" icon={<SearchX />} title={t('notFound')}>
+      <LinkButton href="/">{t('home')}</LinkButton>
+    </StatusView>
   );
 }

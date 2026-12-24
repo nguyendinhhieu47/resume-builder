@@ -6,6 +6,8 @@
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { generateCoverLetterPdfBlob } from '@/lib/pdf-engine/cover-letter-pdf-document';
 
+import { escapeHtml } from './letter-content';
+
 function triggerDownload(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -59,14 +61,14 @@ export function exportCoverLetterWord(letter: CoverLetterDetail): void {
     .sub { color: #4b5563; font-size: 10pt; margin-bottom: 16px; border-bottom: 1px solid #d1d5db; padding-bottom: 10px; }
     p { margin: 0 0 12px 0; text-align: justify; }
   </style></head><body>
-    <h1>${c.sender.fullName}</h1>
-    <div class="sub">${[c.sender.title, c.sender.email, c.sender.phone, c.sender.location].filter(Boolean).join(' | ')}</div>
-    <p>${c.date}</p>
-    <p><strong>${c.recipient.name}</strong><br/>${c.recipient.title}<br/>${c.recipient.company}<br/>${c.recipient.address}</p>
-    ${c.subject ? `<p><strong>RE: ${c.subject}</strong></p>` : ''}
-    <p>${c.greeting}</p>
-    ${c.paragraphs.map((p) => `<p>${p}</p>`).join('')}
-    <p>${c.signOff}<br/><br/><strong>${c.sender.fullName}</strong></p>
+    <h1>${escapeHtml(c.sender.fullName)}</h1>
+    <div class="sub">${[c.sender.title, c.sender.email, c.sender.phone, c.sender.location].filter(Boolean).map(escapeHtml).join(' | ')}</div>
+    <p>${escapeHtml(c.date)}</p>
+    <p><strong>${escapeHtml(c.recipient.name)}</strong><br/>${escapeHtml(c.recipient.title)}<br/>${escapeHtml(c.recipient.company)}<br/>${escapeHtml(c.recipient.address)}</p>
+    ${c.subject ? `<p><strong>RE: ${escapeHtml(c.subject)}</strong></p>` : ''}
+    <p>${escapeHtml(c.greeting)}</p>
+    ${c.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}
+    <p>${escapeHtml(c.signOff)}<br/><br/><strong>${escapeHtml(c.sender.fullName)}</strong></p>
   </body></html>`;
 
   triggerDownload(

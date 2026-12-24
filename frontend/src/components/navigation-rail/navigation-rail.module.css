@@ -17,6 +17,11 @@
   gap: 12px;
 }
 
-.footer {
+.bottom {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+  gap: 12px;
   margin-top: auto;
 }

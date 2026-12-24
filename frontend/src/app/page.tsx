@@ -1,10 +1,4 @@
-/**
- * @file page.tsx
- * @description Home Page (Portfolio & Engineering Workbench Overview).
- *
- * 100% Server Component in the Thin Routing Layer.
- * Renders the tactile schematic PortfolioPage feature component.
- */
+/** The home page. */
 
 import type { Metadata } from 'next';
 import React from 'react';

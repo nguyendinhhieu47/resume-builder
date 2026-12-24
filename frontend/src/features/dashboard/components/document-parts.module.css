@@ -1,0 +1,97 @@
+/* What a card in the grid and a row in the list share. Both sit on a Card with a status. */
+
+/* Twice the class: these win over the component's own whatever the order of the stylesheets. */
+.badge.badge {
+  flex: none;
+  gap: 4px;
+  padding: 4px 12px;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+}
+
+.badge svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.title {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.link {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* The link covers its card. The clipped title is not positioned, so it does not clip this. */
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: var(--md-sys-focus-ring-width) solid currentColor;
+  outline-offset: calc(-1 * var(--md-sys-focus-ring-width) - 2px);
+  border-radius: var(--document-ring-radius);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+/* Above the link that covers the card. */
+.menuButton.menuButton {
+  --icon-button-content-color: var(--on-status-container);
+
+  z-index: 1;
+}
+
+.preview {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  background-color: var(--ezcv-paper);
+  color: var(--ezcv-paper-placeholder);
+  /* It lies over the card's link: presses go through to it. */
+  pointer-events: none;
+}
+
+.preview img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: var(--md-sys-typescale-title-medium-size);
+  }
+}
+
+@media (forced-colors: active) {
+  .preview {
+    border: 1px solid CanvasText;
+  }
+}

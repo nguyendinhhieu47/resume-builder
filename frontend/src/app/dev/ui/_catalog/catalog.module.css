@@ -183,3 +183,28 @@
 .wide {
   align-self: stretch;
 }
+
+.editorFrame {
+  height: 560px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.editorFull {
+  position: fixed;
+  inset: 0;
+  z-index: var(--md-sys-z-index-modal);
+}
+
+.editorRows {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.editorPaper {
+  flex: 1;
+  margin: 24px;
+  padding: 24px;
+  background-color: var(--ezcv-paper);
+  color: var(--ezcv-paper-ink);
+}

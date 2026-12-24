@@ -201,7 +201,7 @@ export async function createWorkspaceDocument(params: {
     slug,
     templateId: params.templateId ?? 'harvard-ats-clean',
     status: 'draft',
-    atsScore: params.docType === 'resume' ? 80 : null,
+    atsScore: null,
     designConfig: params.designConfig,
     content: params.content,
     isPublic: false,

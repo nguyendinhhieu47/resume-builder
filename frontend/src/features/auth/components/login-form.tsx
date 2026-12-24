@@ -1,25 +1,31 @@
 /**
  * @file login-form.tsx
- * @description Clean, minimalist Client Component for user authentication with optional guest data merge.
+ * @description Sign-in form, with the choice to keep a guest's work in the account.
  */
 
 'use client';
 
-import React, { useEffect, useState, useSyncExternalStore, useTransition } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
+import { Info, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
-import { InfoTooltip } from '@/components';
-import { GuestSummarySchema, type GuestSummary } from '@/contracts/auth.contract';
-import { apiClient } from '@/lib/api-client';
+import { Button } from '@/components/button';
+import { Checkbox } from '@/components/checkbox';
+import { TextField } from '@/components/text-field';
 import {
   getClientSessionSnapshot,
   getServerSessionSnapshot,
   subscribeClientSession,
 } from '@/lib/auth/client-session';
-import { clearGuestMarker } from '@/lib/auth/ensure-session';
-import { loginAction } from '../actions/auth.action';
 
-import styles from './login-form.module.css';
+import { loginAction } from '../actions/auth.action';
+import { validateLogin } from '../lib/auth-form';
+import { FormError, FormNotice } from './form-error';
+import { PasswordField } from './password-field';
+import { useAuthForm } from './use-auth-form';
+import { useGuestMerge } from './use-guest-merge';
+
+import styles from './auth-form.module.css';
 
 export interface LoginFormProps {
   onSuccess?: () => void;
@@ -29,157 +35,106 @@ export interface LoginFormProps {
 export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormProps) {
   const t = useTranslations('common.auth');
   const tAuth = useTranslations('workspace.auth');
+  const [rememberMe, setRememberMe] = useState(false);
+  const mergeHintId = useId();
+  const rememberHintId = useId();
   const sessionUser = useSyncExternalStore(
     subscribeClientSession,
     getClientSessionSnapshot,
     getServerSessionSnapshot
   );
-  const isGuest = Boolean(sessionUser?.isAnonymous);
+  const {
+    view: mergeChoice,
+    isChecked,
+    setChecked,
+    isUnreachable,
+    notice,
+    dismissNotice,
+    checkboxRef,
+    prepare,
+  } = useGuestMerge(Boolean(sessionUser?.isAnonymous));
 
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [guestSummary, setGuestSummary] = useState<GuestSummary | null>(null);
-  const [mergeGuest, setMergeGuest] = useState(true);
-  const [rememberMe, setRememberMe] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [isPending, startTransition] = useTransition();
-
-  useEffect(() => {
-    if (!isGuest) return;
-    let active = true;
-    apiClient<GuestSummary>('/auth/guest/summary', {
-      schema: GuestSummarySchema,
-      cache: 'no-store',
-    })
-      .then((data) => {
-        if (active) setGuestSummary(data);
-      })
-      .catch(() => {
-        // Ignore if offline or guest has no server session yet
-      });
-    return () => {
-      active = false;
-    };
-  }, [isGuest]);
-
-  const hasGuestData =
-    isGuest &&
-    guestSummary !== null &&
-    guestSummary.documentsCount + guestSummary.applicationsCount > 0;
-
-  const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setErrorMessage(null);
-
-    startTransition(async () => {
-      if (isGuest) {
-        clearGuestMarker();
-      }
-      const result = await loginAction({
-        email,
-        password,
-        mergeGuest: hasGuestData ? mergeGuest : false,
-        rememberMe,
-        redirectTo,
-      });
-      if (!result.success) {
-        setErrorMessage(result.error ?? tAuth('invalidCredentials'));
-      } else {
-        onSuccess?.();
-      }
-    });
-  };
+  const { isGuest, isReady, isPending, errors, formError, field, onSubmit } = useAuthForm({
+    initial: { email: '', password: '' },
+    order: ['email', 'password'],
+    validate: validateLogin,
+    prepare,
+    onAttempt: dismissNotice,
+    send: ({ email, password }, mergeGuest) =>
+      loginAction({ email, password, mergeGuest, rememberMe, redirectTo }),
+    fallbackError: 'signInFailed',
+    onSuccess,
+  });
+  const view = isGuest ? mergeChoice : null;
+  const mergeHint = !isChecked
+    ? 'mergeDiscarded'
+    : view?.key === 'mergeUnknown' || isUnreachable
+      ? 'mergeUnknownHint'
+      : 'mergeMoved';
 
   return (
-    <form className={styles.form} onSubmit={handleSubmit} noValidate>
-      {hasGuestData && guestSummary ? (
-        <div className={styles.mergeRow}>
-          <label className={styles.mergeOption}>
-            <input
-              type="checkbox"
-              checked={mergeGuest}
-              onChange={(e) => setMergeGuest(e.target.checked)}
-              disabled={isPending}
-            />
-            <span>{t('mergeOption')}</span>
-          </label>
-          <InfoTooltip
-            icon="info"
-            title={t('mergeTitle', {
-              docs: guestSummary.documentsCount,
-              apps: guestSummary.applicationsCount,
-            })}
-            content={t('mergeHint')}
-            align="right"
-          />
+    <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
+      <TextField
+        {...field('email')}
+        label={tAuth('emailLabel')}
+        type="email"
+        autoComplete="email"
+        placeholder={tAuth('emailPlaceholder')}
+        errorMessage={errors.email && tAuth(errors.email)}
+      />
+      <PasswordField
+        {...field('password')}
+        label={tAuth('passwordLabel')}
+        autoComplete="current-password"
+        revealLabel={tAuth('showPassword')}
+        errorMessage={errors.password && tAuth(errors.password)}
+      />
+
+      {view ? (
+        <div className={styles.merge} data-status={isChecked ? 'info' : 'warning'}>
+          <Checkbox
+            ref={checkboxRef}
+            className={styles.mergeCheck}
+            isSelected={isChecked}
+            onChange={setChecked}
+            isReadOnly={isPending}
+            aria-describedby={mergeHintId}
+          >
+            {t(view.key, view.values)}
+          </Checkbox>
+          <p className={styles.mergeHint} id={mergeHintId}>
+            {isChecked ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
+            <span>{t(mergeHint)}</span>
+          </p>
         </div>
       ) : null}
 
-      <div className={styles.fieldGroup}>
-        <label htmlFor="login-email" className={styles.label}>
-          {tAuth('emailLabel')}
-        </label>
-        <input
-          id="login-email"
-          type="email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className={styles.input}
-          placeholder={tAuth('emailPlaceholder')}
-          required
-          autoComplete="email"
-          disabled={isPending}
-        />
+      <div>
+        <Checkbox
+          isSelected={rememberMe}
+          onChange={setRememberMe}
+          isReadOnly={isPending}
+          aria-describedby={rememberHintId}
+        >
+          {t('rememberMe')}
+        </Checkbox>
+        <p className={styles.hint} id={rememberHintId}>
+          {t('rememberMeHint')}
+        </p>
       </div>
 
-      <div className={styles.fieldGroup}>
-        <label htmlFor="login-password" className={styles.label}>
-          {tAuth('passwordLabel')}
-        </label>
-        <input
-          id="login-password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className={styles.input}
-          placeholder={tAuth('passwordPlaceholder')}
-          required
-          autoComplete="current-password"
-          disabled={isPending}
-        />
-      </div>
+      <FormError message={formError && tAuth(formError)} />
+      <FormNotice message={notice && t(notice)} />
 
-      <div className={styles.mergeRow}>
-        <label className={styles.mergeOption}>
-          <input
-            type="checkbox"
-            checked={rememberMe}
-            onChange={(e) => setRememberMe(e.target.checked)}
-            disabled={isPending}
-          />
-          <span>{t('rememberMe')}</span>
-        </label>
-        <InfoTooltip
-          icon="info"
-          title={t('rememberMe')}
-          content={t('rememberMeHint')}
-          align="right"
-        />
-      </div>
-
-      {errorMessage ? (
-        <div className={styles.errorMessage} role="alert">
-          {errorMessage}
-        </div>
-      ) : null}
-
-      <button
+      <Button
         type="submit"
-        className={styles.submitButton}
-        disabled={isPending || !email || !password}
+        size="l"
+        className={styles.submit}
+        isDisabled={!isReady}
+        isLoading={isPending}
       >
         {isPending ? tAuth('signingIn') : tAuth('signIn')}
-      </button>
+      </Button>
     </form>
   );
 }

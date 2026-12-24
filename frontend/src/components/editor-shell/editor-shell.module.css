@@ -1,0 +1,85 @@
+.shell {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* Twice the class, so that navigation-rail.module.css cannot win by load order. It scrolls only
+   on a screen too short for it. */
+.rail.rail {
+  min-height: 0;
+  padding-block: 12px;
+  overflow-y: auto;
+}
+
+.railBack.railBack {
+  --back-container-color: var(--md-sys-color-secondary-container);
+
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 16px 16px 0;
+}
+
+.fab,
+.bottomBar.bottomBar {
+  display: none;
+}
+
+@media (max-width: 899px) {
+  .rail.rail {
+    display: none;
+  }
+
+  .stage {
+    padding: 0;
+  }
+
+  /* Room to scroll the last row above the floating button. */
+  .withFab {
+    --editor-panel-end-space: 88px;
+  }
+
+  .fab {
+    display: block;
+    position: absolute;
+    right: 16px;
+    bottom: 16px;
+    z-index: 2;
+    max-width: calc(100% - 32px);
+  }
+
+  .bottomBar.bottomBar {
+    display: block;
+    flex: none;
+  }
+
+  /* While typing, the on-screen keyboard needs the room. Both stay in the tab order and are back
+     as soon as focus leaves the field, so Tab still reaches them. */
+  .shell:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, [contenteditable='true']):focus) :is(.fab, .bottomBar.bottomBar) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}

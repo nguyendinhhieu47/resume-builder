@@ -1,0 +1,58 @@
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A pill as tall as the filter beside it. Twice the class wins over the field's own. */
+.search.search {
+  --field-container-color: var(--md-sys-color-surface-container-high);
+  --field-line-color: transparent;
+  --field-radius: 24px;
+  --field-height: 44px;
+
+  flex: 0 1 300px;
+}
+
+.filter {
+  min-width: 0;
+}
+
+.view {
+  flex: none;
+  margin-inline-start: auto;
+}
+
+/* Quieter than the filter: only the chosen layout has a background. */
+.viewGroup.viewGroup {
+  --segment-container-color: transparent;
+  --segment-selected-container-color: var(--md-sys-color-secondary-container);
+  --segment-selected-content-color: var(--md-sys-color-on-secondary-container);
+}
+
+/* Search and view share the first row; the filter scrolls to the edge of the screen below them. */
+@media (max-width: 899px) {
+  .tools {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .filter {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin-inline-end: calc(-1 * var(--workspace-padding-inline));
+  }
+}
+
+@media (max-width: 639px) {
+  .filterGroup.filterGroup {
+    --segment-icon-display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .search.search {
+    --field-height: 48px;
+  }
+}

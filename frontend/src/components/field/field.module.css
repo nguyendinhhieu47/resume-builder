@@ -8,6 +8,8 @@
   --field-line-color: var(--md-sys-color-on-surface-variant);
   --field-focus-color: var(--md-sys-color-primary);
   --field-radius: var(--md-sys-shape-corner-medium);
+  /* Lower only with hideLabel: a floated label needs all 56px. */
+  --field-height: 56px;
 
   display: flex;
   flex-direction: column;
@@ -27,7 +29,7 @@
   align-items: center;
   gap: 12px;
   width: 100%;
-  min-height: 56px;
+  min-height: var(--field-height);
   padding-inline: 16px;
   background-color: var(--field-container-color);
   color: var(--field-content-color);
@@ -62,7 +64,8 @@
   grid-area: 2 / 1;
   width: 100%;
   min-width: 0;
-  padding: 15px 0;
+  /* 15px in 56: the line of text and the field's 2px of border take the rest. */
+  padding: calc((var(--field-height) - 2px - var(--md-sys-typescale-body-large-line-height)) / 2) 0;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -70,6 +73,11 @@
   font-size: var(--md-sys-typescale-body-large-size);
   line-height: var(--md-sys-typescale-body-large-line-height);
   caret-color: var(--field-focus-color);
+}
+
+/* A placeholder that does not fit ends in dots. */
+.input:placeholder-shown {
+  text-overflow: ellipsis;
 }
 
 /* The container shows focus; a second ring inside it would only be noise. */

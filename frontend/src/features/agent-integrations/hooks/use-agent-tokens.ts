@@ -1,155 +1,125 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import type { z } from 'zod';
 import {
   AgentAuditListSchema,
   AgentTokenListSchema,
   IssuedAgentTokenSchema,
-  type AgentAuditLog,
   type AgentToken,
   type IssuedAgentToken,
 } from '@/contracts/agent.contract';
 import { apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { hasActiveClientSession } from '@/lib/workspace/types';
+import { isAlreadyRevoked, isSignedOut, needsGuestSession } from '../lib/session';
 
-export function useAgentPairings() {
-  const [pairings, setPairings] = useState<AgentToken[]>([]);
-  const [loading, setLoading] = useState(false);
+export type ListStatus = 'loading' | 'ready' | 'error';
 
-  const refresh = useCallback(async () => {
-    if (!hasActiveClientSession()) {
-      setPairings([]);
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await apiClient('/agent/pairings', {
-        schema: AgentTokenListSchema,
-        cache: 'no-store',
-      });
-      setPairings(res.items);
-    } catch {
-      // Ignore transient errors
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+/** Called when the server says nobody is signed in. Must keep its identity between renders. */
+export type OnSignedOut = () => void;
 
-  const createPairing = useCallback(
-    async (input: { name?: string; documentId?: string | null; scopes?: string[] }): Promise<IssuedAgentToken> => {
-      await ensureSession();
-      const issued = await apiClient('/agent/pairings', {
-        method: 'POST',
-        body: input,
-        schema: IssuedAgentTokenSchema,
-      });
-      setPairings((prev) => [issued.token, ...prev]);
-      return issued;
-    },
-    []
-  );
-
-  const revokePairing = useCallback(async (id: string) => {
-    await apiClient(`/agent/pairings/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    setPairings((prev) => prev.filter((p) => p.id !== id));
-  }, []);
-
-  return { pairings, loading, refresh, createPairing, revokePairing };
-}
-
-export function useAgentPats() {
-  const [tokens, setTokens] = useState<AgentToken[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  const reload = useCallback(async () => {
-    try {
-      const res = await apiClient('/me/tokens', {
-        schema: AgentTokenListSchema,
-        cache: 'no-store',
-      });
-      setTokens(res.items);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+/** A list read from the server. A failed read is reported, never shown as an empty list. */
+function useServerList<T>(
+  endpoint: string,
+  schema: z.ZodType<{ items: T[] }>,
+  onSignedOut?: OnSignedOut
+) {
+  // Without a session there is nothing to ask for.
+  const [enabled] = useState(hasActiveClientSession);
+  const [items, setItems] = useState<T[]>([]);
+  const [status, setStatus] = useState<ListStatus>(enabled ? 'loading' : 'ready');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (!enabled && attempt === 0) return;
     let active = true;
-    apiClient('/me/tokens', {
-      schema: AgentTokenListSchema,
-      cache: 'no-store',
-    })
+    apiClient(endpoint, { schema, cache: 'no-store' })
       .then((res) => {
-        if (active) setTokens(res.items);
+        if (!active) return;
+        setItems(res.items);
+        setStatus('ready');
       })
-      .catch(() => {
-        // Ignore if unauthenticated
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+      .catch((err) => {
+        if (!active) return;
+        setStatus('error');
+        if (isSignedOut(err)) onSignedOut?.();
       });
     return () => {
       active = false;
     };
+  }, [endpoint, schema, enabled, attempt, onSignedOut]);
+
+  const retry = useCallback(() => {
+    setStatus('loading');
+    setAttempt((n) => n + 1);
   }, []);
+  /** Reads again while what is on screen stays. */
+  const refresh = useCallback(() => setAttempt((n) => n + 1), []);
 
-  const createPat = useCallback(
-    async (input: { name: string; scopes: string[]; expiresInDays?: number }): Promise<IssuedAgentToken> => {
-      const issued = await apiClient('/me/tokens', {
-        method: 'POST',
-        body: input,
-        schema: IssuedAgentTokenSchema,
-      });
-      setTokens((prev) => [issued.token, ...prev]);
-      return issued;
-    },
-    []
-  );
-
-  const revokePat = useCallback(async (id: string) => {
-    await apiClient(`/me/tokens/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    setTokens((prev) => prev.filter((t) => t.id !== id));
-  }, []);
-
-  return { tokens, loading, reload, createPat, revokePat };
+  return { items, setItems, status, retry, refresh };
 }
 
-export function useAgentActivity() {
-  const [logs, setLogs] = useState<AgentAuditLog[]>([]);
-  const [loading, setLoading] = useState(true);
+function useAgentTokens(endpoint: '/me/tokens' | '/agent/pairings', onSignedOut?: OnSignedOut) {
+  const { items, setItems, status, retry, refresh } = useServerList<AgentToken>(
+    endpoint,
+    AgentTokenListSchema,
+    onSignedOut
+  );
 
-  const reload = useCallback(async () => {
-    try {
-      const res = await apiClient('/agent/activity', {
-        schema: AgentAuditListSchema,
-        cache: 'no-store',
-      });
-      setLogs(res.items);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const create = useCallback(
+    async (body: object): Promise<IssuedAgentToken> => {
+      if (needsGuestSession(endpoint)) await ensureSession();
+      try {
+        const issued = await apiClient(endpoint, {
+          method: 'POST',
+          body,
+          schema: IssuedAgentTokenSchema,
+        });
+        setItems((prev) => [issued.token, ...prev]);
+        return issued;
+      } catch (err) {
+        if (isSignedOut(err)) onSignedOut?.();
+        throw err;
+      } finally {
+        // The server's list is the truth: the answer can be lost after the key was made, and an
+        // earlier read still on its way would not have the new one.
+        refresh();
+      }
+    },
+    [endpoint, setItems, refresh, onSignedOut]
+  );
 
-  useEffect(() => {
-    let active = true;
-    apiClient('/agent/activity', {
-      schema: AgentAuditListSchema,
-      cache: 'no-store',
-    })
-      .then((res) => {
-        if (active) setLogs(res.items);
-      })
-      .catch(() => {
-        // Ignore if unauthenticated
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
+  /** Drops the key from the list only once the server has confirmed it is gone. */
+  const revoke = useCallback(
+    async (id: string) => {
+      try {
+        await apiClient(`${endpoint}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      } catch (err) {
+        if (!isAlreadyRevoked(err)) {
+          if (isSignedOut(err)) onSignedOut?.();
+          throw err;
+        }
+      }
+      setItems((prev) => prev.filter((token) => token.id !== id));
+    },
+    [endpoint, setItems, onSignedOut]
+  );
 
-  return { logs, loading, reload };
+  return { tokens: items, status, retry, create, revoke };
+}
+
+/** Long-lived keys, made on the AI Agents page. */
+export function useAgentPats(onSignedOut?: OnSignedOut) {
+  return useAgentTokens('/me/tokens', onSignedOut);
+}
+
+/** Short-lived keys, made from the CV builder. */
+export function useAgentPairings(onSignedOut?: OnSignedOut) {
+  return useAgentTokens('/agent/pairings', onSignedOut);
+}
+
+export function useAgentActivity(onSignedOut?: OnSignedOut) {
+  const { items, status, retry } = useServerList('/agent/activity', AgentAuditListSchema, onSignedOut);
+  return { logs: items, status, retry };
 }
