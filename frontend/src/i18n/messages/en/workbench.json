@@ -158,14 +158,13 @@
     "title": "Design & Layout",
     "resetDefaults": "Reset Defaults",
     "documentLanguage": "CV Document Language",
-    "documentLanguageAuto": "Auto (Match UI)",
+    "documentLanguageAuto": "Automatic ({language})",
     "documentLanguageHint": "Sets PDF section headings, \"Present\" labels, and lazy-loads CJK fonts when writing in Chinese, Japanese, or Korean.",
     "paperSize": "Paper Size",
     "paperA4": "A4 (210 × 297mm)",
     "paperLetter": "US Letter",
     "fontFamily": "Typography Family",
     "autoTemplate": "Auto (Template)",
-    "templateDefault": "Template Default",
     "fontSerif": "Serif (Harvard)",
     "fontSans": "Sans (Inter)",
     "fontMono": "Mono (JetBrains)",
@@ -187,12 +186,30 @@
     "sidebarRight": "Right Sidebar",
     "avatarTitle": "Profile Photo on PDF",
     "avatarShow": "Show Photo",
-    "avatarHide": "Hide Photo",
     "avatarShape": "Photo Shape",
     "avatarCircle": "Circle",
     "avatarRounded": "Rounded",
     "avatarSquare": "Square",
-    "avatarAtsNote": "Not recommended for strict US/EU ATS systems; toggle off anytime without deleting your uploaded photo."
+    "avatarAtsNote": "Not recommended for strict US/EU ATS systems; toggle off anytime without deleting your uploaded photo.",
+    "groups": {
+      "document": "Document",
+      "type": "Text and color",
+      "layout": "Layout"
+    },
+    "colors": {
+      "black": "Black",
+      "slate": "Slate",
+      "sky": "Sky blue",
+      "green": "Green",
+      "indigo": "Indigo",
+      "violet": "Deep violet",
+      "rust": "Rust",
+      "rose": "Rose",
+      "custom": "Custom ({hex})"
+    },
+    "resetDone": "Design reset to defaults",
+    "undo": "Undo",
+    "dismiss": "Close"
   },
   "ai": {
     "title": "AI assistant",
@@ -801,14 +818,6 @@
   "templatePicker": {
     "title": "Templates",
     "active": "Active: {name}",
-    "searchPlaceholder": "Search 46 templates (e.g. Swiss, Timeline, Azurill, Dark)...",
-    "filterAll": "All ({count})",
-    "filter1Col": "1 Column",
-    "filter2Col": "2 Columns",
-    "industryPrefix": "Industry: {label}",
-    "stylePrefix": "Style: {label}",
-    "selectTemplate": "Select {name} template",
-    "atsReadable": "Reads well in applicant tracking systems",
     "industries": {
       "all": "All Industries",
       "engineering": "Engineering & Tech",
@@ -816,16 +825,7 @@
       "finance": "Finance & Corporate",
       "creative": "Creative & Product"
     },
-    "noResults": "No templates match these filters.",
-    "styles": {
-      "all": "All styles",
-      "atsStandard": "ATS standard",
-      "modern": "Modern",
-      "creative": "Creative",
-      "engineering": "Engineering",
-      "executive": "Executive",
-      "photo": "Photo & colour"
-    }
+    "columnsLabel": "Columns"
   },
   "mobileNav": {
     "aria": "CV tools",
