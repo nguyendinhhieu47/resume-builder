@@ -12,6 +12,8 @@ import type { ChatProposal } from './ai-proposal.ts';
 import type { ChatNotice } from './chat-stream.ts';
 
 export const MAX_CHAT_MESSAGES = 40;
+/** What is left of that when the browser has no room for more. */
+const FEW_MESSAGES = 12;
 
 export interface ChatMessage extends AiChatMessage {
   proposals?: ChatProposal[];
@@ -28,12 +30,20 @@ export function loadChat(docKey: string): ChatMessage[] {
   return Array.isArray(chat) ? chat : [];
 }
 
+/** A proposal's record can hold the only copy of what the CV said before; a dismissed one is done with. */
+const holdsOriginal = ({ proposals }: ChatMessage) =>
+  proposals?.some(({ status, undos }) => undos?.some(({ isUndone }) => !isUndone || status !== 'rejected'));
+
+/** The last messages, and of the older ones those that are still needed. */
+const kept = (messages: ChatMessage[], limit: number) =>
+  messages.filter((message, i) => i >= messages.length - limit || holdsOriginal(message));
+
 /** Returns false when the browser could not store it. */
 export function saveChat(docKey: string, messages: ChatMessage[]): boolean {
-  return writeScopedJson(WORKSPACE_KEYS.aiChatHistory, {
-    ...readMap(),
-    [resolveMigratedDocumentId(docKey)]: messages.slice(-MAX_CHAT_MESSAGES),
-  });
+  const key = resolveMigratedDocumentId(docKey);
+  const chats = readMap();
+  return [MAX_CHAT_MESSAGES, FEW_MESSAGES].some((limit) =>
+    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, { ...chats, [key]: kept(messages, limit) }));
 }
 
 export function removeChat(docKey: string): void {

@@ -321,6 +321,7 @@
     "undoPartly": "Phần đã sửa hoặc xóa sau đó được giữ nguyên. Bản gốc nằm trên thẻ đề xuất.",
     "reworkedLeft": "Phần này do AI thêm và bạn đã sửa nên vẫn còn trong CV.",
     "originalsLeft": "Phần gốc này hiện không có trong CV. Bạn có thể chép lại nếu cần.",
+    "coveredByLater": "Phần này đã được một đề xuất áp dụng sau thay thế. Hoàn tác các đề xuất sau thì nút Hoàn tác ở đây hiện lại.",
     "sections": {
       "summary": "Tóm tắt",
       "personalInfo": "Thông tin cá nhân",

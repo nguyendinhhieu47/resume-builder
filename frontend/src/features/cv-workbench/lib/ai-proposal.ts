@@ -14,7 +14,7 @@ import { changedRows, describeChanges, entryName, isBlank, type ChangeGroup, typ
 import { isEqual, isObject, type Obj } from './deep-equal.ts';
 import { isEditOf } from './match-items.ts';
 import { mergeChange } from './merge-change.ts';
-import { notBack, undoProposal, type ProposalUndo } from './proposal-undo.ts';
+import { notBack, undoAll, undoProposal, type ProposalUndo } from './proposal-undo.ts';
 import { RESUME_TEMPLATES } from './templates.ts';
 
 export { undoProposal, undoRecord } from './proposal-undo.ts';
@@ -38,6 +38,8 @@ export interface ProposalView {
   originals: ChangeGroup[];
   /** What the AI added and the person changed: undo leaves it in the CV. */
   reworked: ChangeGroup[];
+  /** Later proposals lie on top of it; once they are undone, this one can be undone again. */
+  isCovered: boolean;
 }
 
 const partOf = ({ templateId, designConfig, content }: CvDetail): CvPart => ({
@@ -191,21 +193,35 @@ export function leftBy({ before, after }: ProposalUndo, cv: CvDetail): Pick<Prop
   return { originals: originals.filter(({ rows }) => rows.length > 0), reworked };
 }
 
-/** What a proposal's card shows, for the CV as it is now. */
-export function proposalView(proposal: ChatProposal, cv: CvDetail): ProposalView {
+/** The rows of `groups` that `others` has too. */
+const inBoth = (groups: ChangeGroup[], others: ChangeGroup[]): ChangeGroup[] => groups.flatMap((group) => {
+  const same = others.filter(({ section, entry }) => section === group.section && entry === group.entry);
+  const rows = group.rows.filter((row) => same.some((other) => other.rows.some((r) => isEqual(r, row))));
+  return rows.length > 0 || (group.rows.length === 0 && same.length > 0) ? [{ ...group, rows }] : [];
+});
+
+/** What a proposal's card shows, for the CV as it is now. `history`: the records of the whole chat. */
+export function proposalView(proposal: ChatProposal, cv: CvDetail, history: readonly ProposalUndo[] = []): ProposalView {
   const status = proposal.status ?? 'pending';
-  const view: ProposalView = { state: status, canUndo: false, changes: [], originals: [], reworked: [] };
+  const view: ProposalView = { state: status, canUndo: false, changes: [], originals: [], reworked: [], isCovered: false };
   if (!changesCv(proposal)) {
     const creation = creationOf(proposal);
     return { ...view, state: status === 'pending' && !creation ? 'invalid' : status, changes: creation ? [creation] : [] };
   }
   const { undos } = proposal;
+  const live = (undos ?? []).filter(({ isUndone }) => !isUndone);
+  const laterThan = ({ order }: ProposalUndo) => history.filter((r) => !r.isUndone && r.order > order && !undos?.includes(r));
   // Applied before undo records existed.
   if (status === 'applied' && !undos) return view;
   // Whether it counts as applied is asked anew each time: a later proposal that hides it can go.
-  const back = (undos ?? []).filter(({ isUndone }) => !isUndone).reduceRight((now, record) => undoProposal(now, record), cv);
+  const back = undoAll(cv, live);
   const applied = !isEqual(partOf(back), partOf(cv));
-  const left = (undos ?? []).filter(({ isUndone }) => isUndone || !applied).map((record) => leftBy(record, back));
+  const left = (undos ?? []).filter(({ isUndone }) => isUndone || !applied).map((record) => {
+    const now = leftBy(record, back);
+    const later = now.reworked.length > 0 ? laterThan(record) : [];
+    // What only a later proposal changed was not changed by the person.
+    return later.length === 0 ? now : { ...now, reworked: inBoth(now.reworked, leftBy(record, undoAll(cv, [...live, ...later])).reworked) };
+  });
   const originals = left.flatMap((l) => l.originals);
   if (applied) {
     const { before, after } = undos?.findLast((record) => !record.isUndone && !isEqual(undoProposal(partOf(cv), record), partOf(cv))) ?? {};
@@ -215,5 +231,9 @@ export function proposalView(proposal: ChatProposal, cv: CvDetail): ProposalView
   const changes = next ? changesBetween(partOf(cv), partOf(next), cv) : [];
   if (status === 'rejected') return { ...view, changes };
   const state = !next ? 'invalid' : changes.length === 0 ? 'nothing' : 'pending';
-  return { ...view, state, changes, originals, reworked: left.flatMap((l) => l.reworked) };
+  const isCovered = live.some((record) => {
+    const below = undoAll(cv, laterThan(record));
+    return !isEqual(partOf(undoProposal(below, record)), partOf(below));
+  });
+  return { ...view, state, changes, originals, reworked: left.flatMap((l) => l.reworked), isCovered };
 }

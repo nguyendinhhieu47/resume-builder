@@ -321,6 +321,7 @@
     "undoPartly": "之后修改或删除的部分保持不变。原文保留在建议卡片上。",
     "reworkedLeft": "这部分由 AI 添加并经您修改，因此仍保留在简历中。",
     "originalsLeft": "这部分原内容目前不在简历中。如有需要，您可以复制回去。",
+    "coveredByLater": "之后应用的建议已取代这条建议。撤销之后应用的建议，这里就会重新出现“撤销”按钮。",
     "sections": {
       "summary": "个人简介",
       "personalInfo": "个人信息",

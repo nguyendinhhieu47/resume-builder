@@ -14,12 +14,21 @@ import { withProposal } from './with-proposal.ts';
 export const findProposal = (messages: readonly ChatMessage[], messageId: string, proposalId: string): ChatProposal | undefined =>
   messages.find((m) => m.id === messageId)?.proposals?.find((p) => p.id === proposalId);
 
+let known: ProposalUndo[] = [];
+
+/** The records of a chat. The same array while they are the same, so that a reply coming in does not redraw every card. */
+export function undosIn(messages: readonly ChatMessage[]): readonly ProposalUndo[] {
+  const undos = messages.flatMap((m) => (m.proposals ?? []).flatMap((p) => p.undos ?? []));
+  if (undos.length !== known.length || undos.some((record, i) => record !== known[i])) known = undos;
+  return known;
+}
+
 /** Applies a proposal that changes the CV; null when it cannot be applied. */
 export function applyInChat(messages: ChatMessage[], messageId: string, proposalId: string, cv: CvDetail): { cv: CvDetail; messages: ChatMessage[] } | null {
   const proposal = findProposal(messages, messageId, proposalId);
   const next = proposal ? cvAfterProposal(cv, proposal) : null;
   if (!next) return null;
-  const orders = messages.flatMap((m) => (m.proposals ?? []).flatMap((p) => (p.undos ?? []).map(({ order }) => order)));
+  const orders = undosIn(messages).map(({ order }) => order);
   const undos = [...(proposal?.undos ?? []), undoRecord(cv, next, Math.max(0, ...orders) + 1)];
   return { cv: next, messages: withProposal(messages, messageId, proposalId, { status: 'applied', undos }) };
 }
@@ -51,16 +60,13 @@ export function undoInChat(messages: ChatMessage[], messageId: string, proposalI
   const after = takeBack(cv);
   const undone = proposal.undos?.map((record) => (records.includes(record) ? { ...record, isUndone: true } : record));
   // A line of this proposal that the person changed can also wait below a later proposal.
-  const below = chat.flatMap((m) => (m.proposals ?? []).flatMap((p) => (p.id === proposalId && m.id === messageId ? [] : p.undos ?? [])))
+  const below = undosIn(chat).filter((record) => !proposal.undos?.includes(record))
     .map(({ before }): CvDetail => ({ ...after, content: { ...after.content, ...before.content } as CvDetail['content'] }));
   const hasLeft = (record: ProposalUndo) => {
     const left = leftBy(record, after);
     return !record.isUndone || left.originals.length + left.reworked.length > 0 || below.some((then) => leftBy(record, then).reworked.length > 0);
   };
   const patch = { status: 'pending' as const, undos: undone?.filter(hasLeft) };
-  return {
-    takeBack,
-    messages: withProposal(chat, messageId, proposalId, patch),
-    view: proposalView({ ...proposal, ...patch }, after),
-  };
+  const result = withProposal(chat, messageId, proposalId, patch);
+  return { takeBack, messages: result, view: proposalView({ ...proposal, ...patch }, after, undosIn(result)) };
 }
