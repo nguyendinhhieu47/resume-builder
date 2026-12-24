@@ -177,7 +177,9 @@ test('an answer to the one who asked is not stored for the one who is here by th
   const { id } = await make('Của Ann');
   await load();
   const owner = createWorkOwner();
-  for (const ask of [() => sendChange(id, { type: 'share', isPublic: true }, owner), () => readServerDocument(id, owner)]) {
+  const share = () => sendChange(id, { type: 'share', isPublic: true }, owner);
+  const read = () => assert.rejects(readServerDocument(id, owner), { status: 401 });
+  for (const ask of [share, read]) {
     server.signIn(ANN);
     const respond = browser.respond;
     browser.respond = (...args) => {
@@ -185,7 +187,7 @@ test('an answer to the one who asked is not stored for the one who is here by th
       server.signIn({ id: 'bob', rememberMe: true });
       return answer;
     };
-    await ask().catch(() => null);
+    await ask();
     browser.respond = respond;
     assert.equal(browser.local.getItem('ezcv_user:bob:documents_v1'), null);
   }

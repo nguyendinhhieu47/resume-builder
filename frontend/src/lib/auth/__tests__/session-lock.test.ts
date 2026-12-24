@@ -26,6 +26,7 @@ function setUp(t: TestContext, { hasLocks }: { hasLocks: boolean }) {
   const send = globalThis.fetch;
   let answer = () => {};
   const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+  t.after(() => answer());
   globalThis.fetch = async (...args) => {
     if (String(args[0]).startsWith('/api/auth/')) await isAnswered;
     return send(...args);
