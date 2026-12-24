@@ -5,6 +5,17 @@
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
+import {
+  CAPITALISED_WORD,
+  containsTerm,
+  cvText,
+  LOWERCASE_WORD,
+  MAX_JD_KEYWORDS,
+  MIN_JD_CHARS,
+} from './jd-keywords.ts';
+
+/** What each part counts for in the score; the parts add up to 1. */
+export const SCORE_WEIGHTS = { parseability: 0.35, xyzFormula: 0.4, keywordMatch: 0.25 } as const;
 
 export const POWER_ACTION_VERBS = new Set([
   // English — Leadership, Strategy & Management
@@ -196,6 +207,14 @@ const JD_STOPWORDS = new Set([
   // Common CJK generic JD words
   '经验', '経験', '경험', '以上', '能力', '負責', '负责', '業務', '业务', '必須', '必須',
   '歓迎', '우대', '필수', '관련', '업무', '담당', '자격', '요건', '募集', '求人',
+  // Words that open a sentence and so are capitalised
+  'the', 'our', 'you', 'your', 'and', 'for', 'with', 'are', 'will', 'this', 'that', 'from', 'have',
+  'has', 'who', 'what', 'why', 'how', 'all', 'any', 'can', 'may', 'not', 'but', 'its', 'they', 'when',
+  'where', 'well', 'work', 'job', 'new', 'team', 'offer', 'benefits', 'salary', 'apply', 'nice',
+  'good', 'bonus', 'full-time', 'part-time', 'description', 'summary', 'overview',
+  // Vietnamese syllables without accents, which look like capitalised English words
+  'quy', 'thi', 'chi', 'cao', 'giao', 'trao', 'tham', 'ban', 'sinh', 'khi', 'hay', 'nam', 'thu',
+  'nhanh', 'trung', 'tinh', 'thanh', 'linh', 'kinh', 'gia', 'lao', 'mang', 'xin',
 ]);
 
 const CURATED_MULTI_INDUSTRY_TERMS = [
@@ -230,7 +249,9 @@ const CURATED_MULTI_INDUSTRY_TERMS = [
 /**
  * Dynamically extracts multi-industry keywords & skill tokens from ANY Job Description (Latin, VI, ZH, JA, KO).
  */
-export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
+export function extractDomainKeywordsFromJd(text: string, limit = MAX_JD_KEYWORDS): string[] {
+  // Accents as one character, or a letter would look like the end of its word.
+  const jd = text.normalize('NFC');
   const found: string[] = [];
   const seen = new Set<string>();
   const jdLower = jd.toLowerCase();
@@ -261,9 +282,9 @@ export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
   }
 
   // 2. Capitalized domain terms / acronyms (e.g., IELTS, JLPT, GDPR, MedTech, FinOps, HubSpot)
-  const capMatches = jd.match(/\b([A-Z][A-Za-z0-9+&/.-]{2,18}|[A-Z]{2,8})\b/g) || [];
+  const capMatches = jd.match(CAPITALISED_WORD) || [];
   for (const raw of capMatches) {
-    const clean = raw.replace(/[.,;:()]+$/g, '');
+    const clean = raw.replace(/[.,;:()/&-]+$/g, '');
     if (clean.length >= 3 && !JD_STOPWORDS.has(clean.toLowerCase())) {
       addCandidate(clean);
       if (found.length >= limit) return found;
@@ -286,7 +307,7 @@ export function extractDomainKeywordsFromJd(jd: string, limit = 18): string[] {
 
   // 4. Frequent domain nouns/skills (5+ chars) when JD uses plain lowercase text
   const freq = new Map<string, number>();
-  const tokens = jdLower.match(/[a-z0-9+#.-]{5,20}/g) || [];
+  const tokens = jdLower.match(LOWERCASE_WORD) || [];
   for (const tok of tokens) {
     if (JD_STOPWORDS.has(tok) || /^\d+$/.test(tok)) continue;
     freq.set(tok, (freq.get(tok) ?? 0) + 1);
@@ -387,12 +408,12 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   const matchedKeywords: string[] = [];
   const missingKeywords: string[] = [];
 
-  if (targetJd && targetJd.trim().length > 20) {
-    const extractedTerms = extractDomainKeywordsFromJd(targetJd, 18);
-    const fullCvText = JSON.stringify(content).toLowerCase();
+  if (targetJd && targetJd.trim().length > MIN_JD_CHARS) {
+    const extractedTerms = extractDomainKeywordsFromJd(targetJd);
+    const fullCvText = cvText(content);
 
     extractedTerms.forEach((term) => {
-      if (fullCvText.includes(term.toLowerCase())) {
+      if (containsTerm(fullCvText, term)) {
         matchedKeywords.push(term);
       } else {
         missingKeywords.push(term);
@@ -416,7 +437,9 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   }
 
   const overallScore = Math.round(
-    parseabilityScore * 0.35 + xyzScore * 0.40 + keywordsScore * 0.25
+    parseabilityScore * SCORE_WEIGHTS.parseability +
+      xyzScore * SCORE_WEIGHTS.xyzFormula +
+      keywordsScore * SCORE_WEIGHTS.keywordMatch
   );
 
   const finalScore = Math.min(100, Math.max(30, overallScore));
