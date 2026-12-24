@@ -190,6 +190,11 @@ SELECT (
     OR EXISTS (SELECT 1 FROM former_usernames f WHERE f.username = sqlc.arg(username)::text AND f.user_id <> sqlc.arg(user_id)::uuid)
 )::boolean AS held;
 
+-- name: UsernameReleasedBy :one
+SELECT EXISTS (
+    SELECT 1 FROM former_usernames WHERE username = sqlc.arg(username)::text AND user_id = sqlc.arg(user_id)::uuid
+)::boolean AS released;
+
 -- name: CountReleasedUsernames :one
 SELECT COUNT(*) FROM former_usernames
 WHERE user_id = $1

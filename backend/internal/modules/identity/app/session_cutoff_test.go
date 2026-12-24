@@ -55,7 +55,7 @@ func TestRestartSessions(t *testing.T) {
 			}
 			users.dbNow = time.Now().UTC().Add(tc.skew)
 
-			fresh, err := svc.restartSessionsInTx(ctx, old.User)
+			fresh, err := svc.restartSessionsInTx(ctx, old.User, nil)
 			if err != nil {
 				t.Fatalf("restart: %v", err)
 			}
@@ -104,5 +104,37 @@ func TestRefresh_TouchFailureIssuesNothing(t *testing.T) {
 	}
 	if got.AccessToken != "" || got.RefreshToken != "" || len(tokens.tokens) != 1 || uow.rollbacks != 1 {
 		t.Fatalf("want no session and a rollback, got %+v, %d tokens, %d rollbacks", got, len(tokens.tokens), uow.rollbacks)
+	}
+}
+
+// A sign-in that overlaps a restart waits for it, so its transaction, and with
+// it the token's default creation time, began before the cutoff it then reads.
+func TestLogin_TokenIsNotOlderThanTheCutoffItReads(t *testing.T) {
+	ctx := context.Background()
+	users := newMemUserRepo()
+	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
+	svc := NewService(&recordingUoW{}, users, tokens, stubHasher{}, &stubIssuer{})
+	if _, err := svc.Register(ctx, RegisterCommand{Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password"}); err != nil {
+		t.Fatal(err)
+	}
+	user := users.byEmail["alex@example.com"]
+	for name, skew := range map[string]time.Duration{"cutoff later": time.Minute, "cutoff earlier": -time.Minute} {
+		users.dbNow = time.Now().UTC().Add(skew)
+		cutoff, err := users.InvalidateSessions(ctx, user.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := time.Now().UTC()
+		s, err := svc.Login(ctx, LoginCommand{Email: "alex@example.com", Password: "super-secret-password"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		created := tokens.created["hash:"+s.RefreshToken]
+		if created.Before(cutoff) || created.Before(before) {
+			t.Fatalf("%s: created at %v, cutoff %v, signed in at %v", name, created, cutoff, before)
+		}
+		if _, err := svc.Refresh(ctx, s.RefreshToken); err != nil {
+			t.Fatalf("%s: refresh of the new session: %v", name, err)
+		}
 	}
 }

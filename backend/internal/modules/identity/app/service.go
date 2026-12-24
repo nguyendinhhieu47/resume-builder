@@ -133,7 +133,10 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 	if err != nil {
 		return AuthSession{}, err
 	}
-	cleanName := strings.TrimSpace(cmd.Name)
+	cleanName, err := domain.CleanAccountName(cmd.Name)
+	if err != nil {
+		return AuthSession{}, err
+	}
 
 	var session AuthSession
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
@@ -254,7 +257,16 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 		if getErr != nil || current.PasswordHash != user.PasswordHash {
 			return errs.Unauthorized("INVALID_CREDENTIALS", "Invalid email or password")
 		}
-		issued, tokenErr := s.issueSessionInTx(txCtx, current, uuid.New())
+		// Touch may have waited for a session restart. The column's default is
+		// this transaction's start, which is then before the cutoff, and the new
+		// session's first refresh would be refused.
+		var createdAt time.Time
+		if cutoff := current.SessionsValidAfter; cutoff != nil {
+			if createdAt = time.Now().UTC(); createdAt.Before(*cutoff) {
+				createdAt = *cutoff
+			}
+		}
+		issued, tokenErr := s.issueSession(txCtx, current, uuid.New(), createdAt)
 		if tokenErr != nil {
 			return tokenErr
 		}
@@ -378,11 +390,24 @@ func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Dura
 // then users). The caller must therefore not lock or update the user row earlier
 // in the same transaction, GetByIDForUpdate included; write it afterwards.
 //
+// voidCodes, unless nil, runs between the two, where the lock order has the
+// user's codes.
+//
 // With authorize, the user row is locked after the revocation and each must
 // accept it before the sessions are ended.
-func (s *Service) restartSessionsInTx(txCtx context.Context, user domain.User, authorize ...func(locked domain.User) error) (AuthSession, error) {
+func (s *Service) restartSessionsInTx(
+	txCtx context.Context,
+	user domain.User,
+	voidCodes func(txCtx context.Context, userID uuid.UUID) error,
+	authorize ...func(locked domain.User) error,
+) (AuthSession, error) {
 	if err := s.tokens.RevokeAllByUser(txCtx, user.ID); err != nil {
 		return AuthSession{}, err
+	}
+	if voidCodes != nil {
+		if err := voidCodes(txCtx, user.ID); err != nil {
+			return AuthSession{}, err
+		}
 	}
 	if len(authorize) > 0 {
 		locked, err := s.lockAccount(txCtx, user.ID, authorize...)

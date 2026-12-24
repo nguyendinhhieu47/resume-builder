@@ -20,6 +20,9 @@ const (
 	// the shortest time forgot takes to answer, so a slow provider does not
 	// make a known address answer later than an unknown one.
 	resetSendTimeout = 2 * time.Second
+	// noticeTimeout bounds a notice. It is sent after the change is committed and
+	// before the answer, which may hold the only session that still works.
+	noticeTimeout = 2 * time.Second
 	// codeCleanupTimeout bounds removing a code whose email failed.
 	codeCleanupTimeout = 5 * time.Second
 )

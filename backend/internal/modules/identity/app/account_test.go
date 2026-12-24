@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -38,6 +39,11 @@ func (r *memUsernames) HeldByOther(_ context.Context, name string, userID uuid.U
 	}
 	former, ok := r.released[name]
 	return ok && former.userID != userID, nil
+}
+
+func (r *memUsernames) ReleasedBy(_ context.Context, userID uuid.UUID, name string) (bool, error) {
+	former, ok := r.released[name]
+	return ok && former.userID == userID, nil
 }
 
 func (r *memUsernames) CountReleased(_ context.Context, userID uuid.UUID, since time.Time, except string) (int, error) {
@@ -222,7 +228,7 @@ func (f *changeFixture) requestChange(id uuid.UUID, email, password string) erro
 }
 
 func (f *changeFixture) confirmChange(id uuid.UUID, code string) (domain.User, error) {
-	return f.svc.ConfirmEmailChange(context.Background(), id, code, "ja")
+	return f.svc.ConfirmEmailChange(context.Background(), id, f.now, code, "ja")
 }
 
 func TestRequestEmailChange(t *testing.T) {
@@ -518,6 +524,13 @@ func TestSessionEndedBeforeTheUserRowWasTaken(t *testing.T) {
 			})
 			return err
 		},
+		"email change": func(f *changeFixture, id uuid.UUID, issuedAt time.Time) error {
+			if err := f.requestChange(id, "new@example.com", "old-password"); err != nil {
+				return err
+			}
+			_, err := f.svc.ConfirmEmailChange(ctx, id, issuedAt, f.lastCode(), "vi")
+			return err
+		},
 		"deletion": func(f *changeFixture, id uuid.UUID, issuedAt time.Time) error {
 			return f.svc.DeleteAccount(ctx, id, DeleteAccountCommand{CurrentPassword: "old-password", TokenIssuedAt: issuedAt})
 		},
@@ -532,7 +545,7 @@ func TestSessionEndedBeforeTheUserRowWasTaken(t *testing.T) {
 			err := act(f, s.User.ID, f.now.Add(-time.Minute))
 			wantCode(t, err, "SESSION_INVALID", nil)
 			u, ok := f.users.byID[s.User.ID]
-			if f.uow.rollbacks != rollbacks+1 || !ok || u.PasswordHash != "hashed:old-password" || len(f.notifier.notices) != 0 {
+			if f.uow.rollbacks != rollbacks+1 || !ok || u.PasswordHash != "hashed:old-password" || u.Email != "an@example.com" || len(f.notifier.notices) != 0 {
 				t.Fatalf("want a rollback and no effect: %d rollbacks, user %v", f.uow.rollbacks-rollbacks, ok)
 			}
 		})
@@ -578,4 +591,118 @@ func TestDeleteAccount_FailureSendsNoNotice(t *testing.T) {
 	if err == nil || len(f.notifier.notices) != 0 || f.uow.rollbacks != 1 {
 		t.Fatalf("err = %v, notices %v", err, f.notifier.notices)
 	}
+}
+
+// slowNotifier is a mail provider that never answers a notice.
+type slowNotifier struct{ fakeNotifier }
+
+func (n *slowNotifier) SendNotice(ctx context.Context, _ string, _ domain.NoticeKind, _ string) error {
+	<-ctx.Done()
+	return ctx.Err()
+}
+
+// The change is done and the old sessions are dead; only the answer with the new
+// one is still missing.
+func TestNotices_ASlowProviderHoldsTheAnswerForTwoSecondsAtMost(t *testing.T) {
+	ctx := context.Background()
+	for name, act := range map[string]func(f *changeFixture, id uuid.UUID) error{
+		"password change": func(f *changeFixture, id uuid.UUID) error {
+			s, err := f.svc.ChangePassword(ctx, id, ChangePasswordCommand{
+				CurrentPassword: "old-password", NewPassword: "new-password", TokenIssuedAt: f.now,
+			})
+			if err == nil && s.RefreshToken == "" {
+				return errors.New("no session")
+			}
+			return err
+		},
+		"email change": func(f *changeFixture, id uuid.UUID) error {
+			_, err := f.confirmChange(id, f.lastCode())
+			return err
+		},
+		"deletion": func(f *changeFixture, id uuid.UUID) error {
+			return f.svc.DeleteAccount(ctx, id, DeleteAccountCommand{CurrentPassword: "old-password", TokenIssuedAt: f.now})
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				f := newChangeFixture()
+				s := f.confirmed(t)
+				if err := f.requestChange(s.User.ID, "new@example.com", "old-password"); err != nil {
+					t.Fatal(err)
+				}
+				f.svc.notifier = &slowNotifier{}
+				start := time.Now()
+				if err := act(f, s.User.ID); err != nil {
+					t.Fatal(err)
+				}
+				if took := time.Since(start); took > 2*time.Second {
+					t.Fatalf("the answer took %v", took)
+				}
+			})
+		})
+	}
+}
+
+// Whoever knew the old password may have asked for the change.
+func TestNewPasswordVoidsAWaitingEmailChange(t *testing.T) {
+	ctx := context.Background()
+	for name, setPassword := range map[string]func(t *testing.T, f *changeFixture, id uuid.UUID) error{
+		"change": func(_ *testing.T, f *changeFixture, id uuid.UUID) error {
+			_, err := f.svc.ChangePassword(ctx, id, ChangePasswordCommand{
+				CurrentPassword: "old-password", NewPassword: "new-password", TokenIssuedAt: f.now,
+			})
+			return err
+		},
+		"reset": func(t *testing.T, f *changeFixture, _ uuid.UUID) error {
+			f.forgot(t, "an@example.com")
+			return f.reset("an@example.com", f.lastCode(), "new-password")
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newChangeFixture()
+			s := f.confirmed(t)
+			if err := f.requestChange(s.User.ID, "new@example.com", "old-password"); err != nil {
+				t.Fatal(err)
+			}
+			code := f.lastCode()
+			if err := setPassword(t, f, s.User.ID); err != nil {
+				t.Fatal(err)
+			}
+			_, err := f.confirmChange(s.User.ID, code)
+			wantCode(t, err, "CODE_EXPIRED", nil)
+			if got := f.users.byID[s.User.ID].Email; got != "an@example.com" {
+				t.Fatalf("email = %q", got)
+			}
+		})
+	}
+}
+
+// Names from before today's rules, and names reserved later, still belong to
+// whoever had them.
+func TestUpdateProfile_TakesBackAFormerNameTheRulesRefuse(t *testing.T) {
+	f := newChangeFixture()
+	a := f.register(t)
+	other, err := f.svc.Register(context.Background(), RegisterCommand{Name: "Binh", Email: "binh@example.com", Password: "old-password"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	long := strings.Repeat("a", 45) + "-1f2e"
+	for _, old := range []string{long, "ab", "support"} {
+		u := f.users.byID[a.User.ID]
+		u.Username = old
+		f.users.byID[a.User.ID] = u
+		if err := f.rename(a.User.ID, "short-name"); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.rename(other.User.ID, old); err == nil {
+			t.Fatalf("%q was given to another account", old)
+		}
+		if err := f.rename(a.User.ID, old); err != nil {
+			t.Fatalf("taking back %q: %v", old, err)
+		}
+		f.now = f.now.Add(domain.UsernameChangeWindow + time.Second)
+	}
+	wantCode(t, f.rename(a.User.ID, strings.Repeat("b", 41)), "USERNAME_INVALID", nil)
+	wantCode(t, f.rename(a.User.ID, "admin"), "USERNAME_RESERVED", nil)
+	wantCode(t, f.rename(a.User.ID, "a\x00b"), "USERNAME_INVALID", nil)
 }

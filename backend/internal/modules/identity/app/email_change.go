@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
@@ -71,8 +72,9 @@ func (s *Service) ResendEmailChange(ctx context.Context, userID uuid.UUID, local
 // Once that is done, a repeat (double press, second tab) succeeds as well.
 //
 // As in ConfirmEmail, the attempt is spent in the transaction that applies the
-// code.
-func (s *Service) ConfirmEmailChange(ctx context.Context, userID uuid.UUID, rawCode, locale string) (domain.User, error) {
+// code. tokenIssuedAt is the issue time of the access token making the request:
+// a session ended by a parallel request changes nothing.
+func (s *Service) ConfirmEmailChange(ctx context.Context, userID uuid.UUID, tokenIssuedAt time.Time, rawCode, locale string) (domain.User, error) {
 	if _, err := s.registeredUser(ctx, userID); err != nil {
 		return domain.User{}, err
 	}
@@ -115,7 +117,7 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, userID uuid.UUID, rawC
 				return err
 			}
 		}
-		current, err := s.users.GetByIDForUpdate(txCtx, userID)
+		current, err := s.lockAccount(txCtx, userID, sessionStillValid(tokenIssuedAt))
 		if err != nil {
 			return err
 		}

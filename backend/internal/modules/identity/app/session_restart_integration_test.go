@@ -76,7 +76,7 @@ func TestRestartSessions_ConcurrentRefresh(t *testing.T) {
 			time.Sleep(max(0, -offset))
 			restartErr = h.UoW.WithinTransaction(ctx, func(txCtx context.Context) error {
 				var txErr error
-				restarted, txErr = svc.restartSessionsInTx(txCtx, current.User)
+				restarted, txErr = svc.restartSessionsInTx(txCtx, current.User, nil)
 				return txErr
 			})
 		}()
@@ -136,7 +136,7 @@ func TestRestartSessions_RefreshOfSurvivingTokenBeforeCommit(t *testing.T) {
 
 	refreshed := make(chan error, 1)
 	err = h.UoW.WithinTransaction(ctx, func(txCtx context.Context) error {
-		if _, err := svc.restartSessionsInTx(txCtx, session.User); err != nil {
+		if _, err := svc.restartSessionsInTx(txCtx, session.User, nil); err != nil {
 			return err
 		}
 		// Stored outside the transaction, after its DELETE: the survivor.

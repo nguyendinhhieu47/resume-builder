@@ -91,9 +91,9 @@ func (u *User) Upgrade(name, rawEmail, pwHash string, now time.Time) error {
 	if !u.IsAnonymous {
 		return errs.Conflict("ALREADY_REGISTERED", "This session is already linked to a registered account")
 	}
-	cleanName := strings.TrimSpace(name)
-	if len(cleanName) < 2 || len(cleanName) > 120 {
-		return errs.Validation("VALIDATION_ERROR", "Valid name (2-120 chars), email, and password (min 8 chars) required")
+	cleanName, err := CleanAccountName(name)
+	if err != nil {
+		return err
 	}
 	email, err := NormalizeEmail(rawEmail)
 	if err != nil {
@@ -116,9 +116,9 @@ func (u *User) Upgrade(name, rawEmail, pwHash string, now time.Time) error {
 }
 
 func validateRegistrationFields(name, rawEmail, rawPassword string) (string, string, error) {
-	cleanName := strings.TrimSpace(name)
-	if len(cleanName) < 2 || len(cleanName) > 120 {
-		return "", "", errs.Validation("VALIDATION_ERROR", "Valid name (2-120 chars), email, and password (min 8 chars) required")
+	cleanName, err := CleanAccountName(name)
+	if err != nil {
+		return "", "", err
 	}
 	email, err := NormalizeEmail(rawEmail)
 	if err != nil {
@@ -130,8 +130,8 @@ func validateRegistrationFields(name, rawEmail, rawPassword string) (string, str
 	return cleanName, email, nil
 }
 
-// CleanAccountName trims a name set on the account page and holds it to 2-100
-// characters.
+// CleanAccountName trims a name set at registration or on the account page and
+// holds it to 2-100 characters.
 func CleanAccountName(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
 	if n := utf8.RuneCountInString(name); n < 2 || n > 100 {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/wiring/identitytest"
 )
@@ -110,7 +111,7 @@ func TestConfirmEmailChange_ParallelAndTaken(t *testing.T) {
 		address := fmt.Sprintf("new%d@example.com", round)
 		code := request(s, address)
 		confirm := func() error {
-			user, err := svc.ConfirmEmailChange(ctx, s.User.ID, code, "vi")
+			user, err := svc.ConfirmEmailChange(ctx, s.User.ID, time.Now(), code, "vi")
 			if err == nil && user.Email != address {
 				return fmt.Errorf("email = %q", user.Email)
 			}
@@ -126,7 +127,7 @@ func TestConfirmEmailChange_ParallelAndTaken(t *testing.T) {
 	s := registerAs(t, svc, "first@example.com")
 	code := request(s, "wanted@example.com")
 	registerAs(t, svc, "wanted@example.com")
-	_, err := svc.ConfirmEmailChange(ctx, s.User.ID, code, "vi")
+	_, err := svc.ConfirmEmailChange(ctx, s.User.ID, time.Now(), code, "vi")
 	if errCode(err) != "EMAIL_TAKEN" {
 		t.Fatalf("confirm a taken address = %v", err)
 	}

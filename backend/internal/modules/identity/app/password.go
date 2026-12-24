@@ -102,8 +102,11 @@ func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) e
 
 	now := s.now().UTC()
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
-		// Lock order: refresh tokens first, the user row after.
+		// Lock order: refresh tokens, then codes, then the user row.
 		if err := s.tokens.RevokeAllByUser(txCtx, user.ID); err != nil {
+			return err
+		}
+		if err := s.voidEmailChange(txCtx, user.ID); err != nil {
 			return err
 		}
 		ok, err := s.challenges.Consume(txCtx, user.ID, domain.PurposeResetPassword, challenge.ID, now)
@@ -155,7 +158,7 @@ func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, cmd Chan
 	}
 	var session AuthSession
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
-		issued, err := s.restartSessionsInTx(txCtx, user,
+		issued, err := s.restartSessionsInTx(txCtx, user, s.voidEmailChange,
 			sessionStillValid(cmd.TokenIssuedAt), passwordUnchanged(user.PasswordHash))
 		if err != nil {
 			return err
@@ -179,7 +182,7 @@ func (s *Service) RevokeOtherSessions(ctx context.Context, userID uuid.UUID, tok
 	}
 	var session AuthSession
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
-		issued, err := s.restartSessionsInTx(txCtx, user, sessionStillValid(tokenIssuedAt))
+		issued, err := s.restartSessionsInTx(txCtx, user, nil, sessionStillValid(tokenIssuedAt))
 		session = issued
 		return err
 	})
@@ -200,6 +203,16 @@ func (s *Service) accountWithPassword(ctx context.Context, userID uuid.UUID, pas
 		return domain.User{}, errCurrentPassword()
 	}
 	return user, nil
+}
+
+// voidEmailChange deletes a waiting change code. A new password calls it: whoever
+// knew the old one may have asked for the change, and could still confirm it.
+// Lock order: after the refresh tokens, before other codes and the user row.
+func (s *Service) voidEmailChange(txCtx context.Context, userID uuid.UUID) error {
+	if s.challenges == nil {
+		return nil
+	}
+	return s.challenges.DeletePurpose(txCtx, userID, domain.PurposeChangeEmail)
 }
 
 // lockAccount locks the user row and applies the checks to what it holds. Lock
@@ -257,7 +270,7 @@ func (s *Service) sendNotice(ctx context.Context, userID uuid.UUID, email string
 	if !s.EmailEnabled() {
 		return
 	}
-	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendCodeTimeout)
+	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), noticeTimeout)
 	defer cancel()
 	if err := s.notifier.SendNotice(sendCtx, email, kind, locale); err != nil {
 		slog.ErrorContext(ctx, "email notice not sent", "kind", kind, "userId", userID, "err", err)

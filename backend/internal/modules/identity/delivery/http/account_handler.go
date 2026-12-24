@@ -122,7 +122,7 @@ func (h *Handler) ConfirmEmailChange(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	user, err := h.service.ConfirmEmailChange(r.Context(), p.UserID, req.Code, req.Locale)
+	user, err := h.service.ConfirmEmailChange(r.Context(), p.UserID, p.IssuedAt, req.Code, req.Locale)
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return

@@ -753,3 +753,21 @@ func (q *Queries) UsernameHeldByOther(ctx context.Context, arg UsernameHeldByOth
 	err := row.Scan(&held)
 	return held, err
 }
+
+const usernameReleasedBy = `-- name: UsernameReleasedBy :one
+SELECT EXISTS (
+    SELECT 1 FROM former_usernames WHERE username = $1::text AND user_id = $2::uuid
+)::boolean AS released
+`
+
+type UsernameReleasedByParams struct {
+	Username string
+	UserID   uuid.UUID
+}
+
+func (q *Queries) UsernameReleasedBy(ctx context.Context, arg UsernameReleasedByParams) (bool, error) {
+	row := q.db.QueryRow(ctx, usernameReleasedBy, arg.Username, arg.UserID)
+	var released bool
+	err := row.Scan(&released)
+	return released, err
+}

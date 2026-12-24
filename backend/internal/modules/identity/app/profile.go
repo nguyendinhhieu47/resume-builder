@@ -53,7 +53,8 @@ func (s *Service) freeUsername(txCtx context.Context, userID uuid.UUID, email, n
 }
 
 // UpdateProfile changes the name and username. A value equal to the current one
-// is accepted even when today's rules would refuse it.
+// is accepted even when today's rules would refuse it, and so is a username the
+// account had before.
 func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, cmd UpdateProfileCommand) (domain.User, error) {
 	var out domain.User
 	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
@@ -72,7 +73,7 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, cmd Updat
 		}
 		if cmd.Username != nil && *cmd.Username != user.Username {
 			username = *cmd.Username
-			if err := domain.ValidateUsername(username); err != nil {
+			if err := s.usernameAllowed(txCtx, userID, username); err != nil {
 				return err
 			}
 			if err := s.releaseUsername(txCtx, userID, user.Username, username); err != nil {
@@ -90,6 +91,23 @@ func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, cmd Updat
 		return domain.User{}, err
 	}
 	return out, nil
+}
+
+// usernameAllowed applies today's rules, except to a name the user had before:
+// their old links use it and nobody else can have it.
+func (s *Service) usernameAllowed(txCtx context.Context, userID uuid.UUID, username string) error {
+	refused := domain.ValidateUsername(username)
+	if refused == nil || !domain.IsUsernameShaped(username) {
+		return refused
+	}
+	former, err := s.usernames.ReleasedBy(txCtx, userID, username)
+	if err != nil {
+		return err
+	}
+	if former {
+		return nil
+	}
+	return refused
 }
 
 // releaseUsername records that the user leaves old for next, or refuses. The

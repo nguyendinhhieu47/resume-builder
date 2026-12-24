@@ -45,6 +45,17 @@ func (r *PostgresUsernameRepo) HeldByOther(ctx context.Context, username string,
 	return held, nil
 }
 
+func (r *PostgresUsernameRepo) ReleasedBy(ctx context.Context, userID uuid.UUID, username string) (bool, error) {
+	released, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).UsernameReleasedBy(ctx, sqlcgen.UsernameReleasedByParams{
+		Username: username,
+		UserID:   userID,
+	})
+	if err != nil {
+		return false, errs.Internal("DB_CHECK_USERNAME", "Failed to check the username", err)
+	}
+	return released, nil
+}
+
 func (r *PostgresUsernameRepo) CountReleased(ctx context.Context, userID uuid.UUID, since time.Time, except string) (int, error) {
 	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).CountReleasedUsernames(ctx, sqlcgen.CountReleasedUsernamesParams{
 		UserID:         userID,
