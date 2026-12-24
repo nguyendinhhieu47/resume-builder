@@ -35,28 +35,34 @@ function sameJson(a: unknown, b: unknown): boolean {
   return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((key) => sameJson(x[key], y[key]));
 }
 
-function saysTheSame(a: CoverLetterDetail, b: CoverLetterDetail): boolean {
+export function saysTheSame(a: CoverLetterDetail, b: CoverLetterDetail): boolean {
   return a.title === b.title && sameJson(a.designConfig, b.designConfig) && sameJson(a.content, b.content);
 }
 
+/** The stored letter with the text of a draft; everything else stays the server's. */
+export function withTextOf(stored: CoverLetterDetail, draft: LetterDraft): CoverLetterDetail {
+  return { ...stored, title: draft.title, designConfig: draft.designConfig, content: draft.content };
+}
+
 /**
- * The draft wins when it is of the same letter, different, and newer; it then has to be saved.
- * Unsaved edits of the very version that is stored are newer whatever this device's clock says.
+ * The draft wins when it is of the same letter, different, and nobody changed the letter since:
+ * unsaved edits say which version they started from, and clocks do not matter then. Without that
+ * the newer one wins. A draft that wins has to be saved. Unsaved edits that do not win are
+ * returned as `unsent`: they exist nowhere else.
  */
 export function pickStoredOrDraft(
   stored: CoverLetterDetail,
   draft: LetterDraft | null,
-): { letter: CoverLetterDetail; isRecovered: boolean } {
-  const useStored = { letter: stored, isRecovered: false };
-  if (!draft?.content?.sender || draft.id !== stored.id) return useStored;
+): { letter: CoverLetterDetail; isRecovered: boolean; unsent: LetterDraft | null } {
+  const useStored = { letter: stored, isRecovered: false, unsent: null };
+  if (!draft?.content?.sender || draft.id !== stored.id || saysTheSame(stored, draft)) return useStored;
   // A date that cannot be read compares as false: the stored copy wins.
   const storedAt = Date.parse(stored.updatedAt);
-  const isNewer =
-    Date.parse(draft.draftSavedAt ?? draft.updatedAt) > storedAt ||
-    (draft.pending === true && Date.parse(draft.basedOn ?? '') === storedAt);
-  if (!isNewer || saysTheSame(stored, draft)) return useStored;
-  return {
-    letter: { ...stored, title: draft.title, designConfig: draft.designConfig, content: draft.content },
-    isRecovered: true,
-  };
+  const isPending = draft.pending === true;
+  const wins =
+    isPending && draft.basedOn
+      ? Date.parse(draft.basedOn) === storedAt
+      : Date.parse(draft.draftSavedAt ?? draft.updatedAt) > storedAt;
+  if (!wins) return { ...useStored, unsent: isPending ? draft : null };
+  return { letter: withTextOf(stored, draft), isRecovered: true, unsent: null };
 }

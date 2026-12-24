@@ -78,7 +78,9 @@ export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps
 
   return (
     <main className={styles.workspace}>
+      {/* The key gives every CV its own editor state: nothing of one shows in, or saves to, another. */}
       <WorkbenchShell
+        key={params.id}
         cv={cv}
         initialDocument={serverDocument}
         documentId={params?.id}

@@ -12,23 +12,27 @@ import type { CoverLetterEditor } from '../hooks/use-cover-letter';
 import { readActiveCv, useLetterActions } from '../hooks/use-letter-actions';
 import { useLetterExports } from '../hooks/use-letter-exports';
 import { withContent, withDesign } from '../lib/letter-content';
+import type { UnsentLetter } from '../lib/letter-unsent';
 import { LetterAiPanel } from './letter-ai-panel';
 import { LetterDesignPanel } from './letter-design-panel';
 import { LetterForm } from './letter-form';
 import { LetterPreview } from './letter-preview';
 import { LetterTopBar } from './letter-top-bar';
+import { LetterUnsentNote } from './letter-unsent-note';
 
 type PanelMode = 'write' | 'ai' | 'design';
 type Mode = PanelMode | 'preview';
 
 interface LetterEditorProps {
   letter: CoverLetterDetail;
+  /** Another text of this letter that only this device has. */
+  unsent: UnsentLetter | null;
   editor: CoverLetterEditor;
   backHref: string;
 }
 
 /** One open letter: the shared editor frame with the letter's panels and its PDF. */
-export function LetterEditor({ letter, editor, backHref }: LetterEditorProps) {
+export function LetterEditor({ letter, unsent, editor, backHref }: LetterEditorProps) {
   const t = useTranslations('workspace.coverLetter');
   const { change } = editor;
   const actions = useLetterActions(editor);
@@ -76,6 +80,7 @@ export function LetterEditor({ letter, editor, backHref }: LetterEditorProps) {
           isCompact={isCompact}
         />
       }
+      banner={unsent ? <LetterUnsentNote onOpen={() => editor.openUnsent(unsent)} /> : null}
       panel={
         <>
           {/* Stays mounted, so that its open sections are still open on the way back. */}

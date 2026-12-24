@@ -10,6 +10,8 @@ export interface SnackbarMessage {
   onAction?: () => void;
   /** Names the close button. */
   closeLabel: string;
+  /** Runs once when the message goes away without its action: timed out, or closed. */
+  onDismiss?: () => void;
   timeoutMs?: number;
 }
 
@@ -32,6 +34,14 @@ export function createSnackbarQueue({ maxVisible = 1 }: { maxVisible?: number } 
     listeners.forEach((listener) => listener());
   };
 
+  const remove = (id: string): QueuedSnackbar | undefined => {
+    const item = all.find((candidate) => candidate.id === id);
+    if (!item) return undefined;
+    all = all.filter((candidate) => candidate !== item);
+    update();
+    return item;
+  };
+
   return {
     add(message: SnackbarMessage): string {
       const id = `snackbar-${++count}`;
@@ -44,9 +54,11 @@ export function createSnackbarQueue({ maxVisible = 1 }: { maxVisible?: number } 
       return id;
     },
     close(id: string): void {
-      if (!all.some((item) => item.id === id)) return;
-      all = all.filter((item) => item.id !== id);
-      update();
+      remove(id)?.onDismiss?.();
+    },
+    /** The action was pressed: runs it and closes the message, which does not count as dismissed. */
+    act(id: string): void {
+      remove(id)?.onAction?.();
     },
     subscribe(listener: () => void): () => void {
       listeners.add(listener);

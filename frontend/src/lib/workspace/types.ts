@@ -20,6 +20,11 @@ export type StoredDocumentRecord = {
   deletedAt?: string | null;
   createdAt: string;
   updatedAt: string;
+  /**
+   * Only on records in this browser that hold a change the server does not have; `updatedAt` is
+   * then a local time. `serverUpdatedAt` is the last one the server gave, null if it never did.
+   */
+  localEdit?: { serverUpdatedAt: string | null };
 };
 
 /** List-view projection returned by `GET /documents?view=summary` (no CV content or design). */

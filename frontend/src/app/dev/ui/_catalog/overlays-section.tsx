@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Copy, EllipsisVertical, FileText, Pencil, Share2, Trash2 } from 'lucide-react';
 
+import { Avatar } from '@/components/avatar';
 import { Button } from '@/components/button';
 import { AlertDialog, Dialog, type DialogSize } from '@/components/dialog';
 import { IconButton } from '@/components/icon-button';
@@ -194,7 +195,15 @@ export function OverlaysSection() {
           <p key={text}>{text}</p>
         ))}
       </Sheet>
-      <Sheet side="right" title="Thiết kế" isOpen={open === 'right'} onOpenChange={onOpenChange} closeLabel="Đóng">
+      <Sheet
+        side="right"
+        title="Shopee"
+        subtitle="Backend Engineer · 35–50 tr"
+        leading={<Avatar name="Shopee" />}
+        isOpen={open === 'right'}
+        onOpenChange={onOpenChange}
+        closeLabel="Đóng"
+      >
         {PARAGRAPHS.map((text) => (
           <p key={text}>{text}</p>
         ))}

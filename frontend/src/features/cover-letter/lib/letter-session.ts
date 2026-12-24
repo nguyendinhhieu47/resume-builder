@@ -18,6 +18,8 @@ export interface LetterSession {
   owner: WorkOwner;
   /** The document's `updatedAt` when it was last read or saved. */
   basedOn: string | undefined;
+  /** This device's other, unsent text that was opened in place of the letter: kept until it is saved. */
+  chosenUnsentId?: string;
   saver: LetterSaver<CoverLetterDetail>;
   /** Whether the browser holds the current text. */
   isDraftKept: boolean;

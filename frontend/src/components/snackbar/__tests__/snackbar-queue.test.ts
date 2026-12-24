@@ -88,4 +88,50 @@ describe('createSnackbarQueue', () => {
     assert.equal(timeout({ actionLabel: 'Undo', timeoutMs: 3000 }), 10000);
     assert.equal(timeout({ actionLabel: 'Undo', timeoutMs: 20000 }), 20000);
   });
+
+  describe('onDismiss', () => {
+    const withCalls = (queue: ReturnType<typeof createSnackbarQueue>, name: string, calls: string[]) =>
+      queue.add({
+        ...message(name),
+        actionLabel: 'Undo',
+        onAction: () => calls.push(`${name}: action`),
+        onDismiss: () => calls.push(`${name}: dismiss`),
+      });
+
+    it('runs once when the message closes, by its button or by itself', () => {
+      const queue = createSnackbarQueue();
+      const calls: string[] = [];
+      const id = withCalls(queue, 'a', calls);
+      queue.close(id);
+      queue.close(id);
+      assert.deepEqual(calls, ['a: dismiss']);
+    });
+
+    it('does not run after the action, and the action runs once', () => {
+      const queue = createSnackbarQueue();
+      const calls: string[] = [];
+      const id = withCalls(queue, 'a', calls);
+      queue.act(id);
+      queue.act(id);
+      queue.close(id);
+      assert.deepEqual(calls, ['a: action']);
+      assert.deepEqual(texts(queue), []);
+    });
+
+    it('runs for a message that closes while it still waits its turn', () => {
+      const queue = createSnackbarQueue();
+      const calls: string[] = [];
+      withCalls(queue, 'a', calls);
+      queue.close(withCalls(queue, 'b', calls));
+      assert.deepEqual(calls, ['b: dismiss']);
+      assert.deepEqual(texts(queue), ['a']);
+    });
+
+    it('may add another message', () => {
+      const queue = createSnackbarQueue();
+      const id = queue.add({ ...message('a'), onDismiss: () => queue.add(message('b')) });
+      queue.close(id);
+      assert.deepEqual(texts(queue), ['b']);
+    });
+  });
 });

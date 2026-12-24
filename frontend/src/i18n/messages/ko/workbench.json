@@ -8,8 +8,13 @@
     "atsScore": "ATS 점수",
     "history": "버전 기록",
     "exportPdf": "내보내기",
-    "savedLocally": "로컬에 저장됨",
-    "saving": "저장 중...",
+    "saveStatus": {
+      "saving": "저장 중...",
+      "saved": "저장됨",
+      "local": "이 기기에만 저장됨",
+      "error": "저장되지 않음",
+      "session": "저장되지 않았습니다. 다시 로그인해 주세요"
+    },
     "exporting": "생성 중...",
     "moreExportFormats": "추가 내보내기 형식",
     "exportWord": "Word 내보내기 (.doc)",
@@ -24,6 +29,7 @@
     "versionHistoryTitle": "버전 기록",
     "versionNamePlaceholder": "버전 이름 (예: 백엔드 지원용 맞춤 버전)",
     "saveVersion": "버전 저장",
+    "saveVersionError": "브라우저에 이 버전을 저장하지 못했습니다. 저장 공간이 가득 찼을 수 있습니다.",
     "emptyVersions": "저장된 스냅샷이 없습니다. 지원 전 현재 버전을 저장해 두세요.",
     "restore": "복원",
     "restoredToast": "「{label}」 버전을 복원했습니다",
@@ -250,6 +256,8 @@
     "appliedLabel": "적용됨",
     "rejectedLabel": "거절됨",
     "undoChange": "실행 취소",
+    "applyFailed": "‘{summary}’ 제안을 적용하지 못했습니다. 제안은 그대로 있으니 다시 시도해 주세요.",
+    "applyQuota": "게스트 모드가 가득 차 ‘{summary}’ 제안을 적용하지 못했습니다. 로그인하면 계속 저장할 수 있습니다.",
     "openCoverLetter": "자기소개서 열기",
     "openTracker": "지원 트래커 열기"
   },
