@@ -1,0 +1,59 @@
+/* The page's heading for screen readers; sighted people read the field. */
+.heading {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Reads as the title and is edited in place; the negative margin keeps its text on the bar's edge. */
+.title {
+  width: calc(100% + 8px);
+  margin-left: -8px;
+  padding: 1px 8px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.title:hover {
+  background-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.title:focus {
+  background-color: var(--md-sys-color-surface-container-highest);
+}
+
+@media (pointer: coarse) {
+  .title {
+    min-height: 32px;
+  }
+}
+
+.newLetter {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.split {
+  display: inline-flex;
+  gap: 2px;
+}
+
+/* More classes than button.module.css and icon-button.module.css, which may load later. */
+.split .splitMain.splitMain {
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
+}
+
+.split .splitMenu.splitMenu {
+  height: auto;
+  border-start-start-radius: 6px;
+  border-end-start-radius: 6px;
+}

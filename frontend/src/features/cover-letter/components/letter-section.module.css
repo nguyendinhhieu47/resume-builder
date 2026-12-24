@@ -1,0 +1,107 @@
+.section {
+  --section-container-color: var(--md-sys-color-surface-container);
+
+  border: 1px solid transparent;
+  border-radius: 24px;
+  background-color: var(--section-container-color);
+}
+
+.section[data-open] {
+  --section-container-color: var(--md-sys-color-surface-container-low);
+}
+
+.heading {
+  margin: 0;
+  font-size: inherit;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 16px 8px 11px;
+  border: 0;
+  border-radius: 23px;
+  background-color: transparent;
+  color: var(--md-sys-color-on-surface);
+  text-align: start;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  background-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.toggle:active {
+  background-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) var(--md-sys-state-pressed-opacity));
+}
+
+.icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background-color: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+}
+
+.icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: 1.25rem;
+}
+
+.summary {
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.8125rem;
+  font-weight: var(--md-sys-typescale-body-medium-weight);
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--md-sys-color-on-surface-variant);
+  transition: rotate var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.section[data-open] .chevron {
+  rotate: 180deg;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 2px 13px 14px;
+}
+
+.body[hidden] {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import React from 'react';
+import { Suspense } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { CoverLetterWorkbench } from '@/features/cover-letter';
 
@@ -11,11 +11,11 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-interface CoverLetterPageProps {
-  searchParams: Promise<{ id?: string }>;
-}
-
-export default async function CoverLetterBuilderPage({ searchParams }: CoverLetterPageProps) {
-  const params = await searchParams;
-  return <CoverLetterWorkbench documentId={params?.id} />;
+/** The letter's id is read in the browser: `?id=` appears without a navigation. */
+export default function CoverLetterBuilderPage() {
+  return (
+    <Suspense>
+      <CoverLetterWorkbench />
+    </Suspense>
+  );
 }
