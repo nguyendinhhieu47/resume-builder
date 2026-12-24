@@ -107,6 +107,23 @@ sql:
 
   - engine: "postgresql"
     schema:
+      - "migrations/0001_init.sql"
+      - "migrations/0002_guest_and_mcp.sql"
+      - "migrations/0003_supabase_rls_lockdown.sql"
+      - "migrations/0004_refresh_token_families.sql"
+      - "migrations/0009_account_identity.sql"
+      - "migrations/0010_ai_credits.sql"
+    queries: "internal/modules/billing/infra/queries.sql"
+    gen:
+      go:
+        package: "sqlcgen"
+        out: "internal/modules/billing/infra/sqlcgen"
+        sql_package: "pgx/v5"
+        emit_pointers_for_null_types: true
+        emit_empty_slices: true
+
+  - engine: "postgresql"
+    schema:
       - "migrations/0005_rate_limit_counters.sql"
     queries: "internal/platform/ratelimit/queries.sql"
     gen:

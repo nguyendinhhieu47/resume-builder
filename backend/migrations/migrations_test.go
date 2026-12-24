@@ -243,3 +243,56 @@ func TestAccountIdentityGivesUpWhenUsersIsBusy(t *testing.T) {
 		t.Fatalf("lock_timeout = %q, %v", timeout, err)
 	}
 }
+
+// 0010 refers to users, which waits for every running write. It gives up instead,
+// changes nothing, and can be run again, also over tables that exist already.
+func TestAICreditsGivesUpAndRunsAgain(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	provider, err := goose.NewProvider(goose.DialectPostgres, openDB(t, pool), migrations.FS, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatalf("new provider: %v", err)
+	}
+	if _, err := provider.DownTo(ctx, 9); err != nil {
+		t.Fatalf("Down: %v", err)
+	}
+	tables := []string{"credit_accounts", "credit_entries", "ai_requests", "ai_budget_months",
+		"credit_orders", "bank_transactions", "trial_addresses"}
+	expect := func(want bool) {
+		t.Helper()
+		for _, table := range tables {
+			if tableExists(t, pool, table) != want {
+				t.Errorf("table %s: exists = %v, want %v", table, !want, want)
+			}
+		}
+	}
+	expect(false)
+
+	write, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = write.Rollback(ctx) }()
+	if _, err := write.Exec(ctx, "LOCK TABLE users IN ROW EXCLUSIVE MODE"); err != nil {
+		t.Fatal(err)
+	}
+	bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	if _, err := provider.UpTo(bounded, 10); err == nil || !strings.Contains(err.Error(), "lock timeout") {
+		t.Fatalf("err = %v, want a lock timeout", err)
+	}
+	expect(false)
+	if err := write.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+
+	for range 2 {
+		if _, err := provider.UpTo(ctx, 10); err != nil {
+			t.Fatalf("Up: %v", err)
+		}
+		expect(true)
+		if _, err := pool.Exec(ctx, "DELETE FROM goose_db_version WHERE version_id = 10"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
