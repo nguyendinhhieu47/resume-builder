@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "ワークスペース",
+    "title": "ドキュメント",
     "importResume": "履歴書をインポート",
     "newResume": "新しい履歴書",
     "newCoverLetter": "新しいカバーレター",
@@ -95,8 +95,7 @@
     "emptyWorkspaceTitle": "まだ履歴書がありません"
   },
   "applications": {
-    "title": "応募トラッカー",
-    "subtitle": "応募ごとの選考ステータスを管理し、提出した履歴書・カバーレターを紐付けます。",
+    "title": "応募管理",
     "importCsv": "CSV インポート",
     "exportCsv": "CSV エクスポート",
     "addApplication": "応募を追加",
@@ -143,8 +142,7 @@
     "csvInvalidToast": "CSV ファイルを読み込めませんでした"
   },
   "integrations": {
-    "kicker": "Model Context Protocol · Workspace API",
-    "title": "AI エージェント連携",
+    "title": "AI エージェント",
     "subtitle": "Personal Access Token を発行し、Claude Code・OpenAI Codex・Antigravity・Cursor・OpenClaw を EzCV ワークスペースへ直接接続します。",
     "createPatTitle": "Personal Access Token (PAT) を作成",
     "tokenNamePlaceholder": "トークン名（例：Claude Code ノートPC）",

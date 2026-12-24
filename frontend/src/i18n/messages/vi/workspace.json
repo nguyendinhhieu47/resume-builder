@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "Không gian làm việc",
+    "title": "Tài liệu",
     "importResume": "Nhập CV",
     "newResume": "Tạo CV mới",
     "newCoverLetter": "Tạo Thư xin việc",
@@ -95,8 +95,7 @@
     "emptyWorkspaceTitle": "Bạn chưa có CV nào"
   },
   "applications": {
-    "title": "Theo dõi ứng tuyển",
-    "subtitle": "Quản lý toàn bộ tiến trình ứng tuyển và gắn trực tiếp từng CV / thư xin việc tương ứng.",
+    "title": "Ứng tuyển",
     "importCsv": "Nhập CSV",
     "exportCsv": "Xuất CSV",
     "addApplication": "Thêm hồ sơ",
@@ -143,8 +142,7 @@
     "csvInvalidToast": "Không thể đọc file CSV"
   },
   "integrations": {
-    "kicker": "Model Context Protocol · Workspace API",
-    "title": "Kết nối AI Agent",
+    "title": "AI Agents",
     "subtitle": "Cấp Personal Access Token để kết nối Claude Code, OpenAI Codex, Antigravity, Cursor hoặc OpenClaw trực tiếp vào không gian làm việc EzCV.",
     "createPatTitle": "Tạo Personal Access Token (PAT)",
     "tokenNamePlaceholder": "Tên token (VD: Claude Code Laptop)",

@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "워크스페이스",
+    "title": "문서",
     "importResume": "이력서 가져오기",
     "newResume": "새 이력서",
     "newCoverLetter": "새 자기소개서",
@@ -95,8 +95,7 @@
     "emptyWorkspaceTitle": "아직 이력서가 없습니다"
   },
   "applications": {
-    "title": "지원 현황 트래커",
-    "subtitle": "모든 채용 지원 단계를 추적하고 각 지원에 맞춘 이력서와 자기소개서를 연결하세요.",
+    "title": "지원 현황",
     "importCsv": "CSV 가져오기",
     "exportCsv": "CSV 내보내기",
     "addApplication": "지원 내역 추가",
@@ -143,8 +142,7 @@
     "csvInvalidToast": "CSV 파일을 읽을 수 없습니다"
   },
   "integrations": {
-    "kicker": "Model Context Protocol · 워크스페이스 API",
-    "title": "AI 에이전트 연동",
+    "title": "AI 에이전트",
     "subtitle": "개인 액세스 토큰(PAT)을 발급해 Claude Code, OpenAI Codex, Antigravity, Cursor 또는 OpenClaw를 EzCV 워크스페이스에 직접 연결하세요.",
     "createPatTitle": "개인 액세스 토큰(PAT) 생성",
     "tokenNamePlaceholder": "토큰 이름 (예: Claude Code 노트북)",

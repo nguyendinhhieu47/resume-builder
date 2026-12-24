@@ -15,6 +15,7 @@ import {
   X,
   ChevronRight,
 } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
 import { PillTabs } from '@/components/pill-tabs';
 import { LazyPreviewImage } from '@/components/lazy-preview-image';
 import { useShallowQueryParam } from '@/lib/url-state';
@@ -169,10 +170,7 @@ export function TemplateGallery({ variant = 'public', initialCategory }: Templat
       className={`${styles.galleryPage} ${isWorkspace ? styles.galleryPageWorkspace : ''}`}
     >
       {isWorkspace ? (
-        <header className={styles.workspaceHeader}>
-          <h1 className={styles.workspaceTitle}>{t('workspaceTitle')}</h1>
-          <p className={styles.workspaceDesc}>{t('workspaceDesc')}</p>
-        </header>
+        <PageHeader title={t('workspaceTitle')} className={styles.workspaceHeader} />
       ) : (
         <header className={styles.heroSection}>
           <div className={styles.heroContent}>

@@ -26,6 +26,11 @@
   cursor: pointer;
 }
 
+/* The drawing without the button. */
+.indicator {
+  display: flex;
+}
+
 .track {
   position: relative;
   flex: none;
@@ -82,7 +87,7 @@
 }
 
 /* ── States ───────────────────────────────────────────────── */
-.button[data-selected] {
+:is(.button, .indicator)[data-selected] {
   --switch-track-color: var(--md-sys-color-primary);
   --switch-outline-color: var(--md-sys-color-primary);
   --switch-thumb-color: var(--md-sys-color-on-primary);
@@ -91,7 +96,7 @@
   --switch-thumb-center: 34px;
 }
 
-.button[data-selected] .thumb svg {
+:is(.button, .indicator)[data-selected] .thumb svg {
   opacity: 1;
 }
 
@@ -156,12 +161,12 @@
     background-color: ButtonText;
   }
 
-  .button[data-selected] .track {
+  :is(.button, .indicator)[data-selected] .track {
     border-color: Highlight;
     background-color: Highlight;
   }
 
-  .button[data-selected] .thumb {
+  :is(.button, .indicator)[data-selected] .thumb {
     background-color: HighlightText;
     color: Highlight;
   }

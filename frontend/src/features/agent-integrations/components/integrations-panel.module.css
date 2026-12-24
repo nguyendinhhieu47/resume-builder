@@ -1,40 +1,20 @@
 .page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+/* The header keeps the full width; the rest stays a readable column. */
+.page > :not(:first-child) {
+  width: 100%;
   max-width: 980px;
-  margin: 0 auto;
-  padding: 40px 20px 80px;
-  display: flex;
-  flex-direction: column;
-  gap: 28px;
-}
-
-.hero {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  border-bottom: 1px solid var(--border-primary);
-  padding-bottom: 20px;
-}
-
-.kicker {
-  font-family: var(--p-font-mono);
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-tertiary);
-}
-
-.title {
-  margin: 0;
-  font-size: var(--p-fs-2xl);
-  font-weight: 700;
-  color: var(--text-primary);
 }
 
 .subtitle {
-  margin: 0;
-  font-size: var(--p-fs-sm);
-  color: var(--text-secondary);
-  line-height: 1.6;
+  margin-top: -16px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
 }
 
 .card {
@@ -64,13 +44,6 @@
 @media (max-width: 720px) {
   .formGrid {
     grid-template-columns: 1fr;
-  }
-}
-
-@media (max-width: 640px) {
-  .page {
-    padding: 24px 16px 96px;
-    gap: 20px;
   }
 }
 

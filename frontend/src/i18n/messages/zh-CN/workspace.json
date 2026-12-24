@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "工作空间",
+    "title": "文档",
     "importResume": "导入简历",
     "newResume": "新建简历",
     "newCoverLetter": "新建求职信",
@@ -95,8 +95,7 @@
     "emptyWorkspaceTitle": "你还没有简历"
   },
   "applications": {
-    "title": "求职进度追踪",
-    "subtitle": "追踪每份求职申请的进展阶段，并关联定制的简历与求职信。",
+    "title": "求职申请",
     "importCsv": "导入 CSV",
     "exportCsv": "导出 CSV",
     "addApplication": "添加投递",
@@ -143,8 +142,7 @@
     "csvInvalidToast": "无法读取 CSV 文件"
   },
   "integrations": {
-    "kicker": "Model Context Protocol · 工作台 API",
-    "title": "AI Agent 集成",
+    "title": "AI Agents",
     "subtitle": "创建个人访问令牌 (PAT)，将 Claude Code、OpenAI Codex、Antigravity、Cursor 或 OpenClaw 直接连接到您的 EzCV 工作台。",
     "createPatTitle": "创建个人访问令牌 (PAT)",
     "tokenNamePlaceholder": "令牌名称（例如：Claude Code 笔记本）",

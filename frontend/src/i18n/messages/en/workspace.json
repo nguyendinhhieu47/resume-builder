@@ -1,6 +1,6 @@
 {
   "dashboard": {
-    "title": "Workspace",
+    "title": "Documents",
     "importResume": "Import CV",
     "newResume": "New Resume",
     "newCoverLetter": "New Cover Letter",
@@ -95,8 +95,7 @@
     "emptyWorkspaceTitle": "You have no resumes yet"
   },
   "applications": {
-    "title": "Job Tracker",
-    "subtitle": "Track every application across your pipeline and link each submission to a tailored resume & cover letter.",
+    "title": "Applications",
     "importCsv": "Import CSV",
     "exportCsv": "Export CSV",
     "addApplication": "Add Application",
@@ -143,8 +142,7 @@
     "csvInvalidToast": "Could not read CSV file"
   },
   "integrations": {
-    "kicker": "Model Context Protocol · Workspace API",
-    "title": "AI Agent Integrations",
+    "title": "AI Agents",
     "subtitle": "Issue Personal Access Tokens to connect Claude Code, OpenAI Codex, Antigravity, Cursor, or OpenClaw directly to your EzCV workspace.",
     "createPatTitle": "Create Personal Access Token (PAT)",
     "tokenNamePlaceholder": "Token name (e.g. Claude Code Laptop)",
