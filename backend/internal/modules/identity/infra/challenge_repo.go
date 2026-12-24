@@ -122,6 +122,17 @@ func (r *PostgresChallengeRepo) Delete(ctx context.Context, userID uuid.UUID, p 
 	return nil
 }
 
+func (r *PostgresChallengeRepo) DeletePurpose(ctx context.Context, userID uuid.UUID, p domain.ChallengePurpose) error {
+	err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteEmailChallengeByPurpose(ctx, sqlcgen.DeleteEmailChallengeByPurposeParams{
+		UserID:  userID,
+		Purpose: string(p),
+	})
+	if err != nil {
+		return errs.Internal("DB_DELETE_CHALLENGE", "Failed to delete the code", err)
+	}
+	return nil
+}
+
 func (r *PostgresChallengeRepo) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteExpiredEmailChallenges(ctx, before)
 	if err != nil {

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
@@ -130,9 +131,132 @@ func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) e
 	return nil
 }
 
+type ChangePasswordCommand struct {
+	CurrentPassword string
+	NewPassword     string
+	Locale          string
+	// TokenIssuedAt is the issue time of the access token making the request.
+	TokenIssuedAt time.Time
+}
+
+// ChangePassword sets a new password, ends every other session and returns the
+// caller's new one. Agent tokens stay.
+func (s *Service) ChangePassword(ctx context.Context, userID uuid.UUID, cmd ChangePasswordCommand) (AuthSession, error) {
+	user, err := s.accountWithPassword(ctx, userID, cmd.CurrentPassword)
+	if err != nil {
+		return AuthSession{}, err
+	}
+	if err := domain.ValidateNewPassword(cmd.NewPassword); err != nil {
+		return AuthSession{}, err
+	}
+	hash, err := s.hasher.Hash(cmd.NewPassword)
+	if err != nil {
+		return AuthSession{}, errs.Internal("HASH_ERROR", "Could not secure password", err)
+	}
+	var session AuthSession
+	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		issued, err := s.restartSessionsInTx(txCtx, user,
+			sessionStillValid(cmd.TokenIssuedAt), passwordUnchanged(user.PasswordHash))
+		if err != nil {
+			return err
+		}
+		session = issued
+		return s.users.ChangePassword(txCtx, userID, hash)
+	})
+	if err != nil {
+		return AuthSession{}, err
+	}
+	s.sendNotice(ctx, userID, session.User.Email, domain.NoticePasswordChanged, cmd.Locale)
+	return session, nil
+}
+
+// RevokeOtherSessions ends every session of the account and returns a new one
+// for the caller. Agent tokens stay.
+func (s *Service) RevokeOtherSessions(ctx context.Context, userID uuid.UUID, tokenIssuedAt time.Time) (AuthSession, error) {
+	user, err := s.registeredUser(ctx, userID)
+	if err != nil {
+		return AuthSession{}, err
+	}
+	var session AuthSession
+	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		issued, err := s.restartSessionsInTx(txCtx, user, sessionStillValid(tokenIssuedAt))
+		session = issued
+		return err
+	})
+	if err != nil {
+		return AuthSession{}, err
+	}
+	return session, nil
+}
+
+// accountWithPassword reads a registered user whose password the caller knows.
+func (s *Service) accountWithPassword(ctx context.Context, userID uuid.UUID, password string) (domain.User, error) {
+	user, err := s.registeredUser(ctx, userID)
+	if err != nil {
+		return domain.User{}, err
+	}
+	// Longer than bcrypt reads: it cannot be the password.
+	if password == "" || len(password) > 72 || !s.hasher.Compare(user.PasswordHash, password) {
+		return domain.User{}, errCurrentPassword()
+	}
+	return user, nil
+}
+
+// lockAccount locks the user row and applies the checks to what it holds. Lock
+// order: revoke the refresh tokens before calling it.
+func (s *Service) lockAccount(txCtx context.Context, userID uuid.UUID, checks ...func(domain.User) error) (domain.User, error) {
+	locked, err := s.users.GetByIDForUpdate(txCtx, userID)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return domain.User{}, errSessionInvalid()
+	}
+	if err != nil {
+		return domain.User{}, err
+	}
+	for _, check := range checks {
+		if err := check(locked); err != nil {
+			return domain.User{}, err
+		}
+	}
+	return locked, nil
+}
+
+// sessionStillValid repeats the middleware's check on the locked row, so that
+// sessions ended by a parallel request cannot act any more.
+func sessionStillValid(tokenIssuedAt time.Time) func(domain.User) error {
+	return func(u domain.User) error {
+		// Token times have second precision, so the cutoff does too.
+		if u.SessionsValidAfter != nil && tokenIssuedAt.Before(u.SessionsValidAfter.Truncate(time.Second)) {
+			return errSessionInvalid()
+		}
+		return nil
+	}
+}
+
+// passwordUnchanged refuses when the password compared outside the transaction
+// has been replaced since.
+func passwordUnchanged(hash string) func(domain.User) error {
+	return func(u domain.User) error {
+		if u.PasswordHash != hash {
+			return errCurrentPassword()
+		}
+		return nil
+	}
+}
+
+func errSessionInvalid() error {
+	return errs.Unauthorized("SESSION_INVALID", "Your session is no longer valid. Please sign in again.")
+}
+
+func errCurrentPassword() error {
+	return errs.Forbidden("CURRENT_PASSWORD_WRONG", "The current password is not right", nil)
+}
+
 // sendNotice reports a change that has already happened; failing to is only
 // logged. Call it after the transaction.
 func (s *Service) sendNotice(ctx context.Context, userID uuid.UUID, email string, kind domain.NoticeKind, locale string) {
+	if !s.EmailEnabled() {
+		return
+	}
 	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), sendCodeTimeout)
 	defer cancel()
 	if err := s.notifier.SendNotice(sendCtx, email, kind, locale); err != nil {

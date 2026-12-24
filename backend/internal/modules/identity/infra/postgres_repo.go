@@ -194,6 +194,56 @@ func (r *PostgresUserRepo) ResetPassword(ctx context.Context, userID uuid.UUID, 
 	return n == 1, nil
 }
 
+func (r *PostgresUserRepo) UpdateProfile(ctx context.Context, userID uuid.UUID, name, username string) (domain.User, error) {
+	row, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).UpdateUserProfile(ctx, sqlcgen.UpdateUserProfileParams{
+		ID:       userID,
+		Name:     name,
+		Username: username,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.User{}, errs.NotFound("USER_NOT_FOUND", "User not found")
+	}
+	if err != nil {
+		if postgres.IsUniqueViolation(err) {
+			return domain.User{}, errs.Conflict("USERNAME_TAKEN", "This username is taken")
+		}
+		return domain.User{}, errs.Internal("DB_UPDATE_PROFILE", "Failed to update the profile", err)
+	}
+	return toDomainUser(row), nil
+}
+
+func (r *PostgresUserRepo) ChangeEmail(ctx context.Context, userID uuid.UUID, email string, at time.Time) error {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).ChangeUserEmail(ctx, sqlcgen.ChangeUserEmailParams{
+		ID:    userID,
+		Email: email,
+		At:    at,
+	})
+	if postgres.IsUniqueViolation(err) {
+		return errs.Conflict("EMAIL_TAKEN", "Email already registered")
+	}
+	if err != nil {
+		return errs.Internal("DB_CHANGE_EMAIL", "Failed to change the email address", err)
+	}
+	if n != 1 {
+		return errs.NotFound("USER_NOT_FOUND", "User not found")
+	}
+	return nil
+}
+
+func (r *PostgresUserRepo) ChangePassword(ctx context.Context, userID uuid.UUID, passwordHash string) error {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).ChangeUserPassword(ctx, sqlcgen.ChangeUserPasswordParams{
+		ID:           userID,
+		PasswordHash: passwordHash,
+	})
+	if err != nil {
+		return errs.Internal("DB_CHANGE_PASSWORD", "Failed to change the password", err)
+	}
+	if n != 1 {
+		return errs.NotFound("USER_NOT_FOUND", "User not found")
+	}
+	return nil
+}
+
 type PostgresRefreshTokenRepo struct {
 	pool *pgxpool.Pool
 }

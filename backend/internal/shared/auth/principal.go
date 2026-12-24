@@ -5,6 +5,7 @@ package auth
 import (
 	"context"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -26,6 +27,9 @@ type Principal struct {
 	ClientName  string
 	Scopes      []string
 	DocumentID  *uuid.UUID
+	// IssuedAt is when a JWT caller's token was issued, to the second; zero for
+	// other callers.
+	IssuedAt time.Time
 }
 
 var fullUserScopes = []string{

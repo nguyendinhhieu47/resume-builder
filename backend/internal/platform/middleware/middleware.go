@@ -94,6 +94,7 @@ func parseJWT(tokenStr, secret string) (AuthPrincipal, time.Time, bool) {
 		IsAnonymous: claims.IsAnonymous || role == "guest",
 		AuthType:    "jwt",
 		Scopes:      auth.FullUserScopes(),
+		IssuedAt:    issuedAt,
 	}, issuedAt, true
 }
 

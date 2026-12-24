@@ -67,6 +67,11 @@ func (r memChallengeRepo) Delete(_ context.Context, userID uuid.UUID, p domain.C
 	return nil
 }
 
+func (r memChallengeRepo) DeletePurpose(_ context.Context, userID uuid.UUID, p domain.ChallengePurpose) error {
+	delete(r, challengeKey{userID, p})
+	return nil
+}
+
 func (r memChallengeRepo) DeleteExpired(context.Context, time.Time) (int64, error) { return 0, nil }
 
 // seqCodes hands out 000001, 000002, ... so every code differs from the last.

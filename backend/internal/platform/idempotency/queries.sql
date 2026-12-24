@@ -21,3 +21,6 @@ DELETE FROM idempotency_keys WHERE user_id = $1 AND key = $2;
 
 -- name: DeleteKeysBefore :execrows
 DELETE FROM idempotency_keys WHERE created_at < $1;
+
+-- name: DeleteKeysByUser :exec
+DELETE FROM idempotency_keys WHERE user_id = $1;

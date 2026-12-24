@@ -12,6 +12,48 @@ import (
 	"github.com/google/uuid"
 )
 
+const changeUserEmail = `-- name: ChangeUserEmail :execrows
+UPDATE users
+SET email = $2::text,
+    email_verified_at = $3::timestamptz,
+    updated_at = NOW()
+WHERE id = $1
+`
+
+type ChangeUserEmailParams struct {
+	ID    uuid.UUID
+	Email string
+	At    time.Time
+}
+
+func (q *Queries) ChangeUserEmail(ctx context.Context, arg ChangeUserEmailParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeUserEmail, arg.ID, arg.Email, arg.At)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const changeUserPassword = `-- name: ChangeUserPassword :execrows
+UPDATE users
+SET password_hash = $2::text,
+    updated_at = NOW()
+WHERE id = $1
+`
+
+type ChangeUserPasswordParams struct {
+	ID           uuid.UUID
+	PasswordHash string
+}
+
+func (q *Queries) ChangeUserPassword(ctx context.Context, arg ChangeUserPasswordParams) (int64, error) {
+	result, err := q.db.Exec(ctx, changeUserPassword, arg.ID, arg.PasswordHash)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const consumeEmailChallenge = `-- name: ConsumeEmailChallenge :execrows
 UPDATE email_challenges
 SET consumed_at = $4::timestamptz
@@ -74,6 +116,26 @@ func (q *Queries) ConsumeRefreshToken(ctx context.Context, arg ConsumeRefreshTok
 		&i.PreviouslyConsumedAt,
 	)
 	return i, err
+}
+
+const countReleasedUsernames = `-- name: CountReleasedUsernames :one
+SELECT COUNT(*) FROM former_usernames
+WHERE user_id = $1
+  AND released_at > $2::timestamptz
+  AND username <> $3::text
+`
+
+type CountReleasedUsernamesParams struct {
+	UserID         uuid.UUID
+	Since          time.Time
+	ExceptUsername string
+}
+
+func (q *Queries) CountReleasedUsernames(ctx context.Context, arg CountReleasedUsernamesParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countReleasedUsernames, arg.UserID, arg.Since, arg.ExceptUsername)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
 }
 
 const createUser = `-- name: CreateUser :one
@@ -150,6 +212,21 @@ type DeleteEmailChallengeParams struct {
 
 func (q *Queries) DeleteEmailChallenge(ctx context.Context, arg DeleteEmailChallengeParams) error {
 	_, err := q.db.Exec(ctx, deleteEmailChallenge, arg.UserID, arg.Purpose, arg.ChallengeID)
+	return err
+}
+
+const deleteEmailChallengeByPurpose = `-- name: DeleteEmailChallengeByPurpose :exec
+DELETE FROM email_challenges
+WHERE user_id = $1 AND purpose = $2
+`
+
+type DeleteEmailChallengeByPurposeParams struct {
+	UserID  uuid.UUID
+	Purpose string
+}
+
+func (q *Queries) DeleteEmailChallengeByPurpose(ctx context.Context, arg DeleteEmailChallengeByPurposeParams) error {
+	_, err := q.db.Exec(ctx, deleteEmailChallengeByPurpose, arg.UserID, arg.Purpose)
 	return err
 }
 
@@ -330,6 +407,16 @@ func (q *Queries) InvalidateUserSessions(ctx context.Context, id uuid.UUID) (*ti
 	return sessions_valid_after, err
 }
 
+const lockUsername = `-- name: LockUsername :exec
+SELECT pg_advisory_xact_lock(hashtextextended('username:' || $1::text, 0))
+`
+
+// Held until the transaction ends.
+func (q *Queries) LockUsername(ctx context.Context, username string) error {
+	_, err := q.db.Exec(ctx, lockUsername, username)
+	return err
+}
+
 const markUserEmailVerified = `-- name: MarkUserEmailVerified :execrows
 UPDATE users
 SET email_verified_at = $2::timestamptz,
@@ -349,6 +436,26 @@ func (q *Queries) MarkUserEmailVerified(ctx context.Context, arg MarkUserEmailVe
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const releaseUsername = `-- name: ReleaseUsername :exec
+INSERT INTO former_usernames AS f (username, user_id, released_at)
+VALUES ($1, $2, $3)
+ON CONFLICT (username) DO UPDATE
+SET released_at = EXCLUDED.released_at
+WHERE f.user_id = EXCLUDED.user_id
+`
+
+type ReleaseUsernameParams struct {
+	Username   string
+	UserID     uuid.UUID
+	ReleasedAt time.Time
+}
+
+// A row another user holds is left as it is.
+func (q *Queries) ReleaseUsername(ctx context.Context, arg ReleaseUsernameParams) error {
+	_, err := q.db.Exec(ctx, releaseUsername, arg.Username, arg.UserID, arg.ReleasedAt)
+	return err
 }
 
 const resetUserPassword = `-- name: ResetUserPassword :execrows
@@ -528,6 +635,47 @@ func (q *Queries) TouchUserLastSeen(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const updateUserProfile = `-- name: UpdateUserProfile :one
+UPDATE users
+SET name = $2,
+    username = $3,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING
+    id, email, username, password_hash, name, role, avatar_url, totp_enabled,
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at,
+    email_verified_at, sessions_valid_after
+`
+
+type UpdateUserProfileParams struct {
+	ID       uuid.UUID
+	Name     string
+	Username string
+}
+
+func (q *Queries) UpdateUserProfile(ctx context.Context, arg UpdateUserProfileParams) (User, error) {
+	row := q.db.QueryRow(ctx, updateUserProfile, arg.ID, arg.Name, arg.Username)
+	var i User
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Username,
+		&i.PasswordHash,
+		&i.Name,
+		&i.Role,
+		&i.AvatarUrl,
+		&i.TotpEnabled,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.IsAnonymous,
+		&i.LastSeenAt,
+		&i.UpgradedAt,
+		&i.EmailVerifiedAt,
+		&i.SessionsValidAfter,
+	)
+	return i, err
+}
+
 const upgradeUser = `-- name: UpgradeUser :one
 UPDATE users
 SET email = $2,
@@ -585,4 +733,23 @@ func (q *Queries) UpgradeUser(ctx context.Context, arg UpgradeUserParams) (User,
 		&i.SessionsValidAfter,
 	)
 	return i, err
+}
+
+const usernameHeldByOther = `-- name: UsernameHeldByOther :one
+SELECT (
+    EXISTS (SELECT 1 FROM users u WHERE u.username = $1::text AND u.id <> $2::uuid)
+    OR EXISTS (SELECT 1 FROM former_usernames f WHERE f.username = $1::text AND f.user_id <> $2::uuid)
+)::boolean AS held
+`
+
+type UsernameHeldByOtherParams struct {
+	Username string
+	UserID   uuid.UUID
+}
+
+func (q *Queries) UsernameHeldByOther(ctx context.Context, arg UsernameHeldByOtherParams) (bool, error) {
+	row := q.db.QueryRow(ctx, usernameHeldByOther, arg.Username, arg.UserID)
+	var held bool
+	err := row.Scan(&held)
+	return held, err
 }

@@ -78,6 +78,15 @@ func (q *Queries) DeleteKeysBefore(ctx context.Context, createdAt time.Time) (in
 	return result.RowsAffected(), nil
 }
 
+const deleteKeysByUser = `-- name: DeleteKeysByUser :exec
+DELETE FROM idempotency_keys WHERE user_id = $1
+`
+
+func (q *Queries) DeleteKeysByUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteKeysByUser, userID)
+	return err
+}
+
 const getKey = `-- name: GetKey :one
 SELECT request_hash, status_code, response_body, content_type
 FROM idempotency_keys

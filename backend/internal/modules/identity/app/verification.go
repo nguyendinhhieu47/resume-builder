@@ -178,12 +178,9 @@ func (s *Service) EmailRequests(ctx context.Context, user domain.User) (EmailReq
 
 // unconfirmedUser reads a registered user whose address is still to be confirmed.
 func (s *Service) unconfirmedUser(ctx context.Context, userID uuid.UUID) (domain.User, error) {
-	user, err := s.users.GetByID(ctx, userID)
+	user, err := s.registeredUser(ctx, userID)
 	if err != nil {
 		return domain.User{}, err
-	}
-	if user.IsAnonymous {
-		return domain.User{}, errs.Forbidden("REGISTRATION_REQUIRED", "Create an account first", nil)
 	}
 	if user.EmailVerifiedAt != nil {
 		return domain.User{}, errAlreadyVerified()

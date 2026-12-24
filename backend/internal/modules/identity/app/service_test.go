@@ -144,6 +144,40 @@ func (r *memUserRepo) ResetPassword(_ context.Context, id uuid.UUID, email, hash
 	return true, nil
 }
 
+func (r *memUserRepo) UpdateProfile(_ context.Context, id uuid.UUID, name, username string) (domain.User, error) {
+	u, ok := r.byID[id]
+	if !ok {
+		return domain.User{}, errs.NotFound("USER_NOT_FOUND", "not found")
+	}
+	u.Name, u.Username = name, username
+	r.byID[id], r.byEmail[u.Email] = u, u
+	return u, nil
+}
+
+func (r *memUserRepo) ChangeEmail(_ context.Context, id uuid.UUID, email string, at time.Time) error {
+	u, ok := r.byID[id]
+	if !ok {
+		return errs.NotFound("USER_NOT_FOUND", "not found")
+	}
+	if other, exists := r.byEmail[email]; exists && other.ID != id {
+		return errs.Conflict("EMAIL_TAKEN", "Email already registered")
+	}
+	delete(r.byEmail, u.Email)
+	u.Email, u.EmailVerifiedAt = email, &at
+	r.byID[id], r.byEmail[email] = u, u
+	return nil
+}
+
+func (r *memUserRepo) ChangePassword(_ context.Context, id uuid.UUID, hash string) error {
+	u, ok := r.byID[id]
+	if !ok {
+		return errs.NotFound("USER_NOT_FOUND", "not found")
+	}
+	u.PasswordHash = hash
+	r.byID[id], r.byEmail[u.Email] = u, u
+	return nil
+}
+
 func (r *memUserRepo) DeleteAnonymousInactive(_ context.Context, before time.Time) (int64, error) {
 	var count int64
 	for id, u := range r.byID {

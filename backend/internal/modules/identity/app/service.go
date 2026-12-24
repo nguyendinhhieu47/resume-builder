@@ -56,7 +56,10 @@ type Service struct {
 	notifier   domain.Notifier
 	// Set by WithAgentAccess.
 	agents domain.AgentAccessRevoker
-	now    func() time.Time
+	// Set by WithUsernames and WithStoredResponses.
+	usernames domain.UsernameRepository
+	responses domain.StoredResponses
+	now       func() time.Time
 }
 
 func NewService(
@@ -357,9 +360,19 @@ func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Dura
 // Tokens are revoked before the user row is written (lock order refresh_tokens,
 // then users). The caller must therefore not lock or update the user row earlier
 // in the same transaction, GetByIDForUpdate included; write it afterwards.
-func (s *Service) restartSessionsInTx(txCtx context.Context, user domain.User) (AuthSession, error) {
+//
+// With authorize, the user row is locked after the revocation and each must
+// accept it before the sessions are ended.
+func (s *Service) restartSessionsInTx(txCtx context.Context, user domain.User, authorize ...func(locked domain.User) error) (AuthSession, error) {
 	if err := s.tokens.RevokeAllByUser(txCtx, user.ID); err != nil {
 		return AuthSession{}, err
+	}
+	if len(authorize) > 0 {
+		locked, err := s.lockAccount(txCtx, user.ID, authorize...)
+		if err != nil {
+			return AuthSession{}, err
+		}
+		user = locked
 	}
 	// The revocation waited for any refresh in progress, so the cutoff read now
 	// is later than everything such a refresh issued.

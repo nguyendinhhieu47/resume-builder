@@ -1,0 +1,103 @@
+package app
+
+import (
+	"context"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+// UpdateProfileCommand holds the fields to change; nil leaves one as it is.
+type UpdateProfileCommand struct {
+	Name     *string
+	Username *string
+}
+
+// WithUsernames lets usernames be changed.
+func (s *Service) WithUsernames(usernames domain.UsernameRepository) *Service {
+	s.usernames = usernames
+	return s
+}
+
+// UpdateProfile changes the name and username. A value equal to the current one
+// is accepted even when today's rules would refuse it.
+func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, cmd UpdateProfileCommand) (domain.User, error) {
+	var out domain.User
+	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		user, err := s.users.GetByIDForUpdate(txCtx, userID)
+		if err != nil {
+			return err
+		}
+		if user.IsAnonymous {
+			return errRegistrationRequired()
+		}
+		name, username := user.Name, user.Username
+		if cmd.Name != nil && strings.TrimSpace(*cmd.Name) != user.Name {
+			if name, err = domain.CleanAccountName(*cmd.Name); err != nil {
+				return err
+			}
+		}
+		if cmd.Username != nil && *cmd.Username != user.Username {
+			username = *cmd.Username
+			if err := domain.ValidateUsername(username); err != nil {
+				return err
+			}
+			if err := s.releaseUsername(txCtx, userID, user.Username, username); err != nil {
+				return err
+			}
+		}
+		if name == user.Name && username == user.Username {
+			out = user
+			return nil
+		}
+		out, err = s.users.UpdateProfile(txCtx, userID, name, username)
+		return err
+	})
+	if err != nil {
+		return domain.User{}, err
+	}
+	return out, nil
+}
+
+// releaseUsername records that the user leaves old for next, or refuses. The
+// caller writes next to the user row in the same transaction.
+func (s *Service) releaseUsername(txCtx context.Context, userID uuid.UUID, old, next string) error {
+	// Both names: nobody may claim old while it is being released.
+	if err := s.usernames.Lock(txCtx, old, next); err != nil {
+		return err
+	}
+	held, err := s.usernames.HeldByOther(txCtx, next, userID)
+	if err != nil {
+		return err
+	}
+	if held {
+		return errs.Conflict("USERNAME_TAKEN", "This username is taken")
+	}
+	now := s.now().UTC()
+	released, err := s.usernames.CountReleased(txCtx, userID, now.Add(-domain.UsernameChangeWindow), old)
+	if err != nil {
+		return err
+	}
+	if released >= domain.MaxUsernameChanges {
+		return errs.TooManyRequests("USERNAME_CHANGE_LIMIT", "You can change your username 3 times in 30 days")
+	}
+	return s.usernames.Release(txCtx, userID, old, now)
+}
+
+// registeredUser reads a user that is not a guest.
+func (s *Service) registeredUser(ctx context.Context, userID uuid.UUID) (domain.User, error) {
+	user, err := s.users.GetByID(ctx, userID)
+	if err != nil {
+		return domain.User{}, err
+	}
+	if user.IsAnonymous {
+		return domain.User{}, errRegistrationRequired()
+	}
+	return user, nil
+}
+
+func errRegistrationRequired() error {
+	return errs.Forbidden("REGISTRATION_REQUIRED", "Create an account first", nil)
+}

@@ -27,6 +27,7 @@ type Harness struct {
 
 	Challenges domain.ChallengeRepository
 	Codes      domain.CodeHasher
+	Usernames  domain.UsernameRepository
 	// DBNow reads the database clock, which may differ from the test's.
 	DBNow func(ctx context.Context) (time.Time, error)
 }
@@ -45,6 +46,7 @@ func New(t *testing.T) Harness {
 
 		Challenges: infra.NewPostgresChallengeRepo(pool),
 		Codes:      infra.NewCodeHasher(secret),
+		Usernames:  infra.NewPostgresUsernameRepo(pool),
 		DBNow: func(ctx context.Context) (now time.Time, err error) {
 			err = pool.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now)
 			return now, err

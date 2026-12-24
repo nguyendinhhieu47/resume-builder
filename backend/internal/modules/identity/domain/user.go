@@ -130,6 +130,16 @@ func validateRegistrationFields(name, rawEmail, rawPassword string) (string, str
 	return cleanName, email, nil
 }
 
+// CleanAccountName trims a name set on the account page and holds it to 2-100
+// characters.
+func CleanAccountName(raw string) (string, error) {
+	name := strings.TrimSpace(raw)
+	if n := utf8.RuneCountInString(name); n < 2 || n > 100 {
+		return "", errs.Validation("VALIDATION_ERROR", "Name must be 2 to 100 characters")
+	}
+	return name, nil
+}
+
 // ValidatePasswordInput validates raw password bounds before CPU-bound hashing.
 func ValidatePasswordInput(name, rawEmail, rawPassword string) error {
 	_, _, err := validateRegistrationFields(name, rawEmail, rawPassword)
@@ -208,6 +218,17 @@ type UserRepository interface {
 	// ResetPassword stores the new hash and, since the code proved the address,
 	// confirms it; false when email no longer is the user's address.
 	ResetPassword(ctx context.Context, userID uuid.UUID, email, passwordHash string, at time.Time) (bool, error)
+	UpdateProfile(ctx context.Context, userID uuid.UUID, name, username string) (User, error)
+	// ChangeEmail sets a new address, confirmed at at; a Conflict EMAIL_TAKEN
+	// when another account has it.
+	ChangeEmail(ctx context.Context, userID uuid.UUID, email string, at time.Time) error
+	ChangePassword(ctx context.Context, userID uuid.UUID, passwordHash string) error
+}
+
+// StoredResponses are answers kept for replaying retried requests; they hold
+// the user's data.
+type StoredResponses interface {
+	DeleteByUser(ctx context.Context, userID uuid.UUID) error
 }
 
 // AgentAccessRevoker ends every agent token (personal access and pairing) of a user.

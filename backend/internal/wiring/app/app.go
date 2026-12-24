@@ -127,9 +127,10 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	}
 	docOwnerCheck := docOwnerCheckerAdapter{docs: docRepo}
 
-	// Per-instance optimisation only: positives are cached for 30s, so a deleted user or an ended
-	// session is rejected within that bound.
-	checkSessions := middleware.CachedSessions(func(ctx context.Context, userID uuid.UUID) (middleware.SessionState, error) {
+	// The cache is a per-instance optimisation: positives are kept for 30s, so a deleted user or
+	// an ended session is rejected within that bound. What changes an account or creates
+	// something that outlives the session asks loadSessions instead.
+	loadSessions := middleware.SessionChecker(func(ctx context.Context, userID uuid.UUID) (middleware.SessionState, error) {
 		user, getErr := userRepo.GetByID(ctx, userID)
 		if errs.IsKind(getErr, errs.KindNotFound) {
 			return middleware.SessionState{}, nil
@@ -142,12 +143,17 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 			state.ValidAfter = *user.SessionsValidAfter
 		}
 		return state, nil
-	}, 30*time.Second, 10_000, time.Now)
+	})
+	checkSessions := middleware.CachedSessions(loadSessions, 30*time.Second, 10_000, time.Now)
+
+	idemStore := idempotency.NewPGStore(pool)
 
 	// ── Application Services (DDD Use Cases) ─────────────────────────────────
 	identitySvc := idapp.NewService(txManager, userRepo, refreshTokenRepo, hasher, tokenIssuer, guestTransfer).
 		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)).
-		WithAgentAccess(agentTokenRepo)
+		WithAgentAccess(agentTokenRepo).
+		WithUsernames(idinfra.NewPostgresUsernameRepo(pool)).
+		WithStoredResponses(idemStore)
 	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher)
 	trackerSvc := trackerapp.NewService(txManager, appRepo, docOwnerCheck)
 	agentSvc := agentapp.NewService(txManager, agentTokenRepo, agentAuditRepo, docOwnerCheck)
@@ -180,7 +186,9 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		EmailResetHour:  ratelimit.Policy{Name: "email_reset_hour", Limit: 3, Window: time.Hour},
 		EmailResetDay:   ratelimit.Policy{Name: "email_reset_day", Limit: 10, Window: 24 * time.Hour},
 		EmailCodeIP:     ratelimit.Policy{Name: "email_code_ip", Limit: 30, Window: 15 * time.Minute},
-	})
+
+		CurrentPassword: ratelimit.Policy{Name: "current_password", Limit: 10, Window: 15 * time.Minute},
+	}).WithFreshSessionCheck(loadSessions)
 	documentHandler := dochttp.NewHandler(documentSvc, dochttp.PublicLimiters{
 		Store:         rateStore,
 		Read:          ratelimit.Policy{Name: "public_read", Limit: 60, Window: time.Minute},
@@ -226,8 +234,6 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	// Remote MCP Streamable HTTP endpoint (supports PAT, pair token, JWT, or public stateless tools)
 	r.With(middleware.RequireAgentAuth(cfg.JWTSecret, agentSvc, checkSessions)).Handle("/mcp", mcpHandler)
 
-	idemStore := idempotency.NewPGStore(pool)
-
 	// Scheduler-driven maintenance (replaces the in-process guest cleanup loop).
 	// Authenticates with its own Bearer secret, so it lives outside the
 	// cookie/JWT group and the origin guard.
@@ -251,6 +257,8 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		api.Group(func(priv chi.Router) {
 			priv.Use(middleware.RequireAuthWithUserCheck(cfg.JWTSecret, checkSessions))
 			idem := idempotency.Middleware(idemStore)
+			// For what creates an agent token, which outlives the session.
+			fresh := middleware.RequireAuthWithUserCheck(cfg.JWTSecret, loadSessions)
 
 			priv.Mount("/ai", aiHandler.Routes(aiLimiters))
 
@@ -274,12 +282,12 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 			priv.Patch("/applications/{id}", trackerHandler.Update)
 			priv.Delete("/applications/{id}", trackerHandler.Delete)
 
-			priv.Post("/agent/pairings", agentHandler.CreatePairing)
+			priv.With(fresh).Post("/agent/pairings", agentHandler.CreatePairing)
 			priv.Get("/agent/pairings", agentHandler.ListPairings)
 			priv.Delete("/agent/pairings/{id}", agentHandler.RevokePairing)
 			priv.Get("/agent/activity", agentHandler.ListActivity)
 
-			priv.Post("/me/tokens", agentHandler.CreatePAT)
+			priv.With(fresh).Post("/me/tokens", agentHandler.CreatePAT)
 			priv.Get("/me/tokens", agentHandler.ListPATs)
 			priv.Delete("/me/tokens/{id}", agentHandler.RevokePAT)
 		})

@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/idempotency/sqlcgen"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 )
 
 // StaleClaimAfter is how long an in-progress claim blocks retries. It exceeds
@@ -45,14 +46,15 @@ type Store interface {
 
 // PGStore is the Postgres-backed Store.
 type PGStore struct {
-	q *sqlcgen.Queries
+	pool *pgxpool.Pool
+	q    *sqlcgen.Queries
 }
 
 var _ Store = (*PGStore)(nil)
 
 // NewPGStore returns a Store backed by the idempotency_keys table.
 func NewPGStore(pool *pgxpool.Pool) *PGStore {
-	return &PGStore{q: sqlcgen.New(pool)}
+	return &PGStore{pool: pool, q: sqlcgen.New(pool)}
 }
 
 // Claim inserts the key with status 0. Losing the insert race returns the
@@ -104,6 +106,15 @@ func (s *PGStore) Complete(ctx context.Context, userID uuid.UUID, key string, re
 func (s *PGStore) Release(ctx context.Context, userID uuid.UUID, key string) error {
 	if err := s.q.ReleaseKey(ctx, sqlcgen.ReleaseKeyParams{UserID: userID, Key: key}); err != nil {
 		return fmt.Errorf("release idempotency key: %w", err)
+	}
+	return nil
+}
+
+// DeleteByUser removes every record of the user, stored responses included. It
+// joins the transaction of ctx, so that account deletion is all or nothing.
+func (s *PGStore) DeleteByUser(ctx context.Context, userID uuid.UUID) error {
+	if err := sqlcgen.New(postgres.Executor(ctx, s.pool)).DeleteKeysByUser(ctx, userID); err != nil {
+		return fmt.Errorf("delete idempotency keys of a user: %w", err)
 	}
 	return nil
 }

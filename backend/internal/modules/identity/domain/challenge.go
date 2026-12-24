@@ -51,6 +51,8 @@ type ChallengeRepository interface {
 	// Consume marks exactly this challenge used; false when it already was or has been replaced.
 	Consume(ctx context.Context, userID uuid.UUID, p ChallengePurpose, id uuid.UUID, now time.Time) (bool, error)
 	Delete(ctx context.Context, userID uuid.UUID, p ChallengePurpose, id uuid.UUID) error
+	// DeletePurpose removes the user's code of one kind, whichever it is.
+	DeletePurpose(ctx context.Context, userID uuid.UUID, p ChallengePurpose) error
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 

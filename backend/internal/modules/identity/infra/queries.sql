@@ -151,3 +151,55 @@ WHERE user_id = $1 AND purpose = $2 AND challenge_id = $3;
 -- name: DeleteExpiredEmailChallenges :execrows
 DELETE FROM email_challenges
 WHERE expires_at < $1;
+
+-- name: UpdateUserProfile :one
+UPDATE users
+SET name = $2,
+    username = $3,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING
+    id, email, username, password_hash, name, role, avatar_url, totp_enabled,
+    created_at, updated_at, is_anonymous, last_seen_at, upgraded_at,
+    email_verified_at, sessions_valid_after;
+
+-- name: ChangeUserEmail :execrows
+UPDATE users
+SET email = sqlc.arg(email)::text,
+    email_verified_at = sqlc.arg(at)::timestamptz,
+    updated_at = NOW()
+WHERE id = $1;
+
+-- name: ChangeUserPassword :execrows
+UPDATE users
+SET password_hash = sqlc.arg(password_hash)::text,
+    updated_at = NOW()
+WHERE id = $1;
+
+-- name: DeleteEmailChallengeByPurpose :exec
+DELETE FROM email_challenges
+WHERE user_id = $1 AND purpose = $2;
+
+-- name: LockUsername :exec
+-- Held until the transaction ends.
+SELECT pg_advisory_xact_lock(hashtextextended('username:' || sqlc.arg(username)::text, 0));
+
+-- name: UsernameHeldByOther :one
+SELECT (
+    EXISTS (SELECT 1 FROM users u WHERE u.username = sqlc.arg(username)::text AND u.id <> sqlc.arg(user_id)::uuid)
+    OR EXISTS (SELECT 1 FROM former_usernames f WHERE f.username = sqlc.arg(username)::text AND f.user_id <> sqlc.arg(user_id)::uuid)
+)::boolean AS held;
+
+-- name: CountReleasedUsernames :one
+SELECT COUNT(*) FROM former_usernames
+WHERE user_id = $1
+  AND released_at > sqlc.arg(since)::timestamptz
+  AND username <> sqlc.arg(except_username)::text;
+
+-- name: ReleaseUsername :exec
+-- A row another user holds is left as it is.
+INSERT INTO former_usernames AS f (username, user_id, released_at)
+VALUES ($1, $2, $3)
+ON CONFLICT (username) DO UPDATE
+SET released_at = EXCLUDED.released_at
+WHERE f.user_id = EXCLUDED.user_id;
