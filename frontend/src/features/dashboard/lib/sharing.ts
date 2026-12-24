@@ -1,5 +1,7 @@
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 
+import { isEmailNotVerified, type EmailState } from '../../../lib/auth/email-confirmation.ts';
+
 /**
  * Sharing is about who can read a CV, so nothing here goes through the local mirror first: the
  * repository changes only its copy when the server does not answer, which would show as private a
@@ -70,4 +72,15 @@ export async function sendSharing(
   });
   mirror(saved);
   return saved;
+}
+
+export type SharingFailure = { refusal: { emailThen: EmailState } } | { error: string };
+
+/**
+ * What a change that did not go through says. A refusal for want of a confirmed address is not an
+ * error to show: the explanation under the switch says why and what to do.
+ */
+export function sharingFailure(failure: unknown, emailThen: EmailState, fallback: string): SharingFailure {
+  if (isEmailNotVerified(failure)) return { refusal: { emailThen } };
+  return { error: failure instanceof Error ? failure.message : fallback };
 }

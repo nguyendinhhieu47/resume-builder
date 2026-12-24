@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { readSharing, sendSharing, sharePasswordProblem, withServerDocument } from '../sharing.ts';
+import { readSharing, sendSharing, sharePasswordProblem, withServerDocument, sharingFailure } from '../sharing.ts';
 import { makeDoc } from './make-doc.ts';
 
 test('a password a visitor could never type is refused', () => {
@@ -101,4 +101,11 @@ test('an answered change is mirrored as the server has it', async () => {
   );
   assert.deepEqual(mirrored, [saved]);
   assert.deepEqual(bodies, [{ isPublic: true }]);
+});
+
+test('a refusal for want of a confirmed address is explained, not shown as an error', () => {
+  const refused = new Error('translated', { cause: { code: 'EMAIL_NOT_VERIFIED' } });
+  assert.deepEqual(sharingFailure(refused, 'unknown', 'fallback'), { refusal: { emailThen: 'unknown' } });
+  assert.deepEqual(sharingFailure(new Error('translated'), 'settled', 'fallback'), { error: 'translated' });
+  assert.deepEqual(sharingFailure('broken', 'settled', 'fallback'), { error: 'fallback' });
 });
