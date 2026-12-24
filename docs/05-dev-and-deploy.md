@@ -95,8 +95,9 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `healt
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | *(trống)* | Biến hệ thống Vercel tự cấp khi bật *Protection Bypass for Automation*. Nếu có, backend gửi nó trong header `x-vercel-protection-bypass` khi gọi `FRONTEND_INTERNAL_URL`, để render PDF chạy được trên deployment có Deployment Protection (mục 6.9). Không tự đặt tay. |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | *(trống)* | Key/URL mặc định phía server cho AI. |
 | `RESEND_API_KEY` | *(trống)* | API key của Resend để gửi email tài khoản. Phải đặt **cùng** `EMAIL_FROM` (đặt một trong hai thì app không khởi động). Trống ở `development`: email, kèm mã, được **in ra log backend**. Trống ở `staging`/`production`: app vẫn chạy, ghi một cảnh báo, tắt yêu cầu xác nhận email, quên mật khẩu và đổi email. |
-| `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Domain phải đã được Resend xác minh. |
+| `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Domain phải đã được Resend xác minh. Sai định dạng địa chỉ thì app không khởi động. |
 | `SUPPORT_EMAIL` | *(trống)* | Tuỳ chọn. Địa chỉ hỗ trợ ghi trong các email báo. |
+| `EMAIL_DAILY_CODE_LIMIT` | `80` | Số email chứa mã gửi mỗi ngày (tính theo giờ UTC) cho **cả hệ thống**: đăng ký, xác nhận và đổi email. Mã đặt lại mật khẩu và email báo không tính. Số nguyên từ 1; giá trị khác thì app không khởi động. Dùng gói Resend trả phí thì tăng số này. |
 
 ### Frontend Next.js
 
@@ -187,7 +188,7 @@ Trong Cloudflare, tạo bản ghi cho domain theo đúng giá trị Vercel hiể
 | `COOKIE_SECURE` | `true` |
 | `NEXT_PUBLIC_USE_MOCK` | `false` |
 | `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | Tuỳ chọn |
-| `RESEND_API_KEY`, `EMAIL_FROM`, `SUPPORT_EMAIL` | Gửi email tài khoản, xem mục 6.11. Chỉ service backend dùng |
+| `RESEND_API_KEY`, `EMAIL_FROM`, `SUPPORT_EMAIL`, `EMAIL_DAILY_CODE_LIMIT` | Gửi email tài khoản, xem mục 6.11. Chỉ service backend dùng |
 
 Không đặt `AUTO_MIGRATE` (mặc định `false`), `PORT`, `BACKEND_REWRITE_ORIGIN` hay `BACKEND_ORIGIN` (binding tự cấp) trên Vercel. Xác nhận trong dashboard rằng biến cấp project được cả hai service nhìn thấy: frontend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, `COOKIE_SECURE`, `NEXT_PUBLIC_USE_MOCK` và **`TRUST_PROXY_HEADERS`**; backend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, **`TRUST_PROXY_HEADERS`** và phần còn lại. Thiếu `TRUST_PROXY_HEADERS` ở frontend thì đăng nhập, đăng ký, tạo guest và refresh token đều bị rate limit theo IP của server Next.js (chung cho mọi người dùng): chỉ khoảng 5 phiên guest mỗi giờ cho cả site và 30 lần refresh mỗi 15 phút. Kiểm tra bằng bước 3 của mục 6.9.
 
@@ -308,15 +309,18 @@ Làm theo đúng thứ tự. `<domain-cua-ban>` là domain thật của bạn. G
 6. **Đặt biến trong Vercel:** project > **Settings > Environment Variables**, scope **Production**:
    - `RESEND_API_KEY` = key vừa chép (đánh dấu Sensitive nếu có);
    - `EMAIL_FROM` = `EzCV <no-reply@<domain-cua-ban>>` (không thêm dấu nháy);
-   - `SUPPORT_EMAIL` = `hotro@<domain-cua-ban>`.
+   - `SUPPORT_EMAIL` = `hotro@<domain-cua-ban>`;
+   - `EMAIL_DAILY_CODE_LIMIT`: để trống nếu dùng gói Resend miễn phí (mặc định 80); gói trả phí thì đặt số lớn hơn.
 
    Đặt đủ cả `RESEND_API_KEY` và `EMAIL_FROM`, thiếu một cái backend sẽ không khởi động. Preview không cần đặt, trừ khi bạn muốn staging gửi email thật.
 7. **Áp migration `0009` trước khi deploy** (quy trình ở mục 6.5): GitHub > **Actions > Migrate > Run workflow**, chọn nhánh của PR, đợi job xanh, bước *Migration status* phải có dòng `applied 0009_account_identity.sql <thời điểm>`. Migration chỉ thêm cột và bảng, bản đang chạy không bị ảnh hưởng.
+   - **Đừng chạy lúc đang sao lưu** (workflow backup chạy 2 giờ sáng thứ Hai giờ Việt Nam): bản sao lưu giữ bảng `users`, migration chỉ chờ 5 giây rồi dừng.
+   - Lỗi `lock timeout` nghĩa là bảng đang bận: database **chưa đổi gì**, đợi vài phút rồi chạy lại.
 8. **Deploy:** merge PR. Biến môi trường chỉ có hiệu lực ở bản deploy mới; nếu bạn thêm hoặc sửa biến sau đó, vào **Deployments**, mở bản mới nhất, chọn **Redeploy**.
 9. **Gửi một email thật:** đăng ký một tài khoản bằng địa chỉ email của bạn. (Nếu địa chỉ đó đã có tài khoản: đăng nhập rồi bấm **Xác nhận** ở dòng nhắc, sau đó **Gửi mã**.) Trong vài giây phải thấy màn **Xác nhận email của bạn** và nhận được mã (xem cả spam); nhập mã, thấy đã xác nhận. Rồi đăng xuất, thử **Quên mật khẩu?**. Trong Resend > **Emails**, hai thư phải ở trạng thái **Delivered**. Không thấy thư: xem log backend trong Vercel, tìm `email code send failed` hoặc `email is not configured`.
 10. Chạy `deploy/vercel/firewall-rules.sh` theo mục 6.7.
 
-Tài khoản đã có từ trước sẽ ở trạng thái chưa xác nhận: họ thấy dòng nhắc, link công khai đang bật vẫn chạy. Gói miễn phí của Resend có hạn mức theo ngày và tháng; xem trang giá của Resend trước khi quảng bá rộng. Đổi `JWT_SECRET` sẽ làm mọi mã đang chờ mất hiệu lực (cùng với việc đăng xuất mọi người).
+Tài khoản đã có từ trước sẽ ở trạng thái chưa xác nhận: họ thấy dòng nhắc, link công khai đang bật vẫn chạy. Gói miễn phí của Resend có hạn mức theo ngày và tháng; xem trang giá của Resend trước khi quảng bá rộng. App tự dừng ở 80 email chứa mã mỗi ngày để còn chỗ cho mã đặt lại mật khẩu và email báo; log backend ghi một cảnh báo `daily limit of code emails reached`. Lên gói trả phí thì tăng `EMAIL_DAILY_CODE_LIMIT` rồi **Redeploy**, nếu không app vẫn dừng ở 80. Đổi `JWT_SECRET` sẽ làm mọi mã đang chờ mất hiệu lực (cùng với việc đăng xuất mọi người).
 
 Khi chạy thử ở máy bạn (`APP_ENV=development`, không đặt key), không có email nào được gửi; lấy mã bằng `docker compose --env-file .env.local logs backend` và tìm dòng `email not sent`.
 

@@ -76,7 +76,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - Màn hình trả lời giống nhau dù email có tài khoản hay không.
    - Đặt lại thành công sẽ đăng xuất mọi thiết bị, thu hồi mọi token của AI Agent (phải kết nối lại), và coi email đã được xác nhận.
 9. **Đổi thông tin tài khoản**:
-   - **Tên người dùng**: 3 đến 40 ký tự (chữ thường, số, gạch nối đơn), tối đa 3 lần đổi trong 30 ngày. Tên cũ được giữ riêng cho bạn: link `/r/<tên cũ>/...` tự chuyển sang địa chỉ mới, người khác không lấy được.
+   - **Tên người dùng**: 3 đến 40 ký tự (chữ thường, số, gạch nối đơn), tối đa 3 lần đổi trong 30 ngày. Tên cũ được giữ riêng cho bạn: link `/r/<tên cũ>/...` tự chuyển sang địa chỉ mới, người khác không lấy được, còn bạn lấy lại được (cũng tính là một lần đổi).
    - **Email**: cần mật khẩu hiện tại; mã gửi tới địa chỉ **mới**; địa chỉ cũ vẫn dùng cho tới khi xác nhận xong.
    - **Mật khẩu**: 8 ký tự trở lên, tối đa 72 byte. Đổi xong, thiết bị khác bị đăng xuất, token AI Agent vẫn giữ.
 10. **Xóa tài khoản**: cần mật khẩu; xóa ngay CV, thư, lịch sử phiên bản, đơn ứng tuyển, link công khai và token, **không có thùng rác 30 ngày**. Bản sao lưu database còn giữ dữ liệu một thời gian (xem `docs/05`, mục 8).

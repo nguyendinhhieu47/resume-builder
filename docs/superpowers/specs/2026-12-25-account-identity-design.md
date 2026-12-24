@@ -154,20 +154,21 @@ Tài khoản
 
 (The domain in the sketch is an example; the page shows the site's real origin.)
 
-- **Name:** 2–100 characters. Changing it does not touch any CV.
+- **Name:** 2–100 characters, not bytes, the same at sign-up. Changing it does not touch any CV.
 - **Username:** 3–40 characters, lowercase letters, digits and single hyphens, not starting or ending with
   a hyphen; `guest-…` and a short reserved list (admin, api, support, ezcv and the like) are refused.
   Existing names outside these rules stay valid until changed. At most 3 changes in 30 days. **[call]**
 - **Old links keep working [owner approved the proposal]:** `/r/<old name>/<slug>` redirects to the current
   address, including for password-protected CVs, before the password is asked. An old name stays reserved
-  for its owner, who may take it back; nobody else can claim it. The page tells people this before saving.
+  for its owner, who may take it back even when the rules above would refuse it today; nobody else can claim it. The page tells people this before saving.
 - **Email change:** asks for the current password and the new address, then sends a code to the
   **new** address. The account keeps the old address until the new one is confirmed; the page shows the
   pending address with "Gửi lại" and "Hủy". On success the new address is confirmed and a notice goes to
   the old one if that had been confirmed. An address already in use is refused, checked again at the moment
   of confirming. "Đổi email" on the confirm screen is this same flow. **[call]**
 - **Password change:** current password, new password. Other sessions end, this one continues, agent tokens
-  stay, and a notice is emailed. **[call]**
+  stay, and a notice is emailed. A change of email that waits for its code is called off, here and at a
+  password reset, or whoever was just signed out could still finish it. **[call]**
 - **Đăng xuất thiết bị khác:** ends every other session, keeps this one. Ordinary sign-out keeps today's
   behaviour. **[call]**
 - **Delete account [owner]:** a dialog says what will be lost, asks for the current password, and has a clearly
@@ -187,6 +188,7 @@ After any change, the name, username and email shown in the app update at once, 
 | Wait between emails | 60 seconds | 60 seconds |
 | Limit per account | 5 an hour, 10 a day | 3 an hour, 10 a day |
 | Limit per IP address | 10 an hour | 10 an hour |
+| Limit for the whole service | 80 a day (`EMAIL_DAILY_CODE_LIMIT`), sign-up included | none |
 
 - One-time use. A new email cancels the earlier code of the same kind.
 - Codes come from a cryptographic random source and are stored only as a keyed hash (HMAC with a key
@@ -197,6 +199,10 @@ After any change, the name, username and email shown in the app update at once, 
 - The hourly and daily limits use the existing Postgres rate limiter. The 60-second wait comes from the
   time of the last email request, because the limiter counts in fixed windows and cannot say how long is
   left. For reset, a per-account limit or the wait still shows the standard answer.
+- The limit for the whole service keeps a flood of sign-ups from using up the mail provider's day, so that
+  resets and notices, which it never stops, still go out. Over it a sign-up succeeds without its email, and
+  the other requests say that no mail can be sent right now and when to try again. **[call]**
+- Limits per email address are stored under a keyed hash of the address.
 - If sending fails, the request is dropped, so the person can try again at once.
 - Checks of the current password (password, email, delete) are limited to 10 per 15 minutes per account.
 - Expired requests are deleted by the existing maintenance job.
@@ -210,20 +216,26 @@ check returns only "user exists" today and must carry the cutoff time too. `/mcp
 access tokens without any user check, so the same rejection is added there. The
 session that made the change receives fresh tokens and is not signed out. **[call]**
 
+The two endpoints that answer with such tokens take the access token only from the `Authorization` header,
+which the Server Actions send. The browser's HttpOnly cookie is not enough, or a script in the page could
+read the new tokens from the answer. For the same reason sign-up and sign-in recognise a guest only by that
+header. **[call]**
+
 ### Emails
 
 Six messages, plain text and simple HTML, in the interface language at the time of the request: confirm
 email, confirm new address, reset password, "your password was changed", "your email was changed", "your account was
 deleted". Each says what happened and what to do if it was not you, and contains no CV content. The notices
 name the support address when one is set **[owner]**; without it they promise no help. The notices are best-effort:
-failing to send one never undoes the change. **[call]**
+failing to send one never undoes the change. Each has 2 seconds of its own, whatever time the request has left. **[call]**
 
 ### Email service and configuration
 
 - The backend sends through Resend's HTTP API behind a small interface, so another provider can replace it.
   Requests have a short timeout. Click and open tracking stay off, because they rewrite links. **[call]**
 - Settings: `RESEND_API_KEY`, `EMAIL_FROM`, and the optional `SUPPORT_EMAIL`, meant to be an address on the
-  owner's domain that forwards to their mailbox.
+  owner's domain that forwards to their mailbox. `EMAIL_FROM` must be a valid address and
+  `EMAIL_DAILY_CODE_LIMIT` (80 by default) a whole number from 1, or the API does not start.
 - **Development without a key:** the message with its code is written to the log. **[call]**
 - **Staging or production without a key** (self-hosted copies, or before the domain is ready): the API
   starts and logs a warning; the public-link restriction and the confirm notice are off, and the

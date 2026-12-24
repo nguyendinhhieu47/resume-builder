@@ -136,6 +136,8 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | `POST /sessions/revoke-others` | | `200`, phiên mới | như trên |
 | `POST /account/delete` | `currentPassword, locale` | `204` | như trên |
 
+- `POST /password/change` và `POST /sessions/revoke-others` chỉ nhận header `Authorization: Bearer`; chỉ có cookie thì trả `401 UNAUTHORIZED` và không đổi gì. Hai endpoint này trả token trong body, nên script chạy trong trang (chỉ có cookie HttpOnly) không được lấy token bằng cách gọi chúng. Cũng vì vậy `POST /register` và `POST /login` chỉ nhận ra khách qua header này. Server Action đọc cookie rồi gửi header, nên giao diện không bị ảnh hưởng.
+- `name` dài 2 đến 100 ký tự (đếm theo ký tự, không theo byte), giống nhau ở `POST /register` và `PATCH /profile`.
 - Mọi đối tượng user có thêm `emailVerified` và `emailServiceEnabled`. `GET /me` có thêm `pendingEmail`, `resendAvailableAt` (của mã xác nhận email) và `pendingEmailResendAvailableAt` (của mã đổi email).
 - Ở hai nhóm khác: `PATCH /documents/{id}` bật `isPublic` khi email chưa xác nhận trả `403 EMAIL_NOT_VERIFIED` (cả request không lưu gì); `GET /public/{tên cũ}/{slug}` trả `404 USERNAME_CHANGED` kèm `username` hiện tại, chỉ khi CV đó đang công khai.
 
@@ -148,14 +150,15 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | `CODE_ATTEMPTS_EXCEEDED` | 400 | Đã sai đủ 5 lần |
 | `RESET_CODE_INVALID` | 422 | Mọi lỗi về mã ở bước đặt lại mật khẩu |
 | `CODE_COOLDOWN` | 429 | Xin email quá sớm (kèm `retryAfterSeconds`) |
-| `EMAIL_LIMIT` | 429 | Hết hạn mức gửi email |
+| `EMAIL_LIMIT` | 429 | Hết hạn mức gửi email của tài khoản hoặc IP |
+| `EMAIL_DAILY_LIMIT` | 503 | Cả hệ thống đã hết số email chứa mã của hôm nay (kèm `retryAfterSeconds`: đến 0 giờ UTC, tức 7 giờ sáng Việt Nam). Mã đã gửi trước đó vẫn dùng được |
 | `RATE_LIMITED` | 429 | Thử mã hoặc nhập mật khẩu hiện tại quá nhiều |
 | `EMAIL_NOT_CONFIGURED` | 503 | Máy chủ chưa bật email |
 | `EMAIL_SEND_FAILED` | 503 | Nhà cung cấp email lỗi |
 | `EMAIL_ALREADY_VERIFIED` | 409 | Email đã xác nhận (ứng dụng coi là thành công) |
 | `EMAIL_TAKEN` | 409 | Địa chỉ đã có người dùng |
 | `EMAIL_UNCHANGED` | 422 | Địa chỉ mới trùng địa chỉ cũ |
-| `USERNAME_INVALID`, `USERNAME_RESERVED` | 422 | Tên sai định dạng, hoặc tên dành riêng / bắt đầu bằng `guest-` |
+| `USERNAME_INVALID`, `USERNAME_RESERVED` | 422 | Tên sai định dạng, hoặc tên dành riêng / bắt đầu bằng `guest-`. Tên cũ của chính người đó thì được miễn quy tắc này |
 | `USERNAME_TAKEN` | 409 | Tên đang hoặc đã từng thuộc người khác |
 | `USERNAME_CHANGE_LIMIT` | 429 | Quá 3 lần đổi trong 30 ngày |
 | `CURRENT_PASSWORD_WRONG` | 403 | Sai mật khẩu hiện tại |
@@ -169,6 +172,7 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | Email xác nhận và đổi email | 5 mỗi giờ, 10 mỗi ngày cho mỗi tài khoản |
 | Email đặt lại mật khẩu | 3 mỗi giờ, 10 mỗi ngày cho mỗi địa chỉ (vượt thì vẫn trả `202`, không gửi) |
 | Mọi yêu cầu gửi email | 10 mỗi giờ cho mỗi IP; **mỗi lần bấm "quên mật khẩu" đều tính**. Email gửi lúc đăng ký không tính vào đây (đăng ký đã giới hạn 5 lần / 15 phút / IP) |
+| Email chứa mã của cả hệ thống | `EMAIL_DAILY_CODE_LIMIT` mỗi ngày (mặc định 80), đếm chung cho đăng ký, xác nhận và đổi email; gửi lỗi cũng tính. Hết thì đăng ký vẫn thành công với `verificationSent: false`. Mã đặt lại mật khẩu và email báo không tính và không bao giờ bị chặn ở đây |
 | Thử mã | 30 lần / 15 phút / IP, và 5 lần sai cho mỗi mã |
 | Kiểm tra mật khẩu hiện tại | 10 lần / 15 phút / tài khoản (chung cho đổi email, đổi mật khẩu, xóa) |
 
@@ -205,6 +209,6 @@ Endpoint `/mcp` chạy chuẩn Streamable HTTP (cần header Bearer token cho th
 - **JWT & Edge/Server Verification**: Backend phát hành access token **30 phút** (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`, có `jti`). Cả Go middleware, Next.js Edge Proxy (`proxy.ts`) và `dal.ts` đều xác thực chữ ký và đầy đủ claims thay vì tin cookie `ezcv_user`.
 - **Cắt phiên**: token cấp trước `users.sessions_valid_after` bị từ chối ở `/api/v1` và `/mcp` (cache kiểm tra phiên tối đa 30 giây mỗi instance; endpoint đổi tài khoản và tạo token không dùng cache).
 - **Chống CSRF**: Request ghi (`POST/PUT/PATCH/DELETE`) tới `/api/v1/*` xác thực bằng cookie bị Go từ chối nếu `Origin` (hoặc `Referer`) không cùng host với chính request (`X-Forwarded-Host` khi `TRUST_PROXY_HEADERS=true`, ngược lại `Host`) và không nằm trong `ALLOWED_ORIGINS`; route `/api/auth/*` kiểm tra same-origin phía Next.
-- **Trusted Proxy IP & Bounded Rate Limiting**: Middleware `TrustedRealIP` chỉ tin header forwarding khi `TRUST_PROXY_HEADERS=true` (bật trên Vercel cho cả backend và frontend: server Next.js chuyển `X-Real-IP` của người dùng sang Go trên các lời gọi server-side). Bộ đếm rate limit lưu trong Postgres nên dùng chung giữa các instance serverless.
+- **Trusted Proxy IP & Bounded Rate Limiting**: Middleware `TrustedRealIP` chỉ tin header forwarding khi `TRUST_PROXY_HEADERS=true` (bật trên Vercel cho cả backend và frontend: server Next.js chuyển `X-Real-IP` của người dùng sang Go trên các lời gọi server-side). Bộ đếm rate limit lưu trong Postgres nên dùng chung giữa các instance serverless. Bộ đếm theo email lưu HMAC của địa chỉ (khóa suy ra từ `JWT_SECRET`), không lưu địa chỉ.
 - **Chống IDOR & Bảo vệ bí mật**: Xác minh quyền sở hữu tài liệu trên `linkedResumeId` (`document`), `documentId` (`agentaccess`), `resumeId`/`coverLetterId` (`tracker`); không truyền mật khẩu chia sẻ qua URL query hay lưu plaintext trên Web Storage.
 - **Security Headers**: Cả Go backend và `next.config.ts` gắn `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Content-Security-Policy` và bật `Strict-Transport-Security` trên môi trường HTTPS/production.

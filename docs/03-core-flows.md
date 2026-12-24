@@ -166,6 +166,8 @@ sequenceDiagram
 ```
 
 - Gửi email lỗi thì đăng ký **vẫn thành công**; màn hình báo chưa gửi được và cho bấm gửi lại.
+- Hết số email chứa mã của ngày (`EMAIL_DAILY_CODE_LIMIT`, mặc định 80 cho cả hệ thống) thì cũng vậy: đăng ký vẫn thành công, bấm gửi lại sẽ thấy hệ thống tạm hết lượt gửi và khoảng mấy giờ nữa thử lại. Quên mật khẩu không bị ảnh hưởng.
+- Máy chủ không trả lời trong 20 giây thì form đăng nhập và đăng ký dừng chờ. Riêng đăng ký, thông báo nói tài khoản có thể đã được tạo và nên thử đăng nhập trước.
 - Email được gửi ngay trong request (không có tiến trình chạy nền), mỗi lần gọi Resend có giới hạn thời gian.
 - Tải lại trang không gửi thêm email. Bấm đúp hay mở hai tab chỉ tạo một email và một lần xác nhận.
 - Bấm **Để sau** rồi bật link công khai: hộp thoại chia sẻ khóa công tắc và dẫn tới màn xác nhận. Server cũng từ chối (`403 EMAIL_NOT_VERIFIED`), nên gọi thẳng API không lách được.
@@ -176,7 +178,7 @@ sequenceDiagram
 
 1. Ở `/login` bấm **Quên mật khẩu?**, nhập email. `POST /api/v1/auth/password/forgot` luôn trả `202` và **không sớm hơn 2,5 giây**, dù email có tài khoản hay không.
 2. Nhập mã 6 số cùng mật khẩu mới. `POST /api/v1/auth/password/reset` trả lời không sớm hơn 1 giây; mọi lỗi về mã đều là một thông báo (`RESET_CODE_INVALID`).
-3. Thành công thì trong **một transaction**: đổi mật khẩu, đánh dấu email đã xác nhận, xóa refresh token, ghi `users.sessions_valid_after` (access token cũ bị từ chối), thu hồi token AI Agent. Sau đó gửi email báo "mật khẩu đã đổi" và đưa về trang đăng nhập.
+3. Thành công thì trong **một transaction**: đổi mật khẩu, đánh dấu email đã xác nhận, xóa refresh token, ghi `users.sessions_valid_after` (access token cũ bị từ chối), thu hồi token AI Agent, hủy lần đổi email đang chờ mã. Sau đó gửi email báo "mật khẩu đã đổi" và đưa về trang đăng nhập.
 
 Access token sống 30 phút nhưng phiên bị cắt không phải chờ lâu vậy: kiểm tra phiên được cache tối đa **30 giây** mỗi instance. Các thao tác đổi tài khoản và tạo token AI Agent luôn hỏi thẳng database.
 
@@ -196,6 +198,9 @@ flowchart TD
     Delete --> Cascade["Xóa dòng users, mọi dữ liệu liên quan xóa theo; gửi email báo"]
 ```
 
+- Đổi mật khẩu cũng hủy lần đổi email đang chờ mã, để người vừa bị đăng xuất không chuyển được tài khoản sang địa chỉ của họ.
+- Bạn lấy lại được tên người dùng cũ của chính mình, kể cả khi tên đó không còn đúng quy tắc hôm nay (ví dụ dài hơn 40 ký tự).
+- Xóa tài khoản mà không nhận được trả lời: trình duyệt hỏi lại phiên. Chỉ khi máy chủ xác nhận tài khoản hoặc phiên không còn thì dữ liệu trong trình duyệt mới bị xóa.
 - Access token hết hạn khi trang đang mở: trình duyệt tự làm mới phiên rồi làm lại thao tác, không đăng xuất.
 - Trang `/settings/account` không bị `proxy.ts` chặn: trang tự kiểm tra cookie, để người quay lại sau 30 phút (ví dụ đi đọc mã trong hộp thư) không bị đẩy ra màn đăng nhập. Người chưa đăng nhập được chuyển tới `/login`, khách tới `/register`.
 - Trang `/r/<tên cũ>/...` vẫn trả HTTP 200 rồi mới chuyển bằng JavaScript, nên công cụ tìm kiếm không chạy JavaScript có thể giữ địa chỉ cũ một thời gian.
