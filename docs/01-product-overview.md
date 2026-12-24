@@ -69,7 +69,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - Với PDF/DOCX từ bên ngoài, bộ phân tích theo tọa độ trang (`pdfjs-dist` + dựng lại dòng/cột) và parser đa ngôn ngữ trích xuất về schema chuẩn, hiển thị màn hình rà soát/cảnh báo trước khi lưu thẳng vào PostgreSQL qua `POST /api/v1/documents` và mở ngay `/cv-builder`.
 7. **Xác nhận email bằng mã 6 số**:
    - Đăng ký xong là dùng được ngay; email chứa mã được gửi kèm. Không xác nhận vẫn dùng bình thường, chỉ **chưa bật được link công khai** cho CV đang để riêng tư. CV đã công khai từ trước vẫn công khai và vẫn sửa được mật khẩu, đường dẫn.
-   - Trang trong workspace (không phải trình soạn thảo) hiện một dòng nhắc, đóng được cho tới phiên trình duyệt sau.
+   - Trang trong workspace (không phải trình soạn thảo) hiện một dòng nhắc, đóng được trong tab đang dùng (tab mới sẽ hiện lại).
    - Tài khoản tạo trước khi có tính năng này được coi là **chưa xác nhận**; không gửi email hàng loạt.
    - Mã dùng được **30 phút**, sai **5 lần** thì phải xin mã mới, hai email cùng loại cách nhau **60 giây**. Trong email chỉ có mã, không có nút hay link xác nhận.
 8. **Quên mật khẩu**:
