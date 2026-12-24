@@ -9,6 +9,7 @@ import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Target, CheckCircle2, AlertTriangle, Plus, RotateCcw, Check } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { statusAccentVar } from '@/lib/status-role';
 import styles from './editor.module.css';
 
 interface JdMatcherFormProps {
@@ -103,12 +104,9 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
                   fontFamily: 'var(--p-font-display)',
                   fontSize: '28px',
                   fontWeight: 800,
-                  color:
-                    matchRate >= 80
-                      ? 'var(--p-status-pass)'
-                      : matchRate >= 50
-                      ? 'var(--p-status-review)'
-                      : 'var(--p-status-gap)',
+                  color: statusAccentVar(
+                    matchRate >= 80 ? 'success' : matchRate >= 50 ? 'warning' : 'attention',
+                  ),
                 }}
               >
                 {matchRate}%
@@ -117,10 +115,10 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
 
             <div style={{ textAlign: 'right' }}>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                {t('matchedKeywords')}: <strong style={{ color: 'var(--p-status-pass)' }}>{matched.length}</strong>
+                {t('matchedKeywords')}: <strong style={{ color: 'var(--md-sys-color-status-success)' }}>{matched.length}</strong>
               </div>
               <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                {t('missingKeywords')}: <strong style={{ color: 'var(--p-status-gap)' }}>{missing.length}</strong>
+                {t('missingKeywords')}: <strong style={{ color: 'var(--md-sys-color-status-warning)' }}>{missing.length}</strong>
               </div>
             </div>
           </div>
@@ -142,7 +140,7 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
                 fontFamily: 'var(--p-font-mono)',
                 fontSize: '12px',
                 fontWeight: 700,
-                color: 'var(--p-status-pass)',
+                color: 'var(--md-sys-color-status-success)',
                 marginBottom: '10px',
               }}
             >
@@ -167,9 +165,9 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
                       fontSize: '11px',
                       fontFamily: 'var(--p-font-mono)',
                       fontWeight: 600,
-                      backgroundColor: 'rgba(0, 255, 136, 0.08)',
-                      border: '1px solid rgba(0, 255, 136, 0.3)',
-                      color: 'var(--p-status-pass)',
+                      backgroundColor: 'color-mix(in srgb, var(--md-sys-color-status-success) 8%, transparent)',
+                      border: '1px solid color-mix(in srgb, var(--md-sys-color-status-success) 30%, transparent)',
+                      color: 'var(--md-sys-color-status-success)',
                     }}
                   >
                     <Check size={12} strokeWidth={2.5} />
@@ -197,7 +195,7 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
                 fontFamily: 'var(--p-font-mono)',
                 fontSize: '12px',
                 fontWeight: 700,
-                color: 'var(--p-status-gap)',
+                color: 'var(--md-sys-color-status-warning)',
                 marginBottom: '10px',
               }}
             >
@@ -209,7 +207,7 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
             </p>
 
             {missing.length === 0 ? (
-              <p style={{ fontSize: '12px', color: 'var(--p-status-pass)', margin: 0 }}>
+              <p style={{ fontSize: '12px', color: 'var(--md-sys-color-status-success)', margin: 0 }}>
                 {t('allMatched')}
               </p>
             ) : (
@@ -229,9 +227,9 @@ export function JdMatcherForm({ builder, embedded = false }: JdMatcherFormProps)
                       fontSize: '11px',
                       fontFamily: 'var(--p-font-mono)',
                       fontWeight: 500,
-                      backgroundColor: 'rgba(255, 79, 0, 0.08)',
-                      border: '1px dashed rgba(255, 79, 0, 0.4)',
-                      color: 'var(--p-status-gap)',
+                      backgroundColor: 'color-mix(in srgb, var(--md-sys-color-status-warning) 8%, transparent)',
+                      border: '1px dashed color-mix(in srgb, var(--md-sys-color-status-warning) 40%, transparent)',
+                      color: 'var(--md-sys-color-status-warning)',
                       cursor: 'pointer',
                     }}
                   >

@@ -140,7 +140,7 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
             autoFocus
           />
           {errorMsg && (
-            <div style={{ fontSize: '12px', color: 'var(--p-status-gap)' }}>{errorMsg}</div>
+            <div style={{ fontSize: '12px', color: 'var(--md-sys-color-error)' }}>{errorMsg}</div>
           )}
           <button type="submit" className="btn btn--primary" style={{ width: '100%' }}>
             {t('unlock')}

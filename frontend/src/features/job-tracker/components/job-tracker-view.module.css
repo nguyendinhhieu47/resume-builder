@@ -142,11 +142,20 @@
   letter-spacing: var(--p-ls-caps);
 }
 
+.colTitle,
+.colCount {
+  border-radius: var(--p-radius-full);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.colTitle {
+  min-width: 0;
+  padding: 2px 10px;
+}
+
 .colCount {
   padding: 2px 8px;
-  border-radius: var(--p-radius-full);
-  background-color: var(--bg-sunken);
-  border: 1px solid var(--border-secondary);
   font-size: 10px;
 }
 
@@ -296,6 +305,18 @@
   outline: none;
   transition: border-color var(--p-dur-fast) var(--p-ease-out),
               box-shadow var(--p-dur-fast) var(--p-ease-out);
+}
+
+/* The table view's stage select takes its stage's colour; the open list stays neutral. */
+.input[data-status] {
+  border-color: transparent;
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.input[data-status] option {
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
 }
 
 .input:focus,

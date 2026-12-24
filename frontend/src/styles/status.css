@@ -1,0 +1,57 @@
+/* Status roles for elements that carry data-status="<role>". Roles: lib/status-role.ts. */
+
+[data-status='success'] {
+  --status-container: var(--md-sys-color-status-success-container);
+  --on-status-container: var(--md-sys-color-on-status-success-container);
+  --status-accent: var(--md-sys-color-status-success);
+  --on-status-accent: var(--md-sys-color-on-status-success);
+}
+
+[data-status='warning'] {
+  --status-container: var(--md-sys-color-status-warning-container);
+  --on-status-container: var(--md-sys-color-on-status-warning-container);
+  --status-accent: var(--md-sys-color-status-warning);
+  --on-status-accent: var(--md-sys-color-on-status-warning);
+}
+
+[data-status='attention'] {
+  --status-container: var(--md-sys-color-status-attention-container);
+  --on-status-container: var(--md-sys-color-on-status-attention-container);
+  --status-accent: var(--md-sys-color-status-attention);
+  --on-status-accent: var(--md-sys-color-on-status-attention);
+}
+
+[data-status='neutral'] {
+  --status-container: var(--md-sys-color-status-neutral-container);
+  --on-status-container: var(--md-sys-color-on-status-neutral-container);
+  --status-accent: var(--md-sys-color-status-neutral);
+  --on-status-accent: var(--md-sys-color-on-status-neutral);
+}
+
+[data-status='letter'] {
+  --status-container: var(--md-sys-color-status-letter-container);
+  --on-status-container: var(--md-sys-color-on-status-letter-container);
+  --status-accent: var(--md-sys-color-status-letter);
+  --on-status-accent: var(--md-sys-color-on-status-letter);
+}
+
+[data-status='info'] {
+  --status-container: var(--md-sys-color-status-info-container);
+  --on-status-container: var(--md-sys-color-on-status-info-container);
+  --status-accent: var(--md-sys-color-status-info);
+  --on-status-accent: var(--md-sys-color-on-status-info);
+}
+
+[data-status='progress'] {
+  --status-container: var(--md-sys-color-status-progress-container);
+  --on-status-container: var(--md-sys-color-on-status-progress-container);
+  --status-accent: var(--md-sys-color-status-progress);
+  --on-status-accent: var(--md-sys-color-on-status-progress);
+}
+
+[data-status='closed'] {
+  --status-container: var(--md-sys-color-status-closed-container);
+  --on-status-container: var(--md-sys-color-on-status-closed-container);
+  --status-accent: var(--md-sys-color-status-closed);
+  --on-status-accent: var(--md-sys-color-on-status-closed);
+}

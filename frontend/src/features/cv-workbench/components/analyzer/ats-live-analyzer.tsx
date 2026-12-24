@@ -24,6 +24,7 @@ import type { AiProvider, AiReviewResponse } from '@/contracts/ai.contract';
 import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
 import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { atsScoreStatus, statusAccentVar } from '@/lib/status-role';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { JdMatcherForm } from '../editor/jd-matcher-form';
 import styles from './ats-live-analyzer.module.css';
@@ -157,11 +158,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
     }
   }, [activeTab, runAiReview]);
 
-  const getScoreColor = (val: number) => {
-    if (val >= 85) return 'var(--p-status-nominal)';
-    if (val >= 65) return 'var(--p-status-partial)';
-    return 'var(--p-status-gap)';
-  };
+  const getScoreColor = (val: number) => statusAccentVar(atsScoreStatus(val));
 
   const displayScore =
     aiReview && aiReview.mode === 'hybrid' ? aiReview.combinedScore : score;
@@ -319,7 +316,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
 
           {reviewError ? (
             <div className={`${styles.suggestionCard} ${styles.suggestionCardWarning}`}>
-              <AlertTriangle size={14} style={{ color: 'var(--p-status-gap)', flexShrink: 0 }} />
+              <AlertTriangle size={14} style={{ color: 'var(--md-sys-color-status-warning)', flexShrink: 0 }} />
               <span>{reviewError}</span>
             </div>
           ) : null}
@@ -432,7 +429,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
                   style={{
                     color:
                       issue.severity === 'critical'
-                        ? 'var(--p-status-gap)'
+                        ? 'var(--md-sys-color-status-warning)'
                         : 'var(--signal-accent)',
                     flexShrink: 0,
                     marginTop: '2px',
@@ -473,11 +470,11 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
               >
                 <AlertTriangle
                   size={15}
-                  style={{ color: 'var(--p-status-gap)', flexShrink: 0, marginTop: '2px' }}
+                  style={{ color: 'var(--md-sys-color-status-warning)', flexShrink: 0, marginTop: '2px' }}
                 />
                 <div className={styles.suggestionBody}>
                   <div>
-                    <strong style={{ color: 'var(--p-status-gap)' }}>{t('warningPrefix')}</strong>
+                    <strong style={{ color: 'var(--md-sys-color-status-warning)' }}>{t('warningPrefix')}</strong>
                     {warn.text}
                   </div>
                   <button

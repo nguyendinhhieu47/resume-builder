@@ -271,7 +271,7 @@ export function ExperienceForm({ builder, embedded = false, entryId }: Experienc
                               <Check size={11} strokeWidth={2.5} /> {t('verbLabel', { verb: audit.matchedVerb || '' })}
                             </span>
                           ) : (
-                            <span style={{ color: 'var(--p-status-gap)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                            <span style={{ color: 'var(--md-sys-color-status-warning)', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
                               <X size={11} strokeWidth={2.5} /> {t('needVerb')}
                             </span>
                           )}

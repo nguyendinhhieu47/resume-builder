@@ -6,6 +6,7 @@
 @import './tokens.generated.css';
 @import './tokens.css';
 @import './legacy-bridge.css';
+@import './status.css';
 @import './motion.css';
 @import './components.css';
 @import './sections.css';

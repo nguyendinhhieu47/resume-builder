@@ -8,7 +8,7 @@
      --interactive-*                   --md-sys-color-primary / secondary-container pairs
      --*-glow, --border-glow           --md-sys-elevation-*
      --focus-ring                      --md-sys-focus-ring-*
-     --p-status-*                      --md-sys-color-status-* and error
+     --p-status-*                      --md-sys-color-status-*
      --p-font-*                        --md-sys-typescale-font-plain (real code: -font-code)
      --p-radius*                       --md-sys-shape-corner-*
      --p-ease-*, --p-dur-*             --md-sys-motion-*
@@ -66,7 +66,6 @@
   /* ── Status ───────────────────────────────────────────────── */
   --p-status-nominal: var(--md-sys-color-status-success);
   --p-status-partial: var(--md-sys-color-status-warning);
-  --p-status-gap:     var(--md-sys-color-error);
 
   /* ── Typography ───────────────────────────────────────────── */
   --p-font-display:  var(--md-sys-typescale-font-plain);

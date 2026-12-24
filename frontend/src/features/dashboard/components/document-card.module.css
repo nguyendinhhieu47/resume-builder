@@ -145,7 +145,7 @@
 }
 
 .menuItemDanger {
-  color: var(--p-status-gap);
+  color: var(--md-sys-color-error);
 }
 
 .menuDivider {
@@ -187,6 +187,13 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.metaPill {
+  padding: 1px 8px;
+  border-radius: var(--p-radius-full);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
 }
 
 .badgeRow {

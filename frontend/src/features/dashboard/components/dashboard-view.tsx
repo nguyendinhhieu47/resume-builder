@@ -638,7 +638,7 @@ export function DashboardView() {
             </form>
 
             {shareError && (
-              <div style={{ fontSize: '12px', color: 'var(--p-status-gap)' }}>
+              <div style={{ fontSize: '12px', color: 'var(--md-sys-color-error)' }}>
                 {shareError}
               </div>
             )}

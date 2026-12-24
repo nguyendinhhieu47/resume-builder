@@ -24,6 +24,7 @@ import {
   downloadStoredDocumentPdf,
   useDocumentThumbnail,
 } from '@/lib/pdf-engine/pdf-thumbnail';
+import { atsScoreStatus } from '@/lib/status-role';
 import type { StoredDocumentRecord } from '@/lib/workspace-store';
 import styles from './document-card.module.css';
 
@@ -269,6 +270,15 @@ export function DocumentCard({
   const docTypeLabel =
     doc.docType === 'cover_letter' ? t('badgeCoverLetter') : t('badgeResume');
 
+  const docTypeNode =
+    doc.docType === 'cover_letter' ? (
+      <span className={styles.metaPill} data-status="letter">
+        {docTypeLabel}
+      </span>
+    ) : (
+      <span>{docTypeLabel}</span>
+    );
+
   const handleCopyLink = () => {
     if (typeof window === 'undefined') return;
     const url = `${window.location.origin}${publicPath}`;
@@ -341,11 +351,13 @@ export function DocumentCard({
               </Link>
             )}
             <div className={styles.cardMeta}>
-              <span>{docTypeLabel}</span>
+              {docTypeNode}
               <span>·</span>
               <span>{t('updatedAt', { date: formatLocalizedDate(doc.updatedAt, locale) })}</span>
               {doc.docType === 'resume' && typeof doc.atsScore === 'number' && (
-                <span>{t('atsLabel', { score: doc.atsScore })}</span>
+                <span className={styles.metaPill} data-status={atsScoreStatus(doc.atsScore)}>
+                  {t('atsLabel', { score: doc.atsScore })}
+                </span>
               )}
             </div>
             <div className={styles.badgeRow}>{statusBadge}</div>
@@ -474,11 +486,13 @@ export function DocumentCard({
         )}
 
         <div className={styles.cardMeta}>
-          <span>{docTypeLabel}</span>
+          {docTypeNode}
           <span>·</span>
           <span>{t('updatedAt', { date: formatLocalizedDate(doc.updatedAt, locale) })}</span>
           {doc.docType === 'resume' && typeof doc.atsScore === 'number' && (
-            <span>{t('atsLabel', { score: doc.atsScore })}</span>
+            <span className={styles.metaPill} data-status={atsScoreStatus(doc.atsScore)}>
+              {t('atsLabel', { score: doc.atsScore })}
+            </span>
           )}
         </div>
 

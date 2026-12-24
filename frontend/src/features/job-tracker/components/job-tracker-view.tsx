@@ -17,6 +17,7 @@ import {
 import { PillTabs } from '@/components/pill-tabs';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import { useShallowQueryParam } from '@/lib/url-state';
+import { jobStageStatus } from '@/lib/status-role';
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
 import {
   type StoredDocumentSummary,
@@ -326,8 +327,8 @@ export function JobTrackerView() {
                   }
                 }}
               >
-                <div className={styles.colHeader}>
-                  <span>{col.label}</span>
+                <div className={styles.colHeader} data-status={jobStageStatus(col.id)}>
+                  <span className={styles.colTitle}>{col.label}</span>
                   <span className={styles.colCount}>{loading ? '—' : colItems.length}</span>
                 </div>
 
@@ -495,6 +496,7 @@ export function JobTrackerView() {
                   <td>
                     <select
                       className={styles.input}
+                      data-status={jobStageStatus(app.status)}
                       style={{ width: 'auto', padding: '4px 10px', fontSize: '12px' }}
                       value={app.status}
                       onChange={(e) => handleMoveStatus(app.id, e.target.value as JobStatus)}

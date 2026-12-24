@@ -79,7 +79,7 @@
 }
 
 .missing {
-  border-color: var(--p-status-gap);
-  color: var(--p-status-gap);
-  background-color: rgba(255, 79, 0, 0.08);
+  border-color: var(--md-sys-color-status-warning);
+  color: var(--md-sys-color-status-warning);
+  background-color: color-mix(in srgb, var(--md-sys-color-status-warning) 8%, transparent);
 }

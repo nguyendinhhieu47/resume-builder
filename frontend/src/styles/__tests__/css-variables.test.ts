@@ -30,8 +30,6 @@ const KNOWN_UNDEFINED = [
   '--color-text-tertiary',
   '--font-family-code',
   '--glass-backdrop-blur',
-  '--p-status-pass',
-  '--p-status-review',
   '--primitive-duration-fast',
   '--primitive-easing-default',
   '--primitive-font-size-3xl',
@@ -54,7 +52,8 @@ const KNOWN_UNDEFINED = [
   '--primitive-z-sticky',
 ];
 
-const USE = /var\(\s*(--[\w-]+)/g;
+// A name built at run time (`var(--x-${role})`) is not a use of `--x-`.
+const USE = /var\(\s*(--[\w-]+)(?![\w-]|\$\{)/g;
 // `--name:` but not the tail of a BEM selector such as `.header--scrolled:hover`.
 const CSS_DEFINITION = /(?<![\w-])(--[\w-]+)\s*:|@property\s+(--[\w-]+)/g;
 // Style object keys: `'--name':` or `['--name' as string]:`.
@@ -67,7 +66,8 @@ function sources(): string[] {
   );
 }
 
-test('every CSS variable that is used is defined somewhere', () => {
+/** Scans src/ once: every variable defined, and every variable used with the last file using it. */
+function scan(): { defined: Set<string>; used: Map<string, string> } {
   const defined = new Set<string>();
   const used = new Map<string, string>();
 
@@ -81,9 +81,20 @@ test('every CSS variable that is used is defined somewhere', () => {
     for (const [, name] of text.matchAll(USE)) used.set(name, file);
   }
 
+  return { defined, used };
+}
+
+test('every CSS variable that is used is defined somewhere', () => {
+  const { defined, used } = scan();
   const allowed = new Set([...RUNTIME_DEFINED, ...KNOWN_UNDEFINED]);
   const undefinedNames = [...used]
     .filter(([name]) => !defined.has(name) && !allowed.has(name))
     .map(([name, file]) => `${name} (used in ${file.replace(/\\/g, '/')})`);
   assert.deepEqual(undefinedNames.sort(), []);
+});
+
+test('the KNOWN_UNDEFINED list is not stale', () => {
+  const { defined, used } = scan();
+  const stale = KNOWN_UNDEFINED.filter((name) => !used.has(name) || defined.has(name));
+  assert.deepEqual(stale, []);
 });

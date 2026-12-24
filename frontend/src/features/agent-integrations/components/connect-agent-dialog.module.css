@@ -227,8 +227,8 @@
 }
 
 .disconnectBtn:hover {
-  border-color: var(--p-status-gap);
-  color: var(--p-status-gap);
+  border-color: var(--md-sys-color-error);
+  color: var(--md-sys-color-error);
 }
 
 .disconnectBtn:active {
@@ -262,9 +262,9 @@
 .errorBox {
   font-family: var(--p-font-mono);
   font-size: 12px;
-  color: var(--p-status-gap);
+  color: var(--md-sys-color-error);
   padding: 8px 12px;
-  border: 1px solid var(--p-status-gap);
+  border: 1px solid var(--md-sys-color-error);
   border-radius: var(--p-radius);
 }
 
