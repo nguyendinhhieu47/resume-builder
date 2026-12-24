@@ -29,18 +29,18 @@ var messages = map[string]texts{
 	"vi": {
 		lang:        "vi",
 		validFor:    "Mã dùng được trong %d phút.",
-		ignore:      "Nếu bạn không yêu cầu mã này, cứ bỏ qua email. EzCV không bao giờ hỏi bạn mã này.",
-		ignoreReset: "Nếu bạn không yêu cầu, cứ bỏ qua email, mật khẩu của bạn vẫn như cũ. EzCV không bao giờ hỏi bạn mã này.",
+		ignore:      "Nếu bạn không yêu cầu mã này, cứ bỏ qua email. Nhân viên EzCV không bao giờ hỏi bạn mã này.",
+		ignoreReset: "Nếu bạn không yêu cầu, cứ bỏ qua email, mật khẩu của bạn vẫn như cũ. Nhân viên EzCV không bao giờ hỏi bạn mã này.",
 		support:     "Cần giúp, bạn viết cho chúng mình qua %s.",
 		codes: map[domain.ChallengePurpose]codeText{
 			domain.PurposeVerifyEmail:   {"Mã xác nhận email EzCV", "Bạn nhập mã này để xác nhận email trên EzCV nhé:"},
-			domain.PurposeChangeEmail:   {"Mã xác nhận email mới trên EzCV", "Bạn nhập mã này để dùng địa chỉ này làm email mới trên EzCV nhé:"},
+			domain.PurposeChangeEmail:   {"Mã xác nhận email mới trên EzCV", "Bạn nhập mã dưới đây để dùng địa chỉ này làm email mới trên EzCV nhé:"},
 			domain.PurposeResetPassword: {"Mã đặt lại mật khẩu EzCV", "Bạn nhập mã này để đặt mật khẩu mới cho EzCV nhé:"},
 		},
 		notices: map[domain.NoticeKind]noticeText{
-			domain.NoticePasswordChanged: {"Mật khẩu EzCV của bạn đã đổi", "Mật khẩu tài khoản EzCV của bạn vừa được đổi.", "Nếu không phải bạn đổi, hãy bấm “Quên mật khẩu” ở trang đăng nhập để đặt mật khẩu mới ngay."},
+			domain.NoticePasswordChanged: {"Mật khẩu EzCV của bạn đã được đổi", "Mật khẩu tài khoản EzCV của bạn vừa được đổi.", "Nếu không phải bạn đổi, hãy bấm “Quên mật khẩu” ở trang đăng nhập để đặt mật khẩu mới ngay."},
 			domain.NoticeEmailChanged:    {"Email tài khoản EzCV đã đổi", "Tài khoản EzCV của bạn đã chuyển sang một địa chỉ email khác.", "Nếu không phải bạn đổi thì có người biết mật khẩu của bạn. Nếu bạn dùng mật khẩu đó ở nơi khác, hãy đổi ngay."},
-			domain.NoticeAccountDeleted:  {"Tài khoản EzCV của bạn đã được xóa", "Tài khoản EzCV của bạn cùng toàn bộ CV và thư đã được xóa.", "Nếu không phải bạn xóa thì có người biết mật khẩu của bạn. Nếu bạn dùng mật khẩu đó ở nơi khác, hãy đổi ngay."},
+			domain.NoticeAccountDeleted:  {"Tài khoản EzCV của bạn đã được xóa", "Tài khoản EzCV của bạn cùng toàn bộ CV và thư xin việc đã được xóa.", "Nếu không phải bạn xóa thì có người biết mật khẩu của bạn. Nếu bạn dùng mật khẩu đó ở nơi khác, hãy đổi ngay."},
 		},
 	},
 	"en": {
@@ -57,7 +57,7 @@ var messages = map[string]texts{
 		notices: map[domain.NoticeKind]noticeText{
 			domain.NoticePasswordChanged: {"Your EzCV password was changed", "The password of your EzCV account was just changed.", "If this was not you, choose “Forgot password” on the sign-in page and set a new one now."},
 			domain.NoticeEmailChanged:    {"Your EzCV email was changed", "Your EzCV account now uses a different email address.", "If this was not you, someone knows your password. If you use it anywhere else, change it there now."},
-			domain.NoticeAccountDeleted:  {"Your EzCV account was deleted", "Your EzCV account, with all its CVs and letters, has been deleted.", "If this was not you, someone knows your password. If you use it anywhere else, change it there now."},
+			domain.NoticeAccountDeleted:  {"Your EzCV account was deleted", "Your EzCV account, with all its CVs and cover letters, has been deleted.", "If this was not you, someone knows your password. If you use it anywhere else, change it there now."},
 		},
 	},
 	"zh-CN": {

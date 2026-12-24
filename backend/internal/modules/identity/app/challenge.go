@@ -11,6 +11,14 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
+const (
+	// sendCodeTimeout bounds storing and sending a code; it is a little above
+	// the mail transport's own 8 seconds.
+	sendCodeTimeout = 10 * time.Second
+	// codeCleanupTimeout bounds removing a code whose email failed.
+	codeCleanupTimeout = 5 * time.Second
+)
+
 // WithEmail gives the service what emailed codes need. Without it every email
 // flow answers EMAIL_NOT_CONFIGURED.
 func (s *Service) WithEmail(challenges domain.ChallengeRepository, codes domain.CodeHasher, notifier domain.Notifier) *Service {
@@ -20,6 +28,9 @@ func (s *Service) WithEmail(challenges domain.ChallengeRepository, codes domain.
 
 // sendCode emails a new code, which replaces the earlier one of the same
 // purpose. It calls the mail provider, so never call it inside a transaction.
+//
+// Cancelling ctx does not stop it: the provider may already have accepted the
+// message, and a stored code without an email would still start the cooldown.
 func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain.ChallengePurpose, email, locale string) error {
 	if s.notifier == nil || !s.notifier.Enabled() {
 		return errs.Unavailable("EMAIL_NOT_CONFIGURED", "Email is not set up on this server")
@@ -39,8 +50,12 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 	}
 	challenge.CodeHash = s.codes.Hash(challenge.ID, code)
 
+	detached := context.WithoutCancel(ctx)
+	sendCtx, cancel := context.WithTimeout(detached, sendCodeTimeout)
+	defer cancel()
+
 	// Stored before sending: the store alone decides which of two requests sends.
-	prev, started, err := s.challenges.Start(ctx, challenge, now.Add(-domain.CodeCooldown))
+	prev, started, err := s.challenges.Start(sendCtx, challenge, now.Add(-domain.CodeCooldown))
 	if err != nil {
 		return err
 	}
@@ -48,10 +63,13 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 		return cooldownError(prev.SentAt.Add(domain.CodeCooldown).Sub(now))
 	}
 
-	if sendErr := s.notifier.SendCode(ctx, email, purpose, code, locale); sendErr != nil {
+	if sendErr := s.notifier.SendCode(sendCtx, email, purpose, code, locale); sendErr != nil {
 		slog.ErrorContext(ctx, "email code not sent", "purpose", purpose, "userId", user.ID, "err", sendErr)
-		// Drop it so the person can try again at once, even if they have gone away.
-		if delErr := s.challenges.Delete(context.WithoutCancel(ctx), user.ID, purpose, challenge.ID); delErr != nil {
+		// Drop it so the person can try again at once. The send may have used up
+		// sendCtx, so this has a deadline of its own.
+		cleanupCtx, cancelCleanup := context.WithTimeout(detached, codeCleanupTimeout)
+		defer cancelCleanup()
+		if delErr := s.challenges.Delete(cleanupCtx, user.ID, purpose, challenge.ID); delErr != nil {
 			slog.ErrorContext(ctx, "unsent email code not deleted", "purpose", purpose, "userId", user.ID, "err", delErr)
 		}
 		return &errs.Error{Kind: errs.KindUnavailable, Code: "EMAIL_SEND_FAILED", Message: "The email could not be sent; please try again", Cause: sendErr}

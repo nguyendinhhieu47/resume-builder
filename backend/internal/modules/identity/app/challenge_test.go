@@ -301,3 +301,92 @@ func TestSendCode_WithoutEmailConfigured(t *testing.T) {
 	bare := NewService(uow.Noop{}, nil, nil, nil, nil)
 	wantCode(t, bare.sendCode(context.Background(), f.user, domain.PurposeVerifyEmail, "an@example.com", "vi"), "EMAIL_NOT_CONFIGURED", nil)
 }
+
+// ctxRepo and ctxNotifier fail on a dead context, as Postgres and HTTP do.
+type ctxRepo struct {
+	memChallengeRepo
+	deleteDeadline time.Duration // time left when Delete ran
+}
+
+func (r *ctxRepo) Start(ctx context.Context, c domain.Challenge, cooldownBefore time.Time) (domain.Challenge, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return domain.Challenge{}, false, err
+	}
+	return r.memChallengeRepo.Start(ctx, c, cooldownBefore)
+}
+
+func (r *ctxRepo) Delete(ctx context.Context, userID uuid.UUID, p domain.ChallengePurpose, id uuid.UUID) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if deadline, ok := ctx.Deadline(); ok {
+		r.deleteDeadline = time.Until(deadline)
+	}
+	return r.memChallengeRepo.Delete(ctx, userID, p, id)
+}
+
+type ctxNotifier struct {
+	fakeNotifier
+	during   func() // runs while the send is in flight
+	timeLeft time.Duration
+}
+
+func (n *ctxNotifier) SendCode(ctx context.Context, to string, p domain.ChallengePurpose, code, locale string) error {
+	if deadline, ok := ctx.Deadline(); ok {
+		n.timeLeft = time.Until(deadline)
+	}
+	if n.during != nil {
+		n.during()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return n.fakeNotifier.SendCode(ctx, to, p, code, locale)
+}
+
+func TestSendCode_CancelledRequestStillSendsAndKeepsTheCooldown(t *testing.T) {
+	for _, when := range []string{"before the call", "during the send"} {
+		t.Run(when, func(t *testing.T) {
+			f := newCodeFixture()
+			repo, notifier := &ctxRepo{memChallengeRepo: f.repo}, &ctxNotifier{}
+			f.svc.WithEmail(repo, &seqCodes{}, notifier)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			if when == "before the call" {
+				cancel()
+			} else {
+				notifier.during = cancel
+			}
+
+			if err := f.svc.sendCode(ctx, f.user, domain.PurposeVerifyEmail, "an@example.com", "vi"); err != nil {
+				t.Fatalf("send: %v", err)
+			}
+			if len(notifier.sent) != 1 || len(f.repo) != 1 {
+				t.Fatalf("sent %d, stored %d; want 1 and 1", len(notifier.sent), len(f.repo))
+			}
+			// Still bounded, a little above the transport's own 8 seconds.
+			if notifier.timeLeft <= 8*time.Second || notifier.timeLeft > 15*time.Second {
+				t.Fatalf("send deadline in %v", notifier.timeLeft)
+			}
+			wantCode(t, f.send(domain.PurposeVerifyEmail), "CODE_COOLDOWN", nil)
+		})
+	}
+}
+
+func TestSendCode_CleanupAfterAFailedSendOutlivesTheRequestAndHasADeadline(t *testing.T) {
+	f := newCodeFixture()
+	repo, notifier := &ctxRepo{memChallengeRepo: f.repo}, &ctxNotifier{}
+	notifier.err = errors.New("resend: status 500")
+	f.svc.WithEmail(repo, &seqCodes{}, notifier)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	notifier.during = cancel
+
+	wantCode(t, f.svc.sendCode(ctx, f.user, domain.PurposeVerifyEmail, "an@example.com", "vi"), "EMAIL_SEND_FAILED", nil)
+	if len(f.repo) != 0 {
+		t.Fatal("the unsent code must be deleted")
+	}
+	if repo.deleteDeadline <= 0 || repo.deleteDeadline > 10*time.Second {
+		t.Fatalf("delete deadline in %v", repo.deleteDeadline)
+	}
+}
