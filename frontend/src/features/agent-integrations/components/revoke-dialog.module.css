@@ -1,0 +1,8 @@
+.body {
+  color: inherit;
+}
+
+.error {
+  margin-top: 12px;
+  color: var(--md-sys-color-error);
+}
