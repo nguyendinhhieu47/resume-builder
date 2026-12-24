@@ -72,6 +72,22 @@
   cursor: default;
 }
 
+/* A status colour gives way too: a disabled card must not look as available as the others. */
+.interactive[data-disabled][data-status] {
+  --card-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+/* A button centres its content when a taller neighbour stretches it; a card reads from the top. */
+button.interactive {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+
+.body {
+  display: block;
+}
+
 /* Every card needs an edge when backgrounds are replaced. */
 @media (forced-colors: active) {
   .card {

@@ -23,7 +23,7 @@ interface DocumentSample {
 /** The mockup's document cards, one per status. */
 const DOCUMENTS: Record<StatusRole, DocumentSample> = {
   success: { badge: 'ATS 86%', kicker: 'CV · Công khai', title: 'Backend Engineer – Shopee', meta: 'Cập nhật 2 giờ trước' },
-  warning: { badge: 'ATS 64%', kicker: 'CV · Bản nháp', title: 'Data Analyst – FPT', meta: 'Cập nhật hôm qua' },
+  warning: { badge: 'ATS 72%', kicker: 'CV · Bản nháp', title: 'Data Analyst – FPT', meta: 'Cập nhật hôm qua' },
   attention: { badge: 'ATS 41%', kicker: 'CV · Bản nháp', title: 'Product Designer – MoMo', meta: 'Cập nhật 5 giờ trước' },
   neutral: { badge: 'Chưa chấm', kicker: 'CV · Bản nháp', title: 'CV tiếng Nhật', meta: 'Cập nhật 3 ngày trước' },
   letter: { badge: 'Thư', kicker: 'Thư xin việc', title: 'Thư gửi Shopee', meta: 'Cập nhật 2 giờ trước' },
@@ -68,6 +68,9 @@ export function CardsSection() {
         </CardLink>
         <CardButton status="letter" onPress={() => setPresses((count) => count + 1)}>
           <DocumentContent status="letter" />
+        </CardButton>
+        <CardButton status="success" isDisabled>
+          <DocumentContent status="success" />
         </CardButton>
       </div>
       <output>Card presses: {presses}</output>

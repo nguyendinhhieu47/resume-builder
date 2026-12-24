@@ -85,6 +85,7 @@
   cursor: default;
 }
 
+.pressable[data-disabled][data-status],
 .filter[data-disabled][data-selected] {
   --chip-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
 }

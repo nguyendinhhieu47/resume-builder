@@ -23,6 +23,16 @@ test('takes one character of a Chinese, Japanese or Korean name', () => {
   assert.equal(initials('たなか'), 'た');
 });
 
+test('never takes punctuation or emoji as an initial', () => {
+  assert.equal(initials('Lê Mai (Intern)'), 'LI');
+  assert.equal(initials('🎉 Ada Lovelace ✨'), 'AL');
+  assert.equal(initials('"đoàn"'), 'ĐO');
+  assert.equal(initials('Ada -'), 'AD');
+  assert.equal(initials('(山田) 太郎'), '山');
+  assert.equal(initials('Agent 007'), 'A0');
+  assert.equal(initials('— 🎉 !'), '');
+});
+
 test('is empty for a blank name', () => {
   assert.equal(initials('  '), '');
   assert.equal(initials(''), '');

@@ -75,6 +75,9 @@ export function SelectionSection() {
           <Chip icon={<Sparkles />} isDisabled>
             Disabled
           </Chip>
+          <Chip status="success" isDisabled>
+            Disabled status
+          </Chip>
         </div>
         <div className={styles.row}>
           {STATUS_ROLES.map((status) => (
