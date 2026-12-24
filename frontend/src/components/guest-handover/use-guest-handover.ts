@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { snackbars } from '@/components/snackbar';
@@ -22,33 +22,37 @@ const DISCARDED_MS = 20_000;
 
 /**
  * For an editor: somebody may sign in in another tab while a guest's work is open here. Says once
- * what became of that work. The owner itself knows without being told, see `work-owner.ts`.
+ * what became of that work, when the page is looked at again or the returned function is called,
+ * after a save that failed. The owner itself knows without being told, see `work-owner.ts`.
  */
-export function useGuestHandover(options: GuestHandoverOptions): void {
+export function useGuestHandover(options: GuestHandoverOptions): () => void {
   const t = useTranslations('common.workspace');
   const latest = useRef({ options, t });
   useEffect(() => {
     latest.current = { options, t };
   });
 
+  const told = useRef<WorkOwner | null>(null);
+  const tell = useCallback(() => {
+    const { options: now, t: say } = latest.current;
+    const owner = now.owner();
+    const handover = owner?.handover();
+    if (!owner || !handover || told.current === owner) return;
+    told.current = owner;
+    const closeLabel = say('close');
+    if (handover === 'kept') snackbars.add({ text: say('guestWorkKept'), closeLabel });
+    else {
+      now.onDiscarded(() =>
+        snackbars.add({ text: say('guestWorkDeleted'), closeLabel, timeoutMs: DISCARDED_MS }),
+      );
+    }
+  }, []);
+
   useEffect(() => {
-    let told: WorkOwner | null = null;
     const look = () => {
-      const { options: now, t: say } = latest.current;
       settleGuestWork();
-      const owner = now.owner();
-      const handover = owner?.handover();
-      if (owner && handover && told !== owner) {
-        told = owner;
-        const closeLabel = say('close');
-        if (handover === 'kept') snackbars.add({ text: say('guestWorkKept'), closeLabel });
-        else {
-          now.onDiscarded(() =>
-            snackbars.add({ text: say('guestWorkDeleted'), closeLabel, timeoutMs: DISCARDED_MS }),
-          );
-        }
-      }
-      now.onReturn();
+      tell();
+      latest.current.options.onReturn();
     };
     const onVisibility = () => {
       if (document.visibilityState === 'visible') look();
@@ -63,5 +67,7 @@ export function useGuestHandover(options: GuestHandoverOptions): void {
       window.removeEventListener('focus', look);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, []);
+  }, [tell]);
+
+  return tell;
 }

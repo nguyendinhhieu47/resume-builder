@@ -12,6 +12,7 @@ import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import type { CvHistoryAction } from '../lib/cv-history-reducer';
 import { createCvSaver, type CvSaver } from '../lib/cv-saver';
 import { createWriteLog } from '../lib/document-sync';
+import { isOnlyOnPage } from '../lib/draft-store';
 import { loadBuilderDocument, type LoadedDocument } from '../lib/load-document';
 import { deriveSaveStatus, type SaveOutcome } from '../lib/save-outcome';
 import { createSaveQueue, type SaveQueue } from '../lib/save-queue';
@@ -205,17 +206,21 @@ export function useCvSave(input: UseCvSaveInput) {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') flushNow();
     };
+    const warnBeforeUnload = (event: BeforeUnloadEvent) => {
+      flushMirrorForUnload();
+      if (isOnlyOnPage(sessionRef.current, writeLog)) event.preventDefault();
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', flushNow);
-    window.addEventListener('beforeunload', flushMirrorForUnload);
+    window.addEventListener('beforeunload', warnBeforeUnload);
     return () => {
-      window.removeEventListener('beforeunload', flushMirrorForUnload);
+      window.removeEventListener('beforeunload', warnBeforeUnload);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('pagehide', flushNow);
     };
-  }, [clearSaveTimer, flushMirrorForUnload]);
+  }, [clearSaveTimer, flushMirrorForUnload, writeLog]);
 
-  useGuestHandover({
+  const tellHandover = useGuestHandover({
     owner: () => sessionRef.current.owner,
     /** Saving goes on when the author is back, for example after signing in in another tab. */
     onReturn: () => {
@@ -264,6 +269,8 @@ export function useCvSave(input: UseCvSaveInput) {
         waitsForAuthor.current = outcome.errorKind === 'session';
         setSettledSave({ cv: snapshot, outcome });
         if (outcome.status === 'saved') setCv({ __op: 'markSaved', cv: snapshot });
+        // Why it was not saved may be news to this tab.
+        else tellHandover();
       },
       setTimer: (fn, ms) => window.setTimeout(fn, ms),
       clearTimer: (id) => window.clearTimeout(id),
@@ -294,6 +301,7 @@ export function useCvSave(input: UseCvSaveInput) {
     scheduleMirror,
     setCv,
     showRemoteVersion,
+    tellHandover,
     writeLog,
     writeMirror,
   ]);
