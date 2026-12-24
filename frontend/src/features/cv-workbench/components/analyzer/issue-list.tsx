@@ -1,0 +1,188 @@
+import { useTranslations } from 'next-intl';
+import { CircleCheck, Sparkles } from 'lucide-react';
+
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+
+import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import type { AiReviewItem } from '../../lib/ai-review';
+import { excerpt, type CheckIssue } from '../../lib/check-issues';
+import { IssueCard } from './issue-card';
+import { KeywordChips } from './keyword-chips';
+import { openInEditor } from './open-in-editor';
+import styles from './issue-list.module.css';
+
+const SHOWN_BULLETS = 3;
+/** Enough for the AI to know which ones; it gets the whole CV anyway. */
+const PROMPT_BULLETS = 8;
+const SHOWN_KEYWORDS = 5;
+
+/** The part of the CV an issue is about, as the AI's focus names it. */
+const SECTION = {
+  lowActionVerbs: 'experience',
+  lowMetrics: 'experience',
+  lowSkills: 'skills',
+  missingJdKeywords: 'skills',
+  missingSummary: 'personalInfo',
+} as const;
+
+type AiFixable = Extract<CheckIssue, { code: keyof typeof SECTION }>;
+
+/** What only the person can fill in is not for the AI: it would have to make it up. */
+const isAiFixable = (issue: CheckIssue): issue is AiFixable => issue.code in SECTION;
+
+interface IssueListProps {
+  builder: UseCvBuilderReturn;
+  issues: CheckIssue[];
+  aiIssues: AiReviewItem[];
+  /** The skill group a pressed keyword goes to. */
+  groupName: string;
+  onAddKeyword: (keyword: string) => void;
+  onSeeKeywords: () => void;
+}
+
+export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, onSeeKeywords }: IssueListProps) {
+  const t = useTranslations('workbench.check');
+  const { askAiWithContext } = builder;
+
+  const titleOf = (issue: CheckIssue) => {
+    if (issue.code === 'missingJdKeywords') return t('missingKeywords', { count: issue.keywords.length });
+    if ('bullets' in issue) return t(issue.code, { count: issue.bullets.length });
+    return t(issue.code);
+  };
+  const hintOf = (issue: CheckIssue) => {
+    if (issue.code === 'missingJdKeywords') return t('missingKeywordsHint', { group: groupName });
+    if ('bullets' in issue) return t(`${issue.code}Hint`, { ratio: issue.ratio });
+    return t(`${issue.code}Hint`);
+  };
+
+  /** The issue's own details, for the AI. */
+  const detailsOf = (issue: AiFixable): string[] => {
+    if (issue.code === 'missingJdKeywords') return [issue.keywords.join(', ')];
+    return 'bullets' in issue ? issue.bullets.slice(0, PROMPT_BULLETS).map((bullet) => `- ${excerpt(bullet)}`) : [];
+  };
+  const fix = (issue: AiFixable) => {
+    const title = titleOf(issue);
+    askAiWithContext(
+      { section: SECTION[issue.code], label: title, text: hintOf(issue) },
+      [`${t('fixPrompt')} ${title}`, ...detailsOf(issue), t('fixRule')].join('\n'),
+      { autoSend: true },
+    );
+  };
+  const fixAiIssue = (issue: AiReviewItem) =>
+    askAiWithContext(
+      issue.section ? { section: issue.section, label: issue.title, text: issue.message } : null,
+      issue.fixPrompt || issue.message || issue.title,
+      { autoSend: true },
+    );
+
+  const fixable = issues.filter(isAiFixable);
+  const fixableCount = fixable.length + aiIssues.length;
+  const fixAll = () => {
+    const lines = [
+      ...fixable.map((issue) =>
+        issue.code === 'missingJdKeywords' ? `${titleOf(issue)}: ${issue.keywords.join(', ')}` : titleOf(issue),
+      ),
+      ...aiIssues.map((issue) => `${issue.title}: ${excerpt(issue.message, 160)}`),
+    ];
+    askAiWithContext(
+      null,
+      [t('fixAllPrompt'), ...lines.map((line) => `- ${line}`), t('fixRule')].join('\n'),
+      { autoSend: true },
+    );
+  };
+
+  if (issues.length + aiIssues.length === 0) {
+    return (
+      <Card status="success" className={styles.issue}>
+        <CircleCheck className={styles.icon} aria-hidden="true" />
+        <div className={styles.body}>
+          <h3 className={styles.title}>{t('allGood')}</h3>
+          <p>{t('allGoodHint')}</p>
+        </div>
+      </Card>
+    );
+  }
+
+  const fixButton = (onPress: () => void, about: string) => (
+    <Button size="s" icon={<Sparkles />} aria-label={`${t('fixWithAi')}: ${about}`} onPress={onPress}>
+      {t('fixWithAi')}
+    </Button>
+  );
+
+  return (
+    <>
+      <ul className={styles.list}>
+        {issues.map((issue) => (
+          <li key={issue.code}>
+            <IssueCard
+              level={issue.code === 'missingName' || issue.code === 'missingEmail' ? 'attention' : 'warning'}
+              title={titleOf(issue)}
+              hint={hintOf(issue)}
+            >
+              {'bullets' in issue ? (
+                <ul className={styles.quotes}>
+                  {issue.bullets.slice(0, SHOWN_BULLETS).map((bullet, index) => (
+                    <li key={index}>{t('quote', { text: excerpt(bullet) })}</li>
+                  ))}
+                  {issue.bullets.length > SHOWN_BULLETS ? (
+                    <li>{t('moreBullets', { count: issue.bullets.length - SHOWN_BULLETS })}</li>
+                  ) : null}
+                </ul>
+              ) : null}
+              {issue.code === 'missingJdKeywords' ? (
+                <KeywordChips keywords={issue.keywords.slice(0, SHOWN_KEYWORDS)} onAdd={onAddKeyword} />
+              ) : null}
+              <div className={styles.actions}>
+                {isAiFixable(issue) ? fixButton(() => fix(issue), titleOf(issue)) : null}
+                {issue.code === 'missingJdKeywords' && issue.keywords.length > SHOWN_KEYWORDS ? (
+                  <Button size="s" variant="text" className={styles.onStatus} onPress={onSeeKeywords}>
+                    {t('seeAllKeywords', { count: issue.keywords.length })}
+                  </Button>
+                ) : null}
+                {issue.code === 'missingName' || issue.code === 'missingEmail' ? (
+                  <Button
+                    size="s"
+                    aria-label={`${t('fillIn')}: ${titleOf(issue)}`}
+                    onPress={() => openInEditor(builder, { kind: 'header' })}
+                  >
+                    {t('fillIn')}
+                  </Button>
+                ) : null}
+                {issue.code === 'noBullets' ? (
+                  <Button
+                    size="s"
+                    onPress={() => openInEditor(builder, { kind: 'section', sectionId: 'experience' })}
+                  >
+                    {t('openExperience')}
+                  </Button>
+                ) : null}
+              </div>
+            </IssueCard>
+          </li>
+        ))}
+        {aiIssues.map((issue, index) => (
+          // The AI makes the ids up, so two can be the same.
+          <li key={`ai-${index}`}>
+            <IssueCard
+              level={issue.severity === 'critical' ? 'attention' : 'warning'}
+              title={issue.title}
+              hint={issue.message}
+              source={t(issue.severity === 'critical' ? 'aiCritical' : 'aiSuggests')}
+            >
+              <div className={styles.actions}>{fixButton(() => fixAiIssue(issue), issue.title)}</div>
+            </IssueCard>
+          </li>
+        ))}
+      </ul>
+      {fixableCount > 1 ? (
+        <div className={styles.fixAll}>
+          <Button variant="tonal" icon={<Sparkles />} aria-describedby="check-fix-all" onPress={fixAll}>
+            {t('fixAll', { count: fixableCount })}
+          </Button>
+          <p id="check-fix-all">{t('fixAllHint')}</p>
+        </div>
+      ) : null}
+    </>
+  );
+}

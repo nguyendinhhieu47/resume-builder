@@ -36,7 +36,7 @@ const PANELS: Record<ToolMode, { Panel: ComponentType<PanelProps>; isFullBleed?:
   templates: { Panel: TemplatePickerPanel },
   design: { Panel: DesignPanel },
   ai: { Panel: AiAssistantPanel, isFullBleed: true },
-  ats: { Panel: AtsLiveAnalyzer, isFullBleed: true },
+  ats: { Panel: AtsLiveAnalyzer },
 };
 
 /** The builder's work panel for a mode. */
