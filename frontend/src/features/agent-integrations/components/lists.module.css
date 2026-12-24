@@ -71,9 +71,26 @@
   font-family: var(--md-sys-typescale-font-code);
 }
 
+/* Mark, text, state, menu in one line; the state moves under the text when there is no room. */
+.connection {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
 .badge {
-  align-self: flex-start;
-  margin-top: 4px;
+  justify-self: end;
+}
+
+@media (max-width: 479px) {
+  .connection {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .connection .badge {
+    grid-row: 2;
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 .avatar {

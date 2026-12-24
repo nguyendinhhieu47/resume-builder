@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { AlertDialog } from '@/components/dialog';
 import type { AgentToken } from '@/contracts/agent.contract';
 import styles from './revoke-dialog.module.css';
+import { useKeyName } from './use-key-name';
 
 /** Asks before a key is revoked; stays open, saying why, until the server confirms. */
 export function RevokeDialog({
@@ -21,6 +22,7 @@ export function RevokeDialog({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const isPairing = token.kind === 'pair';
+  const { full } = useKeyName(token);
 
   const confirm = async () => {
     setBusy(true);
@@ -54,7 +56,7 @@ export function RevokeDialog({
         </>
       }
     >
-      <p className={styles.body}>{t('revokeBody', { name: token.clientName || token.name })}</p>
+      <p className={styles.body}>{t('revokeBody', { name: full })}</p>
       {failed ? (
         <p className={styles.error} role="alert">
           {t('revokeError')}

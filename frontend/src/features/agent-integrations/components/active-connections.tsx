@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { MoreVertical, Unplug } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Badge } from '@/components/badge';
@@ -12,8 +12,10 @@ import { formatLocalizedDateTime } from '@/i18n/locales';
 import type { ListStatus } from '../hooks/use-agent-tokens';
 import { SCOPE_KEYS, type AgentScope } from '../lib/scopes';
 import { expiryState } from '../lib/token-expiry';
+import { formatWhen } from './format-when';
 import { ListError, ListLoading } from './list-state';
 import { RevokeDialog } from './revoke-dialog';
+import { useKeyName } from './use-key-name';
 import styles from './lists.module.css';
 
 export interface ActiveConnectionsProps {
@@ -31,11 +33,12 @@ export function ActiveConnections({ tokens, status, onRetry, onRevoke, heading }
   const headingId = useId();
   const [now] = useState(() => new Date());
   const [revoking, setRevoking] = useState<AgentToken | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const working = tokens.filter((token) => expiryState(token.expiresAt, now).kind !== 'expired').length;
 
   return (
     <section className={styles.section} aria-labelledby={headingId}>
-      <h2 id={headingId} className={styles.heading}>
+      <h2 id={headingId} className={styles.heading} tabIndex={-1} ref={headingRef}>
         {heading(status === 'ready' ? working : null)}
       </h2>
       {status === 'loading' ? <ListLoading label={t('loadingTokens')} /> : null}
@@ -49,7 +52,15 @@ export function ActiveConnections({ tokens, status, onRetry, onRevoke, heading }
         </ul>
       ) : null}
       {revoking ? (
-        <RevokeDialog token={revoking} onRevoke={onRevoke} onClose={() => setRevoking(null)} />
+        <RevokeDialog
+          token={revoking}
+          onRevoke={async (token) => {
+            await onRevoke(token);
+            // The row and its menu button are gone; wait for the dialog to let go of focus.
+            requestAnimationFrame(() => requestAnimationFrame(() => headingRef.current?.focus()));
+          }}
+          onClose={() => setRevoking(null)}
+        />
       ) : null}
     </section>
   );
@@ -67,7 +78,7 @@ function ConnectionRow({
   const locale = useLocale();
   const t = useTranslations('workspace.integrations');
   const isPairing = token.kind === 'pair';
-  const title = token.clientName || token.name;
+  const { title, alias, full } = useKeyName(token);
   const expiry = expiryState(token.expiresAt, now);
   const permissions = token.scopes.map((scope) =>
     Object.hasOwn(SCOPE_KEYS, scope) ? t(SCOPE_KEYS[scope as AgentScope]) : scope
@@ -85,21 +96,19 @@ function ConnectionRow({
     expiry.kind === 'expired'
       ? { status: 'closed' as const, label: t('statusExpired') }
       : token.lastUsedAt
-        ? { status: 'success' as const, label: t('statusUsed') }
+        ? { status: 'success' as const, label: t('statusConnected') }
         : { status: 'neutral' as const, label: t('waitingAgent') };
   const action = t(isPairing ? 'disconnect' : 'revoke');
 
   return (
-    <li className={styles.row}>
+    <li className={`${styles.row} ${styles.connection}`}>
       <Shape name="clover" size={40} className={styles.avatar}>
         <span aria-hidden="true">{Array.from(title.trim())[0]?.toUpperCase()}</span>
       </Shape>
       <div className={styles.text}>
         <p className={styles.title}>
           {title}
-          {token.clientName && token.name !== token.clientName ? (
-            <span className={styles.alias}> ({token.name})</span>
-          ) : null}
+          {alias ? <span className={styles.alias}> ({alias})</span> : null}
         </p>
         <p className={styles.meta}>{permissions.join(' · ')}</p>
         {isPairing ? (
@@ -110,19 +119,19 @@ function ConnectionRow({
         <p className={styles.meta}>
           <span className={styles.prefix}>{token.tokenPrefix}…</span> ·{' '}
           {token.lastUsedAt
-            ? t('lastUsed', { date: formatLocalizedDateTime(token.lastUsedAt, locale) })
+            ? t('lastUsed', { date: formatWhen(token.lastUsedAt, now, locale) })
             : t('neverUsed')}
           {expiryText ? ` · ${expiryText}` : null}
         </p>
-        <Badge status={state.status} className={styles.badge}>
-          {state.label}
-        </Badge>
       </div>
+      <Badge status={state.status} className={styles.badge}>
+        {state.label}
+      </Badge>
       <MenuButton
-        aria-label={t('rowActions', { name: title })}
+        aria-label={t('rowActions', { name: full })}
         placement="bottom end"
         trigger={
-          <IconButton aria-label={t('rowActions', { name: title })}>
+          <IconButton aria-label={t('rowActions', { name: full })}>
             <MoreVertical />
           </IconButton>
         }

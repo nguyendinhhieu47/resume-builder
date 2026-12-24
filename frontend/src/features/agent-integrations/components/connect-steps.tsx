@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Info, KeyRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
@@ -15,6 +15,7 @@ import type { McpClientKind } from '../lib/config-snippets';
 import { keyFormErrors } from '../lib/key-form';
 import { AGENT_SCOPES, SCOPE_KEYS, type AgentScope } from '../lib/scopes';
 import { ClientPicker, ClientSnippet } from './client-snippet';
+import { focusOnAttach } from './focus';
 import styles from './connect-steps.module.css';
 
 type Lifetime = '30' | '90' | '365' | '0';
@@ -37,12 +38,13 @@ export function ConnectSteps({ issued, onCreate, onDone }: ConnectStepsProps) {
   const [failure, setFailure] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const scopesErrorId = useId();
+  const nameRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
 
   // A key that is being made, or has not been copied, is lost with the page.
   useLeaveWarning(creating || (issued !== null && !copied));
 
   const errors = keyFormErrors(name, scopes);
-  const nameError = tried && errors.name ? t(errors.name === 'short' ? 'tokenNameError' : 'tokenNameLong') : undefined;
+  const nameError = !issued && tried && errors.name ? t(errors.name === 'short' ? 'tokenNameError' : 'tokenNameLong') : undefined;
 
   const toggle = (scope: AgentScope, isSelected: boolean) =>
     setScopes((prev) =>
@@ -101,6 +103,7 @@ export function ConnectSteps({ issued, onCreate, onDone }: ConnectStepsProps) {
         ) : null}
         <div className={styles.fields}>
           <TextField
+            inputRef={nameRef}
             label={t('tokenNameLabel')}
             placeholder={t('tokenNamePlaceholder')}
             value={name}
@@ -128,12 +131,20 @@ export function ConnectSteps({ issued, onCreate, onDone }: ConnectStepsProps) {
       <Step number={3} title={t('stepKey')}>
         {issued ? (
           <>
-            <p className={styles.warning} role="alert">
+            {/* Takes focus from the create button it replaces. */}
+            <p className={styles.warning} role="alert" tabIndex={-1} ref={focusOnAttach}>
               <Info aria-hidden="true" />
               <span>{t('keyShownOnce', { prefix: issued.token.tokenPrefix })}</span>
             </p>
             <ClientSnippet token={issued.rawToken} client={client} onCopied={() => setCopied(true)} />
-            <Button variant="outlined" onPress={onDone} className={styles.action}>
+            <Button
+              variant="outlined"
+              onPress={() => {
+                onDone();
+                nameRef.current?.focus();
+              }}
+              className={styles.action}
+            >
               {t('keyDone')}
             </Button>
           </>

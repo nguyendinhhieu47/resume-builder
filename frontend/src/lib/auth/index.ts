@@ -6,7 +6,7 @@
  * External modules should only import from this file:
  *
  * ```ts
- * import { verifySession, setAuthCookies, clearAuthCookies } from '@/lib/auth';
+ * import { setAuthCookies, clearAuthCookies } from '@/lib/auth';
  * ```
  *
  * NOTE: Since the underlying modules use `import 'server-only'`,
@@ -15,9 +15,6 @@
  * will cause a build-time error.
  *
  * @see src/lib/auth/session.ts for cookie management
- * @see src/lib/auth/dal.ts for session verification
  */
 
 export { setAuthCookies, clearAuthCookies } from './session';
-export { verifySession } from './dal';
-export type { VerifiedSession } from './dal';

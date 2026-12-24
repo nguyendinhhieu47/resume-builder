@@ -5,11 +5,13 @@ import { Pencil, ScanSearch, TriangleAlert, Undo2 } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
 import type { AgentAuditLog } from '@/contracts/agent.contract';
-import { formatLocalizedDateTime } from '@/i18n/locales';
 import { ApiError } from '@/lib/api-client';
 import { getLocalDocuments, restoreDocumentVersionRemote } from '@/lib/workspace/documents-repo';
 import type { ListStatus } from '../hooks/use-agent-tokens';
 import { describeActivity, type AgentAction } from '../lib/agent-activity';
+import { isSignedOut } from '../lib/session';
+import { focusOnAttach } from './focus';
+import { formatWhen } from './format-when';
 import { ListError, ListLoading } from './list-state';
 import styles from './lists.module.css';
 
@@ -32,11 +34,14 @@ export function AgentActivity({
   logs,
   status,
   onRetry,
+  onSignedOut,
 }: {
   logs: AgentAuditLog[];
   status: ListStatus;
   onRetry: () => void;
+  onSignedOut: () => void;
 }) {
+  const [now] = useState(() => new Date());
   const locale = useLocale();
   const t = useTranslations('workspace.integrations');
   const headingId = useId();
@@ -53,6 +58,7 @@ export function AgentActivity({
       await restoreDocumentVersionRemote(documentId, versionId);
       set('done');
     } catch (err) {
+      if (isSignedOut(err)) onSignedOut();
       set(err instanceof ApiError && err.status === 404 ? 'missing' : 'failed');
     }
   };
@@ -91,10 +97,16 @@ export function AgentActivity({
                   </p>
                   <p className={styles.meta}>
                     {entry.clientName || t('unknownClient')} ·{' '}
-                    {formatLocalizedDateTime(entry.createdAt, locale)}
+                    {formatWhen(entry.createdAt, now, locale)}
                     {about ? ` · ${about}` : null}
                   </p>
-                  <p className={styles.result} role="status">
+                  {/* Takes focus when the restore button gives way to it. */}
+                  <p
+                    className={styles.result}
+                    role="status"
+                    tabIndex={-1}
+                    ref={result === 'done' ? focusOnAttach : undefined}
+                  >
                     {result === 'done' ? t('restoredNotice') : null}
                     {result === 'failed' ? <span className={styles.error}>{t('restoreError')}</span> : null}
                     {result === 'missing' ? <span className={styles.error}>{t('restoreMissing')}</span> : null}

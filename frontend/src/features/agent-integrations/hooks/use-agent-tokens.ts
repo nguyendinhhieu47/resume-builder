@@ -9,14 +9,22 @@ import {
   type AgentToken,
   type IssuedAgentToken,
 } from '@/contracts/agent.contract';
-import { ApiError, apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { hasActiveClientSession } from '@/lib/workspace/types';
+import { isAlreadyRevoked, isSignedOut, needsGuestSession } from '../lib/session';
 
 export type ListStatus = 'loading' | 'ready' | 'error';
 
+/** Called when the server says nobody is signed in. Must keep its identity between renders. */
+export type OnSignedOut = () => void;
+
 /** A list read from the server. A failed read is reported, never shown as an empty list. */
-function useServerList<T>(endpoint: string, schema: z.ZodType<{ items: T[] }>) {
+function useServerList<T>(
+  endpoint: string,
+  schema: z.ZodType<{ items: T[] }>,
+  onSignedOut?: OnSignedOut
+) {
   // Without a session there is nothing to ask for.
   const [enabled] = useState(hasActiveClientSession);
   const [items, setItems] = useState<T[]>([]);
@@ -32,13 +40,15 @@ function useServerList<T>(endpoint: string, schema: z.ZodType<{ items: T[] }>) {
         setItems(res.items);
         setStatus('ready');
       })
-      .catch(() => {
-        if (active) setStatus('error');
+      .catch((err) => {
+        if (!active) return;
+        setStatus('error');
+        if (isSignedOut(err)) onSignedOut?.();
       });
     return () => {
       active = false;
     };
-  }, [endpoint, schema, enabled, attempt]);
+  }, [endpoint, schema, enabled, attempt, onSignedOut]);
 
   const retry = useCallback(() => {
     setStatus('loading');
@@ -50,15 +60,16 @@ function useServerList<T>(endpoint: string, schema: z.ZodType<{ items: T[] }>) {
   return { items, setItems, status, retry, refresh };
 }
 
-function useAgentTokens(endpoint: '/me/tokens' | '/agent/pairings') {
+function useAgentTokens(endpoint: '/me/tokens' | '/agent/pairings', onSignedOut?: OnSignedOut) {
   const { items, setItems, status, retry, refresh } = useServerList<AgentToken>(
     endpoint,
-    AgentTokenListSchema
+    AgentTokenListSchema,
+    onSignedOut
   );
 
   const create = useCallback(
     async (body: object): Promise<IssuedAgentToken> => {
-      await ensureSession();
+      if (needsGuestSession(endpoint)) await ensureSession();
       try {
         const issued = await apiClient(endpoint, {
           method: 'POST',
@@ -67,13 +78,16 @@ function useAgentTokens(endpoint: '/me/tokens' | '/agent/pairings') {
         });
         setItems((prev) => [issued.token, ...prev]);
         return issued;
+      } catch (err) {
+        if (isSignedOut(err)) onSignedOut?.();
+        throw err;
       } finally {
         // The server's list is the truth: the answer can be lost after the key was made, and an
         // earlier read still on its way would not have the new one.
         refresh();
       }
     },
-    [endpoint, setItems, refresh]
+    [endpoint, setItems, refresh, onSignedOut]
   );
 
   /** Drops the key from the list only once the server has confirmed it is gone. */
@@ -82,28 +96,30 @@ function useAgentTokens(endpoint: '/me/tokens' | '/agent/pairings') {
       try {
         await apiClient(`${endpoint}/${encodeURIComponent(id)}`, { method: 'DELETE' });
       } catch (err) {
-        // 404: it is already revoked.
-        if (!(err instanceof ApiError && err.status === 404)) throw err;
+        if (!isAlreadyRevoked(err)) {
+          if (isSignedOut(err)) onSignedOut?.();
+          throw err;
+        }
       }
       setItems((prev) => prev.filter((token) => token.id !== id));
     },
-    [endpoint, setItems]
+    [endpoint, setItems, onSignedOut]
   );
 
   return { tokens: items, status, retry, create, revoke };
 }
 
 /** Long-lived keys, made on the AI Agents page. */
-export function useAgentPats() {
-  return useAgentTokens('/me/tokens');
+export function useAgentPats(onSignedOut?: OnSignedOut) {
+  return useAgentTokens('/me/tokens', onSignedOut);
 }
 
 /** Short-lived keys, made from the CV builder. */
-export function useAgentPairings() {
-  return useAgentTokens('/agent/pairings');
+export function useAgentPairings(onSignedOut?: OnSignedOut) {
+  return useAgentTokens('/agent/pairings', onSignedOut);
 }
 
-export function useAgentActivity() {
-  const { items, status, retry } = useServerList('/agent/activity', AgentAuditListSchema);
+export function useAgentActivity(onSignedOut?: OnSignedOut) {
+  const { items, status, retry } = useServerList('/agent/activity', AgentAuditListSchema, onSignedOut);
   return { logs: items, status, retry };
 }

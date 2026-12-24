@@ -8,9 +8,9 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 import { getJwtSecretBytes } from '@/lib/auth/jwt-secret';
+import { isProtectedPath } from '@/lib/auth/protected-paths';
 import { buildCsp, securityHeaders } from '@/lib/security/csp';
 
-const PROTECTED_PREFIXES: string[] = ['/account', '/history'];
 const AUTH_PREFIXES = ['/login', '/register'];
 
 interface VerifiedEdgeSession {
@@ -56,7 +56,7 @@ async function guard(request: NextRequest, next: () => NextResponse): Promise<Ne
   const accessToken = request.cookies.get('access_token')?.value;
   const session = await verifyAccessToken(accessToken);
 
-  const isProtected = PROTECTED_PREFIXES.some((prefix) => pathname.startsWith(prefix));
+  const isProtected = isProtectedPath(pathname);
   const isAuthRoute = AUTH_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 
   if (isProtected && !session) {
