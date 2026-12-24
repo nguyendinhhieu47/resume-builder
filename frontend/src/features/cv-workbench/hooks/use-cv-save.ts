@@ -24,7 +24,7 @@ const LOAD_FAILED_OUTCOME: SaveOutcome = {
 };
 
 /** Who made a change found through a 409 is not known. */
-const UNKNOWN_EDITOR = { clientName: 'MCP Agent', toolName: 'update' };
+const UNKNOWN_EDITOR = { clientName: null, toolName: 'update' };
 
 interface UseCvSaveInput {
   /** The document the page was opened with, and what the page fetched for it. */

@@ -49,7 +49,8 @@ describe('knownEditor', () => {
     assert.equal(knownEditor('Claude Code'), 'Claude Code');
   });
 
-  it('is null for the stand-in the save uses when nobody knows who made the change', () => {
+  it('is null when nobody knows who made the change, or the server only says it was an agent', () => {
+    assert.equal(knownEditor(null), null);
     assert.equal(knownEditor('MCP Agent'), null);
     assert.equal(knownEditor('  '), null);
   });

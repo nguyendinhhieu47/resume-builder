@@ -17,7 +17,8 @@ import type { SaveQueue } from '../lib/save-queue';
 import type { SaveSession } from '../lib/save-session';
 
 export interface RemoteAgentNotice {
-  clientName: string;
+  /** Null when it is not known who made the change. */
+  clientName: string | null;
   toolName: string;
   versionId?: string;
 }
@@ -71,7 +72,7 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
             // Our own later save is already on screen.
             if (isNewerTimestamp(sessionRef.current.serverUpdatedAt, doc.updatedAt)) return;
             const info: RemoteAgentNotice = {
-              clientName: event.clientName || 'MCP Agent',
+              clientName: event.clientName || null,
               toolName: event.toolName || 'update',
               versionId: event.versionId,
             };

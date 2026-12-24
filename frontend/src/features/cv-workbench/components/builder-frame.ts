@@ -29,13 +29,13 @@ export function saveStatusView(input: {
   return { label: saveStatus, action: isProblem && !hasConflict ? 'retry' : null };
 }
 
-/** The name the save and event hooks fill in when they do not know who made a change. */
-const UNKNOWN_EDITOR = 'MCP Agent';
+/** What the server calls an agent that did not give its name. */
+const UNNAMED_AGENT = 'MCP Agent';
 
 /** Who changed the CV, or null when that is not known: it may have been another tab. */
-export function knownEditor(clientName: string): string | null {
-  const name = clientName.trim();
-  return name === '' || name === UNKNOWN_EDITOR ? null : name;
+export function knownEditor(clientName: string | null): string | null {
+  const name = clientName?.trim();
+  return !name || name === UNNAMED_AGENT ? null : name;
 }
 
 export function signInHref(documentId: string | undefined): string {
