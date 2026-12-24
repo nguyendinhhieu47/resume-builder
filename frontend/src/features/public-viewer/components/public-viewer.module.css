@@ -1,0 +1,181 @@
+.viewer {
+  /* The floating site header's spacer (.header-spacer) above the page. */
+  --viewer-site-header: 82px;
+
+  display: flex;
+  flex-direction: column;
+  height: calc(100dvh - var(--viewer-site-header));
+  min-height: 32rem;
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* ── Top bar ──────────────────────────────────────────────── */
+.topBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  /* The bar spans the page; its content lines up over the sheet. */
+  padding: 12px max(16px, (100% - 920px) / 2);
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: 800;
+}
+
+.heading {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  overflow-wrap: anywhere;
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  overflow-wrap: anywhere;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.meta > span + span::before {
+  content: '·';
+  margin-right: 8px;
+}
+
+.topActions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ── Sheet ────────────────────────────────────────────────── */
+.sheet {
+  flex: 1;
+  min-height: 0;
+}
+
+.skeletonSheet {
+  flex: 1;
+  width: min(794px, 100% - 32px);
+  min-height: 0;
+  margin: 16px auto 0;
+  overflow: hidden;
+}
+
+/* ── Phone bottom bar ─────────────────────────────────────── */
+.bottomBar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 16px max(8px, env(safe-area-inset-bottom));
+  border-radius: var(--md-sys-shape-corner-extra-large) var(--md-sys-shape-corner-extra-large) 0 0;
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.bottomBar .download,
+.wide {
+  width: 100%;
+}
+
+.madeWith {
+  text-align: center;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.createLink {
+  display: inline-block;
+  padding-block: 4px;
+  color: var(--md-sys-color-primary);
+  font-weight: 700;
+}
+
+/* ── Gate, not found, network ─────────────────────────────── */
+.message {
+  display: grid;
+  place-items: start center;
+  min-height: calc(100dvh - 82px);
+  padding: 48px 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: min(100%, 26rem);
+  padding: 32px 24px;
+  /* Also what forced-colors mode draws as the card's edge. */
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+  text-align: center;
+}
+
+.icon {
+  width: 40px;
+  height: 40px;
+  color: var(--md-sys-color-primary);
+}
+
+.messageTitle {
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+}
+
+.messageText {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+}
+
+.field {
+  width: 100%;
+  text-align: start;
+}
+
+@media (pointer: coarse) {
+  .createLink {
+    padding-block: 14px;
+  }
+}
+
+/* The download's fallback prints the sheet (globals.css), so nothing may crop it. */
+@media print {
+  .viewer,
+  .sheet,
+  .sheet > * {
+    position: static;
+    height: auto;
+    overflow: visible;
+  }
+}
