@@ -79,11 +79,6 @@ function Snackbar({ item }: { item: QueuedSnackbar }) {
     setFocused(true);
   };
 
-  const dismiss = (action?: () => void) => {
-    action?.();
-    snackbars.close(item.id);
-  };
-
   return (
     <div
       ref={element}
@@ -97,11 +92,11 @@ function Snackbar({ item }: { item: QueuedSnackbar }) {
     >
       <span className={styles.text}>{item.text}</span>
       {item.actionLabel ? (
-        <Button variant="text" className={styles.action} onPress={() => dismiss(item.onAction)}>
+        <Button variant="text" className={styles.action} onPress={() => snackbars.act(item.id)}>
           {item.actionLabel}
         </Button>
       ) : null}
-      <IconButton aria-label={item.closeLabel} className={styles.close} onPress={() => dismiss()}>
+      <IconButton aria-label={item.closeLabel} className={styles.close} onPress={() => snackbars.close(item.id)}>
         <X />
       </IconButton>
     </div>

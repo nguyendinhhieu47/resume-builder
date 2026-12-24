@@ -76,7 +76,7 @@ Use a component from `src/components/` before styling a control by hand. The cat
 - `MenuButton` and `Popover` take the whole button element as `trigger`; `MenuButton`'s `aria-label` names the menu. Its `header` is not read out, so the `aria-label` says the same.
 - A `NavigationRail` or `NavigationBar` item is a link (`href`, `aria-current="page"` when active) or a button (`onPress`). A button without `hasPopup` or `isExpanded` switches a mode (`aria-pressed`); with them it opens something and is marked `aria-current="true"` when active.
 - A workspace page starts with `PageHeader` (its `h1`, count and actions) and adds no outer padding: `WorkspaceShell` owns that and puts the account menu in the header on phones. For a row that runs to the screen's edge use the shell's `--workspace-padding-inline` (and `--workspace-padding-block`); to float a button above the phone's bottom bar use `--workspace-bar-height`, which includes the safe area and is `0px` where there is no bar.
-- Snackbars: call `snackbars.add({ text, closeLabel, … })` from `@/components/snackbar`. The region is already mounted in the layout.
+- Snackbars: call `snackbars.add({ text, closeLabel, … })` from `@/components/snackbar`. The region is already mounted in the layout. `onDismiss` runs when the message goes away without its action (timeout or close button), for work that Undo can still stop.
 
 Older components still on the bridge tokens. Do not use them in new or migrated screens:
 
