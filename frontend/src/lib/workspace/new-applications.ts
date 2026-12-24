@@ -21,8 +21,8 @@ type Body = Omit<JobApplication, 'id' | 'createdAt' | 'updatedAt'>;
 export interface NewApplication extends JobApplication {
   create?: {
     key: string;
-    /** What was sent under the key. */
-    body: Body;
+    /** What was sent under the key; missing once the server has refused it. */
+    body?: Body;
     /** The server's id, once it is known to have taken that. */
     id?: string;
   };
@@ -83,25 +83,29 @@ async function createOnServer(
 ): Promise<{ record: JobApplication; sent: Body }> {
   const post = async (key: string, body: Body) => {
     remember(item.id, { key, body }, owner);
-    const record = await apiClient<JobApplication>('/applications', {
-      method: 'POST',
-      headers: { 'Idempotency-Key': key },
-      body,
-    });
-    return { record, sent: body };
+    try {
+      const headers = { 'Idempotency-Key': key };
+      const record = await apiClient<JobApplication>('/applications', { method: 'POST', headers, body });
+      return { record, sent: body };
+    } catch (error) {
+      // The server keeps a refusal under its key, so the next try needs another one.
+      if (!isUnanswered(error)) remember(item.id, { key: crypto.randomUUID() }, owner);
+      throw error;
+    }
   };
 
-  const earlier = item.create;
+  const { create } = item;
+  const earlier = create?.body;
   if (earlier) {
-    const wasMade = (other: JobApplication) => fieldsOf(earlier.body).every((key) => isSame(earlier.body[key], other[key]));
+    const wasMade = (other: JobApplication) => fieldsOf(earlier).every((key) => isSame(earlier[key], other[key]));
     // The key may be another account's or too old by now.
-    const record = serverItems.find((other) => (earlier.id ? other.id === earlier.id : wasMade(other)));
-    if (record) return { record, sent: earlier.body };
+    const record = serverItems.find((other) => (create.id ? other.id === create.id : wasMade(other)));
+    if (record) return { record, sent: earlier };
   }
   // One that was there and is gone is made again, with what was edited here since.
-  const isLost = Boolean(earlier && !earlier.id);
-  const key = isLost ? earlier!.key : earlier ? crypto.randomUUID() : item.id;
-  const body = isLost ? earlier!.body : await bodyOf(item);
+  const isDeleted = Boolean(create?.id);
+  const key = isDeleted ? crypto.randomUUID() : (create?.key ?? item.id);
+  const body = (!isDeleted && earlier) || (await bodyOf(item));
   try {
     return await post(key, body);
   } catch (error) {

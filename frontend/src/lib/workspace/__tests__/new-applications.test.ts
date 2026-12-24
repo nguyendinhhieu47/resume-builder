@@ -104,3 +104,25 @@ test('offline it stays as it is, and a handover keeps what was sent', async (t) 
   assert.deepEqual((await repo.loadJobApplications()).items.map(({ id }) => id), [server.applications[0].id]);
   assert.equal(server.applications.length, 1);
 });
+
+test('refused by the server, it is sent as it is now the next time', async (t) => {
+  const { browser, server, load } = await setUp(t);
+  server.applications.length = 0;
+  server.forgetKeys();
+  const refused: string[] = [];
+  const answer = browser.respond;
+  browser.respond = (method, path, body, key) => {
+    if (method !== 'POST') return answer(method, path, body, key);
+    // The server keeps a refusal under its key.
+    if (refused.includes(key!) || (body as { company: string }).company === 'Hoa Sen') {
+      refused.push(key!);
+      return { status: 400, body: { code: 'VALIDATION' } };
+    }
+    return answer(method, path, body, key);
+  };
+  await load();
+  await repo.updateJobApplicationItem('a1', { company: 'Hoa Sen Đỏ' });
+  await load();
+  await load();
+  assert.deepEqual(server.applications.map(({ company }) => company), ['Hoa Sen Đỏ']);
+});
