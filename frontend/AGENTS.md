@@ -16,13 +16,14 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 frontend/src/
 ├── app/                     # Thin Next.js 16 App Router pages, layouts, and BFF Route Handlers (/api/*)
 ├── contracts/               # Zod v4 schemas & inferred TS types (Single Source of Truth — zero UI imports)
-├── components/              # Domain-agnostic UI primitives (pill-tabs, pdf-live-canvas, header, footer)
+├── components/              # Domain-agnostic UI primitives, one folder each (button, text-field, dialog, header, pdf-live-canvas)
 ├── lib/                     # Core infrastructure (api-client, env.server, auth, pdf-engine, workspace/*)
 ├── features/<slice>/        # Domain slices (cv-workbench, cover-letter, dashboard, job-tracker, public-viewer, auth)
 │   ├── components/          # Feature-scoped React components & CSS Modules
 │   ├── hooks/               # Feature state hooks composing pure reducers/mutators
 │   ├── lib/                 # Pure domain calculators, reducers, mutators, and __tests__/
 │   └── index.ts             # Public barrel (cross-feature imports MUST go through index.ts)
+├── styles/                  # Design tokens + global CSS (see section 2)
 ├── i18n/                    # next-intl dictionaries (en / vi)
 └── proxy.ts                 # Next.js 16 Edge optimistic route guard (excludes /api, fonts, .wasm, .mjs)
 ```
@@ -35,8 +36,57 @@ frontend/src/
 
 ## 2. Design System & React 19 Rules
 
-- **Monochrome Aesthetic**: Monochrome Black & White at rest (`#08080A` obsidian dark / `#FAFAFA` light) using CSS Modules (`*.module.css`) + semantic tokens from `src/styles/tokens.css`, with selective subtle prismatic rainbow rim (`.prism-rim`) on signature CTAs/cards and crisp border-glow on hover/focus — no vertical hover lift (`translateY`), subtle `:active` press scale (`0.985`).
-- **Pill Buttons**: Interactive buttons and mode toggles use pill radius (`border-radius: 9999px` / `var(--p-radius-full)`).
+The UI is Material 3 Expressive, styled with CSS Modules (`*.module.css`) and global CSS in `src/styles/`. No Tailwind, no CSS-in-JS. Light is the default theme (`src/lib/theme-bootstrap.ts`); `data-theme` on `<html>` and `useTheme()` switch it. The UI font is Google Sans Flex and code is JetBrains Mono (`src/app/layout.tsx`); icons are lucide-react.
+
+### Tokens
+
+| Layer | Names | Defined in |
+|---|---|---|
+| Reference palettes and colour roles | `--md-ref-palette-*`, `--md-sys-color-*` | `src/styles/tokens.generated.css` (generated, never edit) |
+| Other system tokens: type, shape, elevation, state, motion, z-index, focus ring | `--md-sys-*` | `src/styles/tokens.css` |
+| Component tokens | `--button-*` and the like | top of the root class in the component's CSS Module; variants override only these |
+
+- To change a colour, edit a seed or role in `scripts/design-tokens/palette.mjs`, then run `npm run tokens`.
+- `src/styles/legacy-bridge.css` (`--bg-*`, `--text-*`, `--p-*`) exists for un-migrated screens only. New and migrated code uses `--md-sys-*`. There `--p-font-mono` is the UI font on purpose; real code uses `--md-sys-typescale-font-code`.
+- A CV sheet and its thumbnails look the same in both themes: use the paper tokens `--ezcv-paper`, `--ezcv-paper-ink`, `--ezcv-paper-muted`, `--ezcv-paper-rule`, `--ezcv-paper-placeholder`.
+- `@material/material-color-utilities` is pinned to exactly `0.3.0`: the ESM build of 0.4.0 has extensionless relative imports that plain Node cannot resolve.
+
+### Status colours
+
+- Roles: `success`, `warning`, `attention`, `neutral`, `letter`, `info`, `progress`, `closed`. Get one from `src/lib/status-role.ts` (`atsScoreStatus`, `jobStageStatus`); `statusAccentVar` gives its accent colour.
+- Set `data-status="<role>"` and style with `--status-container`, `--on-status-container`, `--status-accent`, `--on-status-accent` (`src/styles/status.css`). `Card` and `CardLink` take a `status` prop.
+- Always put a label or icon next to the colour. `error` red is only for real failures and invalid or destructive actions, never for a low score or a rejection. Selected state never rests on hue alone either.
+
+### Components
+
+Use a component from `src/components/` before styling a control by hand. The catalog at `/dev/ui` (`src/app/dev/ui/`, 404 in production) shows them; **add every new component there**.
+
+- One folder per component, with an `index.ts` that exports it and its prop types. Import from the folder (`@/components/button`). Do not add it to `src/components/index.ts`: light pages import that barrel, and it would pull React Aria into them.
+- A link variant that must not load React Aria gets its own folder (`link-button`, `card-link`). No `package.json` inside component folders.
+- Interactive components wrap React Aria Components. Start the file with `'use client'` and import by subpath (`react-aria-components/Button`).
+- Props extend React Aria's, with `className?: string` only: no `style` prop and no function forms (`Shape` takes `style`; `Card` is a plain `div` and passes its props through). Names: `variant`, `size: 's' | 'm' | 'l'`, `icon`; events and state keep React Aria's names (`onPress`, `isDisabled`, `isSelected`, `onSelectionChange`).
+- UI strings come from props. An icon-only control takes a required label.
+- Style state with `data-hovered`, `data-pressed`, `data-focus-visible`, `data-selected`, `data-disabled`, `data-invalid`. State layer: `color-mix(in srgb, <container>, <content> var(--md-sys-state-hover-opacity))`.
+- Touch targets are at least 48×48 CSS px on `(pointer: coarse)`; keep borders and focus visible in `(forced-colors: active)`; respect `prefers-reduced-motion`.
+- Text must not clip in any of the six locales: no fixed heights on text that can wrap.
+- CSS Modules hashes animation names, so define `@keyframes` in the module that uses them.
+- Form controls default to `validationBehavior="aria"`: `isRequired` is announced, not enforced. The caller validates and passes `errorMessage`.
+- `MenuButton` and `Popover` take the whole button element as `trigger`; `MenuButton`'s `aria-label` names the menu.
+- Snackbars: call `snackbars.add({ text, closeLabel, … })` from `@/components/snackbar`. The region is already mounted in the layout.
+
+### Guard tests (`src/styles/__tests__/`, part of `npm test`)
+
+| Failure | What to do |
+|---|---|
+| Colour written by hand (`.css`/`.tsx`), `backdrop-filter` or `prism-` (`no-literal-colors`) | Use a token. Extend the `ALLOWED` list only for document or artwork colours, with a reason. |
+| Undefined CSS variable (`css-variables`) | Fix the name or define it. `RUNTIME_DEFINED` is only for variables set at run time. |
+| Committed file differs from the generator (`tokens-generated`) | Run `npm run tokens` and commit the result; do not hand-edit. |
+| Contrast below WCAG AA, or an on-colour role without a pair (`tokens-generated`) | Change the tone in `ROLES` or add the pair to `CONTRAST_PAIRS`, then `npm run tokens`. Do not lower the threshold. |
+| Primary drifts from the seed, or `attention` looks like `warning`/`error` (`tokens-generated`) | Revisit the seed or tone you changed. |
+| Footer colours differ (`tokens-generated`) | Copy the new hex values into `src/components/ui/shutter-glyph-footer.tsx`. |
+
+### React 19
+
 - **React 19 Compiler / Hook Hygiene**:
   - NEVER declare subcomponents inside another component's render body (`react-hooks/static-components`).
   - Avoid synchronous `setState` directly inside `useEffect` bodies (`react-hooks/set-state-in-effect`).
