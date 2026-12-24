@@ -1,135 +1,112 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+
+import { Badge } from '@/components/badge';
+import { Button } from '@/components/button';
+import { Dialog } from '@/components/dialog';
+import { Radio, RadioGroup } from '@/components/radio-group';
+import { Select } from '@/components/select';
 import type { IndustryPresetId } from '@/contracts/cv.contract';
-import {
-  LOCALE_META,
-  SUPPORTED_LOCALES,
-  resolveDocumentLanguage,
-  type DocumentLanguage,
-} from '@/i18n/locales';
+import { LOCALE_META, SUPPORTED_LOCALES, resolveDocumentLanguage, type DocumentLanguage } from '@/i18n/locales';
 import { getIndustryCopy } from '@/lib/resume-presets';
 import type { NewResumeChoice, NewResumeStartMode } from '@/lib/workspace/create-resume';
-import styles from './legacy-dialogs.module.css';
+
+import styles from './dialogs.module.css';
 
 interface NewResumeModalProps {
   preselectedTemplateId: string | null;
   isCreating: boolean;
   onClose: () => void;
-  onConfirm: (choice: NewResumeChoice) => void;
+  /** Resolves to why nothing was created, or `null`. */
+  onConfirm: (choice: NewResumeChoice) => Promise<string | null>;
 }
 
 const INDUSTRIES: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
 
-export function NewResumeModal({
-  preselectedTemplateId,
-  isCreating,
-  onClose,
-  onConfirm,
-}: NewResumeModalProps) {
+export function NewResumeModal({ preselectedTemplateId, isCreating, onClose, onConfirm }: NewResumeModalProps) {
   const locale = useLocale();
   const t = useTranslations('workspace.dashboard');
   const [mode, setMode] = useState<NewResumeStartMode>('blank');
   const [industry, setIndustry] = useState<IndustryPresetId>('general');
   const [docLang, setDocLang] = useState<DocumentLanguage>('auto');
+  const [error, setError] = useState<string | null>(null);
 
-  const startModes: { id: NewResumeStartMode; label: string; hint: string }[] = [
-    { id: 'blank', label: t('startBlank'), hint: t('startBlankHint') },
-    { id: 'sample', label: t('startSample'), hint: t('startSampleHint') },
+  const languages = [
+    {
+      id: 'auto' as DocumentLanguage,
+      label: t('docLanguageAuto', { language: LOCALE_META[resolveDocumentLanguage('auto', locale)].nativeLabel }),
+    },
+    ...SUPPORTED_LOCALES.map((code) => ({ id: code as DocumentLanguage, label: LOCALE_META[code].nativeLabel })),
   ];
 
+  const create = async () => {
+    setError(null);
+    setError(await onConfirm({ mode, industry, docLang, templateId: preselectedTemplateId ?? undefined }));
+  };
+
   return (
-    <div className={styles.modalBackdrop} onClick={onClose} role="dialog" aria-modal="true">
-      <div
-        className={`${styles.modalCard} ${styles.modalCardWide}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <h3 style={{ margin: 0 }}>{t('modalNewTitle')}</h3>
+    <Dialog
+      isOpen
+      // The editor is on its way: there is nothing to go back to.
+      onOpenChange={(isOpen) => {
+        if (!isOpen && !isCreating) onClose();
+      }}
+      isDismissable={!isCreating}
+      isKeyboardDismissDisabled={isCreating}
+      isCloseDisabled={isCreating}
+      title={t('modalNewTitle')}
+      closeLabel={t('close')}
+      actions={
+        <>
+          <Button variant="text" isDisabled={isCreating} onPress={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button isLoading={isCreating} onPress={() => void create()}>
+            {t('createAndOpen')}
+          </Button>
+        </>
+      }
+    >
+      <div className={styles.fields}>
         {preselectedTemplateId ? (
           <div>
-            <span className={styles.pillBadge}>
-              {t('templateChip', { templateId: preselectedTemplateId })}
-            </span>
+            <Badge>{t('templateChip', { templateId: preselectedTemplateId })}</Badge>
           </div>
         ) : null}
-
-        <div className={styles.modalSection}>
-          <span className={styles.modalSectionLabel}>{t('startModeLabel')}</span>
-          <div className={styles.industryGrid} role="radiogroup" aria-label={t('startModeLabel')}>
-            {startModes.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={mode === option.id}
-                onClick={() => setMode(option.id)}
-                className={`${styles.industryOption} ${mode === option.id ? styles.industryOptionActive : ''}`}
-              >
-                <span>{option.label}</span>
-                <span className={styles.startModeHint}>{option.hint}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className={styles.modalSection}>
-          <span className={styles.modalSectionLabel}>{t('docLanguageLabel')}</span>
-          <div className={styles.langPillRow}>
-            <button
-              type="button"
-              onClick={() => setDocLang('auto')}
-              className={`${styles.langPill} ${docLang === 'auto' ? styles.langPillActive : ''}`}
-            >
-              Auto ({LOCALE_META[resolveDocumentLanguage('auto', locale)].nativeLabel})
-            </button>
-            {SUPPORTED_LOCALES.map((code) => (
-              <button
-                key={code}
-                type="button"
-                onClick={() => setDocLang(code)}
-                className={`${styles.langPill} ${docLang === code ? styles.langPillActive : ''}`}
-              >
-                {LOCALE_META[code].nativeLabel}
-              </button>
-            ))}
-          </div>
-        </div>
-
+        <RadioGroup label={t('startModeLabel')} value={mode} onChange={(value) => setMode(value as NewResumeStartMode)}>
+          <Radio value="blank" autoFocus>
+            {t('startBlank')}
+            <span className={styles.hint}>{t('startBlankHint')}</span>
+          </Radio>
+          <Radio value="sample">
+            {t('startSample')}
+            <span className={styles.hint}>{t('startSampleHint')}</span>
+          </Radio>
+        </RadioGroup>
+        <Select
+          label={t('docLanguageLabel')}
+          placeholder={t('docLanguageLabel')}
+          items={languages}
+          selectedKey={docLang}
+          onSelectionChange={setDocLang}
+        />
         {mode === 'sample' ? (
-          <div className={styles.modalSection}>
-            <span className={styles.modalSectionLabel}>{t('industryLabel')}</span>
-            <div className={styles.industryGrid}>
-              {INDUSTRIES.map((ind) => (
-                <button
-                  key={ind}
-                  type="button"
-                  onClick={() => setIndustry(ind)}
-                  className={`${styles.industryOption} ${industry === ind ? styles.industryOptionActive : ''}`}
-                >
-                  {getIndustryCopy(ind, locale).label}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Select
+            label={t('industryLabel')}
+            placeholder={t('industryLabel')}
+            items={INDUSTRIES.map((id) => ({ id, label: getIndustryCopy(id, locale).label }))}
+            selectedKey={industry}
+            onSelectionChange={setIndustry}
+          />
         ) : null}
-
-        <div className={styles.modalFooter}>
-          <button type="button" className="btn btn--secondary" onClick={onClose}>
-            {t('cancel')}
-          </button>
-          <button
-            type="button"
-            className="btn btn--primary"
-            disabled={isCreating}
-            onClick={() =>
-              onConfirm({ mode, industry, docLang, templateId: preselectedTemplateId ?? undefined })
-            }
-          >
-            {t('createAndOpen')}
-          </button>
-        </div>
+        {error ? (
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        ) : null}
       </div>
-    </div>
+    </Dialog>
   );
 }

@@ -12,7 +12,6 @@ export { BuilderToolbar } from './components/builder-toolbar';
 export { EditorPanel } from './components/editor/editor-panel';
 export { A4CanvasPreview } from './components/canvas/a4-canvas-preview';
 export { AtsLiveAnalyzer } from './components/analyzer/ats-live-analyzer';
-export { TemplateGallery } from './components/templates/template-gallery';
 export { TemplatePickerPanel } from './components/templates/template-picker-panel';
 
 export { useCvBuilder } from './hooks/use-cv-builder';
