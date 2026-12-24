@@ -1,8 +1,6 @@
 import type { Metadata } from 'next';
 import React from 'react';
-import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { verifySession } from '@/lib/auth/dal';
 import { IntegrationsPanel } from '@/features/agent-integrations';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -13,10 +11,7 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function AgentIntegrationsPage() {
-  const session = await verifySession();
-  if (session.role === 'guest') {
-    redirect('/register?redirectTo=/settings/integrations');
-  }
+// Open to guests: the panel says what the page is for and offers sign-in; the API guards the data.
+export default function AgentIntegrationsPage() {
   return <IntegrationsPanel />;
 }
