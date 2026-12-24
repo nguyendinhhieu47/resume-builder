@@ -40,19 +40,22 @@ export interface LetterWrites {
  * it was opened from: that gets a new version when only its sharing changes.
  */
 export function createLetterWrites(earlier: readonly string[] = [], server?: Text): LetterWrites {
-  let sent = [...earlier];
-  if (server) sent.push(fingerprint(server));
+  /** What the server had last, as far as is known; first in the list, and apart from its limit. */
+  let known = server ? fingerprint(server) : earlier[0];
+  let sent = earlier.filter((print) => print !== known);
   const without = (print: string) => sent.filter((other) => other !== print);
+  const list = () => (known === undefined ? sent : [known, ...sent]);
   return {
     note: (letter) => {
       const print = fingerprint(letter);
-      sent = [...without(print), print].slice(-MAX_WRITES);
+      if (print !== known) sent = [...without(print), print].slice(-MAX_WRITES);
     },
     settle: (letter, isTaken) => {
       const print = fingerprint(letter);
-      sent = isTaken ? [print] : without(print);
+      if (isTaken) known = print;
+      sent = isTaken ? [] : without(print);
     },
-    has: (server) => sent.includes(fingerprint(server)) || sent.includes(fingerprint(server, false)),
-    list: () => sent,
+    has: (letter) => list().some((print) => print === fingerprint(letter) || print === fingerprint(letter, false)),
+    list,
   };
 }
