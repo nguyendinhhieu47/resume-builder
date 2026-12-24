@@ -428,6 +428,7 @@
     "titleAria": "Tên thư",
     "saving": "Đang lưu",
     "saved": "Đã lưu",
+    "local": "Chỉ lưu trên máy này",
     "syncFromCv": "Đồng bộ từ CV",
     "moreFormatsAria": "Định dạng khác",
     "exportWord": "Tải Word (.doc)",

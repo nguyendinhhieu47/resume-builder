@@ -428,6 +428,7 @@
     "titleAria": "자기소개서 이름",
     "saving": "저장 중",
     "saved": "저장됨",
+    "local": "이 기기에만 저장됨",
     "syncFromCv": "이력서에서 동기화",
     "moreFormatsAria": "다른 형식",
     "exportWord": "Word 다운로드 (.doc)",

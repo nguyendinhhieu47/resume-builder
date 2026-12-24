@@ -190,11 +190,6 @@ export interface DocumentSaveResult {
 
 export interface DocumentSaveOptions {
   keepalive?: boolean;
-  /**
-   * For a caller that lets the server take the change unchecked: the server version it was made
-   * on, remembered when the change stays in this browser.
-   */
-  basedOn?: string;
 }
 
 /** Saves a change and says where it ended up. Rejects when the server refuses it. */
@@ -223,14 +218,7 @@ export async function saveWorkspaceDocument(
     if (!scope || (!savesContent && !holder.isCurrent())) return { document: null, stored: false };
     const docs = getLocalDocuments(scope);
     const existing = docs.find((d) => d.id === targetId);
-    const basedOn = move ? undefined : options?.basedOn;
-    const next = applyUnsentPatch(
-      targetId,
-      existing,
-      basedOn && change.expectedUpdatedAt === undefined
-        ? { ...change, expectedUpdatedAt: basedOn }
-        : change
-    );
+    const next = applyUnsentPatch(targetId, existing, change);
     if (!next) return { document: null, stored: false };
     const stored = saveLocalDocuments(
       existing ? docs.map((d) => (d === existing ? next : d)) : [next, ...docs],

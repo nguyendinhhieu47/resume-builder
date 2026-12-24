@@ -428,6 +428,7 @@
     "titleAria": "Letter name",
     "saving": "Saving",
     "saved": "Saved",
+    "local": "Saved on this device only",
     "syncFromCv": "Sync from CV",
     "moreFormatsAria": "Other formats",
     "exportWord": "Download Word (.doc)",

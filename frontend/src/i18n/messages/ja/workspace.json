@@ -428,6 +428,7 @@
     "titleAria": "カバーレターの名前",
     "saving": "保存中",
     "saved": "保存済み",
+    "local": "この端末にのみ保存済み",
     "syncFromCv": "履歴書から同期",
     "moreFormatsAria": "その他の形式",
     "exportWord": "Word をダウンロード (.doc)",
