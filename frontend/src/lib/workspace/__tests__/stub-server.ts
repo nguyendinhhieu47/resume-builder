@@ -1,0 +1,104 @@
+/** A document server for tests of the real repository: ids, keys, versions and the guest limit. */
+
+import type { StoredDocumentRecord } from '../types.ts';
+import type { StubBrowser } from './stub-browser.ts';
+
+type Body = Record<string, unknown>;
+type Answer = { status: number; body?: unknown };
+export type ServerDocument = StoredDocumentRecord & { userId: string };
+
+export interface StubServer {
+  docs: Map<string, ServerDocument>;
+  /** Refuses or drops a request before it is handled. Throw for a network failure. */
+  before: ((method: string, path: string) => Answer | void) | null;
+  /** Drops the answer of a request the server has handled. */
+  loseAnswer: ((method: string, path: string) => boolean) | null;
+  /** Of `userId`, not in the trash. */
+  active: (userId: string) => ServerDocument[];
+  signIn: StubBrowser['signIn'];
+}
+
+export const offline = (): never => {
+  throw new TypeError('Failed to fetch');
+};
+
+const refuse = (status: number, code: string): Answer => ({ status, body: { code } });
+
+export function stubServer(browser: StubBrowser): StubServer {
+  const docs = new Map<string, ServerDocument>();
+  const answers = new Map<string, { sent: string; answer: Answer }>();
+  let user: { id: string; isAnonymous?: boolean } | null = null;
+  let count = 0;
+  let clock = Date.parse('2026-12-25T00:00:00.000Z');
+  const now = () => new Date((clock += 1000)).toISOString();
+
+  const server: StubServer = {
+    docs,
+    before: null,
+    loseAnswer: null,
+    active: (userId) => [...docs.values()].filter((doc) => doc.userId === userId && !doc.deletedAt),
+    signIn: (next) => {
+      user = next;
+      browser.signIn(next);
+    },
+  };
+
+  const isFull = () => Boolean(user?.isAnonymous) && server.active(user!.id).length >= 5;
+  const put = (id: string, change: Partial<ServerDocument>): Answer => {
+    const doc = { ...docs.get(id)!, ...change, updatedAt: now() };
+    docs.set(id, doc);
+    return { status: 200, body: doc };
+  };
+  const create = (body: Body): Answer => {
+    if (isFull()) return refuse(403, 'GUEST_QUOTA_EXCEEDED');
+    const linked = body.linkedResumeId as string | null | undefined;
+    if (linked && docs.get(linked)?.userId !== user!.id) return refuse(404, 'LINKED_RESUME_NOT_FOUND');
+    const id = `srv-${++count}`;
+    const createdAt = now();
+    const doc = { status: 'draft', atsScore: null, isPublic: false, ...body, id, userId: user!.id, createdAt, updatedAt: createdAt };
+    docs.set(id, doc as unknown as ServerDocument);
+    return { status: 201, body: doc };
+  };
+
+  const handle = (method: string, path: string, body: Body): Answer => {
+    if (path === '/api/auth/guest') {
+      const id = `guest-${++count}`;
+      server.signIn({ id, isAnonymous: true });
+      return { status: 201, body: { user: { id } } };
+    }
+    if (path === '/api/auth/refresh') {
+      server.signIn(null);
+      return refuse(401, 'REFRESH_EXPIRED');
+    }
+    if (!user) return refuse(401, 'UNAUTHORIZED');
+    const [, , , , id, action] = path.split('?')[0].split('/');
+    if (!id) {
+      if (method === 'POST') return create(body);
+      const isTrash = path.includes('trash=true');
+      const items = [...docs.values()].filter((doc) => doc.userId === user!.id && Boolean(doc.deletedAt) === isTrash);
+      return { status: 200, body: { items } };
+    }
+    const doc = docs.get(id);
+    if (doc?.userId !== user.id) return refuse(404, 'NOT_FOUND');
+    if (method === 'GET') return { status: 200, body: doc };
+    if (method === 'DELETE') return put(id, { deletedAt: now() });
+    if (action === 'restore') return isFull() ? refuse(403, 'GUEST_QUOTA_EXCEEDED') : put(id, { deletedAt: null });
+    if (action === 'duplicate') return create({ ...doc, title: `${doc.title} (Copy)` });
+    const { expectedUpdatedAt, ...change } = body;
+    if (expectedUpdatedAt && expectedUpdatedAt !== doc.updatedAt) return refuse(409, 'CONFLICT');
+    return put(id, change);
+  };
+
+  browser.respond = (method, path, body, key) => {
+    const early = server.before?.(method, path);
+    if (early) return early;
+    const sent = JSON.stringify([path, body]);
+    const known = key ? answers.get(key) : undefined;
+    if (known && known.sent !== sent) return refuse(422, 'IDEMPOTENCY_KEY_REUSED');
+    const answer = known?.answer ?? handle(method, path, body);
+    if (key && answer.status < 500) answers.set(key, { sent, answer });
+    if (server.loseAnswer?.(method, path)) offline();
+    return answer;
+  };
+  return server;
+}

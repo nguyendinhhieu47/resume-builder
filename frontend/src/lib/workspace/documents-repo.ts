@@ -12,6 +12,12 @@ import {
   upsertLocalDocument,
 } from './local-documents';
 import {
+  isOnlyHere,
+  isUnanswered,
+  sendNewDocument,
+  sendNewDocuments,
+} from './new-documents';
+import {
   applyUnsentPatch,
   keepUnsentEdits,
   patchUnsentDraft,
@@ -20,14 +26,13 @@ import {
 import {
   hasActiveClientSession,
   hasRegisteredSession,
-  isGuestSession,
   makeSlug,
-  readClientUserCookie,
   type StoredDocumentRecord,
   type StoredDocumentSummary,
 } from './types';
 import { checkAuthor, createWorkOwner } from './work-owner';
 
+export { createWorkspaceDocument } from './create-document';
 export { serverUpdatedAtOf } from './local-edits';
 export {
   getLocalDocuments,
@@ -37,6 +42,29 @@ export {
   upsertLocalDocument,
 } from './local-documents';
 
+
+/**
+ * The server answers, so what it does not have yet is sent now. What it still does not take stays
+ * here and in the list.
+ */
+async function joinWithLocal(serverItems: StoredDocumentRecord[]): Promise<StoredDocumentRecord[]> {
+  const holder = holdDocuments(createWorkOwner());
+  const before = new Set(getLocalDocuments().map((d) => d.id));
+  await sendNewDocuments();
+  if (!holder.isCurrent()) return serverItems;
+
+  const listed = new Set(serverItems.map((d) => d.id));
+  const local = getLocalDocuments();
+  const active = local.filter((d) => !d.deletedAt);
+  // Sent just now, made here meanwhile, or still only here.
+  const others = active.filter((d) => !listed.has(d.id) && (isOnlyHere(d) || !before.has(d.id)));
+  // Edited here and gone from the server: the text exists nowhere else.
+  const orphans = active.filter((d) => !listed.has(d.id) && !others.includes(d) && d.localEdit);
+  // With the unsent edits, so that the list does not go back to a title the person has changed.
+  const shown = [...others, ...keepUnsentEdits(serverItems, active)];
+  saveLocalDocuments([...shown, ...orphans, ...local.filter((d) => d.deletedAt)]);
+  return shown;
+}
 
 export async function fetchWorkspaceDocuments(includeTrash = false): Promise<StoredDocumentRecord[]> {
   if (hasActiveClientSession()) {
@@ -49,13 +77,7 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
       );
       if (Array.isArray(data.items)) {
         if (!includeTrash && holder.isCurrent()) {
-          const allLocal = getLocalDocuments();
-          const localActive = allLocal.filter((d) => !d.deletedAt);
-          if (data.items.length === 0 && isGuestSession() && localActive.length > 0) {
-            return localActive;
-          }
-          const trashedLocal = allLocal.filter((d) => Boolean(d.deletedAt));
-          saveLocalDocuments([...keepUnsentEdits(data.items, localActive), ...trashedLocal]);
+          return joinWithLocal(data.items);
         }
         return data.items;
       }
@@ -124,82 +146,6 @@ export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocu
     }
   }
   return getLocalDocuments().find((d) => d.id === docId) ?? null;
-}
-
-export async function createWorkspaceDocument(params: {
-  docType: 'resume' | 'cover_letter';
-  title: string;
-  templateId?: string;
-  linkedResumeId?: string | null;
-  designConfig?: DesignConfig;
-  content: CvContent | CoverLetterContent;
-}): Promise<StoredDocumentRecord> {
-  const slug = makeSlug(params.title);
-  const owner = createWorkOwner();
-  await ensureSession();
-  checkAuthor(owner);
-
-  if (hasActiveClientSession()) {
-    const wasRegistered = hasRegisteredSession();
-    const requestBody = {
-      docType: params.docType,
-      linkedResumeId: params.linkedResumeId ?? null,
-      title: params.title,
-      slug,
-      templateId: params.templateId ?? 'harvard-ats-clean',
-      designConfig: params.designConfig ?? {},
-      content: params.content,
-    };
-    // One key per user action: the 401 re-send and the transport retry reuse it.
-    const idempotencyKey = crypto.randomUUID();
-    const send = async () => {
-      const holder = holdDocuments(owner);
-      const created = await apiClient<StoredDocumentRecord>('/documents', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: requestBody,
-      });
-      return holder.isCurrent() ? upsertLocalDocument(created) : created;
-    };
-    try {
-      return await send();
-    } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 401 && !wasRegistered) {
-          await ensureSession();
-          checkAuthor(owner);
-          if (hasActiveClientSession()) return send();
-        }
-        throw err;
-      }
-      // Fall through to local mirror only when network is offline
-    }
-  }
-
-  const now = new Date().toISOString();
-  const user = readClientUserCookie();
-  const localDoc: StoredDocumentRecord = {
-    id: crypto.randomUUID(),
-    docType: params.docType,
-    ownerUsername: user?.username || 'guest',
-    linkedResumeId: params.linkedResumeId ?? null,
-    title: params.title,
-    slug,
-    templateId: params.templateId ?? 'harvard-ats-clean',
-    status: 'draft',
-    atsScore: null,
-    designConfig: params.designConfig,
-    content: params.content,
-    isPublic: false,
-    hasSharePassword: false,
-    viewCount: 0,
-    downloadCount: 0,
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
-    localEdit: { serverUpdatedAt: null },
-  };
-  return upsertLocalDocument(localDoc);
 }
 
 export type WorkspaceDocumentPatch = Partial<{
@@ -282,6 +228,23 @@ export async function saveWorkspaceDocument(
   };
   const hasSession = hasActiveClientSession();
   let httpStatus: number | null = null;
+  const mine = hasSession ? getLocalDocuments().find((d) => d.id === targetId) : undefined;
+  if (mine && isOnlyHere(mine)) {
+    // Kept first, so that it is what gets sent. A page that closes has no time for a new document.
+    const kept = keepLocally();
+    try {
+      const sent = options?.keepalive ? null : await sendNewDocument(targetId, owner);
+      const document = sent && getLocalDocuments().find((d) => d.id === sent.to);
+      if (document) {
+        const source = document.localEdit ? 'local' : 'server';
+        return { document, documentId: sent.to, source, stored: true, hasSession, httpStatus };
+      }
+    } catch (err) {
+      if (!isUnanswered(err)) throw err;
+      if (err instanceof ApiError) httpStatus = err.status;
+    }
+    return { documentId: targetId, source: 'local', hasSession, httpStatus, ...kept };
+  }
   if (hasSession) {
     try {
       const updated = await apiClient<StoredDocumentRecord>(

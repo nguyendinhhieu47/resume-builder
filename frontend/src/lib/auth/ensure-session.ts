@@ -1,35 +1,16 @@
 'use client';
 
+import { ApiError } from '@/lib/api-client';
+import { endedAccountId } from '@/lib/auth/ended-session';
+import { importGuestDocuments } from '@/lib/workspace/new-documents';
+import { GUEST_MARKER_KEY, isSharedPcMode, LOCAL_MIGRATED_KEY } from '@/lib/workspace/storage';
 import {
   hasActiveClientSession,
   isGuestSession,
   readClientUserCookie,
   readLocalJson,
   writeLocalJson,
-  type StoredDocumentRecord,
 } from '@/lib/workspace/types';
-import {
-  GUEST_MARKER_KEY,
-  isGuestOwnedDocument,
-  isSharedPcMode,
-  LOCAL_MIGRATED_KEY,
-  moveDocumentScopedData,
-  readScopedJson,
-  WORKSPACE_KEYS,
-  writeScopedJson,
-} from '@/lib/workspace/storage';
-import { recordDocumentMoves, type DocumentMove } from '@/lib/workspace/document-moves';
-import { ApiError } from '@/lib/api-client';
-import { endedAccountId } from '@/lib/auth/ended-session';
-import {
-  payloadFingerprint,
-  resolveImportKey,
-  type PendingImportKey,
-} from '@/lib/auth/import-idempotency';
-
-// The Idempotency-Key of an unfinished guest import run, kept across retries so a lost
-// response is replayed by the server instead of importing the documents twice.
-const PENDING_IMPORT_KEY = 'ezcv_guest_import_key';
 
 export interface GuestMarker {
   guestId: string;
@@ -37,7 +18,7 @@ export interface GuestMarker {
 }
 
 let bootstrapInFlight: Promise<boolean> | null = null;
-let migrationInFlight: Promise<void> | null = null;
+let importInFlight: Promise<void> | null = null;
 
 export function notifySessionChanged(): void {
   if (typeof window !== 'undefined') {
@@ -54,83 +35,22 @@ export function clearGuestMarker(): void {
   try {
     window.localStorage.removeItem(GUEST_MARKER_KEY);
     window.localStorage.removeItem(LOCAL_MIGRATED_KEY);
-    window.localStorage.removeItem(PENDING_IMPORT_KEY);
   } catch {
     // Ignore storage errors
   }
 }
 
-async function migrateLocalDocumentsOnce(): Promise<void> {
-  if (typeof window === 'undefined') return;
-  const currentGuestId = readClientUserCookie()?.id || 'guest';
-  try {
-    if (window.localStorage.getItem(LOCAL_MIGRATED_KEY) === currentGuestId) return;
-  } catch {
-    return;
-  }
-
-  if (!migrationInFlight) {
-    migrationInFlight = (async () => {
-      try {
-        const localDocs = readScopedJson<StoredDocumentRecord[]>(WORKSPACE_KEYS.documents, []);
-        const activeDocs = Array.isArray(localDocs)
-          ? localDocs.filter((d) => !d.deletedAt && d.content && isGuestOwnedDocument(d))
-          : [];
-        const trashedLocal = Array.isArray(localDocs)
-          ? localDocs.filter((d) => Boolean(d.deletedAt) && isGuestOwnedDocument(d))
-          : [];
-        if (activeDocs.length > 0) {
-          const payload = activeDocs.slice(0, 5).map((d) => ({
-            docType: d.docType || 'resume',
-            linkedResumeId: d.linkedResumeId ?? null,
-            title: d.title || 'Untitled Resume',
-            slug: d.slug || '',
-            templateId: d.templateId || 'harvard-ats-clean',
-            designConfig: d.designConfig ?? {},
-            content: d.content,
-          }));
-          const body = JSON.stringify({ items: payload });
-          const run = resolveImportKey(
-            readLocalJson<PendingImportKey | null>(PENDING_IMPORT_KEY, null),
-            currentGuestId,
-            payloadFingerprint(body),
-            () => crypto.randomUUID()
-          );
-          writeLocalJson<PendingImportKey>(PENDING_IMPORT_KEY, run);
-          const res = await fetch('/api/v1/documents/import', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'Idempotency-Key': run.key },
-            credentials: 'include',
-            body,
-          });
-          if (!res.ok) {
-            return;
-          }
-          const json = (await res.json().catch(() => null)) as { items?: StoredDocumentRecord[] } | null;
-          if (json?.items && Array.isArray(json.items)) {
-            const count = Math.min(activeDocs.length, json.items.length);
-            const moves: DocumentMove[] = [];
-            for (let i = 0; i < count; i++) {
-              const { id: to, updatedAt } = json.items[i];
-              if (!activeDocs[i]?.id || !to) continue;
-              moves.push({ id: activeDocs[i].id, to, updatedAt: updatedAt ?? null });
-              moveDocumentScopedData(activeDocs[i].id, to, updatedAt);
-            }
-            writeScopedJson(WORKSPACE_KEYS.documents, [...json.items, ...trashedLocal]);
-            // Last: an open editor takes over the new id while it is told.
-            recordDocumentMoves(moves);
-          }
-        }
-        window.localStorage.setItem(LOCAL_MIGRATED_KEY, currentGuestId);
-        window.localStorage.removeItem(PENDING_IMPORT_KEY);
-      } catch {
-        // Retry next time if offline
-      } finally {
-        migrationInFlight = null;
-      }
-    })();
-  }
-  await migrationInFlight;
+/** What a guest made before there was a session goes to the server as soon as there is one. */
+async function importOnce(): Promise<void> {
+  const guestId = readClientUserCookie()?.id;
+  if (!guestId) return;
+  importInFlight ??= importGuestDocuments(guestId)
+    // What was not sent stays in this browser and is tried again later.
+    .catch(() => {})
+    .finally(() => {
+      importInFlight = null;
+    });
+  await importInFlight;
 }
 
 /**
@@ -148,7 +68,7 @@ export async function ensureSession(): Promise<boolean> {
 
   if (hasActiveClientSession()) {
     if (isGuestSession()) {
-      await migrateLocalDocumentsOnce();
+      await importOnce();
     }
     return true;
   }
@@ -172,7 +92,7 @@ export async function ensureSession(): Promise<boolean> {
           });
         }
         notifySessionChanged();
-        await migrateLocalDocumentsOnce();
+        await importOnce();
         return true;
       } catch {
         return false;

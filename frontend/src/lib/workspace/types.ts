@@ -1,8 +1,21 @@
 import type { CvContent, DesignConfig } from '@/contracts/cv.contract';
 import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
 
+/** What a document is created from on the server. */
+export interface NewDocumentBody {
+  docType: 'resume' | 'cover_letter';
+  linkedResumeId: string | null;
+  title: string;
+  slug: string;
+  templateId: string;
+  designConfig: DesignConfig | Record<string, never>;
+  content: CvContent | CoverLetterContent;
+}
+
 export type StoredDocumentRecord = {
   id: string;
+  /** Only on the server's own records: the account or guest they belong to. */
+  userId?: string;
   docType: 'resume' | 'cover_letter';
   ownerUsername?: string;
   linkedResumeId?: string | null;
@@ -24,7 +37,14 @@ export type StoredDocumentRecord = {
    * Only on records in this browser that hold a change the server does not have; `updatedAt` is
    * then a local time. `serverUpdatedAt` is the last one the server gave, null if it never did.
    */
-  localEdit?: { serverUpdatedAt: string | null };
+  localEdit?: {
+    serverUpdatedAt: string | null;
+    /**
+     * Only on a document the server does not have yet: the key it is created with, and what was
+     * sent under that key without an answer. The same two again give the same document.
+     */
+    create?: { key: string; body?: NewDocumentBody };
+  };
 };
 
 /** List-view projection returned by `GET /documents?view=summary` (no CV content or design). */

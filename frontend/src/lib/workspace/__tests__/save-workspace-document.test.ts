@@ -167,7 +167,8 @@ test('loading the list keeps every edit that never reached the server, also an o
     await repo.saveWorkspaceDocument('doc-1', { content: contentOf('Edited offline') });
     await repo.saveWorkspaceDocument('doc-2', { content: contentOf('Older edit') });
     online = true;
-    assert.deepEqual((await repo.fetchWorkspaceDocuments()).map(nameOf), ['Server', 'Later on server']);
+    const shown = await repo.fetchWorkspaceDocuments();
+    assert.deepEqual(shown.map(nameOf), ['Edited offline', 'Older edit'], 'the list shows them too');
     assert.deepEqual(local().map(nameOf), ['Edited offline', 'Older edit']);
     assert.deepEqual(local().map(repo.serverUpdatedAtOf), [T0, T0], 'still based on what was edited');
     assert.equal(local()[1].viewCount, 7, 'what the user cannot edit follows the server');
@@ -396,9 +397,9 @@ test('fetchServerDocument never answers from the local copy', async () => {
 });
 
 const guestCookie = userCookie({ id: 'g1', name: 'Guest', email: '', isAnonymous: true });
-const importing = (url: string) =>
-  url.endsWith('/import')
-    ? json(200, { items: [record({ id: 'srv-1', updatedAt: T1 })] })
+const importing = (_url: string, init?: RequestInit) =>
+  init?.method === 'POST'
+    ? json(201, record({ id: 'srv-1', updatedAt: T1 }))
     : json(200, record({ id: 'srv-1', updatedAt: T2 }));
 const jdKey = (id: string) => storage.documentScopedKey(storage.WORKSPACE_KEYS.documentTargetJd, id);
 

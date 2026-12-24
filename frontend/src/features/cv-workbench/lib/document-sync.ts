@@ -6,7 +6,7 @@
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
-import { payloadFingerprint } from '../../../lib/auth/import-idempotency.ts';
+import { payloadFingerprint } from '../../../lib/payload-fingerprint.ts';
 
 type Editable = Pick<CvDetail, 'title' | 'templateId' | 'designConfig' | 'content'>;
 

@@ -7,7 +7,7 @@
 
 import type { WorkspaceDocumentPatch } from './documents-repo';
 import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from './storage.ts';
-import { makeSlug, readClientUserCookie, type StoredDocumentRecord } from './types.ts';
+import { makeSlug, type StoredDocumentRecord } from './types.ts';
 
 /** Never the version of a real document, so the server refuses the save and the user is asked. */
 export const UNKNOWN_SERVER_VERSION = '1970-01-01T00:00:00.000Z';
@@ -58,7 +58,6 @@ function recordFromContent(
   return {
     id,
     docType: isResume ? 'resume' : 'cover_letter',
-    ownerUsername: readClientUserCookie()?.username || 'guest',
     title: '',
     slug: makeSlug(''),
     templateId: 'harvard-ats-clean',
@@ -105,6 +104,7 @@ export function applyUnsentPatch(
         patch.expectedUpdatedAt === undefined
           ? serverUpdatedAtOf(target)
           : patch.expectedUpdatedAt,
+      ...(target.localEdit?.create ? { create: target.localEdit.create } : {}),
     },
   };
 }

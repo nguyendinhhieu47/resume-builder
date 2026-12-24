@@ -36,6 +36,14 @@ function memoryStorage(): Storage {
   };
 }
 
+/** Lets the client's pauses between two tries pass at once. */
+export function skipRetryPauses(t: { after: (fn: () => void) => void }): void {
+  const real = globalThis.setTimeout;
+  t.after(() => void (globalThis.setTimeout = real));
+  globalThis.setTimeout = ((fn: () => void, ms?: number) =>
+    real(fn, ms === 500 || ms === 1500 ? 0 : ms)) as typeof setTimeout;
+}
+
 export interface StubBrowser {
   local: Storage;
   session: Storage;
@@ -44,7 +52,12 @@ export interface StubBrowser {
   /** `METHOD /path` of every request so far. */
   requests: string[];
   /** Answers the requests; the default is a network failure. */
-  respond: (method: string, path: string, body: Record<string, unknown>) => { status: number; body?: unknown };
+  respond: (
+    method: string,
+    path: string,
+    body: Record<string, unknown>,
+    idempotencyKey?: string,
+  ) => { status: number; body?: unknown };
 }
 
 export function stubBrowser(t: { after: (fn: () => void) => void }): StubBrowser {
@@ -69,7 +82,8 @@ export function stubBrowser(t: { after: (fn: () => void) => void }): StubBrowser
   g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const [method, path] = [init?.method ?? 'GET', String(input)];
     browser.requests.push(`${method} ${path}`);
-    const { status, body } = browser.respond(method, path, init?.body ? JSON.parse(String(init.body)) : {});
+    const key = new Headers(init?.headers).get('Idempotency-Key') ?? undefined;
+    const { status, body } = browser.respond(method, path, init?.body ? JSON.parse(String(init.body)) : {}, key);
     return new Response(JSON.stringify(body ?? {}), { status });
   }) as typeof fetch;
   return browser;
