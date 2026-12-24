@@ -5,7 +5,8 @@ import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { apiClient } from '@/lib/api-client';
-import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
+import { ensureSession } from '@/lib/auth/ensure-session';
+import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import {
   clearAllWorkspaceClientData,

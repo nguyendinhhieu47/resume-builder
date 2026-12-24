@@ -24,7 +24,8 @@ export function saveProblemOf(error: unknown, owner: WorkOwner): SaveProblem {
   return error instanceof ApiError && error.code === 'GUEST_QUOTA_EXCEEDED' ? 'quota' : 'failed';
 }
 
-export function createLetterRequests(owner: WorkOwner) {
+/** `basedOn` gives the server version the editor holds, for a save that stays on this device. */
+export function createLetterRequests(owner: WorkOwner, basedOn?: () => string | undefined) {
   /** Without this the repository would send the letter as whoever is here now. */
   const checkAuthor = () => {
     if (owner.access() !== 'open') throw new Error('The author of this letter is not signed in.');
@@ -62,7 +63,7 @@ export function createLetterRequests(owner: WorkOwner) {
       const fits = () => new TextEncoder().encode(JSON.stringify(patch)).length <= KEEPALIVE_LIMIT;
       const send = (isLast: boolean) => {
         checkAuthor();
-        return updateWorkspaceDocument(id, patch, { keepalive: isLast && fits() });
+        return updateWorkspaceDocument(id, patch, { keepalive: isLast && fits(), basedOn: basedOn?.() });
       };
       try {
         return await send(keepalive);

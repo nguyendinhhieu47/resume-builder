@@ -8,8 +8,13 @@
     "atsScore": "ATS 评分",
     "history": "历史版本",
     "exportPdf": "导出",
-    "savedLocally": "已保存本地",
-    "saving": "正在保存...",
+    "saveStatus": {
+      "saving": "正在保存...",
+      "saved": "已保存",
+      "local": "仅保存在此设备",
+      "error": "未保存",
+      "session": "未保存，请重新登录"
+    },
     "exporting": "生成中...",
     "moreExportFormats": "更多导出格式",
     "exportWord": "导出 Word (.doc)",
@@ -24,6 +29,7 @@
     "versionHistoryTitle": "历史版本",
     "versionNamePlaceholder": "为此版本命名（如：后端岗位定制版）",
     "saveVersion": "保存版本",
+    "saveVersionError": "浏览器无法保存此版本，存储空间可能已满。",
     "emptyVersions": "暂无保存的快照。建议在针对岗位调整简历前先保存一个版本。",
     "restore": "恢复",
     "restoredToast": "已恢复“{label}”",
@@ -250,6 +256,8 @@
     "appliedLabel": "已应用",
     "rejectedLabel": "已忽略",
     "undoChange": "撤销",
+    "applyFailed": "未能应用“{summary}”。该建议仍然保留，您可以重试。",
+    "applyQuota": "访客模式已满，未能应用“{summary}”。请登录后继续保存。",
     "openCoverLetter": "打开求职信",
     "openTracker": "打开求职追踪"
   },

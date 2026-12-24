@@ -1,0 +1,53 @@
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+/* A search pill: the field's own shape is for forms. Two classes, to win over the field's. */
+.tools .search {
+  --field-container-color: var(--md-sys-color-surface-container-high);
+  --field-line-color: transparent;
+  --field-radius: var(--md-sys-shape-corner-extra-large);
+
+  flex: 0 1 320px;
+}
+
+.tools .search > :first-child {
+  min-height: 44px;
+}
+
+.tools .search input {
+  padding-block: 9px;
+  text-overflow: ellipsis;
+}
+
+/* On phones the view is chosen in the ⋯ menu. */
+@media (max-width: 639px) {
+  .tools {
+    display: none;
+  }
+
+  .tools.open {
+    display: flex;
+  }
+
+  .tools .views {
+    display: none;
+  }
+
+  .tools .search {
+    flex: 1;
+  }
+
+  .tools .search > :first-child {
+    min-height: 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .tools .search {
+    --field-line-color: ButtonText;
+  }
+}

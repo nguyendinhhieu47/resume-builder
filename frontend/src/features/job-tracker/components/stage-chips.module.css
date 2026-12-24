@@ -1,0 +1,27 @@
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Two classes: these must win over the chip's own values. */
+.chips .chip {
+  --chip-container-color: var(--md-sys-color-surface-container-highest);
+  --chip-outline-color: transparent;
+
+  padding-inline: 12px;
+}
+
+.chips .chip[data-selected] {
+  --chip-container-color: var(--status-accent);
+  --chip-content-color: var(--on-status-accent);
+  --chip-icon-color: var(--on-status-accent);
+  --chip-radius: var(--md-sys-shape-corner-full);
+}
+
+/* The unseen 48px targets of two rows must not cover each other. */
+@media (pointer: coarse) {
+  .chips {
+    row-gap: 16px;
+  }
+}

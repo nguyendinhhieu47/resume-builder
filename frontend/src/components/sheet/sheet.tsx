@@ -16,6 +16,10 @@ export interface SheetProps {
   ref?: Ref<HTMLElement>;
   side?: 'bottom' | 'right';
   title: string;
+  /** Before the title, such as an avatar. Decoration: screen readers skip it. */
+  leading?: ReactNode;
+  /** One line under the title. */
+  subtitle?: ReactNode;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
   closeLabel: string;
@@ -23,7 +27,17 @@ export interface SheetProps {
 }
 
 /** A modal panel that slides in from an edge. */
-export function Sheet({ side = 'bottom', title, isOpen, onOpenChange, closeLabel, children, ref }: SheetProps) {
+export function Sheet({
+  side = 'bottom',
+  title,
+  leading,
+  subtitle,
+  isOpen,
+  onOpenChange,
+  closeLabel,
+  children,
+  ref,
+}: SheetProps) {
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -35,9 +49,13 @@ export function Sheet({ side = 'bottom', title, isOpen, onOpenChange, closeLabel
         <Dialog ref={ref} className={styles.dialog}>
           {side === 'bottom' ? <span className={styles.handle} aria-hidden="true" /> : null}
           <div className={styles.header}>
-            <Heading slot="title" className={styles.title}>
-              {title}
-            </Heading>
+            {leading ? <span aria-hidden="true">{leading}</span> : null}
+            <div className={styles.titles}>
+              <Heading slot="title" className={styles.title}>
+                {title}
+              </Heading>
+              {subtitle ? <p className={styles.subtitle}>{subtitle}</p> : null}
+            </div>
             <IconButton aria-label={closeLabel} onPress={() => onOpenChange(false)}>
               <X />
             </IconButton>
