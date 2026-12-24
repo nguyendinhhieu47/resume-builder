@@ -1,7 +1,6 @@
 {
   "nav": {
     "home": "Trang chủ",
-    "portfolio": "Dự án",
     "createCv": "Tạo CV",
     "templates": "Mẫu CV",
     "dashboard": "Tài liệu",
@@ -10,7 +9,10 @@
     "cta": "Tạo CV",
     "guestBadge": "Khách",
     "saveAccount": "Lưu tài khoản",
-    "agents": "Agents / MCP"
+    "label": "Menu chính",
+    "menu": "Menu",
+    "toDarkTheme": "Chuyển sang giao diện tối",
+    "toLightTheme": "Chuyển sang giao diện sáng"
   },
   "workspace": {
     "label": "Không gian làm việc",
@@ -51,24 +53,8 @@
     "invalidEmailMessage": "Vui lòng nhập địa chỉ email hợp lệ.",
     "failedMessage": "Có lỗi xảy ra — vui lòng thử lại.",
     "socialAria": "Điều hướng",
-    "legalAria": "Pháp lý",
-    "github": "GitHub",
-    "privacy": "Chính sách bảo mật",
-    "terms": "Điều khoản sử dụng",
-    "brandDesc": "Công cụ tạo CV và thư xin việc mã nguồn mở, tập trung vào bố cục rõ ràng, so khớp tin tuyển dụng và xuất PDF sắc nét.",
-    "platform": "Nền tảng",
-    "createCv": "Tạo CV",
-    "templatesCatalog": "Kho Mẫu CV",
-    "jdMatcher": "Đối chiếu JD",
-    "skillGap": "Gợi ý Kỹ năng còn thiếu",
-    "blogLink": "Cẩm nang Viết CV",
-    "resources": "Tài nguyên",
-    "documentation": "Tài liệu",
-    "engineeringGuides": "Hướng dẫn Viết CV",
-    "connect": "Kết nối",
-    "email": "Email",
-    "copyright": "© 2026 EzCV by Kassa. Toàn bộ bản quyền được bảo lưu.",
-    "meta": "Mã nguồn mở · Miễn phí · Tôn trọng quyền riêng tư"
+    "sourceAria": "Mã nguồn",
+    "github": "GitHub"
   },
   "auth": {
     "signIn": "Đăng nhập",
@@ -93,7 +79,8 @@
     "createAnyway": "Vẫn tạo tài khoản"
   },
   "languageSwitcher": {
-    "ariaLabel": "Chọn ngôn ngữ giao diện"
+    "ariaLabel": "Chọn ngôn ngữ giao diện",
+    "current": "Ngôn ngữ: {language}"
   },
   "metadata": {
     "homeTitle": "EzCV — Trình tạo CV chuẩn ATS & Tối ưu Hồ sơ miễn phí",

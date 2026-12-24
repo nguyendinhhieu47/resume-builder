@@ -1,11 +1,17 @@
 'use client';
 
-import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useTheme } from '@/lib/theme';
-import ShutterGlyphFooter, { FOOTER_COLORS } from '@/components/ui/shutter-glyph-footer';
 
+import ShutterGlyphFooter, { FOOTER_COLORS } from '@/components/ui/shutter-glyph-footer';
+import { useTheme } from '@/lib/theme';
+
+import { hasOwnShell } from '../header/site-nav';
+import styles from './footer.module.css';
+
+const SOURCE_URL = 'https://github.com/nguyendinhhieu47/resume-builder';
+
+/** The footer of the public pages, on the pages that show the site header. */
 export function Footer() {
   const pathname = usePathname();
   const router = useRouter();
@@ -13,21 +19,13 @@ export function Footer() {
   const tNav = useTranslations('common.nav');
   const tFooter = useTranslations('common.footer');
 
-  // Hide footer on dedicated workspace and interactive workbench shells
-  if (
-    pathname.startsWith('/dashboard') ||
-    pathname.startsWith('/applications') ||
-    pathname.startsWith('/settings') ||
-    pathname.startsWith('/cv-builder') ||
-    pathname.startsWith('/cover-letter-builder')
-  ) {
-    return null;
-  }
+  if (hasOwnShell(pathname)) return null;
 
   const colors = FOOTER_COLORS[theme];
 
   return (
     <ShutterGlyphFooter
+      className={styles.footer}
       brand="KASSA"
       wordmark="KASSA"
       shutterAt={2}
@@ -42,21 +40,15 @@ export function Footer() {
       invalidEmailMessage={tFooter('invalidEmailMessage')}
       failedMessage={tFooter('failedMessage')}
       socialAriaLabel={tFooter('socialAria')}
-      legalAriaLabel={tFooter('legalAria')}
+      legalAriaLabel={tFooter('sourceAria')}
       socials={[
         { label: tNav('createCv'), href: '/dashboard?create=1' },
         { label: tNav('templates'), href: '/templates' },
         { label: tNav('blog'), href: '/blog' },
       ]}
-      legal={[
-        { label: tFooter('github'), href: 'https://github.com/nguyendinhhieu47/resume-builder' },
-        { label: tFooter('privacy'), href: '#' },
-        { label: tFooter('terms'), href: '#' },
-      ]}
+      legal={[{ label: tFooter('github'), href: SOURCE_URL }]}
       onLinkClick={(_label, href) => {
-        if (href && href.startsWith('/')) {
-          router.push(href);
-        }
+        if (href?.startsWith('/')) router.push(href);
       }}
     />
   );

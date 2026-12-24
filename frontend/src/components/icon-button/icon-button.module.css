@@ -1,3 +1,6 @@
+/* Shared by IconButton (state from React Aria's data attributes) and NativeIconButton (state from
+   :hover and :active), so every state selector names both. :where keeps them equally specific. */
+
 .iconButton {
   --icon-button-container-color: transparent;
   --icon-button-content-color: var(--md-sys-color-on-surface-variant);
@@ -81,15 +84,15 @@
 }
 
 /* ── States ───────────────────────────────────────────────── */
-.iconButton[data-hovered] {
+.iconButton:is([data-hovered], :where([data-native]):hover) {
   background-color: color-mix(in srgb, var(--icon-button-container-color), var(--icon-button-content-color) var(--md-sys-state-hover-opacity));
 }
 
-.iconButton[data-focus-visible] {
+.iconButton:is([data-focus-visible], :where([data-native]):focus-visible) {
   background-color: color-mix(in srgb, var(--icon-button-container-color), var(--icon-button-content-color) var(--md-sys-state-focus-opacity));
 }
 
-.iconButton[data-pressed] {
+.iconButton:is([data-pressed], :where([data-native]):active) {
   background-color: color-mix(in srgb, var(--icon-button-container-color), var(--icon-button-content-color) var(--md-sys-state-pressed-opacity));
   border-radius: var(--icon-button-pressed-radius);
 }

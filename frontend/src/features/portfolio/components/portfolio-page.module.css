@@ -1,0 +1,19 @@
+.page {
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 0 40px 80px;
+  /* The rotated sheets may lean past the edge of a small screen. */
+  overflow-x: clip;
+}
+
+@media (max-width: 1099px) {
+  .page {
+    padding-inline: 24px;
+  }
+}
+
+@media (max-width: 599px) {
+  .page {
+    padding: 0 16px 48px;
+  }
+}

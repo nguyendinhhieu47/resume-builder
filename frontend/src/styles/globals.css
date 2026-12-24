@@ -9,7 +9,6 @@
 @import './status.css';
 @import './motion.css';
 @import './components.css';
-@import './sections.css';
 @import './blog.css';
 
 /* ── PDF-Matched @font-face declarations for 1:1 inline overlay typography ── */
@@ -212,12 +211,6 @@ p {
   line-height: var(--p-lh-relaxed);
 }
 
-.serif-italic {
-  color: inherit;
-  font-style: normal;
-  font-weight: inherit;
-}
-
 .mono-label {
   font-family: var(--p-font-mono);
   font-size: var(--p-fs-xs);
@@ -242,12 +235,6 @@ p {
   width: 100%;
   padding-left: 0;
   padding-right: 0;
-}
-
-
-/* ── Section Base ───────────────────────────────────────────── */
-.section {
-  position: relative;
 }
 
 
@@ -288,20 +275,6 @@ p {
 }
 
 
-/* ── Grid Systems ───────────────────────────────────────────── */
-.grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--p-sp-24);
-}
-
-.grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--p-sp-24);
-}
-
-
 /* ── Clean Print Isolation Fallback ─────────────────────────── */
 @media print {
   body * {
@@ -339,21 +312,10 @@ p {
 
 
 /* ── Responsive ─────────────────────────────────────────────── */
-@media (max-width: 900px) {
-  .grid-3 {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
 @media (max-width: 768px) {
   h1 { font-size: var(--p-fs-4xl); }
   h2 { font-size: var(--p-fs-3xl); }
   h3 { font-size: var(--p-fs-2xl); }
-
-  .grid-2,
-  .grid-3 {
-    grid-template-columns: 1fr;
-  }
 
   .container {
     padding-left: var(--p-sp-16);
