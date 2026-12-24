@@ -66,6 +66,8 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const focusNext = useRef<'title' | { section: string } | null>(null);
   /** The entries there were when "add" was pressed: the one that is not among them is new. */
   const adding = useRef<{ sectionId: BodySectionId; known: Set<string> } | null>(null);
+  /** The entry being deleted, and the one that gets the focus once it has left the list. */
+  const removing = useRef<{ sectionId: BodySectionId; id: string; neighbourId?: string } | null>(null);
 
   const view: View = !selection
     ? 'overview'
@@ -104,6 +106,14 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     focusCard(added.id);
   });
 
+  // Its menu leaves the page in the same commit, so it no longer holds the focus or gives it back.
+  useEffect(() => {
+    const { current } = removing;
+    if (!current || rowsOf(current.sectionId).some((row) => row.id === current.id)) return;
+    removing.current = null;
+    focusCard(current.neighbourId);
+  });
+
   const openView = (next: 'basics' | BodySectionId) => {
     focusNext.current = 'title';
     setSelection(next === 'basics' ? { kind: 'header' } : { kind: 'section', sectionId: next });
@@ -124,9 +134,8 @@ export function EditorPanel({ builder }: EditorPanelProps) {
     const index = entries.indexOf(entry);
     const neighbour = entries[index + 1] ?? entries[index - 1];
     if (openEntries.isOpen(entry.id)) openEntries.toggle(id, entry.id);
+    removing.current = { sectionId: id, id: entry.id, neighbourId: neighbour?.id };
     removeEntry(id, entry.id, entry.title || t('drillUntitled'));
-    // After the menu has gone and tried to give the focus back to its button, which went with the card.
-    setTimeout(() => focusCard(neighbour?.id), 50);
   };
 
   const renderView = () => {
