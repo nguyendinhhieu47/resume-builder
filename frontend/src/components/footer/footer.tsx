@@ -1,63 +1,61 @@
 'use client';
 
-import React from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useTheme } from '@/lib/theme';
-import ShutterGlyphFooter, { FOOTER_COLORS } from '@/components/ui/shutter-glyph-footer';
 
-export function Footer() {
+import { hasOwnShell } from '../header/site-nav';
+import styles from './footer.module.css';
+import { ShutterWordmark } from './shutter-wordmark';
+import { SignupForm, type SignupFormProps } from './signup-form';
+
+const SOURCE_URL = 'https://github.com/nguyendinhhieu47/resume-builder';
+const SINCE = 2026;
+
+export interface FooterProps {
+  /** Without one there is nothing to sign up to, so the form is not shown. */
+  onSubscribe?: SignupFormProps['onSubscribe'];
+}
+
+/** The footer of the public pages, on the pages that show the site header. */
+export function Footer({ onSubscribe }: FooterProps) {
   const pathname = usePathname();
-  const router = useRouter();
-  const { theme } = useTheme();
   const tNav = useTranslations('common.nav');
-  const tFooter = useTranslations('common.footer');
+  const t = useTranslations('common.footer');
 
-  // Hide footer on dedicated workspace and interactive workbench shells
-  if (
-    pathname.startsWith('/dashboard') ||
-    pathname.startsWith('/applications') ||
-    pathname.startsWith('/settings') ||
-    pathname.startsWith('/cv-builder') ||
-    pathname.startsWith('/cover-letter-builder')
-  ) {
-    return null;
-  }
+  if (hasOwnShell(pathname)) return null;
 
-  const colors = FOOTER_COLORS[theme];
+  const year = new Date().getFullYear();
 
   return (
-    <ShutterGlyphFooter
-      brand="KASSA"
-      wordmark="KASSA"
-      shutterAt={2}
-      company={tFooter('company')}
-      since={2026}
-      background={colors.background}
-      ink={colors.ink}
-      signupLabel={tFooter('signupLabel')}
-      placeholder={tFooter('placeholder')}
-      subscribeAriaLabel={tFooter('subscribeAria')}
-      subscribedMessage={tFooter('subscribedMessage')}
-      invalidEmailMessage={tFooter('invalidEmailMessage')}
-      failedMessage={tFooter('failedMessage')}
-      socialAriaLabel={tFooter('socialAria')}
-      legalAriaLabel={tFooter('legalAria')}
-      socials={[
-        { label: tNav('createCv'), href: '/dashboard?create=1' },
-        { label: tNav('templates'), href: '/templates' },
-        { label: tNav('blog'), href: '/blog' },
-      ]}
-      legal={[
-        { label: tFooter('github'), href: 'https://github.com/nguyendinhhieu47/resume-builder' },
-        { label: tFooter('privacy'), href: '#' },
-        { label: tFooter('terms'), href: '#' },
-      ]}
-      onLinkClick={(_label, href) => {
-        if (href && href.startsWith('/')) {
-          router.push(href);
-        }
-      }}
-    />
+    <footer className={styles.footer}>
+      <div className={styles.inner}>
+        {onSubscribe ? <SignupForm onSubscribe={onSubscribe} /> : null}
+        <div className={styles.row}>
+          <nav aria-label={t('socialAria')}>
+            <ul className={styles.links}>
+              <li>
+                <Link href="/dashboard?create=1">{tNav('createCv')}</Link>
+              </li>
+              <li>
+                <Link href="/templates">{tNav('templates')}</Link>
+              </li>
+              <li>
+                <Link href="/blog">{tNav('blog')}</Link>
+              </li>
+              <li>
+                <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer">
+                  {t('github')}
+                </a>
+              </li>
+            </ul>
+          </nav>
+          <p className={styles.copyright}>
+            © {year > SINCE ? `${SINCE}–${year}` : SINCE} {t('company')}
+          </p>
+        </div>
+        <ShutterWordmark word="KASSA" shutterAt={2} />
+      </div>
+    </footer>
   );
 }

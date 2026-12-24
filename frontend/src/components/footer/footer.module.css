@@ -1,0 +1,118 @@
+.footer {
+  overflow: hidden;
+  border-radius: 48px 48px 0 0;
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+/* In line with the header and the page: as wide, with the frame's 8px more on each side. */
+.inner {
+  max-width: 1360px;
+  margin-inline: auto;
+  padding: 26px 48px 28px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 28px;
+  margin-bottom: 40px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+}
+
+.links a {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+}
+
+.links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.copyright {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* ── Sign-up ──────────────────────────────────────────────── */
+.signup {
+  max-width: 420px;
+  margin-bottom: 24px;
+  color: var(--md-sys-color-on-surface);
+}
+
+.signupRow {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.email {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 16px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 20px;
+  background-color: transparent;
+  color: inherit;
+}
+
+.email[aria-invalid] {
+  border-color: var(--md-sys-color-error);
+}
+
+.message {
+  min-height: 1.5em;
+  color: var(--md-sys-color-error);
+}
+
+@media (max-width: 1099px) {
+  .inner {
+    padding-inline: 32px;
+  }
+}
+
+@media (max-width: 599px) {
+  .footer {
+    border-radius: 32px 32px 0 0;
+  }
+
+  .inner {
+    padding: 24px 20px;
+  }
+
+  .row {
+    margin-bottom: 28px;
+  }
+
+  .links {
+    column-gap: 20px;
+  }
+}
+
+@media (pointer: coarse) {
+  .links a {
+    min-height: 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .footer {
+    border-top: 1px solid CanvasText;
+  }
+}

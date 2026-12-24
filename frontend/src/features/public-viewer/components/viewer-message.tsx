@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { FileQuestion, FileX, WifiOff } from 'lucide-react';
+import { FileQuestion, FileX, Hourglass, WifiOff } from 'lucide-react';
 
 import { LinkButton } from '@/components/link-button';
 import { NativeButton } from '@/components/native-button';
@@ -86,9 +86,11 @@ export function NetworkMessage({
   onRetry: () => void;
 }) {
   const t = useTranslations('workspace.publicViewer');
+  // The server answered "later": nothing is wrong with the visitor's connection.
+  const Icon = messageKey === 'busyDesc' ? Hourglass : WifiOff;
   return (
     <ViewerMessage
-      icon={<WifiOff className={styles.icon} aria-hidden="true" />}
+      icon={<Icon className={styles.icon} aria-hidden="true" />}
       title={t('networkTitle')}
       text={t(messageKey)}
       announcement={attempt}

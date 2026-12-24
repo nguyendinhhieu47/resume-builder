@@ -11,8 +11,10 @@ import {
   type IconButtonSize,
   type IconButtonVariant,
 } from '@/components/icon-button';
+import { LanguageSwitcher } from '@/components/language-switcher';
 import { LinkButton } from '@/components/link-button';
 import { NativeButton } from '@/components/native-button';
+import { NativeIconButton } from '@/components/native-icon-button';
 
 import { CatalogSection } from './catalog-section';
 import styles from './catalog.module.css';
@@ -119,6 +121,22 @@ export function ButtonsSection() {
           ))}
         </div>
       ))}
+
+      <h3 className={styles.groupTitle}>NativeIconButton</h3>
+      {ICON_VARIANTS.map((variant) => (
+        <div key={variant} className={styles.row}>
+          {SIZES.map((size) => (
+            <NativeIconButton key={size} variant={variant} size={size} aria-label={`Delete, native ${variant} ${size}`}>
+              <Trash2 />
+            </NativeIconButton>
+          ))}
+        </div>
+      ))}
+
+      <h3 className={styles.groupTitle}>LanguageSwitcher</h3>
+      <div className={styles.row}>
+        <LanguageSwitcher align="left" />
+      </div>
 
       <h3 className={styles.groupTitle}>ToggleIconButton: off, on, disabled off, disabled on</h3>
       {ICON_VARIANTS.map((variant) => (

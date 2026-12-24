@@ -1,71 +1,25 @@
 {
   "hero": {
-    "brandTitle": "EzCV",
     "tagline": "Tạo CV rõ ràng, chuyên nghiệp",
     "taglineAccent": "trong vài phút.",
-    "subtitle": "Soạn CV gọn gàng, so sánh với mô tả công việc để bổ sung kỹ năng còn thiếu và tải PDF sắc nét. Miễn phí, mã nguồn mở và tôn trọng quyền riêng tư.",
+    "subtitle": "<more>Soạn CV gọn gàng, so sánh với mô tả công việc để bổ sung kỹ năng còn thiếu và tải PDF sắc nét.</more> Miễn phí, mã nguồn mở và tôn trọng quyền riêng tư.",
     "ctaPrimary": "Tạo CV ngay",
-    "ctaSecondary": "Xem mẫu CV"
-  },
-  "ctaSection": {
-    "label": "Mã nguồn mở · Miễn phí",
-    "title": "Sẵn sàng hoàn thiện",
-    "titleAccent": "bộ CV tiếp theo?",
-    "desc": "Chọn mẫu gọn đẹp, điều chỉnh nội dung theo công việc bạn ứng tuyển và xuất file PDF rõ nét mà không bị giới hạn hay gắn hình mờ.",
-    "ctaPrimary": "Bắt đầu tạo CV",
-    "ctaSecondary": "Xem trên GitHub"
+    "ctaSecondary": "Xem mẫu CV",
+    "sheetAlt": "Mẫu CV {name}"
   },
   "ownership": {
-    "sectionNumber": "02",
-    "sectionTitle": "Triết lý",
-    "sectionBadge": "Quyền riêng tư & Sở hữu",
-    "heading": "Dữ liệu hồ sơ thuộc về",
-    "headingAccent": "chính bạn.",
-    "desc": "Nhiều công cụ tạo CV khóa tính năng xuất PDF sau các gói trả phí hoặc chia sẻ dữ liệu ứng viên. EzCV là mã nguồn mở, miễn phí và tôn trọng quyền riêng tư của bạn.",
-    "card1Title": "Mã nguồn mở",
-    "card1Sub": "Phát triển cùng cộng đồng",
-    "card1Badge": "MIT",
-    "card1Heading": "Miễn phí, không rào cản",
-    "card1Desc": "Không gói thuê bao, không giới hạn lượt tải PDF và không gắn hình mờ. Bạn có thể tự xem mã nguồn hoặc chạy nội bộ.",
-    "card1Action": "Xem trên GitHub",
-    "card2Title": "Riêng tư",
-    "card2Sub": "Xử lý PDF trên trình duyệt",
-    "card2Badge": "An toàn",
-    "card2Heading": "Tôn trọng quyền riêng tư",
-    "card2Desc": "File PDF được tạo ngay trên trình duyệt của bạn, không quảng cáo, không theo dõi hay chia sẻ thông tin cá nhân cho bên thứ ba.",
-    "card3Title": "Rõ ràng",
-    "card3Sub": "Cấu trúc mạch lạc",
-    "card3Badge": "Thân thiện ATS",
-    "card3Heading": "Dễ đọc cho cả người và hệ thống",
-    "card3Desc": "Bố cục gọn gàng và gợi ý cách diễn đạt giúp nhà tuyển dụng nắm nhanh điểm mạnh của bạn mà không bị lỗi định dạng."
+    "title": "Dữ liệu thuộc về bạn",
+    "text": "PDF được tạo ngay trên trình duyệt. Mã nguồn mở, không quảng cáo, không trình theo dõi."
   },
   "features": {
-    "sectionNumber": "01",
-    "sectionTitle": "Công cụ hỗ trợ viết CV",
-    "sectionBadge": "Tính năng chính",
-    "introLabel": "Thiết kế gọn nhẹ, thực tế",
-    "introHeading": "Bộ công cụ đơn giản để",
-    "introHeadingAccent": "soạn & hoàn thiện",
-    "introHeadingSuffix": "CV của bạn.",
-    "introDesc": "Từ chọn bố cục gọn đẹp đến đối chiếu trực tiếp với yêu cầu tuyển dụng — mọi thứ đều hướng tới việc giúp CV của bạn rõ ràng và đúng trọng tâm.",
-    "f1Label": "Kho mẫu gọn đẹp",
-    "f1Title": "Bố cục thân thiện với ATS",
-    "f1Desc": "Các mẫu 1 cột và 2 cột cân đối giúp cả nhà tuyển dụng lẫn phần mềm lọc hồ sơ đọc chính xác từng mục theo đúng thứ tự.",
-    "f2Label": "Gợi ý câu chữ",
-    "f2Title": "Kiểm tra & Gợi ý nội dung",
-    "f2Desc": "Phát hiện nhanh những câu mô tả còn chung chung hoặc thiếu số liệu để bạn bổ sung kết quả cụ thể, dễ thuyết phục hơn.",
-    "f3Label": "Đối chiếu JD",
-    "f3Title": "So sánh với mô tả công việc",
-    "f3Desc": "Dán nội dung tin tuyển dụng bất kỳ để xem hồ sơ của bạn đã đáp ứng những yêu cầu nào và phần nào cần làm rõ thêm.",
-    "f4Label": "Từ khóa còn thiếu",
-    "f4Title": "Gợi ý kỹ năng nên bổ sung",
-    "f4Desc": "Nhắc lại các kỹ năng hoặc từ khóa quan trọng có trong tin tuyển dụng mà bạn vô tình bỏ sót trong bản nháp hiện tại.",
-    "f5Label": "Kiểm tra thứ tự đọc",
-    "f5Title": "Xem trước luồng đọc văn bản",
-    "f5Desc": "Kiểm tra trực tiếp thứ tự chữ được trích xuất trên trang PDF để đảm bảo nội dung không bị đảo lộn hay mất dòng.",
-    "f6Label": "Xuất PDF nhanh",
-    "f6Title": "Tải file PDF rõ nét",
-    "f6Desc": "Tạo và tải file PDF ngay trên trình duyệt với chữ chọn được, căn trang gọn gàng và không gắn hình mờ."
+    "reviewTitle": "Biết CV mạnh yếu chỗ nào",
+    "reviewText": "Phát hiện câu mô tả còn chung chung hoặc thiếu số liệu để bạn bổ sung kết quả cụ thể.",
+    "reviewSample": "CV mẫu trên trang này được {score}/100 điểm.",
+    "matchTitle": "So với tin tuyển dụng",
+    "matchText": "Dán mô tả công việc để thấy kỹ năng còn thiếu.",
+    "matchExamples": "Ví dụ kỹ năng còn thiếu",
+    "pdfTitle": "PDF rõ nét, miễn phí",
+    "pdfText": "Không gắn hình mờ, không giới hạn lượt tải."
   },
   "templates": {
     "sectionBar": "KHO MẪU CV",
@@ -96,19 +50,10 @@
     "targetRoles": "Phù hợp với",
     "useTemplateAndCreate": "Sử dụng Mẫu & Tạo CV"
   },
-  "blog": {
-    "sectionBar": "BÀI VIẾT & HƯỚNG DẪN",
-    "sectionBadge": "KINH NGHIỆM VIẾT CV & KIẾN TRÚC HỆ THỐNG",
-    "heroTitle": "Cẩm nang &",
-    "heroTitleAccent": "Ghi chú Kỹ thuật.",
-    "heroDesc": "Chia sẻ thực tế về cách trình bày CV rõ ràng, cách hệ thống tuyển dụng đọc PDF và kiến trúc phía sau EzCV."
-  },
   "blogPage": {
     "fallbackNotice": "",
     "hero": {
-      "title": "Cẩm nang",
-      "titleAccent": "viết CV.",
-      "desc": "Cách sắp xếp bố cục CV, viết thành tích nổi bật, vượt qua hệ thống lọc hồ sơ ATS và điều chỉnh CV cho từng vị trí ứng tuyển."
+      "title": "Cẩm nang viết CV"
     },
     "categories": {
       "basics": "Cơ bản",
@@ -116,12 +61,13 @@
       "writing": "Cách viết"
     },
     "filterBar": {
-      "all": "Tất cả bài viết",
+      "all": "Tất cả",
       "categoriesAria": "Chủ đề bài viết",
       "searchPlaceholder": "Tìm bài viết...",
       "searchAria": "Tìm kiếm bài viết",
       "showingSummary": "Hiển thị {visible} / {total} bài viết",
-      "empty": "Không có bài viết nào khớp với tìm kiếm."
+      "empty": "Không có bài viết nào khớp với tìm kiếm.",
+      "clear": "Xoá tìm kiếm"
     },
     "card": {
       "readMinutes": "{minutes} phút đọc"

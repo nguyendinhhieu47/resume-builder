@@ -1,0 +1,139 @@
+.bento {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Two classes, to win over Card's own measures whichever file loads first. */
+.bento .card {
+  --card-radius: 36px;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 220px;
+  padding: 28px;
+}
+
+.bento .wide {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 28px;
+  padding-inline: 36px;
+}
+
+.bento .review {
+  --card-container-color: var(--md-sys-color-primary-container);
+  --card-content-color: var(--md-sys-color-on-primary-container);
+}
+
+.bento .ownership {
+  --card-container-color: var(--md-sys-color-tertiary-container);
+  --card-content-color: var(--md-sys-color-on-tertiary-container);
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.title {
+  font-size: 1.625rem;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+  overflow-wrap: break-word;
+}
+
+.title:lang(ko),
+.text:lang(ko) {
+  word-break: keep-all;
+}
+
+.text,
+.note {
+  color: inherit;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  text-wrap: pretty;
+}
+
+.note {
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+}
+
+.score {
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+  font-size: 2rem;
+  font-weight: 800;
+}
+
+.shield {
+  background-color: var(--md-sys-color-tertiary);
+  color: var(--md-sys-color-on-tertiary);
+}
+
+.shield svg {
+  width: 36px;
+  height: 36px;
+}
+
+.icon {
+  width: 34px;
+  height: 34px;
+  margin-bottom: auto;
+}
+
+.skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.skills li {
+  padding: 5px 12px;
+  /* Also the chip's edge in forced-colors mode. */
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 700;
+  line-height: var(--md-sys-typescale-label-large-line-height);
+}
+
+@media (max-width: 899px) {
+  .bento {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bento .card {
+    min-height: 0;
+    padding: 24px;
+  }
+
+  .bento .wide {
+    grid-column: auto;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .icon {
+    margin-bottom: 12px;
+  }
+}
