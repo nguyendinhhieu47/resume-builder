@@ -28,6 +28,7 @@ const codeFont = JetBrains_Mono({
 });
 
 import '@/styles/globals.css';
+import { AriaProvider } from '@/components/aria-provider';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { pickMessages } from '@/i18n/pick-messages';
@@ -69,11 +70,13 @@ export default async function RootLayout({
       </head>
       <body>
         <NextIntlClientProvider locale={locale} messages={pickMessages(messages, ['common'])}>
-          <div className="app-layout">
-            <Header />
-            <main>{children}</main>
-            <Footer />
-          </div>
+          <AriaProvider locale={locale}>
+            <div className="app-layout">
+              <Header />
+              <main>{children}</main>
+              <Footer />
+            </div>
+          </AriaProvider>
         </NextIntlClientProvider>
       </body>
     </html>

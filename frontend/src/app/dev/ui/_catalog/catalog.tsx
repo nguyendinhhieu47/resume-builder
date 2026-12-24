@@ -1,0 +1,27 @@
+'use client';
+
+import { Moon, Sun } from 'lucide-react';
+
+import { Button } from '@/components/button';
+import { useTheme } from '@/lib/theme';
+
+import { ButtonsSection } from './buttons-section';
+import styles from './catalog.module.css';
+import { ColorsSection } from './colors-section';
+
+export function Catalog() {
+  const { theme, toggleTheme } = useTheme();
+
+  return (
+    <div className={styles.catalog}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>UI catalog</h1>
+        <Button variant="tonal" icon={theme === 'dark' ? <Moon /> : <Sun />} onPress={toggleTheme}>
+          Theme: {theme}
+        </Button>
+      </header>
+      <ColorsSection />
+      <ButtonsSection />
+    </div>
+  );
+}

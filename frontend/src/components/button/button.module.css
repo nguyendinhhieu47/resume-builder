@@ -1,0 +1,194 @@
+/* Shared by Button (state from React Aria's data attributes) and LinkButton (state from
+   :hover and :active), so every state selector names both. */
+
+.button {
+  --button-container-color: var(--md-sys-color-primary);
+  --button-content-color: var(--md-sys-color-on-primary);
+  --button-outline-color: transparent;
+  --button-shadow: var(--md-sys-elevation-level0);
+  --button-hover-shadow: var(--button-shadow);
+  --button-height: 40px;
+  --button-radius: 20px;
+  --button-pressed-radius: 12px;
+  --button-padding: 8px 20px;
+  --button-gap: 8px;
+  --button-icon-size: 20px;
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  min-height: var(--button-height);
+  padding: var(--button-padding);
+  /* Also what forced-colors mode draws as the button's edge. */
+  border: 1px solid var(--button-outline-color);
+  border-radius: var(--button-radius);
+  background-color: var(--button-container-color);
+  box-shadow: var(--button-shadow);
+  color: var(--button-content-color);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-radius var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+/* ── Variants ─────────────────────────────────────────────── */
+.filled {
+  --button-hover-shadow: var(--md-sys-elevation-level1);
+}
+
+.tonal {
+  --button-container-color: var(--md-sys-color-secondary-container);
+  --button-content-color: var(--md-sys-color-on-secondary-container);
+  --button-hover-shadow: var(--md-sys-elevation-level1);
+}
+
+.outlined {
+  --button-container-color: transparent;
+  --button-content-color: var(--md-sys-color-primary);
+  --button-outline-color: var(--md-sys-color-outline);
+}
+
+.text {
+  --button-container-color: transparent;
+  --button-content-color: var(--md-sys-color-primary);
+}
+
+.elevated {
+  --button-container-color: var(--md-sys-color-surface-container-low);
+  --button-content-color: var(--md-sys-color-primary);
+  --button-shadow: var(--md-sys-elevation-level1);
+  --button-hover-shadow: var(--md-sys-elevation-level2);
+}
+
+/* ── Sizes ────────────────────────────────────────────────── */
+.s {
+  --button-height: 32px;
+  --button-radius: 16px;
+  --button-pressed-radius: 8px;
+  --button-padding: 5px 16px;
+  --button-icon-size: 18px;
+}
+
+.m {
+  --button-height: 40px;
+}
+
+.l {
+  --button-height: 56px;
+  --button-radius: 28px;
+  --button-pressed-radius: 16px;
+  --button-padding: 12px 28px;
+  --button-gap: 12px;
+  --button-icon-size: 24px;
+
+  font-size: var(--md-sys-typescale-title-medium-size);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.button:is([data-hovered], a:hover) {
+  background-color: color-mix(in srgb, var(--button-container-color), var(--button-content-color) var(--md-sys-state-hover-opacity));
+  box-shadow: var(--button-hover-shadow);
+}
+
+.button:is([data-focus-visible], a:focus-visible) {
+  background-color: color-mix(in srgb, var(--button-container-color), var(--button-content-color) var(--md-sys-state-focus-opacity));
+}
+
+.button:is([data-pressed], a:active) {
+  background-color: color-mix(in srgb, var(--button-container-color), var(--button-content-color) var(--md-sys-state-pressed-opacity));
+  border-radius: var(--button-pressed-radius);
+  box-shadow: var(--button-shadow);
+}
+
+.button[data-disabled] {
+  --button-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --button-shadow: var(--md-sys-elevation-level0);
+
+  cursor: default;
+}
+
+.button[data-disabled]:not(.text, .outlined) {
+  --button-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+.button[data-disabled].outlined {
+  --button-outline-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+.button[data-pending] {
+  cursor: progress;
+}
+
+/* ── Content ──────────────────────────────────────────────── */
+.content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--button-gap);
+  min-width: 0;
+}
+
+.icon {
+  display: flex;
+  flex: none;
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
+}
+
+.icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Transparent, not hidden: the label keeps the button's width and accessible name. */
+.button[data-pending] .content {
+  opacity: 0;
+}
+
+.progress {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.spinner {
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ── Input and display modes ──────────────────────────────── */
+/* An unseen 48px target around the smaller sizes; the drawn button keeps its height. */
+@media (pointer: coarse) {
+  .button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2);
+  }
+}
+
+@media (forced-colors: active) {
+  .button[data-disabled] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

@@ -39,6 +39,10 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'default colour of the CV document',
     only: /primaryColor: '#1e293b'/g,
   },
+  'app/dev/ui/_catalog/colors-section.tsx': {
+    reason: 'shows the approved mockup colours beside the generated ones',
+    only: /hex: '#(3d5afe|dde1ff|d8f08f|ffdcb0|f2dbff|ebe9f2)'/g,
+  },
   'components/ghost-fibers/': { reason: 'canvas effect with its own palette' },
   'components/ui/shutter-glyph-footer.tsx': { reason: 'mixes its colours from hex values' },
 };

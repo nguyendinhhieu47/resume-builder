@@ -1,0 +1,128 @@
+.iconButton {
+  --icon-button-container-color: transparent;
+  --icon-button-content-color: var(--md-sys-color-on-surface-variant);
+  --icon-button-outline-color: transparent;
+  --icon-button-size: 40px;
+  --icon-button-radius: 20px;
+  --icon-button-pressed-radius: 8px;
+  --icon-button-icon-size: 24px;
+
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  border: 1px solid var(--icon-button-outline-color);
+  border-radius: var(--icon-button-radius);
+  background-color: var(--icon-button-container-color);
+  color: var(--icon-button-content-color);
+  cursor: pointer;
+  transition:
+    border-radius var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.iconButton svg {
+  width: var(--icon-button-icon-size);
+  height: var(--icon-button-icon-size);
+}
+
+/* ── Variants ─────────────────────────────────────────────── */
+.filled {
+  --icon-button-container-color: var(--md-sys-color-primary);
+  --icon-button-content-color: var(--md-sys-color-on-primary);
+}
+
+.tonal {
+  --icon-button-container-color: var(--md-sys-color-secondary-container);
+  --icon-button-content-color: var(--md-sys-color-on-secondary-container);
+}
+
+.outlined {
+  --icon-button-outline-color: var(--md-sys-color-outline);
+}
+
+/* ── Sizes ────────────────────────────────────────────────── */
+.s {
+  --icon-button-size: 32px;
+  --icon-button-radius: 16px;
+  --icon-button-icon-size: 20px;
+}
+
+.l {
+  --icon-button-size: 56px;
+  --icon-button-radius: 28px;
+  --icon-button-pressed-radius: 12px;
+}
+
+/* ── Toggle: colour and shape both change ─────────────────── */
+/* aria-pressed is there whether the toggle is on or off; a plain IconButton has none. */
+.filled[aria-pressed='false'],
+.tonal[aria-pressed='false'] {
+  --icon-button-container-color: var(--md-sys-color-surface-container-highest);
+  --icon-button-content-color: var(--md-sys-color-on-surface-variant);
+}
+
+.standard[data-selected] {
+  --icon-button-content-color: var(--md-sys-color-primary);
+}
+
+.outlined[data-selected] {
+  --icon-button-container-color: var(--md-sys-color-inverse-surface);
+  --icon-button-content-color: var(--md-sys-color-inverse-on-surface);
+  --icon-button-outline-color: var(--md-sys-color-inverse-surface);
+}
+
+.iconButton[data-selected] {
+  border-radius: var(--md-sys-shape-corner-medium);
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.iconButton[data-hovered] {
+  background-color: color-mix(in srgb, var(--icon-button-container-color), var(--icon-button-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.iconButton[data-focus-visible] {
+  background-color: color-mix(in srgb, var(--icon-button-container-color), var(--icon-button-content-color) var(--md-sys-state-focus-opacity));
+}
+
+.iconButton[data-pressed] {
+  background-color: color-mix(in srgb, var(--icon-button-container-color), var(--icon-button-content-color) var(--md-sys-state-pressed-opacity));
+  border-radius: var(--icon-button-pressed-radius);
+}
+
+.iconButton[data-disabled] {
+  --icon-button-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+
+  cursor: default;
+}
+
+.iconButton[data-disabled]:is(.filled, .tonal, [data-selected].outlined) {
+  --icon-button-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+.iconButton[data-disabled].outlined {
+  --icon-button-outline-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+/* ── Input and display modes ──────────────────────────────── */
+@media (pointer: coarse) {
+  .iconButton::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2);
+  }
+}
+
+@media (forced-colors: active) {
+  .iconButton[data-selected] {
+    border-color: Highlight;
+  }
+
+  .iconButton[data-disabled] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
