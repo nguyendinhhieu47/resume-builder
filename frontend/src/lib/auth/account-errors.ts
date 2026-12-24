@@ -18,6 +18,7 @@ const KEYS = new Map<string, string>([
   ['EMAIL_ALREADY_VERIFIED', 'emailAlreadyVerified'],
   ['EMAIL_NOT_VERIFIED', 'emailNotVerified'],
   ['EMAIL_LIMIT', 'emailLimit'],
+  ['EMAIL_DAILY_LIMIT', 'emailDailyLimit'],
   ['EMAIL_NOT_CONFIGURED', 'emailNotConfigured'],
   ['EMAIL_SEND_FAILED', 'emailSendFailed'],
   ['EMAIL_TAKEN', 'emailTaken'],
@@ -48,7 +49,7 @@ export interface AccountErrorMessage {
   values?: Record<string, number>;
 }
 
-/** Like accountErrorKey, with the attempts or seconds left when the server said how many. */
+/** Like accountErrorKey, with the attempts or the time left when the server said how much. */
 export function accountErrorMessage(code: string, meta: AccountErrorMeta = {}): AccountErrorMessage {
   const { attemptsLeft, retryAfterSeconds } = meta;
   if (code === 'CODE_INVALID' && attemptsLeft !== undefined) {
@@ -58,6 +59,9 @@ export function accountErrorMessage(code: string, meta: AccountErrorMeta = {}): 
   }
   if (code === 'CODE_COOLDOWN' && retryAfterSeconds !== undefined) {
     return { key: 'codeCooldownSeconds', values: { seconds: retryAfterSeconds } };
+  }
+  if (code === 'EMAIL_DAILY_LIMIT' && retryAfterSeconds !== undefined) {
+    return { key: 'emailDailyLimitHours', values: { hours: Math.ceil(retryAfterSeconds / 3600) } };
   }
   return { key: accountErrorKey(code) };
 }

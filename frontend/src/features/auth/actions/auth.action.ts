@@ -15,6 +15,7 @@ import {
   LoginRequestSchema,
   RegisterRequestSchema,
 } from '@/contracts/auth.contract';
+import { BACKEND_TIMEOUT_MS } from '@/lib/auth/account-api';
 import { backendClientIpHeaders } from '@/lib/auth/security-helpers';
 import { setAuthCookies } from '@/lib/auth/session';
 import { ALLOW_OFFLINE_MOCK_AUTH, backendApiUrl } from '@/lib/env.server';
@@ -42,6 +43,12 @@ export interface AuthActionResult {
   error?: string;
 }
 
+/** What a call without an answer reads as; a registration may have gone through all the same. */
+const UNANSWERED = {
+  '/auth/login': 'Authentication service is currently unavailable',
+  '/auth/register': 'Registration was not answered',
+};
+
 async function callBackendAuth(
   path: '/auth/login' | '/auth/register',
   payload: Record<string, unknown>
@@ -63,24 +70,24 @@ async function callBackendAuth(
       headers,
       body: JSON.stringify(payload),
       cache: 'no-store',
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      return {
-        ok: false as const,
-        error: (json as { message?: string }).message || 'Invalid credentials',
-      };
+      // A gateway's error, without a message of the backend, says nothing about the call behind it.
+      const fallback = res.status >= 500 ? UNANSWERED[path] : 'Invalid credentials';
+      return { ok: false as const, error: (json as { message?: string }).message || fallback };
     }
 
     const parsed = AuthResponseSchema.safeParse(json);
     if (!parsed.success) {
-      return { ok: false as const, error: 'Unexpected auth response from server' };
+      return { ok: false as const, error: UNANSWERED[path] };
     }
     return { ok: true as const, data: parsed.data };
   } catch {
     if (!ALLOW_OFFLINE_MOCK_AUTH) {
-      return { ok: false as const, error: 'Authentication service is currently unavailable' };
+      return { ok: false as const, error: UNANSWERED[path] };
     }
     const mock = await loadMockAuth();
     const emailStr = typeof payload.email === 'string' ? payload.email : 'guest';

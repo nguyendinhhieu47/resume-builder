@@ -68,6 +68,8 @@ export function ChangePasswordDialog({ email, isBusy, run, onClose }: ChangePass
     if (!result) return;
     if (result.ok) {
       broadcastAccountChange();
+      // An email change that was waiting for its code is called off with it.
+      void reload();
       notify(t('passwordChanged'));
       // Closed meanwhile: another dialog may be open now.
       if (isDialogOpen()) onClose();

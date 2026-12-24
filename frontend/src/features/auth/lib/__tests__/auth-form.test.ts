@@ -45,6 +45,13 @@ test('register: every field', () => {
   assert.deepEqual(validateRegister(register), {});
 });
 
+test('register: a name is counted in characters, as the server and the account page do', () => {
+  assert.equal(validateRegister({ ...register, name: '𠮷' }).name, 'nameTooShort'); // 2 UTF-16 units
+  assert.equal(validateRegister({ ...register, name: '𠮷'.repeat(100) }).name, undefined);
+  assert.equal(validateRegister({ ...register, name: '𠮷'.repeat(101) }).name, 'nameTooLong');
+  assert.equal(validateRegister({ ...register, name: ` ${'a'.repeat(100)} ` }).name, undefined);
+});
+
 test('register: the server takes at most 72 bytes of password', () => {
   const password = 'ậ'.repeat(25); // 75 bytes, 25 characters
   assert.equal(validateRegister({ ...register, password, confirmPassword: password }).password, 'passwordTooLong');
@@ -84,6 +91,7 @@ test('server messages become translation keys, unknown ones the fallback', () =>
   assert.equal(key('Authentication service is currently unavailable'), 'serviceUnavailable');
   assert.equal(key('Password must be at most 72 bytes'), 'passwordTooLong');
   assert.equal(key('Valid email address is required'), 'emailInvalid');
+  assert.equal(key('Registration was not answered'), 'registrationUnanswered');
   // The action's own fallback, sent for any failure without a message: not a wrong password.
   assert.equal(key('Invalid credentials'), 'signInFailed');
   assert.equal(key(undefined), 'signInFailed');

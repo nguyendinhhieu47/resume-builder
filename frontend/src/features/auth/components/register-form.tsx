@@ -59,6 +59,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
     send: ({ name, email, password }) =>
       registerAction({ name, email, password, rememberMe, redirectTo }),
     fallbackError: 'registrationFailed',
+    unansweredError: 'registrationUnanswered',
     onSuccess,
   });
 

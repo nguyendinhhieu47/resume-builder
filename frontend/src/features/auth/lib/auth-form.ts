@@ -33,6 +33,7 @@ export type AuthErrorKey =
   | 'alreadyRegistered'
   | 'tooManyAttempts'
   | 'serviceUnavailable'
+  | 'registrationUnanswered'
   | 'signInFailed'
   | 'registrationFailed';
 
@@ -76,10 +77,8 @@ export function validateRegister(values: {
   confirmPassword: string;
 }): AuthFieldErrors {
   const { confirmPassword, ...request } = values;
-  const name = request.name.trim();
-  // Spaces alone are not a name; the schema would count them.
-  const errors = schemaErrors(RegisterRequestSchema, { ...request, name });
-  if (!name) errors.name = 'nameRequired';
+  const errors = schemaErrors(RegisterRequestSchema, request);
+  if (!request.name.trim()) errors.name = 'nameRequired';
   if (!request.email) errors.email = 'emailRequired';
   if (!request.password) errors.password = 'passwordRequired';
   if (!confirmPassword) errors.confirmPassword = 'confirmRequired';
@@ -117,6 +116,7 @@ const SERVER_MESSAGES: Record<string, AuthErrorKey> = {
   'Email already registered': 'emailTaken',
   'This session is already linked to a registered account': 'alreadyRegistered',
   'Authentication service is currently unavailable': 'serviceUnavailable',
+  'Registration was not answered': 'registrationUnanswered',
   'Password must be at most 72 bytes': 'passwordTooLong',
   'Valid email address is required': 'emailInvalid',
 };

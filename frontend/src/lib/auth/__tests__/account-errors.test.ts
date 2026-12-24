@@ -10,7 +10,8 @@ import { accountErrorKey, accountErrorMessage } from '../account-errors.ts';
 const BACKEND_CODES = [
   'UNAUTHORIZED', 'SESSION_INVALID', 'REGISTRATION_REQUIRED', 'INVALID_JSON', 'PAYLOAD_TOO_LARGE',
   'VALIDATION_ERROR', 'AUTH_CHECK_FAILED', 'RATE_LIMITED', 'USER_NOT_FOUND',
-  'EMAIL_ALREADY_VERIFIED', 'EMAIL_NOT_VERIFIED', 'EMAIL_LIMIT', 'EMAIL_NOT_CONFIGURED', 'EMAIL_SEND_FAILED',
+  'EMAIL_ALREADY_VERIFIED', 'EMAIL_NOT_VERIFIED', 'EMAIL_LIMIT', 'EMAIL_DAILY_LIMIT', 'EMAIL_NOT_CONFIGURED',
+  'EMAIL_SEND_FAILED',
   'EMAIL_TAKEN', 'EMAIL_UNCHANGED',
   'CODE_COOLDOWN', 'CODE_INVALID', 'CODE_EXPIRED', 'CODE_ATTEMPTS_EXCEEDED', 'CODE_ERROR', 'RESET_CODE_INVALID',
   'PASSWORD_TOO_LONG', 'CURRENT_PASSWORD_WRONG', 'HASH_ERROR',
@@ -58,8 +59,13 @@ test('accountErrorMessage uses the numbers the server sent, and does without whe
     values: { seconds: 42 },
   });
   assert.deepEqual(accountErrorMessage('CODE_COOLDOWN'), { key: 'codeCooldown' });
+  const daily = (retryAfterSeconds: number) => accountErrorMessage('EMAIL_DAILY_LIMIT', { retryAfterSeconds });
+  assert.deepEqual(daily(1), { key: 'emailDailyLimitHours', values: { hours: 1 } });
+  assert.deepEqual(daily(3600), { key: 'emailDailyLimitHours', values: { hours: 1 } });
+  assert.deepEqual(daily(3601), { key: 'emailDailyLimitHours', values: { hours: 2 } });
+  assert.deepEqual(accountErrorMessage('EMAIL_DAILY_LIMIT'), { key: 'emailDailyLimit' });
   for (const locale of SUPPORTED_LOCALES) {
-    for (const key of ['codeInvalidLeft', 'codeCooldownSeconds']) {
+    for (const key of ['codeInvalidLeft', 'codeCooldownSeconds', 'emailDailyLimitHours']) {
       assert.equal(typeof authMessages(locale)[key], 'string', `${locale}: ${key}`);
     }
   }

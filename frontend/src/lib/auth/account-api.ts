@@ -15,7 +15,7 @@ import { backendClientIpHeaders } from '@/lib/auth/security-helpers';
 import { backendApiUrl } from '@/lib/env.server';
 
 /** Above the backend's own limit for storing, sending and cleaning up a code (15 seconds). */
-const TIMEOUT_MS = 20_000;
+export const BACKEND_TIMEOUT_MS = 20_000;
 
 export interface AccountApiInit<T> {
   /** POST by default. */
@@ -41,7 +41,7 @@ export async function callAccountApi<T = null>(
       headers: requestHeaders,
       body: body ? JSON.stringify(body) : undefined,
       cache: 'no-store',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(BACKEND_TIMEOUT_MS),
     });
     return await readAccountAnswer(res, path, schema);
   } catch {

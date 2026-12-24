@@ -120,6 +120,18 @@ test('a resend refused only because of the wait is no error', () => {
   assert.deepEqual(messages(askedAgain(shown, refusal('CODE_COOLDOWN', { retryAfterSeconds: 9 }))), NONE);
 });
 
+test('no mail left today: the earlier code still works, and what was typed stays', () => {
+  const daily = refusal('EMAIL_DAILY_LIMIT', { retryAfterSeconds: 7200 });
+  const formError = { key: 'emailDailyLimitHours', values: { hours: 2 } };
+  const resend = askedAgain(startEmailChange(waiting('new@example.com')), daily);
+  assert.equal(resend.step, 'code');
+  assert.deepEqual(resend.formError, formError);
+  const request = requestAnswered(filled, daily);
+  assert.equal(request.step, 'address');
+  assert.equal(request.password, 'secret99');
+  assert.deepEqual(request.formError, formError);
+});
+
 test('a resend when nothing is waiting any more, or the address is taken, asks for an address', () => {
   const shown = startEmailChange(waiting('new@example.com'));
   const gone = askedAgain(shown, refusal('CODE_EXPIRED'));

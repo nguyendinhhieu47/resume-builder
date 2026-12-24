@@ -35,6 +35,8 @@ interface AuthFormOptions<Values, Extra> {
   /** Every submit starts here, valid or not: what the last one said is out of date. */
   onAttempt: () => void;
   fallbackError: AuthErrorKey;
+  /** For a request whose answer never came. */
+  unansweredError: AuthErrorKey;
   onSuccess?: () => void;
 }
 
@@ -47,6 +49,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
   send,
   onAttempt,
   fallbackError,
+  unansweredError,
   onSuccess,
 }: AuthFormOptions<Values, Extra>) {
   const sessionUser = useSyncExternalStore(
@@ -107,7 +110,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>, E
       } catch (error) {
         // The action's redirect arrives as a thrown error and must reach the router.
         unstable_rethrow(error);
-        setFormError('serviceUnavailable');
+        setFormError(unansweredError);
       }
     });
   };

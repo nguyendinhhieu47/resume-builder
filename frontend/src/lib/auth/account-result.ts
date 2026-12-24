@@ -2,7 +2,7 @@
 export interface AccountErrorMeta {
   /** With CODE_INVALID. */
   attemptsLeft?: number;
-  /** With CODE_COOLDOWN. */
+  /** With CODE_COOLDOWN and EMAIL_DAILY_LIMIT. */
   retryAfterSeconds?: number;
 }
 

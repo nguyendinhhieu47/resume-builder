@@ -71,6 +71,7 @@ export function LoginForm({
     send: ({ email, password }, mergeGuest) =>
       loginAction({ email, password, mergeGuest, rememberMe, redirectTo }),
     fallbackError: 'signInFailed',
+    unansweredError: 'serviceUnavailable',
     onSuccess,
   });
   const view = isGuest ? mergeChoice : null;

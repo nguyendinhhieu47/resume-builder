@@ -79,7 +79,7 @@ test('a second code is announced as sent again; a refusal for the wait only show
 });
 
 test('other failed sends keep the field: the code may still work', () => {
-  for (const code of ['SERVICE_UNAVAILABLE', 'EMAIL_LIMIT', 'RATE_LIMITED']) {
+  for (const code of ['SERVICE_UNAVAILABLE', 'EMAIL_LIMIT', 'EMAIL_DAILY_LIMIT', 'RATE_LIMITED']) {
     const state = sendAnswered(startVerify(FIRST, true), refusal(code));
     assert.equal(state.showsField, true, code);
     assert.ok(state.formError, code);
