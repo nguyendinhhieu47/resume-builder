@@ -1,5 +1,6 @@
 'use client';
 
+import type { Ref } from 'react';
 import { Label } from 'react-aria-components/Label';
 import {
   Slider as AriaSlider,
@@ -16,6 +17,7 @@ import { tickFractions } from './tick-fractions';
 
 export interface SliderProps
   extends Omit<AriaSliderProps<number>, 'children' | 'className' | 'style' | 'orientation'> {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   /** Marks every step, for a slider with few of them. */
   ticks?: boolean;

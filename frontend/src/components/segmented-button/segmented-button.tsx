@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { ToggleButton } from 'react-aria-components/ToggleButton';
 import { ToggleButtonGroup } from 'react-aria-components/ToggleButtonGroup';
 
@@ -15,14 +15,18 @@ export interface SegmentedButtonItem<T extends string> {
   icon?: ReactNode;
   count?: number;
   isIconOnly?: boolean;
+  isDisabled?: boolean;
 }
 
 export interface SegmentedButtonProps<T extends string> {
+  ref?: Ref<HTMLDivElement>;
   items: Array<SegmentedButtonItem<T>>;
   selectionMode?: 'single' | 'multiple';
   selectedKeys: T[];
   onSelectionChange: (keys: T[]) => void;
   disallowEmptySelection?: boolean;
+  /** Disables every segment. */
+  isDisabled?: boolean;
   'aria-label': string;
   className?: string;
 }
@@ -35,10 +39,14 @@ export function SegmentedButton<T extends string>({
   onSelectionChange,
   disallowEmptySelection = true,
   'aria-label': ariaLabel,
+  isDisabled,
   className,
+  ref,
 }: SegmentedButtonProps<T>) {
   return (
     <ToggleButtonGroup
+      ref={ref}
+      isDisabled={isDisabled}
       aria-label={ariaLabel}
       selectionMode={selectionMode}
       selectedKeys={selectedKeys}
@@ -51,6 +59,7 @@ export function SegmentedButton<T extends string>({
         <ToggleButton
           key={item.id}
           id={item.id}
+          isDisabled={isDisabled || item.isDisabled}
           aria-label={item.isIconOnly ? item.label : undefined}
           className={styles.segment}
         >

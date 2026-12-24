@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { X } from 'lucide-react';
 import { Dialog } from 'react-aria-components/Dialog';
 import { Heading } from 'react-aria-components/Heading';
@@ -12,6 +12,8 @@ import { cx } from '@/lib/cx';
 import styles from './sheet.module.css';
 
 export interface SheetProps {
+  /** The dialog element. */
+  ref?: Ref<HTMLElement>;
   side?: 'bottom' | 'right';
   title: string;
   isOpen: boolean;
@@ -21,7 +23,7 @@ export interface SheetProps {
 }
 
 /** A modal panel that slides in from an edge. */
-export function Sheet({ side = 'bottom', title, isOpen, onOpenChange, closeLabel, children }: SheetProps) {
+export function Sheet({ side = 'bottom', title, isOpen, onOpenChange, closeLabel, children, ref }: SheetProps) {
   return (
     <ModalOverlay
       isOpen={isOpen}
@@ -30,7 +32,7 @@ export function Sheet({ side = 'bottom', title, isOpen, onOpenChange, closeLabel
       className={cx(styles.scrim, styles[side])}
     >
       <Modal className={styles.sheet}>
-        <Dialog className={styles.dialog}>
+        <Dialog ref={ref} className={styles.dialog}>
           {side === 'bottom' ? <span className={styles.handle} aria-hidden="true" /> : null}
           <div className={styles.header}>
             <Heading slot="title" className={styles.title}>

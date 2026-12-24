@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Check, CircleAlert, Minus } from 'lucide-react';
 import {
   CheckboxButton,
@@ -15,6 +15,7 @@ import styles from './checkbox.module.css';
 
 export interface CheckboxProps
   extends Omit<CheckboxFieldProps, 'children' | 'className' | 'style'> {
+  ref?: Ref<HTMLDivElement>;
   /** Makes the checkbox invalid and says why. */
   errorMessage?: ReactNode;
   className?: string;

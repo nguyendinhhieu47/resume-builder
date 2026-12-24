@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Check, ChevronDown, CircleAlert } from 'lucide-react';
 import { Button } from 'react-aria-components/Button';
 import { Label } from 'react-aria-components/Label';
@@ -24,6 +24,7 @@ export interface SelectItem<T extends string> {
   label: string;
   icon?: ReactNode;
   description?: string;
+  isDisabled?: boolean;
 }
 
 export interface SelectProps<T extends string>
@@ -42,6 +43,7 @@ export interface SelectProps<T extends string>
     | 'defaultValue'
     | 'onChange'
   > {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   items: Array<SelectItem<T>>;
   selectedKey: T | null;
@@ -108,7 +110,12 @@ export function Select<T extends string>({
       <Popover className={cx(popoverStyles.surface, styles.popover)} offset={4}>
         <ListBox items={items} className={styles.list}>
           {(item) => (
-            <ListBoxItem id={item.id} textValue={item.label} className={styles.option}>
+            <ListBoxItem
+              id={item.id}
+              textValue={item.label}
+              isDisabled={item.isDisabled}
+              className={styles.option}
+            >
               {item.icon ? (
                 <span className={styles.optionIcon} aria-hidden="true">
                   {item.icon}

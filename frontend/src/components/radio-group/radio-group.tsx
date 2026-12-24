@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { Label } from 'react-aria-components/Label';
 import {
@@ -15,6 +15,7 @@ import styles from './radio-group.module.css';
 
 export interface RadioGroupProps
   extends Omit<AriaRadioGroupProps, 'children' | 'className' | 'style'> {
+  ref?: Ref<HTMLDivElement>;
   label: string;
   /** Makes the group invalid and says why. */
   errorMessage?: ReactNode;

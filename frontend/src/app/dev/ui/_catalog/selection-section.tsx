@@ -58,6 +58,23 @@ export function SelectionSection() {
           selectedKeys={formats}
           onSelectionChange={setFormats}
         />
+        <SegmentedButton
+          aria-label="One segment disabled"
+          items={[
+            { id: 'pdf', label: 'PDF' },
+            { id: 'docx', label: 'DOCX', isDisabled: true },
+            { id: 'txt', label: 'TXT' },
+          ]}
+          selectedKeys={['pdf']}
+          onSelectionChange={() => {}}
+        />
+        <SegmentedButton
+          aria-label="All disabled"
+          isDisabled
+          items={VIEWS}
+          selectedKeys={['grid']}
+          onSelectionChange={() => {}}
+        />
         <output>
           Filter: {filter.join()} · View: {views.join()} · Formats: {formats.join() || 'none'}
         </output>
@@ -139,6 +156,17 @@ export function SelectionSection() {
             ))}
           </Tabs>
         ))}
+        <Tabs>
+          <TabList
+            aria-label="One tab disabled"
+            items={TAB_ITEMS.map((item) => ({ ...item, isDisabled: item.id === 'letters' }))}
+          />
+          {TAB_ITEMS.map((item) => (
+            <TabPanel key={item.id} id={item.id}>
+              Panel: {item.label}
+            </TabPanel>
+          ))}
+        </Tabs>
       </CatalogSection>
     </>
   );

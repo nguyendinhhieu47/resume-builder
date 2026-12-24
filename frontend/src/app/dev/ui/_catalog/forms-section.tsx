@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Briefcase, Eye, EyeOff, GraduationCap, Mail, Search, Sprout } from 'lucide-react';
 
 import { Button } from '@/components/button';
@@ -15,12 +15,13 @@ import { TextField } from '@/components/text-field';
 import { CatalogSection } from './catalog-section';
 import styles from './catalog.module.css';
 
-type Level = 'intern' | 'junior' | 'middle' | 'senior';
+type Level = 'intern' | 'junior' | 'middle' | 'senior' | 'lead';
 
 const LEVELS: Array<SelectItem<Level>> = [
   { id: 'intern', label: 'Thực tập sinh', icon: <GraduationCap />, description: 'Chưa có kinh nghiệm' },
   { id: 'junior', label: 'Nhân viên', icon: <Sprout /> },
   { id: 'middle', label: 'Chuyên viên', icon: <Briefcase /> },
+  { id: 'lead', label: 'Quản lý (chưa mở)', isDisabled: true },
   { id: 'senior', label: 'Trưởng nhóm', description: 'Từ năm năm kinh nghiệm và đã từng dẫn dắt người khác' },
 ];
 
@@ -35,6 +36,7 @@ export function FormsSection() {
   const [on, setOn] = useState(true);
   const [years, setYears] = useState(3);
   const [submitted, setSubmitted] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -84,6 +86,15 @@ export function FormsSection() {
           </div>
         </CatalogSection>
       ))}
+
+      <CatalogSection id="refs" title="Refs">
+        <div className={styles.phone} lang="vi">
+          <TextField label="Ô nhận con trỏ từ nút" inputRef={inputRef} />
+          <Button variant="outlined" onPress={() => inputRef.current?.focus()}>
+            Đưa con trỏ vào ô
+          </Button>
+        </div>
+      </CatalogSection>
 
       <CatalogSection id="toggles" title="Checkbox, radio, switch">
         <div className={styles.phone} lang="vi">

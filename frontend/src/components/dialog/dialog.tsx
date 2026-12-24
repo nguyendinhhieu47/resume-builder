@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { X } from 'lucide-react';
 import { Dialog as AriaDialog } from 'react-aria-components/Dialog';
 import { Heading } from 'react-aria-components/Heading';
@@ -14,6 +14,8 @@ import styles from './dialog.module.css';
 export type DialogSize = 's' | 'm' | 'l';
 
 export interface DialogProps {
+  /** The dialog element. */
+  ref?: Ref<HTMLElement>;
   title: string;
   icon?: ReactNode;
   isOpen: boolean;
@@ -42,6 +44,7 @@ function BaseDialog({
   closeLabel,
   actions,
   children,
+  ref,
 }: DialogProps & { role: 'dialog' | 'alertdialog' }) {
   return (
     <ModalOverlay
@@ -51,7 +54,7 @@ function BaseDialog({
       className={cx(styles.scrim, fullScreenOnMobile && styles.fullScreenScrim)}
     >
       <Modal className={cx(styles.modal, styles[size], fullScreenOnMobile && styles.fullScreen)}>
-        <AriaDialog role={role} className={styles.dialog}>
+        <AriaDialog ref={ref} role={role} className={styles.dialog}>
           <div className={styles.header}>
             {icon ? (
               <span className={styles.icon} aria-hidden="true">

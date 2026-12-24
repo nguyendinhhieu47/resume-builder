@@ -1,5 +1,6 @@
 'use client';
 
+import type { Ref } from 'react';
 import { ProgressBar } from 'react-aria-components/ProgressBar';
 
 import { shapeOutline, type ShapeName } from '@/components/shape/shape-paths';
@@ -10,6 +11,7 @@ import styles from './progress.module.css';
 export type ProgressSize = 's' | 'm' | 'l';
 
 export interface ProgressProps {
+  ref?: Ref<HTMLDivElement>;
   /** 0–100. Without it the progress is indeterminate. */
   value?: number;
   'aria-label': string;
@@ -81,6 +83,7 @@ export function LoadingIndicator({
   ...props
 }: {
   size?: ProgressSize;
+  ref?: Ref<HTMLDivElement>;
   'aria-label': string;
   className?: string;
 }) {

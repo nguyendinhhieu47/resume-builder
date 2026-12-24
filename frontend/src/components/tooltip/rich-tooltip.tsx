@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Info } from 'lucide-react';
 import { Dialog, DialogTrigger } from 'react-aria-components/Dialog';
 import { Heading } from 'react-aria-components/Heading';
@@ -10,6 +10,7 @@ import { IconButton } from '@/components/icon-button';
 import popoverStyles from '@/components/popover/popover.module.css';
 
 export interface RichTooltipProps {
+  ref?: Ref<HTMLButtonElement>;
   title?: string;
   content: ReactNode;
   /** Names the button, and the popover when it has no title. */
@@ -18,10 +19,10 @@ export interface RichTooltipProps {
 }
 
 /** An explanation behind an icon button. It opens on press, so it works on touch. */
-export function RichTooltip({ title, content, triggerLabel, icon }: RichTooltipProps) {
+export function RichTooltip({ title, content, triggerLabel, icon, ref }: RichTooltipProps) {
   return (
     <DialogTrigger>
-      <IconButton aria-label={triggerLabel} size="s">
+      <IconButton ref={ref} aria-label={triggerLabel} size="s">
         {icon ?? <Info />}
       </IconButton>
       <Popover placement="top" className={popoverStyles.surface}>

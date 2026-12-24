@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Check } from 'lucide-react';
 import {
   ToggleButton,
@@ -13,6 +13,7 @@ import styles from './chip.module.css';
 
 export interface FilterChipProps
   extends Omit<AriaToggleButtonProps, 'children' | 'className' | 'style'> {
+  ref?: Ref<HTMLButtonElement>;
   icon?: ReactNode;
   /** How many items the filter matches; part of the chip's accessible name. */
   count?: number;

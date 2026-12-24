@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components/Button';
 
 import { cx } from '@/lib/cx';
@@ -13,6 +13,7 @@ type FabBaseProps = Omit<
   AriaButtonProps,
   'children' | 'className' | 'style' | 'isPending' | 'aria-label'
 > & {
+  ref?: Ref<HTMLButtonElement>;
   icon: ReactNode;
   size?: FabSize;
   className?: string;

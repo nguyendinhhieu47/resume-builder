@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import {
   ToggleButton,
   type ToggleButtonProps as AriaToggleButtonProps,
@@ -15,6 +15,7 @@ export interface ToggleIconButtonProps
   extends Omit<AriaToggleButtonProps, 'children' | 'className' | 'style'> {
   /** Name the thing toggled ("Favourite"), not the state: aria-pressed already says that. */
   'aria-label': string;
+  ref?: Ref<HTMLButtonElement>;
   variant?: IconButtonVariant;
   size?: IconButtonSize;
   className?: string;

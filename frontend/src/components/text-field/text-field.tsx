@@ -1,6 +1,6 @@
 'use client';
 
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent, ReactNode, Ref } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { Input } from 'react-aria-components/Input';
 import { Label } from 'react-aria-components/Label';
@@ -15,6 +15,9 @@ import { cx } from '@/lib/cx';
 
 export interface TextFieldProps
   extends Omit<AriaTextFieldProps, 'children' | 'className' | 'style' | 'type'> {
+  ref?: Ref<HTMLDivElement>;
+  /** The input, or the textarea of a multiline field. */
+  inputRef?: Ref<HTMLInputElement | HTMLTextAreaElement>;
   label: string;
   variant?: FieldVariant;
   type?: 'text' | 'email' | 'password' | 'search' | 'url' | 'tel';
@@ -58,6 +61,7 @@ export function TextField({
   isInvalid,
   validationBehavior = 'aria',
   className,
+  inputRef,
   ...props
 }: TextFieldProps) {
   return (
@@ -76,13 +80,19 @@ export function TextField({
         <div className={fieldStyles.control}>
           {multiline ? (
             <TextArea
+              // Only one of the two is rendered, so the ref gets that one's element.
+              ref={inputRef as Ref<HTMLTextAreaElement>}
               rows={rows}
               placeholder={placeholder || ' '}
               className={fieldStyles.input}
               style={{ ['--field-rows' as string]: rows }}
             />
           ) : (
-            <Input placeholder={placeholder || ' '} className={fieldStyles.input} />
+            <Input
+              ref={inputRef as Ref<HTMLInputElement>}
+              placeholder={placeholder || ' '}
+              className={fieldStyles.input}
+            />
           )}
           {/* After the input: CSS floats the label from the input's state. */}
           <Label className={fieldStyles.label}>{label}</Label>

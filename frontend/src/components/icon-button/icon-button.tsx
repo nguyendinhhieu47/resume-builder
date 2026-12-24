@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components/Button';
 
 import { cx } from '@/lib/cx';
@@ -14,6 +14,7 @@ export interface IconButtonProps
   extends Omit<AriaButtonProps, 'children' | 'className' | 'style' | 'isPending'> {
   /** The only name an icon-only control has. */
   'aria-label': string;
+  ref?: Ref<HTMLButtonElement>;
   variant?: IconButtonVariant;
   size?: IconButtonSize;
   className?: string;

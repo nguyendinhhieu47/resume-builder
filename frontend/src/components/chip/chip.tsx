@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { Button as AriaButton, type ButtonProps as AriaButtonProps } from 'react-aria-components/Button';
 
 import { cx } from '@/lib/cx';
@@ -12,6 +12,7 @@ export type ChipVariant = 'assist' | 'suggestion';
 
 export interface ChipProps
   extends Omit<AriaButtonProps, 'children' | 'className' | 'style' | 'isPending'> {
+  ref?: Ref<HTMLButtonElement>;
   variant?: ChipVariant;
   icon?: ReactNode;
   status?: StatusRole;
