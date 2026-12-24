@@ -5,6 +5,7 @@
  * and 14 photo templates (`templates-photo.ts`).
  */
 
+import { atsFirst } from './template-order.ts';
 import { PHOTO_TEMPLATES } from './templates-photo.ts';
 
 export type TemplateIndustry = 'all' | 'engineering' | 'executive' | 'finance' | 'creative';
@@ -30,7 +31,7 @@ export interface CvTemplate {
   fontFamily: 'serif' | 'sans' | 'mono';
   fontName: string;
   columns: 1 | 2;
-  atsScore: number;
+  /** Whether applicant tracking systems (ATS) read its text in the right order. */
   atsSafe: boolean;
   recommended: boolean;
   badge: string;
@@ -42,32 +43,31 @@ export interface CvTemplate {
   featureKeys?: string[];
 }
 
-export const RESUME_TEMPLATES: CvTemplate[] = [
+export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
   /* ── 8 Classic EzCV Templates ─────────────────────────────────────── */
   {
     id: 'harvard-ats-clean',
     name: 'Harvard ATS Standard',
-    subtitle: 'The gold standard single-column format vetted by Fortune 500 recruiters',
+    subtitle: 'Plain single-column serif layout that suits every field',
     category: 'ats-standard',
-    categoryLabel: '100% ATS Standard',
+    categoryLabel: 'ATS Standard',
     industry: 'finance',
     industryLabel: 'All Industries',
     collection: 'classic',
     description:
-      'Classic single-column serif template modeled after Harvard University guidelines. Proven to achieve 100% parseability rates across Workday, Greenhouse, Taleo, and Lever without multi-column parsing traps.',
+      'Classic single-column serif template. The PDF holds real text in reading order, with no side column that an applicant tracking system could mix up.',
     bestFor: 'Finance, Consulting, Operations, Healthcare, Academia, Legal & Engineering',
     fontFamily: 'serif',
     fontName: 'Liberation Serif / Times',
     columns: 1,
-    atsScore: 100,
     atsSafe: true,
     recommended: true,
-    badge: 'FAANG Recommended',
-    tags: ['100% ATS Safe', '1-Column', 'Serif Typography', 'Workday Certified'],
+    badge: 'Classic',
+    tags: ['ATS Readable', '1-Column', 'Serif Typography', 'Classic'],
     features: [
-      'Zero-column parsing traps for automated applicant trackers',
+      'One column, so applicant tracking systems read it from top to bottom',
       'Classical serif typographic hierarchy with generous reading line-length',
-      'Standardized section dividers recognized by regex & LLM parsers',
+      'Ruled section headings with standard names',
       'Optimized for multi-page document pagination without header orphans',
     ],
     themeColor: '#1e293b',
@@ -76,7 +76,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
   {
     id: 'tech-minimal',
     name: 'Silicon Valley Minimal',
-    subtitle: 'Clean modern sans-serif aesthetic preferred by tech startups & scaleups',
+    subtitle: 'Clean modern sans-serif layout for technical roles',
     category: 'engineering',
     categoryLabel: 'Modern Engineering',
     industry: 'engineering',
@@ -88,10 +88,9 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans / Inter',
     columns: 1,
-    atsScore: 98,
     atsSafe: true,
     recommended: false,
-    badge: 'Popular in Tech',
+    badge: 'Modern Sans',
     tags: ['Modern Sans', 'Left Stripe', 'Impact Focused', '1-Column'],
     features: [
       'High-contrast neutral sans-serif typography for effortless screen scanning',
@@ -116,7 +115,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'mono',
     fontName: 'JetBrains Mono',
     columns: 1,
-    atsScore: 97,
     atsSafe: true,
     recommended: false,
     badge: 'Dark Terminal',
@@ -124,7 +122,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     features: [
       'Obsidian background with crisp phosphor emerald monospace typography',
       'Command-line prompt indicators for candidate header and sections',
-      '100% vector text selectable and parseable by modern ATS readers',
+      'Selectable text that applicant tracking systems can read',
     ],
     themeColor: '#10b981',
     imageUrl: '/templates/previews/terminal-noir.webp',
@@ -144,7 +142,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'serif',
     fontName: 'Liberation Serif / Georgia',
     columns: 1,
-    atsScore: 96,
     atsSafe: true,
     recommended: false,
     badge: 'Executive Level',
@@ -172,7 +169,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans / Roboto',
     columns: 1,
-    atsScore: 97,
     atsSafe: true,
     recommended: false,
     badge: 'Maximum Density',
@@ -200,7 +196,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans / Inter',
     columns: 2,
-    atsScore: 92,
     atsSafe: true,
     recommended: false,
     badge: 'Visual Impact',
@@ -228,10 +223,9 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans / Helvetica',
     columns: 2,
-    atsScore: 93,
     atsSafe: true,
     recommended: false,
-    badge: 'Corporate Standard',
+    badge: 'Corporate',
     tags: ['2-Column', 'Hairline Divider', 'Finance', 'Consulting'],
     features: [
       'Clean hairline sidebar separation for effortless print clarity',
@@ -256,10 +250,9 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'serif',
     fontName: 'Liberation Serif / Instrument',
     columns: 1,
-    atsScore: 95,
     atsSafe: true,
     recommended: false,
-    badge: 'Editorial Choice',
+    badge: 'Editorial',
     tags: ['1-Column', 'Editorial', 'Serif', 'Creative'],
     features: [
       'Magazine-style uppercase kicker & italic serif masthead',
@@ -286,7 +279,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 91,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Timeline',
@@ -314,7 +306,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 98,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Labeled Rows',
@@ -342,7 +333,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 89,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Right Sidebar',
@@ -370,7 +360,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 90,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Sidebar Header',
@@ -398,7 +387,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 90,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Header Band',
@@ -426,7 +414,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 89,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Summary Card',
@@ -454,7 +441,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 91,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Minimal Slate',
@@ -482,13 +468,12 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 99,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Compact ATS',
     tags: ['Reactive Resume', '1-Column', 'ATS Friendly', 'Compact'],
     features: [
-      '100% single-column reading order safe for every ATS scanner',
+      'Single-column reading order that applicant tracking systems can follow',
       'Distinctive magenta accent bar along the left of the header',
       'Centered ruled headings creating crisp page rhythm',
     ],
@@ -510,7 +495,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 96,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Framed Cards',
@@ -518,7 +502,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     features: [
       'Outlines every resume section in a balanced hairline frame',
       'Top pill-legend headers giving each card clear visual boundaries',
-      'Single-column flow retaining top-tier ATS machine parsing',
+      'Single-column flow that applicant tracking systems can follow',
     ],
     themeColor: '#1e40af',
     imageUrl: '/templates/previews/lapras.webp',
@@ -538,7 +522,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 90,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Calm Earth',
@@ -566,7 +549,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 99,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Compact Split',
@@ -594,13 +576,12 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 100,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Versatile',
-    tags: ['Reactive Resume', '1-Column', 'Monochrome', '100% ATS'],
+    tags: ['Reactive Resume', '1-Column', 'Monochrome', 'ATS Readable'],
     features: [
-      '100% ATS-safe top-to-bottom structure in pure ink sans-serif',
+      'Top-to-bottom structure in pure ink sans-serif',
       'Left-aligned modern masthead for effortless F-pattern scanning',
       'Zero distractions between recruiter and career achievements',
     ],
@@ -610,27 +591,26 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
   {
     id: 'persian',
     name: 'Persian',
-    subtitle: 'Wall Street centered serif with classic double-underlined headings',
+    subtitle: 'Centered serif with classic double-underlined headings',
     category: 'ats-standard',
     categoryLabel: 'Reactive Resume',
     industry: 'finance',
-    industryLabel: 'Wall Street & Legal',
+    industryLabel: 'Finance & Legal',
     collection: 'reactive-resume',
     description:
-      'Ported from Reactive Resume: prestigious investment-banking & corporate law format with centered masthead and double-ruled section headings.',
+      'Ported from Reactive Resume: formal layout with centered masthead and double-ruled section headings.',
     bestFor: 'Investment Banking, Private Equity, Management Consulting, Law',
     fontFamily: 'serif',
     fontName: 'Liberation Serif',
     columns: 1,
-    atsScore: 100,
     atsSafe: true,
     recommended: false,
-    badge: 'RR · Wall Street',
+    badge: 'RR · Double Rule',
     tags: ['Reactive Resume', '1-Column', 'Serif', 'Finance & IB'],
     features: [
       'Signature double-underline section dividers',
-      'Formal centered header preferred by top tier finance & law firms',
-      'Pure single-column ATS compliance',
+      'Formal centered header',
+      'Single column from top to bottom',
     ],
     themeColor: '#111827',
     imageUrl: '/templates/previews/persian.webp',
@@ -650,7 +630,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 90,
     atsSafe: false,
     recommended: false,
     badge: 'RR · Bold Banner',
@@ -678,7 +657,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 98,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Ruled Form',
@@ -706,7 +684,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 98,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Airy Minimal',
@@ -714,7 +691,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     features: [
       'Wide 18mm margins and generous whitespace for relaxed scanning',
       'Zero border noise—pure typographic contrast and rhythm',
-      'Single-column reading order safe for automated ATS systems',
+      'Single-column reading order that applicant tracking systems can follow',
     ],
     themeColor: '#374151',
     imageUrl: '/templates/previews/rhyhorn.webp',
@@ -734,7 +711,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 98,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Top Accent Bar',
@@ -742,7 +718,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     features: [
       'Signature solid accent stripe repeated cleanly across pages',
       'Top-ruled section headers creating magazine-like structure',
-      'Clean single-column flow with 98% ATS parseability',
+      'Clean single-column flow',
     ],
     themeColor: '#dc2626',
     imageUrl: '/templates/previews/scizor.webp',
@@ -762,7 +738,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'serif',
     fontName: 'Liberation Serif',
     columns: 1,
-    atsScore: 96,
     atsSafe: true,
     recommended: false,
     badge: 'RR · Magazine',
@@ -792,7 +767,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans / Helvetica',
     columns: 2,
-    atsScore: 92,
     atsSafe: false,
     recommended: false,
     badge: 'Creative · Swiss',
@@ -819,7 +793,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 88,
     atsSafe: false,
     recommended: false,
     badge: 'Creative · Dark Gold',
@@ -846,7 +819,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 91,
     atsSafe: false,
     recommended: false,
     badge: 'Creative · Ribbon',
@@ -861,19 +833,18 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
   {
     id: 'timeline-atlas',
     name: 'Timeline Atlas',
-    subtitle: 'Continuous career milestone rail in a 100% ATS-safe single column',
+    subtitle: 'Continuous career milestone rail in a single column',
     category: 'creative',
     categoryLabel: 'EzCV Studio',
     industry: 'engineering',
     industryLabel: 'Product & Engineering',
     collection: 'creative',
     description:
-      'Combines creative visual storytelling—continuous indigo timeline nodes linking jobs, projects & volunteer work—with clean 1-column ATS-safe text order.',
+      'Combines creative visual storytelling—continuous indigo timeline nodes linking jobs, projects & volunteer work—with a clean 1-column text order.',
     bestFor: 'Product Engineers, Founders, Solutions Architects, Tech Leads',
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 1,
-    atsScore: 97,
     atsSafe: true,
     recommended: false,
     badge: 'Creative · ATS Safe',
@@ -881,7 +852,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     features: [
       'Continuous timeline dots along Work Experience & Projects',
       'Bold vertical left-stripe header and section headings',
-      'Single-column structure retaining 97% ATS machine extractability',
+      'Single-column structure that applicant tracking systems can follow',
     ],
     themeColor: '#4f46e5',
     imageUrl: '/templates/previews/timeline-atlas.webp',},
@@ -900,7 +871,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'mono',
     fontName: 'JetBrains Mono',
     columns: 1,
-    atsScore: 95,
     atsSafe: true,
     recommended: false,
     badge: 'Creative · Brutalist',
@@ -927,7 +897,6 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     fontName: 'Liberation Sans',
     columns: 2,
-    atsScore: 91,
     atsSafe: false,
     recommended: false,
     badge: 'Creative · Nordic',
@@ -942,7 +911,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = [
 
   /* ── 14 photo templates ──────────────────────────────────────────── */
   ...PHOTO_TEMPLATES,
-];
+]);
 
 export function getTemplateById(id: string): CvTemplate {
   return RESUME_TEMPLATES.find((t) => t.id === id) || RESUME_TEMPLATES[0];

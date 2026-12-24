@@ -1,0 +1,181 @@
+/* ── The panel beside the grid ────────────────────────────── */
+.panel {
+  position: sticky;
+  top: var(--gallery-sticky-top);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 340px;
+  /* Its largest height is set in use-fit-viewport.ts. */
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+}
+
+.header {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 14px 12px 18px;
+}
+
+.heading {
+  flex: 1;
+  min-width: 0;
+}
+
+.title {
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: 800;
+  line-height: var(--md-sys-typescale-title-large-line-height);
+  overflow-wrap: break-word;
+}
+
+/* It takes the focus only for a screen reader's sake; the panel itself shows that it opened. */
+.title:focus-visible {
+  outline: none;
+}
+
+.subtitle {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.panel .content {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 18px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.panel .footer {
+  position: static;
+  margin: 0;
+  padding: 12px 18px 18px;
+}
+
+/* ── Content ──────────────────────────────────────────────── */
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.subtitle + .content {
+  margin-top: 16px;
+}
+
+.preview {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: 16px;
+  border-radius: 24px;
+  background-color: var(--md-sys-color-primary-container);
+}
+
+/* The whole first page. */
+.sheet {
+  width: 140px;
+  height: auto;
+  aspect-ratio: 640 / 906;
+  border-radius: 6px;
+  background-color: var(--ezcv-paper);
+  box-shadow: var(--md-sys-elevation-level2);
+}
+
+.ats {
+  align-self: flex-start;
+  gap: 6px;
+  padding: 4px 10px;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  text-align: start;
+}
+
+.ats svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.label {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+}
+
+.features {
+  margin-top: 4px;
+  padding-inline-start: 18px;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  list-style: disc;
+  overflow-wrap: break-word;
+}
+
+.choice {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hint {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+/* In a low window the choices below come into view sooner. */
+@media (max-height: 899px) {
+  .panel .preview {
+    padding: 12px;
+  }
+
+  .panel .sheet {
+    width: 96px;
+  }
+}
+
+/* ── Create ───────────────────────────────────────────────── */
+/* In the sheet it stays at the bottom while the rest scrolls under it. It takes over the 24px the
+   sheet leaves there, or the text would show again below the button. */
+.footer {
+  position: sticky;
+  bottom: -24px;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin-bottom: -24px;
+  padding-block: 12px 24px;
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.failure p {
+  color: var(--md-sys-color-error);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  overflow-wrap: break-word;
+}
+
+.failure:not(:empty) {
+  margin-bottom: 8px;
+}
+
+@media (forced-colors: active) {
+  .panel {
+    border-color: CanvasText;
+  }
+
+  .sheet {
+    outline: 1px solid CanvasText;
+  }
+}

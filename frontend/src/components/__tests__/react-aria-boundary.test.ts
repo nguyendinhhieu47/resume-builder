@@ -37,6 +37,8 @@ const LIGHT = [
   'features/portfolio/index.ts',
   // The page behind a shared link; its password gate is loaded on demand.
   'features/public-viewer/index.ts',
+  // The template gallery; the details of a template are loaded on demand.
+  'features/cv-workbench/components/templates/template-gallery.tsx',
 ];
 
 // `import … from 'x'`, `export … from 'x'` and `import 'x'`. Not `import('x')`, which is lazy.
