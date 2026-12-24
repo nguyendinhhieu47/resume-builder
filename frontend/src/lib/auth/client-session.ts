@@ -12,6 +12,9 @@ const SESSION_KINDS: readonly AuthBroadcastEvent[] = ['logout', 'login', 'guest-
 const AUTH_CHANNEL_NAME = 'ezcv_auth';
 const AUTH_SYNC_PULSE_KEY = 'ezcv_auth_sync_pulse';
 
+/** A BroadcastChannel also delivers to the tab that posted. */
+const THIS_TAB = Math.random().toString(36).slice(2);
+
 let cachedCookieStr = '';
 let cachedUser: ClientUserCookie | null = null;
 
@@ -19,7 +22,7 @@ export function broadcastAuthEvent(kind: AuthBroadcastEvent): void {
   broadcast(kind);
 }
 
-/** Tells every tab to read the account again. `subscribeAuthBroadcast` does not hear it. */
+/** Tells the other tabs to read the account again. `subscribeAuthBroadcast` does not hear it. */
 export function broadcastAccountChange(): void {
   broadcast(ACCOUNT_CHANGED);
 }
@@ -34,7 +37,7 @@ function broadcast(kind: string): void {
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-      channel.postMessage({ kind, ts: Date.now() });
+      channel.postMessage({ kind, ts: Date.now(), from: THIS_TAB });
       channel.close();
     }
   } catch {
@@ -48,7 +51,10 @@ function broadcast(kind: string): void {
   }
 }
 
-/** Hears who signs in and out. Listeners clear local data on these, so nothing else gets here. */
+/**
+ * Hears who signs in and out in another tab; the tab that did it goes its own way. Listeners clear
+ * local data on these, so nothing else gets here.
+ */
 export function subscribeAuthBroadcast(
   callback: (kind: AuthBroadcastEvent) => void
 ): () => void {
@@ -57,11 +63,12 @@ export function subscribeAuthBroadcast(
   });
 }
 
-/** Hears every change to the session or the account, for reading the account again. */
+/** Hears every change to the session or the account in another tab, for reading the account again. */
 export function subscribeAccountBroadcast(callback: () => void): () => void {
   return subscribeBroadcast(callback);
 }
 
+/** Only other tabs: the one that made a change knows, and reads or shows what it needs itself. */
 function subscribeBroadcast(callback: (kind: string) => void): () => void {
   if (typeof window === 'undefined') return () => {};
 
@@ -69,9 +76,9 @@ function subscribeBroadcast(callback: (kind: string) => void): () => void {
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-      channel.onmessage = (event: MessageEvent<{ kind?: string }>) => {
-        const kind = event.data?.kind;
-        if (kind) callback(kind);
+      channel.onmessage = (event: MessageEvent<{ kind?: string; from?: string }>) => {
+        const { kind, from } = event.data ?? {};
+        if (kind && from !== THIS_TAB) callback(kind);
       };
     }
   } catch {
