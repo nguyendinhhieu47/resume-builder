@@ -2,6 +2,7 @@
 
 import { ApiError } from '@/lib/api-client';
 import { endedAccountId } from '@/lib/auth/ended-session';
+import { asGuestRequest } from '@/lib/auth/session-lock';
 import { isSigningIn } from '@/lib/workspace/handover-note';
 import { importGuestDocuments } from '@/lib/workspace/new-documents';
 import { GUEST_MARKER_KEY, isSharedPcMode } from '@/lib/workspace/storage';
@@ -44,6 +45,18 @@ async function importOnce(): Promise<void> {
   await importInFlight;
 }
 
+/** Null when somebody is signing in by now: a guest would take the place of their account. */
+async function requestGuest(): Promise<Response | null> {
+  if (isSigningIn()) return null;
+  return fetch('/api/auth/guest', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ rememberMe: !isSharedPcMode() }),
+    credentials: 'include',
+    cache: 'no-store',
+  });
+}
+
 /**
  * Lazily ensures an active server session (registered user or server-backed guest).
  * Deduplicates concurrent calls so rapid clicks never spawn duplicate anonymous accounts.
@@ -64,20 +77,11 @@ export async function ensureSession(): Promise<boolean> {
     return true;
   }
 
-  // Another guest would take the place of the account that is about to be here.
-  if (isSigningIn()) return false;
-
   if (!bootstrapInFlight) {
     bootstrapInFlight = (async () => {
       try {
-        const res = await fetch('/api/auth/guest', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rememberMe: !isSharedPcMode() }),
-          credentials: 'include',
-          cache: 'no-store',
-        });
-        if (!res.ok) return false;
+        const res = await asGuestRequest(requestGuest);
+        if (!res?.ok) return false;
         const json = (await res.json().catch(() => null)) as { user?: { id?: string } } | null;
         if (json?.user?.id) {
           writeLocalJson<GuestMarker>(GUEST_MARKER_KEY, {

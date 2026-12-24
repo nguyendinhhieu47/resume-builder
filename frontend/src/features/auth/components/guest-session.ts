@@ -21,7 +21,11 @@ const loadGuestOnServer = createGuestSummaryLoader<Omit<GuestOnServer, 'id'>>({
   fetchSummary: async () => {
     const summary = await apiClient('/auth/guest/summary', { schema: GuestSummarySchema, ...options });
     // The summary counts CVs and letters together.
-    const { items } = await apiClient('/documents?view=summary', { schema: GuestDocumentsSchema, ...options });
+    const { items } = await apiClient('/documents?view=summary', {
+      schema: GuestDocumentsSchema,
+      duringSignIn: true,
+      ...options,
+    });
     return { documents: items, applications: summary.applicationsCount };
   },
   refresh: refreshClientSession,

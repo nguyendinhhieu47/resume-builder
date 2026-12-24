@@ -4,6 +4,7 @@ import { useRef, useState, useSyncExternalStore, useTransition, type FormEvent }
 import { unstable_rethrow } from 'next/navigation';
 
 import { broadcastAuthEvent, getClientSessionSnapshot } from '@/lib/auth/client-session';
+import { guestRequestsDone } from '@/lib/auth/session-lock';
 import { forgetGuestChoice, noteGuestChoice, settleGuestWork } from '@/lib/workspace/guest-handover';
 
 import type { AuthActionResult } from '../actions/auth.action';
@@ -93,6 +94,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>>({
         const choice = await prepare();
         if (!choice) return;
         noteGuestChoice(choice.keep);
+        await guestRequestsDone();
         const result = await send(values, choice.keep);
         if (!result.success) {
           forgetGuestChoice();
