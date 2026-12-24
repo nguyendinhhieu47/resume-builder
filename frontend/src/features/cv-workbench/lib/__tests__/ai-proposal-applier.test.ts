@@ -4,7 +4,6 @@ import type { CvDetail } from '@/contracts/cv.contract';
 import {
   applyContentPatchToCv,
   applyDesignPatchToCv,
-  formatDiffPreview,
 } from '../ai-proposal-applier.ts';
 
 const baseCv: CvDetail = {
@@ -88,12 +87,4 @@ test('applyDesignPatchToCv merges templateId and designConfig cleanly', () => {
   assert.equal(next.designConfig?.paperSize, 'a4');
   assert.equal(next.designConfig?.fontSize, 9.5);
   assert.equal(next.designConfig?.marginMm, 12);
-});
-
-test('formatDiffPreview truncates long JSON payloads safely', () => {
-  const longText = 'x'.repeat(600);
-  const { beforeText, afterText } = formatDiffPreview('short', { summary: longText });
-  assert.equal(beforeText, 'short');
-  assert.ok(afterText.length <= 430);
-  assert.ok(afterText.endsWith('…'));
 });
