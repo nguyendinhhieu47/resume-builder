@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { Download, Plus, Star, Trash2 } from 'lucide-react';
 
-import { Button, LinkButton, type ButtonSize, type ButtonVariant } from '@/components/button';
+import { Button, type ButtonSize, type ButtonVariant } from '@/components/button';
 import { Fab, type FabSize } from '@/components/fab';
 import {
   IconButton,
@@ -11,6 +11,7 @@ import {
   type IconButtonSize,
   type IconButtonVariant,
 } from '@/components/icon-button';
+import { LinkButton } from '@/components/link-button';
 
 import { CatalogSection } from './catalog-section';
 import styles from './catalog.module.css';

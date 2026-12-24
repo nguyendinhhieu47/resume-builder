@@ -3,7 +3,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import Link from 'next/link';
 
-import { ButtonContent, buttonClassName, type ButtonSize, type ButtonVariant } from './button-parts';
+import { ButtonContent, buttonClassName, type ButtonSize, type ButtonVariant } from '../button/button-parts';
 
 export interface LinkButtonProps extends Omit<ComponentProps<typeof Link>, 'style'> {
   variant?: ButtonVariant;

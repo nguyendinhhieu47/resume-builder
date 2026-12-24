@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * What Button and LinkButton share. Kept apart, with `sideEffects: false` in this folder's
- * package.json, so that importing only LinkButton does not load React Aria.
+ * What Button and LinkButton share. LinkButton (components/link-button) imports this file, not
+ * this folder's index, so that it does not load React Aria.
  */
 
 import type { ReactNode } from 'react';
