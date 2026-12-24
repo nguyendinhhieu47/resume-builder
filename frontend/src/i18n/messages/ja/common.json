@@ -4,7 +4,7 @@
     "portfolio": "ポートフォリオ",
     "createCv": "履歴書を作成",
     "templates": "テンプレート",
-    "dashboard": "ダッシュボード",
+    "dashboard": "ドキュメント",
     "blog": "記事",
     "login": "ログイン",
     "cta": "履歴書を作成",
@@ -15,11 +15,10 @@
   "workspace": {
     "label": "ワークスペース",
     "documents": "ドキュメント",
-    "coverLetters": "カバーレター",
     "jobTracker": "応募管理",
     "templates": "テンプレート",
-    "trash": "ゴミ箱 (30日)",
-    "integrations": "AI Agents / MCP",
+    "trash": "ゴミ箱",
+    "integrations": "AI エージェント",
     "backToHome": "ホームへ戻る",
     "guestMode": "ゲストモード",
     "signInToSync": "ログインして同期",
@@ -28,9 +27,17 @@
     "sharedPcMode": "共有PCモード",
     "sharedPcActiveHint": "このブラウザセッション内のみ一時保存",
     "clearGuestSession": "ゲストデータを消去",
-    "clearGuestConfirm": "この端末のゲスト履歴書と一時データをすべて消去しますか？",
+    "clearGuestConfirm": "この端末にあるゲストの履歴書、カバーレター、応募情報がすべて消去されます。元に戻すことはできません。",
     "more": "その他",
-    "close": "閉じる"
+    "close": "閉じる",
+    "accountMenu": "アカウント: {name}",
+    "language": "言語",
+    "darkTheme": "ダークテーマ",
+    "deviceSettings": "設定",
+    "guestLocalHint": "履歴書はこの端末に保存中",
+    "guestSharedHint": "履歴書はこのタブを閉じるまで保存",
+    "guestUnsavedHint": "アカウントを作成すると履歴書を残せます",
+    "clearGuestTitle": "ゲストデータを消去しますか？"
   },
   "snackbar": {
     "regionLabel": "通知"
@@ -68,13 +75,22 @@
     "createAccount": "アカウント登録",
     "noAccount": "アカウントをお持ちでないですか？",
     "hasAccount": "すでにアカウントをお持ちですか？",
-    "mergeTitle": "ゲスト下書きを検出（履歴書 {docs}件、応募 {apps}件）",
-    "mergeOption": "現在のゲスト下書きと応募記録をこのアカウントに引き継ぐ",
-    "mergeHint": "ログイン後、ゲストモードで作成した履歴書や応募管理データが自動的にアカウントへ統合されます。",
     "guestUpgradeTitle": "現在の下書きデータを保持",
     "guestUpgradeNotice": "ゲストモードで作成した履歴書や連携設定は、新しいアカウントに自動で引き継がれます。",
     "rememberMe": "ログイン状態を保持",
-    "rememberMeHint": "共有PCではオフのままにしてください。ブラウザを閉じると自動ログアウトされローカルキャッシュも消去されます。"
+    "rememberMeHint": "共有のパソコンではチェックしないでください。ブラウザを閉じると自動でログアウトします。",
+    "mergeBoth": "作成中の履歴書・送付状 {docs} 件と応募記録 {apps} 件を残す",
+    "mergeDocs": "作成中の履歴書・送付状 {docs} 件を残す",
+    "mergeApps": "応募記録 {apps} 件を残す",
+    "mergeMoved": "ログイン後、アカウントに移されます。",
+    "mergeDiscarded": "チェックを外すと、ゲストで作成したデータはログイン時に削除されます。",
+    "mergeUnknown": "ゲストで作成したデータを残す",
+    "mergeUnknownHint": "ゲストのデータを確認できませんでした。チェックしたままにすると、アカウントへの移行を試みます。",
+    "mergeAsk": "上のゲストデータに関する選択を確認してから、もう一度ログインを押してください。",
+    "mergeUnreachable": "現在ゲストのデータに接続できません。このままログインすると、データはゲストのまま残る可能性があります。もう一度ログインを押すと、再試行して続行します。",
+    "guestEnded": "ゲストの利用期限が切れたため、データをアカウントに移せません。ログインやアカウント作成はそのまま行えます。",
+    "upgradeUnsure": "ゲストのデータに接続できないため、新しいアカウントに引き継がれない可能性があります。もう一度アカウント作成を押すか、このまま作成してください。",
+    "createAnyway": "このまま作成する"
   },
   "languageSwitcher": {
     "ariaLabel": "表示言語を選択"
@@ -86,7 +102,7 @@
     "templatesDesc": "視認性の高い 1カラム・2カラム履歴書テンプレートを選んで即座に PDF 出力。",
     "blogTitle": "履歴書の書き方ガイド",
     "blogDesc": "採用担当者に読まれ、ATS に正しく解析される履歴書を書くための実践ガイド。構成、実績の書き方、要約、求人票への最適化を解説します。",
-    "dashboardTitle": "ダッシュボード — 履歴書・カバーレター管理",
+    "dashboardTitle": "ドキュメント — 履歴書・カバーレター管理",
     "dashboardDesc": "履歴書、カバーレター、公開共有リンク、30日間ゴミ箱を一元管理。",
     "applicationsTitle": "応募進捗トラッカー — カンバン & テーブル",
     "applicationsDesc": "保存済み、応募済み、面接中、内定、見送りの各ステージを一元管理。",
@@ -106,7 +122,13 @@
     "confirm": "確定",
     "back": "戻る",
     "loading": "読み込み中...",
-    "atsScore": "ATS スコア"
+    "atsScore": "ATS スコア",
+    "notFound": "ページが見つかりません。",
+    "pageError": "このページでエラーが発生しました。",
+    "builderError": "履歴書エディターでエラーが発生しました。",
+    "retry": "もう一度試す",
+    "home": "ホームに戻る",
+    "errorCode": "エラーコード：{code}"
   },
   "photoTemplates": {
     "photo-sage": {

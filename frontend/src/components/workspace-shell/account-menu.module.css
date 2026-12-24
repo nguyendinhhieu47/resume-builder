@@ -1,0 +1,63 @@
+.trigger {
+  --avatar-state-opacity: 0%;
+
+  display: inline-flex;
+  flex: none;
+  border-radius: var(--md-sys-shape-corner-full);
+  cursor: pointer;
+}
+
+.trigger[data-hovered] {
+  --avatar-state-opacity: var(--md-sys-state-hover-opacity);
+}
+
+.trigger[data-focus-visible] {
+  --avatar-state-opacity: var(--md-sys-state-focus-opacity);
+}
+
+.trigger[data-pressed] {
+  --avatar-state-opacity: var(--md-sys-state-pressed-opacity);
+}
+
+.avatar {
+  background-color: color-mix(in srgb, var(--md-sys-color-primary), var(--md-sys-color-on-primary) var(--avatar-state-opacity, 0%));
+  color: var(--md-sys-color-on-primary);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.guestIcon {
+  width: 1.4em;
+  height: 1.4em;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.whoText {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+.detail {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+@media (forced-colors: active) {
+  .trigger {
+    border: 1px solid ButtonBorder;
+  }
+}

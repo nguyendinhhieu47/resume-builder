@@ -4,7 +4,7 @@
     "portfolio": "Portfolio",
     "createCv": "Create CV",
     "templates": "Templates",
-    "dashboard": "Dashboard",
+    "dashboard": "Documents",
     "blog": "Blog",
     "login": "Login",
     "cta": "Create CV",
@@ -15,11 +15,10 @@
   "workspace": {
     "label": "Workspace",
     "documents": "Documents",
-    "coverLetters": "Cover Letters",
-    "jobTracker": "Job Tracker",
+    "jobTracker": "Applications",
     "templates": "Templates",
-    "trash": "Trash (30d)",
-    "integrations": "AI Agents / MCP",
+    "trash": "Trash",
+    "integrations": "AI Agents",
     "backToHome": "Back to Home",
     "guestMode": "Guest Mode",
     "signInToSync": "Sign in to sync",
@@ -28,9 +27,17 @@
     "sharedPcMode": "Shared PC",
     "sharedPcActiveHint": "Session-only storage while browser is open",
     "clearGuestSession": "Clear guest data",
-    "clearGuestConfirm": "Remove all guest CVs and temporary data from this browser?",
+    "clearGuestConfirm": "All guest CVs, cover letters and applications will be removed from this device. This can't be undone.",
     "more": "More",
-    "close": "Close"
+    "close": "Close",
+    "accountMenu": "Account: {name}",
+    "language": "Language",
+    "darkTheme": "Dark theme",
+    "deviceSettings": "Preferences",
+    "guestLocalHint": "Your CVs are saved on this device",
+    "guestSharedHint": "Your CVs are kept only until you close this tab",
+    "guestUnsavedHint": "Create an account to keep your CVs",
+    "clearGuestTitle": "Clear guest data?"
   },
   "snackbar": {
     "regionLabel": "Notifications"
@@ -68,13 +75,22 @@
     "createAccount": "Create Account",
     "noAccount": "Don't have an account?",
     "hasAccount": "Already have an account?",
-    "mergeTitle": "Guest drafts found ({docs} CV, {apps} applications)",
-    "mergeOption": "Keep my current guest drafts and applications in this account",
-    "mergeHint": "Your unsaved guest resumes and job tracker entries will be moved into your account after signing in.",
     "guestUpgradeTitle": "Guest drafts included",
     "guestUpgradeNotice": "Your current guest resumes and connected tools stay linked to this new account automatically.",
     "rememberMe": "Remember me",
-    "rememberMeHint": "Leave unchecked on shared computers to sign out and wipe local cache when you close the browser."
+    "rememberMeHint": "On a shared computer, leave this unchecked: closing the browser signs you out.",
+    "mergeBoth": "Keep my drafts (CVs and letters: {docs}, applications: {apps})",
+    "mergeDocs": "Keep my drafts (CVs and letters: {docs})",
+    "mergeApps": "Keep my tracked applications ({apps})",
+    "mergeMoved": "Moved into your account when you sign in.",
+    "mergeDiscarded": "If left unchecked, your guest drafts and applications are deleted when you sign in.",
+    "mergeUnknown": "Keep my guest work",
+    "mergeUnknownHint": "Your guest work could not be checked. Leave this ticked to try moving it into your account.",
+    "mergeAsk": "Check the choice about your guest work above, then press Sign In again.",
+    "mergeUnreachable": "We could not reach your guest work just now. If you sign in now, it may stay in the guest session. Press Sign In again to retry and go on.",
+    "guestEnded": "Your guest session has ended, so its work cannot be moved to an account. You can still sign in or create an account.",
+    "upgradeUnsure": "We could not reach your guest work, so it may not move to the new account. Press Create Account to try again, or create the account anyway.",
+    "createAnyway": "Create the account anyway"
   },
   "languageSwitcher": {
     "ariaLabel": "Select interface language"
@@ -86,7 +102,7 @@
     "templatesDesc": "Browse clean single-column and two-column resume templates ready for clear reading and instant PDF export.",
     "blogTitle": "Resume Writing Guides",
     "blogDesc": "Practical guides to writing a resume that recruiters read and applicant tracking systems parse: structure, bullet points, summaries, and tailoring to a job description.",
-    "dashboardTitle": "Workspace Dashboard — Resumes & Cover Letters",
+    "dashboardTitle": "Documents — Resumes & Cover Letters",
     "dashboardDesc": "Manage your ATS resumes, cover letters, public share links, and 30-day version trash.",
     "applicationsTitle": "Job Application Tracker — Kanban & Pipeline",
     "applicationsDesc": "Track job applications across Saved, Applied, Interviewing, Offer, and Rejected stages.",
@@ -106,7 +122,13 @@
     "confirm": "Confirm",
     "back": "Back",
     "loading": "Loading...",
-    "atsScore": "ATS Score"
+    "atsScore": "ATS Score",
+    "notFound": "We could not find this page.",
+    "pageError": "Something went wrong on this page.",
+    "builderError": "The CV editor ran into a problem.",
+    "retry": "Try again",
+    "home": "Go to home page",
+    "errorCode": "Error code: {code}"
   },
   "photoTemplates": {
     "photo-sage": {

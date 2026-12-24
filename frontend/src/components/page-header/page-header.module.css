@@ -1,0 +1,86 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--md-sys-color-on-surface);
+}
+
+/* The title and the actions share a row while both fit; otherwise the actions wrap below. */
+.main {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Asks for its longest word, and at least a short title's width, before the actions may stay. */
+.heading {
+  display: flex;
+  flex: 1 1 min-content;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  min-width: min(100%, 240px);
+}
+
+/* `keep-all`: a Chinese, Japanese or Korean title counts as one word too. A word wider than the
+   screen still breaks. */
+.title {
+  min-width: 0;
+  font-size: var(--md-sys-typescale-display-small-size);
+  font-weight: var(--md-sys-typescale-display-small-weight);
+  letter-spacing: var(--md-sys-typescale-display-small-tracking);
+  line-height: var(--md-sys-typescale-display-small-line-height);
+  overflow-wrap: break-word;
+  word-break: keep-all;
+}
+
+.count {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.account {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .title {
+    font-size: var(--md-sys-typescale-display-medium-size);
+    font-weight: var(--md-sys-typescale-display-medium-weight);
+    letter-spacing: var(--md-sys-typescale-display-medium-tracking);
+    line-height: var(--md-sys-typescale-display-medium-line-height);
+  }
+}
+
+/* Below the navigation rail. The account keeps the top corner, also when the actions wrap. */
+@media (max-width: 639px) {
+  .heading {
+    min-width: min(100%, 140px);
+  }
+
+  .title {
+    font-size: var(--md-sys-typescale-headline-large-size);
+    font-weight: var(--md-sys-typescale-headline-large-weight);
+    letter-spacing: var(--md-sys-typescale-headline-large-tracking);
+    line-height: var(--md-sys-typescale-headline-large-line-height);
+  }
+
+  .account {
+    display: flex;
+    flex: none;
+    align-self: flex-start;
+  }
+}

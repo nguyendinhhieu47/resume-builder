@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
+import { PageHeader } from '@/components/page-header';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import type { IssuedAgentToken } from '@/contracts/agent.contract';
 import { formatLocalizedDateTime } from '@/i18n/locales';
@@ -85,11 +86,8 @@ export function IntegrationsPanel() {
 
   return (
     <div className={styles.page}>
-      <div className={styles.hero}>
-        <span className={styles.kicker}>{t('kicker')}</span>
-        <h1 className={styles.title}>{t('title')}</h1>
-        <p className={styles.subtitle}>{t('subtitle')}</p>
-      </div>
+      <PageHeader title={t('title')} />
+      <p className={styles.subtitle}>{t('subtitle')}</p>
 
       <section className={styles.card}>
         <h2 className={styles.cardTitle}>{t('createPatTitle')}</h2>

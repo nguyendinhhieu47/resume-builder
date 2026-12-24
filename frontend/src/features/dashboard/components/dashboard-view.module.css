@@ -1,36 +1,7 @@
 .page {
-  max-width: 1200px;
-  width: 100%;
-  margin: 0 auto;
-  padding: var(--p-sp-32) var(--p-sp-32) var(--p-sp-64);
   display: flex;
   flex-direction: column;
-  gap: var(--p-sp-24);
-  position: relative;
-  z-index: 1;
-}
-
-.hero {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--p-sp-16);
-}
-
-.heroTitle {
-  font-size: clamp(2rem, 4vw, 2.75rem);
-  font-weight: var(--p-fw-bold);
-  letter-spacing: -0.03em;
-  margin: 0;
-  color: var(--text-primary);
-}
-
-.heroActions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
+  gap: 24px;
 }
 
 .toolbar {
@@ -419,28 +390,6 @@
 }
 
 @media (max-width: 640px) {
-  .page {
-    padding: 20px 16px 88px;
-  }
-  /* "New CV" leads at full width; import and cover letter share the row beneath it. */
-  .heroActions {
-    width: 100%;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .heroActions > * {
-    min-width: 0;
-    justify-content: center;
-  }
-  .heroActions svg {
-    flex-shrink: 0;
-  }
-  .heroActions > :last-child {
-    order: -1;
-    grid-column: 1 / -1;
-    min-height: 46px;
-  }
   .toolbar > [role='tablist'] {
     max-width: 100%;
     flex-wrap: nowrap;

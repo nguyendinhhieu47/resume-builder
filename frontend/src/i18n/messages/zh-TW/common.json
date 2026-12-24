@@ -4,7 +4,7 @@
     "portfolio": "作品集",
     "createCv": "建立履歷",
     "templates": "履歷範本",
-    "dashboard": "工作台",
+    "dashboard": "文件",
     "blog": "專欄文章",
     "login": "登入",
     "cta": "建立履歷",
@@ -14,12 +14,11 @@
   },
   "workspace": {
     "label": "工作空間",
-    "documents": "文件管理",
-    "coverLetters": "求職信",
-    "jobTracker": "求職追蹤",
+    "documents": "文件",
+    "jobTracker": "求職申請",
     "templates": "範本庫",
-    "trash": "垃圾桶 (30天)",
-    "integrations": "AI Agents / MCP",
+    "trash": "垃圾桶",
+    "integrations": "AI Agents",
     "backToHome": "返回首頁",
     "guestMode": "訪客模式",
     "signInToSync": "登入以雲端同步",
@@ -28,9 +27,17 @@
     "sharedPcMode": "公用電腦模式",
     "sharedPcActiveHint": "僅於此瀏覽器工作階段暫存",
     "clearGuestSession": "清除訪客資料",
-    "clearGuestConfirm": "確定要清除這台裝置上的所有訪客履歷與暫存資料嗎？",
+    "clearGuestConfirm": "這台裝置上的所有訪客履歷、求職信和求職申請都會被清除，且無法復原。",
     "more": "更多",
-    "close": "關閉"
+    "close": "關閉",
+    "accountMenu": "帳號：{name}",
+    "language": "語言",
+    "darkTheme": "深色主題",
+    "deviceSettings": "偏好設定",
+    "guestLocalHint": "履歷儲存在這台裝置上",
+    "guestSharedHint": "履歷僅保留到你關閉此分頁為止",
+    "guestUnsavedHint": "建立帳號以保留你的履歷",
+    "clearGuestTitle": "清除訪客資料？"
   },
   "snackbar": {
     "regionLabel": "通知"
@@ -68,13 +75,22 @@
     "createAccount": "註冊帳號",
     "noAccount": "還沒有帳號？",
     "hasAccount": "已經有帳號？",
-    "mergeTitle": "偵測到訪客草稿（{docs} 份履歷，{apps} 筆投遞）",
-    "mergeOption": "將目前的訪客履歷與求職紀錄保留到此帳號",
-    "mergeHint": "登入後，您在訪客模式下建立的履歷與應徵追蹤紀錄將自動轉移至此帳號。",
     "guestUpgradeTitle": "保留現有草稿資料",
     "guestUpgradeNotice": "您目前在訪客模式建立的履歷與整合設定將自動保留於新帳號中。",
     "rememberMe": "記住登入狀態",
-    "rememberMeHint": "在公用電腦上請取消勾選，關閉瀏覽器時會自動登出並清除本機快取。"
+    "rememberMeHint": "在公用電腦上請不要勾選：關閉瀏覽器即自動登出。",
+    "mergeBoth": "保留正在編輯的 {docs} 份履歷與求職信，以及 {apps} 筆應徵紀錄",
+    "mergeDocs": "保留正在編輯的 {docs} 份履歷與求職信",
+    "mergeApps": "保留 {apps} 筆應徵紀錄",
+    "mergeMoved": "登入後移入你的帳號。",
+    "mergeDiscarded": "如果不勾選，登入時會刪除訪客模式下的資料。",
+    "mergeUnknown": "保留訪客模式下的資料",
+    "mergeUnknownHint": "暫時無法讀取訪客資料。保持勾選即可嘗試移入帳號。",
+    "mergeAsk": "請確認上方有關訪客資料的選項，然後再次按下登入。",
+    "mergeUnreachable": "暫時無法讀取訪客資料。現在登入，這些資料可能會留在訪客工作階段中。再按一次「登入」即可重試並繼續。",
+    "guestEnded": "訪客工作階段已過期，無法將訪客資料移入帳號。你仍可照常登入或建立帳號。",
+    "upgradeUnsure": "無法讀取訪客資料，因此它可能不會轉到新帳號。按下「建立帳號」重試，或仍要建立帳號。",
+    "createAnyway": "仍要建立帳號"
   },
   "languageSwitcher": {
     "ariaLabel": "選擇介面語言"
@@ -86,7 +102,7 @@
     "templatesDesc": "瀏覽精選單欄與雙欄履歷範本，清晰易讀並支援即時 PDF 匯出。",
     "blogTitle": "履歷寫作指南",
     "blogDesc": "寫出招募方願意讀、ATS 能正確解析的履歷：結構安排、成果式重點、個人簡介，以及如何依職缺說明調整履歷。",
-    "dashboardTitle": "工作台 — 履歷與求職信管理",
+    "dashboardTitle": "文件 — 履歷與求職信管理",
     "dashboardDesc": "管理您的 ATS 履歷、求職信、公開分享連結與 30 天垃圾桶還原。",
     "applicationsTitle": "求職進度追蹤 — 看板與表格",
     "applicationsDesc": "追蹤已儲存、已投遞、面試中、錄取與未錄取各階段的應徵進度。",
@@ -106,7 +122,13 @@
     "confirm": "確認",
     "back": "返回",
     "loading": "載入中...",
-    "atsScore": "ATS 分數"
+    "atsScore": "ATS 分數",
+    "notFound": "找不到這個頁面。",
+    "pageError": "這個頁面發生錯誤。",
+    "builderError": "履歷編輯器發生錯誤。",
+    "retry": "重試",
+    "home": "返回首頁",
+    "errorCode": "錯誤代碼：{code}"
   },
   "photoTemplates": {
     "photo-sage": {
