@@ -95,6 +95,7 @@ sql:
       - "migrations/0002_guest_and_mcp.sql"
       - "migrations/0003_supabase_rls_lockdown.sql"
       - "migrations/0004_refresh_token_families.sql"
+      - "migrations/0009_account_identity.sql"
     queries: "internal/modules/document/infra/queries.sql"
     gen:
       go:

@@ -21,6 +21,9 @@ func (stubHasher) Compare(hashed, raw string) bool { return hashed == "pw:"+raw 
 type memDocRepo struct {
 	docs        map[uuid.UUID]domain.Document
 	lockedReads int
+	// owner is the username the documents are served under, and former a name
+	// the owner had; empty owner serves any name.
+	owner, former string
 }
 
 func (r *memDocRepo) ListByUser(_ context.Context, userID uuid.UUID, _ bool) ([]domain.Document, error) {
@@ -87,13 +90,21 @@ func (r *memDocRepo) TransferOwnership(_ context.Context, fromUserID, toUserID u
 	}
 	return nil
 }
-func (r *memDocRepo) GetPublicBySlug(_ context.Context, _, slug string) (domain.Document, error) {
+func (r *memDocRepo) GetPublicBySlug(_ context.Context, username, slug string) (domain.Document, error) {
 	for _, d := range r.docs {
-		if d.Slug == slug && d.IsPublic {
+		if d.Slug == slug && d.IsPublic && (r.owner == "" || username == r.owner) {
 			return d, nil
 		}
 	}
 	return domain.Document{}, errs.NotFound("NOT_FOUND", "not found")
+}
+func (r *memDocRepo) CurrentUsernameForPublicDocument(_ context.Context, formerUsername, slug string) (string, error) {
+	for _, d := range r.docs {
+		if d.Slug == slug && d.IsPublic && formerUsername == r.former {
+			return r.owner, nil
+		}
+	}
+	return "", errs.NotFound("NOT_FOUND", "not found")
 }
 func (r *memDocRepo) IncrementViewCount(_ context.Context, docID uuid.UUID) error {
 	d := r.docs[docID]

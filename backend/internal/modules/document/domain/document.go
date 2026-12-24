@@ -140,8 +140,12 @@ type DocumentPatch struct {
 	IsPublic          *bool
 	ClearSharePass    bool
 	SharePasswordHash *string
+	// EmailUnconfirmed refuses making a private document public.
+	EmailUnconfirmed bool
 }
 
+// ApplyPatch is the only way a document becomes public: new, imported and
+// duplicated documents are private.
 func (d *Document) ApplyPatch(p DocumentPatch) error {
 	if p.Title != nil {
 		clean := strings.TrimSpace(*p.Title)
@@ -180,6 +184,9 @@ func (d *Document) ApplyPatch(p DocumentPatch) error {
 		d.Content = p.Content
 	}
 	if p.IsPublic != nil {
+		if *p.IsPublic && !d.IsPublic && p.EmailUnconfirmed {
+			return errs.Forbidden("EMAIL_NOT_VERIFIED", "Confirm your email address to publish public CV links", nil)
+		}
 		d.IsPublic = *p.IsPublic
 	}
 	if p.ClearSharePass {
@@ -229,6 +236,14 @@ func (d Document) AuthorizePublicAccess(password string, verifier SharePasswordH
 		}
 	}
 	return nil
+}
+
+// UsernameChanged answers a public link that names a former username of the
+// document's owner.
+func UsernameChanged(current string) error {
+	err := errs.NotFound("USERNAME_CHANGED", "This profile has a new username")
+	err.Meta = map[string]any{"username": current}
+	return err
 }
 
 // MaxVersionsPerDocument bounds the stored version history of one document.
@@ -315,6 +330,12 @@ type SharePasswordHasher interface {
 	Compare(hashed, raw string) bool
 }
 
+// EmailConfirmation says whether a user must confirm their email address
+// before publishing.
+type EmailConfirmation interface {
+	EmailConfirmationRequired(ctx context.Context, userID uuid.UUID) (bool, error)
+}
+
 type DocumentRepository interface {
 	ListByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]Document, error)
 	// ListSummariesByUser is ListByUser without Content and DesignConfig (list views).
@@ -329,6 +350,10 @@ type DocumentRepository interface {
 	Restore(ctx context.Context, userID, docID uuid.UUID) (Document, error)
 	TransferOwnership(ctx context.Context, fromUserID, toUserID uuid.UUID) error
 	GetPublicBySlug(ctx context.Context, username, slug string) (Document, error)
+	// CurrentUsernameForPublicDocument returns the username now held by the
+	// user who had formerUsername, when they have a public document with slug.
+	// NotFound otherwise, and whenever someone holds formerUsername now.
+	CurrentUsernameForPublicDocument(ctx context.Context, formerUsername, slug string) (string, error)
 	IncrementViewCount(ctx context.Context, docID uuid.UUID) error
 }
 

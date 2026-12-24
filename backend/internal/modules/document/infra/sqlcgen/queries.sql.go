@@ -145,6 +145,30 @@ func (q *Queries) DocumentSlugExistsForUser(ctx context.Context, arg DocumentSlu
 	return exists, err
 }
 
+const getCurrentUsernameForPublicDocument = `-- name: GetCurrentUsernameForPublicDocument :one
+SELECT u.username
+FROM former_usernames f
+JOIN users u ON u.id = f.user_id
+JOIN documents d ON d.user_id = u.id
+WHERE f.username = $1 AND d.slug = $2
+    AND d.is_public = TRUE AND d.deleted_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM users h WHERE h.username = f.username)
+LIMIT 1
+`
+
+type GetCurrentUsernameForPublicDocumentParams struct {
+	FormerUsername string
+	Slug           string
+}
+
+// A name somebody holds now is not a former name, even while its row remains.
+func (q *Queries) GetCurrentUsernameForPublicDocument(ctx context.Context, arg GetCurrentUsernameForPublicDocumentParams) (string, error) {
+	row := q.db.QueryRow(ctx, getCurrentUsernameForPublicDocument, arg.FormerUsername, arg.Slug)
+	var username string
+	err := row.Scan(&username)
+	return username, err
+}
+
 const getDocumentByID = `-- name: GetDocumentByID :one
 SELECT
     id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,

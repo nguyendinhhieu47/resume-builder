@@ -37,6 +37,8 @@ type Service struct {
 	docs     domain.DocumentRepository
 	versions domain.VersionRepository
 	hasher   domain.SharePasswordHasher
+	// confirmation is nil when publishing needs no confirmed email address.
+	confirmation domain.EmailConfirmation
 }
 
 func NewService(
@@ -51,6 +53,13 @@ func NewService(
 		versions: versions,
 		hasher:   hasher,
 	}
+}
+
+// WithEmailConfirmation keeps users with an unconfirmed email address from
+// publishing.
+func (s *Service) WithEmailConfirmation(confirmation domain.EmailConfirmation) *Service {
+	s.confirmation = confirmation
+	return s
 }
 
 // Every use case keyed by a user runs inside s.uow.WithinUserTransaction (reads
@@ -200,6 +209,15 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 			}
 			patch.SharePasswordHash = &hashed
 		}
+	}
+
+	// Asked before the transaction; ApplyPatch decides against the locked row.
+	if s.confirmation != nil && cmd.IsPublic != nil && *cmd.IsPublic {
+		required, err := s.confirmation.EmailConfirmationRequired(ctx, userID)
+		if err != nil {
+			return domain.Document{}, nil, err
+		}
+		patch.EmailUnconfirmed = required
 	}
 
 	var updated domain.Document
@@ -369,6 +387,15 @@ func (s *Service) RestoreVersion(ctx context.Context, userID, docID, versionID u
 
 func (s *Service) GetPublic(ctx context.Context, username, slug, password string) (domain.Document, error) {
 	doc, err := s.docs.GetPublicBySlug(ctx, username, slug)
+	if errs.IsKind(err, errs.KindNotFound) {
+		current, lookupErr := s.docs.CurrentUsernameForPublicDocument(ctx, username, slug)
+		if lookupErr == nil {
+			return domain.Document{}, domain.UsernameChanged(current)
+		}
+		if !errs.IsKind(lookupErr, errs.KindNotFound) {
+			return domain.Document{}, lookupErr
+		}
+	}
 	if err != nil {
 		return domain.Document{}, err
 	}

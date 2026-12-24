@@ -154,7 +154,8 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		WithAgentAccess(agentTokenRepo).
 		WithUsernames(idinfra.NewPostgresUsernameRepo(pool)).
 		WithStoredResponses(idemStore)
-	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher)
+	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher).
+		WithEmailConfirmation(identitySvc)
 	trackerSvc := trackerapp.NewService(txManager, appRepo, docOwnerCheck)
 	agentSvc := agentapp.NewService(txManager, agentTokenRepo, agentAuditRepo, docOwnerCheck)
 	aiSvc := aiapp.NewService(aiGateway, aiapp.ProviderDefaults{

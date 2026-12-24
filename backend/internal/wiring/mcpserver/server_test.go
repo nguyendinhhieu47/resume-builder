@@ -97,6 +97,9 @@ func (r *stubDocRepo) TransferOwnership(context.Context, uuid.UUID, uuid.UUID) e
 func (r *stubDocRepo) GetPublicBySlug(context.Context, string, string) (docdomain.Document, error) {
 	return docdomain.Document{}, errs.NotFound("NOT_FOUND", "not found")
 }
+func (r *stubDocRepo) CurrentUsernameForPublicDocument(context.Context, string, string) (string, error) {
+	return "", errs.NotFound("NOT_FOUND", "not found")
+}
 func (r *stubDocRepo) IncrementViewCount(context.Context, uuid.UUID) error { return nil }
 
 type stubVerRepo struct {

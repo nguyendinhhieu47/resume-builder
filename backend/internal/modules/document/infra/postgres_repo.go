@@ -304,6 +304,17 @@ func (r *PostgresDocumentRepo) GetPublicBySlug(ctx context.Context, username, sl
 	return doc, nil
 }
 
+func (r *PostgresDocumentRepo) CurrentUsernameForPublicDocument(ctx context.Context, formerUsername, slug string) (string, error) {
+	current, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).GetCurrentUsernameForPublicDocument(ctx, sqlcgen.GetCurrentUsernameForPublicDocumentParams{
+		FormerUsername: formerUsername,
+		Slug:           slug,
+	})
+	if err != nil {
+		return "", mapDocumentError(err)
+	}
+	return current, nil
+}
+
 func (r *PostgresDocumentRepo) IncrementViewCount(ctx context.Context, docID uuid.UUID) error {
 	return sqlcgen.New(postgres.Executor(ctx, r.pool)).IncrementDocumentViewCount(ctx, docID)
 }

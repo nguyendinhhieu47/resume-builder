@@ -138,6 +138,17 @@ JOIN users u ON u.id = d.user_id
 WHERE u.username = $1 AND d.slug = $2 AND d.is_public = TRUE AND d.deleted_at IS NULL
 LIMIT 1;
 
+-- name: GetCurrentUsernameForPublicDocument :one
+-- A name somebody holds now is not a former name, even while its row remains.
+SELECT u.username
+FROM former_usernames f
+JOIN users u ON u.id = f.user_id
+JOIN documents d ON d.user_id = u.id
+WHERE f.username = sqlc.arg(former_username) AND d.slug = sqlc.arg(slug)
+    AND d.is_public = TRUE AND d.deleted_at IS NULL
+    AND NOT EXISTS (SELECT 1 FROM users h WHERE h.username = f.username)
+LIMIT 1;
+
 -- name: IncrementDocumentViewCount :exec
 UPDATE documents
 SET view_count = view_count + 1
