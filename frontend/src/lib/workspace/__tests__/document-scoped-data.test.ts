@@ -42,15 +42,56 @@ test('moving a document carries its snapshots, job description, chat and draft',
   });
 });
 
-test('moving never overwrites data the target document already has', async () => {
+test('when both ids hold data, versions and chats are joined and the open CV\'s text wins', async () => {
   await withBrowser('', () => {
-    writeScopedRaw(jdOf('old'), 'old jd');
-    writeScopedRaw(jdOf('new'), 'new jd');
+    const v = (id: string, day: number) => ({ id, createdAt: `2026-12-0${day}T00:00:00.000Z` });
+    writeScopedJson(versionsOf('old'), [v('late', 4), v('both', 2)]);
+    writeScopedJson(versionsOf('new'), [v('mid', 3), v('both', 2), v('first', 1)]);
+    writeScopedRaw(jdOf('old'), 'revised jd');
+    writeScopedRaw(jdOf('new'), 'jd moved by the import');
+    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, {
+      old: [{ id: 'm1' }, { id: 'm2' }],
+      new: [{ id: 'm0' }, { id: 'm1' }],
+    });
     writeScopedJson(WORKSPACE_KEYS.activeDraft, { id: 'someone-else' });
+
     moveDocumentScopedData('old', 'new');
-    assert.equal(readScopedRaw(jdOf('new')), 'new jd');
-    assert.equal(readScopedRaw(jdOf('old')), 'old jd');
+
+    const ids = readScopedJson<Array<{ id: string }>>(versionsOf('new'), []).map((x) => x.id);
+    assert.deepEqual(ids, ['late', 'mid', 'both', 'first']);
+    assert.equal(readScopedRaw(jdOf('new')), 'revised jd');
+    assert.equal(readScopedRaw(versionsOf('old')), null);
+    assert.equal(readScopedRaw(jdOf('old')), null);
+    assert.deepEqual(readScopedJson(WORKSPACE_KEYS.aiChatHistory, null), {
+      new: [{ id: 'm0' }, { id: 'm1' }, { id: 'm2' }],
+    });
     assert.deepEqual(readScopedJson(WORKSPACE_KEYS.activeDraft, null), { id: 'someone-else' });
+  });
+});
+
+test('a join that cannot be written leaves both ids as they were', async () => {
+  await withBrowser('', ({ localStorage }) => {
+    writeScopedJson(versionsOf('old'), [{ id: 'a' }]);
+    writeScopedJson(versionsOf('new'), [{ id: 'b' }]);
+    const realSet = localStorage.setItem.bind(localStorage);
+    localStorage.setItem = (key, value) => {
+      if (key.endsWith(':new')) throw new Error('full');
+      realSet(key, value);
+    };
+    moveDocumentScopedData('old', 'new');
+    assert.deepEqual(readScopedJson(versionsOf('old'), null), [{ id: 'a' }]);
+    assert.deepEqual(readScopedJson(versionsOf('new'), null), [{ id: 'b' }]);
+  });
+});
+
+test('a moved draft is based on the server copy it became', async () => {
+  await withBrowser('', () => {
+    writeScopedJson(WORKSPACE_KEYS.activeDraft, { id: 'old', serverUpdatedAt: null });
+    moveDocumentScopedData('old', 'new', '2026-12-02T00:00:00.000Z');
+    assert.deepEqual(readScopedJson(WORKSPACE_KEYS.activeDraft, null), {
+      id: 'new',
+      serverUpdatedAt: '2026-12-02T00:00:00.000Z',
+    });
   });
 });
 

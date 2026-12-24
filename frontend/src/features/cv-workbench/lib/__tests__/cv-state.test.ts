@@ -89,6 +89,13 @@ test('cvHistoryReducer tracks dirty flag, undo, redo, and markSaved cleanly', ()
   assert.equal(state.dirty, false);
 });
 
+test('markUnsaved asks for a save without touching the content or its history', () => {
+  const state = createInitialHistoryState(BLANK_CV);
+  const next = cvHistoryReducer(state, { __op: 'markUnsaved' });
+  assert.deepEqual(next, { ...state, dirty: true });
+  assert.equal(cvHistoryReducer(next, { __op: 'markUnsaved' }), next);
+});
+
 test('markSaved for an older snapshot leaves a newer edit unsaved', () => {
   let state = cvHistoryReducer(createInitialHistoryState(BLANK_CV), { __op: 'hydrate' });
   state = cvHistoryReducer(state, (prev) => ({ ...prev, title: 'first' }));

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { CvDetail } from '../../../../contracts/cv.contract.ts';
+import { UNKNOWN_SERVER_VERSION } from '../../../../lib/workspace/local-edits.ts';
 import { pickNewerDraft, pickNewestDraft, type DraftRecord } from '../draft-recovery.ts';
 import { documentFingerprint } from '../document-sync.ts';
 
@@ -114,4 +115,38 @@ test('key order from the database does not make an identical draft look edited',
     draftSavedAt: '2026-02-01T00:00:00.000Z',
   };
   assert.equal(pickNewerDraft(server, local).useLocal, false);
+});
+
+test('an unsent draft older than the server copy is opened on its own base, so the user is asked', () => {
+  // A rename on the dashboard, somebody else's save, or a device clock that is behind.
+  const server = cv({ updatedAt: '2026-01-05T00:00:00.000Z' }, 'Later on server');
+  const base = '2026-01-02T00:00:00.000Z';
+  const local: DraftRecord = {
+    ...cv({}, 'Edited offline'),
+    draftSavedAt: '2026-01-04T00:00:00.000Z',
+    serverUpdatedAt: base,
+    unsent: true,
+  };
+  const out = pickNewerDraft(server, local);
+  assert.equal(out.useLocal, true);
+  assert.equal(out.cv.content.personalInfo.fullName, 'Edited offline');
+  assert.equal(out.baseUpdatedAt, base);
+  assert.equal(pickNewerDraft(server, { ...local, draftSavedAt: undefined }).useLocal, true);
+});
+
+test('an unsent draft of unknown origin never passes as based on the server copy', () => {
+  const local: DraftRecord = { ...cv({}, 'Mine'), serverUpdatedAt: null, unsent: true };
+  const out = pickNewerDraft(cv(), local);
+  assert.equal(out.useLocal, true);
+  assert.equal(out.baseUpdatedAt, UNKNOWN_SERVER_VERSION);
+});
+
+test('a draft the server has taken never hides what came later, whatever the clocks say', () => {
+  const local: DraftRecord = {
+    ...cv({}, 'Saved by us'),
+    draftSavedAt: '2026-06-01T00:00:00.000Z',
+    serverUpdatedAt: '2026-01-01T00:00:00.000Z',
+    unsent: false,
+  };
+  assert.equal(pickNewerDraft(cv(), local).useLocal, false);
 });

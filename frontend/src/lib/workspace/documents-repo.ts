@@ -1,7 +1,15 @@
 import type { CvContent, CvVersionSnapshot, DesignConfig } from '@/contracts/cv.contract';
 import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
-import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
+import { ensureSession } from '@/lib/auth/ensure-session';
+import { findDocumentMove, resolveMigratedDocumentId } from './document-moves';
+import {
+  applyUnsentPatch,
+  keepUnsentEdits,
+  patchUnsentDraft,
+  UNKNOWN_SERVER_VERSION,
+  withUnsentEdit,
+} from './local-edits';
 import {
   hasActiveClientSession,
   hasRegisteredSession,
@@ -12,13 +20,28 @@ import {
   type StoredDocumentSummary,
 } from './types';
 import {
+  getWorkspaceScope,
   isGuestOwnedDocument,
   readScopedJson,
+  registerWorkspaceCleanupHook,
   WORKSPACE_KEYS,
   writeScopedJson,
 } from './storage';
 
+export { serverUpdatedAtOf } from './local-edits';
+
 const LEGACY_DOCS_KEY = 'ezcv_documents_v1';
+
+/** Counts clearings (sign-out), so that a late answer does not write a CV back. */
+let cleared = 0;
+registerWorkspaceCleanupHook(() => {
+  cleared += 1;
+});
+const workspaceStamp = () => `${cleared} ${getWorkspaceScope().prefix}`;
+
+/** Per document, the number of the last content save that started; answers can overtake. */
+const lastContentSave = new Map<string, number>();
+let contentSaves = 0;
 
 export function getLocalDocuments(): StoredDocumentRecord[] {
   const parsed = readScopedJson<unknown>(WORKSPACE_KEYS.documents, []);
@@ -58,29 +81,36 @@ export function saveLocalDocuments(docs: StoredDocumentRecord[]): boolean {
   return writeScopedJson(WORKSPACE_KEYS.documents, docs);
 }
 
-/** The `updatedAt` the server gave this record, or null when the server never had it. */
-export function serverUpdatedAtOf(doc: StoredDocumentRecord): string | null {
-  return doc.localEdit ? doc.localEdit.serverUpdatedAt : doc.updatedAt;
-}
-
-/** The server's records, except where this browser holds a later change it could not send. */
-function keepUnsentEdits(
-  items: StoredDocumentRecord[],
-  local: StoredDocumentRecord[]
-): StoredDocumentRecord[] {
-  const unsent = new Map(local.filter((d) => d.localEdit).map((d) => [d.id, d]));
-  return items.map((item) => {
-    const mine = unsent.get(item.id);
-    return mine && Date.parse(mine.updatedAt) > Date.parse(item.updatedAt) ? mine : item;
-  });
-}
-
-export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
+function putLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
   const docs = getLocalDocuments();
   const idx = docs.findIndex((d) => d.id === doc.id);
   const next = idx >= 0 ? docs.map((d, i) => (i === idx ? doc : d)) : [doc, ...docs];
   saveLocalDocuments(next);
   return doc;
+}
+
+/** Replaces the local record, unsent changes included; a save still running is outdated by it. */
+export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
+  lastContentSave.set(doc.id, ++contentSaves);
+  return putLocalDocument(doc);
+}
+
+/** Takes over what the server has, except the user's unsent changes. Returns the local record. */
+export function refreshLocalDocument(
+  doc: StoredDocumentRecord,
+  sent?: WorkspaceDocumentPatch
+): StoredDocumentRecord {
+  const mine = getLocalDocuments().find((d) => d.id === doc.id);
+  const next = withUnsentEdit(doc, mine, sent);
+  if (sent) patchUnsentDraft(mine, next, sent);
+  return putLocalDocument(next);
+}
+
+/** The server turned out to have this content already: nothing is unsent any more. */
+export function settleLocalEdit(id: string, serverUpdatedAt: string): void {
+  const mine = getLocalDocuments().find((d) => d.id === id);
+  if (!mine?.localEdit) return;
+  putLocalDocument({ ...mine, updatedAt: serverUpdatedAt, localEdit: undefined });
 }
 
 export async function fetchWorkspaceDocuments(includeTrash = false): Promise<StoredDocumentRecord[]> {
@@ -151,18 +181,17 @@ export function fetchServerDocument(id: string): Promise<StoredDocumentRecord> {
   });
 }
 
+/** What the user last had: the server's copy, or this browser's when it holds unsent changes. */
 export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {
+  const docId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
     try {
-      const doc = await apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
-        cache: 'no-store',
-      });
-      return upsertLocalDocument(doc);
+      return refreshLocalDocument(await fetchServerDocument(docId));
     } catch {
       // Fall through to local mirror
     }
   }
-  return getLocalDocuments().find((d) => d.id === id) ?? null;
+  return getLocalDocuments().find((d) => d.id === docId) ?? null;
 }
 
 export async function createWorkspaceDocument(params: {
@@ -251,7 +280,8 @@ export type WorkspaceDocumentPatch = Partial<{
   content: CvContent | CoverLetterContent;
   isPublic: boolean;
   sharePassword: string;
-  expectedUpdatedAt: string;
+  /** The server version the change is based on; null: compare, but no version is known. */
+  expectedUpdatedAt: string | null;
 }>;
 
 export interface DocumentSaveResult {
@@ -275,23 +305,53 @@ export async function saveWorkspaceDocument(
 ): Promise<DocumentSaveResult> {
   // The unload/keepalive path must fire immediately; never await a session refresh there.
   if (!options?.keepalive) await ensureSession();
-  const targetId = resolveMigratedDocumentId(id);
+  const move = findDocumentMove(id);
+  const targetId = move?.to ?? id;
+  // A timestamp known for the old id says nothing about the imported copy; its own one does.
+  const change =
+    move && patch.expectedUpdatedAt !== undefined
+      ? { ...patch, expectedUpdatedAt: move.updatedAt }
+      : patch;
+  const savesContent = patch.content !== undefined;
+  const saveNumber = savesContent ? ++contentSaves : 0;
+  if (savesContent) lastContentSave.set(targetId, saveNumber);
+  const isNewest = () => lastContentSave.get(targetId) === saveNumber;
+  const workspace = workspaceStamp();
+  const keepLocally = (): { document: StoredDocumentRecord | null; stored: boolean } => {
+    if (workspaceStamp() !== workspace) return { document: null, stored: false };
+    const docs = getLocalDocuments();
+    const existing = docs.find((d) => d.id === targetId);
+    const next = applyUnsentPatch(targetId, existing, change);
+    if (!next) return { document: null, stored: false };
+    const stored = saveLocalDocuments(
+      existing ? docs.map((d) => (d === existing ? next : d)) : [next, ...docs]
+    );
+    if (!savesContent) patchUnsentDraft(existing, next, patch);
+    return { document: next, stored };
+  };
   const hasSession = hasActiveClientSession();
   let httpStatus: number | null = null;
   if (hasSession) {
-    // A timestamp known for the old id says nothing about the imported copy.
-    const body = targetId === id ? patch : { ...patch, expectedUpdatedAt: undefined };
     try {
       const updated = await apiClient<StoredDocumentRecord>(
         `/documents/${encodeURIComponent(targetId)}`,
         {
           method: 'PATCH',
-          body,
+          body:
+            change.expectedUpdatedAt === null
+              ? { ...change, expectedUpdatedAt: UNKNOWN_SERVER_VERSION }
+              : change,
           keepalive: options?.keepalive,
         }
       );
+      if (workspaceStamp() === workspace) {
+        // Sending the content sends every unsent change with it.
+        if (savesContent && isNewest()) upsertLocalDocument(updated);
+        // An older save that lands late says nothing about the edit made after it.
+        else refreshLocalDocument(updated, savesContent ? undefined : patch);
+      }
       return {
-        document: upsertLocalDocument(updated),
+        document: updated,
         documentId: targetId,
         source: 'server',
         stored: true,
@@ -307,6 +367,7 @@ export async function saveWorkspaceDocument(
           err.status === 404 ||
           err.status === 409)
       ) {
+        if (savesContent && isNewest()) keepLocally();
         throw err;
       }
       if (err instanceof ApiError) httpStatus = err.status;
@@ -315,30 +376,9 @@ export async function saveWorkspaceDocument(
   }
 
   const local = { documentId: targetId, source: 'local', hasSession, httpStatus } as const;
-  const docs = getLocalDocuments();
-  const existing = docs.find((d) => d.id === targetId);
-  if (!existing) return { ...local, document: null, stored: false };
-
-  const next: StoredDocumentRecord = {
-    ...existing,
-    ...(patch.title !== undefined ? { title: patch.title } : {}),
-    ...(patch.slug !== undefined ? { slug: patch.slug } : {}),
-    ...(patch.templateId !== undefined ? { templateId: patch.templateId } : {}),
-    ...(patch.status !== undefined ? { status: patch.status } : {}),
-    ...(patch.atsScore !== undefined ? { atsScore: patch.atsScore } : {}),
-    ...(patch.designConfig !== undefined ? { designConfig: patch.designConfig } : {}),
-    ...(patch.content !== undefined ? { content: patch.content } : {}),
-    ...(patch.isPublic !== undefined ? { isPublic: patch.isPublic } : {}),
-    ...(patch.sharePassword !== undefined
-      ? {
-          hasSharePassword: patch.sharePassword.length > 0,
-        }
-      : {}),
-    updatedAt: new Date().toISOString(),
-    localEdit: { serverUpdatedAt: serverUpdatedAtOf(existing) },
-  };
-  const stored = saveLocalDocuments(docs.map((d) => (d === existing ? next : d)));
-  return { ...local, document: next, stored };
+  // A newer save of the same document already took care of its own, later content.
+  if (savesContent && !isNewest()) return { ...local, document: null, stored: false };
+  return { ...local, ...keepLocally() };
 }
 
 export async function updateWorkspaceDocument(
@@ -425,7 +465,7 @@ export async function restoreDocumentVersionRemote(
     `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(versionId)}/restore`,
     { method: 'POST' }
   );
-  return upsertLocalDocument(restored);
+  return refreshLocalDocument(restored);
 }
 
 export async function fetchDocumentVersionsRemote(docId: string): Promise<CvVersionSnapshot[]> {

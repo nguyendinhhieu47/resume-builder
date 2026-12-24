@@ -34,8 +34,12 @@ export interface WriteLog {
   /** The server answered that it did not save it. */
   refused: (fingerprint: string) => void;
   has: (fingerprint: string) => boolean;
+  /** The last one the server is known to have taken. */
+  isConfirmed: (fingerprint: string) => boolean;
   /** Writes that may be on the server without us knowing. */
   pending: () => string[];
+  /** Writes the last visit left without an answer. */
+  restore: (fingerprints: readonly string[]) => void;
 }
 
 /** A lost write older than this many later ones cannot be what the server has. */
@@ -58,7 +62,11 @@ export function createWriteLog(): WriteLog {
     lost: (fp) => void open.set(fp, 'lost'),
     refused: (fp) => void open.delete(fp),
     has: (fp) => fp === lastConfirmed || open.has(fp),
+    isConfirmed: (fp) => fp === lastConfirmed,
     pending: () => [...open.keys()],
+    restore: (fps) => {
+      for (const fp of fps) if (!open.has(fp)) open.set(fp, 'lost');
+    },
   };
 }
 

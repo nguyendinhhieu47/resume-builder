@@ -13,6 +13,7 @@ const RESEND: SaveOutcome = { ...LOCAL, resend: true };
 function setup() {
   let value = 'v1';
   let unsaved = true;
+  let versionKnown = true;
   const sent: Array<{ value: string; keepalive: boolean; answer: (o: SaveOutcome) => void }> = [];
   const settled: string[] = [];
   const starts: boolean[] = [];
@@ -23,6 +24,7 @@ function setup() {
   const queue = createSaveQueue<string>({
     read: () => value,
     hasUnsaved: () => unsaved,
+    canOverlap: () => versionKnown,
     send: (snapshot, { keepalive }) =>
       new Promise((resolve) => {
         open += 1;
@@ -61,6 +63,9 @@ function setup() {
     answer: async (i: number, o: SaveOutcome) => {
       sent[i].answer(o);
       await new Promise((r) => setImmediate(r));
+    },
+    forgetVersion: () => {
+      versionKnown = false;
     },
     delays: () => [...timers.values()].map((t) => t.ms),
     fire: () => {
@@ -192,4 +197,17 @@ test('cancel drops the retry and any waiting resend', async () => {
   await s.answer(0, LOCAL);
   assert.equal(s.sent.length, 1);
   assert.deepEqual(s.delays(), []);
+});
+
+test('without a server version the page-hide save waits, so the older one cannot land last', async () => {
+  const s = setup();
+  s.forgetVersion();
+  s.queue.request();
+  s.edit('v2');
+  s.queue.flush();
+  assert.deepEqual(s.sent.map((c) => c.value), ['v1'], 'the server could not tell the order');
+  await s.answer(0, SAVED);
+  assert.deepEqual(s.sent.map((c) => c.value), ['v1', 'v2']);
+  await s.answer(1, SAVED);
+  assert.deepEqual(s.settled, ['v1:saved', 'v2:saved']);
 });

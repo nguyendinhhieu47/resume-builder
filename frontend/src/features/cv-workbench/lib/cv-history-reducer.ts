@@ -57,6 +57,8 @@ export type CvHistoryAction =
   | { __op: 'remoteSync'; cv: CvDetail }
   /** With `cv`, only when that snapshot is still the current one; a newer edit stays unsaved. */
   | { __op: 'markSaved'; cv?: CvDetail }
+  /** The content on screen is not where it should be saved; the autosave sends it. */
+  | { __op: 'markUnsaved' }
   | { __op: 'coalesce'; key: string; now?: number; updater: (prev: CvDetail) => CvDetail };
 
 function isSpecialAction(a: CvHistoryAction): a is Extract<CvHistoryAction, { __op: string }> {
@@ -101,6 +103,8 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
       case 'markSaved':
         if (action.cv && action.cv !== state.current) return state;
         return state.dirty ? { ...state, dirty: false } : state;
+      case 'markUnsaved':
+        return state.dirty ? state : { ...state, dirty: true };
       case 'undo': {
         if (state.past.length === 0) return state;
         const previous = state.past[state.past.length - 1];

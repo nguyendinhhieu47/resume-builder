@@ -10,6 +10,11 @@ export interface SaveQueueDeps<T> {
   /** The newest content. */
   read: () => T;
   hasUnsaved: () => boolean;
+  /**
+   * Whether the server can refuse the later one of two overlapping requests. Without a known
+   * server version it takes both, and the older content could land last.
+   */
+  canOverlap: () => boolean;
   /** Must resolve, never reject. */
   send: (snapshot: T, opts: { keepalive: boolean }) => Promise<SaveOutcome>;
   /** `background` is true for retries nobody asked for. */
@@ -26,7 +31,7 @@ export interface SaveQueue {
   retry: () => void;
   /** The connection is back. */
   online: () => void;
-  /** The page may be about to close: send now, even over a running request. */
+  /** The page may be about to close: send now, over a running request when that is safe. */
   flush: () => void;
   /** Forget the planned retry and anything waiting (the workspace was cleared). */
   cancel: () => void;
@@ -117,6 +122,7 @@ export function createSaveQueue<T>(deps: SaveQueueDeps<T>): SaveQueue {
       // The running request may die with the page. If the page lives on, the queue sends the
       // newest content after it anyway, so a refusal of this overlapping one does not matter.
       waiting = true;
+      if (!deps.canOverlap()) return;
       const snapshot = deps.read();
       void deps.send(snapshot, { keepalive: true }).then((outcome) => {
         if (outcome.status === 'saved') deps.onSettled(snapshot, outcome);

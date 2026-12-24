@@ -18,6 +18,7 @@ import {
   WORKSPACE_KEYS,
   writeScopedJson,
 } from '@/lib/workspace/storage';
+import { recordDocumentMoves, type DocumentMove } from '@/lib/workspace/document-moves';
 import {
   payloadFingerprint,
   resolveImportKey,
@@ -35,11 +36,6 @@ export interface GuestMarker {
 
 let bootstrapInFlight: Promise<boolean> | null = null;
 let migrationInFlight: Promise<void> | null = null;
-const migratedIdMap = new Map<string, string>();
-
-export function resolveMigratedDocumentId(id: string): string {
-  return migratedIdMap.get(id) ?? id;
-}
 
 export function notifySessionChanged(): void {
   if (typeof window !== 'undefined') {
@@ -111,13 +107,16 @@ async function migrateLocalDocumentsOnce(): Promise<void> {
           const json = (await res.json().catch(() => null)) as { items?: StoredDocumentRecord[] } | null;
           if (json?.items && Array.isArray(json.items)) {
             const count = Math.min(activeDocs.length, json.items.length);
+            const moves: DocumentMove[] = [];
             for (let i = 0; i < count; i++) {
-              if (activeDocs[i]?.id && json.items[i]?.id) {
-                migratedIdMap.set(activeDocs[i].id, json.items[i].id);
-                moveDocumentScopedData(activeDocs[i].id, json.items[i].id);
-              }
+              const { id: to, updatedAt } = json.items[i];
+              if (!activeDocs[i]?.id || !to) continue;
+              moves.push({ id: activeDocs[i].id, to, updatedAt: updatedAt ?? null });
+              moveDocumentScopedData(activeDocs[i].id, to, updatedAt);
             }
             writeScopedJson(WORKSPACE_KEYS.documents, [...json.items, ...trashedLocal]);
+            // Last: an open editor takes over the new id while it is told.
+            recordDocumentMoves(moves);
           }
         }
         window.localStorage.setItem(LOCAL_MIGRATED_KEY, currentGuestId);

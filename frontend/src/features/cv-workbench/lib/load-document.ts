@@ -7,15 +7,17 @@
 import type { CvDetail } from '@/contracts/cv.contract';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
 import {
-  fetchWorkspaceDocumentById,
+  fetchServerDocument,
   getLocalDocuments,
   hasActiveClientSession,
   readScopedJson,
+  refreshLocalDocument,
+  settleLocalEdit,
   toCvDetail,
   WORKSPACE_KEYS,
 } from '@/lib/workspace-store';
-import { isNewerTimestamp, lastSeenServerVersion } from './document-sync';
-import { pickNewestDraft, type DraftRecord } from './draft-recovery';
+import { documentFingerprint, isNewerTimestamp, lastSeenServerVersion } from './document-sync';
+import { pickNewerDraft, pickNewestDraft, type DraftRecord } from './draft-recovery';
 import { SAMPLE_CV_DATA } from './sample-data';
 
 export interface LoadedDocument {
@@ -27,6 +29,8 @@ export interface LoadedDocument {
   unsaved: boolean;
   /** The document exists under this id, or should, but no copy could be reached. */
   missing: boolean;
+  /** Fingerprints of saves the last visit sent without getting an answer. */
+  pendingWrites?: string[];
 }
 
 export async function loadBuilderDocument(input: {
@@ -52,15 +56,21 @@ export async function loadBuilderDocument(input: {
     };
   }
 
-  // Read before any fetch: loading the server copy replaces this record.
   const unsent = getLocalDocuments().find((d) => d.id === docId && d.localEdit);
+  const pendingWrites = draft?.id === docId ? draft.pendingWrites : undefined;
+  /** `stored` is what the server has, or had when this browser last asked. */
   const recover = (stored: CvDetail): LoadedDocument => {
+    const mine = unsent && toCvDetail(unsent, stored);
+    if (mine && documentFingerprint(mine) === documentFingerprint(stored)) {
+      settleLocalEdit(docId, stored.updatedAt);
+    }
     const picked = pickNewestDraft(stored, [
       draft,
-      unsent && {
-        ...toCvDetail(unsent, stored),
+      mine && {
+        ...mine,
         draftSavedAt: unsent.updatedAt,
         serverUpdatedAt: unsent.localEdit?.serverUpdatedAt,
+        unsent: true,
       },
     ]);
     return {
@@ -68,6 +78,7 @@ export async function loadBuilderDocument(input: {
       baseUpdatedAt: picked.baseUpdatedAt,
       unsaved: picked.useLocal,
       missing: false,
+      pendingWrites,
     };
   };
 
@@ -80,15 +91,27 @@ export async function loadBuilderDocument(input: {
     return recover(initialDocument);
   }
 
-  const doc = await fetchWorkspaceDocumentById(docId);
-  if (doc) {
-    const loaded = recover(toCvDetail(doc, initialCv ?? SAMPLE_CV_DATA));
-    if (!doc.localEdit) return loaded;
-    // The local copy with edits still to be sent; its `updatedAt` is not the server's.
+  const fetched = hasActiveClientSession()
+    ? await fetchServerDocument(docId).catch(() => null)
+    : null;
+  if (fetched) {
+    refreshLocalDocument(fetched);
+    return recover(toCvDetail(fetched, initialCv ?? SAMPLE_CV_DATA));
+  }
+
+  const local = getLocalDocuments().find((d) => d.id === docId);
+  if (local) {
+    const stored = toCvDetail(local, initialCv ?? SAMPLE_CV_DATA);
+    if (!local.localEdit) return recover(stored);
+    // Both copies hold edits still to be sent and carry this device's time: the later one.
+    const picked = pickNewerDraft(stored, draft && { ...draft, unsent: undefined });
+    const draftBase = picked.useLocal ? draft?.serverUpdatedAt : undefined;
     return {
-      ...loaded,
-      baseUpdatedAt: doc.localEdit.serverUpdatedAt,
-      unsaved: loaded.unsaved || hasActiveClientSession(),
+      cv: normalizeLegacyPersonalLinks(picked.cv),
+      baseUpdatedAt: draftBase === undefined ? local.localEdit.serverUpdatedAt : draftBase,
+      unsaved: picked.useLocal || hasActiveClientSession(),
+      missing: false,
+      pendingWrites,
     };
   }
 
@@ -99,6 +122,7 @@ export async function loadBuilderDocument(input: {
       baseUpdatedAt: draft.serverUpdatedAt,
       unsaved: true,
       missing: false,
+      pendingWrites,
     };
   }
   return { baseUpdatedAt: null, unsaved: false, missing: true };

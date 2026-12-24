@@ -97,3 +97,25 @@ test('the newest server version seen in this tab never goes back', () => {
   rememberServerVersion('d', '2026-12-01T00:00:00Z');
   assert.equal(lastSeenServerVersion('d'), '2026-12-02T00:00:00Z');
 });
+
+test('only the last write the server confirmed counts as confirmed', () => {
+  const log = createWriteLog();
+  log.sent('a');
+  assert.equal(log.isConfirmed('a'), false);
+  log.confirmed('a');
+  assert.equal(log.isConfirmed('a'), true);
+  log.sent('b');
+  assert.equal(log.isConfirmed('b'), false);
+  log.confirmed('b');
+  assert.equal(log.isConfirmed('a'), false);
+});
+
+test('writes left open by the last visit count as ours until a later one is confirmed', () => {
+  const log = createWriteLog();
+  log.restore(['old']);
+  assert.equal(log.has('old'), true);
+  assert.deepEqual(log.pending(), ['old']);
+  log.sent('new');
+  log.confirmed('new');
+  assert.equal(log.has('old'), false);
+});

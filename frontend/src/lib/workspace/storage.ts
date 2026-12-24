@@ -172,30 +172,75 @@ export function documentScopedKey(baseKey: string, documentId: string): string {
   return `${baseKey}:${documentId}`;
 }
 
+type Dated = { id: string; createdAt?: string };
+
+function parseList(raw: string): Dated[] | null {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as Dated[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Versions kept under both ids of one CV: all of them, newest first. */
+function joinVersions(fromRaw: string, toRaw: string): string {
+  const from = parseList(fromRaw);
+  const to = parseList(toRaw);
+  if (!from) return toRaw;
+  if (!to) return fromRaw;
+  const ids = new Set(from.map((v) => v.id));
+  const all = [...from, ...to.filter((v) => !ids.has(v.id))];
+  return JSON.stringify(
+    all.sort((a, b) => (Date.parse(b.createdAt ?? '') || 0) - (Date.parse(a.createdAt ?? '') || 0))
+  );
+}
+
 /**
  * A document got another id (first save, guest import): what the browser keeps for it follows.
- * Never overwrites data the new id already has.
+ * Where both ids hold data, versions and chats are joined, and the job description of the id
+ * that is moved wins: an open editor kept writing there. `serverUpdatedAt` is the server version
+ * the document became.
  */
-export function moveDocumentScopedData(fromId: string, toId: string): void {
+export function moveDocumentScopedData(
+  fromId: string,
+  toId: string,
+  serverUpdatedAt?: string | null
+): void {
   if (fromId === toId) return;
   for (const baseKey of [WORKSPACE_KEYS.documentVersions, WORKSPACE_KEYS.documentTargetJd]) {
     const from = documentScopedKey(baseKey, fromId);
     const to = documentScopedKey(baseKey, toId);
     const raw = readScopedRaw(from);
-    if (raw === null || readScopedRaw(to) !== null) continue;
+    if (raw === null) continue;
+    const present = readScopedRaw(to);
+    const isVersions = baseKey === WORKSPACE_KEYS.documentVersions;
+    const next = present !== null && isVersions ? joinVersions(raw, present) : raw;
     // Remove first: a nearly full storage has no room for both copies.
     removeScopedKey(from);
-    if (!writeScopedRaw(to, raw)) writeScopedRaw(from, raw);
+    if (!writeScopedRaw(to, next)) writeScopedRaw(from, raw);
   }
 
   const chats = readScopedJson<Record<string, unknown> | null>(WORKSPACE_KEYS.aiChatHistory, null);
-  if (chats && fromId in chats && !(toId in chats)) {
+  if (chats && fromId in chats) {
     const { [fromId]: chat, ...rest } = chats;
-    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, { ...rest, [toId]: chat });
+    const present = rest[toId];
+    let joined = chat;
+    if (Array.isArray(chat) && Array.isArray(present)) {
+      const ids = new Set((chat as Dated[]).map((m) => m.id));
+      joined = [...(present as Dated[]).filter((m) => !ids.has(m.id)), ...(chat as Dated[])];
+    }
+    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, { ...rest, [toId]: joined });
   }
 
   const draft = readScopedJson<{ id?: string } | null>(WORKSPACE_KEYS.activeDraft, null);
-  if (draft?.id === fromId) writeScopedJson(WORKSPACE_KEYS.activeDraft, { ...draft, id: toId });
+  if (draft?.id === fromId) {
+    writeScopedJson(WORKSPACE_KEYS.activeDraft, {
+      ...draft,
+      id: toId,
+      ...(serverUpdatedAt ? { serverUpdatedAt } : {}),
+    });
+  }
 }
 
 export function isGuestOwnedDocument(

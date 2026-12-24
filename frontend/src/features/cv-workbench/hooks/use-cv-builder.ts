@@ -8,7 +8,6 @@
 'use client';
 
 import { useState, useReducer, useMemo, useDeferredValue, useCallback, useEffect, useRef } from 'react';
-import { ApiError } from '@/lib/api-client';
 import type { AiFocusContext } from '@/contracts/ai.contract';
 import type {
   CvDetail,
@@ -32,44 +31,14 @@ import {
   getIndustryPreset,
   normalizeLegacyPersonalLinks,
 } from '@/lib/resume-presets';
-import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
-import { useAgentEvents } from '@/lib/agent-events';
-import {
-  createWorkspaceDocument,
-  fetchServerDocument,
-  moveDocumentScopedData,
-  registerWorkspaceCleanupHook,
-  saveWorkspaceDocument,
-  serverUpdatedAtOf,
-  toCvDetail,
-  upsertLocalDocument,
-  WORKSPACE_KEYS,
-  writeScopedJson,
-  type StoredDocumentRecord,
-} from '@/lib/workspace-store';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
-import { buildUnloadPatch } from '../lib/unload-patch';
-import { selectUnloadMirror } from '../lib/unload-mirror';
-import type { DraftRecord } from '../lib/draft-recovery';
-import {
-  createWriteLog,
-  documentFingerprint,
-  isNewerTimestamp,
-  rememberServerVersion,
-} from '../lib/document-sync';
-import {
-  deriveSaveStatus,
-  resolveSaveOutcome,
-  type SaveErrorKind,
-  type SaveOutcome,
-  type SaveStatus,
-} from '../lib/save-outcome';
-import { loadBuilderDocument, type LoadedDocument } from '../lib/load-document';
-import { createSaveQueue, type SaveQueue } from '../lib/save-queue';
+import type { SaveErrorKind, SaveStatus } from '../lib/save-outcome';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
 import type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
+import { useCvSave } from './use-cv-save';
 import { useCvVersions } from './use-cv-versions';
+import type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
 import { useTargetJd } from './use-target-jd';
 import { useWorkbenchUrlSync } from './use-workbench-url-sync';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
@@ -112,22 +81,12 @@ export type BuilderSectionTab =
   | 'jd-matcher';
 
 export type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
+export type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
 
 export interface PendingAiPrompt {
   id: string;
   text: string;
   autoSend: boolean;
-}
-
-export interface RemoteAgentNotice {
-  clientName: string;
-  toolName: string;
-  versionId?: string;
-}
-
-export interface PendingRemoteUpdate extends RemoteAgentNotice {
-  cv: CvDetail;
-  serverUpdatedAt?: string;
 }
 
 export interface UseCvBuilderReturn {
@@ -296,17 +255,6 @@ export interface UseCvBuilderReturn {
   resetToBlankCv: () => void;
 }
 
-const LOCAL_MIRROR_DEBOUNCE_MS = 1500;
-/** Where versions and the job description of a CV without an id are kept until it gets one. */
-const UNSAVED_DOCUMENT_KEY = 'unsaved';
-
-const LOAD_FAILED_OUTCOME: SaveOutcome = {
-  status: 'error',
-  errorKind: 'other',
-  autoRetry: false,
-  conflict: false,
-};
-
 const DEFAULT_DESIGN_BASE: DesignConfig = {
   paperSize: 'a4',
   fontSize: 10.5,
@@ -326,21 +274,7 @@ export function useCvBuilder(
     createInitialHistoryState
   );
   const { current: cv, past, future, hydrated, dirty } = historyState;
-  const [saveBusy, setSaveBusy] = useState(false);
-  const [settledSave, setSettledSave] = useState<{ cv: CvDetail; outcome: SaveOutcome } | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const settledOutcome =
-    settledSave?.cv === cv ? settledSave.outcome : loadFailed ? LOAD_FAILED_OUTCOME : null;
-  const saveStatus = deriveSaveStatus({
-    dirty: dirty || loadFailed,
-    busy: saveBusy,
-    settled: settledOutcome,
-  });
-  const saveErrorKind = saveStatus === 'error' ? (settledOutcome?.errorKind ?? 'other') : null;
-
   const [activeDocumentId, setActiveDocumentId] = useState<string | undefined>(documentId);
-  const [remoteNotice, setRemoteNotice] = useState<RemoteAgentNotice | null>(null);
-  const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
   const { versions, legacyVersions, openVersions, addVersion } = useCvVersions();
   const [activeTab, setActiveTab] = useState<BuilderSectionTab>('basics');
   const { selection, setSelection, viewMode, setViewMode } = useWorkbenchUrlSync({
@@ -351,7 +285,7 @@ export function useCvBuilder(
   });
   const [hoveredTemplateId, setHoveredTemplateId] = useState<string | null>(null);
   const [zoom, setZoom] = useState<number>(1.0);
-  const { targetJd, setTargetJd, openTargetJd, flushTargetJd, renameTargetJd } = useTargetJd();
+  const { targetJd, setTargetJd, openTargetJd, renameTargetJd } = useTargetJd();
   const [renderedPageCount, setRenderedPageCount] = useState<number>(1);
   const [aiFocusContext, setAiFocusContext] = useState<AiFocusContext | null>(null);
   const [pendingAiPrompt, setPendingAiPrompt] = useState<PendingAiPrompt | null>(null);
@@ -362,444 +296,37 @@ export function useCvBuilder(
     [deferredCv, targetJd],
   );
 
-  const dirtyRef = useRef(dirty);
   const cvRef = useRef(cv);
-  const atsScoreRef = useRef(atsResult.score);
-  // The CV the current ATS score was computed from (evaluation reads the deferred value).
-  const atsScoredCvRef = useRef(deferredCv);
-  const mirrorTimerRef = useRef<number | null>(null);
-  const pendingMirrorRef = useRef<CvDetail | null>(null);
-  // Only timestamps the server gave; a local one would make the server refuse our next save.
-  const serverUpdatedAtRef = useRef<string | null>(null);
-  const documentIdRef = useRef<string | undefined>(documentId);
-  const [writeLog] = useState(createWriteLog);
-  const saveQueueRef = useRef<SaveQueue | null>(null);
-  const mountedRef = useRef(false);
-  // Until the CV is loaded the screen shows starter content, which must not be saved as the CV.
-  const hydratedRef = useRef(false);
-  const hydratedDocumentRef = useRef<string | null>(null);
-  // The document could not be loaded, so the screen shows starter content that must not replace it.
-  const loadFailedRef = useRef(false);
-  // The CV on screen when the workspace was cleared (sign-out); it must not be written back.
-  const clearedCvRef = useRef<CvDetail | null>(null);
-  const remoteRecordRef = useRef<StoredDocumentRecord | null>(null);
-  const saveTimerRef = useRef<number | null>(null);
-
   useEffect(() => {
-    dirtyRef.current = dirty;
     cvRef.current = cv;
-    atsScoreRef.current = atsResult.score;
-    atsScoredCvRef.current = deferredCv;
-  }, [dirty, cv, atsResult.score, deferredCv]);
+  }, [cv]);
 
-  /** Writes the draft now; returns whether the browser kept it. */
-  const writeMirror = useCallback(
-    (snapshotCv: CvDetail): boolean => {
-      if (mirrorTimerRef.current !== null) {
-        window.clearTimeout(mirrorTimerRef.current);
-        mirrorTimerRef.current = null;
-      }
-      pendingMirrorRef.current = null;
-      const isDocument = hydratedRef.current && !loadFailedRef.current;
-      if (!mountedRef.current || !isDocument || snapshotCv === clearedCvRef.current) return false;
-      const record: DraftRecord = {
-        ...snapshotCv,
-        // Loading a sample or importing gives the content another id; it is still this document.
-        id: documentIdRef.current ?? snapshotCv.id,
-        draftSavedAt: new Date().toISOString(),
-        pendingWrites: writeLog.pending(),
-        serverUpdatedAt: serverUpdatedAtRef.current,
-      };
-      return writeScopedJson(WORKSPACE_KEYS.activeDraft, record);
-    },
-    [writeLog]
-  );
-
-  const flushMirror = useCallback(() => {
-    if (pendingMirrorRef.current) writeMirror(pendingMirrorRef.current);
-  }, [writeMirror]);
-
-  // Unload path: an edit made within the autosave debounce is only in cvRef, so mirror it too.
-  const flushMirrorForUnload = useCallback(() => {
-    pendingMirrorRef.current = selectUnloadMirror(
-      dirtyRef.current,
-      pendingMirrorRef.current,
-      cvRef.current
-    );
-    flushMirror();
-  }, [flushMirror]);
-
-  const scheduleMirror = useCallback(
-    (snapshotCv: CvDetail) => {
-      if (!mountedRef.current) return;
-      pendingMirrorRef.current = snapshotCv;
-      if (mirrorTimerRef.current !== null) window.clearTimeout(mirrorTimerRef.current);
-      mirrorTimerRef.current = window.setTimeout(flushMirror, LOCAL_MIRROR_DEBOUNCE_MS);
-    },
-    [flushMirror]
-  );
-
-  const noteServerVersion = useCallback((updatedAt: string | null) => {
-    if (!isNewerTimestamp(updatedAt, serverUpdatedAtRef.current)) return;
-    serverUpdatedAtRef.current = updatedAt;
-    if (documentIdRef.current && updatedAt) rememberServerVersion(documentIdRef.current, updatedAt);
-  }, []);
-
-  /** The CV got its first id, or a guest import gave it another one: everything follows. */
-  const adoptDocumentId = useCallback(
-    (nextId: string) => {
-      const prevId = documentIdRef.current;
-      if (prevId === nextId) return;
-      flushTargetJd();
-      moveDocumentScopedData(prevId ?? UNSAVED_DOCUMENT_KEY, nextId);
-      documentIdRef.current = nextId;
-      serverUpdatedAtRef.current = null;
-      if (hydratedDocumentRef.current !== null) hydratedDocumentRef.current = nextId;
-      renameTargetJd(nextId);
-      openVersions(nextId);
-      setActiveDocumentId(nextId);
-      if (!mountedRef.current) return;
-      const url = new URL(window.location.href);
-      if (prevId !== undefined && url.searchParams.get('id') !== prevId) return;
-      url.searchParams.set('id', nextId);
-      window.history.replaceState(
-        window.history.state,
-        '',
-        `${url.pathname}${url.search}${url.hash}`
-      );
-    },
-    [flushTargetJd, openVersions, renameTargetJd]
-  );
-
-  const showRemoteVersion = useCallback((record: StoredDocumentRecord, info: RemoteAgentNotice) => {
-    remoteRecordRef.current = record;
-    setPendingRemoteUpdate({
-      ...info,
-      cv: normalizeLegacyPersonalLinks(toCvDetail(record, cvRef.current)),
-      serverUpdatedAt: record.updatedAt,
-    });
-  }, []);
-
-  /** 409: either our own earlier save whose answer we missed, or somebody else's change. */
-  const resolveConflict = useCallback(
-    async (docId: string, stored: boolean): Promise<SaveOutcome> => {
-      let latest: StoredDocumentRecord;
-      try {
-        latest = await fetchServerDocument(docId);
-      } catch (err) {
-        const httpStatus = err instanceof ApiError ? err.status : null;
-        return resolveSaveOutcome({ savedOnServer: false, hasSession: true, httpStatus, stored });
-      }
-      const conflict = resolveSaveOutcome({
-        savedOnServer: false,
-        hasSession: true,
-        httpStatus: 409,
-        stored,
-      });
-      const fingerprint = documentFingerprint(toCvDetail(latest, cvRef.current));
-      if (writeLog.has(fingerprint) || fingerprint === documentFingerprint(cvRef.current)) {
-        noteServerVersion(latest.updatedAt);
-        return { ...conflict, conflict: false, autoRetry: true, resend: true };
-      }
-      showRemoteVersion(latest, { clientName: 'MCP Agent', toolName: 'update' });
-      return conflict;
-    },
-    [noteServerVersion, showRemoteVersion, writeLog]
-  );
-
-  const markLoaded = useCallback(() => {
-    loadFailedRef.current = false;
-    setLoadFailed(false);
-  }, []);
-
-  /** The document never loaded: get it first, and let the user choose if they typed meanwhile. */
-  const loadMissingDocument = useCallback(
-    async (docId: string): Promise<SaveOutcome> => {
-      const event = { hasSession: true, httpStatus: null, stored: false };
-      let latest: StoredDocumentRecord;
-      try {
-        latest = await fetchServerDocument(docId);
-      } catch (err) {
-        const httpStatus = err instanceof ApiError ? err.status : null;
-        return resolveSaveOutcome({ ...event, savedOnServer: false, httpStatus });
-      }
-      if (dirtyRef.current) {
-        // Still marked as not loaded: until the user chooses, nothing may replace the stored CV.
-        showRemoteVersion(latest, { clientName: 'MCP Agent', toolName: 'update' });
-        return resolveSaveOutcome({ ...event, savedOnServer: false, httpStatus: 409 });
-      }
-      markLoaded();
-      noteServerVersion(latest.updatedAt);
-      upsertLocalDocument(latest);
-      setCv({
-        __op: 'hydrate',
-        cv: normalizeLegacyPersonalLinks(toCvDetail(latest, cvRef.current)),
-      });
-      return resolveSaveOutcome({ ...event, savedOnServer: true });
-    },
-    [markLoaded, noteServerVersion, showRemoteVersion]
-  );
-
-  const sendSnapshot = useCallback(
-    async (snapshotCv: CvDetail, opts: { keepalive: boolean }): Promise<SaveOutcome> => {
-      const docId = documentIdRef.current;
-      if (!docId) {
-        return resolveSaveOutcome({
-          savedOnServer: false,
-          hasSession: false,
-          httpStatus: null,
-          stored: writeMirror(snapshotCv),
-        });
-      }
-      if (loadFailedRef.current) return loadMissingDocument(docId);
-
-      const fingerprint = documentFingerprint(snapshotCv);
-      writeLog.sent(fingerprint);
-      // Unload path: write the mirror now (the debounce timer may never fire).
-      if (opts.keepalive) writeMirror(snapshotCv);
-      else scheduleMirror(snapshotCv);
-      // A newer edit has its own save coming, and its draft must not be replaced by this one.
-      const keepCopy = () => snapshotCv === cvRef.current && writeMirror(snapshotCv);
-
-      // Pair the score with the CV it was computed from; omit it when it lags the snapshot.
-      const patch = {
-        title: snapshotCv.title,
-        templateId: snapshotCv.templateId,
-        atsScore: atsScoredCvRef.current === snapshotCv ? atsScoreRef.current : undefined,
-        designConfig: snapshotCv.designConfig,
-        content: snapshotCv.content,
-        expectedUpdatedAt: serverUpdatedAtRef.current ?? undefined,
-      };
-      try {
-        const result = await saveWorkspaceDocument(docId, patch, {
-          // Browsers refuse large keepalive bodies; a plain request still works if the page lives.
-          keepalive: opts.keepalive && buildUnloadPatch(patch) !== null,
-        });
-        if (result.documentId !== docId) adoptDocumentId(result.documentId);
-        if (result.source === 'server') {
-          writeLog.confirmed(fingerprint);
-          noteServerVersion(result.document?.updatedAt ?? null);
-          return resolveSaveOutcome({ ...result, savedOnServer: true });
-        }
-        if (result.hasSession) writeLog.lost(fingerprint);
-        else writeLog.refused(fingerprint);
-        const kept = keepCopy();
-        return resolveSaveOutcome({ ...result, savedOnServer: false, stored: kept || result.stored });
-      } catch (err) {
-        const httpStatus = err instanceof ApiError ? err.status : null;
-        if (httpStatus === null) writeLog.lost(fingerprint);
-        else writeLog.refused(fingerprint);
-        const stored = keepCopy();
-        if (httpStatus === 409) return resolveConflict(documentIdRef.current ?? docId, stored);
-        return resolveSaveOutcome({ savedOnServer: false, hasSession: true, httpStatus, stored });
-      }
-    },
-    [
-      adoptDocumentId,
-      loadMissingDocument,
-      noteServerVersion,
-      resolveConflict,
-      scheduleMirror,
-      writeLog,
-      writeMirror,
-    ]
-  );
-
-  useAgentEvents({
-    enabled: Boolean(activeDocumentId),
-    onEvent: useCallback(
-      (event) => {
-        if (event.type !== 'document.updated' || !activeDocumentId || event.documentId !== activeDocumentId) {
-          return;
-        }
-        void fetchServerDocument(activeDocumentId)
-          .then((doc) => {
-            // Our own later save is already on screen.
-            if (isNewerTimestamp(serverUpdatedAtRef.current, doc.updatedAt)) return;
-            const info: RemoteAgentNotice = {
-              clientName: event.clientName || 'MCP Agent',
-              toolName: event.toolName || 'update',
-              versionId: event.versionId,
-            };
-            if (dirtyRef.current) {
-              showRemoteVersion(doc, info);
-              return;
-            }
-            upsertLocalDocument(doc);
-            noteServerVersion(doc.updatedAt);
-            setCv({
-              __op: 'remoteSync',
-              cv: normalizeLegacyPersonalLinks(toCvDetail(doc, cvRef.current)),
-            });
-            setRemoteNotice(info);
-          })
-          .catch(() => {
-            // Unreachable: the next save finds the change and asks the user.
-          });
-      },
-      [activeDocumentId, noteServerVersion, showRemoteVersion]
-    ),
+  const {
+    saveStatus,
+    saveErrorKind,
+    retrySave,
+    ensurePersistedDocument,
+    remoteNotice,
+    clearRemoteNotice,
+    pendingRemoteUpdate,
+    acceptRemoteUpdate,
+    dismissRemoteUpdate,
+  } = useCvSave({
+    documentId,
+    initialCv,
+    initialDocument,
+    cv,
+    dirty,
+    hydrated,
+    setCv,
+    atsScore: atsResult.score,
+    atsScoredCv: deferredCv,
+    activeDocumentId,
+    setActiveDocumentId,
+    openVersions,
+    openTargetJd,
+    renameTargetJd,
   });
-
-  const ensurePersistedDocument = useCallback(async (): Promise<string> => {
-    await ensureSession();
-    if (documentIdRef.current) {
-      adoptDocumentId(resolveMigratedDocumentId(documentIdRef.current));
-      return documentIdRef.current;
-    }
-    const currentCv = cvRef.current;
-    const created = await createWorkspaceDocument({
-      docType: 'resume',
-      title: currentCv.title || currentCv.content.personalInfo.fullName || 'Untitled Resume',
-      templateId: currentCv.templateId,
-      designConfig: currentCv.designConfig,
-      content: currentCv.content,
-    });
-    adoptDocumentId(created.id);
-    noteServerVersion(serverUpdatedAtOf(created));
-    return created.id;
-  }, [adoptDocumentId, noteServerVersion]);
-
-  const clearRemoteNotice = useCallback(() => setRemoteNotice(null), []);
-  const acceptRemoteUpdate = useCallback(() => {
-    if (!pendingRemoteUpdate) return;
-    saveQueueRef.current?.cancel();
-    markLoaded();
-    noteServerVersion(pendingRemoteUpdate.serverUpdatedAt ?? null);
-    // Both local copies still hold the edits the user just gave up; they must not come back.
-    const record = remoteRecordRef.current;
-    if (record) {
-      upsertLocalDocument(record);
-      writeMirror(toCvDetail(record, pendingRemoteUpdate.cv));
-    }
-    setCv({ __op: 'remoteSync', cv: pendingRemoteUpdate.cv });
-    setPendingRemoteUpdate(null);
-  }, [markLoaded, noteServerVersion, pendingRemoteUpdate, writeMirror]);
-  const dismissRemoteUpdate = useCallback(() => {
-    markLoaded();
-    noteServerVersion(pendingRemoteUpdate?.serverUpdatedAt ?? null);
-    setPendingRemoteUpdate(null);
-    saveQueueRef.current?.retry();
-  }, [markLoaded, noteServerVersion, pendingRemoteUpdate]);
-  const retrySave = useCallback(() => saveQueueRef.current?.retry(), []);
-
-  useEffect(() => {
-    let superseded = false;
-    const raf = requestAnimationFrame(() => {
-      void (async () => {
-        const docId = documentId ? resolveMigratedDocumentId(documentId) : undefined;
-        // The page sent new props for the CV that is already open: keep what is not saved yet.
-        const keepScreen = () =>
-          superseded ||
-          (docId !== undefined && hydratedDocumentRef.current === docId && dirtyRef.current);
-        if (keepScreen()) return;
-        if (docId) adoptDocumentId(docId);
-        openVersions(docId ?? UNSAVED_DOCUMENT_KEY);
-        openTargetJd(docId ?? UNSAVED_DOCUMENT_KEY);
-
-        // Malformed local data must not keep the builder from opening.
-        const loaded = await loadBuilderDocument({ docId, initialCv, initialDocument }).catch(
-          (): LoadedDocument => ({
-            baseUpdatedAt: null,
-            unsaved: false,
-            missing: docId !== undefined,
-          })
-        );
-        // The user may have started typing while the document was on its way.
-        if (keepScreen()) return;
-        serverUpdatedAtRef.current = loaded.baseUpdatedAt;
-        loadFailedRef.current = loaded.missing;
-        setLoadFailed(loaded.missing);
-        hydratedRef.current = true;
-        hydratedDocumentRef.current = docId ?? null;
-        setCv({ __op: 'hydrate', cv: loaded.cv, dirty: loaded.unsaved });
-      })();
-    });
-    return () => {
-      superseded = true;
-      cancelAnimationFrame(raf);
-    };
-  }, [adoptDocumentId, documentId, initialCv, initialDocument, openTargetJd, openVersions]);
-
-  useEffect(() => {
-    if (!hydrated || !dirty) return;
-    if (saveTimerRef.current !== null) {
-      window.clearTimeout(saveTimerRef.current);
-    }
-    saveTimerRef.current = window.setTimeout(() => {
-      saveTimerRef.current = null;
-      saveQueueRef.current?.request();
-    }, 450);
-    return () => {
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-    };
-  }, [cv, hydrated, dirty, atsResult.score]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const flushNow = () => {
-      flushMirrorForUnload();
-      if (!dirtyRef.current || !documentIdRef.current) return;
-      if (saveTimerRef.current !== null) {
-        window.clearTimeout(saveTimerRef.current);
-        saveTimerRef.current = null;
-      }
-      saveQueueRef.current?.flush();
-    };
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === 'hidden') {
-        flushNow();
-      }
-    };
-    document.addEventListener('visibilitychange', handleVisibilityChange);
-    window.addEventListener('pagehide', flushNow);
-    window.addEventListener('beforeunload', flushMirrorForUnload);
-    return () => {
-      window.removeEventListener('beforeunload', flushMirrorForUnload);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
-      window.removeEventListener('pagehide', flushNow);
-    };
-  }, [flushMirrorForUnload]);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    const queue = createSaveQueue<CvDetail>({
-      read: () => cvRef.current,
-      hasUnsaved: () =>
-        hydratedRef.current &&
-        (dirtyRef.current || loadFailedRef.current) &&
-        cvRef.current !== clearedCvRef.current,
-      send: sendSnapshot,
-      onStart: (background) => {
-        // A retry nobody asked for leaves the shown status alone until it changes something.
-        if (!background) setSaveBusy(true);
-      },
-      onSettled: (snapshotCv, outcome) => {
-        setSaveBusy(false);
-        setSettledSave({ cv: snapshotCv, outcome });
-        if (outcome.status === 'saved') setCv({ __op: 'markSaved', cv: snapshotCv });
-      },
-      setTimer: (fn, ms) => window.setTimeout(fn, ms),
-      clearTimer: (id) => window.clearTimeout(id),
-    });
-    saveQueueRef.current = queue;
-    window.addEventListener('online', queue.online);
-    const unregister = registerWorkspaceCleanupHook(() => {
-      clearedCvRef.current = cvRef.current;
-      pendingMirrorRef.current = null;
-      queue.cancel();
-    });
-    return () => {
-      window.removeEventListener('online', queue.online);
-      unregister();
-      flushMirrorForUnload();
-      queue.dispose();
-      mountedRef.current = false;
-    };
-  }, [flushMirrorForUnload, sendSnapshot]);
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);

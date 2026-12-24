@@ -125,3 +125,73 @@ test('without an id the draft is opened', async () => {
     assert.equal(out.unsaved, false);
   });
 });
+
+test('an unsent edit older than the server copy is opened, also when fetched by link', async () => {
+  const server = record('l7', 'Later on server', { updatedAt: T2 });
+  await scenario(server, async () => {
+    const unsent = record('l7', 'Edited offline', { updatedAt: T1, localEdit: { serverUpdatedAt: T0 } });
+    for (const initialDocument of [undefined, page('l7', 'Later on server', T2)]) {
+      repo.saveLocalDocuments([unsent]);
+      const out = await loadBuilderDocument({ docId: 'l7', initialDocument });
+      assert.equal(nameOf(out), 'Edited offline');
+      assert.deepEqual([out.baseUpdatedAt, out.unsaved], [T0, true]);
+      assert.ok(repo.getLocalDocuments()[0].localEdit, 'opening it does not settle it');
+    }
+  });
+});
+
+test('an edit the server turns out to have is no longer unsent', async () => {
+  await scenario(null, async () => {
+    repo.saveLocalDocuments([
+      record('l8', 'Same', { updatedAt: T1, localEdit: { serverUpdatedAt: T0 } }),
+    ]);
+    const out = await loadBuilderDocument({ docId: 'l8', initialDocument: page('l8', 'Same', T2) });
+    assert.deepEqual([out.baseUpdatedAt, out.unsaved], [T2, false]);
+    const [kept] = repo.getLocalDocuments();
+    assert.deepEqual([kept.localEdit, kept.updatedAt], [undefined, T2]);
+  });
+});
+
+test('saves without an answer from the last visit are handed over, only for the same CV', async () => {
+  await scenario(null, async () => {
+    const draft = { ...page('l9', 'Draft'), draftSavedAt: T1, serverUpdatedAt: T0, unsent: true, pendingWrites: ['fp'] };
+    store.writeScopedJson(store.WORKSPACE_KEYS.activeDraft, draft);
+    const load = (id: string) => loadBuilderDocument({ docId: id, initialDocument: page(id, 'Server') });
+    assert.deepEqual((await load('l9')).pendingWrites, ['fp']);
+    assert.deepEqual((await load('l10')).pendingWrites ?? [], []);
+  });
+});
+
+test('opening a CV without the server leaves its edit marked as unsent', async () => {
+  await scenario(null, async () => {
+    repo.saveLocalDocuments([
+      record('l11', 'Offline', { updatedAt: T1, localEdit: { serverUpdatedAt: T0 } }),
+    ]);
+    await loadBuilderDocument({ docId: 'l11' });
+    assert.deepEqual(repo.getLocalDocuments()[0].localEdit, { serverUpdatedAt: T0 });
+  });
+});
+
+test('without the server the later of this browser\'s two copies is opened', async () => {
+  await scenario(null, async () => {
+    const draftAt = (draftSavedAt: string) =>
+      store.writeScopedJson(store.WORKSPACE_KEYS.activeDraft, {
+        ...page('l12', 'Draft'),
+        draftSavedAt,
+        serverUpdatedAt: T0,
+        unsent: true,
+      });
+    repo.saveLocalDocuments([
+      record('l12', 'Renamed later', { updatedAt: T1, localEdit: { serverUpdatedAt: T0 } }),
+    ]);
+    draftAt(T0);
+    assert.equal(nameOf(await loadBuilderDocument({ docId: 'l12' })), 'Renamed later');
+    store.writeScopedJson(store.WORKSPACE_KEYS.activeDraft, {
+      ...store.readScopedJson<object>(store.WORKSPACE_KEYS.activeDraft, {}),
+      draftSavedAt: T2,
+      serverUpdatedAt: T1,
+    });
+    const later = await loadBuilderDocument({ docId: 'l12' });
+    assert.deepEqual([nameOf(later), later.baseUpdatedAt], ['Draft', T1]);
+  });
+});

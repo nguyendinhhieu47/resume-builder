@@ -11,8 +11,6 @@ export interface UseTargetJdReturn {
   setTargetJd: (jd: string) => void;
   /** Shows the text stored for this CV. */
   openTargetJd: (docId: string) => void;
-  /** Writes what is still waiting, before the stored text moves to another id. */
-  flushTargetJd: () => void;
   /** The same CV now has this id; its stored text has been moved already. */
   renameTargetJd: (docId: string) => void;
 }
@@ -58,9 +56,16 @@ export function useTargetJd(): UseTargetJdReturn {
     [flushTargetJd]
   );
 
-  const renameTargetJd = useCallback((docId: string) => {
-    if (docIdRef.current !== null) docIdRef.current = docId;
-  }, []);
+  const renameTargetJd = useCallback(
+    (docId: string) => {
+      if (docIdRef.current === null) return;
+      docIdRef.current = docId;
+      // Text (or its removal) still waiting is newer than the one that was moved.
+      if (pendingRef.current !== null) flushTargetJd();
+      else setText((shown) => shown || loadTargetJd(docId));
+    },
+    [flushTargetJd]
+  );
 
   useEffect(() => {
     window.addEventListener('pagehide', flushTargetJd);
@@ -76,5 +81,5 @@ export function useTargetJd(): UseTargetJdReturn {
     };
   }, [dropTimer, flushTargetJd]);
 
-  return { targetJd, setTargetJd, openTargetJd, flushTargetJd, renameTargetJd };
+  return { targetJd, setTargetJd, openTargetJd, renameTargetJd };
 }

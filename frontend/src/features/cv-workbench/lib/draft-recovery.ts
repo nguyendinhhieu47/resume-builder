@@ -5,6 +5,7 @@
  */
 
 import type { CvDetail } from '@/contracts/cv.contract';
+import { UNKNOWN_SERVER_VERSION } from '../../../lib/workspace/local-edits.ts';
 import { documentFingerprint, isNewerTimestamp } from './document-sync.ts';
 
 /** The local mirror record: a CV plus the time the mirror was written. */
@@ -14,6 +15,8 @@ export type DraftRecord = CvDetail & {
   pendingWrites?: string[];
   /** The server's `updatedAt` the edits are based on; null when the server never had the CV. */
   serverUpdatedAt?: string | null;
+  /** Whether the server lacks these edits. Undefined in drafts from before this was recorded. */
+  unsent?: boolean;
 };
 
 export interface PickedDraft {
@@ -28,16 +31,15 @@ export interface PickedDraft {
 }
 
 /**
- * Returns the local draft when it is for the same document, holds later edits than the server
- * copy, and actually differs; otherwise the server copy. The caller marks the CV dirty when
- * `useLocal` is true so the normal autosave pushes it.
+ * Returns the local draft when it is for the same document, holds edits the server does not have,
+ * and actually differs; otherwise the server copy. An unsent draft is never judged by its time:
+ * the server copy also gets newer without it, and clocks differ. The caller marks the CV dirty
+ * when `useLocal` is true so the normal autosave pushes it.
  */
 export function pickNewerDraft(server: CvDetail, local: DraftRecord | null | undefined): PickedDraft {
   const serverCopy: PickedDraft = { cv: server, useLocal: false, baseUpdatedAt: server.updatedAt };
   if (!local || local.id !== server.id || !local.content?.personalInfo) return serverCopy;
-  const draftAt = Date.parse(local.draftSavedAt ?? '');
-  const serverAt = Date.parse(server.updatedAt);
-  if (Number.isNaN(draftAt) || Number.isNaN(serverAt)) return serverCopy;
+  if (local.unsent === false) return serverCopy;
 
   const serverFingerprint = documentFingerprint(server);
   if (documentFingerprint(local) === serverFingerprint) return serverCopy;
@@ -45,9 +47,13 @@ export function pickNewerDraft(server: CvDetail, local: DraftRecord | null | und
   // Nobody else touched the server copy: it is the version the draft started from, or an older
   // save of our own that landed after the draft was written. Clocks do not matter then.
   const onlyOurs =
-    Date.parse(local.serverUpdatedAt ?? '') === serverAt ||
+    Date.parse(local.serverUpdatedAt ?? '') === Date.parse(server.updatedAt) ||
     Boolean(local.pendingWrites?.includes(serverFingerprint));
-  if (!onlyOurs && draftAt <= serverAt) return serverCopy;
+  if (local.unsent === undefined) {
+    if (Number.isNaN(Date.parse(local.draftSavedAt ?? ''))) return serverCopy;
+    if (!onlyOurs && !isNewerTimestamp(local.draftSavedAt, server.updatedAt)) return serverCopy;
+  }
+  const unknownBase = local.unsent ? UNKNOWN_SERVER_VERSION : server.updatedAt;
 
   // Keep the server's metadata; take the user's edits.
   return {
@@ -59,7 +65,7 @@ export function pickNewerDraft(server: CvDetail, local: DraftRecord | null | und
       content: local.content,
     },
     useLocal: true,
-    baseUpdatedAt: onlyOurs ? server.updatedAt : (local.serverUpdatedAt ?? server.updatedAt),
+    baseUpdatedAt: onlyOurs ? server.updatedAt : (local.serverUpdatedAt ?? unknownBase),
   };
 }
 
@@ -72,7 +78,7 @@ export function pickNewestDraft(
   let bestSavedAt: string | undefined;
   for (const draft of drafts) {
     const picked = pickNewerDraft(server, draft);
-    if (picked.useLocal && isNewerTimestamp(draft?.draftSavedAt, bestSavedAt)) {
+    if (picked.useLocal && (!best.useLocal || isNewerTimestamp(draft?.draftSavedAt, bestSavedAt))) {
       best = picked;
       bestSavedAt = draft?.draftSavedAt;
     }

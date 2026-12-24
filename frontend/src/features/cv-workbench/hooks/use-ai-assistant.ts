@@ -83,6 +83,12 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const settingsRef = useRef<AiSettingsState>(settings);
   const sendingRef = useRef<boolean>(sending);
   const hydratedRef = useRef(false);
+  // Read when writing: the CV can get another id while an answer is still coming in.
+  const docKeyRef = useRef(docKey);
+
+  useEffect(() => {
+    docKeyRef.current = docKey;
+  }, [docKey]);
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -109,6 +115,8 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         baseUrl: savedSettings.baseUrl ?? '',
       });
 
+      // Same CV, new id: the running chat is not stored yet and is written when it settles.
+      if (sendingRef.current) return;
       const historyMap = readScopedJson<Record<string, AiChatMessage[]>>(
         WORKSPACE_KEYS.aiChatHistory,
         {}
@@ -131,10 +139,10 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       );
       writeScopedJson(WORKSPACE_KEYS.aiChatHistory, {
         ...historyMap,
-        [docKey]: capped,
+        [docKeyRef.current]: capped,
       });
     },
-    [docKey]
+    []
   );
 
   // The ref is the synchronous source of truth, so persisting never happens inside a setState
