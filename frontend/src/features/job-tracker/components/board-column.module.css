@@ -1,6 +1,6 @@
 .column {
   display: flex;
-  flex: 1 0 152px;
+  flex: 1 0 172px;
   flex-direction: column;
   gap: 8px;
   min-width: 0;

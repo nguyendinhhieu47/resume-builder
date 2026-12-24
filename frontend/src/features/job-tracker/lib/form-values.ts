@@ -3,6 +3,10 @@
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
 import type { NewJobApplication } from '@/lib/workspace-store';
 
+/** What the database holds of a company or position, and of a salary. */
+export const MAX_NAME = 200;
+export const MAX_SALARY = 120;
+
 export interface ApplicationFormValues {
   company: string;
   position: string;

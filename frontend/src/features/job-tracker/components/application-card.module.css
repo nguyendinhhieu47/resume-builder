@@ -49,6 +49,7 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
+  min-width: 0;
   max-width: 100%;
   padding: 0;
   border: 0;
@@ -59,7 +60,7 @@
   line-height: 1.25;
   text-align: start;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   cursor: pointer;
 }
 
@@ -75,7 +76,7 @@
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-body-medium-size);
   line-height: var(--md-sys-typescale-body-medium-line-height);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .meta {
@@ -96,7 +97,7 @@
   align-items: center;
   gap: 5px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .meta svg {

@@ -13,12 +13,8 @@ import type { StoredDocumentSummary } from '@/lib/workspace-store';
 import type { SaveError } from '../hooks/use-applications';
 import { useStageLabels } from '../hooks/use-stage-labels';
 import { JOB_STAGES } from '../lib/board';
-import { toFormValues, type ApplicationFormValues } from '../lib/form-values';
+import { MAX_NAME, MAX_SALARY, toFormValues, type ApplicationFormValues } from '../lib/form-values';
 import styles from './application-form-dialog.module.css';
-
-/** What the database holds of each. */
-const MAX_NAME = 200;
-const MAX_SALARY = 120;
 
 const NO_DOCUMENT = 'none';
 

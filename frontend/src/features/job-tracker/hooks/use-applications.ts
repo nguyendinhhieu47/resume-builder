@@ -11,22 +11,26 @@ import { useTranslations } from 'next-intl';
 
 import { snackbars } from '@/components/snackbar';
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
-import { ApiError } from '@/lib/api-client';
+import { beforeSessionEnds } from '@/lib/auth/end-session';
 import {
   clearAllWorkspaceClientData,
   createJobApplication,
   deleteJobApplicationItem,
   fetchWorkspaceDocumentSummaries,
   hasRegisteredSession,
+  holdApplicationDelete,
   loadJobApplications,
+  releaseApplicationDelete,
   updateJobApplicationItem,
   type StoredDocumentSummary,
 } from '@/lib/workspace-store';
 
-import { parseApplicationsCsv } from '../lib/csv';
+import { withLocalChanges } from '../lib/board';
+import { failureOf, type Failure } from '../lib/failure';
 import { changedFields, toNewApplication, type ApplicationFormValues } from '../lib/form-values';
 import { createSerialWrites } from '../lib/serial-writes';
 import { createUndoableDeletes } from '../lib/undoable-deletes';
+import { useCsvImport } from './use-csv-import';
 import { useStageLabels } from './use-stage-labels';
 
 /** Why a form was not saved, in the person's language; null when it was. */
@@ -42,55 +46,76 @@ export function useApplications() {
   const [all, setAll] = useState<JobApplication[]>([]);
   const [documents, setDocuments] = useState<StoredDocumentSummary[]>([]);
   const [isLoading, setLoading] = useState(true);
-  /** The server could not be reached, so the list may be old. */
-  const [isStale, setStale] = useState(false);
+  /** Why the list could not be loaded, so that it may be old. */
+  const [loadFailure, setLoadFailure] = useState<Failure | null>(null);
   /** Deleted on screen, not yet in storage. */
   const [hidden, setHidden] = useState<ReadonlySet<string>>(NONE);
-  const [isImporting, setImporting] = useState(false);
 
   /** Each application as it was last stored: what a failed change goes back to. */
   const stored = useRef(new Map<string, JobApplication>());
   const [writes] = useState(createSerialWrites);
   const deletes = useRef<ReturnType<typeof createUndoableDeletes>>(null);
   const wasRegistered = useRef(false);
+  /** All that was added and deleted here: a list still on its way does not know of it. */
+  const created = useRef<JobApplication[]>([]);
+  const deleted = useRef(new Set<string>());
+  /** The person is on another page, or signed out. */
+  const hasLeft = useRef(false);
 
   const tell = useCallback((text: string) => snackbars.add({ text, closeLabel: t('close') }), [t]);
 
   /** The text for a change that was not stored. An ended session leads to the sign-in page. */
   const explain = useCallback(
     (error: unknown, text: string): string => {
-      if (!(error instanceof ApiError)) return text;
-      if (error.status === 403 && error.code === 'GUEST_QUOTA_EXCEEDED') return t('quotaReached');
-      if (error.status === 401 && wasRegistered.current) {
-        clearAllWorkspaceClientData();
-        router.replace('/login?redirectTo=/applications');
-        return t('signedOut');
-      }
-      return text;
+      if (failureOf(error) !== 'signedOut' || !wasRegistered.current || hasLeft.current) return text;
+      clearAllWorkspaceClientData();
+      router.replace('/login?redirectTo=/applications');
+      return t('signedOut');
     },
     [router, t],
   );
 
+  const explainSave = useCallback(
+    (error: unknown): string => {
+      const texts: Partial<Record<Failure, string>> = {
+        offline: t('saveFailed'),
+        refused: t('saveRefused'),
+        quota: t('quotaReached'),
+      };
+      return explain(error, texts[failureOf(error)] ?? t('saveUnavailable'));
+    },
+    [explain, t],
+  );
+
   // ── Loading ────────────────────────────────────────────────
+  const loadList = useCallback(async (isCurrent: () => boolean = () => true) => {
+    wasRegistered.current = hasRegisteredSession();
+    const before = created.current.length;
+    const loaded = await loadJobApplications();
+    const items = withLocalChanges(loaded.items, created.current.slice(before), deleted.current);
+    if (isCurrent()) {
+      stored.current = new Map(items.map((item) => [item.id, item]));
+      setAll(items);
+      setLoadFailure(loaded.error ? failureOf(loaded.error) : null);
+    }
+    return { items, error: loaded.error };
+  }, []);
+
   const load = useCallback(
     async (isCurrent: () => boolean) => {
-      wasRegistered.current = hasRegisteredSession();
       const [{ items, error }, summaries] = await Promise.all([
-        loadJobApplications(),
+        loadList(isCurrent),
         fetchWorkspaceDocumentSummaries(),
       ]);
       if (!isCurrent()) return;
-      stored.current = new Map(items.map((item) => [item.id, item]));
-      setAll(items);
       setDocuments(summaries);
-      setStale(Boolean(error));
       setLoading(false);
       if (!error) return;
       // Without a stored copy the page itself says that loading failed.
       const text = explain(error, items.length > 0 ? t('loadFailed') : '');
       if (text) tell(text);
     },
-    [explain, t, tell],
+    [explain, loadList, t, tell],
   );
 
   // Once per page: another language must not load again and undo what is on screen.
@@ -115,24 +140,38 @@ export function useApplications() {
     [],
   );
 
+  const forget = useCallback((id: string) => {
+    deleted.current.add(id);
+    stored.current.delete(id);
+    setAll((items) => items.filter((item) => item.id !== id));
+  }, []);
+
+  /** `position` is where it goes in the list. */
+  const addCreated = useCallback((item: JobApplication, position = 0) => {
+    created.current.push(item);
+    stored.current.set(item.id, item);
+    setAll((items) => [...items.slice(0, position), item, ...items.slice(position)]);
+  }, []);
+
   const update = useCallback(
     async (id: string, patch: Partial<JobApplication>): Promise<JobApplication> => {
       try {
         const { result, isLatest } = await writes.run(id, async () => {
           const updated = await updateJobApplicationItem(id, patch);
-          if (!updated) throw new Error('The application is no longer stored');
+          if (!updated) throw new Error('No session to store it in');
           return updated;
         });
         stored.current.set(id, result);
         if (isLatest) replace(result);
         return result;
       } catch (error) {
+        if (failureOf(error) === 'gone') forget(id);
         const before = stored.current.get(id);
         if (before && writes.isIdle(id)) replace(before);
         throw error;
       }
     },
-    [replace, writes],
+    [forget, replace, writes],
   );
 
   const move = useCallback(
@@ -143,6 +182,7 @@ export function useApplications() {
       try {
         await update(id, { status: stage });
       } catch (error) {
+        if (failureOf(error) === 'gone') return void tell(t('goneElsewhere', { company }));
         const actual = stored.current.get(id)?.status ?? application.status;
         tell(explain(error, t('moveFailed', { company, stage: stageLabels[actual] })));
       }
@@ -153,15 +193,13 @@ export function useApplications() {
   const create = useCallback(
     async (values: ApplicationFormValues): Promise<SaveError> => {
       try {
-        const created = await createJobApplication(toNewApplication(values, new Date().toISOString()));
-        stored.current.set(created.id, created);
-        setAll((items) => [created, ...items]);
+        addCreated(await createJobApplication(toNewApplication(values, new Date().toISOString())));
         return null;
       } catch (error) {
-        return explain(error, t('saveFailed'));
+        return explainSave(error);
       }
     },
-    [explain, t],
+    [addCreated, explainSave],
   );
 
   const edit = useCallback(
@@ -176,10 +214,11 @@ export function useApplications() {
         if (isStillAttached) tell(t('unlinkFailed'));
         return null;
       } catch (error) {
-        return explain(error, t('saveFailed'));
+        if (failureOf(error) === 'gone') return t('goneElsewhere', { company: application.company });
+        return explainSave(error);
       }
     },
-    [explain, t, tell, update],
+    [explainSave, t, tell, update],
   );
 
   // ── Deleting ───────────────────────────────────────────────
@@ -195,20 +234,26 @@ export function useApplications() {
     const current = createUndoableDeletes({
       snackbars,
       remove: deleteJobApplicationItem,
+      hold: holdApplicationDelete,
+      release: releaseApplicationDelete,
       onHiddenChange: setHidden,
-      onDeleted: (id) => {
-        stored.current.delete(id);
-        setAll((items) => items.filter((item) => item.id !== id));
-      },
+      onDeleted: forget,
       onFailed: (id, error) => onDeleteFailed.current(id, error),
     });
     deletes.current = current;
+    hasLeft.current = false;
+    const onVisibilityChange = () => (document.hidden ? current.pageHidden() : current.pageShown());
+    const forgetSessionEnd = beforeSessionEnds(current.finish);
     window.addEventListener('pagehide', current.finish);
+    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
+      hasLeft.current = true;
       window.removeEventListener('pagehide', current.finish);
-      current.finish();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      // Signing out right after leaving still waits for these.
+      void current.finish().finally(forgetSessionEnd);
     };
-  }, []);
+  }, [forget]);
 
   const remove = useCallback(
     ({ id, company }: JobApplication) =>
@@ -221,39 +266,33 @@ export function useApplications() {
   );
 
   // ── CSV ────────────────────────────────────────────────────
-  const importCsv = useCallback(
-    async (file: File) => {
-      setImporting(true);
-      let added = 0;
-      let total = 0;
-      try {
-        const text = await file.text().catch(() => null);
-        if (text === null) return void tell(t('csvInvalidToast'));
-        const { rows, skipped } = parseApplicationsCsv(text);
-        total = rows.length;
-        if (total + skipped === 0) return void tell(t('csvEmpty'));
-
-        for (const row of rows) {
-          const created = await createJobApplication(row);
-          const position = added;
-          added += 1;
-          stored.current.set(created.id, created);
-          // The rows of the file stay in their order, above what was there.
-          setAll((items) => [...items.slice(0, position), created, ...items.slice(position)]);
-        }
-        tell(skipped > 0 ? t('csvImportedSkipped', { count: added, skipped }) : t('csvImported', { count: added }));
-      } catch (error) {
-        const stopped = t('csvStopped', { count: added, total });
-        const reason = explain(error, stopped);
-        tell(reason === stopped ? stopped : `${stopped} ${reason}`);
-      } finally {
-        setImporting(false);
-      }
-    },
-    [explain, t, tell],
-  );
+  const loadLatest = useCallback(async () => {
+    const loaded = await loadList();
+    // What is deleted on screen may be added again.
+    return { ...loaded, items: loaded.items.filter((item) => !hidden.has(item.id)) };
+  }, [hidden, loadList]);
+  const { importCsv, isImporting, report, closeReport } = useCsvImport({
+    loadLatest,
+    onCreated: addCreated,
+    explainSave,
+    tell,
+  });
 
   const items = useMemo(() => all.filter((item) => !hidden.has(item.id)), [all, hidden]);
 
-  return { items, documents, isLoading, isStale, isImporting, reload, move, create, edit, remove, importCsv };
+  return {
+    items,
+    documents,
+    isLoading,
+    loadFailure,
+    reload,
+    move,
+    create,
+    edit,
+    remove,
+    importCsv,
+    isImporting,
+    importReport: report,
+    closeImportReport: closeReport,
+  };
 }

@@ -68,3 +68,13 @@ export function companyInitial(company: string): string {
   const letter = Array.from(company.normalize('NFC')).find((char) => LETTER_OR_NUMBER.test(char));
   return letter?.toUpperCase() ?? '';
 }
+
+/** A freshly loaded list with what changed here while it was on its way: added on top, or deleted. */
+export function withLocalChanges(
+  loaded: readonly JobApplication[],
+  created: readonly JobApplication[],
+  deleted: ReadonlySet<string>,
+): JobApplication[] {
+  const ids = new Set(loaded.map((item) => item.id));
+  return [...created.filter((item) => !ids.has(item.id)), ...loaded].filter((item) => !deleted.has(item.id));
+}

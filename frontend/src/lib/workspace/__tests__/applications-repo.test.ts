@@ -27,6 +27,7 @@ registerHooks({
 });
 
 const repo = await import('../applications-repo.ts');
+const { endSession } = await import('../../auth/end-session.ts');
 
 const KEY = 'ezcv_guest:applications_v1';
 const GUEST = { id: 'g1', name: 'Guest', email: '', isAnonymous: true };
@@ -157,6 +158,26 @@ describe('updateJobApplicationItem', () => {
   });
 });
 
+describe('updateJobApplicationItem, for an application deleted elsewhere', () => {
+  beforeEach(() => {
+    signIn();
+    storage.set('ezcv_local_migrated_v1', 'g1');
+    storage.set(KEY, JSON.stringify([fromServer('s1'), fromServer('s2')]));
+  });
+
+  it('drops the copy on this device too', async () => {
+    answer = () => json({ code: 'NOT_FOUND' }, 404);
+    await assert.rejects(repo.updateJobApplicationItem('s1', { status: 'offer' }), { code: 'NOT_FOUND' });
+    assert.deepEqual(local().map((item) => item.id), ['s2']);
+  });
+
+  it('keeps it when only the attached document is missing', async () => {
+    answer = () => json({ code: 'DOCUMENT_NOT_FOUND' }, 404);
+    await assert.rejects(repo.updateJobApplicationItem('s1', { resumeId: 'x' }));
+    assert.equal(local().length, 2);
+  });
+});
+
 describe('loadJobApplications', () => {
   it('keeps what only this device has beside the list of the server', async () => {
     signIn();
@@ -213,8 +234,9 @@ describe('deleteJobApplicationItem', () => {
 
   it('does not bring back an item whose delete was cut off, and deletes it at the next load', async () => {
     // The page closed: the answer never arrived.
-    answer = () => new Promise(() => {});
-    void repo.deleteJobApplicationItem('s1');
+    let cutOff: (response: Response) => void = () => {};
+    answer = () => new Promise((resolve) => (cutOff = resolve));
+    const closed = repo.deleteJobApplicationItem('s1').catch(() => {});
     assert.ok(storage.get('ezcv_guest:applications_deleting_v1')?.includes('s1'));
 
     // The next page knows the item only from what was stored.
@@ -228,6 +250,9 @@ describe('deleteJobApplicationItem', () => {
     await settle();
     assert.deepEqual(calls.map((call) => call.method), ['GET', 'DELETE']);
     assert.deepEqual(JSON.parse(storage.get('ezcv_guest:applications_deleting_v1') ?? '[]'), []);
+    // The tests share the first page: let its request end.
+    cutOff(json({}, 500));
+    await closed;
   });
 
   it('hides an item whose delete is still running', async () => {
@@ -242,5 +267,98 @@ describe('deleteJobApplicationItem', () => {
     finish(json({ success: true }));
     await deleting;
     assert.deepEqual(local().map((item) => item.id), ['s2', 'l1']);
+  });
+
+  it('does not claim to have deleted what it can no longer reach', async () => {
+    // Signed out: the session and this device's copy are gone.
+    document.cookie = '';
+    storage.clear();
+    await assert.rejects(repo.deleteJobApplicationItem('s1'), { status: 401 });
+  });
+
+  it('asks the server once for one item', async () => {
+    answer = () => json({ success: true });
+    await Promise.all([repo.deleteJobApplicationItem('s1'), repo.deleteJobApplicationItem('s1')]);
+    assert.equal(calls.length, 1);
+  });
+});
+
+describe('a delete that can still be undone when the page is hidden', () => {
+  const HELD = 'ezcv_guest:applications_delete_held_v1';
+  const nextPage = async (name: string) =>
+    (await import(`../applications-repo.ts?${name}`)) as typeof repo;
+
+  beforeEach(() => {
+    signIn();
+    storage.set(KEY, JSON.stringify([fromServer('s1'), fromServer('s2'), stored('l1')]));
+    answer = (call) =>
+      call.method === 'GET' ? json({ items: [fromServer('s1'), fromServer('s2')] }) : json({ success: true });
+  });
+
+  it('is finished by the next load when the tab was killed', async () => {
+    assert.equal(repo.holdApplicationDelete('s1'), true);
+    assert.equal(repo.holdApplicationDelete('l1'), true);
+    assert.equal(calls.length, 0);
+
+    const { items } = await (await nextPage('killed')).loadJobApplications();
+    assert.deepEqual(items.map((item) => item.id), ['s2']);
+    await settle();
+    assert.deepEqual(calls.map((call) => `${call.method} ${call.url}`), [
+      'GET /api/v1/applications',
+      'DELETE /api/v1/applications/s1',
+    ]);
+    assert.deepEqual(local().map((item) => item.id), ['s2']);
+    assert.deepEqual(JSON.parse(storage.get(HELD) ?? '[]'), []);
+  });
+
+  it('is forgotten when the person comes back in time', async () => {
+    repo.holdApplicationDelete('s1');
+    assert.equal(repo.releaseApplicationDelete('s1'), true);
+    const { items } = await (await nextPage('back')).loadJobApplications();
+    assert.deepEqual(items.map((item) => item.id), ['s1', 's2', 'l1']);
+    await settle();
+    assert.deepEqual(calls.map((call) => call.method), ['GET']);
+  });
+
+  it('cannot be taken back once another page has started on it', async () => {
+    repo.holdApplicationDelete('s1');
+    void (await nextPage('other-tab')).loadJobApplications();
+    assert.equal(repo.releaseApplicationDelete('s1'), false);
+  });
+
+  it('says when it could not be written down', () => {
+    window.localStorage.setItem = () => {
+      throw new Error('full');
+    };
+    assert.equal(repo.holdApplicationDelete('s1'), false);
+  });
+
+  it('is carried out before the session ends', async () => {
+    repo.holdApplicationDelete('s1');
+    await endSession();
+    // A set: each "page" loaded by the tests above asks as well.
+    assert.deepEqual([...new Set(calls.map((call) => `${call.method} ${call.url}`))], [
+      'DELETE /api/v1/applications/s1',
+      'POST /api/auth/logout',
+    ]);
+  });
+});
+
+describe('the end of the session', () => {
+  it('waits for a delete that is already on its way', async () => {
+    signIn();
+    storage.set(KEY, JSON.stringify([fromServer('s1')]));
+    const log: string[] = [];
+    answer = async (call) => {
+      if (call.method === 'DELETE') await settle();
+      log.push(call.method);
+      return json({ success: true });
+    };
+    const deleting = repo.deleteJobApplicationItem('s1');
+    await endSession();
+    await deleting;
+    // The other "pages" of these tests ask as well; signing out comes once, after them all.
+    assert.equal(log.indexOf('POST'), log.length - 1);
+    assert.ok(log.length > 1);
   });
 });

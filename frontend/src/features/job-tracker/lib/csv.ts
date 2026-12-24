@@ -7,6 +7,7 @@ import type { JobApplication } from '@/contracts/job-tracker.contract';
 import type { NewJobApplication } from '@/lib/workspace-store';
 
 import { isJobStage } from './board.ts';
+import { MAX_NAME, MAX_SALARY } from './form-values.ts';
 
 export type NewApplication = NewJobApplication;
 
@@ -37,21 +38,36 @@ export function applicationsToCsv(items: JobApplication[]): string {
   return [HEADER.join(','), ...rows].join('\n');
 }
 
-/** The cells of a CSV text; a quoted cell may hold commas, doubled quotes and line breaks. */
-function readRows(text: string): string[][] {
-  const rows: string[][] = [];
-  let row: string[] = [];
+/** Excel writes semicolons where the comma is the decimal sign. The header decides. */
+function separatorOf(text: string): ',' | ';' {
+  const [header] = text.trimStart().split(/[\r\n]/, 1);
+  return header.split(';').length > header.split(',').length ? ';' : ',';
+}
+
+interface Line {
+  /** As a spreadsheet numbers it: blank lines count, line breaks inside a cell do not. */
+  row: number;
+  cells: string[];
+}
+
+/** The lines that are not blank. A quoted cell may hold separators, doubled quotes and line breaks. */
+function readLines(text: string): Line[] {
+  const separator = separatorOf(text);
+  const lines: Line[] = [];
+  let row = 1;
+  let cells: string[] = [];
   let cell = '';
   let isQuoted = false;
 
   const endCell = () => {
-    row.push(cell);
+    cells.push(cell);
     cell = '';
   };
-  const endRow = () => {
+  const endLine = () => {
     endCell();
-    if (row.some((value) => value.trim())) rows.push(row);
-    row = [];
+    if (cells.some((value) => value.trim())) lines.push({ row, cells });
+    cells = [];
+    row += 1;
   };
 
   for (let i = 0; i < text.length; i += 1) {
@@ -65,26 +81,48 @@ function readRows(text: string): string[][] {
     } else if (char === '"' && !cell.trim()) {
       cell = '';
       isQuoted = true;
-    } else if (char === ',') endCell();
+    } else if (char === separator) endCell();
     else if (char === '\n' || char === '\r') {
       if (char === '\r' && text[i + 1] === '\n') i += 1;
-      endRow();
+      endLine();
     } else cell += char;
   }
-  endRow();
-  return rows;
+  endLine();
+  return lines;
 }
 
-/** `skipped` counts the rows that name no company or no position. */
-export function parseApplicationsCsv(text: string): { rows: NewApplication[]; skipped: number } {
-  const [, ...lines] = readRows(text.replace(/^\uFEFF/, ''));
-  const rows: NewApplication[] = [];
+export type SkipReason = 'missing' | 'companyTooLong' | 'positionTooLong' | 'salaryTooLong' | 'duplicate';
 
-  for (const line of lines) {
-    const [company, position, status, salaryRange, jobUrl, notes] = HEADER.map((_, i) => fromCell(line[i]));
-    if (!company.trim() || !position.trim()) continue;
+export interface CsvRow {
+  row: number;
+  application: NewApplication;
+}
+
+export interface ParsedCsv {
+  rows: CsvRow[];
+  skipped: Array<{ row: number; reason: SkipReason }>;
+}
+
+/** The six columns as one text, equal for applications that a CSV file cannot tell apart. */
+function identityOf(item: NewApplication): string {
+  const columns = [item.company, item.position, item.status, item.salaryRange, item.jobUrl, item.notes];
+  return JSON.stringify(columns.map((value) => (value ?? '').replace(/\r\n?/g, '\n').trim()));
+}
+
+/** The database counts characters, not UTF-16 units. */
+const isLonger = (text: string, max: number) => text.length > max && [...text].length > max;
+
+/** Rows equal to one of the `existing` applications, or to an earlier row, are skipped. */
+export function parseApplicationsCsv(text: string, existing: readonly JobApplication[] = []): ParsedCsv {
+  const [, ...lines] = readLines(text.replace(/^\uFEFF/, ''));
+  const known = new Set(existing.map(identityOf));
+  const rows: CsvRow[] = [];
+  const skipped: ParsedCsv['skipped'] = [];
+
+  for (const { row, cells } of lines) {
+    const [company, position, status, salaryRange, jobUrl, notes] = HEADER.map((_, i) => fromCell(cells[i]));
     const stage = status.trim().toLowerCase();
-    rows.push({
+    const application: NewApplication = {
       company: company.trim(),
       position: position.trim(),
       status: isJobStage(stage) ? stage : 'saved',
@@ -96,7 +134,23 @@ export function parseApplicationsCsv(text: string): { rows: NewApplication[]; sk
       jobDescription: null,
       appliedAt: null,
       followUpAt: null,
-    });
+    };
+    const identity = identityOf(application);
+    const reason = skipReason(application) ?? (known.has(identity) ? 'duplicate' : null);
+    if (reason) {
+      skipped.push({ row, reason });
+      continue;
+    }
+    known.add(identity);
+    rows.push({ row, application });
   }
-  return { rows, skipped: lines.length - rows.length };
+  return { rows, skipped };
+}
+
+function skipReason({ company, position, salaryRange }: NewApplication): SkipReason | null {
+  if (!company || !position) return 'missing';
+  if (isLonger(company, MAX_NAME)) return 'companyTooLong';
+  if (isLonger(position, MAX_NAME)) return 'positionTooLong';
+  if (isLonger(salaryRange ?? '', MAX_SALARY)) return 'salaryTooLong';
+  return null;
 }

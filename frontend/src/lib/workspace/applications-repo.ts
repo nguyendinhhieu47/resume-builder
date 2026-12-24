@@ -1,5 +1,6 @@
 import type { JobApplication, JobContact } from '@/contracts/job-tracker.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
+import { beforeSessionEnds } from '@/lib/auth/end-session';
 import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
 import { SEED_APPLICATIONS } from './seed-data';
 import { hasActiveClientSession, hasRegisteredSession, isGuestSession } from './types';
@@ -45,39 +46,53 @@ function findLocal(id: string): JobApplication | undefined {
   return getLocalApplications().find((item) => item.id === id);
 }
 
+function removeLocal(id: string): void {
+  saveLocalApplications(getLocalApplications().filter((item) => item.id !== id));
+}
+
 /* ── Deletes that have not been confirmed ─────────────────────
    Written down before the request leaves: when the page closes and the request then fails (an
    expired token cannot be renewed any more), the next load finishes the delete. */
 
-const runningDeletes = new Set<string>();
+type DeleteList = typeof WORKSPACE_KEYS.applicationsDeleting | typeof WORKSPACE_KEYS.applicationsDeleteHeld;
 
-function readUnconfirmedDeletes(): string[] {
-  const ids = readScopedJson<unknown>(WORKSPACE_KEYS.applicationsDeleting, []);
+function readIds(list: DeleteList): string[] {
+  const ids = readScopedJson<unknown>(list, []);
   return Array.isArray(ids) ? ids.filter((id) => typeof id === 'string') : [];
 }
 
-function setUnconfirmedDelete(id: string, isUnconfirmed: boolean): void {
-  const others = readUnconfirmedDeletes().filter((other) => other !== id);
-  writeScopedJson(WORKSPACE_KEYS.applicationsDeleting, isUnconfirmed ? [...others, id] : others);
+function setListed(list: DeleteList, id: string, isListed: boolean): void {
+  const others = readIds(list).filter((other) => other !== id);
+  writeScopedJson(list, isListed ? [...others, id] : others);
 }
 
-async function deleteOnServer(id: string): Promise<void> {
-  runningDeletes.add(id);
+const setUnconfirmedDelete = (id: string, isUnconfirmed: boolean) =>
+  setListed(WORKSPACE_KEYS.applicationsDeleting, id, isUnconfirmed);
+
+const runningDeletes = new Map<string, Promise<void>>();
+
+function deleteOnServer(id: string): Promise<void> {
+  const running = runningDeletes.get(id);
+  if (running) return running;
+  const request = requestDelete(id).finally(() => runningDeletes.delete(id));
+  runningDeletes.set(id, request);
+  return request;
+}
+
+async function requestDelete(id: string): Promise<void> {
   try {
     // Not after an `await`, and `keepalive`: this also runs while the page is closing.
     await apiClient(`/applications/${encodeURIComponent(id)}`, { method: 'DELETE', keepalive: true });
   } catch (err) {
     // Someone else deleted it first.
     if (!(err instanceof ApiError && err.status === 404)) throw err;
-  } finally {
-    runningDeletes.delete(id);
   }
-  saveLocalApplications(getLocalApplications().filter((item) => item.id !== id));
+  removeLocal(id);
   setUnconfirmedDelete(id, false);
 }
 
 function finishUnconfirmedDeletes(serverItems: JobApplication[]): void {
-  for (const id of readUnconfirmedDeletes()) {
+  for (const id of readIds(WORKSPACE_KEYS.applicationsDeleting)) {
     if (runningDeletes.has(id)) continue;
     if (serverItems.some((item) => item.id === id)) {
       // Still written down when this fails; the next load tries again.
@@ -88,11 +103,45 @@ function finishUnconfirmedDeletes(serverItems: JobApplication[]): void {
   }
 }
 
+/* ── Deletes that can still be undone, of a hidden page ───────
+   The page may be killed without notice. Whoever loads the list next finishes them. */
+
+/** False when it could not be written down. */
+export function holdApplicationDelete(id: string): boolean {
+  setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, true);
+  return readIds(WORKSPACE_KEYS.applicationsDeleteHeld).includes(id);
+}
+
+/** False when another page has taken it over; it can no longer be undone then. */
+export function releaseApplicationDelete(id: string): boolean {
+  if (!readIds(WORKSPACE_KEYS.applicationsDeleteHeld).includes(id)) return false;
+  setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false);
+  return true;
+}
+
+function takeOverHeldDeletes(): void {
+  for (const id of readIds(WORKSPACE_KEYS.applicationsDeleteHeld)) {
+    const local = findLocal(id);
+    if (local && isOnlyHere(local)) removeLocal(id);
+    else setUnconfirmedDelete(id, true);
+    setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false);
+  }
+}
+
+// The lists are cleared with the rest of what this browser holds, so nothing could finish them.
+beforeSessionEnds(async () => {
+  if (!hasActiveClientSession()) return;
+  takeOverHeldDeletes();
+  const unconfirmed = readIds(WORKSPACE_KEYS.applicationsDeleting).map(deleteOnServer);
+  await Promise.allSettled([...unconfirmed, ...runningDeletes.values()]);
+});
+
 /* ── Reading and writing ────────────────────────────────────── */
 
 /** The applications, with the `error` that made them the copy stored on this device. */
 export async function loadJobApplications(): Promise<{ items: JobApplication[]; error: unknown }> {
-  const deleting = readUnconfirmedDeletes();
+  takeOverHeldDeletes();
+  const deleting = readIds(WORKSPACE_KEYS.applicationsDeleting);
   let items: JobApplication[] | null = null;
   let error: unknown = null;
 
@@ -193,6 +242,10 @@ export async function updateJobApplicationItem(
     const updated = await apiClient<JobApplication>(`/applications/${encodeURIComponent(id)}`, {
       method: 'PATCH',
       body: toServerPatch(patch),
+    }).catch((err: unknown) => {
+      // Deleted elsewhere. Another 404 means that the attached document is missing.
+      if (err instanceof ApiError && err.status === 404 && err.code === 'NOT_FOUND') removeLocal(id);
+      throw err;
     });
     saveLocalApplications(getLocalApplications().map((a) => (a.id === id ? updated : a)));
     return updated;
@@ -203,18 +256,24 @@ export async function updateJobApplicationItem(
   return updated;
 }
 
-/** Rejects when the server still has it. */
+/** Rejects when it may still be on the server and nothing will delete it there later. */
 export async function deleteJobApplicationItem(id: string): Promise<void> {
+  releaseApplicationDelete(id);
   const local = findLocal(id);
-  if (hasActiveClientSession() && !(local && isOnlyHere(local))) {
+  if (local && isOnlyHere(local)) return removeLocal(id);
+
+  if (!hasActiveClientSession()) {
+    if (!local) throw new ApiError(401, 'SESSION_ENDED', 'The session of this application has ended');
+    // The session is missing but not its data: the next load that has one finishes the delete.
     setUnconfirmedDelete(id, true);
-    try {
-      await deleteOnServer(id);
-    } catch (err) {
-      setUnconfirmedDelete(id, false);
-      throw err;
-    }
-    return;
+    return removeLocal(id);
   }
-  saveLocalApplications(getLocalApplications().filter((a) => a.id !== id));
+
+  setUnconfirmedDelete(id, true);
+  try {
+    await deleteOnServer(id);
+  } catch (err) {
+    setUnconfirmedDelete(id, false);
+    throw err;
+  }
 }

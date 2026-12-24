@@ -7,22 +7,29 @@ import { createUndoableDeletes } from '../undoable-deletes.ts';
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 const texts = { text: 'Deleted', undoLabel: 'Undo', closeLabel: 'Close' };
 
-function setup(remove: (id: string) => Promise<void> = async () => {}) {
+function setup(remove: (id: string) => Promise<void> = async () => {}, canWrite = true) {
   const queue = createSnackbarQueue();
   const removed: string[] = [];
   const log: string[] = [];
   let hidden: readonly string[] = [];
+  /** What was written down for the next page. */
+  const written = new Set<string>();
   const deletes = createUndoableDeletes({
     snackbars: queue,
     remove: (id) => {
       removed.push(id);
       return remove(id);
     },
+    hold: (id) => {
+      if (canWrite) written.add(id);
+      return canWrite;
+    },
+    release: (id) => written.delete(id),
     onHiddenChange: (ids) => (hidden = [...ids]),
     onDeleted: (id) => log.push(`deleted ${id}`),
     onFailed: (id) => log.push(`failed ${id}`),
   });
-  return { queue, deletes, removed, log, hidden: () => hidden, shown: () => queue.getSnapshot()[0]?.id };
+  return { queue, deletes, removed, log, written, hidden: () => hidden, shown: () => queue.getSnapshot()[0]?.id };
 }
 
 describe('createUndoableDeletes', () => {
@@ -101,5 +108,55 @@ describe('createUndoableDeletes', () => {
     s.queue.close(s.shown());
     await settle();
     assert.deepEqual(s.log, ['failed a', 'deleted a']);
+  });
+
+  it('lets the one who leaves wait until every delete is done, also those already running', async () => {
+    const s = setup(() => new Promise((resolve) => setTimeout(resolve, 5)));
+    s.deletes.start('a', texts);
+    s.deletes.start('b', texts);
+    s.queue.close(s.shown());
+    await s.deletes.finish();
+    assert.deepEqual(s.log.sort(), ['deleted a', 'deleted b']);
+  });
+
+  it('does not reject when a delete fails while leaving', async () => {
+    const s = setup(() => Promise.reject(new Error('offline')));
+    s.deletes.start('a', texts);
+    await s.deletes.finish();
+    assert.deepEqual(s.log, ['failed a']);
+  });
+
+  it('writes the waiting ones down while the page is hidden, and no longer', async () => {
+    const s = setup();
+    s.deletes.start('a', texts);
+    s.deletes.start('b', texts);
+    s.deletes.pageHidden();
+    assert.deepEqual([...s.written], ['a', 'b']);
+    s.deletes.pageShown();
+    assert.deepEqual([...s.written], []);
+    s.queue.act(s.shown());
+    assert.deepEqual(s.hidden(), ['b']);
+    assert.deepEqual(s.removed, []);
+  });
+
+  it('offers no undo for one that another page finished meanwhile', async () => {
+    const s = setup();
+    s.deletes.start('a', texts);
+    s.deletes.pageHidden();
+    s.written.delete('a');
+    s.deletes.pageShown();
+    assert.equal(s.shown(), undefined);
+    await settle();
+    assert.deepEqual(s.log, ['deleted a']);
+  });
+
+  it('keeps the undo when nothing could be written down', () => {
+    const s = setup(undefined, false);
+    s.deletes.start('a', texts);
+    s.deletes.pageHidden();
+    s.deletes.pageShown();
+    s.queue.act(s.shown());
+    assert.deepEqual(s.hidden(), []);
+    assert.deepEqual(s.removed, []);
   });
 });

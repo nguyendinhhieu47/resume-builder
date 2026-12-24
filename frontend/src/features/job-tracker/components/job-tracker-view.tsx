@@ -28,6 +28,7 @@ import { ApplicationFormDialog } from './application-form-dialog';
 import { ApplicationsTable } from './applications-table';
 import { Board } from './board';
 import styles from './job-tracker-view.module.css';
+import { ImportReportDialog } from './import-report-dialog';
 import { StageTabs } from './stage-tabs';
 import { TrackerEmpty } from './tracker-empty';
 import { TRACKER_VIEWS, TrackerToolbar } from './tracker-toolbar';
@@ -92,11 +93,24 @@ export function JobTrackerView() {
   const openForm = (application: JobApplication | null) =>
     setForm(({ key }) => ({ key: key + 1, isOpen: true, application }));
 
+  const closeForm = () => {
+    setForm((current) => ({ ...current, isOpen: false }));
+    // For when the button that opened it went away with an application deleted elsewhere.
+    returnFocus(selectedId);
+  };
+
   const remove = (application: JobApplication) => {
     const next = neighbourId(shown, application.id);
     if (application.id === selectedId) setDetailsOpen(false);
     tracker.remove(application);
     returnFocus(next);
+  };
+
+  const move = async (application: JobApplication, next: JobStatus) => {
+    const neighbour = neighbourId(shown, application.id);
+    await tracker.move(application, next);
+    // Only does something when the card, and the focus with it, turned out to be gone.
+    returnFocus(neighbour);
   };
 
   const save = async (values: ApplicationFormValues) => {
@@ -147,12 +161,12 @@ export function JobTrackerView() {
   ];
 
   const renderContent = () => {
-    if (isEmpty && tracker.isStale) {
+    if (isEmpty && tracker.loadFailure) {
       return (
         <TrackerEmpty
           icon={<CloudOff />}
           title={t('loadFailedTitle')}
-          body={t('loadFailedBody')}
+          body={t(tracker.loadFailure === 'offline' ? 'loadFailedBody' : 'loadFailedServer')}
           actions={<Button onPress={tracker.reload}>{t('retry')}</Button>}
         />
       );
@@ -201,7 +215,7 @@ export function JobTrackerView() {
           isLoading={isLoading}
           selectedId={openId}
           onOpen={openDetails}
-          onMove={tracker.move}
+          onMove={move}
           onEdit={openForm}
           onDelete={remove}
         />
@@ -236,7 +250,7 @@ export function JobTrackerView() {
       );
     }
     return (
-      <Board items={shown} isLoading={isLoading} selectedId={openId} onOpen={openDetails} onMove={tracker.move} />
+      <Board items={shown} isLoading={isLoading} selectedId={openId} onOpen={openDetails} onMove={move} />
     );
   };
 
@@ -310,7 +324,7 @@ export function JobTrackerView() {
             documents={documents}
             isOpen={isDetailsOpen}
             onClose={closeDetails}
-            onMove={(next) => void tracker.move(selected, next)}
+            onMove={(next) => void move(selected, next)}
             onEdit={() => openForm(selected)}
             onDelete={() => remove(selected)}
           />
@@ -331,8 +345,15 @@ export function JobTrackerView() {
         application={form.application}
         documents={documents}
         isOpen={form.isOpen}
-        onClose={() => setForm((current) => ({ ...current, isOpen: false }))}
+        onClose={closeForm}
         onSave={save}
+      />
+      <ImportReportDialog
+        report={tracker.importReport}
+        onClose={() => {
+          tracker.closeImportReport();
+          returnFocus(null);
+        }}
       />
     </div>
   );

@@ -11,6 +11,7 @@ import {
   groupByStage,
   neighbourId,
   safeJobUrl,
+  withLocalChanges,
 } from '../board.ts';
 
 const application = (id: string, status: JobStatus = 'saved', extra: Partial<JobApplication> = {}): JobApplication => ({
@@ -101,5 +102,24 @@ describe('companyShape and companyInitial', () => {
     assert.equal(companyInitial('  đất việt'), 'Đ');
     assert.equal(companyInitial('字节跳动'), '字');
     assert.equal(companyInitial('🚀'), '');
+  });
+});
+
+describe('withLocalChanges', () => {
+  const item = (id: string) => ({ id }) as JobApplication;
+
+  it('keeps on top what was added while the list was loading', () => {
+    const ids = withLocalChanges([item('a'), item('b')], [item('new')], new Set()).map(({ id }) => id);
+    assert.deepEqual(ids, ['new', 'a', 'b']);
+  });
+
+  it('shows it once when the list has it already', () => {
+    const ids = withLocalChanges([item('new'), item('a')], [item('new')], new Set()).map(({ id }) => id);
+    assert.deepEqual(ids, ['new', 'a']);
+  });
+
+  it('leaves out what was deleted while the list was loading', () => {
+    const ids = withLocalChanges([item('a'), item('b')], [item('new')], new Set(['a', 'new'])).map(({ id }) => id);
+    assert.deepEqual(ids, ['b']);
   });
 });
