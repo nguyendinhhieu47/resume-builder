@@ -3,7 +3,7 @@ export type WorkspaceAccount =
   | { kind: 'user'; name: string; handle: string }
   | {
       kind: 'guest';
-      hint: 'guestLocalHint' | 'guestUnsavedHint';
+      hint: 'guestLocalHint' | 'guestSharedHint' | 'guestUnsavedHint';
       signIn: { href: '/login' | '/register'; label: 'signInToSync' | 'saveGuestAccount' };
     };
 
@@ -13,8 +13,11 @@ interface SessionUser {
   isAnonymous?: boolean;
 }
 
-/** An anonymous user is a guest whose data the server keeps: registering turns it into an account. */
-export function workspaceAccount(user: SessionUser | null): WorkspaceAccount {
+/**
+ * An anonymous user is a guest whose data the server keeps: registering turns it into an account.
+ * Without one the CVs are in this browser, and on a shared computer only until the tab closes.
+ */
+export function workspaceAccount(user: SessionUser | null, isSharedPc: boolean): WorkspaceAccount {
   if (user && !user.isAnonymous) {
     return {
       kind: 'user',
@@ -31,7 +34,7 @@ export function workspaceAccount(user: SessionUser | null): WorkspaceAccount {
   }
   return {
     kind: 'guest',
-    hint: 'guestLocalHint',
+    hint: isSharedPc ? 'guestSharedHint' : 'guestLocalHint',
     signIn: { href: '/login', label: 'signInToSync' },
   };
 }

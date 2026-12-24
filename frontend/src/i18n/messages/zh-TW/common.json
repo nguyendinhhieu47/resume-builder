@@ -35,6 +35,7 @@
     "darkTheme": "深色主題",
     "deviceSettings": "偏好設定",
     "guestLocalHint": "履歷儲存在這台裝置上",
+    "guestSharedHint": "履歷僅保留到你關閉此分頁為止",
     "guestUnsavedHint": "建立帳號以保留你的履歷",
     "clearGuestTitle": "清除訪客資料？"
   },

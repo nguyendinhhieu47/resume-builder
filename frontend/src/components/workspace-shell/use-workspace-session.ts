@@ -82,7 +82,7 @@ export function useWorkspaceSession(): WorkspaceSession {
   );
 
   return {
-    account: workspaceAccount(user),
+    account: workspaceAccount(user, isSharedPc),
     isSharedPc,
     changeSharedPc(isShared) {
       setSharedPcMode(isShared);

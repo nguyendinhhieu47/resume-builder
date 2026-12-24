@@ -12,6 +12,7 @@ export interface PageHeaderProps {
   title: string;
   /** A short count beside the title, such as "7 applications". */
   count?: string;
+  /** Beside the title while they fit, below it when they do not. */
   actions?: ReactNode;
   className?: string;
 }
@@ -22,12 +23,14 @@ export function PageHeader({ title, count, actions, className }: PageHeaderProps
 
   return (
     <header className={cx(styles.header, className)}>
-      <div className={styles.heading}>
-        <h1 className={styles.title}>{title}</h1>
-        {count ? <p className={styles.count}>{count}</p> : null}
+      <div className={styles.main}>
+        <div className={styles.heading}>
+          <h1 className={styles.title}>{title}</h1>
+          {count ? <p className={styles.count}>{count}</p> : null}
+        </div>
+        {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>
       {account ? <div className={styles.account}>{account}</div> : null}
-      {actions ? <div className={styles.actions}>{actions}</div> : null}
     </header>
   );
 }

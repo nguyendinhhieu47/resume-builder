@@ -35,6 +35,7 @@
     "darkTheme": "Giao diện tối",
     "deviceSettings": "Tùy chọn",
     "guestLocalHint": "CV đang lưu trên máy này",
+    "guestSharedHint": "CV chỉ được giữ đến khi bạn đóng tab này",
     "guestUnsavedHint": "Tạo tài khoản để không mất CV",
     "clearGuestTitle": "Xóa phiên khách?"
   },

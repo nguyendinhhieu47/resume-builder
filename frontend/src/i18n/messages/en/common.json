@@ -35,6 +35,7 @@
     "darkTheme": "Dark theme",
     "deviceSettings": "Preferences",
     "guestLocalHint": "Your CVs are saved on this device",
+    "guestSharedHint": "Your CVs are kept only until you close this tab",
     "guestUnsavedHint": "Create an account to keep your CVs",
     "clearGuestTitle": "Clear guest data?"
   },

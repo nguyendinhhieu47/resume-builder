@@ -1,4 +1,10 @@
+/* Pages may read these: to run a row to the screen's edge, or to float a button above the bar. */
 .shell {
+  --workspace-padding-block: 16px;
+  --workspace-padding-inline: 16px;
+  /* The bottom bar with labels on one line, safe area included; 0px where there is no bar. */
+  --workspace-bar-height: calc(80px + env(safe-area-inset-bottom, 0px));
+
   display: flex;
   min-height: 100dvh;
   background-color: var(--md-sys-color-surface);
@@ -18,11 +24,18 @@
   flex: 1;
   flex-direction: column;
   min-width: 0;
-  padding: 16px;
+  padding: var(--workspace-padding-block) var(--workspace-padding-inline);
+}
+
+@media (min-width: 640px) {
+  .shell {
+    --workspace-bar-height: 0px;
+  }
 }
 
 @media (min-width: 1024px) {
-  .content {
-    padding: 24px 28px;
+  .shell {
+    --workspace-padding-block: 24px;
+    --workspace-padding-inline: 28px;
   }
 }

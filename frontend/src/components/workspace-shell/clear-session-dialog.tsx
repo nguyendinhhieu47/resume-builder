@@ -21,9 +21,17 @@ export function ClearSessionDialog({ isOpen, onOpenChange, onConfirm }: ClearSes
 
   const confirm = async () => {
     setClearing(true);
-    await onConfirm();
-    setClearing(false);
-    onOpenChange(false);
+    try {
+      await onConfirm();
+    } finally {
+      setClearing(false);
+      onOpenChange(false);
+    }
+  };
+
+  // Once clearing has started it cannot be cancelled, so Escape and the close button wait for it.
+  const changeOpen = (nextOpen: boolean) => {
+    if (!isClearing) onOpenChange(nextOpen);
   };
 
   return (
@@ -32,11 +40,11 @@ export function ClearSessionDialog({ isOpen, onOpenChange, onConfirm }: ClearSes
       icon={<Eraser />}
       size="s"
       isOpen={isOpen}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       closeLabel={t('close')}
       actions={
         <>
-          <Button variant="text" onPress={() => onOpenChange(false)}>
+          <Button variant="text" isDisabled={isClearing} onPress={() => onOpenChange(false)}>
             {tGeneral('cancel')}
           </Button>
           <Button icon={<Eraser />} isLoading={isClearing} onPress={() => void confirm()}>

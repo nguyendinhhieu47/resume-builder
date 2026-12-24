@@ -35,6 +35,7 @@
     "darkTheme": "深色主题",
     "deviceSettings": "偏好设置",
     "guestLocalHint": "简历保存在此设备上",
+    "guestSharedHint": "简历仅保留到你关闭此标签页为止",
     "guestUnsavedHint": "创建账号以保留你的简历",
     "clearGuestTitle": "清除访客数据？"
   },

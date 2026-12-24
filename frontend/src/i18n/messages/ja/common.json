@@ -35,6 +35,7 @@
     "darkTheme": "ダークテーマ",
     "deviceSettings": "設定",
     "guestLocalHint": "履歴書はこの端末に保存中",
+    "guestSharedHint": "履歴書はこのタブを閉じるまで保存",
     "guestUnsavedHint": "アカウントを作成すると履歴書を残せます",
     "clearGuestTitle": "ゲストデータを消去しますか？"
   },

@@ -34,7 +34,7 @@ import { IconButton } from '@/components/icon-button';
 import { MenuButton } from '@/components/menu';
 import { NavigationBar } from '@/components/navigation-bar';
 import { NavigationRail, type NavigationItem } from '@/components/navigation-rail';
-import { PageHeader } from '@/components/page-header';
+import { PageHeader, PageHeaderAccountContext } from '@/components/page-header';
 import { Sheet } from '@/components/sheet';
 import { TopAppBar } from '@/components/top-app-bar';
 
@@ -178,6 +178,37 @@ export function NavigationSection() {
             </>
           }
         />
+      </div>
+
+      {/* In a phone-wide window: icons stay beside the title, two text buttons wrap below it. */}
+      <div className={styles.phone} lang="vi">
+        <PageHeaderAccountContext value={<Avatar name="Tuấn Anh" size={48} />}>
+          <PageHeader
+            title="Ứng tuyển"
+            actions={
+              <>
+                <IconButton aria-label="Tìm hồ sơ">
+                  <Search />
+                </IconButton>
+                <IconButton aria-label="Thao tác khác">
+                  <Ellipsis />
+                </IconButton>
+              </>
+            }
+          />
+          <PageHeader
+            title="Ứng tuyển"
+            actions={
+              <>
+                <Button variant="tonal" icon={<Upload />}>
+                  Nhập CSV
+                </Button>
+                <Button icon={<Plus />}>Thêm hồ sơ</Button>
+              </>
+            }
+          />
+          <PageHeader title="Tất cả bản sơ yếu lý lịch của bạn" count="128 tài liệu" />
+        </PageHeaderAccountContext>
       </div>
 
       <div className={styles.phone} lang="vi">
