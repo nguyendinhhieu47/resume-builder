@@ -1,0 +1,44 @@
+/* What the create, rename and share dialogs have in common. */
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  /* Room for the focus ring of a control at the edge of the scrolling content. */
+  padding: 4px 0;
+}
+
+.hint {
+  display: block;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.error {
+  color: var(--md-sys-color-error);
+}
+
+.note {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.path {
+  overflow-wrap: anywhere;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

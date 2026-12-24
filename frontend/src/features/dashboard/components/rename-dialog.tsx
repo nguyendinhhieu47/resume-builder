@@ -1,11 +1,17 @@
 'use client';
 
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
+import { Button } from '@/components/button';
+import { Dialog } from '@/components/dialog';
+import { TextField } from '@/components/text-field';
 import type { StoredDocumentRecord } from '@/lib/workspace-store';
 
-import styles from './legacy-dialogs.module.css';
+import styles from './dialogs.module.css';
+
+/** What the database holds. */
+const TITLE_MAX = 200;
 
 interface RenameDialogProps {
   doc: StoredDocumentRecord;
@@ -18,38 +24,54 @@ interface RenameDialogProps {
 
 export function RenameDialog({ doc, isBusy, onClose, onRename }: RenameDialogProps) {
   const t = useTranslations('workspace.dashboard');
+  const formId = useId();
   const [title, setTitle] = useState(doc.title);
+  const [error, setError] = useState<'titleRequired' | 'renameFailed' | null>(null);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (isBusy || !title.trim()) return;
-    if (await onRename(doc.id, title.trim())) onClose();
+    if (isBusy) return;
+    const next = title.trim();
+    if (!next) return setError('titleRequired');
+    if (next === doc.title) return onClose();
+    setError(null);
+    if (await onRename(doc.id, next)) onClose();
+    else setError('renameFailed');
   };
 
   return (
-    <div className={styles.modalBackdrop} onClick={onClose} role="dialog" aria-modal="true">
-      <form
-        className={styles.modalCard}
-        onClick={(event) => event.stopPropagation()}
-        onSubmit={(event) => void save(event)}
-      >
-        <h3 style={{ margin: 0, fontSize: '18px', lineHeight: 1.35 }}>{t('modalRenameTitle')}</h3>
-        <input
-          type="text"
-          className={styles.input}
+    <Dialog
+      isOpen
+      onOpenChange={(isOpen) => {
+        if (!isOpen) onClose();
+      }}
+      isDismissable={title === doc.title}
+      title={t('modalRenameTitle')}
+      closeLabel={t('close')}
+      actions={
+        <>
+          <Button variant="text" onPress={onClose}>
+            {t('cancel')}
+          </Button>
+          <Button type="submit" form={formId} isLoading={isBusy}>
+            {t('saveTitle')}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} className={styles.fields} onSubmit={(event) => void save(event)}>
+        <TextField
+          label={t('importTitleLabel')}
           value={title}
-          onChange={(event) => setTitle(event.target.value)}
+          onChange={(value) => {
+            setTitle(value);
+            setError(null);
+          }}
+          maxLength={TITLE_MAX}
+          errorMessage={error ? t(error) : undefined}
           autoFocus
         />
-        <div className={styles.modalFooter}>
-          <button type="button" className="btn btn--secondary" onClick={onClose}>
-            {t('cancel')}
-          </button>
-          <button type="submit" className="btn btn--primary" disabled={isBusy}>
-            {t('saveTitle')}
-          </button>
-        </div>
       </form>
-    </div>
+    </Dialog>
   );
 }

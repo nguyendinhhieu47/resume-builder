@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 
+import { apiClient } from '@/lib/api-client';
 import { ensureSession, resolveMigratedDocumentId } from '@/lib/auth/ensure-session';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import {
@@ -12,9 +13,11 @@ import {
   createWorkspaceDocument,
   duplicateWorkspaceDocument,
   fetchWorkspaceDocuments,
+  hasActiveClientSession,
   restoreWorkspaceDocument,
   softDeleteWorkspaceDocument,
   updateWorkspaceDocument,
+  upsertLocalDocument,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
@@ -23,6 +26,7 @@ import { failureReason, isSignedOut, type StoredChange } from '../lib/action-res
 import { createDocumentChanger, type ChangeResult } from '../lib/document-changer';
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
+import { sendSharing, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
 
 interface Lists {
@@ -50,10 +54,14 @@ function sendChange(id: string, change: StoredChange): Promise<unknown> {
       return duplicateWorkspaceDocument(id);
     case 'rename':
       return updateWorkspaceDocument(id, { title: change.title });
-    case 'share': {
-      const { isPublic, sharePassword } = change;
-      return updateWorkspaceDocument(id, sharePassword === undefined ? { isPublic } : { isPublic, sharePassword });
-    }
+    case 'share':
+      // Not through the repository, which keeps a change to itself when the server does not answer.
+      return sendSharing(change, {
+        hasSession: hasActiveClientSession,
+        patch: (body) =>
+          apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, { method: 'PATCH', body }),
+        mirror: upsertLocalDocument,
+      });
   }
 }
 
@@ -171,7 +179,7 @@ export function useDashboardDocuments() {
    */
   const updateSharing = async (
     listedId: string,
-    patch: { isPublic: boolean; sharePassword?: string },
+    patch: SharePatch,
   ): Promise<StoredDocumentRecord | null> => {
     const result = await change(listedId, { type: 'share', ...patch });
     if (result.status === 'signed-out') {
@@ -212,7 +220,8 @@ export function useDashboardDocuments() {
 
   const active = lists.active ?? [];
 
-  const createResume = async (choice: NewResumeChoice): Promise<void> => {
+  /** Returns why nothing was created, for the dialog to show, or `null`. */
+  const createResume = async (choice: NewResumeChoice): Promise<string | null> => {
     try {
       await create(
         'resume',
@@ -226,7 +235,9 @@ export function useDashboardDocuments() {
       );
     } catch (error) {
       notifyFailure(error, t('createResumeFailed'));
+      return failureText(error, t('createResumeFailed'));
     }
+    return null;
   };
 
   const createLetter = async (): Promise<void> => {
@@ -287,6 +298,7 @@ export function useDashboardDocuments() {
     createResume,
     createLetter,
     importResume,
+    leaveSignedOut,
   };
 }
 
