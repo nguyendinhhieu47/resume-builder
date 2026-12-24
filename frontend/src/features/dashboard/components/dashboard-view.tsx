@@ -243,6 +243,7 @@ export function DashboardView() {
           isBusy={busyIds.has(dialog.doc.id)}
           onClose={() => setDialog(null)}
           onSave={documents.updateSharing}
+          onRead={documents.showServerDocument}
           onSignedOut={documents.leaveSignedOut}
         />
       ) : null}

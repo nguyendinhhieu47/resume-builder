@@ -84,7 +84,7 @@
     "saveTitle": "Save Title",
     "modalShareTitle": "Public Share Link",
     "modalShareSubtitle": "Share a read-only web resume with recruiters, with optional password protection.",
-    "sharePublicToggle": "Enable public share link (/r/{username}/{slug})",
+    "sharePublicToggle": "Enable public share link",
     "sharePasswordLabel": "Optional Access Password",
     "copyShareLink": "Copy Share Link",
     "copied": "Copied",

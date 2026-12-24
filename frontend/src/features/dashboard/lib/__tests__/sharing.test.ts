@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { passwordSave, readSharing, sendSharing, sharePasswordProblem } from '../sharing.ts';
+import { readSharing, sendSharing, sharePasswordProblem, withServerDocument } from '../sharing.ts';
 import { makeDoc } from './make-doc.ts';
 
 test('a password a visitor could never type is refused', () => {
@@ -18,9 +18,28 @@ test('the limit is 72 bytes, not characters', () => {
   assert.equal(sharePasswordProblem('ệ'.repeat(25)), 'tooLong');
 });
 
-test('saving a password keeps the document as private or as public as it is', () => {
-  assert.deepEqual(passwordSave({ isPublic: false }, 'secret'), { isPublic: false, sharePassword: 'secret' });
-  assert.deepEqual(passwordSave({ isPublic: true }, ''), { isPublic: true, sharePassword: '' });
+test('a change sends only what it changes: a password never says who can open the document', async () => {
+  const bodies: unknown[] = [];
+  const steps = {
+    hasSession: () => true,
+    patch: async (body: unknown) => (bodies.push(body), makeDoc('d')),
+    mirror: () => 0,
+  };
+  await sendSharing({ sharePassword: 'secret' }, steps);
+  await sendSharing({ sharePassword: '' }, steps);
+  await sendSharing({ isPublic: true }, steps);
+  assert.deepEqual(bodies, [{ sharePassword: 'secret' }, { sharePassword: '' }, { isPublic: true }]);
+});
+
+test('what was read from the server replaces the listed document, and only that one', () => {
+  const listed = [makeDoc('a', { isPublic: true, ownerUsername: 'me' }), makeDoc('b', { isPublic: true })];
+  const read = makeDoc('a', { isPublic: false, hasSharePassword: true });
+  const next = withServerDocument(listed, read);
+  assert.equal(next[0].isPublic, false);
+  assert.equal(next[0].hasSharePassword, true);
+  // The answer for one document does not name its owner.
+  assert.equal(next[0].ownerUsername, 'me');
+  assert.equal(next[1], listed[1]);
 });
 
 test('the sharing state is the one the server answers with', async () => {

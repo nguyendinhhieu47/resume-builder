@@ -84,7 +84,7 @@
     "saveTitle": "保存标题",
     "modalShareTitle": "公开分享链接",
     "modalShareSubtitle": "向招聘官分享只读版网页简历，并可选择设置访问密码。",
-    "sharePublicToggle": "启用公开分享链接 (/r/{username}/{slug})",
+    "sharePublicToggle": "启用公开分享链接",
     "sharePasswordLabel": "访问密码（可选）",
     "copyShareLink": "复制分享链接",
     "copied": "已复制",

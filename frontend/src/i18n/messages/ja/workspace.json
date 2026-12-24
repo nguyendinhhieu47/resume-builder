@@ -84,7 +84,7 @@
     "saveTitle": "名前を保存",
     "modalShareTitle": "公開共有リンク",
     "modalShareSubtitle": "閲覧専用の Web 履歴書を採用担当者へ共有できます（パスワード設定も可能）。",
-    "sharePublicToggle": "公開共有リンクを有効にする (/r/{username}/{slug})",
+    "sharePublicToggle": "公開共有リンクを有効にする",
     "sharePasswordLabel": "閲覧パスワード（任意）",
     "copyShareLink": "共有リンクをコピー",
     "copied": "コピーしました",

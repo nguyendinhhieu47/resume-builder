@@ -84,7 +84,7 @@
     "saveTitle": "Lưu tên mới",
     "modalShareTitle": "Liên kết chia sẻ công khai",
     "modalShareSubtitle": "Chia sẻ CV bản web chỉ đọc cho nhà tuyển dụng, có tùy chọn đặt mật khẩu bảo vệ.",
-    "sharePublicToggle": "Bật liên kết chia sẻ công khai (/r/{username}/{slug})",
+    "sharePublicToggle": "Bật liên kết chia sẻ công khai",
     "sharePasswordLabel": "Mật khẩu truy cập (Tùy chọn)",
     "copyShareLink": "Sao chép liên kết",
     "copied": "Đã sao chép",

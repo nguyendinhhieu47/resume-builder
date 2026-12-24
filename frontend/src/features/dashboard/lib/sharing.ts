@@ -6,8 +6,9 @@ import type { StoredDocumentRecord } from '@/lib/workspace/types';
  * document that is still public.
  */
 
+/** Only what is to change: a field that is left out stays as the server has it. */
 export interface SharePatch {
-  isPublic: boolean;
+  isPublic?: boolean;
   sharePassword?: string;
 }
 
@@ -30,9 +31,9 @@ export function sharePasswordProblem(password: string): SharePasswordProblem | n
   return new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES ? 'tooLong' : null;
 }
 
-/** Sets a password, or removes it with `''`, without changing who the document is open to. */
-export function passwordSave({ isPublic }: { isPublic: boolean }, sharePassword: string): SharePatch {
-  return { isPublic, sharePassword };
+/** Puts a document just read from the server in the place of the listed one. */
+export function withServerDocument(listed: StoredDocumentRecord[], doc: StoredDocumentRecord): StoredDocumentRecord[] {
+  return listed.map((item) => (item.id === doc.id ? { ...item, ...doc } : item));
 }
 
 export interface ReadSharingSteps {
@@ -62,7 +63,11 @@ export async function sendSharing(
   { hasSession, patch, mirror }: SendSharingSteps,
 ): Promise<StoredDocumentRecord> {
   if (!hasSession()) throw new Error('No session to share with');
-  const saved = await patch(sharePassword === undefined ? { isPublic } : { isPublic, sharePassword });
+  // Sending back what was not changed here would undo a change made elsewhere since it was read.
+  const saved = await patch({
+    ...(isPublic === undefined ? {} : { isPublic }),
+    ...(sharePassword === undefined ? {} : { sharePassword }),
+  });
   mirror(saved);
   return saved;
 }

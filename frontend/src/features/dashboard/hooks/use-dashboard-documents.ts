@@ -14,6 +14,7 @@ import {
   createWorkspaceDocument,
   duplicateWorkspaceDocument,
   fetchWorkspaceDocuments,
+  getLocalDocuments,
   hasActiveClientSession,
   restoreWorkspaceDocument,
   softDeleteWorkspaceDocument,
@@ -27,7 +28,7 @@ import { failureReason, isSignedOut, type StoredChange } from '../lib/action-res
 import { createDocumentChanger, type ChangeResult } from '../lib/document-changer';
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
-import { sendSharing, type SharePatch } from '../lib/sharing';
+import { sendSharing, withServerDocument, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
 
 interface Lists {
@@ -99,6 +100,12 @@ export function useDashboardDocuments() {
     show({ active });
     show({ trashed: await fetchWorkspaceDocuments(true) });
     return active;
+  }, []);
+
+  /** A document read on its own, newer than the list and the local copy. */
+  const showServerDocument = useCallback((doc: StoredDocumentRecord) => {
+    upsertLocalDocument({ ...getLocalDocuments().find((item) => item.id === doc.id), ...doc });
+    setLists((shown) => (shown.active ? { ...shown, active: withServerDocument(shown.active, doc) } : shown));
   }, []);
 
   const changer = useRef<ReturnType<typeof createDocumentChanger>>(null);
@@ -296,6 +303,7 @@ export function useDashboardDocuments() {
     duplicate,
     rename,
     updateSharing,
+    showServerDocument,
     createResume,
     createLetter,
     importResume,

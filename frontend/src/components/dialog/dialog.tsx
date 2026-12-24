@@ -23,7 +23,7 @@ export interface DialogProps {
   size?: DialogSize;
   /** Fills the screen up to 599px wide. */
   fullScreenOnMobile?: boolean;
-  /** Whether a press on the scrim closes it. Escape always does. */
+  /** Whether a press on the scrim closes it. Escape is set apart, by `isKeyboardDismissDisabled`. */
   isDismissable?: boolean;
   /** Leaves Escape without effect, for content that only a button may throw away. */
   isKeyboardDismissDisabled?: boolean;

@@ -3,7 +3,7 @@ import type { StoredDocumentRecord } from '@/lib/workspace/types';
 export type StoredChange =
   | { type: 'trash' | 'restore' | 'duplicate' }
   | { type: 'rename'; title: string }
-  | { type: 'share'; isPublic: boolean; sharePassword?: string };
+  | { type: 'share'; isPublic?: boolean; sharePassword?: string };
 
 /**
  * Whether the stored documents show the change. The repository hides some refusals of the server
@@ -29,7 +29,7 @@ export function isStored(
     case 'rename':
       return doc?.title === change.title;
     case 'share':
-      return doc?.isPublic === change.isPublic;
+      return change.isPublic === undefined ? Boolean(doc) : doc?.isPublic === change.isPublic;
   }
 }
 

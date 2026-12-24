@@ -1,6 +1,6 @@
 'use client';
 
-import type { FormEvent } from 'react';
+import { useId, type FormEvent } from 'react';
 import { ArrowLeft, CircleAlert, Info } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -24,8 +24,9 @@ interface ImportReviewStepProps {
   /** Why it could not be imported. */
   error: string | null;
   isSubmitting: boolean;
-  /** To the file or the text it was read from. */
+  /** Whether it was read from pasted text, not from a file. */
   isPasted: boolean;
+  /** To the file or the text it was read from. */
   onBack: () => void;
   onSubmit: () => void;
 }
@@ -57,6 +58,7 @@ export function ImportReviewStep({
   onSubmit,
 }: ImportReviewStepProps) {
   const t = useTranslations('workspace.dashboard');
+  const leftoversId = useId();
   const { personalInfo } = draft.content;
   const sections = importSections(draft.content);
   const leftovers = leftoverLines(draft);
@@ -127,9 +129,9 @@ export function ImportReviewStep({
 
       {leftovers.length > 0 ? (
         <div className={styles.leftovers}>
-          <p className={styles.sectionName}>{t('importLeftoversTitle', { count: leftovers.length })}</p>
+          <p id={leftoversId} className={styles.sectionName}>{t('importLeftoversTitle', { count: leftovers.length })}</p>
           {/* Scrolls on its own, so it has to be reachable by keyboard. */}
-          <ul className={styles.lines} tabIndex={0}>
+          <ul className={styles.lines} aria-labelledby={leftoversId} tabIndex={0}>
             {leftovers.slice(0, LINES_SHOWN).map((line, index) => (
               <li key={index}>{line}</li>
             ))}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Check, Copy, Globe, Lock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -13,7 +13,7 @@ import type { StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { useShareState } from '../hooks/use-share-state';
 import { publicPath } from '../lib/document-links';
-import { passwordSave, sharePasswordProblem, type SharePasswordProblem, type SharePatch } from '../lib/sharing';
+import { sharePasswordProblem, type SharePasswordProblem, type SharePatch } from '../lib/sharing';
 import styles from './dialogs.module.css';
 
 interface ShareDialogProps {
@@ -25,6 +25,8 @@ interface ShareDialogProps {
   onClose: () => void;
   /** Resolves to the stored document, or `null` when the page is being left; throws translated errors. */
   onSave: (id: string, patch: SharePatch) => Promise<StoredDocumentRecord | null>;
+  /** Gets the document as the server has it, read when the dialog asks. */
+  onRead: (doc: StoredDocumentRecord) => void;
   onSignedOut: () => void;
 }
 
@@ -44,16 +46,22 @@ function markNotACredential(input: HTMLInputElement | HTMLTextAreaElement | null
   input.setAttribute('data-form-type', 'other');
 }
 
-export function ShareDialog({ doc, username, isBusy, onClose, onSave, onSignedOut }: ShareDialogProps) {
+export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, onSignedOut }: ShareDialogProps) {
   const t = useTranslations('workspace.dashboard');
-  const { sharing, check, confirm, recheck } = useShareState(doc.id, isBusy, onSignedOut);
+  const { sharing, check, confirm, recheck } = useShareState(doc.id, isBusy, onRead, onSignedOut);
   const [password, setPassword] = useState('');
   const [isPasswordUnlocked, setPasswordUnlocked] = useState(false);
   const [error, setError] = useState<{ at: Place; text: string } | null>(null);
-  const [saving, setSaving] = useState<Place | null>(null);
+  const [saving, setSaving] = useState<Place | 'removal' | null>(null);
   const [done, setDone] = useState<'passwordSaved' | 'passwordRemoved' | null>(null);
   const [isCopied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout>>(null);
+
+  const passwordInput = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const setPasswordInput = useCallback((input: HTMLInputElement | HTMLTextAreaElement | null) => {
+    passwordInput.current = input;
+    markNotACredential(input);
+  }, []);
 
   useEffect(() => () => clearTimeout(copiedTimer.current ?? undefined), []);
 
@@ -61,8 +69,8 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onSignedOu
   const url = `${window.location.origin}${path}`;
   const isLocked = check !== 'done' || saving !== null || isBusy;
 
-  const save = async (at: Place, patch: SharePatch): Promise<boolean> => {
-    setSaving(at);
+  const save = async (at: Place, patch: SharePatch, busy: Place | 'removal' = at): Promise<boolean> => {
+    setSaving(busy);
     setError(null);
     setDone(null);
     try {
@@ -84,15 +92,18 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onSignedOu
     if (isLocked || !sharing) return;
     const problem = sharePasswordProblem(password);
     if (problem) return setError({ at: 'password', text: t(PROBLEM_KEY[problem]) });
-    if (await save('password', passwordSave(sharing, password))) {
+    if (await save('password', { sharePassword: password })) {
       setPassword('');
       setDone('passwordSaved');
     }
   };
 
   const removePassword = async () => {
-    if (isLocked || !sharing) return;
-    if (await save('password', passwordSave(sharing, ''))) setDone('passwordRemoved');
+    if (isLocked) return;
+    if (!(await save('password', { sharePassword: '' }, 'removal'))) return;
+    setDone('passwordRemoved');
+    // The button goes with the password.
+    passwordInput.current?.focus();
   };
 
   const copy = async () => {
@@ -180,7 +191,7 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onSignedOu
                 autoFocus
                 onChange={(isPublic) => void save('public', { isPublic })}
               >
-                {t('sharePublicToggle', { username: doc.ownerUsername || username, slug: sharing.slug ?? doc.slug })}
+                {t('sharePublicToggle')}
               </Switch>
               {errorAt('public')}
             </div>
@@ -218,7 +229,7 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onSignedOu
                 autoComplete="new-password"
                 isReadOnly={!isPasswordUnlocked}
                 onFocus={() => setPasswordUnlocked(true)}
-                inputRef={markNotACredential}
+                inputRef={setPasswordInput}
                 value={password}
                 onChange={(value) => {
                   setPassword(value);
@@ -233,7 +244,7 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, onSignedOu
                   {t('savePassword')}
                 </Button>
                 {sharing.hasSharePassword ? (
-                  <Button variant="text" isDisabled={isLocked} onPress={() => void removePassword()}>
+                  <Button variant="text" isLoading={saving === 'removal'} onPress={() => void removePassword()}>
                     {t('removePassword')}
                   </Button>
                 ) : null}

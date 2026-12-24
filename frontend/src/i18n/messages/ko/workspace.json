@@ -84,7 +84,7 @@
     "saveTitle": "제목 저장",
     "modalShareTitle": "공개 공유 링크",
     "modalShareSubtitle": "채용 담당자에게 읽기 전용 웹 이력서를 공유하고 필요 시 비밀번호를 설정할 수 있습니다.",
-    "sharePublicToggle": "공개 공유 링크 활성화 (/r/{username}/{slug})",
+    "sharePublicToggle": "공개 공유 링크 활성화",
     "sharePasswordLabel": "접근 비밀번호 (선택)",
     "copyShareLink": "공유 링크 복사",
     "copied": "복사됨",

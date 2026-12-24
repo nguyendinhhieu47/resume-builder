@@ -37,7 +37,9 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
   const formId = useId();
   const [mode, setMode] = useState<ImportMode>('file');
   const [pastedText, setPastedText] = useState('');
-  const [draft, setDraft] = useState<ImportedCvDraft | null>(null);
+  /** What was read, and whether that was the pasted text: the tab may have changed since. */
+  const [result, setResult] = useState<{ draft: ImportedCvDraft; isPasted: boolean } | null>(null);
+  const draft = result?.draft ?? null;
   const [title, setTitle] = useState('');
   const [keepLeftovers, setKeepLeftovers] = useState(true);
   const [isParsing, setParsing] = useState(false);
@@ -55,7 +57,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
   const isTooLarge = useMemo(() => prepared !== null && isImportTooLarge(prepared), [prepared]);
   const hasContent = Boolean(draft || pastedText || isParsing || isSubmitting);
 
-  const read = async (source: () => ImportedCvDraft | Promise<ImportedCvDraft>) => {
+  const read = async (from: ImportMode, source: () => ImportedCvDraft | Promise<ImportedCvDraft>) => {
     const call = ++lastRead.current;
     setParsing(true);
     setError(null);
@@ -64,7 +66,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
       await new Promise((resolve) => setTimeout(resolve, 50));
       const parsed = await source();
       if (call !== lastRead.current) return;
-      setDraft(parsed);
+      setResult({ draft: parsed, isPasted: from === 'paste' });
       setTitle(clipTitle(parsed.title));
       setKeepLeftovers(true);
     } catch (failure) {
@@ -80,7 +82,8 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
   };
 
   const back = () => {
-    setDraft(null);
+    setMode(result?.isPasted ? 'paste' : 'file');
+    setResult(null);
     setError(null);
     setReturning(true);
   };
@@ -123,7 +126,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
               isLoading={isParsing}
               onPress={() => {
                 if (!pastedText.trim()) setError(t('importErrorEmpty'));
-                else void read(() => readPastedCv(pastedText));
+                else void read('paste', () => readPastedCv(pastedText));
               }}
             >
               {t('importParseBtn')}
@@ -132,7 +135,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
         </>
       }
     >
-      {draft ? (
+      {result && draft ? (
         <ImportReviewStep
           formId={formId}
           draft={draft}
@@ -142,7 +145,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
           onKeepLeftoversChange={setKeepLeftovers}
           error={isTooLarge ? t('importErrorTooLong') : error}
           isSubmitting={isSubmitting}
-          isPasted={mode === 'paste'}
+          isPasted={result.isPasted}
           onBack={back}
           onSubmit={() => void confirm()}
         />
@@ -158,7 +161,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
           isParsing={isParsing}
           error={error}
           isReturning={isReturning}
-          onFile={(file) => void read(() => importCvFromFile(file))}
+          onFile={(file) => void read('file', () => importCvFromFile(file))}
         />
       )}
     </Dialog>

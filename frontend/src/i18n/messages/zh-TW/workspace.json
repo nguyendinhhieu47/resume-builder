@@ -84,7 +84,7 @@
     "saveTitle": "儲存標題",
     "modalShareTitle": "公開分享連結",
     "modalShareSubtitle": "分享唯讀網頁履歷給人資或主管，並可選填存取密碼。",
-    "sharePublicToggle": "啟用公開分享連結 (/r/{username}/{slug})",
+    "sharePublicToggle": "啟用公開分享連結",
     "sharePasswordLabel": "存取密碼（選填）",
     "copyShareLink": "複製分享連結",
     "copied": "已複製",
