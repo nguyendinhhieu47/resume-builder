@@ -1,0 +1,172 @@
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 100%;
+}
+
+.groupLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+  overflow-wrap: break-word;
+}
+
+.errorIcon {
+  display: none;
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+.group[data-invalid] .groupLabel {
+  color: var(--md-sys-color-error);
+}
+
+.group[data-invalid] .errorIcon {
+  display: block;
+}
+
+/* 8px apart, so that no 48px target covers a neighbour. */
+.options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.group[data-orientation='horizontal'] .options {
+  flex-flow: row wrap;
+  column-gap: 16px;
+}
+
+.radio {
+  --radio-color: var(--md-sys-color-on-surface-variant);
+  --radio-content-color: var(--md-sys-color-on-surface);
+  --radio-state-color: var(--md-sys-color-on-surface);
+
+  max-width: 100%;
+}
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  max-width: 100%;
+  min-height: 40px;
+  /* Room for the 40px state layer around the circle. */
+  padding: 8px 10px;
+  color: var(--radio-content-color);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  cursor: pointer;
+}
+
+.circle {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--radio-color);
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.circle::before {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.circle::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--radio-color);
+  scale: 0;
+  transition: scale var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.button[data-selected] {
+  --radio-color: var(--md-sys-color-primary);
+  --radio-state-color: var(--md-sys-color-primary);
+}
+
+.button[data-selected] .circle::after {
+  scale: 1;
+}
+
+.button[data-invalid] {
+  --radio-color: var(--md-sys-color-error);
+  --radio-state-color: var(--md-sys-color-error);
+}
+
+.button[data-hovered] .circle::before {
+  background-color: color-mix(in srgb, transparent, var(--radio-state-color) var(--md-sys-state-hover-opacity));
+}
+
+.button[data-focus-visible] .circle {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.button[data-focus-visible] .circle::before {
+  background-color: color-mix(in srgb, transparent, var(--radio-state-color) var(--md-sys-state-focus-opacity));
+}
+
+.button[data-pressed] .circle::before {
+  background-color: color-mix(in srgb, transparent, var(--radio-state-color) var(--md-sys-state-pressed-opacity));
+}
+
+.button[data-disabled] {
+  --radio-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --radio-color: var(--radio-content-color);
+
+  cursor: default;
+}
+
+/* ── Input and display modes ──────────────────────────────── */
+@media (pointer: coarse) {
+  .button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2) 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .circle {
+    border-color: ButtonText;
+  }
+
+  .circle::after {
+    background-color: Highlight;
+    forced-color-adjust: none;
+  }
+
+  .button[data-disabled] {
+    color: GrayText;
+  }
+
+  .button[data-disabled] .circle {
+    border-color: GrayText;
+  }
+
+  .button[data-disabled] .circle::after {
+    background-color: GrayText;
+  }
+}

@@ -1,0 +1,174 @@
+.slider {
+  --slider-active-color: var(--md-sys-color-primary);
+  --slider-inactive-color: var(--md-sys-color-secondary-container);
+  --slider-stop-color: var(--md-sys-color-on-secondary-container);
+  --slider-passed-stop-color: var(--md-sys-color-on-primary);
+  --slider-content-color: var(--md-sys-color-on-surface);
+  /* From the handle's centre to where the track starts again: half the handle and a 6px gap. */
+  --slider-gap: 8px;
+  /* How far the drawn track reaches past the handle's two end positions. */
+  --slider-overhang: 8px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  color: var(--slider-content-color);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+}
+
+.label,
+.value {
+  min-width: 0;
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+  line-height: var(--md-sys-typescale-label-large-line-height);
+  overflow-wrap: break-word;
+}
+
+.value {
+  margin-inline-start: auto;
+}
+
+.track {
+  position: relative;
+  height: 44px;
+  margin-inline: var(--slider-overhang);
+  cursor: pointer;
+}
+
+.active,
+.inactive {
+  position: absolute;
+  top: 14px;
+  height: 16px;
+}
+
+.active {
+  left: calc(-1 * var(--slider-overhang));
+  width: max(0px, var(--slider-percent) + var(--slider-overhang) - var(--slider-gap));
+  border-radius: 8px 2px 2px 8px;
+  background-color: var(--slider-active-color);
+}
+
+.inactive {
+  right: calc(-1 * var(--slider-overhang));
+  width: max(0px, 100% - var(--slider-percent) + var(--slider-overhang) - var(--slider-gap));
+  border-radius: 2px 8px 8px 2px;
+  background-color: var(--slider-inactive-color);
+}
+
+.stop {
+  position: absolute;
+  top: 20px;
+  width: 4px;
+  height: 4px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--slider-stop-color);
+  translate: -50% 0;
+}
+
+.passed {
+  background-color: var(--slider-passed-stop-color);
+}
+
+/* React Aria sets `left` and the horizontal translate. */
+.thumb {
+  top: 50%;
+  width: 4px;
+  height: 44px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--slider-active-color);
+  cursor: grab;
+  transition: width var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+}
+
+.thumb[data-hovered] {
+  background-color: color-mix(in srgb, var(--slider-active-color), var(--slider-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.thumb[data-dragging] {
+  width: 2px;
+  cursor: grabbing;
+}
+
+.thumb[data-focus-visible] {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.slider[data-disabled] {
+  --slider-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --slider-active-color: var(--slider-content-color);
+  --slider-inactive-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+  --slider-stop-color: var(--slider-content-color);
+  --slider-passed-stop-color: var(--md-sys-color-surface);
+}
+
+.slider[data-disabled] :is(.track, .thumb) {
+  cursor: default;
+}
+
+/* The track already takes presses over its whole 44px. */
+@media (pointer: coarse) {
+  .track {
+    height: 48px;
+  }
+
+  .active,
+  .inactive {
+    top: 16px;
+  }
+
+  .stop {
+    top: 22px;
+  }
+
+  .thumb::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2);
+  }
+}
+
+@media (forced-colors: active) {
+  .active,
+  .inactive,
+  .stop,
+  .thumb {
+    forced-color-adjust: none;
+  }
+
+  .active,
+  .thumb {
+    background-color: Highlight;
+  }
+
+  .inactive {
+    border: 1px solid ButtonText;
+    background-color: Canvas;
+  }
+
+  .stop {
+    background-color: ButtonText;
+  }
+
+  .passed {
+    background-color: HighlightText;
+  }
+
+  .slider[data-disabled] :is(.active, .thumb, .stop) {
+    background-color: GrayText;
+  }
+
+  .slider[data-disabled] .inactive {
+    border-color: GrayText;
+  }
+}

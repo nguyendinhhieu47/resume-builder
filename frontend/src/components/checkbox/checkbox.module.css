@@ -1,0 +1,153 @@
+.checkbox {
+  --checkbox-container-color: transparent;
+  --checkbox-outline-color: var(--md-sys-color-on-surface-variant);
+  --checkbox-mark-color: var(--md-sys-color-on-primary);
+  --checkbox-content-color: var(--md-sys-color-on-surface);
+  --checkbox-state-color: var(--md-sys-color-on-surface);
+
+  max-width: 100%;
+}
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 100%;
+  min-height: 40px;
+  /* Room for the 40px state layer around the box. */
+  padding: 8px 11px;
+  color: var(--checkbox-content-color);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  cursor: pointer;
+}
+
+.box {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--checkbox-outline-color);
+  border-radius: 2px;
+  background-color: var(--checkbox-container-color);
+  color: var(--checkbox-mark-color);
+  transition:
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.box::before {
+  content: '';
+  position: absolute;
+  inset: -13px;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.box svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3.5;
+  scale: 0;
+  transition: scale var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.errorIcon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--md-sys-color-error);
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.button:is([data-selected], [data-indeterminate]) {
+  --checkbox-container-color: var(--md-sys-color-primary);
+  --checkbox-outline-color: var(--md-sys-color-primary);
+  --checkbox-state-color: var(--md-sys-color-primary);
+}
+
+.button:is([data-selected], [data-indeterminate]) .box svg {
+  scale: 1;
+}
+
+.button[data-invalid] {
+  --checkbox-outline-color: var(--md-sys-color-error);
+  --checkbox-state-color: var(--md-sys-color-error);
+}
+
+.button[data-invalid]:is([data-selected], [data-indeterminate]) {
+  --checkbox-container-color: var(--md-sys-color-error);
+  --checkbox-mark-color: var(--md-sys-color-on-error);
+}
+
+.button[data-hovered] .box::before {
+  background-color: color-mix(in srgb, transparent, var(--checkbox-state-color) var(--md-sys-state-hover-opacity));
+}
+
+.button[data-focus-visible] .box {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.button[data-focus-visible] .box::before {
+  background-color: color-mix(in srgb, transparent, var(--checkbox-state-color) var(--md-sys-state-focus-opacity));
+}
+
+.button[data-pressed] .box::before {
+  background-color: color-mix(in srgb, transparent, var(--checkbox-state-color) var(--md-sys-state-pressed-opacity));
+}
+
+.button[data-disabled] {
+  --checkbox-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --checkbox-outline-color: var(--checkbox-content-color);
+  --checkbox-mark-color: var(--md-sys-color-surface);
+
+  cursor: default;
+}
+
+.button[data-disabled]:is([data-selected], [data-indeterminate]) {
+  --checkbox-container-color: var(--checkbox-content-color);
+}
+
+/* ── Input and display modes ──────────────────────────────── */
+/* Keep 8px between stacked checkboxes so that no target covers a neighbour. */
+@media (pointer: coarse) {
+  .button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2) 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .box {
+    border-color: ButtonText;
+  }
+
+  .button:is([data-selected], [data-indeterminate]) .box {
+    border-color: Highlight;
+    background-color: Highlight;
+    color: HighlightText;
+    forced-color-adjust: none;
+  }
+
+  .button[data-disabled] {
+    color: GrayText;
+  }
+
+  .button[data-disabled] .box {
+    border-color: GrayText;
+  }
+
+  .button[data-disabled]:is([data-selected], [data-indeterminate]) .box {
+    background-color: GrayText;
+    color: Canvas;
+  }
+}

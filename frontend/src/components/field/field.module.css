@@ -1,0 +1,297 @@
+/* The chrome TextField and Select share: the container, the floating label and the messages. */
+
+.field {
+  --field-container-color: var(--md-sys-color-surface-container-highest);
+  --field-content-color: var(--md-sys-color-on-surface);
+  --field-label-color: var(--md-sys-color-on-surface-variant);
+  --field-icon-color: var(--md-sys-color-on-surface-variant);
+  --field-line-color: var(--md-sys-color-on-surface-variant);
+  --field-focus-color: var(--md-sys-color-primary);
+  --field-radius: var(--md-sys-shape-corner-extra-small);
+
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.outlined {
+  --field-container-color: transparent;
+  --field-line-color: var(--md-sys-color-outline);
+}
+
+/* ── Container ────────────────────────────────────────────── */
+.container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding-inline: 16px;
+  background-color: var(--field-container-color);
+  color: var(--field-content-color);
+  text-align: start;
+}
+
+/* One pixel of padding makes up for the thinner line, so focusing does not move the field. */
+.filled .container {
+  padding-bottom: 1px;
+  border-bottom: 1px solid var(--field-line-color);
+  border-radius: var(--field-radius) var(--field-radius) 0 0;
+}
+
+.outlined .container {
+  border: 1px solid var(--field-line-color);
+  border-radius: var(--field-radius);
+}
+
+.control {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-self: stretch;
+  justify-content: center;
+  min-width: 0;
+}
+
+/* ── Input ────────────────────────────────────────────────── */
+.input {
+  width: 100%;
+  min-width: 0;
+  padding: 15px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  caret-color: var(--field-focus-color);
+}
+
+/* The container shows focus; a second ring inside it would only be noise. */
+.input:focus-visible {
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+/* Autofill paints its own light background, also in the dark theme. A transition that never
+   starts keeps ours; a delay survives the reduced-motion rule, which only shortens durations. */
+.input:autofill {
+  -webkit-text-fill-color: var(--md-sys-color-on-surface);
+  transition: background-color 0s 600000s;
+}
+
+/* Margins, not padding: scrolled text must not run under the label. */
+textarea.input {
+  margin: 15px 0;
+  padding: 0;
+  resize: vertical;
+}
+
+@supports (field-sizing: content) {
+  textarea.input {
+    min-height: calc(var(--field-rows) * var(--md-sys-typescale-body-large-line-height));
+    field-sizing: content;
+    resize: none;
+  }
+}
+
+/* ── Label ────────────────────────────────────────────────── */
+/* 56px in all: the 2px of line, then 7 + 16 + 24 + 7 floated, or 15 + 24 + 15 resting.
+   Floated (the default): in the flow above the text, so a long label wraps and is never cut. */
+.label {
+  position: relative;
+  top: 0;
+  order: -1;
+  margin-top: 7px;
+  color: var(--field-label-color);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  overflow-wrap: break-word;
+  cursor: text;
+  transition:
+    top var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    font-size var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    line-height var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.field:not(.hideLabel) .input {
+  padding: 0 0 7px;
+}
+
+.field:not(.hideLabel) textarea.input {
+  margin: 0 0 7px;
+  padding: 0;
+}
+
+/* Resting: empty, unfocused and not autofilled. The label stands where the text will be. An empty
+   field always has a placeholder (a single space) so that :placeholder-shown can tell. */
+.field:not(.hideLabel) .input:placeholder-shown:not(:focus, :autofill) {
+  padding: 15px 0;
+}
+
+.field:not(.hideLabel) textarea.input:placeholder-shown:not(:focus, :autofill) {
+  margin: 15px 0;
+  padding: 0;
+}
+
+/* The caller's placeholder would sit under the resting label; it appears on focus. */
+.field:not(.hideLabel) .input:not(:focus)::placeholder {
+  color: transparent;
+}
+
+.field:not(.hideLabel) .input:placeholder-shown:not(:focus, :autofill) ~ .label {
+  position: absolute;
+  top: 8px;
+  inset-inline: 0;
+  overflow: hidden;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hideLabel .label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ── Icons ────────────────────────────────────────────────── */
+.icon,
+.errorIcon {
+  display: flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--field-icon-color);
+}
+
+.icon svg,
+.errorIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.errorIcon {
+  display: none;
+  color: var(--md-sys-color-error);
+}
+
+.field[data-invalid] .errorIcon {
+  display: flex;
+}
+
+.trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin-inline-end: -8px;
+  color: var(--field-icon-color);
+}
+
+/* ── Messages ─────────────────────────────────────────────── */
+.supporting,
+.error {
+  padding: 4px 16px 0;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+  overflow-wrap: break-word;
+}
+
+.error {
+  color: var(--md-sys-color-error);
+}
+
+.error:empty {
+  display: none;
+}
+
+/* A native check failing puts its message where the supporting text was. */
+.supporting:has(+ .error:not(:empty)) {
+  display: none;
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.container:hover {
+  background-color: color-mix(in srgb, var(--field-container-color), var(--field-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.filled .container:has(.input:focus),
+.filled .container:is([data-focus-visible], [aria-expanded='true']) {
+  padding-bottom: 0;
+  border-bottom: 2px solid var(--field-focus-color);
+}
+
+/* The border stays 1px; the outline lies over it, so nothing moves. */
+.outlined .container:has(.input:focus),
+.outlined .container:is([data-focus-visible], [aria-expanded='true']) {
+  border-color: transparent;
+  outline: 2px solid var(--field-focus-color);
+  outline-offset: -2px;
+}
+
+.filled .container[data-focus-visible] {
+  outline: none;
+}
+
+.field:has(.input:focus) .label,
+.field:has(.container:is([data-focus-visible], [aria-expanded='true'])) .label {
+  color: var(--field-focus-color);
+}
+
+.field[data-invalid] {
+  --field-label-color: var(--md-sys-color-error);
+  --field-line-color: var(--md-sys-color-error);
+  --field-focus-color: var(--md-sys-color-error);
+}
+
+.field[data-disabled] {
+  --field-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --field-label-color: var(--field-content-color);
+  --field-icon-color: var(--field-content-color);
+  --field-line-color: var(--field-content-color);
+}
+
+.filled[data-disabled] {
+  --field-container-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+.outlined[data-disabled] {
+  --field-line-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+.field[data-disabled] .container:hover {
+  background-color: var(--field-container-color);
+}
+
+.field[data-disabled] :is(.label, .supporting) {
+  color: var(--field-content-color);
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .filled .container {
+    border: 1px solid ButtonText;
+  }
+
+  .field .container:has(.input:focus),
+  .field .container:is([data-focus-visible], [aria-expanded='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  .field[data-disabled] .container {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}

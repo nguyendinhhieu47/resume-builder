@@ -9,6 +9,7 @@ import { ButtonsSection } from './buttons-section';
 import { CardsSection } from './cards-section';
 import styles from './catalog.module.css';
 import { ColorsSection } from './colors-section';
+import { FormsSection } from './forms-section';
 import { SelectionSection } from './selection-section';
 import { ShapesSection } from './shapes-section';
 
@@ -28,6 +29,7 @@ export function Catalog() {
       <ShapesSection />
       <CardsSection />
       <SelectionSection />
+      <FormsSection />
     </div>
   );
 }

@@ -1,0 +1,166 @@
+/* The trigger is the field's container (field.module.css); only what differs is here. */
+
+.trigger {
+  cursor: pointer;
+}
+
+.trigger[data-disabled] {
+  cursor: default;
+}
+
+.value {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.label {
+  display: block;
+  cursor: inherit;
+  pointer-events: none;
+}
+
+/* A select has no :placeholder-shown: its label rests while nothing is chosen and the trigger is
+   neither keyboard focused nor open. Not set on a trigger whose label is hidden. */
+.floating:not([data-focus-visible], [aria-expanded='true']) .value[data-placeholder] {
+  color: transparent;
+}
+
+.floating:not([data-focus-visible], [aria-expanded='true']) .value[data-placeholder] ~ .label {
+  position: absolute;
+  top: 8px;
+  inset-inline: 0;
+  overflow: hidden;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.arrow {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--field-icon-color);
+}
+
+.trigger[aria-expanded='true'] .arrow {
+  rotate: 180deg;
+}
+
+/* ── List ─────────────────────────────────────────────────── */
+/* React Aria sets the max height that fits the viewport. */
+.popover {
+  display: flex;
+  flex-direction: column;
+  min-width: var(--trigger-width);
+  max-width: calc(100vw - 16px);
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container);
+  box-shadow: var(--md-sys-elevation-level2);
+  color: var(--md-sys-color-on-surface);
+}
+
+.popover[data-entering] {
+  animation: ez-popover-in var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  max-height: inherit;
+  padding: 4px;
+  overflow: auto;
+  outline: none;
+}
+
+.option {
+  --option-container-color: transparent;
+  --option-content-color: var(--md-sys-color-on-surface);
+
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--option-container-color);
+  color: var(--option-content-color);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  cursor: pointer;
+}
+
+.option[data-selected] {
+  --option-container-color: var(--md-sys-color-secondary-container);
+  --option-content-color: var(--md-sys-color-on-secondary-container);
+}
+
+.option[data-hovered] {
+  background-color: color-mix(in srgb, var(--option-container-color), var(--option-content-color) var(--md-sys-state-hover-opacity));
+}
+
+.option[data-focus-visible] {
+  background-color: color-mix(in srgb, var(--option-container-color), var(--option-content-color) var(--md-sys-state-focus-opacity));
+  outline-offset: calc(-1 * var(--md-sys-focus-ring-width));
+}
+
+.option[data-pressed] {
+  background-color: color-mix(in srgb, var(--option-container-color), var(--option-content-color) var(--md-sys-state-pressed-opacity));
+}
+
+.option[data-disabled] {
+  --option-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+
+  cursor: default;
+}
+
+.optionIcon {
+  display: flex;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+
+.optionIcon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.optionText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.description {
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.check {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  visibility: hidden;
+}
+
+.option[data-selected] .check {
+  visibility: visible;
+}
+
+@media (forced-colors: active) {
+  .popover {
+    border-color: CanvasText;
+  }
+
+  .option[data-selected] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

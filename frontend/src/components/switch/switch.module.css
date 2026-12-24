@@ -1,0 +1,185 @@
+.switch {
+  --switch-track-color: var(--md-sys-color-surface-container-highest);
+  --switch-outline-color: var(--md-sys-color-outline);
+  --switch-thumb-color: var(--md-sys-color-outline);
+  --switch-mark-color: var(--md-sys-color-on-primary-container);
+  --switch-content-color: var(--md-sys-color-on-surface);
+  --switch-state-color: var(--md-sys-color-on-surface);
+  --switch-thumb-size: 16px;
+  /* The thumb's centre, from the inside of the 2px border. */
+  --switch-thumb-center: 14px;
+
+  max-width: 100%;
+}
+
+.button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 100%;
+  min-height: 40px;
+  padding-block: 4px;
+  color: var(--switch-content-color);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  cursor: pointer;
+}
+
+.track {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  border: 2px solid var(--switch-outline-color);
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--switch-track-color);
+  transition:
+    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.thumb {
+  position: absolute;
+  top: calc(14px - var(--switch-thumb-size) / 2);
+  left: calc(var(--switch-thumb-center) - var(--switch-thumb-size) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--switch-thumb-size);
+  height: var(--switch-thumb-size);
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--switch-thumb-color);
+  color: var(--switch-mark-color);
+  transition:
+    top var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    left var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    width var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
+    height var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+}
+
+/* The 40px state layer. */
+.thumb::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--md-sys-shape-corner-full);
+  translate: -50% -50%;
+}
+
+.thumb svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+  opacity: 0;
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.button[data-selected] {
+  --switch-track-color: var(--md-sys-color-primary);
+  --switch-outline-color: var(--md-sys-color-primary);
+  --switch-thumb-color: var(--md-sys-color-on-primary);
+  --switch-state-color: var(--md-sys-color-primary);
+  --switch-thumb-size: 24px;
+  --switch-thumb-center: 34px;
+}
+
+.button[data-selected] .thumb svg {
+  opacity: 1;
+}
+
+.button[data-pressed] {
+  --switch-thumb-size: 28px;
+}
+
+.button[data-hovered] .thumb::before {
+  background-color: color-mix(in srgb, transparent, var(--switch-state-color) var(--md-sys-state-hover-opacity));
+}
+
+.button[data-focus-visible] .track {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.button[data-focus-visible] .thumb::before {
+  background-color: color-mix(in srgb, transparent, var(--switch-state-color) var(--md-sys-state-focus-opacity));
+}
+
+.button[data-pressed] .thumb::before {
+  background-color: color-mix(in srgb, transparent, var(--switch-state-color) var(--md-sys-state-pressed-opacity));
+}
+
+.button[data-disabled] {
+  --switch-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --switch-outline-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+  --switch-track-color: transparent;
+  --switch-thumb-color: var(--switch-content-color);
+
+  cursor: default;
+}
+
+.button[data-disabled][data-selected] {
+  --switch-track-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+  --switch-thumb-color: var(--md-sys-color-surface);
+  --switch-mark-color: var(--switch-content-color);
+}
+
+/* ── Input and display modes ──────────────────────────────── */
+/* Keep 8px between stacked switches so that no target covers a neighbour. */
+@media (pointer: coarse) {
+  .button::after {
+    content: '';
+    position: absolute;
+    inset: min(0px, (100% - 48px) / 2) 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .track,
+  .thumb {
+    forced-color-adjust: none;
+  }
+
+  .track {
+    border-color: ButtonText;
+    background-color: Canvas;
+  }
+
+  .thumb {
+    background-color: ButtonText;
+  }
+
+  .button[data-selected] .track {
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+
+  .button[data-selected] .thumb {
+    background-color: HighlightText;
+    color: Highlight;
+  }
+
+  .button[data-disabled] {
+    color: GrayText;
+  }
+
+  .button[data-disabled] .track {
+    border-color: GrayText;
+  }
+
+  .button[data-disabled] .thumb {
+    background-color: GrayText;
+    color: Canvas;
+  }
+
+  .button[data-disabled][data-selected] .track {
+    background-color: Canvas;
+  }
+}
