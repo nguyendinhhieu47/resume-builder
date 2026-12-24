@@ -420,7 +420,7 @@
   inset: 0;
   border: none;
   padding: 0;
-  background-color: rgba(0, 0, 0, 0.55);
+  background-color: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent);
   cursor: default;
   animation: ez-sheet-fade 160ms var(--p-ease-out) both;
 }

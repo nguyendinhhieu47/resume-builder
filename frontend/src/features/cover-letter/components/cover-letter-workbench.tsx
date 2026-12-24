@@ -343,7 +343,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
           </button>
 
           <div className={styles.exportWrap}>
-            <div className="prism-rim prism-rim--pill" style={{ display: 'inline-flex' }}>
+            <div style={{ display: 'inline-flex' }}>
               <button
                 type="button"
                 className="btn btn--primary"
@@ -367,7 +367,7 @@ export function CoverLetterWorkbench({ documentId }: CoverLetterWorkbenchProps) 
                   padding: '6px 9px',
                   borderTopLeftRadius: 0,
                   borderBottomLeftRadius: 0,
-                  borderLeft: '1px solid rgba(0,0,0,0.18)',
+                  borderLeft: '1px solid color-mix(in srgb, var(--md-sys-color-on-primary) 24%, transparent)',
                 }}
                 onClick={() => setExportOpen((o) => !o)}
                 aria-label={t('moreFormatsAria')}

@@ -213,10 +213,10 @@
 .sheet {
   width: 794px;
   min-height: 1123px;
-  background-color: #ffffff;
-  color: #111827;
+  background-color: var(--ezcv-paper);
+  color: var(--ezcv-paper-ink);
   padding: 58px 64px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  box-shadow: var(--md-sys-elevation-level3);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -225,7 +225,7 @@
 }
 
 .senderHeader {
-  border-bottom: 2px solid #1e293b;
+  border-bottom: 2px solid var(--ezcv-paper-rule);
   padding-bottom: 14px;
   margin-bottom: 8px;
 }
@@ -244,7 +244,7 @@
 
 .senderContacts {
   font-size: 9pt;
-  color: #4b5563;
+  color: var(--ezcv-paper-muted);
 }
 
 .bodyParagraph {
@@ -266,7 +266,7 @@
   border-radius: var(--p-radius);
   border: 1px solid var(--border-primary);
   background-color: var(--bg-primary);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  box-shadow: var(--md-sys-elevation-level2);
   z-index: 100;
   display: flex;
   flex-direction: column;

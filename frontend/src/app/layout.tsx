@@ -8,7 +8,7 @@
 
 import { headers } from 'next/headers';
 import type { Metadata } from 'next';
-import React, { Suspense } from 'react';
+import React from 'react';
 import { Google_Sans_Flex, JetBrains_Mono } from 'next/font/google';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getMessages } from 'next-intl/server';
@@ -30,7 +30,6 @@ const codeFont = JetBrains_Mono({
 import '@/styles/globals.css';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
-import { AmbientBackgroundLazy } from '@/components/ambient-background-lazy';
 import { pickMessages } from '@/i18n/pick-messages';
 import { THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme-bootstrap';
 
@@ -70,9 +69,6 @@ export default async function RootLayout({
       </head>
       <body>
         <NextIntlClientProvider locale={locale} messages={pickMessages(messages, ['common'])}>
-          <Suspense fallback={null}>
-            <AmbientBackgroundLazy />
-          </Suspense>
           <div className="app-layout">
             <Header />
             <main>{children}</main>

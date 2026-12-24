@@ -4,9 +4,9 @@
 
    What replaces what:
      --bg-*, --text-*, --border-*      --md-sys-color-* surface, on-surface and outline roles
-     --signal-*, --p-violet-*, --prism-c*   --md-sys-color-primary
+     --signal-*, --p-violet-*           --md-sys-color-primary
      --interactive-*                   --md-sys-color-primary / secondary-container pairs
-     --*-glow, --border-glow           --md-sys-elevation-*
+     --border-glow                     --md-sys-elevation-*
      --focus-ring                      --md-sys-focus-ring-*
      --p-status-*                      --md-sys-color-status-*
      --p-font-*                        --md-sys-typescale-font-plain (real code: -font-code)
@@ -43,12 +43,6 @@
   --p-violet-500:         var(--md-sys-color-primary);
   --p-violet-600:         var(--md-sys-color-primary);
   --p-violet-700:         var(--md-sys-color-primary);
-  --prism-c1:             var(--md-sys-color-primary);
-  --prism-c2:             var(--md-sys-color-primary);
-  --prism-c3:             var(--md-sys-color-primary);
-  --prism-c4:             var(--md-sys-color-primary);
-  --prism-c5:             var(--md-sys-color-primary);
-  --prism-c6:             var(--md-sys-color-primary);
   --interactive-bg:       var(--md-sys-color-primary);
   --interactive-text:     var(--md-sys-color-on-primary);
   --interactive-hover:    color-mix(in srgb, var(--md-sys-color-primary) 92%, var(--md-sys-color-on-primary));
@@ -56,12 +50,8 @@
   --interactive-text-alt: var(--md-sys-color-on-secondary-container);
 
   /* ── Glows and rings ──────────────────────────────────────── */
-  --signal-glow:     transparent;
-  --p-signal-glow:   transparent;
-  --prism-glow:      transparent;
-  --prism-glow-soft: transparent;
   --border-glow:     var(--md-sys-elevation-level1);
-  --focus-ring:      0 0 0 3px color-mix(in srgb, var(--md-sys-color-primary) 30%, transparent);
+  --focus-ring:      0 0 0 2px var(--md-sys-color-primary);
 
   /* ── Status ───────────────────────────────────────────────── */
   --p-status-nominal: var(--md-sys-color-status-success);

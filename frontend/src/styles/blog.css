@@ -1,6 +1,6 @@
 /* ============================================================
    BLOG.CSS — Tech Career & ATS Engineering Blog
-   Modern Dark-Violet Recruitment Portal Style
+   Tonal editorial layout
    Maps to: features/blog/BlogView.tsx, features/blog/ArticleDrawer.tsx
    ============================================================ */
 
@@ -59,8 +59,8 @@
   gap: 4px;
   padding: 4px;
   border-radius: var(--p-radius-full);
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-secondary);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid transparent;
 }
 
 .blog-filter-btn {
@@ -81,11 +81,12 @@
 
 .blog-filter-btn:hover {
   color: var(--text-primary);
+  background-color: color-mix(in srgb, var(--md-sys-color-on-surface) 8%, transparent);
 }
 
 .blog-filter-btn.is-active {
-  background-color: var(--interactive-bg);
-  color: var(--interactive-text);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
   font-weight: var(--p-fw-semibold);
 }
 
@@ -97,14 +98,12 @@
   height: 38px;
   padding: 0 16px;
   border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  transition: border-color var(--p-dur-fast) var(--p-ease-out),
-              box-shadow var(--p-dur-fast) var(--p-ease-out);
+  border: 1px solid transparent;
+  background-color: var(--md-sys-color-surface-container-high);
+  transition: box-shadow var(--p-dur-fast) var(--p-ease-out);
 }
 
 .blog-search-box:focus-within {
-  border-color: var(--border-hover);
   box-shadow: var(--focus-ring);
 }
 
@@ -175,7 +174,7 @@
   flex-direction: column;
   color: inherit;
   text-decoration: none;
-  border-radius: 16px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
 }
 
 .blog-card:focus-visible {
@@ -189,20 +188,20 @@
   aspect-ratio: 16 / 10;
   width: 100%;
   overflow: hidden;
-  border-radius: 16px;
-  border: 1px solid var(--border-secondary);
-  background-color: var(--bg-sunken);
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  border: 1px solid transparent;
+  background-color: var(--md-sys-color-surface-container-low);
   margin-bottom: var(--p-sp-16);
   padding: var(--p-sp-20);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: border-color var(--p-dur-normal) var(--p-ease-out);
+  transition: background-color var(--p-dur-normal) var(--p-ease-out);
 }
 
 .blog-card:hover .blog-card__cover,
 .blog-card:focus-visible .blog-card__cover {
-  border-color: var(--border-hover);
+  background-color: var(--md-sys-color-surface-container);
 }
 
 .blog-card__cover-cat {
@@ -290,10 +289,10 @@
   padding: var(--p-sp-16) var(--p-sp-20);
   border-left: 3px solid var(--signal-accent);
   border-radius: var(--p-radius);
-  background-color: var(--bg-secondary);
-  border-top: 1px solid var(--border-secondary);
-  border-right: 1px solid var(--border-secondary);
-  border-bottom: 1px solid var(--border-secondary);
+  background-color: var(--md-sys-color-surface-container);
+  border-top: 1px solid transparent;
+  border-right: 1px solid transparent;
+  border-bottom: 1px solid transparent;
   margin: var(--p-sp-24) 0;
   font-size: var(--p-fs-sm);
   line-height: var(--p-lh-relaxed);
@@ -333,9 +332,9 @@
   gap: var(--p-sp-8);
   padding: 8px 18px;
   border-radius: var(--p-radius-full);
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
-  color: var(--text-primary);
+  border: 1px solid transparent;
+  background-color: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
   font-size: var(--p-fs-xs);
   font-weight: var(--p-fw-semibold);
   cursor: pointer;
@@ -343,28 +342,26 @@
 }
 
 .article-page__back-btn:hover {
-  background-color: var(--interactive-bg);
-  color: var(--interactive-text);
-  border-color: var(--interactive-bg);
-  box-shadow: var(--border-glow);
+  background-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
 }
 
 .article-page__back-btn:active {
-  transform: scale(0.985);
+  border-radius: var(--md-sys-shape-corner-large);
 }
 
 .article-page__container {
   max-width: 860px;
   margin: 0 auto;
   padding: var(--p-sp-32) var(--p-sp-24) var(--p-sp-48);
-  background-color: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--p-radius-lg);
+  background-color: var(--md-sys-color-surface-container-low);
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large);
 }
 
 .article-page__header {
   margin-bottom: var(--p-sp-32);
-  border-bottom: 1px solid var(--border-secondary);
+  border-bottom: 1px solid transparent;
   padding-bottom: var(--p-sp-24);
 }
 
@@ -440,8 +437,8 @@
 .article-page__content code {
   font-family: var(--md-sys-typescale-font-code);
   font-size: 0.875em;
-  background-color: var(--bg-sunken);
-  border: 1px solid var(--border-secondary);
+  background-color: var(--md-sys-color-surface-container-high);
+  border: 1px solid transparent;
   padding: 0.15em 0.45em;
   border-radius: 6px;
   color: var(--p-violet-400);
@@ -450,7 +447,7 @@
 .article-page__nav-footer {
   margin-top: var(--p-sp-48);
   padding-top: var(--p-sp-24);
-  border-top: 1px solid var(--border-secondary);
+  border-top: 1px solid transparent;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -470,9 +467,9 @@
 .article-page__cta {
   margin-top: var(--p-sp-48);
   padding: var(--p-sp-24);
-  border: 1px solid var(--border-primary);
+  border: 1px solid transparent;
   border-radius: var(--p-radius);
-  background-color: var(--bg-sunken);
+  background-color: var(--md-sys-color-surface-container);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -543,8 +540,8 @@
   margin: 0;
   padding: 10px 14px;
   border-radius: 10px;
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-secondary);
+  border: 1px solid transparent;
+  background-color: var(--md-sys-color-surface-container-high);
   font-size: 12px;
   color: var(--text-secondary);
 }

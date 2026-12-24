@@ -1113,7 +1113,7 @@
   background-color: var(--interactive-bg);
   color: var(--interactive-text);
   border: 1px solid var(--border-hover);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--md-sys-elevation-level3);
   font-family: var(--p-font-mono);
   font-size: 11px;
   font-weight: 600;

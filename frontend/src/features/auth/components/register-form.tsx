@@ -171,7 +171,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
       <button
         type="submit"
-        className={`${styles.submitButton} prism-rim prism-rim--pill`}
+        className={styles.submitButton}
         disabled={isPending || !isFormValid}
       >
         {isPending ? tAuth('creatingAccount') : tAuth('createAccount')}

@@ -6,7 +6,7 @@
   background-color: var(--bg-primary);
   border: 1px solid var(--border-primary);
   border-radius: 12px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.42);
+  box-shadow: var(--md-sys-elevation-level2);
   padding: 12px;
   color: var(--text-primary);
   pointer-events: auto;

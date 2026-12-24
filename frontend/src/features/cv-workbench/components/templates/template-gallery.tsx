@@ -80,8 +80,8 @@ function StaticTemplatePreview({
               aspectRatio: '1 / 1.414',
               borderRadius: '6px',
               overflow: 'hidden',
-              boxShadow: '0 10px 28px rgba(0, 0, 0, 0.45)',
-              backgroundColor: '#ffffff',
+              boxShadow: 'var(--md-sys-elevation-level2)',
+              backgroundColor: 'var(--ezcv-paper)',
             }
           : {
               width: '100%',
@@ -90,7 +90,7 @@ function StaticTemplatePreview({
               borderRadius: 0,
               overflow: 'hidden',
               boxShadow: 'none',
-              backgroundColor: '#ffffff',
+              backgroundColor: 'var(--ezcv-paper)',
             }
       }
     >
@@ -230,7 +230,7 @@ export function TemplateGallery({ variant = 'public', initialCategory }: Templat
         {filteredTemplates.map((tpl, idx) => (
           <article
             key={tpl.id}
-            className={`${styles.templateCard} prism-group`}
+            className={styles.templateCard}
             onClick={() => setInspectingTemplate(tpl)}
             role="button"
             tabIndex={0}
@@ -241,7 +241,7 @@ export function TemplateGallery({ variant = 'public', initialCategory }: Templat
               }
             }}
           >
-            <div className={`${styles.cardMedia} prism-rim prism-rim--inset`}>
+            <div className={styles.cardMedia}>
               <div className={styles.schematicCanvas}>
                 <StaticTemplatePreview
                   template={tpl}

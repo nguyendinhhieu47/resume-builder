@@ -126,7 +126,8 @@
 
 .suggestionCardSuccess {
   border-left: 3px solid var(--p-status-nominal);
-  background-color: rgba(34, 197, 94, 0.06);
+  background-color: var(--md-sys-color-status-success-container);
+  color: var(--md-sys-color-on-status-success-container);
 }
 
 /* Sub-Tab Navigation for JD Matcher & Audit Breakdown */
@@ -202,7 +203,7 @@
 }
 
 .modeBadgeHybrid {
-  border-color: rgba(34, 197, 94, 0.4);
+  border-color: var(--md-sys-color-status-success);
   color: var(--p-status-nominal);
 }
 
@@ -301,9 +302,9 @@
   gap: 4px;
   padding: 3px 9px;
   border-radius: var(--p-radius-full);
-  border: 1px solid rgba(34, 197, 94, 0.35);
-  background-color: rgba(34, 197, 94, 0.08);
-  color: var(--p-status-nominal);
+  border: 1px solid transparent;
+  background-color: var(--md-sys-color-status-success-container);
+  color: var(--md-sys-color-on-status-success-container);
   font-size: 11px;
 }
 

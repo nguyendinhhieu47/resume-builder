@@ -100,11 +100,10 @@
   display: block;
   border-radius: 20px;
   overflow: hidden;
-  border: 1px solid var(--border-primary);
-  background-color: var(--bg-tertiary);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  transition: border-color var(--p-dur-normal) var(--p-ease-out),
-              box-shadow var(--p-dur-normal) var(--p-ease-out);
+  border: 1px solid transparent;
+  background-color: var(--md-sys-color-surface-container-high);
+  box-shadow: var(--md-sys-elevation-level2);
+  transition: box-shadow var(--p-dur-normal) var(--p-ease-out);
   aspect-ratio: 1 / 1.28;
 }
 
@@ -130,8 +129,7 @@
 }
 
 .hero__cv-card:hover {
-  border-color: transparent;
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.62), 0 0 26px -6px var(--prism-glow);
+  box-shadow: var(--md-sys-elevation-level3);
 }
 
 .hero__cv-img {
@@ -140,13 +138,10 @@
   object-fit: cover;
   object-position: top center;
   display: block;
-  filter: grayscale(100%) contrast(1.06);
-  transition: filter 400ms var(--p-ease-out),
-              transform 400ms var(--p-ease-out);
+  transition: transform 400ms var(--p-ease-out);
 }
 
 .hero__cv-card:hover .hero__cv-img {
-  filter: grayscale(65%) contrast(1.04);
   transform: scale(1.02);
 }
 
@@ -156,9 +151,9 @@
   left: 14px;
   padding: 6px 14px;
   border-radius: var(--p-radius-full);
-  background-color: rgba(8, 8, 10, 0.85);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  color: #ffffff;
+  background-color: var(--md-sys-color-inverse-surface);
+  border: 1px solid transparent;
+  color: var(--md-sys-color-inverse-on-surface);
   font-size: 12px;
   font-weight: var(--p-fw-semibold);
   opacity: 0;

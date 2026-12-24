@@ -39,10 +39,10 @@ export function HeroSection({}: HeroSectionProps) {
         <p className="hero__subtitle">{t('subtitle')}</p>
 
         <div className="hero__actions">
-          <Link href="/dashboard?create=1" className="btn btn--primary prism-rim prism-rim--pill">
+          <Link href="/dashboard?create=1" className="btn btn--primary">
             <span>{t('ctaPrimary')}</span>
           </Link>
-          <Link href="/templates" className="btn btn--secondary prism-rim prism-rim--pill">
+          <Link href="/templates" className="btn btn--secondary">
             <Play size={13} fill="currentColor" />
             <span>{t('ctaSecondary')}</span>
           </Link>
@@ -55,7 +55,7 @@ export function HeroSection({}: HeroSectionProps) {
             const cardClass = [
               'hero__cv-card',
               tpl.variant === 'center' ? 'hero__cv-card--center' : '',
-              tpl.variant === 'edge' ? 'hero__cv-card--edge' : 'prism-rim prism-rim--inset',
+              tpl.variant === 'edge' ? 'hero__cv-card--edge' : '',
             ]
               .filter(Boolean)
               .join(' ');

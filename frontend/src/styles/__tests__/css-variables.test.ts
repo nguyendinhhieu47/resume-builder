@@ -13,45 +13,6 @@ const RUNTIME_DEFINED = [
   '--trigger-width', // React Aria, on popovers
 ];
 
-// Already broken before the Material 3 re-theme. Emptied by the tasks that rewrite their users.
-const KNOWN_UNDEFINED = [
-  '--color-border-accent',
-  '--color-border-default',
-  '--color-border-subtle',
-  '--color-status-error',
-  '--color-status-info',
-  '--color-status-success',
-  '--color-status-warning',
-  '--color-surface-secondary',
-  '--color-surface-tertiary',
-  '--color-text-accent',
-  '--color-text-primary',
-  '--color-text-secondary',
-  '--color-text-tertiary',
-  '--font-family-code',
-  '--glass-backdrop-blur',
-  '--primitive-duration-fast',
-  '--primitive-easing-default',
-  '--primitive-font-size-3xl',
-  '--primitive-font-size-base',
-  '--primitive-font-size-sm',
-  '--primitive-font-size-xl',
-  '--primitive-font-size-xs',
-  '--primitive-font-weight-bold',
-  '--primitive-font-weight-medium',
-  '--primitive-font-weight-semibold',
-  '--primitive-line-height-relaxed',
-  '--primitive-line-height-tight',
-  '--primitive-radius-full',
-  '--primitive-radius-md',
-  '--primitive-space-1',
-  '--primitive-space-2',
-  '--primitive-space-3',
-  '--primitive-space-4',
-  '--primitive-space-6',
-  '--primitive-z-sticky',
-];
-
 // A name built at run time (`var(--x-${role})`) is not a use of `--x-`.
 const USE = /var\(\s*(--[\w-]+)(?![\w-]|\$\{)/g;
 // `--name:` but not the tail of a BEM selector such as `.header--scrolled:hover`.
@@ -86,15 +47,9 @@ function scan(): { defined: Set<string>; used: Map<string, string> } {
 
 test('every CSS variable that is used is defined somewhere', () => {
   const { defined, used } = scan();
-  const allowed = new Set([...RUNTIME_DEFINED, ...KNOWN_UNDEFINED]);
+  const allowed = new Set(RUNTIME_DEFINED);
   const undefinedNames = [...used]
     .filter(([name]) => !defined.has(name) && !allowed.has(name))
     .map(([name, file]) => `${name} (used in ${file.replace(/\\/g, '/')})`);
   assert.deepEqual(undefinedNames.sort(), []);
-});
-
-test('the KNOWN_UNDEFINED list is not stale', () => {
-  const { defined, used } = scan();
-  const stale = KNOWN_UNDEFINED.filter((name) => !used.has(name) || defined.has(name));
-  assert.deepEqual(stale, []);
 });

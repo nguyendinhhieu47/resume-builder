@@ -304,7 +304,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
               {totalFixableCount > 0 ? (
                 <button
                   type="button"
-                  className={`${styles.autoFixBtn} prism-rim`}
+                  className={styles.autoFixBtn}
                   onClick={handleAutoFixAll}
                 >
                   <Wand2 size={12} />

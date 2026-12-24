@@ -10,7 +10,7 @@
 }
 
 .cardApplied {
-  border-color: rgba(34, 197, 94, 0.38);
+  border-color: var(--md-sys-color-status-success);
 }
 
 .cardRejected {

@@ -24,7 +24,7 @@
   background-color: var(--bg-primary);
   border: 1px solid var(--border-primary);
   border-radius: var(--p-radius-full);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: var(--md-sys-elevation-level2);
   margin-bottom: 20px;
 }
 
@@ -81,8 +81,8 @@
 
 .pageFrame {
   position: relative;
-  background-color: #ffffff;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.42);
+  background-color: var(--ezcv-paper);
+  box-shadow: var(--md-sys-elevation-level3);
   border-radius: 2px;
 }
 

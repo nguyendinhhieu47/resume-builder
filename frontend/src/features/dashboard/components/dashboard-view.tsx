@@ -332,7 +332,7 @@ export function DashboardView() {
             <Mail size={14} />
             <span>{t('newCoverLetter')}</span>
           </button>
-          <button type="button" className="btn btn--primary prism-rim prism-rim--pill" onClick={handleCreateResume}>
+          <button type="button" className="btn btn--primary" onClick={handleCreateResume}>
             <Plus size={15} />
             <span>{t('newResume')}</span>
           </button>
@@ -445,7 +445,7 @@ export function DashboardView() {
           {isWorkspaceEmpty && filter !== 'trash' ? (
             <button
               type="button"
-              className="btn btn--primary prism-rim prism-rim--pill"
+              className="btn btn--primary"
               onClick={handleCreateResume}
             >
               <Plus size={15} />

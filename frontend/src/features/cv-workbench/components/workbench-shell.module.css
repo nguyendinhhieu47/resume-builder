@@ -134,7 +134,7 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--md-sys-elevation-level1);
   transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.1s ease;
   pointer-events: none;
 }
@@ -155,7 +155,6 @@
 
 .splitter:hover .splitterLine {
   background-color: var(--border-hover);
-  box-shadow: 0 0 8px var(--signal-glow);
 }
 
 .splitter:hover .splitterPill {
@@ -173,7 +172,6 @@
 
 .splitterDragging .splitterLine {
   background-color: var(--signal-accent);
-  box-shadow: 0 0 12px var(--signal-glow);
 }
 
 .splitterDragging .splitterPill {

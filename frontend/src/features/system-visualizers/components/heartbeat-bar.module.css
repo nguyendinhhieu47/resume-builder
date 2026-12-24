@@ -7,38 +7,37 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--primitive-space-2) var(--primitive-space-6);
-  background-color: var(--color-surface-secondary);
-  border-top: 1px solid var(--color-border-subtle);
-  font-family: var(--font-family-code);
-  font-size: var(--primitive-font-size-xs);
-  color: var(--color-text-secondary);
+  padding: var(--p-sp-8) var(--p-sp-24);
+  background-color: var(--md-sys-color-surface-container-low);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  font-family: var(--md-sys-typescale-font-code);
+  font-size: var(--md-sys-typescale-body-small-size);
+  color: var(--md-sys-color-on-surface-variant);
   position: fixed;
   bottom: 0;
   left: 0;
   right: 0;
-  z-index: var(--primitive-z-sticky);
-  backdrop-filter: var(--glass-backdrop-blur);
+  z-index: 100;
 }
 
 .serviceList {
   display: flex;
   align-items: center;
-  gap: var(--primitive-space-4);
+  gap: var(--p-sp-16);
 }
 
 .serviceItem {
   display: flex;
   align-items: center;
-  gap: var(--primitive-space-2);
+  gap: var(--p-sp-8);
 }
 
 .pulseDot {
   width: 6px;
   height: 6px;
-  border-radius: var(--primitive-radius-full);
-  background-color: var(--color-status-success);
-  box-shadow: 0 0 6px var(--color-status-success);
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-status-success);
+  box-shadow: 0 0 6px var(--md-sys-color-status-success);
   animation: pulse 2s infinite ease-in-out;
 }
 
@@ -54,5 +53,5 @@
 }
 
 .timestamp {
-  color: var(--color-text-tertiary);
+  color: var(--md-sys-color-on-surface-muted);
 }

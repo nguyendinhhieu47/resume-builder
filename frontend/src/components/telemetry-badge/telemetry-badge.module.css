@@ -6,50 +6,50 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: var(--primitive-space-2);
-  padding: var(--primitive-space-1) var(--primitive-space-3);
-  border-radius: var(--primitive-radius-full);
-  font-family: var(--font-family-code);
-  font-size: var(--primitive-font-size-xs);
-  font-weight: var(--primitive-font-weight-medium);
+  gap: var(--p-sp-8);
+  padding: var(--p-sp-4) var(--p-sp-12);
+  border-radius: var(--md-sys-shape-corner-full);
+  font-family: var(--md-sys-typescale-font-code);
+  font-size: var(--md-sys-typescale-body-small-size);
+  font-weight: var(--p-fw-medium);
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  border: 1px solid var(--color-border-subtle);
-  background-color: var(--color-surface-tertiary);
-  color: var(--color-text-secondary);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background-color: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .indicatorDot {
   width: 6px;
   height: 6px;
-  border-radius: var(--primitive-radius-full);
+  border-radius: var(--md-sys-shape-corner-full);
   background-color: currentColor;
 }
 
 /* Variant: Success */
 .success {
-  border-color: rgba(16, 185, 129, 0.3);
-  background-color: rgba(16, 185, 129, 0.1);
-  color: var(--color-status-success);
+  border-color: transparent;
+  background-color: var(--md-sys-color-status-success-container);
+  color: var(--md-sys-color-on-status-success-container);
 }
 
 /* Variant: Warning */
 .warning {
-  border-color: rgba(245, 158, 11, 0.3);
-  background-color: rgba(245, 158, 11, 0.1);
-  color: var(--color-status-warning);
+  border-color: transparent;
+  background-color: var(--md-sys-color-status-warning-container);
+  color: var(--md-sys-color-on-status-warning-container);
 }
 
 /* Variant: Error */
 .error {
-  border-color: rgba(239, 68, 68, 0.3);
-  background-color: rgba(239, 68, 68, 0.1);
-  color: var(--color-status-error);
+  border-color: transparent;
+  background-color: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
 }
 
 /* Variant: Info */
 .info {
-  border-color: rgba(6, 182, 212, 0.3);
-  background-color: rgba(6, 182, 212, 0.1);
-  color: var(--color-status-info);
+  border-color: transparent;
+  background-color: var(--md-sys-color-status-info-container);
+  color: var(--md-sys-color-on-status-info-container);
 }

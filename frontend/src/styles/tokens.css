@@ -111,6 +111,14 @@
   --md-sys-motion-duration-short: 150ms;
   --md-sys-motion-duration-medium: 300ms;
 
+  /* ── Paper ──────────────────────────────────────────────────
+     A CV sheet and its thumbnails are document content: the same in both themes. */
+  --ezcv-paper: #ffffff;
+  --ezcv-paper-ink: #111827;
+  --ezcv-paper-muted: #4b5563;
+  --ezcv-paper-rule: #1e293b;
+  --ezcv-paper-placeholder: #f1f5f9;
+
   /* ── Focus ring ───────────────────────────────────────────── */
   --md-sys-focus-ring-color: var(--md-sys-color-secondary);
   --md-sys-focus-ring-width: 3px;

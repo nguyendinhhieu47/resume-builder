@@ -264,12 +264,13 @@ p {
   gap: var(--p-sp-8);
   padding: 6px 14px;
   border-radius: var(--p-radius-full);
-  background-color: var(--signal-accent-dim);
-  border: 1px solid var(--border-primary);
+  background-color: var(--md-sys-color-secondary-container);
+  border: 1px solid transparent;
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .section-bar__number {
-  color: var(--p-violet-400);
+  color: inherit;
   font-weight: var(--p-fw-bold);
 }
 

@@ -1,9 +1,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(5, 5, 7, 0.72);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--md-sys-color-scrim) 40%, transparent);
   display: flex;
   align-items: center;
   justify-content: center;

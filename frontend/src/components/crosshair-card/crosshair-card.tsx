@@ -54,8 +54,6 @@ export function CrosshairCard({
     styles.cardContainer,
     'crosshair-card',
     'crosshair-card--marked',
-    'prism-rim',
-    'prism-rim--focus',
     variantClass,
     className,
   ]

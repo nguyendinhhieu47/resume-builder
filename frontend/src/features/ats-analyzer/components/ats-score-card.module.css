@@ -73,9 +73,9 @@
 }
 
 .found {
-  border-color: var(--p-status-nominal);
-  color: var(--p-status-nominal);
-  background-color: rgba(46, 204, 113, 0.08);
+  border-color: var(--md-sys-color-status-success);
+  color: var(--md-sys-color-on-status-success-container);
+  background-color: var(--md-sys-color-status-success-container);
 }
 
 .missing {

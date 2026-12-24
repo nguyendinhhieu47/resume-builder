@@ -291,7 +291,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
           </button>
 
           <div className={styles.exportDropdownWrap} ref={exportMenuRef}>
-            <div className={`${styles.splitBtnGroup} prism-rim prism-rim--pill`}>
+            <div className={styles.splitBtnGroup}>
               <button
                 type="button"
                 className="btn btn--primary"
@@ -318,7 +318,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                   padding: '6px 9px',
                   borderTopLeftRadius: 0,
                   borderBottomLeftRadius: 0,
-                  borderLeft: '1px solid rgba(0,0,0,0.18)',
+                  borderLeft: '1px solid color-mix(in srgb, var(--md-sys-color-on-primary) 24%, transparent)',
                 }}
                 onClick={() => {
                   setMoreMenuOpen(false);

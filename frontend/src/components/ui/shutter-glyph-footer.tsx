@@ -197,6 +197,13 @@ export const mixHex = (a: string, b: string, t: number): string => {
 }
 // #endregion
 
+// The footer mixes its top shade from the background, so it needs hex values, not var().
+// Copied from tokens.generated.css (surface-container-low and on-surface): update both together.
+export const FOOTER_COLORS = {
+  light: { background: "#f5f2f9", ink: "#1b1b20" },
+  dark: { background: "#1b1b20", ink: "#e4e1e7" },
+}
+
 export type FooterLink = { label: string; href?: string }
 
 export type ShutterGlyphFooterProps = {
@@ -241,7 +248,7 @@ const MONO =
   '"JetBrains Mono", "IBM Plex Mono", "Space Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace'
 
 const CSS =
-  ".sgf{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;color:var(--sgf-ink);background:linear-gradient(180deg,var(--sgf-top) 0%,var(--sgf-bg) 24%);border-top:1px solid rgba(255,255,255,0.08);font-family:var(--sgf-mono);font-size:clamp(11px,1.12cqw,13.5px);line-height:1.18;letter-spacing:.015em;text-transform:uppercase;-webkit-font-smoothing:antialiased}" +
+  ".sgf{position:relative;isolation:isolate;overflow:hidden;container-type:inline-size;color:var(--sgf-ink);background:linear-gradient(180deg,var(--sgf-top) 0%,var(--sgf-bg) 24%);border-top:1px solid transparent;font-family:var(--sgf-mono);font-size:clamp(11px,1.12cqw,13.5px);line-height:1.18;letter-spacing:.015em;text-transform:uppercase;-webkit-font-smoothing:antialiased}" +
   ".sgf ::selection{background:var(--sgf-ink);color:var(--sgf-bg)}" +
   ":where(.sgf) a{color:inherit;text-decoration:none}" +
   ":where(.sgf) button{font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer}" +

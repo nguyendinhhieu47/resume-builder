@@ -160,7 +160,7 @@ export function BasicsForm({
               {t('avatarAtsNote')}
             </span>
             {avatarError ? (
-              <span style={{ fontSize: '11px', color: '#dc2626' }}>{avatarError}</span>
+              <span style={{ fontSize: '11px', color: 'var(--md-sys-color-error)' }}>{avatarError}</span>
             ) : null}
           </div>
         </div>

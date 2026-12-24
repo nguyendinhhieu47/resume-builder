@@ -1,13 +1,13 @@
 /**
  * @file crosshair-card.module.css
  * @description Scoped styles for the CrosshairCard component,
- * refactored to modern dark-violet glassmorphic recruitment cards.
+ * refactored to tonal recruitment cards.
  */
 
 .cardContainer {
   position: relative;
   background-color: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
+  border: 1px solid transparent;
   border-radius: var(--p-radius-lg);
   padding: var(--p-sp-24);
   transition: border-color var(--p-dur-fast) var(--p-ease-out),
@@ -18,7 +18,7 @@
 .cardContainer:hover,
 .cardContainer:focus-within {
   border-color: var(--border-hover);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), 0 0 20px -6px var(--prism-glow-soft);
+  box-shadow: var(--md-sys-elevation-level1);
 }
 
 .variantAccent {
@@ -27,8 +27,8 @@
 }
 
 .variantAccent:hover {
-  border-color: var(--p-violet-400);
-  box-shadow: 0 12px 36px var(--p-signal-glow);
+  border-color: var(--md-sys-color-primary);
+  box-shadow: var(--md-sys-elevation-level2);
 }
 
 .variantSunken {
@@ -79,7 +79,6 @@
   height: 8px;
   border-radius: 50%;
   background-color: var(--signal-accent);
-  box-shadow: 0 0 8px var(--signal-glow);
 }
 
 .subtitle {

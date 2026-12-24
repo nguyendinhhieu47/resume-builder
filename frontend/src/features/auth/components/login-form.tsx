@@ -175,7 +175,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
 
       <button
         type="submit"
-        className={`${styles.submitButton} prism-rim prism-rim--pill`}
+        className={styles.submitButton}
         disabled={isPending || !email || !password}
       >
         {isPending ? tAuth('signingIn') : tAuth('signIn')}

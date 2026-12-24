@@ -39,7 +39,7 @@
   border-radius: var(--p-radius);
   background-color: var(--bg-primary);
   border: 1px solid var(--border-primary);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.32);
+  box-shadow: var(--md-sys-elevation-level2);
   color: var(--text-secondary);
   font-family: var(--p-font-display);
   font-size: 12px;

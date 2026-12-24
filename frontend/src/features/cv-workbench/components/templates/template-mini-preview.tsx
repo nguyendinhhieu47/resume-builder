@@ -245,7 +245,7 @@ function MiniTemplateSchematic({ template }: { template: CvTemplate }) {
             ? "'JetBrains Mono', monospace"
             : spec.defaultFont === 'serif'
               ? 'Georgia, serif'
-              : "'Inter', sans-serif",
+              : "'EzcvSans', sans-serif",
       }}
     >
       {spec.pageTopBarWidth ? (

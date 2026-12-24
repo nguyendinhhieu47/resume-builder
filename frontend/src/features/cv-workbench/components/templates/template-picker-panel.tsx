@@ -250,7 +250,7 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
               <button
                 key={tpl.id}
                 type="button"
-                className={`${styles.card} ${isSelected ? styles.cardActive : ''} prism-group`}
+                className={`${styles.card} ${isSelected ? styles.cardActive : ''}`}
                 onClick={() => setTemplate(tpl.id)}
                 onMouseEnter={() => setHoveredTemplateId(tpl.id)}
                 onMouseLeave={() => setHoveredTemplateId(null)}
@@ -258,7 +258,7 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
                 onBlur={() => setHoveredTemplateId(null)}
                 title={t('selectTemplate', { name })}
               >
-                <div className={`${styles.cardThumbnail} prism-rim prism-rim--inset`}>
+                <div className={styles.cardThumbnail}>
                   <LazyPreviewImage
                     src={tpl.imageUrl}
                     alt={`${name} template preview`}

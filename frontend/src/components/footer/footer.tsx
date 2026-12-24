@@ -4,7 +4,7 @@ import React from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useTheme } from '@/lib/theme';
-import ShutterGlyphFooter from '@/components/ui/shutter-glyph-footer';
+import ShutterGlyphFooter, { FOOTER_COLORS } from '@/components/ui/shutter-glyph-footer';
 
 export function Footer() {
   const pathname = usePathname();
@@ -24,7 +24,7 @@ export function Footer() {
     return null;
   }
 
-  const isLight = theme === 'light';
+  const colors = FOOTER_COLORS[theme];
 
   return (
     <ShutterGlyphFooter
@@ -33,8 +33,8 @@ export function Footer() {
       shutterAt={2}
       company={tFooter('company')}
       since={2026}
-      background={isLight ? '#f4f4f5' : '#08080a'}
-      ink={isLight ? '#09090b' : '#f4f4f5'}
+      background={colors.background}
+      ink={colors.ink}
       signupLabel={tFooter('signupLabel')}
       placeholder={tFooter('placeholder')}
       subscribeAriaLabel={tFooter('subscribeAria')}

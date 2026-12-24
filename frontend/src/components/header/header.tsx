@@ -225,7 +225,7 @@ export function Header() {
               </Link>
             )}
 
-            <Link href="/dashboard?create=1" className="header__cta prism-rim prism-rim--pill">
+            <Link href="/dashboard?create=1" className="header__cta">
               {t('nav.cta')}
             </Link>
           </div>
