@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import type { CvDetail } from '../../../../contracts/cv.contract.ts';
+import { CvContentSchema, DesignConfigSchema, type CvDetail } from '../../../../contracts/cv.contract.ts';
 import {
   createWriteLog,
   documentFingerprint,
@@ -29,6 +29,27 @@ test('the fingerprint survives the server: key order, trimmed title, dropped und
     documentFingerprint(doc({ designConfig: undefined })),
     documentFingerprint(doc({ designConfig: {} }))
   );
+});
+
+test('what the contract fills in for a missing part is no change', () => {
+  const stored = {
+    title: 'CV',
+    templateId: 't',
+    designConfig: { primaryColor: '#123456' },
+    content: {
+      personalInfo: { fullName: 'A', title: '', email: 'a@b.co', location: '' },
+      experience: [], education: [], skills: [], projects: [],
+    },
+  } as unknown as CvDetail;
+  const opened = {
+    ...stored,
+    designConfig: DesignConfigSchema.parse(stored.designConfig),
+    content: CvContentSchema.parse(stored.content),
+  };
+  assert.notDeepEqual(opened.content, stored.content);
+  assert.equal(documentFingerprint(opened), documentFingerprint(stored));
+  const edited = { ...opened, content: { ...opened.content, awards: [{ id: '1', title: 'Giải' }] } };
+  assert.notEqual(documentFingerprint(edited as unknown as CvDetail), documentFingerprint(stored));
 });
 
 test('any edit changes the fingerprint', () => {

@@ -5,7 +5,7 @@
  * one we know, although nobody else touched it.
  */
 
-import type { CvDetail } from '@/contracts/cv.contract';
+import { CvContentSchema, DesignConfigSchema, type CvDetail } from '../../../contracts/cv.contract.ts';
 import { payloadFingerprint } from '../../../lib/payload-fingerprint.ts';
 
 type Editable = Pick<CvDetail, 'title' | 'templateId' | 'designConfig' | 'content'>;
@@ -19,9 +19,19 @@ function canonicalJson(value: unknown): string {
   );
 }
 
+/**
+ * The server returns a CV as it was stored, and the page opens it as the contract reads it, with
+ * defaults for what is missing. Both are the same CV.
+ */
 export function documentFingerprint(doc: Editable): string {
+  const designConfig = doc.designConfig ?? {};
   return payloadFingerprint(
-    canonicalJson([doc.title.trim(), doc.templateId, doc.designConfig ?? {}, doc.content])
+    canonicalJson([
+      doc.title.trim(),
+      doc.templateId,
+      DesignConfigSchema.safeParse(designConfig).data ?? designConfig,
+      CvContentSchema.safeParse(doc.content).data ?? doc.content,
+    ])
   );
 }
 

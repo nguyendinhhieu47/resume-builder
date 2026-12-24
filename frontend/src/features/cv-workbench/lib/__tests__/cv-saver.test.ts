@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
-import type { CvDetail } from '../../../../contracts/cv.contract.ts';
+import { CvContentSchema, type CvDetail } from '../../../../contracts/cv.contract.ts';
 import { resolveSourceImports, stubBrowser, type StubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
 
 resolveSourceImports();
@@ -155,8 +155,8 @@ async function openInTabs(t: Parameters<typeof stubBrowser>[0], storedScore: num
     change(body);
     return { status: 200, body: doc };
   };
-  const openTab = async (score = 72) => {
-    const loaded = await loadBuilderDocument({ docId: 'doc-1' });
+  const openTab = async (score = 72, initialDocument?: CvDetail) => {
+    const loaded = await loadBuilderDocument({ docId: 'doc-1', initialDocument });
     const tab = builder('doc-1');
     tab.writeLog.restore(loaded.pendingWrites ?? []);
     if (loaded.baseFingerprint) tab.writeLog.opened(loaded.baseFingerprint);
@@ -217,4 +217,21 @@ test('another tab that stored the score is no conflict; one that changed the CV 
   writeDraft(again.session, again.writeLog, again.session.cv);
   const last = await openTab();
   assert.equal((await last.edit('đè lên')).conflict, true);
+});
+
+test('the CV the page opened is the same one as the record of the server', async (t) => {
+  const { openTab, stored, change } = await openInTabs(t, null);
+  // As the backend has it: without the lists nobody filled in.
+  change({
+    content: {
+      personalInfo: { fullName: 'cũ', title: '', email: 'a@b.co', location: '' },
+      experience: [], education: [], skills: [], projects: [],
+    },
+  });
+  const record = stored() as unknown as CvDetail;
+  // The page gives it to the builder as the contract reads it.
+  const second = await openTab(72, { ...record, content: CvContentSchema.parse(record.content) });
+  await (await openTab()).saveScore();
+  const outcome = await second.edit('sửa');
+  assert.deepEqual([outcome.conflict, outcome.resend, second.asked], [false, true, []]);
 });
