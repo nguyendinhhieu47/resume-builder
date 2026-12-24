@@ -274,7 +274,6 @@
   padding: 0;
   cursor: pointer;
   text-align: left;
-  border-radius: var(--p-radius);
   position: relative;
   border-radius: var(--p-radius); /* shapes the focus ring */
   scroll-margin: var(--p-sp-16); /* keeps the ring clear of the scroll edge */

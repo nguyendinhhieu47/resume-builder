@@ -1,6 +1,6 @@
 /**
  * @file theme.ts
- * @description Theme management hook for tactile schematic dark/light mode switching.
+ * @description Theme management hook for light/dark mode switching.
  *
  * Implements useSyncExternalStore to subscribe to theme state and persist to localStorage
  * without incurring react-hooks/set-state-in-effect issues.
