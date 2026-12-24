@@ -91,7 +91,7 @@ test('offline it stays as it is, and a handover keeps what was sent', async (t) 
   storage.clearAllWorkspaceClientData();
   // The same as a guest, whose key is not the account's.
   server.signIn({ id: 'guest-0', isAnonymous: true });
-  browser.local.setItem(`ezcv_guest:${KEY}`, raw);
+  browser.local.setItem(storage.getGuestScope().prefix + KEY, raw);
   server.applications[0].userId = 'guest-0';
   noteGuestChoice(true);
   server.merge('guest-0', 'ann');

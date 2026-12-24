@@ -58,8 +58,8 @@ test('an ended session clears only what the server also has', (t) => {
   assert.deepEqual([clearings, endings], [0, 1]);
 });
 
-/** A random id: whoever works here next is somebody else. */
-const NEXT_GUEST = 'ezcv_work_id_v1';
+/** Whoever works here next is somebody else. */
+const NEXT_GUEST = 'ezcv_visitor_v1';
 
 test('another tab signing in keeps unsent work; signing out by choice clears everything', (t) => {
   const { local } = stubBrowser(t);

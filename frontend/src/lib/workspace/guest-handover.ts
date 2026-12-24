@@ -8,20 +8,21 @@
 
 import type { JobApplication } from '@/contracts/job-tracker.contract';
 import { movesScopeOf } from './document-moves';
-import { readDeviceGuest, readTabGuest } from './guest-identity';
-import { openGuestWork, readHandover, writeHandover, type Handover } from './handover-note';
-import { getLocalDocuments, saveLocalDocuments } from './local-documents';
+import { currentGuest, endGuest, FIRST_GUEST, guestOfKey, guestPrefix } from './guest-identity';
+import { readHandover, writeHandover, type Handover } from './handover-note';
+import { getLocalDocuments, LEGACY_DOCS_KEY, saveLocalDocuments } from './local-documents';
 import { draftAsEdit, type StoredDraft } from './local-edits';
 import { isOnlyHereFor } from './new-documents';
 import { listScopeKeys, readScopeJson, readScopeRaw, removeScopeKey, writeScopeRaw } from './scope-storage';
 import { isSampleApplication } from './seed-data';
 import {
-  clearGuestWorkspaceClientData,
-  getAccountScope,
+  closeGuest,
   getGuestScope,
+  getWorkspaceScope,
   GUEST_CHOICE_KEY,
   joinLists,
   moveDocumentScopedData,
+  registerWorkspaceCleanupHook,
   UNSAVED_DOCUMENT_KEY,
   WORKSPACE_KEYS,
   type WorkspaceScope,
@@ -35,8 +36,8 @@ import {
 } from './types';
 
 interface GuestChoice {
-  /** Whose work it is, by the id of this browser. */
-  guest: string | null;
+  /** Whose work it is, by the number in this browser. */
+  guest: number;
   /** `null` when nobody was asked. */
   kept: boolean | null;
   /** The guest's id on the server, if they had a session. */
@@ -53,7 +54,7 @@ export function noteGuestChoice(kept: boolean | null): void {
   forgetGuestChoice();
   const user = readClientUserCookie();
   const guestId = user?.isAnonymous ? user.id : null;
-  const choice: GuestChoice = { guest: openGuestWork(), kept, guestId, at: Date.now() };
+  const choice: GuestChoice = { guest: currentGuest(), kept, guestId, at: Date.now() };
   writeLocalJson(GUEST_CHOICE_KEY, choice);
   if (!readChoice()) unstored = choice;
 }
@@ -72,10 +73,11 @@ export function forgetGuestChoice(): void {
 
 type Scopes = { from: WorkspaceScope; to: WorkspaceScope };
 
-/** Writes a value into the account and takes the guest's away; a full browser may need its room. */
+/** Writes a value into the account and takes the guest's away, first only where that makes room. */
 function put({ from, to }: Scopes, key: string, raw: string, target = key): boolean {
   const source = readScopeRaw(from, key);
   if (!writeScopeRaw(to, target, raw)) {
+    if (from.storage !== to.storage) return false;
     removeScopeKey(from, key);
     if (!writeScopeRaw(to, target, raw)) {
       if (source !== null) writeScopeRaw(from, key, source);
@@ -129,6 +131,8 @@ function moveDocuments(scopes: Scopes, guestId: string | null): boolean {
   const { from, to } = scopes;
   const { activeDraft, documents } = WORKSPACE_KEYS;
   let moved = unsentDocuments(from, guestId);
+  // What the server gives the account goes first: the rest, and the note about it, need the room.
+  saveLocalDocuments(moved, from);
 
   const draft = readScopeJson<CvDraft | null>(from, activeDraft, null);
   if (isUnsent(draft)) {
@@ -226,9 +230,9 @@ const NOT_BY_KEY: readonly string[] = [
   WORKSPACE_KEYS.aiSettings,
 ];
 
-/** `false` when the browser had no room for all of it; the rest is still the guest's then. */
-function moveWork(to: WorkspaceScope, guestId: string | null): boolean {
-  const scopes = { from: getGuestScope(), to };
+/** `false` when the browser had no room for all of it; the rest stays where it is then. */
+function moveWork(from: WorkspaceScope, guestId: string | null): boolean {
+  const scopes = { from, to: getWorkspaceScope() };
   const isMoved = [moveDocuments(scopes, guestId), moveApplications(scopes, guestId)];
   for (const key of listScopeKeys(scopes.from)) {
     if (NOT_BY_KEY.includes(key)) continue;
@@ -239,9 +243,9 @@ function moveWork(to: WorkspaceScope, guestId: string | null): boolean {
 }
 
 /** Tells the other tabs, whose editors may still hold the guest's work. */
-function announce(guest: string, { kept, guestId }: GuestChoice, user: ClientUserCookie): Handover {
-  const known = readHandover();
-  if (known?.guest === guest) return known;
+function announce({ guest, kept, guestId }: GuestChoice, user: ClientUserCookie): Handover {
+  const known = readHandover(guest);
+  if (known) return known;
   const waiting = kept ? unsentDocuments(getGuestScope(), guestId).filter((doc) => doc.localEdit?.create) : [];
   const handover: Handover = {
     guest,
@@ -255,29 +259,73 @@ function announce(guest: string, { kept, guestId }: GuestChoice, user: ClientUse
   return handover;
 }
 
+interface GuestPart {
+  guest: number;
+  scope: WorkspaceScope;
+}
+
+/** What this tab can reach of any guest's work: the browser's, and its own on a shared computer. */
+function guestParts(): GuestPart[] {
+  const now = getGuestScope();
+  const parts = new Map([[`${now.storage === window.localStorage}${now.prefix}`, { guest: currentGuest(), scope: now }]]);
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index) ?? '';
+      const guest = key === LEGACY_DOCS_KEY ? FIRST_GUEST : guestOfKey(key);
+      if (guest === null) continue;
+      const prefix = guestPrefix(guest);
+      parts.set(`${storage === window.localStorage}${prefix}`, { guest, scope: { kind: 'guest', prefix, storage } });
+    }
+  }
+  return [...parts.values()];
+}
+
+/** Work that has ended goes to the account it was kept for, or away. `false` when it has to wait. */
+function settlePart({ guest, scope }: GuestPart, note: Handover | null, user: ClientUserCookie | null): boolean {
+  if (!note && guest >= currentGuest()) return true;
+  if (note?.kept && (note.account.id !== user?.id || !moveWork(scope, note.guestId))) return false;
+  for (const key of listScopeKeys(scope)) removeScopeKey(scope, key);
+  return true;
+}
+
 /**
- * Call it before drafts are read, whenever an account may have signed in, in this tab or another.
- * The work goes to the account it was kept for also when somebody else is here by now.
+ * Follows what was chosen for a guest's work. Call it before drafts are read, whenever an account
+ * may have signed in, in this tab or another.
  */
 export function settleGuestWork(): void {
   if (typeof window === 'undefined') return;
-  const user = readClientUserCookie();
-  const isSignedIn = Boolean(user && !user.isAnonymous);
-  const choice = isSignedIn ? readChoice() : null;
+  const cookie = readClientUserCookie();
+  const user = cookie && !cookie.isAnonymous ? cookie : null;
+  const choice = user && readChoice();
   // Before anything moves, so that nothing is written behind it.
-  const handover =
-    user && choice?.guest && choice.kept !== null ? announce(choice.guest, choice, user) : readHandover();
-  // In shared computer mode each tab has a part of its own, which can be of another guest.
-  if (!handover || readTabGuest() !== handover.guest) {
-    if (isSignedIn) forgetGuestChoice();
-    else openGuestWork();
-    return;
+  const made = user && choice && choice.kept !== null ? announce(choice, user) : null;
+  let parts: GuestPart[] = [];
+  try {
+    parts = guestParts();
+  } catch {
+    // Blocked storage.
   }
-  const isLast = readDeviceGuest() === handover.guest;
-  // Tried again at the next visit when it did not fit.
-  if (handover.kept && !moveWork(getAccountScope(handover.account), handover.guestId)) return;
-  clearGuestWorkspaceClientData({ isElsewhere: !isLast });
-  forgetGuestChoice();
-  // The browser may have been full before.
-  if (readHandover()?.guest !== handover.guest) writeHandover(handover);
+  const waiting = parts.filter(
+    (part) => !settlePart(part, readHandover(part.guest) ?? (made?.guest === part.guest ? made : null), user),
+  );
+  const isWaiting = (guest: number) => waiting.some((part) => part.guest === guest);
+  if (user) forgetGuestChoice();
+  if (made && !readHandover(made.guest)) {
+    writeHandover(made);
+    // Without a note nobody would know who the rest is for, here or in another tab: it stays the
+    // guest's, and what is here is tried again.
+    if (made.kept && !readHandover(made.guest)) {
+      if (isWaiting(made.guest)) unstored = choice;
+      return;
+    }
+  }
+  const now = currentGuest();
+  if (made?.guest !== now && !readHandover(now)) return;
+  if (isWaiting(now)) endGuest(now);
+  else closeGuest(now);
 }
+
+// What this tab has of a guest whose work ended in another one.
+registerWorkspaceCleanupHook((whose) => {
+  if (whose === 'guest') settleGuestWork();
+});

@@ -61,6 +61,38 @@ export function writeScopeRaw(scope: WorkspaceScope, key: string, raw: string): 
   }
 }
 
+export interface ScopeCopy {
+  raw: string;
+  /** Changes this copy where it is; `null` removes it. `false` when there is no room. */
+  rewrite: (raw: string | null) => boolean;
+}
+
+/**
+ * What is stored under a key, the storage in use first. An account can have two: a tab keeps its
+ * own when the person signed in again in another tab, with another answer to "remember me".
+ */
+export function readScopeCopies(scope: WorkspaceScope, key: string): ScopeCopy[] {
+  const name = scope.prefix + key;
+  try {
+    return storagesOf(scope).flatMap((storage) => {
+      const stored = storage.getItem(name);
+      if (stored === null) return [];
+      const rewrite = (raw: string | null) => {
+        try {
+          if (raw === null) storage.removeItem(name);
+          else storage.setItem(name, raw);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      return [{ raw: stored, rewrite }];
+    });
+  } catch {
+    return [];
+  }
+}
+
 export function removeScopeKey(scope: WorkspaceScope, key: string): void {
   try {
     for (const storage of storagesOf(scope)) storage.removeItem(scope.prefix + key);

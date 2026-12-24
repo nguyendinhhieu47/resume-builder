@@ -52,6 +52,35 @@ export function limitRoom(storage: Storage, free: number): () => void {
   return () => void (storage.setItem = setItem);
 }
 
+/**
+ * Lets another tab run in the middle of `action`: right before its `at`-th access to `storage`.
+ * Returns whether there were that many.
+ */
+export function interrupt(storage: Storage, at: number, other: () => void, action: () => void): boolean {
+  const { getItem, setItem } = storage;
+  let left = at;
+  const count = () => {
+    if (left-- !== 0) return;
+    restore();
+    other();
+  };
+  const restore = () => void Object.assign(storage, { getItem, setItem });
+  storage.getItem = (key) => {
+    count();
+    return getItem.call(storage, key);
+  };
+  storage.setItem = (key, value) => {
+    count();
+    setItem.call(storage, key, value);
+  };
+  try {
+    action();
+  } finally {
+    restore();
+  }
+  return left < 0;
+}
+
 /** Lets the client's pauses between two tries pass at once. */
 export function skipRetryPauses(t: { after: (fn: () => void) => void }): void {
   const real = globalThis.setTimeout;

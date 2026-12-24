@@ -1,62 +1,44 @@
 /**
- * Whose the guest's work in this browser is: a random id made here, which no server ever sees. The
- * guest the server knows can change when a session runs out; this one stays until the work ends,
- * because it was handed over or deleted. Then it is replaced, never only removed, so whatever is
- * still open in another tab can tell that it belongs to somebody who is gone.
+ * Whose the guest's work in this browser is. The guests of a browser are counted, which no server
+ * ever sees: the guest the server knows can change when a session runs out, this one stays until
+ * the work ends, because it was handed over or deleted. The next number is then stored.
+ *
+ * Without a stored number it is the first guest, who also has everything from before they were
+ * counted. So nothing is written when a guest begins, and two tabs that start or end the same
+ * guest at the same moment agree. The number is in the keys of the guest's work.
  */
 
-const DEVICE_KEY = 'ezcv_work_id_v1';
-/** In shared computer mode a tab has a guest's part of its own, and this says whose. */
-const TAB_KEY = 'ezcv_tab_work_id';
+const NUMBER_KEY = 'ezcv_visitor_v1';
+/** Data of old versions, without a person in its key, is this guest's too. */
+export const FIRST_GUEST = 1;
+const PREFIX = 'ezcv_guest';
 
 /** Only what the storage did not take (full or blocked): then this tab alone knows it. */
-let unstored: string | null = null;
+let unstored = FIRST_GUEST;
 
-const read = (area: 'localStorage' | 'sessionStorage', key: string): string | null => {
+/** The guest of this browser. */
+export function currentGuest(): number {
   try {
-    return window[area].getItem(key);
+    return Math.max(Number(window.localStorage.getItem(NUMBER_KEY)) || FIRST_GUEST, unstored);
   } catch {
-    return null;
-  }
-};
-
-function storeDeviceGuest(id: string): void {
-  unstored = null;
-  try {
-    window.localStorage.setItem(DEVICE_KEY, id);
-  } catch {
-    // The id before it must not stay either: it would say that its guest is still here.
-    unstored = id;
-    try {
-      window.localStorage.removeItem(DEVICE_KEY);
-    } catch {
-      // Blocked storage: other tabs cannot read it then.
-    }
+    return unstored;
   }
 }
 
-/** The guest of this browser; null when nobody has begun yet. */
-export const readDeviceGuest = (): string | null => read('localStorage', DEVICE_KEY) ?? unstored;
-/** Whose the guest's part is that this tab uses. */
-export const readTabGuest = (): string | null => read('sessionStorage', TAB_KEY) ?? readDeviceGuest();
-
-/** The guest of this browser, who begins now if there is none. */
-export function beginGuest(): string {
-  const known = read('localStorage', DEVICE_KEY);
-  if (known) return known;
-  // No room for it until now, or wiped from outside: the tab still knows.
-  const id = readTabGuest() ?? crypto.randomUUID();
-  storeDeviceGuest(id);
-  return id;
+/** The work of this guest has ended, here or in another tab. */
+export function endGuest(guest: number): void {
+  if (currentGuest() > guest) return;
+  try {
+    window.localStorage.setItem(NUMBER_KEY, String(guest + 1));
+  } catch {
+    unstored = guest + 1;
+  }
 }
 
-/** The guest's work has ended. */
-export function replaceGuest(): void {
-  storeDeviceGuest(crypto.randomUUID());
-}
+export const guestPrefix = (guest: number): string => (guest === FIRST_GUEST ? `${PREFIX}:` : `${PREFIX}-${guest}:`);
 
-/** The tab gets a part of its own, or gives it up. Throws when the browser cannot store it. */
-export function markTabGuest(id: string | null): void {
-  if (id === null) window.sessionStorage.removeItem(TAB_KEY);
-  else window.sessionStorage.setItem(TAB_KEY, id);
+/** Whose work a storage key holds; null when it is not a guest's. */
+export function guestOfKey(key: string): number | null {
+  const match = /^ezcv_guest(?:-(\d+))?:/.exec(key);
+  return match && Number(match[1] ?? FIRST_GUEST);
 }

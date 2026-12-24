@@ -6,8 +6,8 @@
 
 import { ApiError } from '../api-client.ts';
 import { endedAccount } from '../auth/ended-session.ts';
-import { readDeviceGuest } from './guest-identity.ts';
-import { openGuestWork, readHandover } from './handover-note.ts';
+import { currentGuest } from './guest-identity.ts';
+import { readHandover } from './handover-note.ts';
 import { getAccountScope, getWorkspaceScope, type WorkspaceScope } from './storage.ts';
 import { readClientUserCookie } from './types.ts';
 
@@ -15,8 +15,8 @@ export { listScopeKeys, readScopeJson, removeScopeKey, writeScopeRaw } from './s
 
 /**
  * `open`: the author is here, so work may be sent. `signed-out`: the author's session ended.
- * `other-account`: another account is signed in. `discarded`: it was a guest's, and ended without
- * being kept, or nobody can say what became of it: it is written nowhere any more.
+ * `other-account`: another account is signed in. `discarded`: it was a guest's, and was deleted in
+ * another tab: it is written nowhere any more.
  */
 export type WorkAccess = 'open' | 'signed-out' | 'other-account' | 'discarded';
 
@@ -47,17 +47,20 @@ export function createWorkOwner(): WorkOwner {
   let started = ended ? getAccountScope(ended) : getWorkspaceScope();
   let isGuest = started.kind === 'guest';
   let guestId: string | undefined;
-  const guest = isGuest ? openGuestWork() : null;
+  let guest = currentGuest();
   let handover: 'kept' | 'discarded' | null = null;
 
   const follow = (): void => {
     if (!isGuest || handover) return;
-    const note = readHandover();
-    if (note?.guest === guest && note.kept) {
+    const now = currentGuest();
+    // Lower only when the site's data was wiped by hand: the work goes on as the guest's of now.
+    guest = Math.min(guest, now);
+    const note = readHandover(guest);
+    if (note?.kept) {
       handover = 'kept';
       started = getAccountScope(note.account);
       isGuest = false;
-    } else if (note?.guest === guest || readDeviceGuest() !== guest) {
+    } else if (note || now > guest) {
       handover = 'discarded';
     }
   };

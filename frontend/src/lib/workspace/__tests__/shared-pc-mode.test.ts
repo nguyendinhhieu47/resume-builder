@@ -7,12 +7,10 @@ const G = 'ezcv_guest:';
 const T1 = '2026-12-01T00:00:00.000Z';
 const T2 = '2026-12-02T00:00:00.000Z';
 
-/** Without the ids of whose work it is, which are random. */
 function dump(storage: Storage): Record<string, string> {
   const out: Record<string, string> = {};
   for (let i = 0; i < storage.length; i++) {
     const key = storage.key(i)!;
-    if (key === 'ezcv_work_id_v1' || key === 'ezcv_tab_work_id') continue;
     out[key] = storage.getItem(key)!;
   }
   return out;

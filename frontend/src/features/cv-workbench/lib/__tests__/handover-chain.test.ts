@@ -72,8 +72,11 @@ for (const isDocument of [true, false]) {
           assert.equal(isLeaked(), false, 'before the old tab wakes up');
 
           browser.session = second;
-          assert.deepEqual([editor.owner.access(), editor.owner.handover()], ['discarded', 'discarded']);
-          assert.deepEqual(editor.keepHere(FIRST), [false, false, false]);
+          // Ann kept it, and nobody has deleted what waits for them here: so does this.
+          const isAnns = annKeeps && annLeaves === 'expires';
+          const access = isAnns ? ['other-account', 'kept'] : ['discarded', 'discarded'];
+          assert.deepEqual([editor.owner.access(), editor.owner.handover()], access);
+          assert.deepEqual(editor.keepHere(FIRST), [isAnns, isAnns, isAnns]);
           assert.notEqual((await editor.send()).status, 'saved');
           if (!isDocument) await assert.rejects(editor.ensurePersisted());
           assert.equal(editor.screen(), FIRST, 'it stays on the screen');
@@ -85,7 +88,7 @@ for (const isDocument of [true, false]) {
           // The next guest is not the first one either.
           clearWorkspaceFor('logout');
           guest('guest-c');
-          assert.equal(editor.owner.access(), 'discarded');
+          assert.equal(editor.owner.access(), isAnns ? 'signed-out' : 'discarded');
         });
       }
     }

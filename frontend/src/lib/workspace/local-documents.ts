@@ -3,8 +3,9 @@
  * @description This browser's copies of a person's documents, and which answer may change them.
  */
 
+import { FIRST_GUEST, guestPrefix } from './guest-identity';
 import { patchUnsentDraft, withUnsentEdit } from './local-edits';
-import { readScopeJson, writeScopeRaw } from './scope-storage';
+import { readScopeCopies, writeScopeRaw } from './scope-storage';
 import {
   getWorkspaceScope,
   isGuestOwnedDocument,
@@ -15,7 +16,7 @@ import {
 import type { StoredDocumentRecord, WorkspaceDocumentPatch } from './types';
 import type { WorkOwner } from './work-owner';
 
-const LEGACY_DOCS_KEY = 'ezcv_documents_v1';
+export const LEGACY_DOCS_KEY = 'ezcv_documents_v1';
 
 /** Counts clearings (sign-out), so that a late answer does not write a CV back. */
 let cleared = 0;
@@ -35,9 +36,7 @@ export function holdDocuments(owner: WorkOwner): DocumentsHolder {
   const clearedBefore = cleared;
   const prefix = getWorkspaceScope().prefix;
   return {
-    // All guests have the same prefix, so the owner is asked too.
-    isCurrent: () =>
-      cleared === clearedBefore && getWorkspaceScope().prefix === prefix && owner.access() === 'open',
+    isCurrent: () => cleared === clearedBefore && getWorkspaceScope().prefix === prefix,
     scope: () => {
       const isTakenOver = owner.isGuest && owner.access() !== 'open';
       return cleared === clearedBefore && !isTakenOver ? owner.scope() : null;
@@ -56,7 +55,7 @@ export function startContentSave(id: string): () => boolean {
   return () => lastContentSave.get(id) === number;
 }
 
-/** Adds the documents of an old version, which are taken away only when they are stored anew. */
+/** Adds the first guest's documents of an old version, taken away only when they are stored anew. */
 function takeOverLegacy(docs: StoredDocumentRecord[], scope: WorkspaceScope): StoredDocumentRecord[] {
   try {
     const raw = window.localStorage.getItem(LEGACY_DOCS_KEY);
@@ -73,11 +72,27 @@ function takeOverLegacy(docs: StoredDocumentRecord[], scope: WorkspaceScope): St
   }
 }
 
+function parseDocuments({ raw }: { raw: string }): StoredDocumentRecord[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    return Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
 /** Without a `scope`, those of whoever is here now. */
 export function getLocalDocuments(scope: WorkspaceScope = getWorkspaceScope()): StoredDocumentRecord[] {
-  const parsed = readScopeJson<unknown>(scope, WORKSPACE_KEYS.documents, []);
-  const docs = Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
-  return scope.kind === 'guest' ? takeOverLegacy(docs, scope).filter(isGuestOwnedDocument) : docs;
+  const [docs = [], ...others] = readScopeCopies(scope, WORKSPACE_KEYS.documents).map(parseDocuments);
+  // The unsent edits of an account's other copy; the rest of it is on the server.
+  for (const doc of others.flat().filter((item) => item.localEdit)) {
+    const at = docs.findIndex((item) => item.id === doc.id);
+    if (at < 0) docs.push(doc);
+    else if (!docs[at].localEdit || Date.parse(doc.updatedAt) > Date.parse(docs[at].updatedAt)) docs[at] = doc;
+  }
+  if (scope.kind !== 'guest') return docs;
+  const all = scope.prefix === guestPrefix(FIRST_GUEST) ? takeOverLegacy(docs, scope) : docs;
+  return all.filter(isGuestOwnedDocument);
 }
 
 /** Returns false when the browser could not store the list. */

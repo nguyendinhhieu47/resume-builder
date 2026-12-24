@@ -1,4 +1,4 @@
-import { beginGuest, markTabGuest, readDeviceGuest, readTabGuest, replaceGuest } from './guest-identity.ts';
+import { currentGuest, endGuest, FIRST_GUEST, guestOfKey, guestPrefix } from './guest-identity.ts';
 import { readScopeJson, readScopeRaw, removeScopeKey, writeScopeRaw } from './scope-storage.ts';
 import { moveGuestKeys } from './shared-pc-transfer.ts';
 import { readClientUserCookie, type StoredDocumentRecord } from './types.ts';
@@ -38,7 +38,6 @@ export const LOCAL_MIGRATED_KEY = 'ezcv_local_migrated_v1';
 export const SHARED_PC_MODE_KEY = 'ezcv_shared_pc_mode';
 
 export const USER_PREFIX = 'ezcv_user:';
-const GUEST_PREFIX = 'ezcv_guest:';
 
 export interface WorkspaceScope {
   kind: 'user' | 'guest';
@@ -117,22 +116,14 @@ export function setSharedPcMode(enabled: boolean): boolean {
   if (isSharedPcMode() === enabled) return true;
   try {
     const { localStorage: local, sessionStorage: session } = window;
+    const guest = currentGuest();
+    const prefix = guestPrefix(guest);
     if (!enabled) {
-      // Somebody else is the guest by now: this tab's part must not become theirs.
-      if (readTabGuest() !== readDeviceGuest()) return false;
-      return moveGuestKeys(session, local, GUEST_PREFIX, () => {
-        session.removeItem(SHARED_PC_MODE_KEY);
-        markTabGuest(null);
-      });
+      return moveGuestKeys(session, local, prefix, () => session.removeItem(SHARED_PC_MODE_KEY));
     }
-    const moved = moveGuestKeys(local, session, GUEST_PREFIX, () => {
-      markTabGuest(beginGuest());
-      session.setItem(SHARED_PC_MODE_KEY, '1');
-    });
-    if (moved) {
+    const moved = moveGuestKeys(local, session, prefix, () => session.setItem(SHARED_PC_MODE_KEY, '1'));
+    if (moved && guest === FIRST_GUEST) {
       for (const legacyKey of LEGACY_WORKSPACE_KEYS) local.removeItem(legacyKey);
-    } else {
-      markTabGuest(null);
     }
     return moved;
   } catch {
@@ -143,7 +134,7 @@ export function setSharedPcMode(enabled: boolean): boolean {
 
 export function getWorkspaceScope(): WorkspaceScope {
   if (typeof window === 'undefined') {
-    return { kind: 'guest', prefix: GUEST_PREFIX, storage: null };
+    return { kind: 'guest', prefix: guestPrefix(currentGuest()), storage: null };
   }
   const user = readClientUserCookie();
   return user && !user.isAnonymous && user.id ? getAccountScope(user) : getGuestScope();
@@ -158,11 +149,11 @@ export function getAccountScope({ id, rememberMe }: { id: string; rememberMe?: b
   };
 }
 
-/** A guest's part, whoever is here now. */
+/** The part of this browser's guest, whoever is here now. */
 export function getGuestScope(): WorkspaceScope {
   return {
     kind: 'guest',
-    prefix: GUEST_PREFIX,
+    prefix: guestPrefix(currentGuest()),
     storage: isSharedPcMode() ? window.sessionStorage : window.localStorage,
   };
 }
@@ -293,40 +284,52 @@ export function purgeLegacySharedKeys(): void {
   }
 }
 
-/** Removes what is under the prefixes, and what is noted about a guest. */
-function clearStorages(prefixes: readonly string[], { isElsewhere = false }: ClearOptions): void {
-  for (const name of ['localStorage', 'sessionStorage'] as const) {
-    try {
-      const storage = window[name];
-      // What an editor of this tab wrote again meanwhile goes; whoever is here now keeps theirs.
-      const isOthers = isElsewhere && name === 'localStorage';
-      const kept = isOthers ? [GUEST_PREFIX, getWorkspaceScope().prefix] : [];
-      const starts = (key: string, list: readonly string[]) => list.some((prefix) => key.startsWith(prefix));
-      for (const key of listStorageKeys(storage)) {
-        if (starts(key, prefixes) && !starts(key, kept)) storage.removeItem(key);
-      }
-      if (isOthers) continue;
-      const notes = [GUEST_MARKER_KEY, GUEST_CHOICE_KEY, LOCAL_MIGRATED_KEY, SHARED_PC_MODE_KEY];
-      for (const key of [...LEGACY_WORKSPACE_KEYS, ...notes]) storage.removeItem(key);
-    } catch {
-      // Blocked storage.
-    }
-  }
+/** Removes the keys that `isGone` names. */
+function removeKeys(name: 'localStorage' | 'sessionStorage', isGone: (key: string) => boolean): void {
   try {
-    markTabGuest(null);
+    const storage = window[name];
+    for (const key of listStorageKeys(storage)) if (isGone(key)) storage.removeItem(key);
   } catch {
     // Blocked storage.
   }
-  if (!isElsewhere) replaceGuest();
 }
 
-export function clearGuestWorkspaceClientData(options: ClearOptions = {}): void {
-  if (typeof window !== 'undefined') clearStorages([GUEST_PREFIX], options);
+/** Forgets what is noted about a guest whose work has ended; the next one begins without it. */
+export function closeGuest(guest: number): void {
+  const notes = [GUEST_MARKER_KEY, GUEST_CHOICE_KEY, LOCAL_MIGRATED_KEY, SHARED_PC_MODE_KEY];
+  for (const name of ['localStorage', 'sessionStorage'] as const) removeKeys(name, (key) => notes.includes(key));
+  if (guest === FIRST_GUEST) purgeLegacySharedKeys();
+  endGuest(guest);
+}
+
+/** The guest's work ends. Where another tab did that, whoever is the guest by now goes on. */
+export function clearGuestWorkspaceClientData({ isElsewhere = false }: ClearOptions = {}): void {
+  if (typeof window !== 'undefined' && !isElsewhere) {
+    const guest = currentGuest();
+    for (const name of ['localStorage', 'sessionStorage'] as const) {
+      removeKeys(name, (key) => guestOfKey(key) === guest);
+    }
+    closeGuest(guest);
+  }
   const activeUser = readClientUserCookie();
-  if (!activeUser || activeUser.isAnonymous) runHooks(cleanupHooks, 'guest', options);
+  if (!activeUser || activeUser.isAnonymous) runHooks(cleanupHooks, 'guest', { isElsewhere });
 }
 
-export function clearAllWorkspaceClientData(options: ClearOptions = {}): void {
-  if (typeof window !== 'undefined') clearStorages([USER_PREFIX, GUEST_PREFIX], options);
-  runHooks(cleanupHooks, 'everyone', options);
+export function clearAllWorkspaceClientData({ isElsewhere = false }: ClearOptions = {}): void {
+  if (typeof window !== 'undefined') {
+    const guest = currentGuest();
+    const isGuests = (key: string) => {
+      const whose = guestOfKey(key);
+      return whose !== null && !(isElsewhere && whose >= guest);
+    };
+    // What an editor of this tab wrote again meanwhile goes; whoever is here now keeps theirs.
+    const here = isElsewhere ? getWorkspaceScope().prefix : null;
+    removeKeys('localStorage', (key) => isGuests(key) || (key.startsWith(USER_PREFIX) && !(here && key.startsWith(here))));
+    removeKeys('sessionStorage', (key) => isGuests(key) || key.startsWith(USER_PREFIX));
+    if (!isElsewhere) {
+      closeGuest(guest);
+      purgeLegacySharedKeys();
+    }
+  }
+  runHooks(cleanupHooks, 'everyone', { isElsewhere });
 }
