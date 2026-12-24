@@ -17,7 +17,7 @@ import { DocumentPreview } from './document-preview';
 import { DocumentTitle } from './document-title';
 
 /** A document in the grid. The whole card opens it. */
-export function DocumentCard({ doc, now, isTrash, actions }: DocumentItemProps) {
+export function DocumentCard({ doc, now, isTrash, isBusy, actions }: DocumentItemProps) {
   const t = useTranslations('workspace.dashboard');
   const titleId = useId();
   const status = documentStatus(doc);
@@ -26,7 +26,7 @@ export function DocumentCard({ doc, now, isTrash, actions }: DocumentItemProps) 
     <Card status={status.role} className={styles.card}>
       <div className={styles.top}>
         <DocumentBadge status={status} />
-        {isTrash ? null : <DocumentMenu doc={doc} actions={actions} />}
+        {isTrash ? null : <DocumentMenu doc={doc} isBusy={isBusy} actions={actions} />}
       </div>
       <DocumentTitle id={titleId} doc={doc} isStatic={isTrash} />
       <DocumentMeta doc={doc} now={now} />
@@ -35,6 +35,7 @@ export function DocumentCard({ doc, now, isTrash, actions }: DocumentItemProps) 
           variant="tonal"
           icon={<RotateCcw />}
           aria-describedby={titleId}
+          isLoading={isBusy}
           className={styles.restore}
           onPress={() => actions.onRestore(doc.id)}
         >

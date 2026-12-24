@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { CloudOff, FileText, Mail, Plus, RefreshCw, SearchX, Trash2, Upload, X } from 'lucide-react';
+import { CloudOff, FileText, Mail, Plus, RefreshCw, SearchX, Trash2, Upload, X, type LucideIcon } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
@@ -28,10 +28,10 @@ export function DashboardEmpty({ kind, isCreatingLetter, ...on }: DashboardEmpty
 
   const content: Record<
     DashboardEmptyKind,
-    { icon: ReactNode; title: string; hint: string; actions?: ReactNode }
+    { icon: LucideIcon; title: string; hint: string; actions?: ReactNode }
   > = {
     resumes: {
-      icon: <FileText />,
+      icon: FileText,
       title: t('emptyWorkspaceTitle'),
       hint: t('emptyHint'),
       actions: (
@@ -46,7 +46,7 @@ export function DashboardEmpty({ kind, isCreatingLetter, ...on }: DashboardEmpty
       ),
     },
     letters: {
-      icon: <Mail />,
+      icon: Mail,
       title: t('noLetters'),
       hint: t('emptyHint'),
       actions: (
@@ -55,9 +55,9 @@ export function DashboardEmpty({ kind, isCreatingLetter, ...on }: DashboardEmpty
         </Button>
       ),
     },
-    trash: { icon: <Trash2 />, title: t('trashEmpty'), hint: t('trashHint') },
+    trash: { icon: Trash2, title: t('trashEmpty'), hint: t('trashHint') },
     noMatch: {
-      icon: <SearchX />,
+      icon: SearchX,
       title: t('noDocsFound'),
       hint: t('noDocsFoundHint'),
       actions: (
@@ -67,7 +67,7 @@ export function DashboardEmpty({ kind, isCreatingLetter, ...on }: DashboardEmpty
       ),
     },
     loadError: {
-      icon: <CloudOff />,
+      icon: CloudOff,
       title: t('loadError'),
       hint: t('loadErrorHint'),
       actions: (
@@ -77,12 +77,12 @@ export function DashboardEmpty({ kind, isCreatingLetter, ...on }: DashboardEmpty
       ),
     },
   };
-  const { icon, title, hint, actions } = content[kind];
+  const { icon: Icon, title, hint, actions } = content[kind];
 
   return (
     <div className={styles.empty}>
       <Shape name="cookie" size={96} className={styles.shape}>
-        {icon}
+        <Icon className={styles.icon} aria-hidden="true" />
       </Shape>
       <h2 className={styles.title}>{title}</h2>
       <p className={styles.hint}>{hint}</p>

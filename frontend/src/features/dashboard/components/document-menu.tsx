@@ -25,8 +25,15 @@ import { editorHref, publicPath } from '../lib/document-links';
 import type { DocumentActions } from './document-actions';
 import styles from './document-parts.module.css';
 
+interface DocumentMenuProps {
+  doc: StoredDocumentRecord;
+  /** Turns off what changes the document. */
+  isBusy: boolean;
+  actions: DocumentActions;
+}
+
 /** Everything that can be done with a document that is not in the trash. */
-export function DocumentMenu({ doc, actions }: { doc: StoredDocumentRecord; actions: DocumentActions }) {
+export function DocumentMenu({ doc, isBusy, actions }: DocumentMenuProps) {
   const t = useTranslations('workspace.dashboard');
   const locale = useLocale();
   const notify = useNotify();
@@ -68,7 +75,13 @@ export function DocumentMenu({ doc, actions }: { doc: StoredDocumentRecord; acti
   const items: MenuEntry[] = [
     { id: 'open', label: t('openEditor'), icon: <ExternalLink />, href: editorHref(doc) },
     { kind: 'divider', id: 'divider-share' },
-    { id: 'share', label: t('shareTitle'), icon: <Share2 />, onAction: () => actions.onShare(doc) },
+    {
+      id: 'share',
+      label: t('shareTitle'),
+      icon: <Share2 />,
+      onAction: () => actions.onShare(doc),
+      isDisabled: isBusy,
+    },
     ...(doc.isPublic ? publicItems : []),
     {
       id: 'download',
@@ -78,8 +91,20 @@ export function DocumentMenu({ doc, actions }: { doc: StoredDocumentRecord; acti
       isDisabled: isDownloading,
     },
     { kind: 'divider', id: 'divider-edit' },
-    { id: 'rename', label: t('rename'), icon: <Pencil />, onAction: () => actions.onRename(doc) },
-    { id: 'duplicate', label: t('duplicate'), icon: <Copy />, onAction: () => actions.onDuplicate(doc.id) },
+    {
+      id: 'rename',
+      label: t('rename'),
+      icon: <Pencil />,
+      onAction: () => actions.onRename(doc),
+      isDisabled: isBusy,
+    },
+    {
+      id: 'duplicate',
+      label: t('duplicate'),
+      icon: <Copy />,
+      onAction: () => actions.onDuplicate(doc.id),
+      isDisabled: isBusy,
+    },
     { kind: 'divider', id: 'divider-trash' },
     {
       id: 'trash',
@@ -87,6 +112,7 @@ export function DocumentMenu({ doc, actions }: { doc: StoredDocumentRecord; acti
       icon: <Trash2 />,
       onAction: () => actions.onTrash(doc.id),
       isDanger: true,
+      isDisabled: isBusy,
     },
   ];
 

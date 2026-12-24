@@ -74,7 +74,8 @@
     display: block;
   }
 
-  .create > button {
+  /* Twice the class wins over the component's own. */
+  .createButton.createButton {
     --fab-container-color: var(--md-sys-color-primary);
     --fab-content-color: var(--md-sys-color-on-primary);
   }

@@ -70,6 +70,7 @@
     "createLetterDone": "Cover letter created",
     "createLetterFailed": "Could not create the cover letter. Please try again.",
     "importDone": "CV imported",
+    "documentBusy": "This document is still being updated. Please wait a moment.",
     "guestFull": "Guest storage is full. Create an account to save more.",
     "pdfPending": "Creating the PDF...",
     "pdfFailed": "Could not create the PDF. Please try again.",

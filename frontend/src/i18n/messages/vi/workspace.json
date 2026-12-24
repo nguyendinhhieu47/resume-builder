@@ -70,6 +70,7 @@
     "createLetterDone": "Đã tạo thư xin việc",
     "createLetterFailed": "Không tạo được thư xin việc. Vui lòng thử lại.",
     "importDone": "Đã nhập CV",
+    "documentBusy": "Tài liệu này đang được xử lý. Vui lòng đợi một chút.",
     "guestFull": "Chế độ khách đã hết chỗ lưu. Tạo tài khoản để lưu thêm.",
     "pdfPending": "Đang tạo PDF...",
     "pdfFailed": "Không tạo được PDF. Vui lòng thử lại.",

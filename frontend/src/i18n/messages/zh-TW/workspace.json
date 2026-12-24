@@ -70,6 +70,7 @@
     "createLetterDone": "已建立求職信",
     "createLetterFailed": "無法建立求職信，請再試一次。",
     "importDone": "已匯入履歷",
+    "documentBusy": "此文件正在處理中，請稍候。",
     "guestFull": "訪客模式已無法儲存更多文件。註冊帳號即可繼續儲存。",
     "pdfPending": "正在產生 PDF...",
     "pdfFailed": "無法產生 PDF，請再試一次。",

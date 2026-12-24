@@ -53,6 +53,7 @@ export function DashboardTools({
         <div className={styles.filter}>
           <SegmentedButton<DocumentFilter>
             aria-label={t('filterLabel')}
+            className={styles.filterGroup}
             items={[
               { id: 'all', label: t('tabAll'), count: counts?.all },
               { id: 'resume', label: t('tabResumes'), icon: <FileText />, count: counts?.resume },
@@ -66,6 +67,7 @@ export function DashboardTools({
       <div className={styles.view}>
         <SegmentedButton<DashboardLayout>
           aria-label={t('viewLabel')}
+          className={styles.viewGroup}
           items={[
             { id: 'grid', label: t('gridView'), icon: <LayoutGrid />, isIconOnly: true },
             { id: 'list', label: t('listView'), icon: <List />, isIconOnly: true },

@@ -10,17 +10,9 @@
   --field-container-color: var(--md-sys-color-surface-container-high);
   --field-line-color: transparent;
   --field-radius: 24px;
+  --field-height: 44px;
 
   flex: 0 1 300px;
-}
-
-.search > div {
-  min-height: 44px;
-}
-
-.search input {
-  padding-block: 9px;
-  text-overflow: ellipsis;
 }
 
 .filter {
@@ -33,13 +25,10 @@
 }
 
 /* Quieter than the filter: only the chosen layout has a background. */
-.view > div {
+.viewGroup.viewGroup {
   --segment-container-color: transparent;
-}
-
-.view [data-selected] {
-  --segment-container-color: var(--md-sys-color-secondary-container);
-  --segment-content-color: var(--md-sys-color-on-secondary-container);
+  --segment-selected-container-color: var(--md-sys-color-secondary-container);
+  --segment-selected-content-color: var(--md-sys-color-on-secondary-container);
 }
 
 /* Search and view share the first row; the filter scrolls to the edge of the screen below them. */
@@ -57,13 +46,13 @@
 }
 
 @media (max-width: 639px) {
-  .filter [aria-hidden] {
-    display: none;
+  .filterGroup.filterGroup {
+    --segment-icon-display: none;
   }
 }
 
 @media (pointer: coarse) {
-  .search > div {
-    min-height: 48px;
+  .search.search {
+    --field-height: 48px;
   }
 }

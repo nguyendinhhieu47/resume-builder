@@ -19,9 +19,10 @@
   display: -webkit-box;
   min-width: 0;
   overflow: hidden;
-  font-size: var(--md-sys-typescale-title-medium-size);
+  font-size: 1.125rem;
   font-weight: var(--md-sys-typescale-title-medium-weight);
   line-height: var(--md-sys-typescale-title-medium-line-height);
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 3;
@@ -81,6 +82,12 @@
   top: 0;
   left: 0;
   width: 100%;
+}
+
+@media (max-width: 767px) {
+  .title {
+    font-size: var(--md-sys-typescale-title-medium-size);
+  }
 }
 
 @media (forced-colors: active) {

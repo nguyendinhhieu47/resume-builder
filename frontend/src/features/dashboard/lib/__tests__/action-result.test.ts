@@ -6,16 +6,22 @@ import { makeDoc } from './make-doc.ts';
 
 const active = [makeDoc('a', { title: 'New name' })];
 
-test('an action held when the stored list shows it', () => {
-  assert.equal(isStored({ type: 'trash', id: 'b' }, active), true);
-  assert.equal(isStored({ type: 'trash', id: 'a' }, active), false);
-  assert.equal(isStored({ type: 'restore', id: 'a' }, active), true);
-  assert.equal(isStored({ type: 'restore', id: 'b' }, active), false);
-  assert.equal(isStored({ type: 'rename', id: 'a', title: 'New name' }, active), true);
-  assert.equal(isStored({ type: 'rename', id: 'a', title: 'Other' }, active), false);
-  assert.equal(isStored({ type: 'rename', id: 'b', title: 'Other' }, active), false);
-  assert.equal(isStored({ type: 'share', id: 'a', isPublic: false }, active), true);
-  assert.equal(isStored({ type: 'share', id: 'a', isPublic: true }, active), false);
+test('a change held when the stored list shows it', () => {
+  assert.equal(isStored({ type: 'trash' }, 'b', active), true);
+  assert.equal(isStored({ type: 'trash' }, 'a', active), false);
+  assert.equal(isStored({ type: 'restore' }, 'a', active), true);
+  assert.equal(isStored({ type: 'restore' }, 'b', active), false);
+  assert.equal(isStored({ type: 'rename', title: 'New name' }, 'a', active), true);
+  assert.equal(isStored({ type: 'rename', title: 'Other' }, 'a', active), false);
+  assert.equal(isStored({ type: 'rename', title: 'Other' }, 'b', active), false);
+  assert.equal(isStored({ type: 'share', isPublic: false }, 'a', active), true);
+  assert.equal(isStored({ type: 'share', isPublic: true }, 'a', active), false);
+});
+
+test('a copy is stored under its own id', () => {
+  assert.equal(isStored({ type: 'duplicate' }, 'original', active, makeDoc('a')), true);
+  assert.equal(isStored({ type: 'duplicate' }, 'original', active, makeDoc('c')), false);
+  assert.equal(isStored({ type: 'duplicate' }, 'a', active, null), false);
 });
 
 test('only a 401 is a sign-out; an outage of the sign-in service is not', () => {

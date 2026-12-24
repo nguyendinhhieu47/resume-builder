@@ -9,18 +9,20 @@ import styles from './legacy-dialogs.module.css';
 
 interface RenameDialogProps {
   doc: StoredDocumentRecord;
+  /** A change of it is on its way, this one or another. */
+  isBusy: boolean;
   onClose: () => void;
   /** Resolves to whether the new title is stored. */
   onRename: (id: string, title: string) => Promise<boolean>;
 }
 
-export function RenameDialog({ doc, onClose, onRename }: RenameDialogProps) {
+export function RenameDialog({ doc, isBusy, onClose, onRename }: RenameDialogProps) {
   const t = useTranslations('workspace.dashboard');
   const [title, setTitle] = useState(doc.title);
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    if (!title.trim()) return;
+    if (isBusy || !title.trim()) return;
     if (await onRename(doc.id, title.trim())) onClose();
   };
 
@@ -43,7 +45,7 @@ export function RenameDialog({ doc, onClose, onRename }: RenameDialogProps) {
           <button type="button" className="btn btn--secondary" onClick={onClose}>
             {t('cancel')}
           </button>
-          <button type="submit" className="btn btn--primary">
+          <button type="submit" className="btn btn--primary" disabled={isBusy}>
             {t('saveTitle')}
           </button>
         </div>

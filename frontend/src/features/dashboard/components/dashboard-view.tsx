@@ -72,7 +72,7 @@ export function DashboardView() {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const documentsRef = useRef<HTMLElement>(null);
 
-  const { active, trashed, loadedAt, creating } = documents;
+  const { active, trashed, loadedAt, creating, busyIds } = documents;
   const stored = isTrash ? trashed : active;
   const shown = useMemo(() => filterDocuments(stored ?? [], filter, search), [stored, filter, search]);
   const nextStep = useMemo(() => pickNextStep(active ?? []), [active]);
@@ -118,7 +118,7 @@ export function DashboardView() {
     if (stored === null && !documents.isLoadFailed) return <DashboardSkeleton layout={layout} />;
     if (shown.length > 0) {
       const Collection = layout === 'grid' ? DocumentGrid : DocumentList;
-      return <Collection docs={shown} now={loadedAt} isTrash={isTrash} actions={actions} />;
+      return <Collection docs={shown} now={loadedAt} isTrash={isTrash} busyIds={busyIds} actions={actions} />;
     }
     const hasMatchesWithoutSearch = search.trim() !== '' && filterDocuments(stored ?? [], filter, '').length > 0;
     return (
@@ -213,7 +213,7 @@ export function DashboardView() {
 
       {isTrash ? null : (
         <div className={styles.create}>
-          <Fab icon={<Plus />} label={tNav('createCv')} onPress={openCreate} />
+          <Fab icon={<Plus />} label={tNav('createCv')} className={styles.createButton} onPress={openCreate} />
         </div>
       )}
 
@@ -229,7 +229,12 @@ export function DashboardView() {
         <ImportCvModal open onClose={() => setDialog(null)} onConfirmImport={documents.importResume} />
       ) : null}
       {dialog?.kind === 'rename' ? (
-        <RenameDialog doc={dialog.doc} onClose={() => setDialog(null)} onRename={documents.rename} />
+        <RenameDialog
+          doc={dialog.doc}
+          isBusy={busyIds.has(dialog.doc.id)}
+          onClose={() => setDialog(null)}
+          onRename={documents.rename}
+        />
       ) : null}
       {dialog?.kind === 'share' ? (
         <ShareDialog

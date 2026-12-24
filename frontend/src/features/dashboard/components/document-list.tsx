@@ -17,19 +17,19 @@ import { DocumentPreview } from './document-preview';
 import { DocumentTitle } from './document-title';
 
 /** The same documents as connected rows. */
-export function DocumentList({ docs, ...item }: DocumentCollectionProps) {
+export function DocumentList({ docs, busyIds, ...item }: DocumentCollectionProps) {
   return (
     <ul role="list" className={styles.list}>
       {docs.map((doc) => (
         <li key={doc.id}>
-          <DocumentRow doc={doc} {...item} />
+          <DocumentRow doc={doc} isBusy={busyIds.has(doc.id)} {...item} />
         </li>
       ))}
     </ul>
   );
 }
 
-function DocumentRow({ doc, now, isTrash, actions }: DocumentItemProps) {
+function DocumentRow({ doc, now, isTrash, isBusy, actions }: DocumentItemProps) {
   const t = useTranslations('workspace.dashboard');
   const titleId = useId();
   const status = documentStatus(doc);
@@ -41,19 +41,24 @@ function DocumentRow({ doc, now, isTrash, actions }: DocumentItemProps) {
         <DocumentTitle id={titleId} doc={doc} isStatic={isTrash} />
         <DocumentMeta doc={doc} now={now} />
       </div>
-      <DocumentBadge status={status} />
-      {isTrash ? (
-        <Button
-          variant="tonal"
-          icon={<RotateCcw />}
-          aria-describedby={titleId}
-          onPress={() => actions.onRestore(doc.id)}
-        >
-          {t('restore')}
-        </Button>
-      ) : (
-        <DocumentMenu doc={doc} actions={actions} />
-      )}
+      <div className={styles.badge}>
+        <DocumentBadge status={status} />
+      </div>
+      <div className={styles.actions}>
+        {isTrash ? (
+          <Button
+            variant="tonal"
+            icon={<RotateCcw />}
+            aria-describedby={titleId}
+            isLoading={isBusy}
+            onPress={() => actions.onRestore(doc.id)}
+          >
+            {t('restore')}
+          </Button>
+        ) : (
+          <DocumentMenu doc={doc} isBusy={isBusy} actions={actions} />
+        )}
+      </div>
     </Card>
   );
 }

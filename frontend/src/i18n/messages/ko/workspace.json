@@ -70,6 +70,7 @@
     "createLetterDone": "자기소개서를 만들었습니다",
     "createLetterFailed": "자기소개서를 만들지 못했습니다. 다시 시도해 주세요.",
     "importDone": "이력서를 가져왔습니다",
+    "documentBusy": "이 문서를 처리하고 있습니다. 잠시만 기다려 주세요.",
     "guestFull": "게스트 저장 공간이 가득 찼습니다. 계정을 만들면 더 저장할 수 있습니다.",
     "pdfPending": "PDF를 만드는 중...",
     "pdfFailed": "PDF를 만들지 못했습니다. 다시 시도해 주세요.",

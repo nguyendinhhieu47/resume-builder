@@ -19,7 +19,8 @@ import {
 } from '@/lib/workspace-store';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
 
-import { failureReason, isSignedOut, isStored } from '../lib/action-result';
+import { failureReason, isSignedOut, type StoredChange } from '../lib/action-result';
+import { createDocumentChanger, type ChangeResult } from '../lib/document-changer';
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
 import { useNotify } from './use-notify';
@@ -32,14 +33,28 @@ interface Lists {
   loadedAt: Date;
 }
 
-interface Change {
-  /** Sends the change; gets the id the server knows. */
-  send: (id: string) => Promise<unknown>;
-  /** Whether the documents loaded afterwards show it. */
-  isDone: (active: StoredDocumentRecord[], id: string, sent: unknown) => boolean;
+interface Outcome {
   done: string;
   failed: string;
   undo?: (id: string) => void;
+}
+
+/** Asks the repository for a change. */
+function sendChange(id: string, change: StoredChange): Promise<unknown> {
+  switch (change.type) {
+    case 'trash':
+      return softDeleteWorkspaceDocument(id);
+    case 'restore':
+      return restoreWorkspaceDocument(id);
+    case 'duplicate':
+      return duplicateWorkspaceDocument(id);
+    case 'rename':
+      return updateWorkspaceDocument(id, { title: change.title });
+    case 'share': {
+      const { isPublic, sharePassword } = change;
+      return updateWorkspaceDocument(id, sharePassword === undefined ? { isPublic } : { isPublic, sharePassword });
+    }
+  }
 }
 
 /**
@@ -56,9 +71,9 @@ export function useDashboardDocuments() {
   const [lists, setLists] = useState<Lists>({ active: null, trashed: null, loadedAt: new Date(0) });
   const [isLoadFailed, setLoadFailed] = useState(false);
   const [creating, setCreating] = useState<'resume' | 'letter' | null>(null);
+  const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
   const lastLoad = useRef(0);
   const isCreatingNow = useRef(false);
-  const changing = useRef(new Set<string>());
 
   const leaveSignedOut = useCallback(() => {
     clearAllWorkspaceClientData();
@@ -76,6 +91,18 @@ export function useDashboardDocuments() {
     show({ trashed: await fetchWorkspaceDocuments(true) });
     return active;
   }, []);
+
+  const changer = useRef<ReturnType<typeof createDocumentChanger>>(null);
+  const change = (id: string, request: StoredChange): Promise<ChangeResult> => {
+    changer.current ??= createDocumentChanger({
+      ensureSession,
+      resolveId: resolveMigratedDocumentId,
+      send: sendChange,
+      load,
+      onBusyChange: setBusyIds,
+    });
+    return changer.current(id, request);
+  };
 
   const loadOrSay = useCallback(async () => {
     try {
@@ -107,71 +134,36 @@ export function useDashboardDocuments() {
     );
   };
 
-  /** Returns whether the change is stored. */
-  const change = async (listedId: string, { send, isDone, done, failed, undo }: Change): Promise<boolean> => {
-    if (changing.current.has(listedId)) return false;
-    changing.current.add(listedId);
-    try {
-      // A guest's first change gives the documents of this browser new ids on the server.
-      await ensureSession();
-      const id = resolveMigratedDocumentId(listedId);
-      let sent: unknown;
-      let failure: unknown;
-      try {
-        sent = await send(id);
-      } catch (error) {
-        if (isSignedOut(error)) throw error;
-        failure = error;
-      }
-      const active = await load();
-      if (failure || !isDone(active, id, sent)) {
-        notifyFailure(failure, failed);
-        return false;
-      }
-      notify(done, undo ? { label: t('undo'), onAction: () => undo(id) } : undefined);
-      return true;
-    } catch (error) {
-      if (isSignedOut(error)) leaveSignedOut();
-      else notifyFailure(error, failed);
-      return false;
-    } finally {
-      changing.current.delete(listedId);
-    }
+  /** Changes a document and says how it went. Returns whether the change is stored. */
+  const changeAndSay = async (
+    id: string,
+    request: StoredChange,
+    { done, failed, undo }: Outcome,
+  ): Promise<boolean> => {
+    const result = await change(id, request);
+    if (result.status === 'done') {
+      notify(done, undo ? { label: t('undo'), onAction: () => undo(result.id) } : undefined);
+    } else if (result.status === 'signed-out') leaveSignedOut();
+    else if (result.status === 'busy') notify(t('documentBusy'));
+    else notifyFailure(result.error, failed);
+    return result.status === 'done';
   };
 
   const restore = (id: string) =>
-    change(id, {
-      send: restoreWorkspaceDocument,
-      isDone: (active, storedId) => isStored({ type: 'restore', id: storedId }, active),
-      done: t('restoreDone'),
-      failed: t('restoreFailed'),
-    });
+    changeAndSay(id, { type: 'restore' }, { done: t('restoreDone'), failed: t('restoreFailed') });
 
   const trash = (id: string) =>
-    change(id, {
-      send: softDeleteWorkspaceDocument,
-      isDone: (active, storedId) => isStored({ type: 'trash', id: storedId }, active),
-      done: t('trashDone'),
-      failed: t('trashFailed'),
-      undo: (storedId) => void restore(storedId),
-    });
+    changeAndSay(
+      id,
+      { type: 'trash' },
+      { done: t('trashDone'), failed: t('trashFailed'), undo: (storedId) => void restore(storedId) },
+    );
 
   const duplicate = (id: string) =>
-    change(id, {
-      send: duplicateWorkspaceDocument,
-      isDone: (active, _, copy) =>
-        Boolean(copy) && active.some((doc) => doc.id === (copy as StoredDocumentRecord).id),
-      done: t('duplicateDone'),
-      failed: t('duplicateFailed'),
-    });
+    changeAndSay(id, { type: 'duplicate' }, { done: t('duplicateDone'), failed: t('duplicateFailed') });
 
   const rename = (id: string, title: string) =>
-    change(id, {
-      send: (storedId) => updateWorkspaceDocument(storedId, { title }),
-      isDone: (active, storedId) => isStored({ type: 'rename', id: storedId, title }, active),
-      done: t('renameDone'),
-      failed: t('renameFailed'),
-    });
+    changeAndSay(id, { type: 'rename', title }, { done: t('renameDone'), failed: t('renameFailed') });
 
   /**
    * Returns the stored document, or `null` when the session is over and the page is being left. The
@@ -181,21 +173,15 @@ export function useDashboardDocuments() {
     listedId: string,
     patch: { isPublic: boolean; sharePassword?: string },
   ): Promise<StoredDocumentRecord | null> => {
-    try {
-      await ensureSession();
-      const id = resolveMigratedDocumentId(listedId);
-      await updateWorkspaceDocument(id, patch);
-      const active = await load();
-      const doc = active.find((item) => item.id === id);
-      if (doc && isStored({ type: 'share', id, isPublic: patch.isPublic }, active)) return doc;
-    } catch (error) {
-      if (isSignedOut(error)) {
-        leaveSignedOut();
-        return null;
-      }
-      throw new Error(failureText(error, t('shareFailed')));
+    const result = await change(listedId, { type: 'share', ...patch });
+    if (result.status === 'signed-out') {
+      leaveSignedOut();
+      return null;
     }
-    throw new Error(t('shareFailed'));
+    if (result.status === 'busy') throw new Error(t('documentBusy'));
+    const doc = result.status === 'done' ? result.active.find((item) => item.id === result.id) : undefined;
+    if (doc) return doc;
+    throw new Error(failureText(result.status === 'failed' ? result.error : undefined, t('shareFailed')));
   };
 
   /**
@@ -246,7 +232,7 @@ export function useDashboardDocuments() {
   const createLetter = async (): Promise<void> => {
     const resume = active.find((doc) => doc.docType === 'resume');
     const make = async () => {
-      // Before the link to the résumé: see `change`.
+      // Before the link to the résumé, whose id this can change.
       await ensureSession();
       return createWorkspaceDocument({
         docType: 'cover_letter',
@@ -285,6 +271,8 @@ export function useDashboardDocuments() {
 
   return {
     ...lists,
+    /** Documents with a change on its way: until it is through, no other can start. */
+    busyIds,
     isLoadFailed,
     creating,
     retryLoad() {

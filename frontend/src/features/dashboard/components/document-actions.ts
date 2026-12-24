@@ -17,9 +17,12 @@ export interface DocumentItemProps {
   now: Date;
   /** A document in the trash can only be restored. */
   isTrash: boolean;
+  /** A change of it is on its way: until it is through, no other can start. */
+  isBusy: boolean;
   actions: DocumentActions;
 }
 
-export interface DocumentCollectionProps extends Omit<DocumentItemProps, 'doc'> {
+export interface DocumentCollectionProps extends Omit<DocumentItemProps, 'doc' | 'isBusy'> {
   docs: StoredDocumentRecord[];
+  busyIds: ReadonlySet<string>;
 }
