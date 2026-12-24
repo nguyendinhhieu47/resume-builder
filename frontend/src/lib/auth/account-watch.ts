@@ -29,6 +29,7 @@ export function createAccountWatch(
   let fullReaders = 0;
 
   const subscribe = sharedSubscription(() => {
+    store.setWatched(true);
     const stop = listen({
       onReturn: () => {
         // With only hints on screen and nothing to confirm, no answer would change them.
@@ -40,7 +41,7 @@ export function createAccountWatch(
     });
     return () => {
       stop();
-      store.markStale();
+      store.setWatched(false);
     };
   });
 

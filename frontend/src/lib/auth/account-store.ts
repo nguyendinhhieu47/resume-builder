@@ -28,12 +28,14 @@ export function createAccountStore({ fetchMe, refresh, currentUserId }: AccountS
   let inFlight: Promise<void> | null = null;
   // Nobody has been listening since the snapshot was read: it may have changed unnoticed.
   let isStale = false;
+  // While nobody listens, an answer is out of date by the time somebody reads it.
+  let isUnwatched = false;
   // Grows with every request and update; an answer to an older request is out of date.
   let latest = 0;
   const listeners = new Set<() => void>();
 
   const show = (next: AccountSnapshot) => {
-    isStale = false;
+    isStale = isUnwatched;
     snapshot = next;
     listeners.forEach((listener) => listener());
   };
@@ -84,9 +86,10 @@ export function createAccountStore({ fetchMe, refresh, currentUserId }: AccountS
     getSnapshot,
     /** Like getSnapshot, but says `loading` rather than show what may be out of date. */
     getCurrentSnapshot: (): AccountSnapshot => (isStale && currentUserId() ? LOADING : getSnapshot()),
-    /** Call when nothing is listening for changes any more. */
-    markStale() {
-      isStale = true;
+    /** Whether anything is listening for changes. What was read while nothing was is stale. */
+    setWatched(isWatched: boolean) {
+      isUnwatched = !isWatched;
+      if (isUnwatched) isStale = true;
     },
     subscribe(listener: () => void) {
       listeners.add(listener);

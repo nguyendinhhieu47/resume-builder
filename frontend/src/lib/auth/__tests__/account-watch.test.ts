@@ -88,3 +88,16 @@ test('coming back to the tab asks while the address is unconfirmed, or while a p
   await answered();
   assert.equal(server.requests, 4);
 });
+
+test('an answer that arrives while nobody is listening is not trusted by the next reader', async () => {
+  const { server, store, watch, answered } = setUp();
+  watch(true)();
+  await answered();
+  // Confirmed elsewhere after that answer, with nobody to hear of it.
+  server.verified = true;
+  assert.equal(store.getCurrentSnapshot().status, 'loading');
+  watch(true);
+  await answered();
+  assert.equal(server.requests, 2);
+  assert.equal(store.getCurrentSnapshot().account?.emailVerified, true);
+});
