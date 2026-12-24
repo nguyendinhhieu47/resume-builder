@@ -66,7 +66,7 @@ const ALLOWED: Record<string, Allowance> = {
   'features/cv-workbench/components/templates/template-mini-preview.tsx': {
     reason: 'draws the CV document itself',
   },
-  'features/cover-letter/components/cover-letter-workbench.tsx': {
+  'features/cover-letter/lib/letter-content.ts': {
     reason: 'default colour of the CV document',
     only: /primaryColor: '#1e293b'/g,
   },

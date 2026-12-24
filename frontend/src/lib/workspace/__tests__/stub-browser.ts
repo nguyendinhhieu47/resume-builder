@@ -1,0 +1,76 @@
+/** For tests that run the real repository: a browser in memory, a stub server and `@/` imports. */
+
+import * as nodeModule from 'node:module';
+
+type Resolve = (specifier: string, context: unknown) => unknown;
+/** Missing from the installed `@types/node`. */
+const { registerHooks } = nodeModule as unknown as {
+  registerHooks: (hooks: {
+    resolve: (specifier: string, context: unknown, next: Resolve) => unknown;
+  }) => void;
+};
+
+/** Before importing a module that uses `@/` or paths without an extension. */
+export function resolveSourceImports(): void {
+  const src = new URL('../../../', import.meta.url);
+  registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier.startsWith('@/')) return next(new URL(`${specifier.slice(2)}.ts`, src).href, context);
+      const isBare = /^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier);
+      return next(isBare ? `${specifier}.ts` : specifier, context);
+    },
+  });
+}
+
+function memoryStorage(): Storage {
+  const store = new Map<string, string>();
+  return {
+    get length() {
+      return store.size;
+    },
+    clear: () => store.clear(),
+    getItem: (key) => store.get(key) ?? null,
+    key: (index) => [...store.keys()][index] ?? null,
+    removeItem: (key) => void store.delete(key),
+    setItem: (key, value) => void store.set(key, String(value)),
+  };
+}
+
+export interface StubBrowser {
+  local: Storage;
+  session: Storage;
+  /** `null` signs out. */
+  signIn: (user: { id: string; isAnonymous?: boolean; rememberMe?: boolean } | null) => void;
+  /** `METHOD /path` of every request so far. */
+  requests: string[];
+  /** Answers the requests; the default is a network failure. */
+  respond: (method: string, path: string, body: Record<string, unknown>) => { status: number; body?: unknown };
+}
+
+export function stubBrowser(t: { after: (fn: () => void) => void }): StubBrowser {
+  const g = globalThis as { window?: unknown; document?: unknown; fetch: typeof fetch };
+  const before = { window: g.window, document: g.document, fetch: g.fetch };
+  t.after(() => Object.assign(g, before));
+
+  const doc = { cookie: '' };
+  const browser: StubBrowser = {
+    local: memoryStorage(),
+    session: memoryStorage(),
+    signIn: (user) => {
+      doc.cookie = user ? `ezcv_user=${encodeURIComponent(JSON.stringify({ name: '', email: '', ...user }))}` : '';
+    },
+    requests: [],
+    respond: () => {
+      throw new TypeError('Failed to fetch');
+    },
+  };
+  g.document = doc;
+  g.window = { localStorage: browser.local, sessionStorage: browser.session, dispatchEvent: () => true };
+  g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const [method, path] = [init?.method ?? 'GET', String(input)];
+    browser.requests.push(`${method} ${path}`);
+    const { status, body } = browser.respond(method, path, init?.body ? JSON.parse(String(init.body)) : {});
+    return new Response(JSON.stringify(body ?? {}), { status });
+  }) as typeof fetch;
+  return browser;
+}

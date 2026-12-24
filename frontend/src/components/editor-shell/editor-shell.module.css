@@ -70,4 +70,16 @@
     display: block;
     flex: none;
   }
+
+  /* While typing, the on-screen keyboard needs the room. Both stay in the tab order and are back
+     as soon as focus leaves the field, so Tab still reaches them. */
+  .shell:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, [contenteditable='true']):focus) :is(.fab, .bottomBar.bottomBar) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }

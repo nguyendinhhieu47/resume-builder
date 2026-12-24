@@ -36,6 +36,8 @@ export interface EditorShellProps<Id extends string> {
   /** `preview`: the preview fills the stage. */
   view: 'both' | 'preview';
   splitStorageKey: string;
+  /** The panel's share of the width in percent, until someone moves the splitter. 50 if left out. */
+  defaultSplitRatio?: number;
   splitterLabel: string;
   /** Shown below 900px, above the bottom bar. */
   mobileFab?: ReactNode;
@@ -54,6 +56,7 @@ export function EditorShell<Id extends string>({
   preview,
   view,
   splitStorageKey,
+  defaultSplitRatio,
   splitterLabel,
   mobileFab,
 }: EditorShellProps<Id>) {
@@ -83,6 +86,7 @@ export function EditorShell<Id extends string>({
             preview={preview}
             view={view}
             storageKey={splitStorageKey}
+            defaultRatio={defaultSplitRatio}
             splitterLabel={splitterLabel}
             panelKey={activeMode}
           />

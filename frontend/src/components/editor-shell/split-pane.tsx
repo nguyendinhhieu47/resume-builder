@@ -22,6 +22,8 @@ export interface SplitPaneProps {
   preview: ReactNode;
   view: 'both' | 'preview';
   storageKey: string;
+  /** Until someone moves the splitter, and again after a double click. */
+  defaultRatio?: number;
   splitterLabel: string;
   /** A new value scrolls the panel back to its top. */
   panelKey: string;
@@ -49,7 +51,15 @@ const noSubscription = () => () => {};
  * The work panel and the preview, side by side with a splitter from 900px, one at a time below.
  * Both stay mounted; CSS hides the one that is not shown.
  */
-export function SplitPane({ panel, preview, view, storageKey, splitterLabel, panelKey }: SplitPaneProps) {
+export function SplitPane({
+  panel,
+  preview,
+  view,
+  storageKey,
+  defaultRatio = DEFAULT_SPLIT_RATIO,
+  splitterLabel,
+  panelKey,
+}: SplitPaneProps) {
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -62,7 +72,7 @@ export function SplitPane({ panel, preview, view, storageKey, splitterLabel, pan
   const [isDragging, setDragging] = useState(false);
 
   const bounds = splitBounds(width);
-  const ratio = Math.min(Math.max(chosen ?? clampSplitRatio(stored), bounds.min), bounds.max);
+  const ratio = Math.min(Math.max(chosen ?? clampSplitRatio(stored, defaultRatio), bounds.min), bounds.max);
 
   useEffect(() => {
     const root = rootRef.current;
@@ -142,7 +152,7 @@ export function SplitPane({ panel, preview, view, storageKey, splitterLabel, pan
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onLostPointerCapture={handleDragEnd}
-        onDoubleClick={() => choose(DEFAULT_SPLIT_RATIO)}
+        onDoubleClick={() => choose(defaultRatio)}
         onKeyDown={handleKeyDown}
       >
         <span className={styles.handle} aria-hidden="true" />

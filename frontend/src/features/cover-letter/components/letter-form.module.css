@@ -1,0 +1,63 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync.sync {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 12px;
+  padding: 13px 15px;
+  border-radius: 24px;
+}
+
+.syncIcon {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+.syncText {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.syncTitle {
+  margin: 0;
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+.syncSource {
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Twice the class, so that button.module.css cannot win by load order. */
+.syncButton.syncButton {
+  --button-container-color: var(--status-accent);
+  --button-content-color: var(--on-status-accent);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+
+/* The bin stays beside the first lines of a long paragraph. */
+.paragraph [data-trailing] {
+  align-self: flex-start;
+  margin-top: 8px;
+}
+
+.add.add {
+  align-self: flex-start;
+}
