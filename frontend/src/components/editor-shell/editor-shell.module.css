@@ -13,7 +13,7 @@
    on a screen too short for it. */
 .rail.rail {
   min-height: 0;
-  padding-block: 12px;
+  padding-block: 12px max(12px, env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
 }
 
@@ -35,7 +35,7 @@
   position: relative;
   flex: 1;
   min-height: 0;
-  padding: 0 16px 16px 0;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom, 0px)) 0;
 }
 
 .fab,

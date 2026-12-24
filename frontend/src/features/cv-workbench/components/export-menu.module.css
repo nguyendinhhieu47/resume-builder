@@ -1,0 +1,31 @@
+.split {
+  display: inline-flex;
+  gap: 2px;
+}
+
+/* More classes than button.module.css and icon-button.module.css, which may load later. */
+.split .main.main {
+  border-start-end-radius: 6px;
+  border-end-end-radius: 6px;
+}
+
+.split .more.more {
+  height: auto;
+  border-start-start-radius: 6px;
+  border-end-start-radius: 6px;
+}
+
+.compact {
+  display: none;
+}
+
+/* In CSS, so that a phone never shows the wide bar first. */
+@media (max-width: 899px) {
+  .split {
+    display: none;
+  }
+
+  .compact {
+    display: inline-flex;
+  }
+}

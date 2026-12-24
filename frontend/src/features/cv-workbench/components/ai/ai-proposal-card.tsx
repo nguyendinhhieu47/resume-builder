@@ -112,7 +112,7 @@ export function AiProposalCard({
             <div className={styles.btnGroup}>
               {proposal.kind === 'create_cover_letter' && proposal.createdResourceId ? (
                 <Link
-                  href={`/cover-letter?id=${encodeURIComponent(proposal.createdResourceId)}`}
+                  href={`/cover-letter-builder?id=${encodeURIComponent(proposal.createdResourceId)}`}
                   className={styles.linkBtn}
                 >
                   <span>{t('openCoverLetter')}</span>
