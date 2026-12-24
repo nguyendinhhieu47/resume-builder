@@ -18,6 +18,13 @@ test('a change held when the stored list shows it', () => {
   assert.equal(isStored({ type: 'share', isPublic: true }, 'a', active), false);
 });
 
+test('a password change says nothing about public or private: the document being there is enough', () => {
+  const open = [makeDoc('a', { isPublic: true })];
+  assert.equal(isStored({ type: 'share', sharePassword: 'x' }, 'a', open), true);
+  assert.equal(isStored({ type: 'share', sharePassword: '' }, 'a', active), true);
+  assert.equal(isStored({ type: 'share', sharePassword: 'x' }, 'b', open), false);
+});
+
 test('a copy is stored under its own id', () => {
   assert.equal(isStored({ type: 'duplicate' }, 'original', active, makeDoc('a')), true);
   assert.equal(isStored({ type: 'duplicate' }, 'original', active, makeDoc('c')), false);

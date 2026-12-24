@@ -95,7 +95,7 @@ export function DashboardView() {
   const openImport = () => setDialog({ kind: 'import' });
   const createLetter = () => void documents.createLetter();
   /** On success the dialog stays, busy, until the editor replaces the page. */
-  const createResume = (choice: NewResumeChoice) => void documents.createResume(choice);
+  const createResume = (choice: NewResumeChoice) => documents.createResume(choice);
 
   /** The card goes with the document: focus must not fall to the top of the page. */
   const removeCard = async (change: Promise<boolean>) => {
@@ -226,7 +226,7 @@ export function DashboardView() {
         />
       ) : null}
       {dialog?.kind === 'import' ? (
-        <ImportCvModal open onClose={() => setDialog(null)} onConfirmImport={documents.importResume} />
+        <ImportCvModal onClose={() => setDialog(null)} onConfirmImport={documents.importResume} />
       ) : null}
       {dialog?.kind === 'rename' ? (
         <RenameDialog
@@ -240,8 +240,11 @@ export function DashboardView() {
         <ShareDialog
           doc={dialog.doc}
           username={actions.username}
+          isBusy={busyIds.has(dialog.doc.id)}
           onClose={() => setDialog(null)}
           onSave={documents.updateSharing}
+          onRead={documents.showServerDocument}
+          onSignedOut={documents.leaveSignedOut}
         />
       ) : null}
     </div>
