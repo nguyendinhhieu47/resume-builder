@@ -2,6 +2,12 @@
 -- Account and identity: confirmed email addresses, a per-user session cutoff,
 -- emailed codes and released usernames. The new tables are identity's system
 -- paths, so they get no policy and no grant to ezcv_user_scope.
+
+-- Changing users waits for every reader, a running backup included, and every
+-- later request waits behind it. Give up after 5 seconds instead: nothing is
+-- changed and the migration can be run again. LOCAL: this transaction only.
+SET LOCAL lock_timeout = '5s';
+
 ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified_at TIMESTAMPTZ;
 -- Access and refresh tokens issued before this moment are refused.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS sessions_valid_after TIMESTAMPTZ;
@@ -35,6 +41,7 @@ ALTER TABLE email_challenges ENABLE ROW LEVEL SECURITY;
 ALTER TABLE former_usernames ENABLE ROW LEVEL SECURITY;
 
 -- +goose Down
+SET LOCAL lock_timeout = '5s';
 DROP TABLE IF EXISTS former_usernames;
 DROP TABLE IF EXISTS email_challenges;
 ALTER TABLE users DROP COLUMN IF EXISTS sessions_valid_after;

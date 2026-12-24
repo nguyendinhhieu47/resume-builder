@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -176,5 +177,69 @@ func TestDownSectionsRoundTrip(t *testing.T) {
 	}
 	if got := appliedVersion(t, pool); got != latestVersion {
 		t.Fatalf("version = %d, want %d", got, latestVersion)
+	}
+}
+
+// Changing users waits for every reader, a backup included, and holds up all
+// later requests meanwhile. 0009 gives up instead, changes nothing and can be
+// run again.
+func TestAccountIdentityGivesUpWhenUsersIsBusy(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	db := openDB(t, pool)
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, migrations.FS, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatalf("new provider: %v", err)
+	}
+	hasColumn := func() bool {
+		t.Helper()
+		var ok bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.columns
+			WHERE table_name = 'users' AND column_name = 'email_verified_at')`).Scan(&ok); err != nil {
+			t.Fatal(err)
+		}
+		return ok
+	}
+	// The lock pg_dump holds until it is done.
+	whileBusy := func(run func(ctx context.Context) error) {
+		t.Helper()
+		backup, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = backup.Rollback(ctx) }()
+		if _, err := backup.Exec(ctx, "LOCK TABLE users IN ACCESS SHARE MODE"); err != nil {
+			t.Fatal(err)
+		}
+		bounded, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		if err := run(bounded); err == nil || !strings.Contains(err.Error(), "lock timeout") {
+			t.Fatalf("err = %v, want a lock timeout", err)
+		}
+	}
+	down := func(ctx context.Context) error { _, err := provider.DownTo(ctx, 8); return err }
+	up := func(ctx context.Context) error { _, err := provider.UpTo(ctx, 9); return err }
+	if _, err := provider.DownTo(ctx, 9); err != nil {
+		t.Fatal(err)
+	}
+
+	whileBusy(down)
+	if !hasColumn() || !tableExists(t, pool, "former_usernames") {
+		t.Fatal("a failed Down must change nothing")
+	}
+	if err := down(ctx); err != nil {
+		t.Fatalf("Down again: %v", err)
+	}
+	whileBusy(up)
+	if hasColumn() || tableExists(t, pool, "email_challenges") {
+		t.Fatal("a failed Up must change nothing")
+	}
+	if err := up(ctx); err != nil || !hasColumn() {
+		t.Fatalf("Up again: %v", err)
+	}
+	// Only for that transaction: the connection goes back to the pool.
+	var timeout string
+	if err := pool.QueryRow(ctx, "SHOW lock_timeout").Scan(&timeout); err != nil || timeout != "0" {
+		t.Fatalf("lock_timeout = %q, %v", timeout, err)
 	}
 }
