@@ -116,3 +116,34 @@ func TestRouter_ConfirmEmailAndResetPassword(t *testing.T) {
 		t.Fatalf("me after reset = %v", me)
 	}
 }
+
+func TestRouter_DailyCodeLimit(t *testing.T) {
+	t.Setenv("EMAIL_DAILY_CODE_LIMIT", "1")
+	c, pool := newAPIClient(t)
+	register := func(name string) map[string]any {
+		return c.call(http.MethodPost, authAPI+"/register", "",
+			`{"name":"An Nguyen","email":"`+name+`@example.com","password":"old-password"}`, http.StatusCreated)
+	}
+	if got := register("first"); got["verificationSent"] != true {
+		t.Fatalf("first = %v", got["verificationSent"])
+	}
+	second := register("second")
+	if second["verificationSent"] != false {
+		t.Fatalf("second = %v", second["verificationSent"])
+	}
+	token, _ := second["accessToken"].(string)
+	for path, body := range map[string]string{
+		"/email/verification/send": `{}`,
+		"/email/change":            `{"newEmail":"new@example.com","currentPassword":"old-password"}`,
+	} {
+		got := c.call(http.MethodPost, authAPI+path, token, body, http.StatusServiceUnavailable)
+		if wait, _ := got["retryAfterSeconds"].(float64); got["code"] != "EMAIL_DAILY_LIMIT" || wait <= 0 || wait > 24*60*60 {
+			t.Fatalf("%s = %v", path, got)
+		}
+	}
+	c.call(http.MethodPost, authAPI+"/password/forgot", "", `{"email":"second@example.com"}`, http.StatusAccepted)
+	var codes int
+	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM email_challenges WHERE purpose = 'reset_password'").Scan(&codes); err != nil || codes != 1 {
+		t.Fatalf("reset codes = %d, %v", codes, err)
+	}
+}

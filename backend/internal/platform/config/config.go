@@ -1,7 +1,9 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"net/mail"
 	"strconv"
 	"strings"
 
@@ -43,6 +45,8 @@ type Config struct {
 	// ResendAPIKey and EmailFrom turn email on; set both or neither.
 	ResendAPIKey string `env:"RESEND_API_KEY"`
 	EmailFrom    string `env:"EMAIL_FROM"`
+	// EmailDailyCodeLimit is how many code emails the service sends per UTC day.
+	EmailDailyCodeLimit int `env:"EMAIL_DAILY_CODE_LIMIT" envDefault:"80"`
 	// SupportEmail is named in notice emails when set.
 	SupportEmail string `env:"SUPPORT_EMAIL"`
 }
@@ -79,6 +83,15 @@ func Load() (Config, error) {
 	cfg.SupportEmail = strings.TrimSpace(cfg.SupportEmail)
 	if (cfg.ResendAPIKey == "") != (cfg.EmailFrom == "") {
 		return Config{}, fmt.Errorf("RESEND_API_KEY and EMAIL_FROM must be set together")
+	}
+	if cfg.EmailFrom != "" {
+		// The parser's own message quotes the value, so it is left out.
+		if _, err := mail.ParseAddress(cfg.EmailFrom); err != nil {
+			return Config{}, errors.New("EMAIL_FROM must be one address, or a name and an address: Name <address>")
+		}
+	}
+	if cfg.EmailDailyCodeLimit < 1 {
+		return Config{}, fmt.Errorf("EMAIL_DAILY_CODE_LIMIT must be at least 1, got %d", cfg.EmailDailyCodeLimit)
 	}
 
 	port, err := normalizePort(cfg.Port)

@@ -40,7 +40,7 @@ func (s *Service) CheckVerificationSend(ctx context.Context, userID uuid.UUID) e
 	if left > 0 {
 		return cooldownError(left)
 	}
-	return nil
+	return s.checkDailyLimit(ctx)
 }
 
 // SendVerification emails a new confirm code to the account's address.

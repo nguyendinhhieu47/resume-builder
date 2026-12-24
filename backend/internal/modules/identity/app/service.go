@@ -54,6 +54,9 @@ type Service struct {
 	challenges domain.ChallengeRepository
 	codes      domain.CodeHasher
 	notifier   domain.Notifier
+	// Set by WithDailyCodeLimit.
+	codeCounter    domain.CodeCounter
+	dailyCodeLimit int
 	// Set by WithAgentAccess.
 	agents domain.AgentAccessRevoker
 	// Set by WithUsernames and WithStoredResponses.

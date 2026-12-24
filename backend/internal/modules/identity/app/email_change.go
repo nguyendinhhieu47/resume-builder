@@ -198,6 +198,9 @@ func (s *Service) sendChangeCode(ctx context.Context, user domain.User, email, l
 	if left > 0 {
 		return cooldownError(left)
 	}
+	if err := s.checkDailyLimit(ctx); err != nil {
+		return err
+	}
 	if permit != nil {
 		if err := permit(); err != nil {
 			return err

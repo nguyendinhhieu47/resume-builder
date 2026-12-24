@@ -332,3 +332,35 @@ func TestLoadEmailKeyAndSenderGoTogether(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadEmailFromMustBeASender(t *testing.T) {
+	t.Setenv("RESEND_API_KEY", "re_key")
+	for _, ok := range []string{"no-reply@ezcv.test", "EzCV <no-reply@ezcv.test>", `"EzCV, Hỗ trợ" <no-reply@ezcv.test>`} {
+		t.Setenv("EMAIL_FROM", ok)
+		if _, err := Load(); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"EzCV", "EzCV <no-reply@<ezcv.test>>", "EzCV no-reply@ezcv.test", `"EzCV <no-reply@ezcv.test>"`, "a@ezcv.test, b@ezcv.test"} {
+		t.Setenv("EMAIL_FROM", bad)
+		_, err := Load()
+		if err == nil || !strings.Contains(err.Error(), "EMAIL_FROM") || strings.Contains(err.Error(), "ezcv.test") {
+			t.Errorf("%q: err = %v, want one that names the setting and not its value", bad, err)
+		}
+	}
+}
+
+func TestLoadEmailDailyCodeLimit(t *testing.T) {
+	for raw, want := range map[string]int{"": 80, "1": 1, "5000": 5000} {
+		t.Setenv("EMAIL_DAILY_CODE_LIMIT", raw)
+		if cfg, err := Load(); err != nil || cfg.EmailDailyCodeLimit != want {
+			t.Errorf("%q = %d, %v; want %d", raw, cfg.EmailDailyCodeLimit, err, want)
+		}
+	}
+	for _, bad := range []string{"0", "-1", "many", "2.5"} {
+		t.Setenv("EMAIL_DAILY_CODE_LIMIT", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("%q was accepted", bad)
+		}
+	}
+}

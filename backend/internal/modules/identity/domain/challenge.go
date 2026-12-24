@@ -56,6 +56,17 @@ type ChallengeRepository interface {
 	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
 }
 
+// CodeDay is the day an email sent at t counts for. Days are UTC.
+func CodeDay(t time.Time) time.Time { return t.UTC().Truncate(24 * time.Hour) }
+
+// CodeCounter counts the code emails the whole service sends in a day.
+type CodeCounter interface {
+	// Add counts one email and returns the day's new total. Inside a transaction
+	// other callers wait for the outcome, and a rollback takes the email back.
+	Add(ctx context.Context, day time.Time) (int, error)
+	Total(ctx context.Context, day time.Time) (int, error)
+}
+
 // CodeHasher makes codes and the keyed hash they are stored as.
 type CodeHasher interface {
 	Generate() (string, error)

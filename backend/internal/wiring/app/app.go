@@ -147,10 +147,12 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	checkSessions := middleware.CachedSessions(loadSessions, 30*time.Second, 10_000, time.Now)
 
 	idemStore := idempotency.NewPGStore(pool)
+	rateStore := ratelimit.NewPGStore(pool)
 
 	// ── Application Services (DDD Use Cases) ─────────────────────────────────
 	identitySvc := idapp.NewService(txManager, userRepo, refreshTokenRepo, hasher, tokenIssuer, guestTransfer).
 		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)).
+		WithDailyCodeLimit(idinfra.NewCodeCounter(rateStore), cfg.EmailDailyCodeLimit).
 		WithAgentAccess(agentTokenRepo).
 		WithUsernames(idinfra.NewPostgresUsernameRepo(pool)).
 		WithStoredResponses(idemStore)
@@ -166,7 +168,6 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	aiSvc.SetLogger(logger)
 
 	// ── HTTP & MCP Transport Handlers ────────────────────────────────────────
-	rateStore := ratelimit.NewPGStore(pool)
 	aiLimiters := aihttp.Limiters{
 		Store:  rateStore,
 		Assist: ratelimit.Policy{Name: "ai_assist", Limit: 30, Window: time.Minute},

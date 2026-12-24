@@ -14,6 +14,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/infra"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres/pgtest"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
 
@@ -28,6 +29,7 @@ type Harness struct {
 	Challenges domain.ChallengeRepository
 	Codes      domain.CodeHasher
 	Usernames  domain.UsernameRepository
+	CodeCount  domain.CodeCounter
 	// DBNow reads the database clock, which may differ from the test's.
 	DBNow func(ctx context.Context) (time.Time, error)
 }
@@ -47,6 +49,7 @@ func New(t *testing.T) Harness {
 		Challenges: infra.NewPostgresChallengeRepo(pool),
 		Codes:      infra.NewCodeHasher(secret),
 		Usernames:  infra.NewPostgresUsernameRepo(pool),
+		CodeCount:  infra.NewCodeCounter(ratelimit.NewPGStore(pool)),
 		DBNow: func(ctx context.Context) (now time.Time, err error) {
 			err = pool.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now)
 			return now, err

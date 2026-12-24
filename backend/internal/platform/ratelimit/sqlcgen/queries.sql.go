@@ -22,6 +22,22 @@ func (q *Queries) DeleteCountersBefore(ctx context.Context, windowStart time.Tim
 	return result.RowsAffected(), nil
 }
 
+const getCounter = `-- name: GetCounter :one
+SELECT count FROM rate_limit_counters WHERE key = $1 AND window_start = $2
+`
+
+type GetCounterParams struct {
+	Key         string
+	WindowStart time.Time
+}
+
+func (q *Queries) GetCounter(ctx context.Context, arg GetCounterParams) (int32, error) {
+	row := q.db.QueryRow(ctx, getCounter, arg.Key, arg.WindowStart)
+	var count int32
+	err := row.Scan(&count)
+	return count, err
+}
+
 const hitCounter = `-- name: HitCounter :one
 INSERT INTO rate_limit_counters (key, window_start, count)
 VALUES ($1, $2, 1)

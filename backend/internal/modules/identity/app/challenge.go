@@ -34,6 +34,14 @@ func (s *Service) WithEmail(challenges domain.ChallengeRepository, codes domain.
 	return s
 }
 
+// WithDailyCodeLimit bounds the code emails of the whole service per day, so that
+// registrations cannot use up the mail provider's plan. Reset codes and notices
+// neither count nor stop.
+func (s *Service) WithDailyCodeLimit(counter domain.CodeCounter, limit int) *Service {
+	s.codeCounter, s.dailyCodeLimit = counter, limit
+	return s
+}
+
 // sendCode emails a new code, which replaces the earlier one of the same
 // purpose. It calls the mail provider, so never call it inside a transaction.
 //
@@ -70,12 +78,8 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 	defer cancel()
 
 	// Stored before sending: the store alone decides which of two requests sends.
-	prev, started, err := s.challenges.Start(sendCtx, challenge, now.Add(-domain.CodeCooldown))
-	if err != nil {
+	if err := s.startCode(sendCtx, challenge); err != nil {
 		return err
-	}
-	if !started {
-		return cooldownError(prev.SentAt.Add(domain.CodeCooldown).Sub(now))
 	}
 
 	if sendErr := s.notifier.SendCode(sendCtx, email, purpose, code, locale); sendErr != nil {
@@ -93,6 +97,70 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 		return &errs.Error{Kind: errs.KindUnavailable, Code: "EMAIL_SEND_FAILED", Message: "The email could not be sent; please try again", Cause: sendErr}
 	}
 	return nil
+}
+
+// startCode stores the code, or refuses within the cooldown and over the daily
+// limit. One transaction holds both, so a cooldown counts nothing, and a code the
+// limit refuses leaves the earlier one as it was. Lock order: the counter is the
+// last, and nothing else in the service locks it.
+func (s *Service) startCode(ctx context.Context, c domain.Challenge) error {
+	start := func(ctx context.Context) error {
+		prev, started, err := s.challenges.Start(ctx, c, c.SentAt.Add(-domain.CodeCooldown))
+		if err != nil {
+			return err
+		}
+		if !started {
+			return cooldownError(prev.SentAt.Add(domain.CodeCooldown).Sub(c.SentAt))
+		}
+		return nil
+	}
+	if s.codeCounter == nil || c.Purpose == domain.PurposeResetPassword {
+		return start(ctx)
+	}
+	var total int
+	err := s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
+		if err := start(txCtx); err != nil {
+			return err
+		}
+		var err error
+		if total, err = s.codeCounter.Add(txCtx, domain.CodeDay(c.SentAt)); err != nil {
+			return err
+		}
+		if total > s.dailyCodeLimit {
+			return dailyLimitError(c.SentAt)
+		}
+		return nil
+	})
+	if err == nil && total == s.dailyCodeLimit {
+		// Once a day: refused requests are rolled back and never reach the limit.
+		slog.WarnContext(ctx, "daily limit of code emails reached; no more until midnight UTC", "limit", s.dailyCodeLimit)
+	}
+	return err
+}
+
+// checkDailyLimit refuses a code email that the daily limit would, before the
+// request is counted against the person's own limits. startCode decides.
+func (s *Service) checkDailyLimit(ctx context.Context) error {
+	if s.codeCounter == nil {
+		return nil
+	}
+	now := s.now().UTC()
+	total, err := s.codeCounter.Total(ctx, domain.CodeDay(now))
+	if err != nil {
+		return err
+	}
+	if total >= s.dailyCodeLimit {
+		return dailyLimitError(now)
+	}
+	return nil
+}
+
+// dailyLimitError is an outage to the person: they did nothing too often.
+func dailyLimitError(now time.Time) error {
+	wait := domain.CodeDay(now).Add(24 * time.Hour).Sub(now)
+	err := errs.Unavailable("EMAIL_DAILY_LIMIT", "No code emails can be sent right now; please try again later")
+	err.Meta = map[string]any{"retryAfterSeconds": int((wait + time.Second - 1) / time.Second)}
+	return err
 }
 
 func errEmailNotConfigured() error {
