@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -276,5 +277,43 @@ func TestReviewHybridAndFallbackToATSOnly(t *testing.T) {
 	})
 	if !errs.IsKind(ssrfErr, errs.KindValidation) {
 		t.Fatalf("expected SSRF validation error, got %v", ssrfErr)
+	}
+}
+
+var numbers = regexp.MustCompile(`\d+`)
+
+// What the templates offer for the CV or a letter holds no figure that is not
+// in the CV, the job description or the message.
+func TestBuiltinChatInventsNoFigures(t *testing.T) {
+	const jd = "Senior Go and PostgreSQL Engineer"
+	focus := &domain.FocusContext{Section: "experience", ItemID: "11111111-1111-4111-8111-111111111111", Text: "Built REST APIs in Go"}
+	for name, cmd := range map[string]ChatCommand{
+		"cover letter":  {Messages: []domain.ChatMessage{{Role: "user", Content: "write a cover letter for my tracker"}}},
+		"bullet":        {Messages: []domain.ChatMessage{{Role: "user", Content: "improve this"}}, Focus: focus},
+		"summary":       {Messages: []domain.ChatMessage{{Role: "user", Content: "improve this"}}, Focus: &domain.FocusContext{Section: "summary", Text: "Backend engineer building APIs."}},
+		"anything else": {Messages: []domain.ChatMessage{{Role: "user", Content: "hello"}}},
+	} {
+		for _, locale := range []string{"en", "vi"} {
+			cmd.Locale, cmd.Content, cmd.TargetJD = locale, sampleResumeJSON(), jd
+			res, err := NewService(&scriptedGateway{}, ProviderDefaults{}).Chat(context.Background(), cmd, nil)
+			if err != nil || len(res.Proposals) == 0 {
+				t.Fatalf("%s: %+v, %v", name, res, err)
+			}
+			offered := ""
+			for _, p := range res.Proposals {
+				offered += p.Summary + string(p.Payload)
+			}
+			if cmd.Focus != nil || name == "cover letter" {
+				offered += res.Reply // the other replies count what is in the CV
+			}
+			for _, number := range numbers.FindAllString(offered, -1) {
+				if !strings.Contains(string(sampleResumeJSON())+jd, number) {
+					t.Errorf("%s (%s): made up %q in %s", name, locale, number, offered)
+				}
+			}
+			if !strings.Contains(offered, "X%]") {
+				t.Errorf("%s (%s): no blank in %s", name, locale, offered)
+			}
+		}
 	}
 }

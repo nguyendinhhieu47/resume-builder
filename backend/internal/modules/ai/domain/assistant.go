@@ -57,42 +57,49 @@ func BuildPrompt(spec AssistSpec) string {
 	}
 }
 
-// SynthesizeHeuristic produces deterministic ATS XYZ bullets / summaries without requiring an external LLM key.
+// SynthesizeHeuristic fills fixed templates, without any AI. A template knows
+// nothing about the person, so figures, results and skills they did not write
+// themselves are blanks in square brackets for them to fill in.
 func SynthesizeHeuristic(spec AssistSpec) Suggestion {
-	clean := strings.TrimSpace(strings.TrimLeft(spec.Text, "-•* "))
-	role := nonEmpty(spec.RoleTitle, "Software Engineer")
-	company := nonEmpty(spec.Company, "your engineering organization")
-	kw := extractTopKeywords(spec.JobDescription, 4)
-	kwPhrase := "scalable production systems"
-	if len(kw) > 0 {
-		kwPhrase = strings.Join(kw, ", ")
+	clean := trimPeriod(strings.TrimLeft(spec.Text, "-•* "))
+	skills := "[your main skills]"
+	if kw := extractTopKeywords(spec.JobDescription, 4); len(kw) > 0 {
+		skills = fmt.Sprintf("[%s: keep the ones you have]", strings.Join(kw, ", "))
 	}
 
+	var variants []string
 	switch spec.Action {
 	case "draft_cover_letter":
-		p1 := fmt.Sprintf("I am writing to express my strong interest in the %s position at %s. With a proven track record delivering high-reliability systems and measurable product outcomes, I am excited by the opportunity to contribute directly to your team's roadmap.", role, company)
-		p2 := fmt.Sprintf("In my recent work, I focused on %s—driving end-to-end architecture, performance optimization, and cross-functional delivery. %s", kwPhrase, nonEmpty(clean, "I consistently translate complex business requirements into maintainable, well-tested software."))
-		p3 := fmt.Sprintf("I welcome the opportunity to discuss how my background in %s can support %s's upcoming engineering and business goals. Thank you for your time and consideration.", kwPhrase, company)
-		full := strings.Join([]string{p1, p2, p3}, "\n\n")
-		return Suggestion{Result: full, Variants: []string{full}, Provider: "builtin-ats-xyz"}
+		role := nonEmpty(spec.RoleTitle, "[position]")
+		company := nonEmpty(spec.Company, "your organization")
+		highlights := "[Two sentences about the work that fits this position best.]"
+		if clean != "" {
+			highlights = clean + "."
+		}
+		variants = []string{strings.Join([]string{
+			fmt.Sprintf("I am writing to apply for the %s position at %s. [One sentence on why this position interests you.]", role, company),
+			fmt.Sprintf("%s In that work I used %s and achieved [your result, such as X%%].", highlights, skills),
+			fmt.Sprintf("I would welcome the opportunity to discuss how I can contribute to the goals of %s. Thank you for your time and consideration.", company),
+		}, "\n\n")}
 
 	case "tailor_summary":
-		base := fmt.Sprintf("Results-driven %s specializing in %s, with hands-on experience designing resilient architectures and shipping high-impact features.", role, kwPhrase)
+		base := fmt.Sprintf("%s with [N years] of experience in %s.", nonEmpty(spec.RoleTitle, "[Your role]"), skills)
 		if clean != "" {
-			base = fmt.Sprintf("%s Proven track record in %s, combining clean engineering execution with measurable reliability and business impact.", base, trimPeriod(clean))
+			base += " " + clean + "."
 		}
-		return Suggestion{Result: base, Variants: []string{base}, Provider: "builtin-ats-xyz"}
+		variants = []string{base + " Achieved [your best result, such as X%]."}
 
 	default:
 		if clean == "" {
-			clean = "building backend services and optimizing database queries"
+			clean = "[What you did]"
 		}
-		lower := strings.ToLower(trimPeriod(clean))
-		v1 := fmt.Sprintf("Engineered and optimized %s, improving system throughput by 35%% and reducing P95 latency through targeted architectural refactoring and automated testing.", lower)
-		v2 := fmt.Sprintf("Spearheaded %s across %s workflows, cutting manual operational overhead by 40%% while maintaining 99.95%% production reliability.", lower, kwPhrase)
-		v3 := fmt.Sprintf("Delivered measurable reliability gains in %s, accelerating release velocity by 2x via streamlined CI/CD validation and observability instrumentation.", lower)
-		return Suggestion{Result: v1, Variants: []string{v1, v2, v3}, Provider: "builtin-ats-xyz"}
+		variants = []string{
+			clean + ", improving [what got better] by [X%] through [how you did it].",
+			fmt.Sprintf("%s using %s, cutting [time, cost or errors] by [X%%].", clean, skills),
+			clean + " for [N users or teams], which led to [a result you can show].",
+		}
 	}
+	return Suggestion{Result: variants[0], Variants: variants, Provider: "builtin-ats-xyz"}
 }
 
 func extractTopKeywords(jd string, limit int) []string {
