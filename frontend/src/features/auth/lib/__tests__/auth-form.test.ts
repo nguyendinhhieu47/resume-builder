@@ -3,8 +3,10 @@ import test from 'node:test';
 
 import {
   authErrorKey,
+  decideMerge,
   firstInvalid,
   mergeSummary,
+  mergeView,
   validateLogin,
   validateRegister,
 } from '../auth-form.ts';
@@ -83,4 +85,42 @@ test('mergeSummary names only what the guest has', () => {
     key: 'mergeApps',
     values: { apps: 2 },
   });
+});
+
+const data = { documentsCount: 2, applicationsCount: 1 };
+const none = { documentsCount: 0, applicationsCount: 0 };
+
+test('mergeView: no checkbox while loading or with nothing, one without counts when unknown', () => {
+  assert.equal(mergeView('loading'), null);
+  assert.equal(mergeView(none), null);
+  assert.deepEqual(mergeView('failed'), { key: 'mergeUnknown' });
+  assert.equal(mergeView(data)?.key, 'mergeBoth');
+});
+
+test('decideMerge: the person was asked, so their choice is sent', () => {
+  assert.deepEqual(decideMerge(data, data, true), { send: true, mergeGuest: true, shows: data });
+  assert.deepEqual(decideMerge(data, data, false), { send: true, mergeGuest: false, shows: data });
+});
+
+test('decideMerge: unknown on screen sends what the checkbox says', () => {
+  assert.deepEqual(decideMerge('failed', 'failed', true), { send: true, mergeGuest: true, shows: 'failed' });
+  assert.deepEqual(decideMerge('failed', data, false), { send: true, mergeGuest: false, shows: data });
+});
+
+test('decideMerge: a failed reload keeps the counts already on screen', () => {
+  assert.deepEqual(decideMerge(data, 'failed', true), { send: true, mergeGuest: true, shows: data });
+});
+
+test('decideMerge: nothing to keep is sent as false, as before', () => {
+  assert.deepEqual(decideMerge('loading', none, true), { send: true, mergeGuest: false, shows: none });
+  assert.deepEqual(decideMerge(data, none, true), { send: true, mergeGuest: false, shows: none });
+});
+
+test('decideMerge: never sends a choice the person has not been shown', () => {
+  // Known only during submit, or submitted before the first load ended.
+  assert.deepEqual(decideMerge('loading', data, true), { send: false, shows: data });
+  assert.deepEqual(decideMerge(none, data, true), { send: false, shows: data });
+  assert.deepEqual(decideMerge('loading', 'failed', true), { send: false, shows: 'failed' });
+  // A stale zero says nothing once the reload fails.
+  assert.deepEqual(decideMerge(none, 'failed', true), { send: false, shows: 'failed' });
 });

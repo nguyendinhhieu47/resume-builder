@@ -14,8 +14,10 @@ import { TextField } from '@/components/text-field';
 
 import { registerAction } from '../actions/auth.action';
 import { validateRegister } from '../lib/auth-form';
-import { FormError } from './form-error';
+import { FormError, FormNotice } from './form-error';
+import { hasGuestSessionEnded, loadGuestSummary } from './guest-session';
 import { PasswordField } from './password-field';
+import { RegisterGuestHint } from './register-guest-hint';
 import { useAuthForm } from './use-auth-form';
 
 import styles from './auth-form.module.css';
@@ -30,11 +32,24 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
   const tAuth = useTranslations('workspace.auth');
   const [rememberMe, setRememberMe] = useState(false);
   const rememberHintId = useId();
+  const [notice, setNotice] = useState<'upgradeUnsure' | 'guestEnded' | null>(null);
 
-  const { isReady, isPending, errors, formError, field, onSubmit } = useAuthForm({
+  // A guest's account is upgraded only with a good token, so renew it before sending.
+  const prepare = async ({ isGuest, force }: { isGuest: boolean; force: boolean }) => {
+    if (!isGuest || force) return true;
+    setNotice(null);
+    const fresh = await loadGuestSummary();
+    const ended = hasGuestSessionEnded();
+    if (!ended && fresh !== 'failed') return true;
+    setNotice(ended ? 'guestEnded' : 'upgradeUnsure');
+    return null;
+  };
+
+  const { isReady, isPending, errors, formError, field, onSubmit, submit } = useAuthForm({
     initial: { name: '', email: '', password: '', confirmPassword: '' },
     order: ['name', 'email', 'password', 'confirmPassword'],
     validate: validateRegister,
+    prepare,
     send: ({ name, email, password }) =>
       registerAction({ name, email, password, rememberMe, redirectTo }),
     fallbackError: 'registrationFailed',
@@ -43,6 +58,9 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
   return (
     <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
+      {/* No promise while we cannot tell whether the work will move. */}
+      {notice ? null : <RegisterGuestHint />}
+
       <TextField
         {...field('name')}
         label={tAuth('fullNameLabel')}
@@ -89,6 +107,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
       </div>
 
       <FormError message={formError && tAuth(formError)} />
+      <FormNotice message={notice && t(notice)} />
 
       <Button
         type="submit"
@@ -99,6 +118,11 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
       >
         {isPending ? tAuth('creatingAccount') : tAuth('createAccount')}
       </Button>
+      {notice === 'upgradeUnsure' ? (
+        <Button variant="text" onPress={() => submit(true)} isDisabled={isPending}>
+          {t('createAnyway')}
+        </Button>
+      ) : null}
     </form>
   );
 }

@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
 import { LinkButton } from '@/components/link-button';
-import { RegisterForm, RegisterGuestHint } from '@/features/auth';
+import { RegisterForm } from '@/features/auth';
 import { sanitizeInternalRedirect } from '@/lib/redirect';
 
 import styles from '../auth-layout.module.css';
@@ -43,7 +43,6 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
       <p className={styles.lead}>
         {t('hasAccount')} <Link href="/login">{t('signIn')}</Link>
       </p>
-      <RegisterGuestHint />
       <RegisterForm redirectTo={target} />
       <LinkButton href="/dashboard" variant="text" className={styles.back}>
         {tAuth('backToDashboard')}

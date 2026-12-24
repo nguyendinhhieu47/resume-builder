@@ -123,3 +123,35 @@ export function mergeSummary(summary: GuestSummary | null): MergeSummary | null 
   if (apps > 0) return { key: 'mergeApps', values: { apps } };
   return null;
 }
+
+/** What is known of a guest's work: not loaded yet, not loadable, or counted. */
+export type GuestLoad = 'loading' | 'failed' | GuestSummary;
+
+/** The checkbox on screen: none, one without counts, or one with them. */
+export function mergeView(load: GuestLoad): MergeSummary | { key: 'mergeUnknown'; values?: never } | null {
+  if (load === 'loading') return null;
+  if (load === 'failed') return { key: 'mergeUnknown' };
+  return mergeSummary(load);
+}
+
+/** A failed reload does not take away counts the person can already see. */
+export function nextShown(shown: GuestLoad, incoming: GuestLoad): GuestLoad {
+  if (incoming === 'failed' && typeof shown === 'object' && mergeSummary(shown)) return shown;
+  return incoming;
+}
+
+export type MergeDecision =
+  | { send: true; mergeGuest: boolean; shows: GuestLoad }
+  | { send: false; shows: GuestLoad };
+
+/**
+ * A guest signs in. `shown` is what was on screen at the press, `fresh` the reload made just before
+ * sending. Sending mergeGuest false deletes the guest's work, so it is sent only when the person
+ * unticked the box or there is nothing; a choice they have not been shown is not sent at all.
+ */
+export function decideMerge(shown: GuestLoad, fresh: GuestLoad, checked: boolean): MergeDecision {
+  const shows = nextShown(shown, fresh);
+  if (!mergeView(shows)) return { send: true, mergeGuest: false, shows };
+  if (!mergeView(shown)) return { send: false, shows };
+  return { send: true, mergeGuest: checked, shows };
+}

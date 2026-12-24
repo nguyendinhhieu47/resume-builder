@@ -71,12 +71,18 @@
     "guestUpgradeTitle": "Guest drafts included",
     "guestUpgradeNotice": "Your current guest resumes and connected tools stay linked to this new account automatically.",
     "rememberMe": "Remember me",
-    "rememberMeHint": "Leave unchecked on shared computers to sign out and wipe local cache when you close the browser.",
+    "rememberMeHint": "On a shared computer, leave this unchecked: closing the browser signs you out.",
     "mergeBoth": "Keep my drafts (CVs and letters: {docs}, applications: {apps})",
     "mergeDocs": "Keep my drafts (CVs and letters: {docs})",
     "mergeApps": "Keep my tracked applications ({apps})",
     "mergeMoved": "Moved into your account when you sign in.",
-    "mergeDiscarded": "If left unchecked, your guest drafts are deleted when you sign in."
+    "mergeDiscarded": "If left unchecked, your guest drafts and applications are deleted when you sign in.",
+    "mergeUnknown": "Keep my guest work",
+    "mergeUnknownHint": "Your guest work could not be checked. Leave this ticked to try moving it into your account.",
+    "mergeAsk": "Check the choice about your guest work above, then press Sign In again.",
+    "guestEnded": "Your guest session has ended, so its work cannot be moved to the account. Press again to continue.",
+    "upgradeUnsure": "We could not reach your guest work, so it may not move to the new account. Press Create Account to try again, or create the account anyway.",
+    "createAnyway": "Create the account anyway"
   },
   "languageSwitcher": {
     "ariaLabel": "Select interface language"

@@ -5,21 +5,25 @@
 
 'use client';
 
-import { useEffect, useId, useState } from 'react';
+import { useId, useState, useSyncExternalStore } from 'react';
 import { Info, TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
 import { TextField } from '@/components/text-field';
-import { GuestSummarySchema, type GuestSummary } from '@/contracts/auth.contract';
-import { apiClient } from '@/lib/api-client';
+import {
+  getClientSessionSnapshot,
+  getServerSessionSnapshot,
+  subscribeClientSession,
+} from '@/lib/auth/client-session';
 
 import { loginAction } from '../actions/auth.action';
-import { mergeSummary, validateLogin } from '../lib/auth-form';
-import { FormError } from './form-error';
+import { validateLogin } from '../lib/auth-form';
+import { FormError, FormNotice } from './form-error';
 import { PasswordField } from './password-field';
 import { useAuthForm } from './use-auth-form';
+import { useGuestMerge } from './use-guest-merge';
 
 import styles from './auth-form.module.css';
 
@@ -31,46 +35,39 @@ export interface LoginFormProps {
 export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormProps) {
   const t = useTranslations('common.auth');
   const tAuth = useTranslations('workspace.auth');
-  const [guestSummary, setGuestSummary] = useState<GuestSummary | null>(null);
-  const [mergeGuest, setMergeGuest] = useState(true);
   const [rememberMe, setRememberMe] = useState(false);
   const mergeHintId = useId();
   const rememberHintId = useId();
+  const sessionUser = useSyncExternalStore(
+    subscribeClientSession,
+    getClientSessionSnapshot,
+    getServerSessionSnapshot
+  );
+  const {
+    view: mergeChoice,
+    isChecked,
+    setChecked,
+    notice,
+    checkboxRef,
+    prepare,
+  } = useGuestMerge(Boolean(sessionUser?.isAnonymous));
 
   const { isGuest, isReady, isPending, errors, formError, field, onSubmit } = useAuthForm({
     initial: { email: '', password: '' },
     order: ['email', 'password'],
     validate: validateLogin,
-    send: ({ email, password }, session) =>
-      loginAction({
-        email,
-        password,
-        mergeGuest: session.isGuest && mergeSummary(guestSummary) ? mergeGuest : false,
-        rememberMe,
-        redirectTo,
-      }),
+    prepare,
+    send: ({ email, password }, mergeGuest) =>
+      loginAction({ email, password, mergeGuest, rememberMe, redirectTo }),
     fallbackError: 'signInFailed',
     onSuccess,
   });
-  const merge = isGuest ? mergeSummary(guestSummary) : null;
-
-  useEffect(() => {
-    if (!isGuest) return;
-    let active = true;
-    apiClient<GuestSummary>('/auth/guest/summary', {
-      schema: GuestSummarySchema,
-      cache: 'no-store',
-    })
-      .then((data) => {
-        if (active) setGuestSummary(data);
-      })
-      .catch(() => {
-        // Ignore if offline or guest has no server session yet
-      });
-    return () => {
-      active = false;
-    };
-  }, [isGuest]);
+  const view = isGuest ? mergeChoice : null;
+  const mergeHint = !isChecked
+    ? 'mergeDiscarded'
+    : view?.key === 'mergeUnknown'
+      ? 'mergeUnknownHint'
+      : 'mergeMoved';
 
   return (
     <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
@@ -90,20 +87,21 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
         errorMessage={errors.password && tAuth(errors.password)}
       />
 
-      {merge ? (
-        <div className={styles.merge} data-status={mergeGuest ? 'info' : 'warning'}>
+      {view ? (
+        <div className={styles.merge} data-status={isChecked ? 'info' : 'warning'}>
           <Checkbox
+            ref={checkboxRef}
             className={styles.mergeCheck}
-            isSelected={mergeGuest}
-            onChange={setMergeGuest}
+            isSelected={isChecked}
+            onChange={setChecked}
             isReadOnly={isPending}
             aria-describedby={mergeHintId}
           >
-            {t(merge.key, merge.values)}
+            {t(view.key, view.values)}
           </Checkbox>
           <p className={styles.mergeHint} id={mergeHintId}>
-            {mergeGuest ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
-            <span>{mergeGuest ? t('mergeMoved') : t('mergeDiscarded')}</span>
+            {isChecked ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
+            <span>{t(mergeHint)}</span>
           </p>
         </div>
       ) : null}
@@ -123,6 +121,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
       </div>
 
       <FormError message={formError && tAuth(formError)} />
+      <FormNotice message={notice && t(notice)} />
 
       <Button
         type="submit"

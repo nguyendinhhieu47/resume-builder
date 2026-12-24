@@ -21,25 +21,31 @@ import {
 
 const subscribeNothing = () => () => {};
 
-interface AuthFormOptions<Values> {
+interface AuthFormOptions<Values, Extra> {
   initial: Values;
   /** The fields in the order they appear, for focusing the first invalid one. */
   order: (keyof Values & AuthField)[];
   validate: (values: Values) => AuthFieldErrors;
-  send: (values: Values, session: { isGuest: boolean }) => Promise<AuthActionResult>;
+  /**
+   * Runs right before sending. What it returns goes to `send`; null holds the submit, for the
+   * person to see something first. `force` is the person saying to go on anyway.
+   */
+  prepare: (session: { isGuest: boolean; force: boolean }) => Promise<Extra | null>;
+  send: (values: Values, extra: Extra) => Promise<AuthActionResult>;
   fallbackError: AuthErrorKey;
   onSuccess?: () => void;
 }
 
 /** What the sign-in and sign-up forms share: values, errors, submitting and the guest session. */
-export function useAuthForm<Values extends Partial<Record<AuthField, string>>>({
+export function useAuthForm<Values extends Partial<Record<AuthField, string>>, Extra>({
   initial,
   order,
   validate,
+  prepare,
   send,
   fallbackError,
   onSuccess,
-}: AuthFormOptions<Values>) {
+}: AuthFormOptions<Values, Extra>) {
   const sessionUser = useSyncExternalStore(
     subscribeClientSession,
     getClientSessionSnapshot,
@@ -69,8 +75,7 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>>({
     isReadOnly: isPending,
   });
 
-  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const submit = (force = false) => {
     if (isPending) return;
     setFormError(null);
 
@@ -83,11 +88,13 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>>({
     }
 
     startTransition(async () => {
-      if (isGuest) {
-        clearGuestMarker();
-      }
       try {
-        const result = await send(values, { isGuest });
+        const extra = await prepare({ isGuest, force });
+        if (extra === null) return;
+        if (isGuest) {
+          clearGuestMarker();
+        }
+        const result = await send(values, extra);
         if (!result.success) {
           setFormError(authErrorKey(result.error, fallbackError));
         } else {
@@ -101,5 +108,10 @@ export function useAuthForm<Values extends Partial<Record<AuthField, string>>>({
     });
   };
 
-  return { isGuest, isReady, isPending, errors, formError, field, onSubmit };
+  const onSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    submit();
+  };
+
+  return { isGuest, isReady, isPending, errors, formError, field, onSubmit, submit };
 }

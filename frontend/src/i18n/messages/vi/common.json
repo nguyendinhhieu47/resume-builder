@@ -76,7 +76,13 @@
     "mergeDocs": "Giữ lại {docs} CV, thư đang làm",
     "mergeApps": "Giữ lại {apps} hồ sơ ứng tuyển đang theo dõi",
     "mergeMoved": "Được chuyển vào tài khoản sau khi đăng nhập.",
-    "mergeDiscarded": "Nếu bỏ chọn, dữ liệu làm ở chế độ khách sẽ bị xóa khi đăng nhập."
+    "mergeDiscarded": "Nếu bỏ chọn, dữ liệu làm ở chế độ khách sẽ bị xóa khi đăng nhập.",
+    "mergeUnknown": "Giữ lại dữ liệu đang làm ở chế độ khách",
+    "mergeUnknownHint": "Chưa kiểm tra được dữ liệu khách. Để nguyên dấu chọn để thử chuyển vào tài khoản.",
+    "mergeAsk": "Xem lựa chọn về dữ liệu khách ở phía trên rồi bấm Đăng nhập lần nữa.",
+    "guestEnded": "Phiên khách đã hết hạn nên không chuyển được dữ liệu khách vào tài khoản. Bấm lại để tiếp tục.",
+    "upgradeUnsure": "Chưa kết nối được với dữ liệu khách, nên không chắc dữ liệu đó sẽ sang tài khoản mới. Bấm Tạo tài khoản để thử lại, hoặc vẫn tạo tài khoản.",
+    "createAnyway": "Vẫn tạo tài khoản"
   },
   "languageSwitcher": {
     "ariaLabel": "Chọn ngôn ngữ giao diện"

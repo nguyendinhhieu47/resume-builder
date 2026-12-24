@@ -221,7 +221,7 @@
     "showPassword": "顯示密碼",
     "showConfirmPassword": "顯示確認密碼",
     "emailTaken": "此電子郵件已註冊",
-    "alreadyRegistered": "你已有帳戶，請直接登入。",
+    "alreadyRegistered": "你已有帳號，請直接登入。",
     "tooManyAttempts": "嘗試次數過多，請稍後再試。",
     "serviceUnavailable": "無法連線到伺服器，請重試。",
     "signInFailed": "登入失敗，請重試。",
@@ -231,7 +231,7 @@
     "asideKeep": "保留做到一半的履歷",
     "asideFree": "免費，無廣告",
     "loginDescription": "登入後開啟已儲存的履歷。",
-    "registerDescription": "建立帳戶，儲存履歷、追蹤應徵，並在其他裝置上開啟。"
+    "registerDescription": "建立帳號，儲存履歷、追蹤應徵，並在其他裝置上開啟。"
   },
   "publicViewer": {
     "loading": "正在載入公開履歷...",
