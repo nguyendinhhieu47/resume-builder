@@ -44,7 +44,6 @@ export {
   upsertLocalDocument,
 } from './local-documents';
 
-
 /**
  * The server answers, so what it does not have yet is sent now. What it still does not take stays
  * here and in the list.
@@ -103,7 +102,7 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
             { cache: 'no-store' }
           );
           if (Array.isArray(retry.items)) {
-            return retry.items;
+            return includeTrash ? joinWithLocalTrash(retry.items) : await joinWithLocal(retry.items);
           }
         }
       }
@@ -124,7 +123,11 @@ export async function fetchWorkspaceDocumentSummaries(): Promise<StoredDocumentS
       const data = await apiClient<{ items: StoredDocumentSummary[] }>('/documents?view=summary', {
         cache: 'no-store',
       });
-      if (Array.isArray(data.items)) return data.items;
+      if (Array.isArray(data.items)) {
+        const listed = new Set(data.items.map((d) => d.id));
+        const isMissing = (d: StoredDocumentRecord) => !d.deletedAt && !listed.has(d.id) && isOnlyHere(d);
+        return [...getLocalDocuments().filter(isMissing), ...data.items];
+      }
     } catch {
       // Fall through to local mirror when offline
     }

@@ -213,3 +213,13 @@ test('a letter made online links to the CV that is sent for it', async (t) => {
   assert.equal(letter.linkedResumeId, resolveMigratedDocumentId(resume.id));
   assert.equal(server.docs.size, 2);
 });
+
+test('the short list for pickers has the documents that are only here too', async (t) => {
+  const { server } = setUp(t);
+  server.signIn(ANN);
+  await make('Trên máy chủ');
+  server.before = (method) => (method === 'POST' ? { status: 503 } : undefined);
+  await make('Chỉ ở đây');
+  const summaries = await repo.fetchWorkspaceDocumentSummaries();
+  assert.deepEqual(summaries.map((doc) => doc.title), ['Chỉ ở đây', 'Trên máy chủ']);
+});
