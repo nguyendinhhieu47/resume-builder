@@ -25,8 +25,6 @@ dark toggle). This document says what the mockup cannot show. The foundation des
 
 - No backend, API, database or PDF engine change. Exported PDFs stay identical.
 - No forgot-password, social login or other new account features.
-- No per-document history snapshots, no saved job description, no save-failure state in the CV builder
-  (existing behaviour, listed for the owner afterwards).
 
 ## Anti-goals
 
@@ -95,6 +93,12 @@ dark toggle). This document says what the mockup cannot show. The foundation des
 - The canvas keeps its geometry, selection, inline editing, splitter, shortcuts and URL state. Only its
   chrome (zoom pill, action bar, popovers) is restyled.
 - Dragging starts from the handle only, so rows scroll by touch.
+- Three existing faults are fixed (added at the owner's request, 2026-12-25):
+  - History belongs to one CV. Snapshots saved before the fix carry no CV, so they stay available in a
+    separate "Bản lưu cũ" group instead of being guessed or deleted.
+  - The pasted job description is kept per CV, on this device (the backend has no field for it).
+  - The save status tells the truth: saving, saved, saved on this device only (server unreachable), or
+    not saved, the last two with a retry. The app also retries by itself when the connection is back.
 
 ## Part 4. Cover letter
 
