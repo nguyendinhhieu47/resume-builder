@@ -40,7 +40,10 @@
     "guestLocalHint": "CV đang lưu trên máy này",
     "guestSharedHint": "CV chỉ được giữ đến khi bạn đóng tab này",
     "guestUnsavedHint": "Tạo tài khoản để không mất CV",
-    "clearGuestTitle": "Xóa phiên khách?"
+    "clearGuestTitle": "Xóa phiên khách?",
+    "confirmEmailNotice": "Email của bạn chưa được xác nhận.",
+    "confirmEmailAction": "Xác nhận",
+    "confirmEmailDismiss": "Đóng thông báo"
   },
   "snackbar": {
     "regionLabel": "Thông báo"

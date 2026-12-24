@@ -40,7 +40,10 @@
     "guestLocalHint": "履歴書はこの端末に保存中",
     "guestSharedHint": "履歴書はこのタブを閉じるまで保存",
     "guestUnsavedHint": "アカウントを作成すると履歴書を残せます",
-    "clearGuestTitle": "ゲストデータを消去しますか？"
+    "clearGuestTitle": "ゲストデータを消去しますか？",
+    "confirmEmailNotice": "メールアドレスはまだ確認されていません。",
+    "confirmEmailAction": "確認する",
+    "confirmEmailDismiss": "お知らせを閉じる"
   },
   "snackbar": {
     "regionLabel": "通知"

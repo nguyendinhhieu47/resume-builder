@@ -40,7 +40,10 @@
     "guestLocalHint": "简历保存在此设备上",
     "guestSharedHint": "简历仅保留到你关闭此标签页为止",
     "guestUnsavedHint": "创建账号以保留你的简历",
-    "clearGuestTitle": "清除访客数据？"
+    "clearGuestTitle": "清除访客数据？",
+    "confirmEmailNotice": "你的邮箱尚未验证。",
+    "confirmEmailAction": "验证",
+    "confirmEmailDismiss": "关闭提示"
   },
   "snackbar": {
     "regionLabel": "通知"

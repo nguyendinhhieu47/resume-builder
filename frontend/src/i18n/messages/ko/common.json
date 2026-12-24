@@ -40,7 +40,10 @@
     "guestLocalHint": "이력서가 이 기기에 저장됨",
     "guestSharedHint": "이력서는 이 탭을 닫을 때까지만 보관됨",
     "guestUnsavedHint": "계정을 만들면 이력서를 계속 보관할 수 있습니다",
-    "clearGuestTitle": "게스트 데이터를 삭제할까요?"
+    "clearGuestTitle": "게스트 데이터를 삭제할까요?",
+    "confirmEmailNotice": "이메일이 아직 인증되지 않았습니다.",
+    "confirmEmailAction": "인증",
+    "confirmEmailDismiss": "알림 닫기"
   },
   "snackbar": {
     "regionLabel": "알림"

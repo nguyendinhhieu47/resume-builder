@@ -25,6 +25,8 @@
   flex-direction: column;
   min-width: 0;
   padding: var(--workspace-padding-block) var(--workspace-padding-inline);
+  /* Only takes focus from code, when something above it goes away. */
+  outline: none;
 }
 
 @media (min-width: 640px) {

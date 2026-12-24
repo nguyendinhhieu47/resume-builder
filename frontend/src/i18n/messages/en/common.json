@@ -40,7 +40,10 @@
     "guestLocalHint": "Your CVs are saved on this device",
     "guestSharedHint": "Your CVs are kept only until you close this tab",
     "guestUnsavedHint": "Create an account to keep your CVs",
-    "clearGuestTitle": "Clear guest data?"
+    "clearGuestTitle": "Clear guest data?",
+    "confirmEmailNotice": "Your email address isn’t confirmed yet.",
+    "confirmEmailAction": "Confirm",
+    "confirmEmailDismiss": "Dismiss this notice"
   },
   "snackbar": {
     "regionLabel": "Notifications"
