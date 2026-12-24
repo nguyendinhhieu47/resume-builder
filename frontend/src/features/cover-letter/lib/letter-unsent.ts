@@ -32,6 +32,8 @@ export interface OpenedLetter {
   isRecovered: boolean;
   /** The server's `updatedAt` the letter is based on. */
   basedOn: string | undefined;
+  /** The server's letter of that version, when it could be asked. */
+  server?: CoverLetterDetail;
   /** To be offered instead. */
   unsent: UnsentLetter | null;
   /** The offered text that this one started from: not to be offered again. */
@@ -120,7 +122,8 @@ export function openStoredLetter(
   const unsent = last && createLetterWrites(own?.pendingWrites).has(letter) ? { ...last, basedOn: letter.updatedAt } : last;
   const picked = pickStoredOrDraft(letter, unsent);
   if (picked.isRecovered) {
-    return { ...picked, basedOn, chosenUnsentId, unsent: offerFor(picked.letter, kept, chosenUnsentId) };
+    const offer = offerFor(picked.letter, kept, chosenUnsentId);
+    return { ...picked, basedOn, server: letter, chosenUnsentId, unsent: offer };
   }
 
   const isServersNow = (entry: UnsentLetter) => saysTheSame(entry.draft, letter);
@@ -131,12 +134,13 @@ export function openStoredLetter(
   if (picked.unsent && !entry) {
     keepAsDraft(scope, stored, picked.unsent);
     const unkept = { id: '', createdAt: '', draft: picked.unsent };
-    return { letter, isRecovered: false, basedOn, unsent: unkept };
+    return { letter, isRecovered: false, basedOn, server: letter, unsent: unkept };
   }
   // Nothing is unsent in the usual places any more.
   if (local) upsertLocalDocument(stored, scope);
   if (draft && (draft.pending || local)) clearLetterDraft(scope, draftId);
-  return { letter, isRecovered: false, basedOn, unsent: entry ?? offerFor(letter, kept, chosenUnsentId) };
+  const offer = entry ?? offerFor(letter, kept, chosenUnsentId);
+  return { letter, isRecovered: false, basedOn, server: letter, unsent: offer };
 }
 
 /** The person chose this text and it is saved now. */

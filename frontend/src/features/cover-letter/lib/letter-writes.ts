@@ -36,10 +36,12 @@ export interface LetterWrites {
 
 /**
  * The texts sent of one open letter. `earlier` is what its draft carries from before: the open
- * text was made from all of them, so none is somebody else's change.
+ * text was made from all of them, so none is somebody else's change. Nor is the `server`'s letter
+ * it was opened from: that gets a new version when only its sharing changes.
  */
-export function createLetterWrites(earlier: readonly string[] = []): LetterWrites {
+export function createLetterWrites(earlier: readonly string[] = [], server?: Text): LetterWrites {
   let sent = [...earlier];
+  if (server) sent.push(fingerprint(server));
   const without = (print: string) => sent.filter((other) => other !== print);
   return {
     note: (letter) => {

@@ -36,6 +36,8 @@ export interface OpenOptions {
   savedId?: string;
   cameFrom?: string;
   basedOn?: string;
+  /** The server's letter of that version. */
+  server?: CoverLetterDetail;
   chosenUnsentId?: string;
   /** Of the draft that is opened, see `letter-writes.ts`. */
   pendingWrites?: string[];
@@ -83,6 +85,7 @@ const openOptions = (owner: WorkOwner, documentId: string, opened: OpenedLetter)
   documentId,
   savedId: documentId,
   basedOn: opened.basedOn,
+  server: opened.server,
   chosenUnsentId: opened.chosenUnsentId,
   unsent: opened.unsent,
   isUnsaved: opened.isRecovered,
@@ -162,12 +165,13 @@ export function startLetter(
     opened.isOpen ||
     readLetterDraft(owner.scope(), opened.documentId, opened.letter.id)?.updatedAt === opened.letter.updatedAt;
 
-  const update: typeof requests.update = async (id, text, how) => {
+  /** Sends a text and remembers what became of it. */
+  const noted = async <R extends StoredDocumentRecord | null>(text: CoverLetterDetail, request: () => Promise<R>) => {
     // Written down before it leaves: the page may not be here for the answer.
     opened.writes.note(text);
     if (isDraftOurs()) keepDraft(opened);
     try {
-      const record = await requests.update(id, text, how);
+      const record = await request();
       if (record && !record.localEdit) opened.writes.settle(text, true);
       return record;
     } catch (error) {
@@ -231,7 +235,7 @@ export function startLetter(
     cameFrom: options.cameFrom,
     owner,
     basedOn: options.basedOn,
-    writes: createLetterWrites(options.pendingWrites),
+    writes: createLetterWrites(options.pendingWrites, options.server),
     chosenUnsentId: options.chosenUnsentId,
     unkept: unsent?.id === '' ? unsent : undefined,
     isDraftKept: true,
@@ -243,7 +247,8 @@ export function startLetter(
       documentId: options.savedId,
       ...requests,
       ...timing,
-      update,
+      create: (text) => noted(text, () => requests.create(text)),
+      update: (id, text, how) => noted(text, () => requests.update(id, text, how)),
       isLocal: (record) => Boolean(record.localEdit),
       onConflict,
       onSaved,

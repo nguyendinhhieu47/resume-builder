@@ -354,3 +354,42 @@ for (const kept of [true, false]) {
     }
   });
 }
+
+test('sharing toggled in another tab is not a changed text', async (t) => {
+  const { server, page, id, greeting, openDoc } = await setUp(t);
+  /** The backend dates a document anew for every change, also of its sharing or in the trash. */
+  const share = () => {
+    const doc = server.docs.get(id)!;
+    const updatedAt = new Date(Date.parse(doc.updatedAt) + 5000).toISOString();
+    server.docs.set(id, { ...doc, isPublic: !doc.isPublic, updatedAt });
+  };
+  // Right after this page created it.
+  share();
+  page.type('hai');
+  await wait();
+  assert.deepEqual([page.text(), greeting(), page.unsent], ['hai', 'hai', null]);
+  page.leave();
+  await wait();
+
+  // Opened, and nothing sent from here yet.
+  const again = await openDoc(id);
+  share();
+  again.type('ba');
+  await wait();
+  assert.deepEqual([again.text(), greeting(), again.unsent], ['ba', 'ba', null]);
+  again.leave();
+  await wait();
+
+  // Opened with a recovered text.
+  server.before = offline;
+  const cut = await openDoc(id);
+  cut.type('bốn');
+  await wait();
+  cut.leave();
+  cut.session.saver.stop();
+  server.before = null;
+  const recovered = await openDoc(id);
+  share();
+  await wait();
+  assert.deepEqual([recovered.text(), greeting(), recovered.unsent], ['bốn', 'bốn', null]);
+});
