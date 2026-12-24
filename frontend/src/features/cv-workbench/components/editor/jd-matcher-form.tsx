@@ -10,7 +10,7 @@ import { useTranslations } from 'next-intl';
 import { Target, CheckCircle2, AlertTriangle, Plus, RotateCcw, Check } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { statusAccentVar } from '@/lib/status-role';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface JdMatcherFormProps {
   builder: UseCvBuilderReturn;

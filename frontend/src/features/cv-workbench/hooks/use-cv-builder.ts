@@ -134,6 +134,8 @@ export interface UseCvBuilderReturn {
   canRedo: boolean;
   undo: () => void;
   redo: () => void;
+  /** Undoes the step that changed `before`; when there were edits since, applies `otherwise` instead. */
+  undoStep: (before: CvDetail, otherwise: (prev: CvDetail) => CvDetail) => void;
   /** Saved versions of this CV, newest first. */
   versions: CvVersionSnapshot[];
   /** Versions from before they were kept per CV; which CV they belong to is unknown. */
@@ -330,6 +332,10 @@ export function useCvBuilder(
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
+  const undoStep = useCallback(
+    (before: CvDetail, otherwise: (prev: CvDetail) => CvDetail) => setCv({ __op: 'undoStep', before, otherwise }),
+    []
+  );
 
   const createVersionSnapshot = useCallback(
     (label?: string) => addVersion(cv, label),
@@ -1046,6 +1052,7 @@ export function useCvBuilder(
     canRedo: future.length > 0,
     undo,
     redo,
+    undoStep,
     versions,
     legacyVersions,
     createVersionSnapshot,

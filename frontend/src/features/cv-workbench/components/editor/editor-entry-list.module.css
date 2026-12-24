@@ -1,0 +1,141 @@
+.listBox {
+  position: relative;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  --entry-container-color: var(--md-sys-color-surface-container);
+
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large-increased);
+  background-color: var(--entry-container-color);
+  color: var(--md-sys-color-on-surface);
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.card:not(.open):has([data-entry-toggle][data-hovered]) {
+  background-color: color-mix(in srgb, var(--entry-container-color), var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.open {
+  --entry-container-color: var(--md-sys-color-surface-container-low);
+
+  border-radius: var(--md-sys-shape-corner-extra-large);
+}
+
+.hidden {
+  border-color: var(--md-sys-color-outline);
+  border-style: dashed;
+}
+
+/* The entry the CV sheet marks as well. */
+.selected {
+  border-color: var(--md-sys-color-primary);
+}
+
+.dragged {
+  border-color: var(--md-sys-color-outline);
+  border-style: dashed;
+  background-color: transparent;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+  padding: 0 6px 0 2px;
+}
+
+.heading {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+}
+
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 100%;
+  padding: 8px 8px 8px 2px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: none;
+  color: inherit;
+  font-weight: var(--md-sys-typescale-body-medium-weight);
+  text-align: start;
+  cursor: pointer;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.title {
+  font-size: 0.9375rem;
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  overflow-wrap: anywhere;
+}
+
+.hiddenBadge {
+  margin-top: 4px;
+}
+
+.chevron {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--md-sys-color-on-surface-variant);
+  transition: rotate var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial);
+}
+
+.open .chevron {
+  rotate: 180deg;
+}
+
+.body {
+  padding: 4px 14px 14px;
+}
+
+@media (pointer: coarse) {
+  .header {
+    gap: 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .card {
+    border-color: CanvasText;
+  }
+
+  .selected {
+    border-color: Highlight;
+  }
+}

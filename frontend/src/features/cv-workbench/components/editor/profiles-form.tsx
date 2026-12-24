@@ -11,7 +11,7 @@ import { Plus, Trash2, Eye, EyeOff, Globe } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { getIndustryPreset } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface ProfilesFormProps {
   builder: UseCvBuilderReturn;

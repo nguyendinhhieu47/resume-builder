@@ -11,7 +11,7 @@ import { useTranslations } from 'next-intl';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { auditBulletPoint } from '../../lib/ats-evaluator';
 import { SortableBulletList } from './sortable-bullet-list';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface ExperienceFormProps {
   builder: UseCvBuilderReturn;
