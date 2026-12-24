@@ -5,6 +5,7 @@ import { Briefcase, Eye, EyeOff, GraduationCap, Mail, Search, Sprout } from 'luc
 
 import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
+import { CodeField } from '@/components/code-field';
 import { IconButton } from '@/components/icon-button';
 import { Radio, RadioGroup } from '@/components/radio-group';
 import { Select, type SelectItem } from '@/components/select';
@@ -36,6 +37,8 @@ export function FormsSection() {
   const [on, setOn] = useState(true);
   const [years, setYears] = useState(3);
   const [submitted, setSubmitted] = useState('');
+  const [code, setCode] = useState('');
+  const [completed, setCompleted] = useState<string[]>([]);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -86,6 +89,24 @@ export function FormsSection() {
           </div>
         </CatalogSection>
       ))}
+
+      <CatalogSection id="code-field" title="Code field">
+        <div className={styles.phone} lang="vi">
+          <CodeField
+            label="Mã 6 số"
+            value={code}
+            onChange={setCode}
+            onComplete={(entered) => setCompleted((all) => [...all, entered])}
+            description="Dán 123 456 hoặc gõ số toàn chiều rộng đều được"
+          />
+          <output>Đã nhập đủ: {completed.join(', ') || 'chưa lần nào'}</output>
+          <CodeField label="Mã 6 số, bị sai" value="123456" onChange={() => {}} errorMessage={LONG_ERROR} />
+          <CodeField label="Mã 6 số, đã tắt" value="123" onChange={() => {}} isDisabled />
+        </div>
+        <div className={styles.narrow} lang="vi">
+          <CodeField label="Trong khung 280px" value={code} onChange={setCode} />
+        </div>
+      </CatalogSection>
 
       <CatalogSection id="refs" title="Refs">
         <div className={styles.phone} lang="vi">

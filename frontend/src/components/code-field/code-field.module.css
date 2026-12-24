@@ -1,0 +1,131 @@
+/* One input over six drawn boxes. Its digits are spaced by the boxes' own distance, so the real
+   text, caret and selection stand in them. */
+
+.field {
+  --code-gap: 8px;
+  --code-cell-height: 56px;
+  --code-cell-color: var(--md-sys-color-surface-container-highest);
+  --code-content-color: var(--md-sys-color-on-surface);
+  --code-label-color: var(--md-sys-color-on-surface-variant);
+  --code-line-color: var(--md-sys-color-outline);
+  --code-focus-color: var(--md-sys-color-primary);
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  max-width: 352px;
+}
+
+.label {
+  margin-bottom: 8px;
+  color: var(--code-label-color);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  overflow-wrap: break-word;
+}
+
+.control {
+  position: relative;
+  /* The input is one box wider than what shows, so that a full field does not scroll. */
+  overflow: clip;
+  /* Clipping at the edge would cut the outer boxes' focus outline. */
+  overflow-clip-margin: 4px;
+  container-type: inline-size;
+  height: var(--code-cell-height);
+}
+
+.cells {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--code-gap);
+}
+
+.cell {
+  border: 1px solid var(--code-line-color);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--code-cell-color);
+}
+
+.input {
+  /* From one box to the next. */
+  --code-pitch: calc((100cqi + var(--code-gap)) / 6);
+
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: calc(100cqi + var(--code-pitch));
+  height: 100%;
+  /* Puts the first digit in the middle of the first box; 1ch is a digit of this font. */
+  padding: 0;
+  padding-inline-start: calc((var(--code-pitch) - var(--code-gap) - 1ch) / 2);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--code-content-color);
+  caret-color: var(--code-focus-color);
+  font-family: var(--md-sys-typescale-font-code);
+  font-size: 24px;
+  font-variant-ligatures: none;
+  letter-spacing: calc(var(--code-pitch) - 1ch);
+}
+
+/* The boxes show focus. */
+.input:focus-visible {
+  outline: none;
+}
+
+/* Autofill paints its own background over the boxes; a transition that never starts keeps ours. */
+.input:autofill {
+  -webkit-text-fill-color: var(--code-content-color);
+  transition: background-color 0s 600000s;
+}
+
+.field .message,
+.field [slot='description'] {
+  padding-inline: 0;
+}
+
+/* ── States ───────────────────────────────────────────────── */
+.control:has(.input:focus) .cell {
+  border-color: var(--code-focus-color);
+}
+
+/* The next box to fill, or the last one of a full field. */
+.control:has(.input:focus) .cell:not([data-filled]):is(:first-child, [data-filled] + .cell),
+.control:has(.input:focus) .cell[data-filled]:last-child {
+  outline: 2px solid var(--code-focus-color);
+}
+
+.field[data-invalid] {
+  --code-line-color: var(--md-sys-color-error);
+  --code-focus-color: var(--md-sys-color-error);
+}
+
+.field[data-disabled] {
+  --code-content-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
+  --code-label-color: var(--code-content-color);
+  --code-line-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+  --code-cell-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+}
+
+@media (forced-colors: active) {
+  .cell {
+    border-color: ButtonText;
+  }
+
+  .control:has(.input:focus) .cell {
+    border-color: Highlight;
+  }
+
+  .control:has(.input:focus) .cell:not([data-filled]):is(:first-child, [data-filled] + .cell),
+  .control:has(.input:focus) .cell[data-filled]:last-child {
+    outline-color: Highlight;
+  }
+
+  .field[data-disabled] .cell {
+    border-color: GrayText;
+  }
+}

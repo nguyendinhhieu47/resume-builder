@@ -9,6 +9,7 @@ import type { ButtonProps } from '@/components/button';
 import type { CardButtonProps } from '@/components/card-button';
 import type { CheckboxProps } from '@/components/checkbox';
 import type { ChipProps, FilterChipProps, InputChipProps } from '@/components/chip';
+import type { CodeFieldProps } from '@/components/code-field';
 import type { AlertDialogProps, DialogProps } from '@/components/dialog';
 import type { FabProps } from '@/components/fab';
 import type { IconButtonProps, ToggleIconButtonProps } from '@/components/icon-button';
@@ -42,6 +43,8 @@ export type RefProps = [
   Expect<Takes<RichTooltipProps, HTMLButtonElement>>,
   Expect<Takes<TextFieldProps, HTMLDivElement>>,
   Expect<Takes<TextFieldProps, HTMLInputElement | HTMLTextAreaElement, 'inputRef'>>,
+  Expect<Takes<CodeFieldProps, HTMLDivElement>>,
+  Expect<Takes<CodeFieldProps, HTMLInputElement, 'inputRef'>>,
   Expect<Takes<SelectProps<string>, HTMLDivElement>>,
   Expect<Takes<CheckboxProps, HTMLDivElement>>,
   Expect<Takes<RadioGroupProps, HTMLDivElement>>,
