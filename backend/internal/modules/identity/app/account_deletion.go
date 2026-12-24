@@ -29,6 +29,8 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, cmd Delet
 	if err != nil {
 		return err
 	}
+	// The address the notice goes to, as it is at the moment of deletion.
+	var address string
 	err = s.uow.WithinTransaction(ctx, func(txCtx context.Context) error {
 		// Lock order: refresh tokens, then codes, then the user row. The change
 		// code comes first among the codes, as in ConfirmEmailChange.
@@ -42,10 +44,12 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, cmd Delet
 				}
 			}
 		}
-		if _, err := s.lockAccount(txCtx, userID,
-			sessionStillValid(cmd.TokenIssuedAt), passwordUnchanged(user.PasswordHash)); err != nil {
+		locked, err := s.lockAccount(txCtx, userID,
+			sessionStillValid(cmd.TokenIssuedAt), passwordUnchanged(user.PasswordHash))
+		if err != nil {
 			return err
 		}
+		address = locked.Email
 		if s.responses != nil {
 			if err := s.responses.DeleteByUser(txCtx, userID); err != nil {
 				return err
@@ -56,6 +60,6 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, cmd Delet
 	if err != nil {
 		return err
 	}
-	s.sendNotice(ctx, userID, user.Email, domain.NoticeAccountDeleted, cmd.Locale)
+	s.sendNotice(ctx, userID, address, domain.NoticeAccountDeleted, cmd.Locale)
 	return nil
 }

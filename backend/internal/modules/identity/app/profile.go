@@ -21,6 +21,37 @@ func (s *Service) WithUsernames(usernames domain.UsernameRepository) *Service {
 	return s
 }
 
+// maxUsernameTries bounds the search for a free generated username.
+const maxUsernameTries = 5
+
+// freeUsername is the generated name a new account may take: one nobody else
+// has or had, since a former name still leads to its owner's public links. It
+// tries newly suffixed names until one is free; userID is uuid.Nil for an
+// account that does not exist yet.
+//
+// It holds the name's lock until the transaction ends. Lock order: a user row
+// the transaction locks comes before it, as in UpdateProfile. Without
+// WithUsernames the generated name is kept as it is.
+func (s *Service) freeUsername(txCtx context.Context, userID uuid.UUID, email, name, generated string) (string, error) {
+	if s.usernames == nil {
+		return generated, nil
+	}
+	for range maxUsernameTries {
+		candidate := domain.GenerateUsername(email, name, s.usernameSuffix())
+		if err := s.usernames.Lock(txCtx, candidate); err != nil {
+			return "", err
+		}
+		held, err := s.usernames.HeldByOther(txCtx, candidate, userID)
+		if err != nil {
+			return "", err
+		}
+		if !held {
+			return candidate, nil
+		}
+	}
+	return "", errs.Internal("USERNAME_ERROR", "Could not create the account; please try again", nil)
+}
+
 // UpdateProfile changes the name and username. A value equal to the current one
 // is accepted even when today's rules would refuse it.
 func (s *Service) UpdateProfile(ctx context.Context, userID uuid.UUID, cmd UpdateProfileCommand) (domain.User, error) {

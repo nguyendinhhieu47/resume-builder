@@ -78,7 +78,7 @@ func NewCandidateUser(name, rawEmail, rawPassword string, hasher PasswordHasher)
 
 	return User{
 		Email:        email,
-		Username:     generateUsername(email, cleanName),
+		Username:     GenerateUsername(email, cleanName, NewUsernameSuffix()),
 		PasswordHash: pwHash,
 		Name:         cleanName,
 		Role:         "user",
@@ -110,7 +110,7 @@ func (u *User) Upgrade(name, rawEmail, pwHash string, now time.Time) error {
 	u.IsAnonymous = false
 	u.UpgradedAt = &now
 	if strings.HasPrefix(u.Username, "guest-") || u.Username == "" {
-		u.Username = generateUsername(email, cleanName)
+		u.Username = GenerateUsername(email, cleanName, NewUsernameSuffix())
 	}
 	return nil
 }
@@ -169,7 +169,7 @@ func (u User) Authenticate(rawPassword string, hasher PasswordHasher) error {
 	return nil
 }
 
-func generateUsername(email, name string) string {
+func usernameBase(email, name string) string {
 	base := strings.Split(email, "@")[0]
 	if base == "" {
 		base = strings.ToLower(name)
@@ -178,9 +178,20 @@ func generateUsername(email, name string) string {
 	if slug == "" {
 		slug = "user"
 	}
+	return slug
+}
+
+// GenerateUsername is the name an account starts with: its address's local part
+// plus suffix.
+func GenerateUsername(email, name, suffix string) string {
+	return usernameBase(email, name) + "-" + suffix
+}
+
+// NewUsernameSuffix is the random end of a generated username.
+func NewUsernameSuffix() string {
 	suffix := make([]byte, 2)
 	_, _ = rand.Read(suffix)
-	return slug + "-" + hex.EncodeToString(suffix)
+	return hex.EncodeToString(suffix)
 }
 
 // ── Domain Ports (Interfaces owned by the Domain layer) ─────────────────────

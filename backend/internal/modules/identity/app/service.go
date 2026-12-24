@@ -60,6 +60,8 @@ type Service struct {
 	usernames domain.UsernameRepository
 	responses domain.StoredResponses
 	now       func() time.Time
+	// usernameSuffix ends generated usernames; tests fix it.
+	usernameSuffix func() string
 }
 
 func NewService(
@@ -82,6 +84,8 @@ func NewService(
 		issuer:   issuer,
 		transfer: tr,
 		now:      time.Now,
+
+		usernameSuffix: domain.NewUsernameSuffix,
 	}
 }
 
@@ -140,8 +144,16 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 			}
 			existing, getErr := s.users.GetByIDForUpdate(txCtx, *cmd.CurrentUserID)
 			if getErr == nil && existing.IsAnonymous {
+				guestName := existing.Username
 				if upErr := existing.Upgrade(cleanName, email, pwHash, time.Now().UTC()); upErr != nil {
 					return upErr
+				}
+				if existing.Username != guestName {
+					free, nameErr := s.freeUsername(txCtx, existing.ID, email, cleanName, existing.Username)
+					if nameErr != nil {
+						return nameErr
+					}
+					existing.Username = free
 				}
 				upgraded, saveErr := s.users.Upgrade(txCtx, existing)
 				if saveErr != nil {
@@ -163,6 +175,11 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 		if candErr != nil {
 			return candErr
 		}
+		free, nameErr := s.freeUsername(txCtx, uuid.Nil, email, cleanName, candidate.Username)
+		if nameErr != nil {
+			return nameErr
+		}
+		candidate.Username = free
 		created, createErr := s.users.Create(txCtx, candidate)
 		if createErr != nil {
 			return createErr

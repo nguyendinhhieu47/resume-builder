@@ -94,17 +94,19 @@ func TestRouter_RevokedTokenCannotChangeTheAccount(t *testing.T) {
 
 func TestRouter_DeleteAccountLeavesNoRows(t *testing.T) {
 	c, pool := newAPIClient(t)
+	// Versions are found by their document: a join would hide any left behind.
+	var docID string
 	count := func(table, userID string) int {
 		t.Helper()
-		query := "SELECT count(*) FROM " + table + " WHERE user_id = $1"
+		query, key := "SELECT count(*) FROM "+table+" WHERE user_id = $1", userID
 		switch table {
 		case "users":
 			query = "SELECT count(*) FROM users WHERE id = $1"
 		case "document_versions":
-			query = "SELECT count(*) FROM document_versions v JOIN documents d ON d.id = v.document_id WHERE d.user_id = $1"
+			query, key = "SELECT count(*) FROM document_versions WHERE document_id = $1", docID
 		}
 		var n int
-		if err := pool.QueryRow(t.Context(), query, userID).Scan(&n); err != nil {
+		if err := pool.QueryRow(t.Context(), query, key).Scan(&n); err != nil {
 			t.Fatalf("count %s: %v", table, err)
 		}
 		return n
@@ -118,7 +120,7 @@ func TestRouter_DeleteAccountLeavesNoRows(t *testing.T) {
 
 	doc := c.call(http.MethodPost, "/api/v1/documents", token, `{"docType":"resume","title":"CV"}`,
 		http.StatusCreated, "Idempotency-Key", "create-cv")
-	docID, _ := doc["id"].(string)
+	docID, _ = doc["id"].(string)
 	c.call(http.MethodPost, "/api/v1/documents/"+docID+"/versions", token, `{"label":"v1"}`, http.StatusCreated)
 	c.call(http.MethodPost, "/api/v1/applications", token, `{"company":"ACME","position":"Dev","resumeId":"`+docID+`"}`, http.StatusCreated)
 	c.call(http.MethodPost, "/api/v1/me/tokens", token, `{"name":"agent"}`, http.StatusCreated)

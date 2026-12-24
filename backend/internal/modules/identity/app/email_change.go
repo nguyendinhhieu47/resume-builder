@@ -137,7 +137,9 @@ func (s *Service) ConfirmEmailChange(ctx context.Context, userID uuid.UUID, rawC
 	return s.users.GetByID(ctx, userID)
 }
 
-// CancelEmailChange drops the pending change, if any, so its code is useless.
+// CancelEmailChange voids the pending change, if any, so its code is useless.
+// The code is marked used, not deleted: its sent_at is what keeps the wait
+// between two emails.
 func (s *Service) CancelEmailChange(ctx context.Context, userID uuid.UUID) error {
 	if _, err := s.registeredUser(ctx, userID); err != nil {
 		return err
@@ -145,7 +147,15 @@ func (s *Service) CancelEmailChange(ctx context.Context, userID uuid.UUID) error
 	if s.challenges == nil {
 		return nil
 	}
-	return s.challenges.DeletePurpose(ctx, userID, domain.PurposeChangeEmail)
+	pending, err := s.challenges.Get(ctx, userID, domain.PurposeChangeEmail)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, err = s.challenges.Consume(ctx, userID, domain.PurposeChangeEmail, pending.ID, s.now().UTC())
+	return err
 }
 
 // emailChangeApplied is true when the account already has the confirmed address

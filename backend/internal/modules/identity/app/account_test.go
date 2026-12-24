@@ -204,7 +204,7 @@ func TestUpdateProfile_ThreeNamesIn30Days(t *testing.T) {
 	if !errs.IsKind(err, errs.KindTooManyRequests) {
 		t.Fatalf("kind = %v", err)
 	}
-	// Releasing a name already released is not a new one.
+	// Going back to name-c releases name-d, which was never released.
 	if err := f.rename(s.User.ID, "name-c"); err == nil {
 		t.Fatal("leaving name-d would release a fourth distinct name")
 	}
