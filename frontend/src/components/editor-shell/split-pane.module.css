@@ -1,0 +1,128 @@
+.split {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+
+.panel,
+.preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* The padding keeps focus rings of full-width rows inside the scroll box. */
+.panel {
+  flex: 0 1 calc(var(--split-ratio) * 1%);
+  min-width: 320px;
+  padding: 0 6px 6px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+/* The preview scrolls itself, or here if it does not. */
+.preview {
+  flex: 1 1 0;
+  min-width: 360px;
+  overflow: auto;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-high);
+}
+
+.splitter {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 12px;
+  border-radius: var(--md-sys-shape-corner-full);
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.handle {
+  width: 4px;
+  height: 48px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--md-sys-color-outline-variant);
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.splitter:hover .handle,
+.splitter:focus-visible .handle {
+  background-color: var(--md-sys-color-outline);
+}
+
+.dragging {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.dragging .splitter .handle {
+  background-color: var(--md-sys-color-primary);
+}
+
+.previewOnly > .panel,
+.previewOnly > .splitter {
+  display: none;
+}
+
+.previewOnly > .preview {
+  min-width: 0;
+}
+
+@media (pointer: coarse) {
+  .handle::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 48px;
+    height: 48px;
+    transform: translate(-50%, -50%);
+  }
+}
+
+@media (max-width: 899px) {
+  .splitter {
+    display: none;
+  }
+
+  .panel {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 14px var(--editor-panel-end-space, 14px);
+  }
+
+  .preview {
+    display: none;
+  }
+
+  .previewOnly > .preview {
+    display: flex;
+    min-width: 0;
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .handle {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .handle {
+    background-color: ButtonText;
+  }
+
+  .splitter:focus-visible .handle,
+  .dragging .splitter .handle {
+    background-color: Highlight;
+  }
+}

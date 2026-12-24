@@ -9,6 +9,7 @@ import { ButtonsSection } from './buttons-section';
 import { CardsSection } from './cards-section';
 import styles from './catalog.module.css';
 import { ColorsSection } from './colors-section';
+import { EditorShellSection } from './editor-shell-section';
 import { FeedbackSection } from './feedback-section';
 import { FormsSection } from './forms-section';
 import { NavigationSection } from './navigation-section';
@@ -36,6 +37,7 @@ export function Catalog() {
       <OverlaysSection />
       <FeedbackSection />
       <NavigationSection />
+      <EditorShellSection />
     </div>
   );
 }

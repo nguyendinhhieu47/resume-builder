@@ -22,6 +22,7 @@ const LIGHT = [
     'top-app-bar',
     'navigation-rail',
     'navigation-bar',
+    'editor-shell',
     'skeleton',
   ].map((name) => `components/${name}/index.ts`),
   // The snackbar region is on every page; its list is loaded on demand.
