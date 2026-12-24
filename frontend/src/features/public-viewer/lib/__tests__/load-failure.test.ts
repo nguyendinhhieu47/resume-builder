@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { ApiError } from '../../../../lib/api-client.ts';
-import { gateErrorKey, loadFailureKind, localCopyFor, lockedTitle } from '../load-failure.ts';
+import { gateErrorKey, loadFailureKind, localCopyFor, lockedTitle, retryMessageKey } from '../load-failure.ts';
 
 const apiError = (status: number, code: string, details?: unknown) =>
   new ApiError(status, code, code, details);
@@ -29,11 +29,19 @@ test('everything else is network, never "not found"', () => {
   }
 });
 
+test('only a real connection failure says to check the connection', () => {
+  assert.equal(retryMessageKey(new TypeError('Failed to fetch')), 'networkDesc');
+  assert.equal(retryMessageKey(new DOMException('timed out', 'TimeoutError')), 'networkDesc');
+  for (const err of [apiError(429, 'RATE_LIMITED'), apiError(500, 'X'), apiError(503, 'X'), new SyntaxError('bad JSON')]) {
+    assert.equal(retryMessageKey(err), 'busyDesc');
+  }
+});
+
 test('the gate says why an attempt failed', () => {
   assert.equal(gateErrorKey(apiError(403, 'PASSWORD_REQUIRED')), 'incorrectPassword');
   assert.equal(gateErrorKey(apiError(429, 'RATE_LIMITED')), 'tooManyAttempts');
+  assert.equal(gateErrorKey(apiError(502, 'X')), 'busyDesc');
   assert.equal(gateErrorKey(new TypeError('Failed to fetch')), 'networkDesc');
-  assert.equal(gateErrorKey(apiError(404, 'NOT_FOUND')), 'notFoundError');
 });
 
 test('the gate takes the title from the error body, else the slug', () => {
@@ -42,12 +50,22 @@ test('the gate takes the title from the error body, else the slug', () => {
   assert.equal(lockedTitle(apiError(403, 'X', { title: '' }), 'backend-cv'), 'backend-cv');
 });
 
-test('a local copy is shown only when public, not trashed and without a password', () => {
-  const doc = { slug: 'a', isPublic: true, hasSharePassword: false, deletedAt: null };
-  assert.equal(localCopyFor([doc], 'a'), doc);
-  assert.equal(localCopyFor([doc], 'b'), undefined);
-  assert.equal(localCopyFor([{ ...doc, isPublic: false }], 'a'), undefined);
-  assert.equal(localCopyFor([{ ...doc, deletedAt: '2026-01-01' }], 'a'), undefined);
+test('a local copy needs the same owner and slug, public, not trashed, no password', () => {
+  const doc = { slug: 'a', ownerUsername: 'lan', isPublic: true, hasSharePassword: false, deletedAt: null };
+  const find = (d: Parameters<typeof localCopyFor>[0][number], me?: string) =>
+    localCopyFor([d], 'a', 'lan', me);
+  assert.equal(find(doc), doc);
+  assert.equal(localCopyFor([doc], 'b', 'lan'), undefined);
+  assert.equal(localCopyFor([doc], 'a', 'minh'), undefined);
+  assert.equal(find({ ...doc, isPublic: false }), undefined);
+  assert.equal(find({ ...doc, deletedAt: '2026-01-01' }), undefined);
   // The password cannot be checked on this device, so the copy stays closed.
-  assert.equal(localCopyFor([{ ...doc, hasSharePassword: true }], 'a'), undefined);
+  assert.equal(find({ ...doc, hasSharePassword: true }), undefined);
+});
+
+test('a copy the API stored without an owner belongs to the signed-in user', () => {
+  const doc = { slug: 'a', isPublic: true, hasSharePassword: false };
+  assert.ok(localCopyFor([doc], 'a', 'lan', 'lan'));
+  assert.equal(localCopyFor([doc], 'a', 'lan', 'minh'), undefined);
+  assert.equal(localCopyFor([doc], 'a', 'lan'), undefined);
 });

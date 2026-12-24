@@ -13,11 +13,13 @@ import styles from './public-viewer.module.css';
 interface PasswordGateProps {
   title: string;
   errorKey?: ReturnType<typeof gateErrorKey>;
+  /** Counts refused attempts, so the same error is announced again. */
+  attempt: number;
   isBusy: boolean;
   onSubmit: (password: string) => void;
 }
 
-export function PasswordGate({ title, errorKey, isBusy, onSubmit }: PasswordGateProps) {
+export function PasswordGate({ title, errorKey, attempt, isBusy, onSubmit }: PasswordGateProps) {
   const t = useTranslations('workspace.publicViewer');
   const [password, setPassword] = useState('');
   const [isMissing, setMissing] = useState(false);
@@ -60,7 +62,7 @@ export function PasswordGate({ title, errorKey, isBusy, onSubmit }: PasswordGate
             setMissing(false);
             setEdited(true);
           }}
-          errorMessage={error ? <span role="alert">{error}</span> : undefined}
+          errorMessage={error ? <span key={attempt} role="alert">{error}</span> : undefined}
           className={styles.field}
         />
         <Button type="submit" size="l" isLoading={isBusy} className={styles.wide}>

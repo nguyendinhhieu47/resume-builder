@@ -1,10 +1,17 @@
 'use client';
 
+import dynamic from 'next/dynamic';
+
 import { usePublicCv } from '../hooks/use-public-cv';
-import { PasswordGate } from './password-gate';
 import { PublicCvSheet } from './public-cv-sheet';
+import { PublicLetterSheet } from './public-letter-sheet';
+import { NetworkMessage, NotFoundMessage, UnreadableMessage } from './viewer-message';
 import { PublicViewerSkeleton } from './viewer-skeleton';
-import { NetworkMessage, NotFoundMessage } from './viewer-message';
+
+// The only part of the page that needs React Aria, so it loads when a link turns out to be locked.
+const PasswordGate = dynamic(() => import('./password-gate').then((m) => m.PasswordGate), {
+  loading: () => <PublicViewerSkeleton />,
+});
 
 interface PublicResumeViewProps {
   username: string;
@@ -22,15 +29,27 @@ export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
         <PasswordGate
           title={state.title}
           errorKey={state.error}
+          attempt={state.attempt}
           isBusy={isBusy}
           onSubmit={(password) => void load(password)}
         />
       );
     case 'not-found':
       return <NotFoundMessage />;
+    case 'unreadable':
+      return <UnreadableMessage />;
     case 'network':
-      return <NetworkMessage isBusy={isBusy} onRetry={() => void load()} />;
-    case 'ready':
-      return <PublicCvSheet cv={state.cv} username={username} focusTitle={state.unlocked} />;
+      return (
+        <NetworkMessage
+          messageKey={state.message}
+          attempt={state.attempt}
+          isBusy={isBusy}
+          onRetry={() => void load()}
+        />
+      );
+    case 'ready': {
+      const Sheet = state.kind === 'letter' ? PublicLetterSheet : PublicCvSheet;
+      return <Sheet doc={state.doc} username={username} focusTitle={state.focusTitle} />;
+    }
   }
 }
