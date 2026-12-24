@@ -64,6 +64,7 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
     viewMode,
     setViewMode,
     saveStatus,
+    saveErrorKind,
     canUndo,
     canRedo,
     undo,
@@ -224,11 +225,13 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
             </h2>
             <div className={styles.statusRow}>
               <span className={styles.statusText}>
-                {saveStatus === 'saving'
-                  ? tWorkbench('toolbar.saving')
-                  : tWorkbench('toolbar.savedLocally')}
+                {tWorkbench(
+                  saveErrorKind === 'session'
+                    ? 'toolbar.saveStatus.session'
+                    : `toolbar.saveStatus.${saveStatus}`
+                )}
               </span>
-              <span className={styles.savedDot} />
+              {saveStatus === 'saved' ? <span className={styles.savedDot} /> : null}
             </div>
           </div>
 
@@ -571,8 +574,8 @@ export function BuilderToolbar({ builder }: BuilderToolbarProps) {
                 className="btn btn--primary"
                 style={{ padding: '8px 16px', fontSize: '12px' }}
                 onClick={() => {
-                  createVersionSnapshot(snapshotLabel);
-                  setSnapshotLabel('');
+                  if (createVersionSnapshot(snapshotLabel)) setSnapshotLabel('');
+                  else showToast(tWorkbench('toolbar.saveVersionError'));
                 }}
               >
                 <Plus size={13} />

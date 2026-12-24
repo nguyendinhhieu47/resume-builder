@@ -8,8 +8,13 @@
     "atsScore": "ATS 分數",
     "history": "版本紀錄",
     "exportPdf": "匯出",
-    "savedLocally": "已儲存於本機",
-    "saving": "儲存中...",
+    "saveStatus": {
+      "saving": "儲存中...",
+      "saved": "已儲存",
+      "local": "僅儲存在此裝置",
+      "error": "未儲存",
+      "session": "未儲存，請重新登入"
+    },
     "exporting": "產生中...",
     "moreExportFormats": "更多匯出格式",
     "exportWord": "匯出 Word (.doc)",
@@ -24,6 +29,7 @@
     "versionHistoryTitle": "版本紀錄",
     "versionNamePlaceholder": "為此版本命名（如：後端職缺客製版）",
     "saveVersion": "儲存版本",
+    "saveVersionError": "瀏覽器無法儲存此版本，儲存空間可能已滿。",
     "emptyVersions": "尚無已儲存的版本快照。建議在針對職缺調整履歷前先建立備份。",
     "restore": "還原",
     "restoredToast": "已還原「{label}」",

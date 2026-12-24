@@ -1,0 +1,129 @@
+/**
+ * @file load-document.ts
+ * @description Decides which copy of a CV the builder opens: the server's, or edits this browser
+ * holds that the server never got.
+ */
+
+import type { CvDetail } from '@/contracts/cv.contract';
+import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
+import {
+  fetchServerDocument,
+  getLocalDocuments,
+  hasActiveClientSession,
+  readScopedJson,
+  refreshLocalDocument,
+  settleLocalEdit,
+  toCvDetail,
+  WORKSPACE_KEYS,
+} from '@/lib/workspace-store';
+import { documentFingerprint, isNewerTimestamp, lastSeenServerVersion } from './document-sync';
+import { pickNewerDraft, pickNewestDraft, type DraftRecord } from './draft-recovery';
+import { SAMPLE_CV_DATA } from './sample-data';
+
+export interface LoadedDocument {
+  /** Undefined when there is nothing to open; the builder then shows its starter content. */
+  cv?: CvDetail;
+  /** The server version the content is based on; null when the server never had it. */
+  baseUpdatedAt: string | null;
+  /** The content holds edits the server does not have. */
+  unsaved: boolean;
+  /** The document exists under this id, or should, but no copy could be reached. */
+  missing: boolean;
+  /** Fingerprints of saves the last visit sent without getting an answer. */
+  pendingWrites?: string[];
+}
+
+export async function loadBuilderDocument(input: {
+  docId?: string;
+  initialCv?: CvDetail;
+  /** The copy the page fetched on the server. */
+  initialDocument?: CvDetail;
+}): Promise<LoadedDocument> {
+  const { docId, initialCv, initialDocument } = input;
+  const draft = readScopedJson<DraftRecord | null>(WORKSPACE_KEYS.activeDraft, null);
+
+  if (!docId) {
+    if (!draft?.content?.personalInfo) return { baseUpdatedAt: null, unsaved: false, missing: false };
+    const withTemplate =
+      initialCv?.templateId && initialCv.templateId !== SAMPLE_CV_DATA.templateId
+        ? { ...draft, templateId: initialCv.templateId }
+        : draft;
+    return {
+      cv: normalizeLegacyPersonalLinks(withTemplate),
+      baseUpdatedAt: null,
+      unsaved: false,
+      missing: false,
+    };
+  }
+
+  const unsent = getLocalDocuments().find((d) => d.id === docId && d.localEdit);
+  const pendingWrites = draft?.id === docId ? draft.pendingWrites : undefined;
+  /** `stored` is what the server has, or had when this browser last asked. */
+  const recover = (stored: CvDetail): LoadedDocument => {
+    const mine = unsent && toCvDetail(unsent, stored);
+    if (mine && documentFingerprint(mine) === documentFingerprint(stored)) {
+      settleLocalEdit(docId, stored.updatedAt);
+    }
+    const picked = pickNewestDraft(stored, [
+      draft,
+      mine && {
+        ...mine,
+        draftSavedAt: unsent.updatedAt,
+        serverUpdatedAt: unsent.localEdit?.serverUpdatedAt,
+        unsent: true,
+      },
+    ]);
+    return {
+      cv: normalizeLegacyPersonalLinks(picked.cv),
+      baseUpdatedAt: picked.baseUpdatedAt,
+      unsaved: picked.useLocal,
+      missing: false,
+      pendingWrites,
+    };
+  };
+
+  // The page already fetched this document, so do not fetch it again; but going back in the
+  // browser can bring a page older than our last save.
+  if (
+    initialDocument?.id === docId &&
+    !isNewerTimestamp(lastSeenServerVersion(docId), initialDocument.updatedAt)
+  ) {
+    return recover(initialDocument);
+  }
+
+  const fetched = hasActiveClientSession()
+    ? await fetchServerDocument(docId).catch(() => null)
+    : null;
+  if (fetched) {
+    refreshLocalDocument(fetched);
+    return recover(toCvDetail(fetched, initialCv ?? SAMPLE_CV_DATA));
+  }
+
+  const local = getLocalDocuments().find((d) => d.id === docId);
+  if (local) {
+    const stored = toCvDetail(local, initialCv ?? SAMPLE_CV_DATA);
+    if (!local.localEdit) return recover(stored);
+    // Both copies hold edits still to be sent and carry this device's time: the later one.
+    const picked = pickNewerDraft(stored, draft && { ...draft, unsent: undefined });
+    const draftBase = picked.useLocal ? draft?.serverUpdatedAt : undefined;
+    return {
+      cv: normalizeLegacyPersonalLinks(picked.cv),
+      baseUpdatedAt: draftBase === undefined ? local.localEdit.serverUpdatedAt : draftBase,
+      unsaved: picked.useLocal || hasActiveClientSession(),
+      missing: false,
+      pendingWrites,
+    };
+  }
+
+  if (draft?.id === docId && draft.content?.personalInfo && draft.serverUpdatedAt !== undefined) {
+    // The draft is the only copy this browser can reach.
+    return {
+      cv: normalizeLegacyPersonalLinks(draft),
+      baseUpdatedAt: draft.serverUpdatedAt,
+      unsaved: true,
+      missing: false,
+      pendingWrites,
+    };
+  }
+  return { baseUpdatedAt: null, unsaved: false, missing: true };
+}

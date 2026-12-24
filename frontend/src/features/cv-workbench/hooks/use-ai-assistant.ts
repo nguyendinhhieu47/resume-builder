@@ -41,6 +41,8 @@ import {
   applyContentPatchToCv,
   applyDesignPatchToCv,
 } from '../lib/ai-proposal-applier';
+import { loadChat, saveChat } from '../lib/chat-history-store';
+import { createChatTurns } from '../lib/chat-turns';
 import { createDeltaBuffer, type DeltaBuffer } from '../lib/delta-buffer';
 
 export interface AiSettingsState {
@@ -56,8 +58,6 @@ const DEFAULT_SETTINGS: AiSettingsState = {
   model: '',
   baseUrl: '',
 };
-
-const MAX_HISTORY_PER_DOC = 40;
 
 // BYOK keys live in memory only; drop them whenever workspace data is cleared.
 registerWorkspaceCleanupHook(clearByokKeys);
@@ -80,20 +80,21 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<string | null>(null);
 
-  const abortRef = useRef<AbortController | null>(null);
+  const [turns] = useState(createChatTurns);
   const deltaBufferRef = useRef<DeltaBuffer | null>(null);
   const messagesRef = useRef<AiChatMessage[]>(messages);
   const settingsRef = useRef<AiSettingsState>(settings);
-  const sendingRef = useRef<boolean>(sending);
   const hydratedRef = useRef(false);
+  // Read when writing: the CV can get another id while an answer is still coming in.
+  const docKeyRef = useRef(docKey);
+
+  useEffect(() => {
+    docKeyRef.current = docKey;
+  }, [docKey]);
 
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
-
-  useEffect(() => {
-    sendingRef.current = sending;
-  }, [sending]);
 
   // Hydrate persisted AI settings & per-document chat history
   useEffect(() => {
@@ -112,33 +113,19 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         baseUrl: savedSettings.baseUrl ?? '',
       });
 
-      const historyMap = readScopedJson<Record<string, AiChatMessage[]>>(
-        WORKSPACE_KEYS.aiChatHistory,
-        {}
-      );
-      const docMessages = Array.isArray(historyMap[docKey]) ? historyMap[docKey] : [];
+      // Same CV, new id: the running chat is not stored yet and is written when it settles.
+      if (turns.isRunning()) return;
+      const docMessages = loadChat(docKey);
       messagesRef.current = docMessages;
       setMessages(docMessages);
       hydratedRef.current = true;
     });
     return () => cancelAnimationFrame(raf);
-  }, [docKey]);
+  }, [docKey, turns]);
 
-  const persistMessages = useCallback(
-    (next: AiChatMessage[]) => {
-      if (!hydratedRef.current) return;
-      const capped = next.slice(-MAX_HISTORY_PER_DOC);
-      const historyMap = readScopedJson<Record<string, AiChatMessage[]>>(
-        WORKSPACE_KEYS.aiChatHistory,
-        {}
-      );
-      writeScopedJson(WORKSPACE_KEYS.aiChatHistory, {
-        ...historyMap,
-        [docKey]: capped,
-      });
-    },
-    [docKey]
-  );
+  const persistMessages = useCallback((next: AiChatMessage[]) => {
+    if (hydratedRef.current) saveChat(docKeyRef.current, next);
+  }, []);
 
   // The ref is the synchronous source of truth, so persisting never happens inside a setState
   // updater. Streaming events pass `persist: false`; sendMessage persists once when it settles.
@@ -166,17 +153,16 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   }, []);
 
   const clearHistory = useCallback(() => {
-    abortRef.current?.abort();
+    turns.stop();
     setSending(false);
     setLiveStatus(null);
     setActiveTool(null);
     updateMessages(() => []);
-  }, [updateMessages]);
+  }, [turns, updateMessages]);
 
   const stopGenerating = useCallback(() => {
     deltaBufferRef.current?.flushNow();
-    abortRef.current?.abort();
-    abortRef.current = null;
+    turns.stop();
     setSending(false);
     setLiveStatus(null);
     setActiveTool(null);
@@ -193,12 +179,12 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       }
       return prev;
     });
-  }, [updateMessages]);
+  }, [turns, updateMessages]);
 
   const sendMessage = useCallback(
     async (rawText: string, attachments: AiChatAttachment[] = []) => {
       const trimmed = rawText.trim();
-      if ((!trimmed && attachments.length === 0) || sendingRef.current) return;
+      if ((!trimmed && attachments.length === 0) || turns.isRunning()) return;
 
       const userMsg: AiChatMessage = {
         id: nextMsgId('u'),
@@ -227,8 +213,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       setLiveStatus('Thinking...');
       setActiveTool(null);
 
-      const controller = new AbortController();
-      abortRef.current = controller;
+      const controller = turns.start();
       const currentSettings = settingsRef.current;
       const patchAssistant = (patch: (m: AiChatMessage) => AiChatMessage) =>
         updateMessages((prev) => prev.map((m) => (m.id === assistantId ? patch(m) : m)), false);
@@ -365,12 +350,14 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
         // On abort stopGenerating/clearHistory already settled the message; do not append late text.
         if (!controller.signal.aborted) deltaBuffer.flushNow();
         if (deltaBufferRef.current === deltaBuffer) deltaBufferRef.current = null;
-        // Persist once per turn (done, error or abort), outside any setState updater.
-        persistMessages(messagesRef.current);
-        abortRef.current = null;
-        setSending(false);
-        setLiveStatus(null);
-        setActiveTool(null);
+        // A stopped turn was settled and stored when it was stopped; the next one may be running.
+        if (turns.finish(controller)) {
+          // Persist once per turn, outside any setState updater.
+          persistMessages(messagesRef.current);
+          setSending(false);
+          setLiveStatus(null);
+          setActiveTool(null);
+        }
       }
     },
     [
@@ -384,6 +371,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       builder.targetJd,
       locale,
       persistMessages,
+      turns,
       updateMessages,
     ]
   );

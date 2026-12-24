@@ -8,8 +8,13 @@
     "atsScore": "ATS スコア",
     "history": "履歴",
     "exportPdf": "出力",
-    "savedLocally": "ローカル保存済み",
-    "saving": "保存中...",
+    "saveStatus": {
+      "saving": "保存中...",
+      "saved": "保存済み",
+      "local": "この端末にのみ保存済み",
+      "error": "保存できていません",
+      "session": "保存できていません。もう一度ログインしてください"
+    },
     "exporting": "作成中...",
     "moreExportFormats": "その他の出力形式",
     "exportWord": "Word 出力 (.doc)",
@@ -24,6 +29,7 @@
     "versionHistoryTitle": "バージョン履歴",
     "versionNamePlaceholder": "バージョン名（例：バックエンド職向け調整版）",
     "saveVersion": "バージョン保存",
+    "saveVersionError": "ブラウザーにこのバージョンを保存できませんでした。保存容量がいっぱいの可能性があります。",
     "emptyVersions": "保存済みのスナップショットはありません。応募前に現在の状態を保存しておくと便利です。",
     "restore": "復元",
     "restoredToast": "「{label}」を復元しました",
