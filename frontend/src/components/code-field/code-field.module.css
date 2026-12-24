@@ -29,8 +29,6 @@
   position: relative;
   /* The input is one box wider than what shows, so that a full field does not scroll. */
   overflow: clip;
-  /* Clipping at the edge would cut the outer boxes' focus outline. */
-  overflow-clip-margin: 4px;
   container-type: inline-size;
   height: var(--code-cell-height);
 }
@@ -97,6 +95,8 @@
 .control:has(.input:focus) .cell:not([data-filled]):is(:first-child, [data-filled] + .cell),
 .control:has(.input:focus) .cell[data-filled]:last-child {
   outline: 2px solid var(--code-focus-color);
+  /* Inside the box: the control clips at its edge. */
+  outline-offset: -2px;
 }
 
 .field[data-invalid] {
