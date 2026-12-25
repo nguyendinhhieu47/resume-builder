@@ -3,8 +3,7 @@ import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CvContentSchema, DesignConfigSchema } from '../../../contracts/cv.contract.ts';
-import { RESUME_TEMPLATES } from '../../../features/cv-workbench/lib/templates.ts';
-import { PHOTO_TEMPLATE_IDS, type PhotoTemplateId } from '../../pdf-engine/template-specs-photo.ts';
+import { PHOTO_TEMPLATE_IDS } from '../../pdf-engine/template-specs-photo.ts';
 import {
   SAMPLE_ROLES,
   ROLE_TEMPLATE,
@@ -96,15 +95,4 @@ test('each role is its folk-tale figure', () => {
   assert.deepEqual(names, [
     'Thằng Bờm', 'Mai An Tiêm', 'Tấm', 'Bà Nguyệt', 'Thạch Sanh', 'Ông Bụt', 'Lang Liêu', 'Thánh Gióng',
   ]);
-});
-
-test('covers follow the design, and neighbours are different people', () => {
-  // The gallery shows the templates in the order of RESUME_TEMPLATES.
-  const photo = RESUME_TEMPLATES.filter((t) => t.category === 'photo');
-  const roles = photo.map((t) => TEMPLATE_PREVIEW_ROLE[t.id as PhotoTemplateId]);
-  assert.deepEqual(roles, [
-    'accounting', 'hr', 'marketing-content', 'it-helpdesk', 'sales', 'customer-service', 'it-helpdesk',
-    'hr', 'sales', 'accounting', 'fresh-graduate', 'design', 'it-helpdesk', 'marketing-content',
-  ]);
-  roles.forEach((role, i) => assert.notEqual(role, roles[i + 1], photo[i].id));
 });

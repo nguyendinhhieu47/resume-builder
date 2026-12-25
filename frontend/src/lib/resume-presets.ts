@@ -714,12 +714,12 @@ export function createStarterCvForIndustry(
         designConfig,
         content: {
           personalInfo: {
-            fullName: 'Minh Anh Nguyen',
+            fullName: 'Cleopatra',
             title: 'Growth Marketing Manager | B2B SaaS & Omnichannel Revenue',
-            email: 'minhanh.marketing@example.com',
+            email: 'cleopatra@example.com',
             phone: '+84 909 123 456',
             location: 'Ho Chi Minh City, Vietnam',
-            website: 'https://minhanhgrowth.com',
+            website: 'https://cleopatra.example.com',
             summary:
               'Revenue-driven Marketing Manager with 6+ years scaling B2B & e-commerce acquisition across APAC. Managed $1.5M annual performance budgets, lifting qualified pipeline by 68% YoY and improving ROAS from 2.4x to 4.3x through lifecycle automation and data-backed experimentation.',
           },
@@ -727,8 +727,8 @@ export function createStarterCvForIndustry(
             {
               id: crypto.randomUUID(),
               network: 'LinkedIn',
-              username: 'minhanh-growth',
-              url: 'https://linkedin.com/in/minhanh-growth',
+              username: 'cleopatra-example',
+              url: 'https://linkedin.com/in/cleopatra-example',
               hidden: false,
             },
           ],
@@ -814,12 +814,12 @@ export function createStarterCvForIndustry(
         designConfig,
         content: {
           personalInfo: {
-            fullName: 'Elena Tran',
+            fullName: 'Leonardo da Vinci',
             title: 'Senior Product Designer | Design Systems & Consumer Mobile',
-            email: 'elena.design@example.com',
+            email: 'leonardo@example.com',
             phone: '+84 918 222 333',
             location: 'Da Nang, Vietnam',
-            website: 'https://elenatran.design',
+            website: 'https://leonardo.example.com',
             summary:
               'Product Designer with 6+ years crafting high-converting consumer apps and accessible multi-brand design systems. Partnered closely with product and engineering squads to lift checkout completion by 31% across 2.5M monthly active users.',
           },
@@ -827,15 +827,15 @@ export function createStarterCvForIndustry(
             {
               id: crypto.randomUUID(),
               network: 'Behance',
-              username: 'elenatran',
-              url: 'https://behance.net/elenatran',
+              username: 'leonardo-example',
+              url: 'https://behance.net/leonardo-example',
               hidden: false,
             },
             {
               id: crypto.randomUUID(),
               network: 'LinkedIn',
-              username: 'elenatran-ux',
-              url: 'https://linkedin.com/in/elenatran-ux',
+              username: 'leonardo-example',
+              url: 'https://linkedin.com/in/leonardo-example',
               hidden: false,
             },
           ],
@@ -844,7 +844,7 @@ export function createStarterCvForIndustry(
               id: crypto.randomUUID(),
               name: 'OnePay Mobile Checkout & Tokenized Design System',
               description: 'End-to-end UX overhaul and 120-component WCAG AA Figma library.',
-              url: 'https://elenatran.design/onepay',
+              url: 'https://leonardo.example.com/onepay',
               technologies: ['Figma', 'Design Tokens', 'Usability Testing', 'Prototyping'],
               highlights: [
                 'Increased mobile payment completion from 58% to 81% after moderated usability testing with 35 users.',
@@ -913,9 +913,9 @@ export function createStarterCvForIndustry(
         designConfig,
         content: {
           personalInfo: {
-            fullName: 'Dr. Hoang Nam Le, MD, MSc',
+            fullName: 'Dr. Hippocrates, MD, MSc',
             title: 'Clinical Research Fellow & Attending Physician | Internal Medicine',
-            email: 'dr.hoangnam@example.org',
+            email: 'dr.hippocrates@example.org',
             phone: '+84 903 888 999',
             location: 'Hanoi, Vietnam',
             website: '',
@@ -933,7 +933,7 @@ export function createStarterCvForIndustry(
             {
               id: crypto.randomUUID(),
               network: 'Google Scholar',
-              username: 'hoangnam-md',
+              username: 'hippocrates-example',
               url: 'https://scholar.google.com',
               hidden: false,
             },
@@ -1030,12 +1030,12 @@ export function createStarterCvForIndustry(
         designConfig,
         content: {
           personalInfo: {
-            fullName: 'Alex Mercer',
+            fullName: 'Ada Lovelace',
             title: 'Senior Full-Stack & Cloud Engineer | Go, TypeScript & PostgreSQL',
-            email: 'alex.mercer@example.com',
+            email: 'ada.lovelace@example.com',
             phone: '+1 (555) 019-2834',
             location: 'San Francisco, CA',
-            website: 'https://alexmercer.dev',
+            website: 'https://ada-lovelace.example.com',
             summary:
               'Software Engineer with 7+ years designing resilient cloud APIs and interactive web platforms. Proven track record scaling distributed services to 120k RPS, cutting infrastructure costs by 35%, and leading agile engineering squads.',
           },
@@ -1043,15 +1043,15 @@ export function createStarterCvForIndustry(
             {
               id: crypto.randomUUID(),
               network: 'GitHub',
-              username: 'alexmercer',
-              url: 'https://github.com/alexmercer',
+              username: 'ada-lovelace-example',
+              url: 'https://github.com/ada-lovelace-example',
               hidden: false,
             },
             {
               id: crypto.randomUUID(),
               network: 'LinkedIn',
-              username: 'alexmercer',
-              url: 'https://linkedin.com/in/alexmercer',
+              username: 'ada-lovelace-example',
+              url: 'https://linkedin.com/in/ada-lovelace-example',
               hidden: false,
             },
           ],
@@ -1085,7 +1085,7 @@ export function createStarterCvForIndustry(
               id: crypto.randomUUID(),
               name: 'EzCV Client-Side WASM PDF Engine',
               description: 'Zero-latency browser PDF compiler with live high-DPI canvas preview.',
-              url: 'https://github.com/alexmercer/ezcv',
+              url: 'https://github.com/ada-lovelace-example/ezcv',
               technologies: ['Rust WASM', 'TypeScript', 'React 19'],
               highlights: [
                 'Delivered 100% pixel-identical PDF preview and 20ms in-memory document compilation.',
@@ -1130,12 +1130,12 @@ export function createStarterCvForIndustry(
         designConfig,
         content: {
           personalInfo: {
-            fullName: 'Jordan Taylor',
+            fullName: 'Gustave Eiffel',
             title: 'Senior Project & Operations Manager | Cross-Functional Delivery',
-            email: 'jordan.taylor@example.com',
+            email: 'gustave.eiffel@example.com',
             phone: '+1 (555) 234-5678',
             location: 'New York, NY',
-            website: 'https://jordantaylor.me',
+            website: 'https://gustave-eiffel.example.com',
             summary:
               'Results-oriented Project & Operations Manager with 6+ years leading cross-functional initiatives, optimizing vendor budgets up to $2.5M, and improving on-time delivery rates across global teams.',
           },
@@ -1143,8 +1143,8 @@ export function createStarterCvForIndustry(
             {
               id: crypto.randomUUID(),
               network: 'LinkedIn',
-              username: 'jordantaylor',
-              url: 'https://linkedin.com/in/jordantaylor',
+              username: 'gustave-eiffel-example',
+              url: 'https://linkedin.com/in/gustave-eiffel-example',
               hidden: false,
             },
           ],

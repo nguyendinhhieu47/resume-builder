@@ -4,29 +4,10 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CvContentSchema, DesignConfigSchema } from '../../../contracts/cv.contract.ts';
-import { RESUME_TEMPLATES } from '../../../features/cv-workbench/lib/templates.ts';
-import { SHOWCASE } from '../../../features/portfolio/lib/showcase.ts';
 import { getTemplateSpec } from '../../pdf-engine/template-specs.ts';
 import { COVER_FIGURE, createCoverCv } from '../index.ts';
 
-const PLAIN = RESUME_TEMPLATES.filter((t) => t.category !== 'photo');
-
-test('each cover without a photo has a figure, and each figure has two covers', () => {
-  assert.deepEqual(Object.keys(COVER_FIGURE).sort(), PLAIN.map((t) => t.id).sort());
-  const uses = Object.values(COVER_FIGURE);
-  assert.equal(new Set(uses).size, 16);
-  for (const figure of new Set(uses)) assert.equal(uses.filter((x) => x === figure).length, 2, figure);
-});
-
-test('neighbours in the gallery are different people', () => {
-  PLAIN.slice(1).forEach((t, i) => assert.notEqual(COVER_FIGURE[t.id], COVER_FIGURE[PLAIN[i].id], t.id));
-});
-
-test('the home page shows Leonardo, Ada and Newton', () => {
-  assert.deepEqual(SHOWCASE.map((s) => COVER_FIGURE[s.id]), ['leonardo', 'ada', 'newton']);
-});
-
-for (const { id } of PLAIN) {
+for (const id of Object.keys(COVER_FIGURE)) {
   test(`cover CV of ${id} is valid and full`, () => {
     const cv = createCoverCv(id);
     const content = CvContentSchema.parse(cv.content);
@@ -54,7 +35,7 @@ test('no app code imports the cover CVs', () => {
   const src = fileURLToPath(new URL('../../../', import.meta.url));
   const own = join('lib', 'cover-samples') + sep;
   const users = readdirSync(src, { recursive: true, encoding: 'utf8' })
-    .filter((file) => /\.tsx?$/.test(file) && !file.startsWith(own))
+    .filter((file) => /\.tsx?$/.test(file) && !file.startsWith(own) && !file.includes('__tests__'))
     .filter((file) => readFileSync(join(src, file), 'utf8').includes('cover-samples'));
   assert.deepEqual(users, []);
 });

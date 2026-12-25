@@ -317,18 +317,18 @@ export function createLocalizedStarterContent(
         title: 'CV Kỹ sư Phần mềm Cao cấp',
         content: {
           personalInfo: {
-            fullName: 'Nguyễn Minh Quân',
+            fullName: 'Thạch Sanh',
             title: 'Kỹ sư Phần mềm Cao cấp | Go, TypeScript & Hệ thống Phân tán',
-            email: 'minhquan.dev@example.com',
+            email: 'thach.sanh@example.com',
             phone: '+84 908 123 456',
             location: 'TP. Hồ Chí Minh, Việt Nam',
-            website: 'https://minhquan.dev',
+            website: 'https://thach-sanh.example.com',
             summary:
               'Kỹ sư phần mềm với hơn 6 năm kinh nghiệm thiết kế API chịu tải cao và nền tảng web hiện đại. Từng tối ưu hệ thống xử lý 80.000 RPS với độ sẵn sàng 99,99% và giảm 35% chi phí hạ tầng cloud.',
           },
           profiles: [
-            { id: crypto.randomUUID(), network: 'GitHub', username: 'minhquan-dev', url: 'https://github.com/minhquan-dev', hidden: false },
-            { id: crypto.randomUUID(), network: 'LinkedIn', username: 'minhquan-dev', url: 'https://linkedin.com/in/minhquan-dev', hidden: false },
+            { id: crypto.randomUUID(), network: 'GitHub', username: 'thach-sanh-example', url: 'https://github.com/thach-sanh-example', hidden: false },
+            { id: crypto.randomUUID(), network: 'LinkedIn', username: 'thach-sanh-example', url: 'https://linkedin.com/in/thach-sanh-example', hidden: false },
           ],
           skills: [
             { id: crypto.randomUUID(), name: 'Backend & Cloud', category: 'Engineering', keywords: ['Go', 'TypeScript', 'Next.js', 'PostgreSQL', 'Docker', 'AWS'], hidden: false },
@@ -354,7 +354,7 @@ export function createLocalizedStarterContent(
               id: crypto.randomUUID(),
               name: 'Nền tảng tạo CV chuẩn ATS & PDF WASM',
               description: 'Trình biên dịch PDF ngay trên trình duyệt với xem trước thời gian thực.',
-              url: 'https://github.com/minhquan-dev/ezcv',
+              url: 'https://github.com/thach-sanh-example/ezcv',
               technologies: ['TypeScript', 'Next.js', 'Rust WASM'],
               highlights: ['Rút ngắn thời gian xuất PDF xuống dưới 30ms không cần render trên server.'],
               hidden: false,
@@ -376,17 +376,17 @@ export function createLocalizedStarterContent(
       title: 'CV Chuyên viên Vận hành & Dự án',
       content: {
         personalInfo: {
-          fullName: 'Trần Thị Thu Hà',
+          fullName: 'Mai An Tiêm',
           title: 'Trưởng nhóm Vận hành & Quản lý Dự án',
-          email: 'thuha.ops@example.com',
+          email: 'an.tiem@example.com',
           phone: '+84 912 345 678',
           location: 'Hà Nội, Việt Nam',
-          website: 'https://thuha.vn',
+          website: 'https://an-tiem.example.com',
           summary:
             'Chuyên gia Quản trị Vận hành với hơn 6 năm dẫn dắt các dự án liên phòng ban, tối ưu ngân sách nhà cung cấp 2,5 triệu USD và nâng tỷ lệ giao hàng đúng hạn lên 97%.',
         },
         profiles: [
-          { id: crypto.randomUUID(), network: 'LinkedIn', username: 'thuha-ops', url: 'https://linkedin.com/in/thuha-ops', hidden: false },
+          { id: crypto.randomUUID(), network: 'LinkedIn', username: 'an-tiem-example', url: 'https://linkedin.com/in/an-tiem-example', hidden: false },
         ],
         experience: [
           {
@@ -436,21 +436,21 @@ export function createLocalizedStarterContent(
       title: isTech ? '職務経歴書（ITエンジニア）' : '職務経歴書（ビジネス・総合職）',
       content: {
         personalInfo: {
-          fullName: 'グエン・ミン・クアン (Nguyen Minh Quan)',
+          fullName: 'エイダ・ラブレス',
           title: isTech
             ? 'シニアソフトウェアエンジニア | Go・TypeScript・クラウド基盤'
             : 'プロジェクトマネージャー | 業務改善・事業推進（日本語N1）',
-          email: 'quan.nguyen@example.jp',
+          email: 'ada.lovelace@example.jp',
           phone: '+81 90-1234-5678',
           location: '東京都渋谷区 / Ho Chi Minh City',
-          website: 'https://minhquan.dev',
+          website: 'https://ada-lovelace.example.com',
           summary: isTech
             ? 'GoおよびTypeScriptを用いた高トラフィックWebサービスの設計・開発に6年以上従事。日系IT企業とのオフショア開発においてブリッジSE・テックリードを歴任し、API遅延を42%削減した実績を有します。'
             : '日系グローバル企業にて6年以上のプロジェクト管理・業務プロセス改善に従事。部門横断チーム15名を統括し、業務リードタイムを35%短縮および年間コストを2,400万円削減しました。',
         },
         profiles: [
-          { id: crypto.randomUUID(), network: 'GitHub', username: 'minhquan-dev', url: 'https://github.com/minhquan-dev', hidden: false },
-          { id: crypto.randomUUID(), network: 'LinkedIn', username: 'minhquan-jp', url: 'https://linkedin.com/in/minhquan-jp', hidden: false },
+          { id: crypto.randomUUID(), network: 'GitHub', username: 'ada-lovelace-example', url: 'https://github.com/ada-lovelace-example', hidden: false },
+          { id: crypto.randomUUID(), network: 'LinkedIn', username: 'ada-lovelace-example', url: 'https://linkedin.com/in/ada-lovelace-example', hidden: false },
         ],
         experience: [
           {
@@ -523,21 +523,21 @@ export function createLocalizedStarterContent(
       title: isTech ? '이력서 (시니어 소프트웨어 엔지니어)' : '이력서 (프로젝트·운영 매니저)',
       content: {
         personalInfo: {
-          fullName: '박민준 (Minh Quan Nguyen)',
+          fullName: '에이다 러브레이스',
           title: isTech
             ? '시니어 백엔드·클라우드 엔지니어 | Go · TypeScript · Kubernetes'
             : '시니어 프로젝트 및 운영 매니저 | 프로세스 혁신 (TOPIK 6급)',
-          email: 'minjun.park@example.kr',
+          email: 'ada.lovelace@example.kr',
           phone: '+82 10-1234-5678',
           location: '서울특별시 강남구 / Ho Chi Minh City',
-          website: 'https://minhquan.dev',
+          website: 'https://ada-lovelace.example.com',
           summary: isTech
             ? '6년 이상의 대규모 분산 API 설계 및 클라우드 운영 경력을 보유한 소프트웨어 엔지니어입니다. 한국 IT 기업과의 협업 프로젝트를 리딩하며 트래픽 처리량을 3배 확장하고 P95 응답 지연을 42% 단축했습니다.'
             : '6년 이상의 글로벌 운영 및 프로젝트 관리 경력을 바탕으로 다부서 협업 프로세스를 표준화했습니다. 연간 벤더 비용을 22% 절감하고 납기 준수율을 97%까지 향상시켰습니다.',
         },
         profiles: [
-          { id: crypto.randomUUID(), network: 'GitHub', username: 'minjun-dev', url: 'https://github.com/minjun-dev', hidden: false },
-          { id: crypto.randomUUID(), network: 'LinkedIn', username: 'minjun-park', url: 'https://linkedin.com/in/minjun-park', hidden: false },
+          { id: crypto.randomUUID(), network: 'GitHub', username: 'ada-lovelace-example', url: 'https://github.com/ada-lovelace-example', hidden: false },
+          { id: crypto.randomUUID(), network: 'LinkedIn', username: 'ada-lovelace-example', url: 'https://linkedin.com/in/ada-lovelace-example', hidden: false },
         ],
         experience: [
           {
@@ -611,14 +611,14 @@ export function createLocalizedStarterContent(
       : isTech ? '高级软件工程师简历' : '高级运营与项目经理简历',
     content: {
       personalInfo: {
-        fullName: isTw ? '陳明軍 (Minh Quan)' : '陈明军 (Minh Quan)',
+        fullName: isTw ? '愛達·勒芙蕾絲' : '阿达·洛芙莱斯',
         title: isTw
           ? isTech ? '資深後端與雲端工程師 | Go · TypeScript · PostgreSQL' : '資深營運經理 | 跨部門專案管理與流程優化'
           : isTech ? '高级后端与云架构工程师 | Go · TypeScript · PostgreSQL' : '高级运营经理 | 跨部门项目管理与流程优化',
-        email: 'mingjun.chen@example.com',
+        email: 'ada.lovelace@example.com',
         phone: isTw ? '+886 912-345-678' : '+86 138-0013-8000',
         location: isTw ? '台北市信義區 / Ho Chi Minh City' : '上海市浦东新区 / Ho Chi Minh City',
-        website: 'https://minhquan.dev',
+        website: 'https://ada-lovelace.example.com',
         summary: isTw
           ? isTech
             ? '具備6年以上分散式系統與高併發API開發經驗，曾主導雲端微服務重構，支撐每秒8萬次請求並降低35%雲端資源成本。'
@@ -628,8 +628,8 @@ export function createLocalizedStarterContent(
             : '具备6年以上跨国供应链与运营管理经验，主导流程标准化缩短35%交付周期，为企业节省年度采购成本22%。',
       },
       profiles: [
-        { id: crypto.randomUUID(), network: 'GitHub', username: 'mingjun-dev', url: 'https://github.com/mingjun-dev', hidden: false },
-        { id: crypto.randomUUID(), network: 'LinkedIn', username: 'mingjun-chen', url: 'https://linkedin.com/in/mingjun-chen', hidden: false },
+        { id: crypto.randomUUID(), network: 'GitHub', username: 'ada-lovelace-example', url: 'https://github.com/ada-lovelace-example', hidden: false },
+        { id: crypto.randomUUID(), network: 'LinkedIn', username: 'ada-lovelace-example', url: 'https://linkedin.com/in/ada-lovelace-example', hidden: false },
       ],
       experience: [
         {
