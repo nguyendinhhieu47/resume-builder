@@ -6,11 +6,11 @@
 
 ## Điểm nổi bật
 
-- **32 mẫu CV & biên dịch PDF bằng WASM tại client**: Bản xem trước trên trình duyệt (`pdfjs-dist`) và file PDF tải về dùng chung một cây render (`@formepdf/react`), giống nhau 100% và không tốn CPU backend để render PDF.
+- **46 mẫu CV & biên dịch PDF bằng WASM tại client**: Bản xem trước trên trình duyệt (`pdfjs-dist`) và file PDF tải về dùng chung một cây render (`@formepdf/react`), giống nhau 100% và không tốn CPU backend để render PDF.
 - **Sửa trực tiếp 2 chiều (Two-Way PDF Editing)**: Bấm vào bất kỳ vùng chữ/contact nào trên trang A4 để sửa inline hoặc qua popover.
 - **Đa ngôn ngữ 2 lớp (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`)**: Tách biệt ngôn ngữ giao diện Web và ngôn ngữ tài liệu CV (`documentLanguage`). Font chữ tượng hình CJK (`Noto Sans SC/TC/JP/KR`) chỉ được tải khi tài liệu cần đến và cache lại.
 - **Chấm điểm ATS đa ngôn ngữ & Trợ lý AI**: Đánh giá theo cấu trúc XYZ (động từ hành động + số liệu định lượng), so khớp từ khóa Job Description, hỗ trợ viết lại câu bằng Built-in XYZ, OpenAI, Gemini hoặc Ollama local.
-- **Ảnh đại diện (Avatar) tùy chọn**: Tải và cắt vuông ngay tại trình duyệt trên toàn bộ 32 mẫu, kèm cảnh báo ATS cho các cổng tuyển dụng Âu/Mỹ.
+- **Ảnh đại diện (Avatar) tùy chọn**: Tải và cắt vuông ngay tại trình duyệt trên mọi mẫu, kèm cảnh báo ATS cho các cổng tuyển dụng Âu/Mỹ.
 - **Không gian làm việc & theo dõi ứng tuyển**: Dashboard quản lý CV/Cover Letter, thùng rác khôi phục 30 ngày, lịch sử phiên bản (snapshot), link chia sẻ công khai (`/r/{username}/{slug}`) có mật khẩu, và Kanban Job Tracker nhập/xuất CSV.
 - **Tích hợp AI Agent từ xa (`/mcp`)**: Cấp Pairing Token nhanh hoặc Personal Access Token (PAT) để Agent đọc/sửa CV có kiểm soát xung đột phiên bản và tự động tạo snapshot an toàn.
 

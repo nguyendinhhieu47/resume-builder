@@ -39,6 +39,9 @@ const LIGHT = [
   // The template gallery; the details of a template are loaded on demand.
   'features/cv-workbench/components/templates/template-gallery.tsx',
   'app/(editorial)/templates/page.tsx',
+  'app/(editorial)/blog/page.tsx',
+  'app/(editorial)/blog/[slug]/page.tsx',
+  'app/(editorial)/blog/[slug]/error.tsx',
 ];
 
 // `import … from 'x'`, `export … from 'x'` and `import 'x'`. Not `import('x')`, which is lazy.
