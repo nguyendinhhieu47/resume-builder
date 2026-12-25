@@ -8,7 +8,7 @@
  * The ATS analyzer evaluates CVs against job descriptions to determine
  * how well they will perform when processed by automated screening systems.
  *
- * @see src/features/ats-analyzer/ for ATS analysis UI components
+ * @see src/features/cv-workbench/components/analyzer/ for ATS analysis UI components
  */
 
 import { z } from 'zod';

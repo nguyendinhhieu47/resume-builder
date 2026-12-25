@@ -22,6 +22,7 @@ import {
 import { openChatReply } from '../lib/chat-request';
 import { chatSession, emptyChatState, followChatId, subscribeChats } from '../lib/chat-session';
 import { useAiProposals } from './use-ai-proposals';
+import { useAuthorCheck } from './use-author-check';
 import type { UseCvBuilderReturn } from './use-cv-builder';
 
 export type AiAssistant = ReturnType<typeof useAiAssistant>;
@@ -51,6 +52,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const chat = useSyncExternalStore(subscribeChats, getChat, emptyChatState);
   const settings = useSyncExternalStore(subscribeAiSettings, getAiSettings, defaultAiSettings);
   const proposals = useAiProposals(builder, openChat);
+  const checkIsAuthorHere = useAuthorCheck(getOwner);
 
   // Read when a question is sent, which can be before the next render.
   const latest = useRef({ builder, locale });
@@ -81,15 +83,11 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     [openChat],
   );
 
-  /** Resolves to false when it was not sent; `ask` says why. */
+  /** Resolves to false when it was not sent. */
   const sendMessage = useCallback(
     (text: string, attachments: AiChatAttachment[] = []) => {
+      if (!checkIsAuthorHere()) return Promise.resolve(false);
       const owner = getOwner();
-      const access = owner.access();
-      if (access !== 'open') {
-        const why = access === 'discarded' ? 'common.workspace.guestWorkDeleted' : 'workbench.ai.notice.session';
-        snackbars.add({ text: t(why), closeLabel: t('common.workspace.close') });
-      }
       const { builder: open, locale: language } = latest.current;
       const choice = requestSettings(getAiSettings());
       const context = questionContext(open);
@@ -101,7 +99,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
           openChatReply({ ...context, ...choice, locale: language, messages: history, attachments }, signal, owner),
       });
     },
-    [getOwner, openChat, t],
+    [checkIsAuthorHere, getOwner, openChat],
   );
 
   const sendDraft = useCallback(() => {

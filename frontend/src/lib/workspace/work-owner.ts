@@ -102,6 +102,14 @@ export function createWorkOwner(): WorkOwner {
   };
 }
 
+/** Whether two editors were opened by the same person, a kept guest being the account. */
+export function isSamePerson(one: WorkOwner, other: WorkOwner): boolean {
+  if (one === other) return true;
+  const { prefix } = one.scope();
+  // Discarded work has no prefix, and nobody.
+  return prefix !== '' && prefix === other.scope().prefix;
+}
+
 /** Rejects as a signed-out session does. Starting one takes time, in which somebody else can sign in. */
 export function checkAuthor(owner: WorkOwner): void {
   if (owner.access() === 'open') return;

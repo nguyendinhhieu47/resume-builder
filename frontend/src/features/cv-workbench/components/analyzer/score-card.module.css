@@ -1,0 +1,65 @@
+.card {
+  --card-radius: var(--md-sys-shape-corner-extra-large-increased);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 18px;
+  padding: 18px 20px;
+}
+
+.shape {
+  display: grid;
+  flex: none;
+  place-items: center;
+  background-color: var(--status-accent);
+  color: var(--on-status-accent);
+}
+
+.score {
+  font-size: var(--md-sys-typescale-headline-large-size);
+  font-weight: var(--md-sys-typescale-headline-large-weight);
+  line-height: 1;
+}
+
+.text {
+  flex: 1 1 150px;
+  min-width: 0;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+/* The page's own colour for paragraphs is not made for a status container. */
+.text p {
+  color: inherit;
+  line-height: inherit;
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+  font-size: var(--md-sys-typescale-headline-small-size);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  line-height: var(--md-sys-typescale-headline-small-line-height);
+}
+
+.level span {
+  min-width: 0;
+}
+
+.level svg {
+  flex: none;
+  width: 22px;
+  height: 22px;
+}
+
+/* The shape is drawn with its background, which these modes take away. */
+@media (forced-colors: active) {
+  .shape {
+    background-color: CanvasText;
+    color: Canvas;
+    forced-color-adjust: none;
+  }
+}

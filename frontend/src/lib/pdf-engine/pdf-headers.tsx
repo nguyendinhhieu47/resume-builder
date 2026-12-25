@@ -467,12 +467,12 @@ export function buildResumeHeader({
                 fontCategory,
                 fontSizePt: baseFs + 0.5,
                 fontWeight: 'bold',
-                color: palette.hdrRule,
+                color: palette.accentInk,
                 bgColor: bg,
                 editorKind: 'inline',
               },
               // Takes what the contacts leave, so that these keep the width their lines are packed for.
-              <Text style={{ flex: 1, fontSize: baseFs + 0.5, fontWeight: 'bold', color: palette.hdrRule }}>
+              <Text style={{ flex: 1, fontSize: baseFs + 0.5, fontWeight: 'bold', color: palette.accentInk }}>
                 {personalInfo.title}
               </Text>
             )
@@ -520,7 +520,7 @@ export function buildResumeHeader({
                   fontCategory,
                   fontSizePt: 8.5,
                   fontWeight: 'bold',
-                  color: palette.hdrRule,
+                  color: palette.accentInk,
                   bgColor: bg,
                   letterSpacingPt: 1.3,
                   uppercase: true,
@@ -531,7 +531,7 @@ export function buildResumeHeader({
                     fontSize: 8.5,
                     fontWeight: 'bold',
                     letterSpacing: 1.3,
-                    color: palette.hdrRule,
+                    color: palette.accentInk,
                     marginBottom: 3,
                   }}
                 >
@@ -623,7 +623,7 @@ export function buildResumeHeader({
                   fontCategory,
                   fontSizePt: baseFs + 0.5,
                   fontWeight: 'bold',
-                  color: palette.hdrRule,
+                  color: palette.accentInk,
                   bgColor: bg,
                   editorKind: 'inline',
                 },
@@ -631,7 +631,7 @@ export function buildResumeHeader({
                   style={{
                     fontSize: baseFs + 0.5,
                     fontWeight: 'bold',
-                    color: palette.hdrRule,
+                    color: palette.accentInk,
                     marginTop: 2.5,
                   }}
                 >
@@ -693,7 +693,7 @@ export function buildResumeHeader({
 
   const avatarEl = renderAvatar(
     cv,
-    isSidebar && palette.sidebarSubInk ? palette.sidebarSubInk : palette.hdrRule,
+    isSidebar && palette.sidebarRule ? palette.sidebarRule : palette.hdrRule,
     isSidebar ? 52 : isCentered ? 52 : 48
   );
 
@@ -762,7 +762,7 @@ export function buildResumeHeader({
         paddingBottom: 9,
         marginBottom: 8,
         borderBottomWidth: spec.id === 'executive-serif' ? 1.8 : 1.2,
-        borderColor: isSidebar && palette.sidebarSubInk ? palette.sidebarSubInk : palette.hdrRule,
+        borderColor: isSidebar && palette.sidebarRule ? palette.sidebarRule : palette.hdrRule,
         flexDirection: stackAvatarVertically ? 'column' : 'row',
         justifyContent: stackAvatarVertically ? undefined : 'space-between',
         alignItems: isCentered ? 'center' : stackAvatarVertically ? 'flex-start' : 'center',

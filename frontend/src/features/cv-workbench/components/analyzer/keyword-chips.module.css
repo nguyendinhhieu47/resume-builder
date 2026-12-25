@@ -1,0 +1,26 @@
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.chip {
+  --chip-container-color: var(--md-sys-color-surface);
+  --chip-outline-color: transparent;
+}
+
+/* Each chip answers to 48px of touch; rows that close would share it. */
+@media (pointer: coarse) {
+  .list {
+    row-gap: 16px;
+    padding-block: 8px;
+  }
+}

@@ -8,6 +8,7 @@ import * as forme from '@formepdf/react';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { NODE_FIELD_PREFIX, collectFormeSourceAndFieldMap } from '../page-map.ts';
 import { templateSidebarKeys } from '../photo-layout.ts';
+import { resolvePdfPalette } from '../pdf-theme.ts';
 import { contrastRatio } from '../template-colors.ts';
 import { TEMPLATE_SPECS } from '../template-specs.ts';
 
@@ -41,6 +42,13 @@ interface DrawnText {
   paper: string;
 }
 
+/** One skill of level 3 out of 5, drawn as five dots: three filled, two empty. */
+interface DrawnLevel {
+  fill: string;
+  track: string;
+  paper: string;
+}
+
 interface Surroundings {
   ink: string;
   /** Colour of the nearest box painted behind the text. */
@@ -54,8 +62,23 @@ const PRIMITIVES = new Set<unknown>(Object.values(forme));
 
 /** Every text of a CV with the colour it is really drawn on. */
 function drawnTexts(templateId: string, primaryColor?: string): DrawnText[] {
+  return readDrawing(templateId, fullCv(templateId, primaryColor), primaryColor).texts;
+}
+
+/** The dots of the skills. A person can choose dots on every template; bars use the same two colours. */
+function drawnLevels(templateId: string, primaryColor?: string): DrawnLevel[] {
+  const cv = fullCv(templateId, primaryColor);
+  const { levels } = readDrawing(templateId, {
+    ...cv,
+    designConfig: { paperSize: 'a4', fontSize: 10, lineHeight: 0.62, marginMm: 15, primaryColor, skillStyle: 'dots' },
+    content: { ...cv.content, skills: cv.content.skills.map((skill) => ({ ...skill, level: 3 })) },
+  }, primaryColor);
+  return levels;
+}
+
+function readDrawing(templateId: string, cv: CvDetail, primaryColor?: string): { texts: DrawnText[]; levels: DrawnLevel[] } {
   const root: ReactElement = buildResumeFormeDocument({
-    cv: fullCv(templateId, primaryColor),
+    cv,
     docLang: 'en',
     fontCategory: 'sans',
     fontFamily: 'Any',
@@ -64,7 +87,10 @@ function drawnTexts(templateId: string, primaryColor?: string): DrawnText[] {
   });
   const { sourceMap } = collectFormeSourceAndFieldMap(root);
   const texts: DrawnText[] = [];
+  const levels: DrawnLevel[] = [];
   const spec = TEMPLATE_SPECS[templateId];
+  // The stripe behind a full-height side column takes an own accent with it.
+  const stripe = resolvePdfPalette(templateId, primaryColor).sidebarBg;
 
   const tagOf = (node: ReactElement): string | undefined => {
     const file = sourceMap.get(node)?.file;
@@ -90,7 +116,9 @@ function drawnTexts(templateId: string, primaryColor?: string): DrawnText[] {
     if (Array.isArray(node)) return node.forEach((child) => walk(child, around));
     if (typeof node === 'string' || typeof node === 'number') {
       if (!String(node).trim()) return;
-      texts.push({ field: around.field, ink: around.ink, paper: around.box ?? around.page });
+      // The number or the hashes in front of a heading, and the prompt in front of a name, are as large as it.
+      const field = around.field === 'untagged' && /^(\d\d \/|##|>) $/.test(String(node)) ? 'sectionTitle/prefix' : around.field;
+      texts.push({ field, ink: around.ink, paper: around.box ?? around.page });
       return;
     }
     if (!isValidElement(node)) return;
@@ -102,8 +130,8 @@ function drawnTexts(templateId: string, primaryColor?: string): DrawnText[] {
     if (node.type === forme.Fixed) next.field = 'page number';
     // The engine paints a page only from an image; the `backgroundColor` of `Page` draws nothing.
     if (node.type === forme.Page && props.backgroundImage) next.page = spec.colors.pageBg;
-    if (spec.sidebarBleed && spec.colors.sidebarBg && next.page !== spec.colors.sidebarBg && isSideColumn(node)) {
-      next.page = spec.colors.sidebarBg;
+    if (spec.sidebarBleed && stripe && sideColumns === 0 && isSideColumn(node)) {
+      next.page = stripe;
       sideColumns += 1;
     }
     if (typeof props.style?.color === 'string') next.ink = props.style.color;
@@ -112,11 +140,16 @@ function drawnTexts(templateId: string, primaryColor?: string): DrawnText[] {
     if (key) {
       next.field = key.replace(/^field\//, '').replace(/^(item|highlight)\/([^/]+)\/[^/]+\//, '$1/$2/');
     }
+    const dots = [props.children].flat(2).flatMap((child) => {
+      const style = isValidElement(child) ? (child.props as { style?: Record<string, unknown> }).style : undefined;
+      return style?.width === 5.5 && style.height === 5.5 ? [String(style.backgroundColor)] : [];
+    });
+    if (next.field === 'item/skills/visual' && dots.length === 5) levels.push({ fill: dots[0], track: dots[4], paper: next.box ?? next.page });
     walk(props.children, next);
   };
   walk(root, { ink: '#000000', page: '#ffffff', field: 'untagged' });
-  assert.equal(sideColumns, spec.sidebarBleed && spec.colors.sidebarBg ? 1 : 0, 'full-height side columns found');
-  return texts;
+  assert.equal(sideColumns, spec.sidebarBleed && stripe ? 1 : 0, 'full-height side columns found');
+  return { texts, levels };
 }
 
 /** The name and the section headings are large or bold display text. */
@@ -136,19 +169,41 @@ for (const templateId of Object.keys(TEMPLATE_SPECS)) {
   });
 }
 
-/** Templates with the name, the job title or the contacts on a band in the accent colour. */
-const BAND_TEMPLATES = Object.values(TEMPLATE_SPECS)
-  .filter(({ headerStyle }) => ['solid-band', 'photo-band-overlap', 'photo-band-photo-left', 'photo-diagonal'].includes(headerStyle))
-  .map(({ id }) => id);
+/** The accents the design panel offers, read from its source: `lib` must not import a feature. */
+const PANEL_ACCENTS =
+  readFileSync(new URL('../../../features/cv-workbench/components/design/design-colors.ts', import.meta.url), 'utf8').match(/#[0-9a-f]{6}/gi) ?? [];
 
-for (const templateId of BAND_TEMPLATES) {
-  test(`${templateId}: the band can be read in any accent colour a person picks`, () => {
-    for (const pick of ['#d97706', '#e07a2f', '#ef4444', '#10b981', '#3b82f6', '#7f9a7e', '#1e2f45', '#f6dfe4', '#facc15']) {
-      const pale = drawnTexts(templateId, pick)
-        .filter(({ field, paper }) => field.startsWith('header/') && paper === pick)
-        .filter(({ ink, paper }) => contrastRatio(ink, paper) < 4.5)
-        .map(({ field, ink }) => `${field}: ${ink} on ${pick}`);
-      assert.deepEqual([...new Set(pale)], []);
-    }
+/** Accents a person can also type: middle tones, pure and pale yellow, very pale, near-black, black, middle grey. */
+const OTHER_ACCENTS = ['#10b981', '#d97706', '#ef4444', '#3b82f6', '#7f9a7e', '#facc15', '#ffff00', '#fef08a', '#f6dfe4', '#fefcfc', '#0b0b0f', '#000000', '#777777'];
+
+const OWN_ACCENTS = [...new Set([...PANEL_ACCENTS.map((hex) => hex.toLowerCase()), ...OTHER_ACCENTS])];
+
+for (const templateId of Object.keys(TEMPLATE_SPECS)) {
+  test(`${templateId}: every text can be read in any accent colour a person picks`, () => {
+    assert.ok(PANEL_ACCENTS.length >= 8, 'the accents of the design panel were not found');
+    const pale = OWN_ACCENTS.flatMap((pick) =>
+      drawnTexts(templateId, pick)
+        .map((text) => ({ ...text, ratio: contrastRatio(text.ink, text.paper) }))
+        .filter(({ field, ratio }) => ratio < minimumFor(field))
+        .map(({ field, ink, paper, ratio }) => `${pick} ${field}: ${ink} on ${paper} is ${ratio.toFixed(2)}`)
+    );
+    assert.deepEqual([...new Set(pale)], []);
+  });
+}
+
+/** The filled part of a skill level has to stand out from the empty part by 2:1, or as much as in the template's own colours. */
+for (const templateId of Object.keys(TEMPLATE_SPECS)) {
+  test(`${templateId}: the level of a skill can be read in any accent colour a person picks`, () => {
+    const [own] = drawnLevels(templateId);
+    assert.ok(own, 'no skill level found');
+    const minimum = Math.min(2, contrastRatio(own.fill, own.track));
+    const unclear = OWN_ACCENTS.flatMap((pick) => {
+      const levels = drawnLevels(templateId, pick);
+      assert.ok(levels.length > 0, `no skill level found with ${pick}`);
+      return levels
+        .filter(({ fill, track, paper }) => contrastRatio(fill, track) < minimum || contrastRatio(fill, paper) <= contrastRatio(track, paper))
+        .map(({ fill, track, paper }) => `${pick}: ${fill} beside ${track} on ${paper} is ${contrastRatio(fill, track).toFixed(2)}, minimum ${minimum.toFixed(2)}`);
+    });
+    assert.deepEqual([...new Set(unclear)], []);
   });
 }

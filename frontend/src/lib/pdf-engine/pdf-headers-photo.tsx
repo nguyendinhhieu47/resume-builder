@@ -232,7 +232,7 @@ function splitSidebar(input: BuildPhotoHeaderInput): React.ReactElement {
   const { cv, spec, palette, contactItems, baseFs, fontCategory, availableWidthPt } = input;
   const side = sidebarColors(palette);
   const size = Math.min(spec.avatarSizePt ?? 80, availableWidthPt);
-  const avatar = photoAvatar(cv, spec, size, { color: side.accentInk, width: spec.sidebarBleed ? 0 : 1 });
+  const avatar = photoAvatar(cv, spec, size, { color: palette.sidebarRule || palette.hdrRule, width: spec.sidebarBleed ? 0 : 1 });
   return header(
     <View style={{ marginBottom: 12 }}>
       {avatar ? <View style={{ alignItems: 'center', marginBottom: 12 }}>{avatar}</View> : null}
@@ -274,7 +274,7 @@ function splitMain(input: BuildPhotoHeaderInput): React.ReactElement {
       })}
       {titleEl(cv, {
         fs: baseFs + (upper ? 0 : 0.5),
-        color: upper ? palette.hdrRule : palette.subInk,
+        color: upper ? palette.accentInk : palette.subInk,
         bg: palette.pageBg,
         fontCategory,
         uppercase: upper,

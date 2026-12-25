@@ -13,6 +13,7 @@ import { pdfFieldKeys, tagPdfField, type PdfFieldStyleMeta } from './page-map';
 import { isPhotoHeadingStyle, renderPhotoHeading } from './pdf-headings-photo';
 import { isLightHex, type TemplateHeadingStyle } from './template-specs';
 import { starPolygonPoints } from './photo-shapes';
+import { headingInkOn, readableShade } from './template-colors';
 
 export interface SectionHeadingProps {
   title: string;
@@ -33,6 +34,8 @@ export interface SectionHeadingProps {
   bgColor?: string;
   /** Fixed second colour (two-tone templates), used by `underline-short`. */
   secondAccent?: string;
+  /** Colour of bands, bars and dots; the ink of the title when left out. */
+  headingFill?: string;
 }
 
 export function SectionHeading({
@@ -52,6 +55,7 @@ export function SectionHeading({
   fontCategory = 'sans',
   bgColor = '#ffffff',
   secondAccent,
+  headingFill = secTitleInk,
 }: SectionHeadingProps): React.ReactElement {
   const topMargin = insideCard ? 0 : isCompact ? 6 : 9;
   const isTerminal = headingStyle === 'terminal' || tpl === 'terminal-noir';
@@ -123,6 +127,7 @@ export function SectionHeading({
       secFs,
       secRule,
       secTitleInk,
+      headingFill,
       bgColor: bgColor ?? '#ffffff',
       topMargin,
       secondAccent,
@@ -131,8 +136,8 @@ export function SectionHeading({
   }
 
   if (headingStyle === 'solid-bar') {
-    const barBg = secTitleInk;
-    const textInk = isLightHex(barBg) ? '#09090b' : '#ffffff';
+    const barBg = headingFill;
+    const textInk = headingInkOn(barBg, '#09090b');
     return (
       <View
         wrap={false}
@@ -158,9 +163,9 @@ export function SectionHeading({
   }
 
   if (headingStyle === 'card-legend') {
-    const badgeInk = isLightHex(secRule) ? secTitleInk : '#ffffff';
-    const badgeBg = isLightHex(secRule) ? pillBg : secTitleInk;
-    const textColor = isLightHex(secRule) ? secTitleInk : badgeInk;
+    const isPaleBadge = isLightHex(secRule);
+    const badgeBg = isPaleBadge ? pillBg : headingFill;
+    const textColor = isPaleBadge ? readableShade(secTitleInk, badgeBg, 3) : headingInkOn(badgeBg, '#ffffff');
     return (
       <View wrap={false} style={{ flexDirection: 'row', marginBottom: 5 }}>
         <View
@@ -200,7 +205,7 @@ export function SectionHeading({
             {
               fontSize: secFs - 0.5,
               fontWeight: 'bold',
-              color: pillInk,
+              color: readableShade(pillInk, pillBg, 3),
               letterSpacing: 0.5,
             },
             pillBg
@@ -218,7 +223,7 @@ export function SectionHeading({
           marginTop: topMargin,
           marginBottom: 5,
           borderLeftWidth: 2.5,
-          borderColor: secTitleInk,
+          borderColor: headingFill,
           paddingLeft: 6,
         }}
       >
@@ -255,7 +260,7 @@ export function SectionHeading({
           {
             fontSize: secFs,
             fontWeight: 'bold',
-            color: pillInk,
+            color: readableShade(pillInk, bgColor, 3),
             letterSpacing: 0.6,
           },
           bgColor

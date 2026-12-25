@@ -9,7 +9,7 @@ import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contrac
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
 import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
 import { registerWorkspaceCleanupHook, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
-import type { WorkOwner } from '../../../lib/workspace/work-owner.ts';
+import { isSamePerson, type WorkOwner } from '../../../lib/workspace/work-owner.ts';
 import type { ChatProposal } from './ai-proposal.ts';
 import { loadChat, saveChat, type ChatMessage } from './chat-history-store.ts';
 import { ChatFailure, type ChatNotice } from './chat-stream.ts';
@@ -80,13 +80,6 @@ export class ChatSession {
     this.owner = owner;
     this.scope = owner.scope();
     this.state = { ...EMPTY, messages: loadChat(key, this.scope) };
-  }
-
-  /** Whether `owner`, who has the CV open, is the person of this chat. */
-  isOf(owner: WorkOwner): boolean {
-    if (owner === this.owner) return true;
-    const { prefix } = owner.scope();
-    return prefix !== '' && prefix === this.owner.scope().prefix;
   }
 
   getState = (): ChatState => this.state;
@@ -261,10 +254,10 @@ export class ChatSession {
 export function chatSession(docKey: string, owner: WorkOwner): ChatSession {
   const id = resolveMigratedDocumentId(docKey);
   const open = sessions.get(id);
-  if (open?.isOf(owner)) return open;
+  if (open && isSamePerson(open.owner, owner)) return open;
   open?.leave();
   for (const [key, session] of sessions) {
-    if (session === open || resolveMigratedDocumentId(key) !== id || !session.isOf(owner)) continue;
+    if (session === open || resolveMigratedDocumentId(key) !== id || !isSamePerson(session.owner, owner)) continue;
     sessions.delete(key);
     session.key = id;
     sessions.set(id, session);
