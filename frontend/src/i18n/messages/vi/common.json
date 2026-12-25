@@ -100,15 +100,8 @@
     "coverLetterDesc": "Viết thư xin việc đồng bộ cùng CV và xuất trực tiếp ra file PDF sắc nét."
   },
   "general": {
-    "savedLocally": "Đã lưu nội bộ",
-    "saving": "Đang lưu...",
-    "history": "Lịch sử",
-    "exportPdf": "Xuất PDF",
     "cancel": "Hủy",
-    "confirm": "Xác nhận",
-    "back": "Quay lại",
     "loading": "Đang tải...",
-    "atsScore": "Điểm ATS",
     "notFound": "Không tìm thấy trang này.",
     "pageError": "Trang này gặp lỗi.",
     "builderError": "Trình soạn CV gặp lỗi.",
