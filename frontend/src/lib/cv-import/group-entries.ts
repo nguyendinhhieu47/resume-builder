@@ -181,7 +181,9 @@ class SectionGrouper {
       const nextStart = next === part.length ? next : next - this.countLead(part, anchor + 1, next, this.areNamesAbove() || this.isNextHead(part.slice(anchor + 1, next), head) ? 0 : this.missing(head));
       const rest = part.slice(anchor + 1, nextStart);
       const below = this.takeNames(rest, head);
-      const body = toBody(rest.slice(below.length), this.maxWidth);
+      const done = rest.slice(below.length);
+      const undated = below.length === 0 ? this.findSameShape(done, names) : done.length;
+      const body = toBody(done.slice(0, undated), this.maxWidth);
       const notes = [...intro.map(({ text }) => text), ...(isDuration(beside) ? [beside] : [])];
 
       this.add({
@@ -191,8 +193,31 @@ class SectionGrouper {
         datedText: part[anchor].text,
         body: [...notes.map((text) => ({ text, isBullet: false })), ...body],
       });
+      for (let from = undated; from < done.length; ) {
+        const more = done.slice(from + names.length);
+        const end = from + names.length + this.findSameShape(more, names);
+        this.readUndated(done.slice(from, end));
+        from = end;
+      }
       start = nextStart;
     });
+  }
+
+  /**
+   * Where a job without dates starts below the bullets of one with dates: its names have the same
+   * kinds in the same order. Anything less may be the work of the job above, so it stays there.
+   */
+  private findSameShape(lines: readonly Line[], names: readonly Line[]): number {
+    const kinds = names.map(({ text }) => this.reader.kindOf(text));
+    if (kinds.length < this.reader.slots || kinds.includes(null)) return lines.length;
+    const found = lines.findIndex((line, index) => {
+      if (lines[index - 1]?.kind !== 'bullet' || wrapOf(lines[index - 1], line, this.maxWidth) !== 'no') return false;
+      const next = lines[index + kinds.length];
+      if (next && next.kind !== 'bullet') return false;
+      const block = lines.slice(index, index + kinds.length);
+      return block.length === kinds.length && block.every((item, at) => item.kind === 'text' && this.isName(item) && this.reader.kindOf(item.text) === kinds[at]);
+    });
+    return found < 0 ? lines.length : found;
   }
 
   /** Dates without a name belong to the entry they stand in: a project inside a job. */

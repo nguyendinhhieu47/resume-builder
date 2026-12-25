@@ -352,3 +352,28 @@ describe('a remark on a school is no name of the next one', () => {
     assert.deepEqual(schoolsOf('Honours Bachelor of Science\nLakeside University\n2010 - 2014').map((entry) => entry.slice(0, 2)), [['Honours Bachelor of Science', 'Lakeside University']]);
   });
 });
+
+describe('a job without dates after one with dates', () => {
+  const FIRST = 'Kế toán\nCông ty TNHH Gió Biển\n2018 - 2022\n• Báo cáo thuế';
+  const names = (body: string) =>
+    parse('Kinh nghiệm làm việc', body).content.experience.map((job) => [job.position, job.company, job.startDate, job.highlights]);
+
+  it('is a job when its names have the form of the one before', () => {
+    const last = ['Cộng tác viên', 'Trung tâm Anh ngữ Bình Minh', '', ['Dạy kèm']];
+    const first = ['Kế toán', 'Công ty TNHH Gió Biển', '2018', ['Báo cáo thuế']];
+    assert.deepEqual(names(`${FIRST}\nCộng tác viên\nTrung tâm Anh ngữ Bình Minh\n• Dạy kèm`), [first, last]);
+    assert.deepEqual(names(`${FIRST}\nCộng tác viên\nTrung tâm Anh ngữ Bình Minh`), [first, [...last.slice(0, 3), []]]);
+    assert.deepEqual(names(`${FIRST}\nCộng tác viên\nTrung tâm Anh ngữ Bình Minh\n• Dạy kèm\nPhục vụ\nNhà hàng Sao Biển\n• Bưng bê`), [first, last, ['Phục vụ', 'Nhà hàng Sao Biển', '', ['Bưng bê']]]);
+    // Between two with dates.
+    assert.deepEqual(names(`${FIRST}\nCộng tác viên\nTrung tâm Anh ngữ Bình Minh\n• Dạy kèm\nThủ kho\nCông ty CP Hoa Phượng\n2016 - 2018\n• Kiểm kê`), [
+      first, last, ['Thủ kho', 'Công ty CP Hoa Phượng', '2016', ['Kiểm kê']],
+    ]);
+  });
+
+  it('is left with the job above when the sign is not safe', () => {
+    for (const rest of ['Trung tâm Anh ngữ Bình Minh\n• Dạy kèm', 'Cộng tác viên\n• Dạy kèm', 'Trung tâm Anh ngữ Bình Minh\nCộng tác viên\n• Dạy kèm', 'Hoa Sen\nVận hành\n• Dạy kèm']) {
+      assert.equal(names(`${FIRST}\n${rest}`).length, 1, rest);
+      assert.deepEqual(vanished('Kinh nghiệm làm việc', `${FIRST}\n${rest}`), []);
+    }
+  });
+});
