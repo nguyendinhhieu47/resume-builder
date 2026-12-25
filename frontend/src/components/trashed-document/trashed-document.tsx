@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, ArchiveRestore } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -31,14 +31,17 @@ function useRestore({ documentId, getOwner, onRestored }: TrashedBannerProps) {
   const t = useTranslations('common.trashed');
   const tCommon = useTranslations('common.workspace');
   const [isRestoring, setRestoring] = useState(false);
+  /** The message about the last try, which must not stay next to a restored document. */
+  const failure = useRef<string>(undefined);
 
   const restore = async () => {
     setRestoring(true);
+    if (failure.current) snackbars.close(failure.current);
     try {
       await restoreWorkspaceDocument(documentId, getOwner());
       onRestored();
     } catch (error) {
-      snackbars.add({ text: t(isGuestFull(error) ? 'guestFull' : 'restoreFailed'), closeLabel: tCommon('close') });
+      failure.current = snackbars.add({ text: t(isGuestFull(error) ? 'guestFull' : 'restoreFailed'), closeLabel: tCommon('close') });
     } finally {
       setRestoring(false);
     }
