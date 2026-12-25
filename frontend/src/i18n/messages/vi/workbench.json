@@ -317,6 +317,7 @@
     "nothingToApply": "CV đã có sẵn nội dung này nên không có gì để áp dụng.",
     "cannotApply": "Đề xuất này bị lỗi nên không áp dụng được. Hãy hỏi lại AI.",
     "hasExamples": "Câu này do bộ quy tắc có sẵn viết theo mẫu. Hãy thay [số liệu] bằng con số thật của bạn và bỏ những ý không đúng.",
+    "isModelText": "Nội dung này do bộ quy tắc có sẵn viết theo mẫu. Hãy sửa hoặc bỏ những ý không đúng với bạn.",
     "jobPostAttached": "Tin tuyển dụng bạn đã thêm sẽ được lưu kèm.",
     "undoPartly": "Phần đã sửa hoặc xóa sau đó được giữ nguyên. Bản gốc nằm trên thẻ đề xuất.",
     "reworkedLeft": "Phần này do AI thêm và bạn đã sửa nên vẫn còn trong CV.",

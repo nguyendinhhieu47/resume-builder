@@ -13,7 +13,7 @@ export const saidOf = (texts: readonly (string | null | undefined)[] | null | un
   (texts ?? []).filter(said);
 
 /** Chosen from a list or set by EzCV: they say nothing by themselves. */
-const NOT_TYPED = new Set(['id', 'category', 'proficiency', 'fluency', 'icon']);
+const NOT_TYPED = new Set(['id', 'category', 'proficiency', 'fluency', 'network', 'icon']);
 
 /** Whether anything has been typed in an entry. */
 export function hasContent(entry: object): boolean {
@@ -52,6 +52,6 @@ interface Period {
 /** "2020 – 2022". What has a start and no end is still going on; without any date there is nothing to print. */
 export function periodText({ startDate, endDate, isCurrentRole }: Period, present: string): string {
   const start = startDate?.trim();
-  const end = isCurrentRole ? present : endDate?.trim() || (start ? present : '');
-  return [start, end].filter(Boolean).join(' – ');
+  const end = isCurrentRole ? '' : endDate?.trim();
+  return start ? `${start} – ${end || present}` : (end ?? '');
 }

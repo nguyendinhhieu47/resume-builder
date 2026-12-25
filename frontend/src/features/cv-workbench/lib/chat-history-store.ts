@@ -23,6 +23,8 @@ export interface ChatMessage extends AiChatMessage {
   notice?: ChatNotice;
   /** The provider that was asked, when the built-in rules answered in its place. */
   insteadOf?: AiProvider;
+  /** It quotes a sentence that the built-in rules wrote from a model. */
+  isModelText?: boolean;
 }
 
 type ChatMap = Record<string, ChatMessage[]>;

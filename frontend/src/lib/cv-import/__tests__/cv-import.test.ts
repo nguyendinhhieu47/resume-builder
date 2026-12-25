@@ -344,6 +344,36 @@ test('extractEmbeddedEzcvData extracts FlateDecode forme-data.json from Forme PD
   assert.equal(await extractEmbeddedEzcvData(nonFormePdf), null);
 });
 
+test('extractEmbeddedEzcvData keeps the last byte of the data when it looks like the end of a line', async () => {
+  let payload: object;
+  let data: Buffer;
+  let count = 0;
+  do {
+    payload = { format: 'ezcv-resume', content: { personalInfo: { fullName: 'a'.repeat(++count) } } };
+    data = deflateSync(Buffer.from(JSON.stringify(payload), 'utf-8'));
+  } while (data.at(-1) !== 0x0d);
+
+  const pdfWith = (length: string, lineEnd = '\n') =>
+    new Uint8Array(
+      Buffer.concat([
+        Buffer.from(
+          '%PDF-1.7\n1 0 obj\n<< /Type /Filespec /F (forme-data.json) /EF << /F 2 0 R >> >>\nendobj\n' +
+            `2 0 obj\n<< /Type /EmbeddedFile ${length} /Filter /FlateDecode >>\nstream\n`,
+          'latin1'
+        ),
+        data,
+        Buffer.from(`${lineEnd}endstream\nendobj\n3 0 obj\n${data.length}\nendobj\n%%EOF`, 'latin1'),
+      ])
+    );
+  assert.deepEqual(await extractEmbeddedEzcvData(pdfWith(`/Length ${data.length}`)), payload, 'length in place');
+  assert.deepEqual(await extractEmbeddedEzcvData(pdfWith('/Length 3 0 R')), payload, 'length in an object of its own');
+  assert.deepEqual(await extractEmbeddedEzcvData(pdfWith(`/Length ${data.length}`, '')), payload, 'no line end');
+  // A length that is wrong or missing: the end of the stream is looked for, as before.
+  assert.deepEqual(await extractEmbeddedEzcvData(pdfWith('/Length 7', '\r\n')), payload, 'wrong length');
+  assert.deepEqual(await extractEmbeddedEzcvData(pdfWith('/Length 9 0 R', '\r\n')), payload, 'length not found');
+  assert.deepEqual(await extractEmbeddedEzcvData(pdfWith('', '\r\n')), payload, 'no length');
+});
+
 test('reconstructPdfPageLines + parseResumeText matches EzCV Harvard ATS PDF geometry accurately', () => {
   const page1: PositionedPdfSpan[] = [
     { x: 200, y: 777, width: 195, height: 19, text: 'NGUYEN DINH HIEU' },

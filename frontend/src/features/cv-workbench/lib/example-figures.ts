@@ -2,7 +2,8 @@
  * @file example-figures.ts
  * @description The built-in rules, which answer when no AI is connected, turn a line of the CV into
  * a model sentence with figures they make up ("improving throughput by 35%"). A person could apply
- * that without noticing. So a figure that is not in their own line becomes a gap for them to fill in.
+ * that without noticing. So a figure that is not in their own line becomes a gap for them to fill in,
+ * and every text that is not from their CV is marked as a model.
  */
 
 import type { AiChatEvent } from '../../../contracts/ai.contract.ts';
@@ -60,19 +61,23 @@ export async function* withoutInventedFigures(
     // Lines that were not rewritten, ids and dates are those of the CV.
     const kept = new Set([...own, ...textsIn(proposal.before)]);
     let hasExamples = false;
+    let isModelText = false;
     const payload = Object.fromEntries(
       Object.entries(proposal.payload).map(([key, value]) => {
         // Only a line of a job or a project is a rewrite of the line that was asked about.
         const known = proposal.kind === 'patch_content' && Array.isArray(value) ? inLine : inCv;
         const checked = mapTexts(value, (text) => {
-          const next = kept.has(text) ? text : fill(text, known);
+          if (kept.has(text)) return text;
+          const next = fill(text, known);
           hasExamples ||= next !== text;
+          // The settings of the page are no text.
+          isModelText ||= proposal.kind !== 'update_design';
           return next;
         });
         return [key, checked];
       }),
     );
-    return hasExamples ? { ...proposal, payload, hasExamples } : proposal;
+    return { ...proposal, payload, hasExamples: hasExamples || undefined, isModelText: isModelText || undefined };
   };
 
   /** The line that is still coming in: a figure can arrive in two pieces. */

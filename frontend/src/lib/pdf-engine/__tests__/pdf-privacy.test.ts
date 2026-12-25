@@ -276,4 +276,42 @@ describe("one's own PDF imported again", () => {
       assert.equal((await readPdf(await bytesOf(second.blob))).text, (await readPdf(file)).text);
     });
   }
+
+  it('has every half-filled entry that its pages show', async () => {
+    const entry = () => ({ id: crypto.randomUUID(), hidden: false });
+    const job = () => ({ ...entry(), position: '', company: '', startDate: '', endDate: null, isCurrentRole: false, highlights: [] });
+    const content = {
+      ...MARKED.content,
+      profiles: [],
+      experience: [{ ...job(), location: 'Only Place' }, { ...job(), startDate: '2001', endDate: '2002' }, { ...job(), highlights: ['Only bullet'] }],
+      education: [
+        { ...entry(), institution: '', degree: '', field: '', startDate: '2003', endDate: '2004', highlights: [] },
+        { ...entry(), institution: '', degree: '', field: '', startDate: '', endDate: null, gpa: '3.75', highlights: [] },
+      ],
+      projects: [{ ...entry(), name: '', description: '', technologies: ['OnlyTool'], highlights: [] }, { ...entry(), name: '', description: '', url: 'https://only.example', technologies: [], highlights: [] }],
+      skills: [{ ...entry(), name: '', category: 'General', keywords: ['OnlySkill'] }],
+      languages: [],
+      certifications: [
+        { ...entry(), title: '', issuer: 'Only Issuer', date: '' },
+        { ...entry(), title: '', issuer: '', date: '2005' },
+        { ...entry(), title: '', issuer: '', date: '', description: 'Only description' },
+      ],
+      awards: [],
+      interests: [{ ...entry(), name: '', keywords: ['OnlyInterest'] }],
+      volunteer: [{ ...job(), organization: 'Only Charity' }],
+      references: [{ ...entry(), name: '', position: '', company: 'Only Referee' }],
+    } as unknown as CvDetail['content'];
+    const cv = { ...MARKED, templateId: 'harvard-ats-clean', designConfig: { ...MARKED.designConfig!, sectionOrder: undefined }, content };
+    const file = await bytesOf((await generateResumePdfWithPageMap(cv, cvPdfLabels(cv, 'en'))).blob);
+    const { text } = await readPdf(file);
+    for (const word of ['Only Place', '2001', 'Only bullet', '2003', '3.75', 'OnlyTool', 'OnlySkill', 'Only Issuer', '2005', 'Only description', 'OnlyInterest', 'Only Charity', 'Only Referee']) {
+      assert.ok(squash(text).includes(squash(word)), `${word} is on the page`);
+    }
+    const draft = parseJsonResume(JSON.stringify(await extractEmbeddedEzcvData(file)), 'file name');
+    const again = { ...MARKED, ...draft } as CvDetail;
+    const second = await generateResumePdfWithPageMap(again, cvPdfLabels(again, 'en'));
+    assert.equal((await readPdf(await bytesOf(second.blob))).text, text);
+    assert.equal(draft.content.interests?.[0].name, '');
+    assert.equal(draft.content.skills[0].name, '');
+  });
 });

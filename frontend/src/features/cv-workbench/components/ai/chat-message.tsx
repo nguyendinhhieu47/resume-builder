@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useRef } from 'react';
-import { CheckCheck, CircleAlert, FileText, Info, OctagonPause, Wrench } from 'lucide-react';
+import { CheckCheck, CircleAlert, FileText, Info, OctagonPause, TriangleAlert, Wrench } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
@@ -91,7 +91,7 @@ function Proposals({ message, cv, hasJobPost, assistant }: Omit<ChatMessageProps
 
 export function ChatMessage({ message, isRunning, cv, hasJobPost, assistant }: ChatMessageProps) {
   const t = useTranslations('workbench.ai');
-  const { role, text, attachments, toolSteps, proposals, stopped, insteadOf } = message;
+  const { role, text, attachments, toolSteps, proposals, stopped, insteadOf, isModelText } = message;
   // Chats from before notices existed only know that they stopped.
   const notice = message.notice ?? (stopped ? 'stopped' : undefined);
   const lines = useMemo(() => parseMessage(text), [text]);
@@ -143,6 +143,14 @@ export function ChatMessage({ message, isRunning, cv, hasJobPost, assistant }: C
         <p className={styles.notice} data-status="neutral">
           <Info aria-hidden="true" />
           {t('answeredInstead', { provider: t(PROVIDER_LABELS[insteadOf]) })}
+        </p>
+      ) : null}
+
+      {/* Each proposal says so itself. */}
+      {isModelText && !proposals?.length ? (
+        <p className={styles.notice} data-status="neutral">
+          <TriangleAlert aria-hidden="true" />
+          {t('isModelText')}
         </p>
       ) : null}
 
