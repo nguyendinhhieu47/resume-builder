@@ -5,6 +5,7 @@
 import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
+import { snackbars } from '@/components/snackbar';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { isTemplate, useAiRequest } from '@/features/ai-credits';
 import { getWorkspaceScope, WORKSPACE_KEYS } from '@/lib/workspace-store';
@@ -35,6 +36,17 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
 
   /** What drafts and the template put in the letter: nothing the person wrote. */
   const written = useRef<string[]>([]);
+  /** The message about the last draft; its action would undo or replace a newer one. */
+  const draftMessage = useRef<string | null>(null);
+
+  const closeDraftMessage = () => {
+    if (draftMessage.current) snackbars.close(draftMessage.current);
+    draftMessage.current = null;
+  };
+  const tellDraft = (message: string, action: { label: string; onAction: () => void }) => {
+    closeDraftMessage();
+    draftMessage.current = notify(message, action);
+  };
 
   // Going back swaps the two texts, so neither is ever lost.
   const replaceParagraphs = (paragraphs: string[], message: string) => {
@@ -42,7 +54,7 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     if (!before) return;
     change((letter) => withContent(letter, { paragraphs }));
     setReplaced(before);
-    notify(message, { label: t('undo'), onAction: () => replaceParagraphs(before, t('textRestored')) });
+    tellDraft(message, { label: t('undo'), onAction: () => replaceParagraphs(before, t('textRestored')) });
   };
 
   const fillIn = (paragraphs: string[], message: string) => {
@@ -65,6 +77,7 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     // The request would start a guest session in place of the author's.
     if (!session || isDrafting || !requireAuthor()) return;
     setShortened(false);
+    closeDraftMessage();
     // The server would answer with one fixed text; the template says it is one.
     const fillInstead = () => fillTemplate(t('templateNoAi'));
     if (choice.settings.provider === 'builtin' && !choice.isUndecided) return fillInstead();
@@ -79,7 +92,7 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
       return fillIn(draft.paragraphs, t('draftDone'));
     }
     // The panel says what went wrong; the letter stays as it is unless the person wants the template.
-    if (requireAuthor()) notify(t('draftFailed'), { label: t('useTemplate'), onAction: () => fillTemplate() });
+    if (requireAuthor()) tellDraft(t('draftFailed'), { label: t('useTemplate'), onAction: () => fillTemplate() });
   };
 
   const addParagraph = () =>

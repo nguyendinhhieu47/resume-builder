@@ -74,6 +74,7 @@ export function useCoverLetter() {
         onAction: action?.onAction,
       });
       if (action) session.current?.snackbarIds.push(id);
+      return id;
     },
     [t],
   );
