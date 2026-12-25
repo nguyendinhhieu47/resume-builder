@@ -3,6 +3,7 @@
 
   position: relative;
   min-width: 0;
+  scroll-margin-block: 24px;
 }
 
 .media {

@@ -12,6 +12,7 @@ import { useShallowQueryParam } from '@/lib/url-state';
 
 import { useSearchParam } from '../../hooks/use-search-param';
 import { useTemplateText } from '../../hooks/use-template-text';
+import { returnToCard } from '../../lib/return-to-card';
 import { countByStyle } from '../../lib/template-counts';
 import { filterTemplates, TEMPLATE_STYLE_FILTERS } from '../../lib/template-filter';
 import { RESUME_TEMPLATES, type CvTemplate } from '../../lib/templates';
@@ -129,10 +130,7 @@ export function TemplateGallery({ variant = 'public', initialCategory }: Templat
               details.isOpen ? (
                 <TemplateDetailsLoading
                   name={textOf(details.template).name}
-                  onClose={() => {
-                    closeDetails();
-                    openerRef.current?.focus();
-                  }}
+                  onClose={() => returnToCard(closeDetails, openerRef.current)}
                 />
               ) : null
             }

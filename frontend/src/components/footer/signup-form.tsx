@@ -23,6 +23,7 @@ export function SignupForm({ onSubscribe }: SignupFormProps) {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (state === 'sending') return;
     const email = inputRef.current?.value.trim() ?? '';
     if (!EMAIL.test(email)) {
       setState('invalid');
@@ -57,6 +58,8 @@ export function SignupForm({ onSubscribe }: SignupFormProps) {
           placeholder={t('placeholder')}
           aria-invalid={state === 'invalid' || undefined}
           aria-describedby={`${id}-message`}
+          // What is being sent stays as it is, and typing does not free the button.
+          readOnly={state === 'sending'}
           onChange={() => setState('idle')}
         />
         <NativeButton type="submit" isLoading={state === 'sending'}>

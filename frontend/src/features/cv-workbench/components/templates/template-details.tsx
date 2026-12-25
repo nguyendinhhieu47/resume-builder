@@ -19,6 +19,7 @@ import type { NewResumeStartMode } from '@/lib/workspace/create-resume';
 import { useCreateFromTemplate } from '../../hooks/use-create-from-template';
 import { usePanelFit } from '../../hooks/use-panel-fit';
 import { useTemplateText } from '../../hooks/use-template-text';
+import { returnToCard } from '../../lib/return-to-card';
 import type { CvTemplate } from '../../lib/templates';
 import styles from './template-details.module.css';
 import { TemplateFeatures, TemplatePreview } from './template-facts';
@@ -182,10 +183,7 @@ function DetailsPanel({
     titleRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const close = () => {
-    onClose();
-    openerRef.current?.focus();
-  };
+  const close = () => returnToCard(onClose, openerRef.current);
   const closeOnEscape = (event: KeyboardEvent) => {
     if (event.key === 'Escape') close();
   };
