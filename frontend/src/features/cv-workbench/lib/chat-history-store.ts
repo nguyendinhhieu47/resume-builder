@@ -33,6 +33,15 @@ export function loadChat(docKey: string, scope = getWorkspaceScope()): ChatMessa
   return Array.isArray(chat) ? chat : [];
 }
 
+/**
+ * Another tab emptied the chat that has `messages` here, and may have begun anew. A chat that only
+ * made room (see spare-room.ts) is gone from the storage or still has some of them.
+ */
+export function wasCleared(docKey: string, scope: WorkspaceScope, messages: ChatMessage[]): boolean {
+  const chat = readMap(scope)[resolveMigratedDocumentId(docKey)];
+  return Array.isArray(chat) && !chat.some(({ id }) => messages.some((m) => m.id === id));
+}
+
 /** The last messages, and of the older ones those that are still needed. */
 const kept = (messages: ChatMessage[], limit: number) =>
   messages.filter((message, i) => i >= messages.length - limit || holdsOriginal(message));
