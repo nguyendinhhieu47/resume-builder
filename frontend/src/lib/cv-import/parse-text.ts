@@ -13,6 +13,7 @@ import {
   sanitizeImportedCvContent,
   type ImportedCvDraft,
 } from './normalize-cv.ts';
+import { isTableHeader, joinHeaderCells } from './field-labels.ts';
 import { parseEducationSection, parseExperienceSection, parseVolunteerSection } from './parse-entries.ts';
 import { parseHeaderLines } from './parse-header.ts';
 import { parseLanguagesSection, withoutKnownLevel } from './parse-languages.ts';
@@ -37,16 +38,20 @@ interface CvSections {
   unknown: string[];
   /** The lines under a known heading, for the review. The top is accounted for word by word. */
   text: string[];
+  /** The rows under the names of columns: which cell is what is a guess, so the person looks at them. */
+  tables: string[];
 }
 
 function splitSections(lines: readonly string[]): CvSections {
-  const result: CvSections = { top: [], sections: new Map(), unknown: [], text: [] };
+  const result: CvSections = { top: [], sections: new Map(), unknown: [], text: [], tables: [] };
   let current: SectionKind | 'unknown' | null = null;
+  let isInTable = false;
   findHeadings(lines).forEach((role, index) => {
     const line = lines[index];
     if (role === 'title') return;
     if (role !== null) {
       current = role;
+      isInTable = false;
       if (role === 'unknown') result.unknown.push(plainText(line));
       else if (!result.sections.has(role)) result.sections.set(role, []);
       return;
@@ -59,6 +64,11 @@ function splitSections(lines: readonly string[]): CvSections {
       result.top.push(line);
       return;
     }
+    if (isTableHeader(line)) {
+      isInTable = true;
+      return;
+    }
+    if (isInTable) result.tables.push(plainText(line));
     if (current !== 'contact') result.text.push(line);
     result.sections.get(current)?.push(line);
   });
@@ -83,13 +93,13 @@ export function parseResumeText(
     fallbackTitle: rawOptions.fallbackTitle && cleanText(rawOptions.fallbackTitle),
     links: rawOptions.links?.map(cleanText),
   };
-  const lines = joinBrokenPeriods(normalizeInputLines(cleanText(rawText)));
+  const lines = joinHeaderCells(joinBrokenPeriods(normalizeInputLines(cleanText(rawText))));
   const nonEmptyCount = lines.filter((l) => l.trim().length > 0).length;
   if (nonEmptyCount === 0) {
     throw new CvImportError('EMPTY_TEXT', 'Resume text is empty');
   }
 
-  const { top, sections: sectionBuckets, unknown, text } = splitSections(lines);
+  const { top, sections: sectionBuckets, unknown, text, tables } = splitSections(lines);
   const linesOf = (kind: SectionKind) => sectionBuckets.get(kind) ?? [];
 
   const header = parseHeaderLines(top, linesOf('contact'), options?.links);
@@ -136,7 +146,7 @@ export function parseResumeText(
     references: parseReferencesSection(linesOf('references')),
   });
 
-  const review = reviewImportedCv(content, [...text, ...(options?.margins ?? []).map(cleanText)], { unplaced: [...unplaced, ...unknown] });
+  const review = reviewImportedCv(content, [...text, ...(options?.margins ?? []).map(cleanText)], { unplaced: [...unplaced, ...unknown, ...tables] });
 
   const title =
     (content.personalInfo.fullName ? `${content.personalInfo.fullName} CV` : '') ||
