@@ -6,7 +6,7 @@
 
 import type { AiProvider } from '../../../contracts/ai.contract.ts';
 import { aiErrorMessage, type AiErrorMessage, type AiFailure, type CreditOutcome } from './ai-errors.ts';
-import { countsCredits, ezcvAccess, missingTrial, type CreditsView } from './ezcv-access.ts';
+import { countsCredits, ezcvAccess, missingTrial, restingFree, type CreditsView } from './ezcv-access.ts';
 
 export type AiNoteAction = 'buy' | 'register' | 'confirm' | 'useEzcv';
 
@@ -73,4 +73,14 @@ export function aiNote(facts: NoteFacts): AiNote | null {
   }
   const hasCredits = countsCredits(credits) && failure.code !== 'AI_NOT_CONFIGURED';
   return { ...aiErrorMessage(failure), credit: hasCredits ? failure.credit : undefined };
+}
+
+/** What to say beside the number of credits, which itself says when there are none, and how many free ones rest. */
+export function balanceNotes(credits: CreditsView): { note: AiNote | null; resting: number } {
+  const reason = aiNote({ provider: 'ezcv', hasKey: false, credits, failure: null });
+  return {
+    note: reason?.key === 'creditsExhausted' ? null : reason,
+    // `freePaused` says the same, and when they are back.
+    resting: reason?.key === 'freePaused' ? 0 : restingFree(credits.overview),
+  };
 }

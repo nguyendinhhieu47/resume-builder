@@ -156,7 +156,7 @@ type CreditGuard interface {
 **Interfaces:**
 - Consumes: Tasks 1, 3 and 5.
 
-- [ ] **Step 1: `/pricing`** as the spec lists it. Prices come from the API and are formatted per locale in đồng. Signed out → sign up and come back; unconfirmed → `/verify-email`. When the API is unreachable the page still shows what is free and says prices cannot be loaded. "Sắp mở bán" when `selling` is false.
+- [ ] **Step 1: `/pricing`** as the spec lists it. Prices come from the API and are formatted per locale in đồng. Signed out → sign up and come back; unconfirmed → `/verify-email`. When the API is unreachable the page still shows what is free and says prices cannot be loaded. "Hiện chưa mua được lượt." when `selling` is false.
 - [ ] **Step 2: Failing test, then implement the order polling:** every 4 seconds while the tab is visible and the order waits, every 15 seconds after 5 minutes, stop at a final state; one check on focus, also after expiry.
 - [ ] **Step 3: Order page** as sketched. Copy buttons confirm to screen readers too; the amount is copied without separators; the QR has a text alternative and a save link; if its image fails, the details remain and say so. `paid` announces the credits, refreshes the balance in all tabs and links back to the `from` address, which must be a same-origin path.
 - [ ] **Step 4: `/settings/credits`:** free and paid balance, packs, history with purchases and use in plain words, newest first, "Xem thêm".

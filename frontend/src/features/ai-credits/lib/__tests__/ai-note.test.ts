@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AiFailure } from '../ai-errors.ts';
-import { aiNote } from '../ai-note.ts';
+import { aiNote, balanceNotes } from '../ai-note.ts';
 import { guest, NEXT_DAY, overview, refused, registered } from './samples.ts';
 
 const failure = (code: string, patch: Partial<AiFailure> = {}): AiFailure =>
@@ -109,4 +109,19 @@ test('free credits that come another day, or came before, are not "used up"', ()
       assert.deepEqual([note?.key, note?.action], [key, 'buy']);
     }
   }
+});
+
+test('beside the balance the rest of the free credits is said once', () => {
+  const notes = (patch: Parameters<typeof overview>[0]) => {
+    const { note, resting } = balanceNotes(registered(overview(patch)));
+    return [note?.key, resting];
+  };
+  const none = { available: false, reason: 'CREDITS_EXHAUSTED', next: null, trialExhausted: true } as const;
+  assert.deepEqual(notes({ ...none, free: 3, paid: 0, resumesAt: NEXT_DAY }), ['freePaused', 0]);
+  // Without a time only the line about them says why they do not count.
+  assert.deepEqual(notes({ ...none, free: 3, paid: 0, resumesAt: null }), [undefined, 3]);
+  assert.deepEqual(notes({ free: 3, paid: 80, next: 'paid', trialExhausted: true }), [undefined, 3]);
+  const pausedToday = { ...none, reason: 'AI_PAUSED_TODAY', free: 3, paid: 80, resumesAt: NEXT_DAY };
+  assert.deepEqual(notes(pausedToday), ['pausedToday', 3]);
+  assert.deepEqual(notes({ ...none, trialExhausted: false, free: 0, paid: 0 }), [undefined, 0]);
 });

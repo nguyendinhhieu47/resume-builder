@@ -503,6 +503,41 @@ test('a chat cleared in another tab does not come back while its last question i
   });
 });
 
+test('a chat cleared in another tab stays cleared when the answer that ran here ends', async () => {
+  await withBrowser('', async () => {
+    for (const begunAnew of [[], [{ id: 'other', role: 'user' as const, text: 'mới' }]]) {
+      const key = `cleared-${begunAnew.length}`;
+      const reply = stubReply();
+      const session = chatSession(key);
+      const turn = session.ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+      saveChat(key, begunAnew);
+      reply.send({ type: 'delta', delta: 'đáp' }, { type: 'done' });
+      reply.end();
+      await turn;
+      assert.deepEqual(texts(key), begunAnew.map(({ text }) => text));
+      assert.equal(session.getState().isRunning, false);
+    }
+  });
+});
+
+test('an answer is stored when its chat only made room, or had found none before', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const run = async (key: string, meanwhile: () => void) => {
+      const reply = stubReply();
+      const turn = chatSession(key).ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+      meanwhile();
+      reply.send({ type: 'delta', delta: 'đáp' }, { type: 'done' });
+      reply.end();
+      await turn;
+      assert.deepEqual(texts(key), ['hỏi', 'đáp']);
+    };
+    await run('made-room', () => localStorage.clear());
+    saveChat('found-none', []);
+    localStorage.full = true;
+    await run('found-none', () => (localStorage.full = false));
+  });
+});
+
 test('a refused question goes from the chat that has another id by now', async () => {
   await withBrowser('', async () => {
     const reply = stubReply();

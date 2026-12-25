@@ -5,7 +5,7 @@
  * whose the CV is: stored in that person's part of the browser, and sent only while they are here.
  */
 
-import type { AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
+import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
 import type { CreditOutcome } from '@/features/ai-credits';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
 import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
@@ -103,7 +103,9 @@ export class ChatSession {
     const cut = (m: ChatMessage) => (m.id === this.runningId ? cutOff(m, this.question?.provider) : m);
     this.scope = this.owner.scope();
     this.isStored = saveChat(this.key, messages.map(cut), this.scope, this.storedAt);
-    if (this.isStored) this.storedAt = null;
+    if (!this.isStored) return;
+    this.storedAt = null;
+    this.draftKeeper.letGo();
   }
 
   /** The page may go now: writes down what is typed, and as much of a running reply as there is. */
@@ -116,6 +118,13 @@ export class ChatSession {
   }
 
   private isInStorage = (ids: string[]) => loadChat(this.key, this.owner.scope()).some((m) => ids.includes(m.id));
+
+  /** What is stored here was cleared in another tab. A chat that found no room, or made some, was not. */
+  private isClearedElsewhere(): boolean {
+    const scope = this.owner.scope();
+    const isSamePlace = scope.prefix === this.scope.prefix && scope.storage === this.scope.storage;
+    return this.isStored && isSamePlace && wasCleared(this.key, scope, this.state.messages);
+  }
 
   /** Changes messages and stores them at once: the CV has the change too, whatever happens next. */
   edit(change: (messages: ChatMessage[]) => ChatMessage[]): void {
@@ -198,6 +207,17 @@ export class ChatSession {
     // A stopped turn was settled and stored when it was stopped; the next one may be running.
     if (this.turns.finish(turn)) this.settle(id, notice);
     return true;
+  }
+
+  /** Sends what is in the composer; `send` resolves to false when it was not sent. */
+  async sendDraft(send: (text: string, attachments: AiChatAttachment[]) => Promise<boolean>): Promise<void> {
+    const { draft, attachments, lostFiles, isRunning } = this.state;
+    if (isRunning || (!draft.trim() && attachments.length === 0)) return;
+    this.draftKeeper.hold();
+    this.update({ draft: '', attachments: [] });
+    if (await send(draft, attachments)) return;
+    this.update({ draft, attachments, lostFiles });
+    this.draftKeeper.letGo();
   }
 
   private message = (id: string) => this.state.messages.find((m) => m.id === id);
@@ -284,7 +304,7 @@ export class ChatSession {
     this.runningId = null;
     this.question = null;
     const checking = credit && ({ credit: 'checking' } as const);
-    this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true, ...checking } : m), true);
+    this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true, ...checking } : m), !this.isClearedElsewhere());
     this.update({ isRunning: false, tool: null, settledId: id });
     void credit?.then((outcome) => {
       // The chat may have been cleared meanwhile, also in another tab.

@@ -17,8 +17,8 @@ import { useAccount } from '@/lib/auth/use-account';
 import { loginPath } from '@/lib/redirect';
 
 import { useCredits, type Credits } from '../hooks/use-credits';
-import { aiNote } from '../lib/ai-note';
-import { creditsLeft, restingFree } from '../lib/ezcv-access';
+import { balanceNotes } from '../lib/ai-note';
+import { creditsLeft } from '../lib/ezcv-access';
 import { FREE_CREDITS } from '../lib/free-credits';
 import { CREDITS_PATH } from '../lib/shop-paths';
 import { CreditLink } from './ai-notices';
@@ -134,10 +134,7 @@ function Balance({ credits }: { credits: Credits }) {
   }
 
   const count = creditsLeft(overview) ?? 0;
-  // "None left" is said by the number, and why the free ones do not count by the line about them.
-  const resting = restingFree(overview);
-  const reason = aiNote({ provider: 'ezcv', hasKey: false, credits, failure: null });
-  const note = reason?.key === 'creditsExhausted' ? null : reason;
+  const { note, resting } = balanceNotes(credits);
 
   return (
     <Card className={styles.balance}>

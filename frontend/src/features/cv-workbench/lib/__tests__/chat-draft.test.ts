@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { AiFailure } from '@/features/ai-credits';
-import type { AiChatEvent } from '../../../../contracts/ai.contract.ts';
+import type { AiChatAttachment, AiChatEvent } from '../../../../contracts/ai.contract.ts';
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
 import { recordDocumentMoves } from '../../../../lib/workspace/document-moves.ts';
 import { readScopeJson } from '../../../../lib/workspace/scope-storage.ts';
@@ -19,7 +19,7 @@ import { ChatRefusal } from '../chat-stream.ts';
 const refusal: AiFailure = { code: 'CREDITS_EXHAUSTED', provider: 'ezcv', resumesAt: null, credit: 'none', seen: null };
 const file = { id: 'f1', name: 'jd.txt', size: 3, content: 'abc' };
 
-const refuse = (session: ChatSession, text: string, attachments: Array<typeof file> = [], later?: Promise<'returned'>) =>
+const refuse = (session: ChatSession, text: string, attachments: AiChatAttachment[] = [], later?: Promise<'returned'>) =>
   session.ask({
     text,
     attachments,
@@ -125,6 +125,63 @@ test('once sent it is not kept', async () => {
     session.update({ draft: '', attachments: [] });
     await answer(session, 'hỏi');
     assert.equal(stored('sent'), null);
+  });
+});
+
+test('a question sent while the browser is full stays stored as a draft until the chat has it', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = open('sent-full');
+    session.update({ draft: 'hỏi', attachments: [file] });
+    keepChats();
+    localStorage.full = true;
+    let end = () => {};
+    const sent = session.sendDraft((text, attachments) =>
+      session.ask({
+        text,
+        attachments,
+        openReply: async function* (): AsyncGenerator<AiChatEvent> {
+          await new Promise<void>((resolve) => (end = resolve));
+          yield { type: 'delta', delta: 'đáp' };
+          yield { type: 'done' };
+        },
+      }));
+    assert.deepEqual([session.getState().draft, session.getState().attachments], ['', []]);
+    assert.deepEqual(loadChat('sent-full'), []);
+    const now = reload('sent-full').getState();
+    assert.deepEqual([now.draft, now.lostFiles], ['hỏi', ['jd.txt']]);
+    // What is typed next does not take its place.
+    localStorage.full = false;
+    session.update({ draft: 'câu sau' });
+    session.update({ draft: '' });
+    assert.equal(reload('sent-full').getState().draft, 'hỏi');
+    session.update({ draft: 'câu sau' });
+    end();
+    await sent;
+    keepChats();
+    assert.deepEqual(loadChat('sent-full').map((m) => m.text), ['hỏi', 'đáp']);
+    assert.equal(reload('sent-full').getState().draft, 'câu sau');
+  });
+});
+
+test('sent from the composer it is stored once, and comes back when it was not sent or is refused', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = open('sent-once');
+    session.update({ draft: 'hỏi' });
+    keepChats();
+    const sent = session.sendDraft((text) => answer(session, text));
+    assert.deepEqual([stored('sent-once'), loadChat('sent-once').length], [null, 2]);
+    await sent;
+    session.update({ draft: 'hỏi nữa', attachments: [file] });
+    await session.sendDraft(() => Promise.resolve(false));
+    keepChats();
+    const back = reload('sent-once').getState();
+    assert.deepEqual([session.getState().attachments, back.draft, back.lostFiles], [[file], 'hỏi nữa', ['jd.txt']]);
+    localStorage.full = true;
+    const refused = session.sendDraft((text, attachments) => refuse(session, text, attachments));
+    localStorage.full = false;
+    await refused;
+    assert.equal(session.getState().draft, 'hỏi nữa');
+    assert.equal(reload('sent-once').getState().draft, 'hỏi nữa');
   });
 });
 

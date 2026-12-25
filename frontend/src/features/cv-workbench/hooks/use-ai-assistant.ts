@@ -116,15 +116,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     [checkIsAuthorHere, getOwner, openChat],
   );
 
-  const sendDraft = useCallback(() => {
-    const session = openChat();
-    const { draft, attachments, lostFiles, isRunning } = session.getState();
-    if (isRunning || (!draft.trim() && attachments.length === 0)) return;
-    session.update({ draft: '', attachments: [] });
-    void sendMessage(draft, attachments).then((isSent) => {
-      if (!isSent) session.update({ draft, attachments, lostFiles });
-    });
-  }, [openChat, sendMessage]);
+  const sendDraft = useCallback(() => void openChat().sendDraft(sendMessage), [openChat, sendMessage]);
 
   const stopGenerating = useCallback(() => openChat().stop(), [openChat]);
 

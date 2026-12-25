@@ -191,7 +191,7 @@ cost per credit.
 - **Account deletion** warns when paid credits would be lost, with their number.
 
 When selling is not set up (no bank account, no signing secret, no email service, or no support address), `/pricing` shows the
-packs with "Sắp mở bán" and no order can be made. When no AI key is set, EzCV AI is not offered at all.
+packs with "Hiện chưa mua được lượt." and no order can be made. When no AI key is set, EzCV AI is not offered at all.
 
 ## Data
 

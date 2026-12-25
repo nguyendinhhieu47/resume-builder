@@ -51,8 +51,16 @@ interface Composer {
 export function createDraftKeeper(read: () => Composer, stored: ChatDraft | null) {
   /** The composer has a question that came back: that is stored at once. */
   let isReturned = stored !== null && !stored.isTyped;
+  /** On its way to the chat, and not stored there yet: until then it stays stored here. */
+  let held: Pick<Composer, 'text' | 'files'> | null = null;
+  const all = (): Composer => {
+    const now = read();
+    if (!held) return now;
+    const text = [held.text, now.text].filter((words) => words.trim()).join('\n');
+    return { ...now, text, files: [...held.files, ...now.files] };
+  };
   const write = () => {
-    const { docKey, scope, text, files } = read();
+    const { docKey, scope, text, files } = all();
     saveChatDraft(docKey, isReturned ? { text, files } : { text, files, isTyped: true }, scope);
   };
   const later = createLateWrite(write);
@@ -61,15 +69,29 @@ export function createDraftKeeper(read: () => Composer, stored: ChatDraft | null
     write();
   };
 
+  const changed = () => {
+    const isEmptied = isEmpty(all());
+    if (isEmptied) isReturned = false;
+    if (isEmptied || isReturned) now();
+    else later.schedule();
+  };
+
   return {
-    changed(): void {
-      const isEmptied = isEmpty(read());
-      if (isEmptied) isReturned = false;
-      if (isEmptied || isReturned) now();
-      else later.schedule();
+    changed,
+    /** What the composer has is being sent: call it before the composer is emptied. */
+    hold(): void {
+      const { text, files } = read();
+      held = { text, files };
+    },
+    /** The chat has stored what was held, or it was not sent. */
+    letGo(): void {
+      if (!held) return;
+      held = null;
+      changed();
     },
     /** Call it before the question is back in the composer. */
     returns(): void {
+      held = null;
       isReturned = true;
     },
     /** The CV gets another key: call it before and after. */
@@ -79,7 +101,7 @@ export function createDraftKeeper(read: () => Composer, stored: ChatDraft | null
       saveChatDraft(docKey, { text: '', files: [] }, scope);
     },
     enterKey(): void {
-      if (!isEmpty(read())) now();
+      if (!isEmpty(all())) now();
     },
     flush: later.flush,
     cancel: later.cancel,
