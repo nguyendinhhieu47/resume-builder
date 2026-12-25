@@ -19,6 +19,7 @@ import type {
   VolunteerEntry,
 } from '../../contracts/cv.contract.ts';
 import {
+  cleanText,
   CvImportError,
   detectCvLanguage,
   mapFluency,
@@ -1248,13 +1249,18 @@ function parseReferencesSection(lines: string[]): ReferenceEntry[] {
 
 export function parseResumeText(
   rawText: string,
-  options?: {
+  rawOptions?: {
     fallbackTitle?: string;
     sourceFormat?: 'pdf' | 'docx' | 'markdown' | 'text';
     links?: readonly string[];
   }
 ): ImportedCvDraft {
-  const lines = normalizeInputLines(rawText);
+  const options = rawOptions && {
+    ...rawOptions,
+    fallbackTitle: rawOptions.fallbackTitle && cleanText(rawOptions.fallbackTitle),
+    links: rawOptions.links?.map(cleanText),
+  };
+  const lines = normalizeInputLines(cleanText(rawText));
   const nonEmptyCount = lines.filter((l) => l.trim().length > 0).length;
   if (nonEmptyCount === 0) {
     throw new CvImportError('EMPTY_TEXT', 'Resume text is empty');
