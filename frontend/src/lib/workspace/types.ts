@@ -50,6 +50,9 @@ export type StoredDocumentRecord = {
 };
 
 /** How a CV without a design is stored. A change that names none leaves the stored one as it is. */
+/** The database holds 200 characters, and a copy or an address made from it is a little longer. */
+export const TITLE_MAX = 190;
+
 export const NO_DESIGN = {} as DesignConfig;
 
 /** A change of a document, as it is sent. */

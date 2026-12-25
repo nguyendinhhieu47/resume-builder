@@ -14,7 +14,7 @@ import {
   fetchWorkspaceDocuments,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
-import { isOnlyHere } from '@/lib/workspace/new-documents';
+import { isOnlyHere, takeRefusedDocuments } from '@/lib/workspace/new-documents';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
@@ -141,11 +141,14 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
   const loadOrSay = useCallback(async () => {
     try {
       await load();
+      // Not in `load`: the result of an action, with its Undo, would take its place at once.
+      const refused = takeRefusedDocuments();
+      if (refused.length > 0) notify(t('notSent', { count: refused.length, title: refused[0].title }));
     } catch (error) {
       if (isSignedOut(error)) leaveSignedOut();
       else setLoadFailed(true);
     }
-  }, [load, leaveSignedOut]);
+  }, [load, leaveSignedOut, notify, t]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => void loadOrSay());

@@ -7,6 +7,7 @@ import { Button } from '@/components/button';
 import { EditorTopBar, SaveStatus, type EditorBack } from '@/components/editor-shell';
 import { IconButton } from '@/components/icon-button';
 import { MenuButton, type MenuEntry } from '@/components/menu';
+import { TITLE_MAX } from '@/lib/workspace/types';
 
 import type { LetterSaveState } from '../hooks/use-cover-letter';
 import type { LetterExports } from '../hooks/use-letter-exports';
@@ -72,6 +73,7 @@ export function LetterTopBar({
             title={title}
             aria-label={t('titleAria')}
             autoComplete="off"
+            maxLength={TITLE_MAX}
             onChange={(event) => onTitleChange(event.target.value)}
             onBlur={() => {
               if (!title.trim()) onTitleChange(t('defaultTitle'));

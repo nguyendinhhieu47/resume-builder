@@ -76,6 +76,7 @@
     "importDone": "Đã nhập CV",
     "documentBusy": "Tài liệu này đang được xử lý. Vui lòng đợi một chút.",
     "otherAccount": "Chưa thực hiện được vì trình duyệt này đã chuyển sang tài khoản khác sau khi bạn mở trang này.",
+    "notSent": "{count, plural, =1 {Máy chủ chưa nhận “{title}”. Tài liệu vẫn được lưu trên máy này.} other {Máy chủ chưa nhận # tài liệu. Chúng vẫn được lưu trên máy này.}}",
     "guestFull": "Chế độ khách đã hết chỗ lưu. Tạo tài khoản để lưu thêm.",
     "pdfPending": "Đang tạo PDF...",
     "pdfFailed": "Không tạo được PDF. Vui lòng thử lại.",

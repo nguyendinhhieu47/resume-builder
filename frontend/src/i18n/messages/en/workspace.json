@@ -76,6 +76,7 @@
     "importDone": "CV imported",
     "documentBusy": "This document is still being updated. Please wait a moment.",
     "otherAccount": "Not done, because this browser switched to another account after you opened this page.",
+    "notSent": "{count, plural, =1 {The server did not accept “{title}”. It is still saved on this device.} other {The server did not accept # documents. They are still saved on this device.}}",
     "guestFull": "Guest storage is full. Create an account to save more.",
     "pdfPending": "Creating the PDF...",
     "pdfFailed": "Could not create the PDF. Please try again.",

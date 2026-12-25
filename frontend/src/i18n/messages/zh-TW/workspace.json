@@ -76,6 +76,7 @@
     "importDone": "已匯入履歷",
     "documentBusy": "此文件正在處理中，請稍候。",
     "otherAccount": "未能執行：開啟此頁面後，瀏覽器已切換到另一個帳號。",
+    "notSent": "{count, plural, =1 {伺服器未能接收「{title}」。它仍儲存在此裝置上。} other {伺服器未能接收 # 份文件。它們仍儲存在此裝置上。}}",
     "guestFull": "訪客模式已無法儲存更多文件。註冊帳號即可繼續儲存。",
     "pdfPending": "正在產生 PDF...",
     "pdfFailed": "無法產生 PDF，請再試一次。",
