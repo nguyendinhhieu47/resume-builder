@@ -47,8 +47,10 @@ function isOnlyBeside(rows: readonly Row[], others: readonly Row[]): boolean {
 
 function areColumns(left: readonly PositionedPdfSpan[], right: readonly PositionedPdfSpan[]): boolean {
   const total = left.length + right.length;
-  if (total < 10 || Math.min(left.length, right.length) < total * 0.2) return false;
+  if (total < 10) return false;
   const [a, b] = [toRows(left), toRows(right)];
+  // Few lines beside many are a column only when both have sections of their own.
+  if (Math.min(left.length, right.length) < total * 0.2 && !(a.some(isHeading) && b.some(isHeading))) return false;
   return a.length >= MIN_ROWS && b.length >= MIN_ROWS && !isOnlyBeside(a, b) && !isOnlyBeside(b, a);
 }
 
