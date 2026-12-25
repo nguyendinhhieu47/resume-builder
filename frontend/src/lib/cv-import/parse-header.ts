@@ -4,7 +4,7 @@
  */
 
 import type { Gender, ProfileEntry } from '../../contracts/cv.contract.ts';
-import { isPlace } from './line-kind.ts';
+import { isPlace, jobKind } from './line-kind.ts';
 import {
   enrichProfilesWithPdfLinks,
   extractHandle,
@@ -58,10 +58,11 @@ class HeaderReader {
   private readonly seenProfiles = new Set<string>();
 
   read(lines: readonly string[], contactLines: readonly string[]): CvHeader {
-    const texts = lines.map(plainText).filter(Boolean).filter((line) => !this.readContact(line));
+    const texts = lines.map(plainText).filter(Boolean).filter((line, index) => !this.readContact(line, index > 0));
     for (const line of texts) {
       const isNameLike = !/[.!?]$/.test(line);
       if (!this.header.fullName && isNameLike && line.length <= 65) this.header.fullName = line;
+      else if (!this.header.location && isPlace(line)) this.header.location = line;
       else if (!this.header.title && isNameLike && line.length <= 100) this.header.title = line;
       else this.header.narrative.push(line);
     }
@@ -73,8 +74,8 @@ class HeaderReader {
     return this.header;
   }
 
-  /** Takes the contact out of a line. `false`: it has none. */
-  private readContact(line: string): boolean {
+  /** Takes the contact out of a line, `false` when it has none. Below the name a title may stand beside it. */
+  private readContact(line: string, mayHaveTitle = false): boolean {
     let rest = line;
     let hasContact = false;
     const take = (text: string) => {
@@ -104,7 +105,8 @@ class HeaderReader {
     if (!hasContact) return false;
 
     for (const part of left.map((text) => text.replace(/^[,;–—-]+\s*|\s*[,;–—-]+$/g, '')).filter((text) => !EMPTY_LABEL_RE.test(text))) {
-      if (!this.header.location && part.length <= 45 && !/\d{4}/.test(part)) this.header.location = part;
+      if (mayHaveTitle && !this.header.title && jobKind(part) === 'position') this.header.title = part;
+      else if (!this.header.location && part.length <= 45 && !/\d{4}/.test(part)) this.header.location = part;
       else this.header.unplaced.push(part);
     }
     return true;

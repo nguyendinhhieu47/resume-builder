@@ -84,6 +84,23 @@ for (const [length, bullets] of [['long', LONG], ['short', SHORT]] as const) {
   page(`side column left below a tall header, ${length} bullets`, set([...NAME.map((item) => ({ ...(typeof item === 'string' ? { text: item } : item), center: true })), { text: 'Marketing manager with ten years in magazines, shops and a museum, looking for a team that likes to write well and to measure what it does.', gap: 60 }]), set(SIDE, { ...LEFT, top: 620 }), set(jobs(bullets), { ...RIGHT, top: 620 }));
 }
 
+for (const [length, bullets] of [['long', LONG], ['short', SHORT]] as const) {
+  page(`headings in the middle, dates and places at the right, ${length} bullets`, set(datesRight(bullets, true).map((item) => (typeof item !== 'string' && item.gap ? { ...item, center: true } : item))));
+  // Every heading stands at the left of the first line of its section.
+  const lines = datesRight(bullets, true).slice(3);
+  const isHead = (item: Item) => typeof item !== 'string' && item.size === 13;
+  const main = set(lines.filter((item) => !isHead(item)), { x: 185, top: 720 });
+  const heads = lines.flatMap((item, index) => (typeof item !== 'string' && isHead(item) ? [{ text: item.text, first: lines[index + 1] }] : []));
+  const beside = heads.map(({ text, first }) => {
+    const { y } = main.find((span) => span.text === (typeof first === 'string' ? first : first.text))!;
+    return { x: 50, y: y + 1, width: text.length * 6, height: 11, text };
+  });
+  const top = set(datesRight(bullets, true).slice(0, 3));
+  PAGES[`headings at the left of their sections, ${length} bullets`] = { page: [...top, ...main, ...beside], columns: [top, main, beside] };
+}
+page('a name broken by a narrow side column', set([{ text: 'Maya Lindqvist', size: 20 }, 'Marketing Manager', ...SIDE], { x: 30, to: 140 }), set(jobs(LONG), { x: 180, to: 560 }));
+page('the name beside the contact', set([...NAME]), [{ x: 400, y: 789, width: 85, height: 8, text: 'maya@example.com' }, { x: 420, y: 778, width: 75, height: 8, text: '+1 415 555 0133' }], set([...jobs(LONG), head('SKILLS'), 'Copywriting, Figma, Excel'], { top: 730 }));
+
 const words = (texts: readonly string[]) => texts.join(' ').split(/\s+/).filter((word) => word && word !== '•');
 
 describe('a page with positions', () => {
@@ -135,6 +152,16 @@ describe('dates in a column of their own', () => {
     const lines = reconstructPdfPageLines(spans, WIDTH, 842);
     assert.deepEqual(lines, rows.map(([dates, text]) => [dates, text].filter(Boolean).join('  ')));
   });
+});
+
+it('a title over the name comes after it', () => {
+  const lines = reconstructPdfPageLines(set(['Marketing Manager', { text: 'Maya Lindqvist', size: 20, gap: 10 }, 'maya@example.com', ...jobs(LONG)]), WIDTH, 842);
+  assert.deepEqual(lines.slice(0, 3), ['Maya Lindqvist', 'Marketing Manager', 'maya@example.com']);
+});
+
+it('a name and a title of one size are two lines', () => {
+  const lines = reconstructPdfPageLines(set([{ text: 'Maya Lindqvist', size: 18 }, { text: 'Marketing Manager', size: 18 }, 'maya@example.com', ...jobs(LONG)]), WIDTH, 842);
+  assert.deepEqual(lines.slice(0, 2), ['Maya Lindqvist', 'Marketing Manager']);
 });
 
 it('a real side column with a few dates stays a column', () => {

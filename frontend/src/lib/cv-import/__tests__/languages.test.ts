@@ -47,6 +47,10 @@ describe('the level of a language', () => {
   });
 });
 
+it('a level that a narrow column broke is one level', () => {
+  assert.deepEqual(fromText('Tiếng Nhật: Thành thạo (JLPT\nN2)\nTiếng Anh: IELTS 6.5'), [['Tiếng Nhật', 'fluent', 'JLPT N2'], ['Tiếng Anh', 'professional', 'IELTS 6.5']]);
+});
+
 it('several languages on one line are several entries', () => {
   assert.deepEqual(fromText('German (native), English (C1), French - basic'), [
     ['German', 'native', undefined], ['English', 'fluent', 'C1'], ['French', 'elementary', undefined],

@@ -6,7 +6,7 @@
 
 import { readMargin } from './page-chrome.ts';
 import { readInOrder } from './pdf-columns.ts';
-import { splitAtGaps, textOfPart, textOfRow, toRows, type PositionedPdfSpan } from './pdf-rows.ts';
+import { splitAtGaps, textOfPart, toRows, type PositionedPdfSpan } from './pdf-rows.ts';
 
 export type { PositionedPdfSpan } from './pdf-rows.ts';
 
@@ -44,7 +44,7 @@ export function reconstructPdfPage(
 ): PdfPageText {
   const { body, margins } = splitMargins(rawSpans.filter(({ text }) => text?.trim()), pageHeight);
 
-  return { lines: readInOrder(body, pageWidth, pageHeight).map(textOfRow).filter(Boolean), margins };
+  return { lines: readInOrder(body, pageWidth, pageHeight), margins };
 }
 
 export const reconstructPdfPageLines = (

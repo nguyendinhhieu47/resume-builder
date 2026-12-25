@@ -129,6 +129,13 @@ describe('the top of the CV', () => {
     assert.equal(content.certifications?.[0].date, '05/2018');
   });
 
+  it('a town and a title beside the contact', () => {
+    for (const top of ['khue.le@example.com\nĐà Nẵng\nKế toán trưởng', 'khue.le@example.com\nKế toán trưởng  0900 000 001\nĐà Nẵng']) {
+      const { title, location } = parse(`Lê Minh Khuê\n${top}\nKỸ NĂNG\nExcel`).content.personalInfo;
+      assert.deepEqual([title, location], ['Kế toán trưởng', 'Đà Nẵng'], top);
+    }
+  });
+
   it('what has no field is listed, not dropped', () => {
     const { review } = parse(`Lê Minh Khuê\nKế toán\nkhue.le@example.com | Đà Nẵng | Có bằng lái B2 | khue.phu@example.com\nTÓM TẮT\nMười năm làm kế toán.`);
     assert.deepEqual(review?.notImported, ['Có bằng lái B2', 'khue.phu@example.com']);

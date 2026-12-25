@@ -76,10 +76,18 @@ function readLanguage(text: string): Omit<LanguageEntry, 'id' | 'hidden'> {
   return { language: language || text, fluency: mapFluency(text), ...(test ? { certification: test.trim() } : {}) };
 }
 
+/** "Thành thạo (JLPT" and "N2)": a narrow column broke the line inside the brackets. */
+function joinBrackets(lines: readonly string[]): string[] {
+  const joined: string[] = [];
+  for (const line of lines) {
+    if (/[(（][^)）]*$/.test(joined.at(-1) ?? '') && /^[^(（]*[)）]/.test(line)) joined.push(`${joined.pop()} ${line}`);
+    else joined.push(line);
+  }
+  return joined;
+}
+
 export function parseLanguagesSection(lines: string[]): LanguageEntry[] {
-  return lines
-    .map(plainText)
-    .filter(Boolean)
+  return joinBrackets(lines.map(plainText).filter(Boolean))
     .flatMap(splitLanguages)
     .map((text) => ({ id: crypto.randomUUID(), ...readLanguage(text), hidden: false }));
 }
