@@ -518,6 +518,8 @@
     "deleteApplications": "{count, plural, other {# 条求职申请}}",
     "deleteApplicationsUncounted": "所有求职申请",
     "deleteLinks": "所有已保存的版本、公开链接和 AI 连接",
+    "deletePaid": "您还有 {count, plural, other {# 次}}已购买的使用次数。删除账号后，这些次数将丢失。",
+    "deletePaidUnknown": "尚未用完的已购次数也会一并丢失。",
     "deleteConfirm": "永久删除",
     "deleting": "正在删除...",
     "accountDeleted": "账号已删除。",

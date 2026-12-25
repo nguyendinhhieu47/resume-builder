@@ -4,6 +4,7 @@ import {
   type AccountRefusal,
   type AccountResult,
 } from '../../../lib/auth/account-result.ts';
+import type { CreditsOverview } from '../../../contracts/billing.contract.ts';
 import type { ClientRefreshOutcome } from '../../../lib/auth/refresh-failure.ts';
 
 /** What deleting the account takes with it; null where the list could not be loaded. */
@@ -28,6 +29,22 @@ export function countLosses(
     letters: count('cover_letter'),
     applications: applications && applications.length,
   };
+}
+
+/** What the dialog says about the bought credits; `unknown`: that they are lost, without a number. */
+export type PaidLoss = { kind: 'none' } | { kind: 'unknown' } | { kind: 'count'; count: number };
+
+/** `overview` is null while the balance is being read and when it cannot be. */
+export function paidLoss({
+  isRegistered,
+  overview,
+}: {
+  isRegistered: boolean;
+  overview: CreditsOverview | null;
+}): PaidLoss {
+  // Only a reading made with the account knows its balance.
+  if (!isRegistered || !overview) return { kind: 'unknown' };
+  return overview.paid > 0 ? { kind: 'count', count: overview.paid } : { kind: 'none' };
 }
 
 /** What the server says about this browser's session. `ended` does not say whether the user exists. */

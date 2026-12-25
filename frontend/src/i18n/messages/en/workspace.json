@@ -518,6 +518,8 @@
     "deleteApplications": "{count, plural, one {# application} other {# applications}}",
     "deleteApplicationsUncounted": "Your applications",
     "deleteLinks": "All saved versions, public links and AI connections",
+    "deletePaid": "You have {count, plural, one {# bought credit} other {# bought credits}} left. Deleting your account loses whatever is left of them.",
+    "deletePaidUnknown": "Any bought credits you have not used are lost too.",
     "deleteConfirm": "Delete permanently",
     "deleting": "Deleting...",
     "accountDeleted": "Account deleted.",

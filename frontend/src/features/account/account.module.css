@@ -146,6 +146,10 @@
   list-style: disc;
 }
 
+.paidLoss {
+  font-weight: 700;
+}
+
 .start {
   display: flex;
   margin-inline-start: -20px;

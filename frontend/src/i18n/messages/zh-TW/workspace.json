@@ -518,6 +518,8 @@
     "deleteApplications": "{count, plural, other {# 筆求職申請}}",
     "deleteApplicationsUncounted": "所有求職申請",
     "deleteLinks": "所有已儲存的版本、公開連結和 AI 連線",
+    "deletePaid": "您還有 {count, plural, other {# 次}}已購買的使用次數。刪除帳號後，這些次數將會失去。",
+    "deletePaidUnknown": "尚未用完的已購次數也會一併失去。",
     "deleteConfirm": "永久刪除",
     "deleting": "正在刪除...",
     "accountDeleted": "帳號已刪除。",

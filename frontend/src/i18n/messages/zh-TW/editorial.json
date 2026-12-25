@@ -7,9 +7,12 @@
     "ctaSecondary": "瀏覽範本",
     "sheetAlt": "{name} 履歷範本"
   },
+  "paid": {
+    "text": "唯一可能需要付費的是 EzCV AI 的使用次數，這是選用的附加功能。<link>查看價格</link>"
+  },
   "ownership": {
     "title": "您的資料屬於您",
-    "text": "PDF 直接在瀏覽器中產生。開放原始碼，無廣告，無追蹤器。"
+    "text": "PDF 直接在瀏覽器中產生。開放原始碼，無廣告，無追蹤器。只有在您使用 AI 時，履歷內容才會傳送給 AI：使用 EzCV AI 時傳送給 Google 的 Gemini；使用您自己的 API 金鑰時傳送給您選擇的 AI。"
   },
   "features": {
     "reviewTitle": "看清履歷的強項與弱項",

@@ -9,7 +9,7 @@
 - **46 mẫu CV & biên dịch PDF bằng WASM tại client**: Bản xem trước trên trình duyệt (`pdfjs-dist`) và file PDF tải về dùng chung một cây render (`@formepdf/react`), giống nhau 100% và không tốn CPU backend để render PDF.
 - **Sửa trực tiếp 2 chiều (Two-Way PDF Editing)**: Bấm vào bất kỳ vùng chữ/contact nào trên trang A4 để sửa inline hoặc qua popover.
 - **Đa ngôn ngữ 2 lớp (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`)**: Tách biệt ngôn ngữ giao diện Web và ngôn ngữ tài liệu CV (`documentLanguage`). Font chữ tượng hình CJK (`Noto Sans SC/TC/JP/KR`) chỉ được tải khi tài liệu cần đến và cache lại.
-- **Chấm điểm ATS đa ngôn ngữ & Trợ lý AI**: Đánh giá theo cấu trúc XYZ (động từ hành động + số liệu định lượng), so khớp từ khóa Job Description, hỗ trợ viết lại câu bằng Built-in XYZ, OpenAI, Gemini hoặc Ollama local.
+- **Chấm điểm ATS đa ngôn ngữ & Trợ lý AI**: Đánh giá theo cấu trúc XYZ (động từ hành động + số liệu định lượng), so khớp từ khóa Job Description, hỗ trợ viết lại câu bằng AI của EzCV (mua theo lượt, tùy chọn), OpenAI, Gemini hoặc Ollama bằng khóa hay máy chủ của bạn, và gợi ý theo mẫu (không phải AI).
 - **Ảnh đại diện (Avatar) tùy chọn**: Tải và cắt vuông ngay tại trình duyệt trên mọi mẫu, kèm cảnh báo ATS cho các cổng tuyển dụng Âu/Mỹ.
 - **Không gian làm việc & theo dõi ứng tuyển**: Dashboard quản lý CV/Cover Letter, thùng rác khôi phục 30 ngày, lịch sử phiên bản (snapshot), link chia sẻ công khai (`/r/{username}/{slug}`) có mật khẩu, và Kanban Job Tracker nhập/xuất CSV.
 - **Tài khoản**: Xác nhận email và đặt lại mật khẩu bằng mã 6 số, trang Tài khoản (họ tên, tên người dùng, email, mật khẩu, đăng xuất thiết bị khác, xóa tài khoản); đổi tên người dùng thì link công khai cũ vẫn chạy.

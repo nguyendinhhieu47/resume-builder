@@ -7,9 +7,12 @@
     "ctaSecondary": "Xem mẫu CV",
     "sheetAlt": "Mẫu CV {name}"
   },
+  "paid": {
+    "text": "Thứ duy nhất có thể phải trả tiền là lượt dùng AI của EzCV, một phần thêm không bắt buộc. <link>Xem bảng giá</link>"
+  },
   "ownership": {
     "title": "Dữ liệu thuộc về bạn",
-    "text": "PDF được tạo ngay trên trình duyệt. Mã nguồn mở, không quảng cáo, không trình theo dõi."
+    "text": "PDF được tạo ngay trên trình duyệt. Mã nguồn mở, không quảng cáo, không trình theo dõi. Nội dung CV chỉ được gửi cho AI khi bạn dùng AI: đến Gemini của Google với AI của EzCV, hoặc đến AI bạn chọn nếu dùng khóa API của mình."
   },
   "features": {
     "reviewTitle": "Biết CV mạnh yếu chỗ nào",

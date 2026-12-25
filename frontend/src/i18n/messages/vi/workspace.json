@@ -518,6 +518,8 @@
     "deleteApplications": "{count, plural, other {# hồ sơ ứng tuyển}}",
     "deleteApplicationsUncounted": "Các hồ sơ ứng tuyển",
     "deleteLinks": "Mọi phiên bản đã lưu, liên kết công khai và kết nối AI",
+    "deletePaid": "Bạn còn {count, plural, other {# lượt}} đã mua. Xóa tài khoản sẽ mất các lượt này.",
+    "deletePaidUnknown": "Lượt đã mua mà bạn chưa dùng cũng sẽ mất.",
     "deleteConfirm": "Xóa vĩnh viễn",
     "deleting": "Đang xóa...",
     "accountDeleted": "Đã xóa tài khoản.",

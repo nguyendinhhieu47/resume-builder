@@ -7,9 +7,12 @@
     "ctaSecondary": "Browse Templates",
     "sheetAlt": "{name} CV template"
   },
+  "paid": {
+    "text": "The only thing you can ever pay for is EzCV AI, an optional extra. <link>See pricing</link>"
+  },
   "ownership": {
     "title": "Your data is yours",
-    "text": "PDFs are made right in your browser. Open source, no ads, no trackers."
+    "text": "PDFs are made right in your browser. Open source, no ads, no trackers. CV content goes to an AI only when you use one: to Google’s Gemini in a request to EzCV AI, or, with your own API key, to the AI you choose."
   },
   "features": {
     "reviewTitle": "See what works and what doesn’t",

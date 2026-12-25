@@ -100,7 +100,7 @@ backend/
         ├── document/           # CV & Cover Letter, kiểm tra quyền sở hữu LinkedResumeID, Trash 30 ngày, Snapshot lịch sử, Public Share (header-only), Schema/ATS MCP
         ├── tracker/            # Quản lý Job Applications (Kanban/Table) kèm kiểm tra sở hữu Resume/CoverLetter
         ├── agentaccess/        # Pairing Token (kiểm tra sở hữu DocumentID), PAT (dài hạn), Audit Log cho AI Agent
-        └── ai/                 # AI Assistant & Rewrite XYZ (Built-in / OpenAI / Gemini / Ollama)
+        └── ai/                 # AI Assistant & Rewrite XYZ (AI của EzCV / gợi ý theo mẫu / OpenAI / Gemini / Ollama)
 ```
 
 ### Quy ước 4 tầng trong mỗi module

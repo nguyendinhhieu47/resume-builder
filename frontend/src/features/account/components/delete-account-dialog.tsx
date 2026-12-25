@@ -1,16 +1,18 @@
 'use client';
 
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 import { AlertDialog } from '@/components/dialog';
+import { useCredits } from '@/features/ai-credits';
 import { FormError, PasswordField } from '@/features/auth';
 import { useAccount } from '@/lib/auth/use-account';
 
 import { useAccountMessage } from '../hooks/use-account-message';
 import { useLosses } from '../hooks/use-losses';
+import { paidLoss } from '../lib/deletion';
 import { checkPasswords, NO_PASSWORD_ERRORS, type PasswordFormState } from '../lib/password-form';
 import { AccountIdentifier } from './account-identifier';
 
@@ -32,6 +34,11 @@ export function DeleteAccountDialog({ email, isBusy, onDelete, onClose }: Delete
   const formId = useId();
   const { reload } = useAccount();
   const losses = useLosses();
+  const credits = useCredits();
+  const paid = paidLoss(credits);
+  // Credits may have been bought or used on another device since the last reading.
+  const { refresh } = credits;
+  useEffect(() => void refresh(), [refresh]);
   const [password, setPassword] = useState('');
   const [state, setState] = useState(NO_PASSWORD_ERRORS);
   const passwordRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
@@ -97,6 +104,11 @@ export function DeleteAccountDialog({ email, isBusy, onDelete, onClose }: Delete
           {lost('deleteApplications', losses.applications)}
           <li>{t('deleteLinks')}</li>
         </ul>
+        {paid.kind === 'none' ? null : (
+          <p className={styles.paidLoss}>
+            {paid.kind === 'count' ? t('deletePaid', { count: paid.count }) : t('deletePaidUnknown')}
+          </p>
+        )}
         <AccountIdentifier email={email} />
         <PasswordField
           inputRef={passwordRef}

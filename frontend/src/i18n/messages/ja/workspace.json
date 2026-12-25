@@ -518,6 +518,8 @@
     "deleteApplications": "{count, plural, other {応募情報 # 件}}",
     "deleteApplicationsUncounted": "すべての応募情報",
     "deleteLinks": "保存したすべてのバージョン、公開リンク、AI との接続",
+    "deletePaid": "購入した回数が {count, plural, other {# 回}}残っています。アカウントを削除すると、この回数は失われます。",
+    "deletePaidUnknown": "購入して使っていない回数も失われます。",
     "deleteConfirm": "完全に削除",
     "deleting": "削除中...",
     "accountDeleted": "アカウントを削除しました。",

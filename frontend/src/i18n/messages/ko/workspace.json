@@ -518,6 +518,8 @@
     "deleteApplications": "{count, plural, other {지원 내역 #개}}",
     "deleteApplicationsUncounted": "모든 지원 내역",
     "deleteLinks": "저장된 모든 버전, 공개 링크, AI 연결",
+    "deletePaid": "구매한 횟수가 {count, plural, other {#회}} 남아 있습니다. 계정을 삭제하면 이 횟수는 사라집니다.",
+    "deletePaidUnknown": "구매하고 아직 사용하지 않은 횟수도 사라집니다.",
     "deleteConfirm": "영구 삭제",
     "deleting": "삭제 중...",
     "accountDeleted": "계정을 삭제했습니다.",

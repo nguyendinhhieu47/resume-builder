@@ -17,3 +17,20 @@
     padding: 0 16px 48px;
   }
 }
+
+.paid {
+  margin-top: 24px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+/* The padding of an inline link widens what can be touched without moving the lines. */
+.paidLink {
+  padding-block: 14px;
+  color: var(--md-sys-color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+}
