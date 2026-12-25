@@ -1,4 +1,4 @@
-import type { CvDetail } from '@/contracts/cv.contract';
+import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { JobApplication } from '@/contracts/job-tracker.contract';
 import { completeCvContent, completeDesign, completeLetterContent } from './complete-content.ts';
