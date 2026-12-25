@@ -150,6 +150,8 @@
     "importLeftoversTitle": "{count} lines couldn't be placed in a section",
     "importKeepLeftovers": "Keep these lines in Summary to sort later",
     "importMissingContact": "Name and contact details weren't detected — you can add them in the editor.",
+    "importLanguageLevels": "The level of these languages is not clear: {languages} — the CV says “Professional Working” for now, so please set it in the editor.",
+    "importTable": "Part of this CV is a table, so companies, positions and dates may have ended up in the wrong place — please check them in the editor.",
     "importConfirmBtn": "Import & Open Editor",
     "importImportingBtn": "Importing...",
     "importErrorTooLarge": "File exceeds the 10MB limit.",

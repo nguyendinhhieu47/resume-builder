@@ -12,7 +12,7 @@ import {
   sanitizeImportedCvContent,
   type ImportedCvDraft,
 } from './normalize-cv.ts';
-import { readLanguageLevel } from './parse-languages.ts';
+import { readLanguageLevel, withoutKnownLevel } from './parse-languages.ts';
 
 function asRecord(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -301,6 +301,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
       sourceFormat: 'json-resume',
       detectedLanguage,
       warnings: [],
+      languagesWithoutLevel: withoutKnownLevel(mapped.languages),
     };
   }
 

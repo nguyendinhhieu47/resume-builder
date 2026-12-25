@@ -7,7 +7,7 @@
 import type { LanguageEntry } from '../../contracts/cv.contract.ts';
 import { SUPPORTED_LOCALES } from '../../i18n/locales.ts';
 import { getDocumentPdfLabels } from '../pdf-engine/pdf-labels.ts';
-import { mapFluency } from './normalize-cv.ts';
+import { findFluency } from './normalize-cv.ts';
 import { plainText } from './text-lines.ts';
 
 type Fluency = LanguageEntry['fluency'];
@@ -22,7 +22,45 @@ const OWN_LEVELS = new Map<string, Fluency>(
   )
 );
 
-/** Words that `mapFluency` turns into a level, and those that say nothing without them. */
+/**
+ * From which result on a test stands for C1, B2 and B1, as its makers compare it with the CEFR
+ * (ielts.org, ets.org, Hanban; for TOPIK, whose makers publish none, the usual comparison).
+ */
+const TESTS: readonly { name: string; max: number; from: readonly [number, number, number] }[] = [
+  { name: 'IELTS', max: 9, from: [7, 5.5, 4] },
+  { name: 'TOEIC', max: 990, from: [945, 785, 550] },
+  // Since 2026 TOEFL has bands from 1 to 6.
+  { name: 'TOEFL', max: 6, from: [5, 4, 3] },
+  { name: 'TOEFL', max: 120, from: [95, 72, 44] },
+  { name: 'HSK', max: 9, from: [5, 4, 3] },
+  { name: 'TOPIK', max: 6, from: [5, 4, 3] },
+];
+const RESULT_RE = /(?<![\p{L}\p{N}])(IELTS|TOEIC|TOEFL|HSK|TOPIK)(?:\s*(?:iBT|Academic|L&R|LR|level|band|cấp|I{1,2}(?!\p{L})))*[\s:：–-]*(\d+(?:[.,]\d+)?)/iu;
+/** Most who pass N1 or N2 are at B2, and at B1 with N3 (jlpt.jp). */
+const JLPT_RE = /(?<![\p{L}\p{N}])N([1-5])(?![\p{L}\p{N}])/iu;
+
+function levelOfTest(text: string): Fluency | undefined {
+  const jlpt = JLPT_RE.exec(text)?.[1];
+  if (jlpt) return jlpt <= '2' ? 'professional' : jlpt === '3' ? 'intermediate' : 'elementary';
+  const [, name, digits] = RESULT_RE.exec(text) ?? [];
+  if (!name) return undefined;
+  const result = Number(digits.replace(',', '.'));
+  const test = TESTS.find((one) => one.name === name.toUpperCase() && result <= one.max);
+  return test && ((['fluent', 'professional', 'intermediate'] as const).find((_, index) => result >= test.from[index]) ?? 'elementary');
+}
+
+type Level = Pick<LanguageEntry, 'fluency' | 'certification'> & { isLevelUnknown?: true };
+
+/** An entry needs a level: one that nobody said is marked. */
+function levelOf(text: string): Level {
+  const fluency = findFluency(text) ?? levelOfTest(text);
+  return fluency ? { fluency } : { fluency: 'professional', isLevelUnknown: true };
+}
+
+export const withoutKnownLevel = (languages: readonly { language: string; isLevelUnknown?: true }[]): string[] =>
+  languages.filter(({ language, isLevelUnknown }) => language && isLevelUnknown).map(({ language }) => language);
+
+/** Words that `findFluency` turns into a level, and those that say nothing without them. */
 const LEVEL_WORDS_RE = new RegExp(
   [
     'native|bilingual|mother tongue|fluent|professional|elementary|basic|beginner|intermediate|conversational|working|limited|full|speaker|proficiency|proficient|level|or',
@@ -35,7 +73,7 @@ const LEVEL_WORDS_RE = new RegExp(
 );
 
 /** `certification` has the words that the level alone would lose: "IELTS 6.5", "Khá". */
-export function readLanguageLevel(raw: string): Pick<LanguageEntry, 'fluency' | 'certification'> {
+export function readLanguageLevel(raw: string): Level {
   const text = raw.trim().replace(/^[(（](.*)[)）]$/u, '$1').trim();
   const test = TEST_RE.exec(text)?.[1].trim();
   const level = (test ? text.replace(test, ' ') : text).replace(/[()（）\s]+$|^[()（）\s]+/gu, '');
@@ -44,7 +82,7 @@ export function readLanguageLevel(raw: string): Pick<LanguageEntry, 'fluency' | 
 
   const others = level.replace(LEVEL_WORDS_RE, ' ');
   const certification = /[\p{L}\p{N}]/u.test(others) ? text : test;
-  return { fluency: mapFluency(text), ...(certification ? { certification } : {}) };
+  return { ...levelOf(text), ...(certification ? { certification } : {}) };
 }
 
 /** The line without the words that the level of an entry says already. */
@@ -67,13 +105,13 @@ function splitLanguages(line: string): string[] {
   });
 }
 
-function readLanguage(text: string): Omit<LanguageEntry, 'id' | 'hidden'> {
+function readLanguage(text: string): Level & Pick<LanguageEntry, 'language'> {
   const named = /^([^:：(（–—-]+?)\s*(?:[:：–—-]\s*(.+)|([(（].+[)）]))$/u.exec(text);
   if (named) return { language: named[1].trim(), ...readLanguageLevel(named[2] ?? named[3]) };
   // Without a sign between them the words stay with the language.
   const test = TEST_RE.exec(text)?.[1];
   const language = (test ? text.replace(test, '') : text).replace(/[()（）:：]/g, ' ').replace(/\s+/g, ' ').trim();
-  return { language: language || text, fluency: mapFluency(text), ...(test ? { certification: test.trim() } : {}) };
+  return { language: language || text, ...levelOf(text), ...(test ? { certification: test.trim() } : {}) };
 }
 
 /** "Thành thạo (JLPT" and "N2)": a narrow column broke the line inside the brackets. */
@@ -86,7 +124,7 @@ function joinBrackets(lines: readonly string[]): string[] {
   return joined;
 }
 
-export function parseLanguagesSection(lines: string[]): LanguageEntry[] {
+export function parseLanguagesSection(lines: string[]): (LanguageEntry & Level)[] {
   return joinBrackets(lines.map(plainText).filter(Boolean))
     .flatMap(splitLanguages)
     .map((text) => ({ id: crypto.randomUUID(), ...readLanguage(text), hidden: false }));

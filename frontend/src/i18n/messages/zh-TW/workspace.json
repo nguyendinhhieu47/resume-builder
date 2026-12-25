@@ -150,6 +150,8 @@
     "importLeftoversTitle": "有 {count} 行未能自動歸類到區段",
     "importKeepLeftovers": "將這些行保留在個人簡介中以便稍後整理",
     "importMissingContact": "未偵測到姓名或聯絡資訊 — 您可以在編輯器中補充。",
+    "importLanguageLevels": "無法確定以下語言的程度：{languages} — 履歷中暫時寫為「商務工作程度」，請在編輯器中修改。",
+    "importTable": "這份履歷含有表格，公司、職位和日期可能放錯了位置，請在編輯器中檢查。",
     "importConfirmBtn": "匯入並開啟編輯器",
     "importImportingBtn": "正在匯入...",
     "importErrorTooLarge": "檔案大小超過 10MB 上限。",

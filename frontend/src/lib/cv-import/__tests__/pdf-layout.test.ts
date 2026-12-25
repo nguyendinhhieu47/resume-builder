@@ -170,3 +170,13 @@ it('a real side column with a few dates stays a column', () => {
   const lines = reconstructPdfPageLines([...side, ...main], WIDTH, 842);
   assert.deepEqual(lines.slice(2, 10), ['CONTACT', 'maya@example.com', 'EDUCATION', 'University of Oregon', '2012 - 2016', 'Lakeside High School', '2009 - 2012', 'SKILLS']);
 });
+
+it('a short side column beside a long page stays a column', () => {
+  const side = set([{ text: 'Maya Lindqvist', size: 16 }, head('CONTACT'), 'maya@example.com', head('SKILLS'), 'Copywriting', 'Figma', head('LANGUAGES'), 'Swedish - Native'], LEFT);
+  const years = [2023, 2020, 2017, 2014, 2011, 2008, 2005, 2002];
+  const main = set([head('EXPERIENCE'), ...years.flatMap((year, index): Item[] => ['Marketing Manager', `Northwind Traders ${index + 1}`, `${year - 2} - ${year}`, '• Led a team of five'])], { ...RIGHT, leading: 13 });
+  assert.ok(side.length < (side.length + main.length) * 0.2);
+  const { content } = parseResumeText(reconstructPdfPageLines([...side, ...main], WIDTH, 842).join('\n'));
+  assert.deepEqual(content.experience.map(({ company, startDate }) => [company, startDate]), years.map((year, index) => [`Northwind Traders ${index + 1}`, `${year - 2}`]));
+  assert.deepEqual(content.skills.flatMap(({ keywords }) => keywords), ['Copywriting', 'Figma']);
+});
