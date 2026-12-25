@@ -517,6 +517,8 @@
     "draftFailed": "AI could not write a draft. Your letter has not changed.",
     "useTemplate": "Use a sample",
     "templateDone": "Filled in a sample letter. Edit it so that it is true for you.",
+    "templateNoAi": "No AI is chosen, so this is a sample letter. Edit it so that it is true for you. You can choose an AI in the AI assistant of the CV editor.",
+    "templateInstead": "{provider} could not reply, so this is a sample letter. Edit it so that it is true for you, and check your {provider} settings.",
     "templateRole": "open",
     "templateCompany": "your company",
     "template1": "I am writing to apply for the {role} position at {company}.",

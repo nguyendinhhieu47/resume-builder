@@ -517,6 +517,8 @@
     "draftFailed": "AI chưa viết được bản nháp. Thư của bạn vẫn giữ nguyên.",
     "useTemplate": "Dùng mẫu có sẵn",
     "templateDone": "Đã điền mẫu thư có sẵn. Hãy sửa lại cho đúng với bạn.",
+    "templateNoAi": "Chưa có AI nào được chọn, nên thư được điền theo mẫu có sẵn. Hãy sửa lại cho đúng với bạn. Bạn chọn AI trong Trợ lý AI khi soạn CV.",
+    "templateInstead": "{provider} không trả lời được, nên thư được điền theo mẫu có sẵn. Hãy sửa lại cho đúng với bạn và kiểm tra cài đặt của {provider}.",
     "templateRole": "đang tuyển",
     "templateCompany": "quý công ty",
     "template1": "Tôi viết thư này để ứng tuyển vị trí {role} tại {company}.",

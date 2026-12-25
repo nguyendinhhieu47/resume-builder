@@ -517,6 +517,8 @@
     "draftFailed": "AI は下書きを作成できませんでした。カバーレターは変わっていません。",
     "useTemplate": "例文を使う",
     "templateDone": "例文を入れました。ご自身の内容に合わせて直してください。",
+    "templateNoAi": "AI が選択されていないため、例文を入れました。ご自身の内容に合わせて直してください。AI は履歴書エディターの「AI 支援」で選べます。",
+    "templateInstead": "{provider} が回答できなかったため、例文を入れました。ご自身の内容に合わせて直し、{provider} の設定を確認してください。",
     "templateRole": "募集中の",
     "templateCompany": "貴社",
     "template1": "{company}の{role}職に応募したく、ご連絡いたしました。",

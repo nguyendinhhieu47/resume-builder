@@ -517,6 +517,8 @@
     "draftFailed": "AI 未能寫出初稿。您的求職信沒有變動。",
     "useTemplate": "使用範文",
     "templateDone": "已填入範文。請依您的實際情況修改。",
+    "templateNoAi": "尚未選擇 AI，因此填入了範文。請依您的實際情況修改。您可以在履歷編輯器的 AI 助理中選擇 AI。",
+    "templateInstead": "{provider} 無法回覆，因此填入了範文。請依您的實際情況修改，並檢查 {provider} 的設定。",
     "templateRole": "徵才中的",
     "templateCompany": "貴公司",
     "template1": "我寫這封信是為了應徵{company}的{role}職位。",
