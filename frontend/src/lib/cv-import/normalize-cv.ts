@@ -22,6 +22,7 @@ import type {
   VolunteerEntry,
 } from '../../contracts/cv.contract.ts';
 import type { AppLocale } from '../../i18n/locales.ts';
+import { hasContent } from '../cv-entries.ts';
 import type { ImportReview } from './review-import.ts';
 
 export type CvImportErrorCode =
@@ -215,6 +216,7 @@ function isGender(raw: unknown): raw is Gender {
   return raw === 'male' || raw === 'female' || raw === 'other';
 }
 
+/** What the pages of a CV print comes back as it was, also an entry that is only half filled in. */
 export function sanitizeImportedCvContent(raw: unknown): CvContent {
   const root = asRecord(raw);
   const pi = asRecord(root.personalInfo);
@@ -268,12 +270,11 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
 
   const experienceRaw = Array.isArray(root.experience) ? root.experience : [];
   const experience: ExperienceEntry[] = experienceRaw
-    .map((item): ExperienceEntry | null => {
+    .map((item): ExperienceEntry => {
       const rec = asRecord(item);
       const company = asString(rec.company);
       const position = asString(rec.position);
       const highlights = asStringArray(rec.highlights);
-      if (!company && !position && highlights.length === 0) return null;
       const endDateRaw = rec.endDate === null ? null : asOptionalString(rec.endDate) ?? null;
       return {
         id: ensureUuid(rec.id),
@@ -287,17 +288,16 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
         hidden: Boolean(rec.hidden),
       };
     })
-    .filter((item): item is ExperienceEntry => item !== null);
+    .filter(hasContent);
 
   const educationRaw = Array.isArray(root.education) ? root.education : [];
   const education: EducationEntry[] = educationRaw
-    .map((item): EducationEntry | null => {
+    .map((item): EducationEntry => {
       const rec = asRecord(item);
       const institution = asString(rec.institution);
       const degree = asString(rec.degree);
       const field = asString(rec.field);
       const highlights = asStringArray(rec.highlights);
-      if (!institution && !degree && !field && highlights.length === 0) return null;
       const endDateRaw = rec.endDate === null ? null : asOptionalString(rec.endDate) ?? null;
       return {
         id: ensureUuid(rec.id),
@@ -311,7 +311,7 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
         hidden: Boolean(rec.hidden),
       };
     })
-    .filter((item): item is EducationEntry => item !== null);
+    .filter(hasContent);
 
   const skillsRaw = Array.isArray(root.skills) ? root.skills : [];
   const skills: Skill[] = skillsRaw
@@ -338,13 +338,12 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
 
   const projectsRaw = Array.isArray(root.projects) ? root.projects : [];
   const projects: ProjectEntry[] = projectsRaw
-    .map((item): ProjectEntry | null => {
+    .map((item): ProjectEntry => {
       const rec = asRecord(item);
       const name = asString(rec.name);
       const description = asString(rec.description);
       const technologies = asStringArray(rec.technologies);
       const highlights = asStringArray(rec.highlights);
-      if (!name && !description && highlights.length === 0) return null;
       return {
         id: ensureUuid(rec.id),
         name,
@@ -355,7 +354,7 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
         hidden: Boolean(rec.hidden),
       };
     })
-    .filter((item): item is ProjectEntry => item !== null);
+    .filter(hasContent);
 
   const languagesRaw = Array.isArray(root.languages) ? root.languages : [];
   const languages: LanguageEntry[] = languagesRaw
@@ -377,10 +376,9 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
 
   const certificationsRaw = Array.isArray(root.certifications) ? root.certifications : [];
   const certifications: CertificationEntry[] = certificationsRaw
-    .map((item): CertificationEntry | null => {
+    .map((item): CertificationEntry => {
       const rec = asRecord(item);
       const title = asString(rec.title);
-      if (!title) return null;
       return {
         id: ensureUuid(rec.id),
         title,
@@ -393,7 +391,7 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
         hidden: Boolean(rec.hidden),
       };
     })
-    .filter((item): item is CertificationEntry => item !== null);
+    .filter(hasContent);
 
   const awardsRaw = Array.isArray(root.awards) ? root.awards : [];
   const awards: AwardEntry[] = awardsRaw
@@ -424,7 +422,7 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
       if (!name && keywords.length === 0) return null;
       return {
         id: ensureUuid(rec.id),
-        name: name || 'Interests',
+        name,
         keywords,
         hidden: Boolean(rec.hidden),
       };
