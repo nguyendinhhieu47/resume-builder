@@ -11,24 +11,15 @@ import { useEffect, useState } from 'react';
 import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage } from '@/i18n/locales';
+import { cvPdfLabels } from '@/lib/cv-pdf-labels';
+import { loadPdfJs } from '@/lib/load-pdfjs';
+import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
 import { registerWorkspaceCleanupHook } from '@/lib/workspace/storage';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import { generateCoverLetterPdfBlob } from './cover-letter-pdf-document';
-import { getDocumentPdfLabels } from './pdf-labels';
 import { generateResumePdfBlob, type ResumePdfLabels } from './resume-pdf-document';
 
 const THUMB_WIDTH = 380;
-
-let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
-function getPdfJs() {
-  if (!pdfjsPromise) {
-    pdfjsPromise = import('pdfjs-dist').then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-      return pdfjs;
-    });
-  }
-  return pdfjsPromise;
-}
 
 /** Fast FNV-1a hash over serializable input. */
 function fnv1aHash(payload: unknown): string {
@@ -86,7 +77,7 @@ async function renderBlobFirstPageDataUrl(
 
   const job = enqueueRender(async () => {
     const blob = await produceBlob();
-    const [pdfjs, arrayBuf] = await Promise.all([getPdfJs(), blob.arrayBuffer()]);
+    const [pdfjs, arrayBuf] = await Promise.all([loadPdfJs(), blob.arrayBuffer()]);
     const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuf) });
     const pdfDoc = await loadingTask.promise;
 
@@ -97,8 +88,9 @@ async function renderBlobFirstPageDataUrl(
       const vp = page.getViewport({ scale });
 
       const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(vp.width);
-      canvas.height = Math.ceil(vp.height);
+      // Rounded down: a last row the page only half covers would be a white line on dark paper.
+      canvas.width = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Thumbnail 2D context unavailable');
 
@@ -169,12 +161,8 @@ export async function generateStoredDocumentPdfBlob(
   if (doc.docType === 'cover_letter') {
     return generateCoverLetterPdfBlob(toCoverLetterDetail(doc));
   }
-  const docLang = resolveDocumentLanguage(doc.designConfig?.documentLanguage, uiLocale);
-  const labels: ResumePdfLabels = {
-    ...getDocumentPdfLabels(docLang),
-    docLang,
-  };
-  return generateResumePdfBlob(toCvDetail(doc), labels);
+  // As the builder opens it: with the old LinkedIn and GitHub fields among the profiles.
+  return generateResumePdfBlob(normalizeLegacyPersonalLinks(toCvDetail(doc)), cvPdfLabels(doc, uiLocale));
 }
 
 export async function downloadStoredDocumentPdf(

@@ -1,0 +1,127 @@
+.changes {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background-color: var(--md-sys-color-surface-container-lowest);
+}
+
+.group:first-child {
+  border-start-start-radius: var(--md-sys-shape-corner-medium);
+  border-start-end-radius: var(--md-sys-shape-corner-medium);
+}
+
+.group:last-child {
+  border-end-start-radius: var(--md-sys-shape-corner-medium);
+  border-end-end-radius: var(--md-sys-shape-corner-medium);
+}
+
+.heading,
+.field,
+.short,
+.line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-medium-size);
+  font-weight: var(--md-sys-typescale-label-medium-weight);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+}
+
+.short,
+.line {
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.short {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.old {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.next,
+.line[data-status] {
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.next {
+  padding: 2px 8px;
+  border-radius: var(--md-sys-shape-corner-small);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+}
+
+.line {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--md-sys-color-surface-container);
+}
+
+.lineText {
+  min-width: 0;
+  white-space: pre-line;
+}
+
+.short svg,
+.line svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.line svg {
+  margin-top: 2px;
+}
+
+@media (forced-colors: active) {
+  .group {
+    border-color: CanvasText;
+  }
+}

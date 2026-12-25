@@ -1,9 +1,18 @@
 import { estimatePdfTextWidthPt, type ContactFontCategory } from './contact-layout.ts';
+import { bestInk, contrastRatio, readableInk } from './template-colors.ts';
 import { isLightHex } from './template-specs.ts';
 
-/** Text colours that read on `bgHex`: dark on light backgrounds, white on dark ones. */
-export function resolvePhotoInks(bgHex: string): { ink: string; subInk: string } {
-  return isLightHex(bgHex) ? { ink: '#111827', subInk: '#4b5563' } : { ink: '#ffffff', subInk: '#e5e7eb' };
+/**
+ * Text colours for a coloured header: dark on light backgrounds, white on dark ones, or `chosen` for
+ * all of it. The smaller text falls back to a stronger ink where its own is too pale.
+ */
+export function resolvePhotoInks(bgHex: string, chosen?: string): { ink: string; subInk: string } {
+  if (chosen) return { ink: chosen, subInk: chosen };
+  const usual = isLightHex(bgHex) ? { ink: '#111827', subInk: '#4b5563' } : { ink: '#ffffff', subInk: '#e5e7eb' };
+  return {
+    ink: contrastRatio(usual.ink, bgHex) >= 3 ? usual.ink : bestInk(bgHex),
+    subInk: readableInk(bgHex, usual.subInk, usual.ink, '#111827'),
+  };
 }
 
 /** Splits a full name for two-weight display: the last word (Vietnamese given name) is bold. */

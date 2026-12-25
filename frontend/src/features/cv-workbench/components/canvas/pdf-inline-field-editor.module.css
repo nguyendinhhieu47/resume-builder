@@ -1,24 +1,31 @@
 .editorWrap {
   position: absolute;
   z-index: 14;
-  pointer-events: auto;
 }
 
+/* Lies over the text it edits: the font, the colours and the smallest height are inline. */
 .fieldControl {
   display: block;
   width: 100%;
   margin: 0;
   padding: 1px 3px;
-  border: 1.5px solid var(--inline-border, #09090b);
+  border: 1.5px solid var(--canvas-ink);
   border-radius: 3px;
   outline: none;
-  box-shadow: 0 0 0 3px var(--inline-ring, rgba(9, 9, 11, 0.12));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--canvas-ink) 22%, transparent);
   resize: none;
   overflow: hidden;
-  box-sizing: border-box;
   caret-color: currentColor;
 }
 
-.fieldControl::placeholder {
-  opacity: 0.42;
+@media (forced-colors: active) {
+  .fieldControl {
+    border-color: Highlight;
+  }
+}
+
+@media print {
+  .editorWrap {
+    display: none;
+  }
 }

@@ -1,3 +1,5 @@
+/* The padding, the page gap and the page stack are geometry: fit-zoom.ts, and the boxes that the CV
+   builder lays over the pages, count on them. */
 .viewport {
   width: 100%;
   height: 100%;
@@ -8,67 +10,35 @@
      both sides, where the left part could not be scrolled to. */
   align-items: safe center;
   position: relative;
-  background-color: var(--bg-sunken);
+  background-color: var(--md-sys-color-surface-container-high);
   overflow: auto;
   padding: 20px 16px 120px;
 }
 
+.viewport:focus {
+  outline: none;
+}
+
+/* As wide as the view and stuck to its left side too, so that the controls stay in view while a page
+   wider than the canvas is scrolled sideways. */
 .controls {
   position: sticky;
   top: 8px;
+  left: 0;
   z-index: 20;
-  display: inline-flex;
+  display: flex;
+  flex: none;
+  flex-direction: column;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  background-color: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: var(--p-radius-full);
-  box-shadow: var(--md-sys-elevation-level2);
+  width: 100%;
   margin-bottom: 20px;
+  /* Presses beside the controls reach the page below. */
+  pointer-events: none;
 }
 
-.pageInfo {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-family: var(--p-font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.sep {
-  width: 1px;
-  height: 14px;
-  background-color: var(--border-secondary);
-}
-
-.zoomBtn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 1px solid var(--border-secondary);
-  background-color: var(--bg-secondary);
-  color: var(--text-secondary);
-  cursor: pointer;
-}
-
-.zoomBtn:hover {
-  color: var(--text-primary);
-  border-color: var(--border-hover);
-}
-
-.zoomLabel {
-  font-family: var(--p-font-mono);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-primary);
-  min-width: 42px;
-  text-align: center;
+.controls > * {
+  pointer-events: auto;
 }
 
 .pagesStack {
@@ -82,17 +52,13 @@
 .pageFrame {
   position: relative;
   background-color: var(--ezcv-paper);
-  box-shadow: var(--md-sys-elevation-level3);
+  box-shadow: var(--md-sys-elevation-level2);
   border-radius: 2px;
 }
 
 .canvasSheet {
   border-radius: 2px;
   display: block;
-}
-
-.statusPill {
-  font-family: var(--p-font-mono);
-  font-size: 10px;
-  color: var(--text-tertiary);
+  /* As high as its frame, or the white of the frame is a line under a dark sheet. */
+  height: 100%;
 }

@@ -2,429 +2,256 @@
 
 /**
  * @file pdf-popover-item-details.tsx
- * @description Quick-fill structured entry fields for the `+ Fields` button in the PDF block action bar,
- * allowing users to populate optional or currently-empty fields directly on the canvas.
+ * @description The fields of a whole entry, also those that are empty and therefore not on the page.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useTranslations } from 'next-intl';
+
+import { TextField } from '@/components/text-field';
+
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { skillEntryId, type ListSectionId } from '../../lib/editor-selection';
+import type { ListSectionId } from '../../lib/editor-selection';
 import { parseCommaList } from '../../lib/inline-field-binding';
 import styles from './pdf-composite-popover.module.css';
+import { DateFields } from './popover-dates';
+import { DegreeFields, RefereeContactFields, RefereeRoleFields } from './popover-fields';
+import { SkillNameField } from './popover-skill';
 
-export interface ItemDetailsPopoverBodyProps {
+interface DetailsProps {
   builder: UseCvBuilderReturn;
-  sectionId: ListSectionId;
   itemId: string;
 }
 
-export function ItemDetailsPopoverBody({
-  builder,
-  sectionId,
-  itemId,
-}: ItemDetailsPopoverBodyProps) {
+function JobDetails({ builder, itemId }: DetailsProps) {
   const t = useTranslations('workbench.canvas');
-  const tExp = useTranslations('workbench.experience');
-  const tAwards = useTranslations('workbench.awards');
-  const tCerts = useTranslations('workbench.certifications');
-  const tVol = useTranslations('workbench.volunteer');
-  const tRef = useTranslations('workbench.references');
-  const { cv } = builder;
-  const [techDraft, setTechDraft] = useState<string | null>(null);
-
-  if (sectionId === 'experience') {
-    const exp = cv.content.experience.find((e) => e.id === itemId);
-    if (!exp) return null;
-    return (
-      <>
-        <div className={styles.field}>
-          <label className={styles.label}>{t('rolePosition')}</label>
-          <input
-            className={styles.input}
-            value={exp.position}
-            onChange={(e) => builder.updateExperience(exp.id, { position: e.target.value })}
-          />
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('company')}</label>
-            <input
-              className={styles.input}
-              value={exp.company}
-              onChange={(e) => builder.updateExperience(exp.id, { company: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('location')}</label>
-            <input
-              className={styles.input}
-              placeholder={tExp('locationPlaceholder')}
-              value={exp.location ?? ''}
-              onChange={(e) => builder.updateExperience(exp.id, { location: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('startDate')}</label>
-            <input
-              className={styles.input}
-              value={exp.startDate}
-              onChange={(e) => builder.updateExperience(exp.id, { startDate: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('endDate')}</label>
-            <input
-              className={styles.input}
-              disabled={exp.isCurrentRole}
-              value={exp.isCurrentRole ? '' : exp.endDate ?? ''}
-              placeholder={exp.isCurrentRole ? t('presentPlaceholder') : 'YYYY-MM'}
-              onChange={(e) =>
-                builder.updateExperience(exp.id, { endDate: e.target.value || null })
-              }
-            />
-          </div>
-        </div>
-        <label className={styles.checkRow}>
-          <input
-            type="checkbox"
-            checked={Boolean(exp.isCurrentRole)}
-            onChange={(e) =>
-              builder.updateExperience(exp.id, { isCurrentRole: e.target.checked })
-            }
-          />
-          <span>{t('currentlyWorkHere')}</span>
-        </label>
-      </>
-    );
-  }
-
-  if (sectionId === 'projects') {
-    const prj = cv.content.projects.find((p) => p.id === itemId);
-    if (!prj) return null;
-    const displayTech = techDraft ?? (prj.technologies ?? []).join(', ');
-    return (
-      <>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('projectName')}</label>
-            <input
-              className={styles.input}
-              value={prj.name}
-              onChange={(e) => builder.updateProject(prj.id, { name: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('urlLink')}</label>
-            <input
-              className={styles.input}
-              placeholder="https://github.com/..."
-              value={prj.url ?? ''}
-              onChange={(e) => builder.updateProject(prj.id, { url: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label}>{t('technologiesCsv')}</label>
-          <input
-            className={styles.input}
-            placeholder="Golang, Next.js, Kafka"
-            value={displayTech}
-            onChange={(e) => {
-              setTechDraft(e.target.value);
-              builder.updateProject(prj.id, { technologies: parseCommaList(e.target.value) });
-            }}
-          />
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label}>{t('description')}</label>
-          <textarea
-            className={styles.textarea}
-            placeholder={t('summaryNote')}
-            value={prj.description}
-            onChange={(e) => builder.updateProject(prj.id, { description: e.target.value })}
-          />
-        </div>
-      </>
-    );
-  }
-
-  if (sectionId === 'education') {
-    const edu = cv.content.education.find((e) => e.id === itemId);
-    if (!edu) return null;
-    return (
-      <>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('degree')}</label>
-            <input
-              className={styles.input}
-              value={edu.degree}
-              onChange={(e) => builder.updateEducation(edu.id, { degree: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('fieldOfStudy')}</label>
-            <input
-              className={styles.input}
-              value={edu.field}
-              onChange={(e) => builder.updateEducation(edu.id, { field: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('institution')}</label>
-            <input
-              className={styles.input}
-              value={edu.institution}
-              onChange={(e) => builder.updateEducation(edu.id, { institution: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('gpa')}</label>
-            <input
-              className={styles.input}
-              placeholder="e.g. 3.8/4.0"
-              value={edu.gpa ?? ''}
-              onChange={(e) => builder.updateEducation(edu.id, { gpa: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('startDate')}</label>
-            <input
-              className={styles.input}
-              value={edu.startDate}
-              onChange={(e) => builder.updateEducation(edu.id, { startDate: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('endDate')}</label>
-            <input
-              className={styles.input}
-              value={edu.endDate ?? ''}
-              onChange={(e) =>
-                builder.updateEducation(edu.id, { endDate: e.target.value || null })
-              }
-            />
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  if (sectionId === 'volunteer') {
-    const vol = (cv.content.volunteer ?? []).find((v) => v.id === itemId);
-    if (!vol) return null;
-    return (
-      <>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{tVol('position')}</label>
-            <input
-              className={styles.input}
-              value={vol.position}
-              onChange={(e) => builder.updateVolunteer(vol.id, { position: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{tVol('organization')}</label>
-            <input
-              className={styles.input}
-              value={vol.organization}
-              onChange={(e) => builder.updateVolunteer(vol.id, { organization: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label}>{tVol('location')}</label>
-          <input
-            className={styles.input}
-            value={vol.location ?? ''}
-            onChange={(e) => builder.updateVolunteer(vol.id, { location: e.target.value })}
-          />
-        </div>
-      </>
-    );
-  }
-
-  if (sectionId === 'certifications') {
-    const cert = (cv.content.certifications ?? []).find((c) => c.id === itemId);
-    if (!cert) return null;
-    return (
-      <>
-        <div className={styles.field}>
-          <label className={styles.label}>{tCerts('title')}</label>
-          <input
-            className={styles.input}
-            value={cert.title}
-            onChange={(e) => builder.updateCertification(cert.id, { title: e.target.value })}
-          />
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{tCerts('issuer')}</label>
-            <input
-              className={styles.input}
-              value={cert.issuer}
-              onChange={(e) => builder.updateCertification(cert.id, { issuer: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{tCerts('date')}</label>
-            <input
-              className={styles.input}
-              value={cert.date}
-              onChange={(e) => builder.updateCertification(cert.id, { date: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label}>{t('summaryNote')}</label>
-          <input
-            className={styles.input}
-            value={cert.description ?? ''}
-            onChange={(e) =>
-              builder.updateCertification(cert.id, { description: e.target.value })
-            }
-          />
-        </div>
-      </>
-    );
-  }
-
-  if (sectionId === 'awards') {
-    const award = (cv.content.awards ?? []).find((a) => a.id === itemId);
-    if (!award) return null;
-    return (
-      <>
-        <div className={styles.field}>
-          <label className={styles.label}>{tAwards('title')}</label>
-          <input
-            className={styles.input}
-            value={award.title}
-            onChange={(e) => builder.updateAward(award.id, { title: e.target.value })}
-          />
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{tAwards('awarder')}</label>
-            <input
-              className={styles.input}
-              value={award.awarder}
-              onChange={(e) => builder.updateAward(award.id, { awarder: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{tAwards('date')}</label>
-            <input
-              className={styles.input}
-              value={award.date}
-              onChange={(e) => builder.updateAward(award.id, { date: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label}>{t('urlLink')}</label>
-          <input
-            className={styles.input}
-            value={award.url ?? ''}
-            onChange={(e) => builder.updateAward(award.id, { url: e.target.value })}
-          />
-        </div>
-        <div className={styles.field}>
-          <label className={styles.label}>{t('description')}</label>
-          <textarea
-            className={styles.textarea}
-            value={award.description ?? ''}
-            onChange={(e) => builder.updateAward(award.id, { description: e.target.value })}
-          />
-        </div>
-      </>
-    );
-  }
-
-  if (sectionId === 'references') {
-    const ref = (cv.content.references ?? []).find((r) => r.id === itemId);
-    if (!ref) return null;
-    return (
-      <>
-        <div className={styles.field}>
-          <label className={styles.label}>{tRef('name')}</label>
-          <input
-            className={styles.input}
-            value={ref.name}
-            onChange={(e) => builder.updateReference(ref.id, { name: e.target.value })}
-          />
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{tRef('position')}</label>
-            <input
-              className={styles.input}
-              value={ref.position}
-              onChange={(e) => builder.updateReference(ref.id, { position: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{tRef('company')}</label>
-            <input
-              className={styles.input}
-              value={ref.company}
-              onChange={(e) => builder.updateReference(ref.id, { company: e.target.value })}
-            />
-          </div>
-        </div>
-        <div className={styles.gridTwo}>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('email')}</label>
-            <input
-              className={styles.input}
-              value={ref.email ?? ''}
-              onChange={(e) => builder.updateReference(ref.id, { email: e.target.value })}
-            />
-          </div>
-          <div className={styles.field}>
-            <label className={styles.label}>{t('phone')}</label>
-            <input
-              className={styles.input}
-              value={ref.phone ?? ''}
-              onChange={(e) => builder.updateReference(ref.id, { phone: e.target.value })}
-            />
-          </div>
-        </div>
-      </>
-    );
-  }
-
-  if (sectionId === 'skills') {
-    const sk = cv.content.skills.find((s, i) => skillEntryId(s, i) === itemId);
-    if (!sk) return null;
-    return (
-      <div className={styles.field}>
-        <label className={styles.label}>{t('skillGroupName')}</label>
-        <input
-          className={styles.input}
-          value={sk.name}
-          onChange={(e) =>
-            builder.applyInlinePatch(`skill-name:${itemId}`, (prev) => ({
-              ...prev,
-              content: {
-                ...prev.content,
-                skills: prev.content.skills.map((s, i) =>
-                  skillEntryId(s, i) === itemId ? { ...s, name: e.target.value } : s
-                ),
-              },
-            }))
-          }
+  const job = builder.cv.content.experience.find((entry) => entry.id === itemId);
+  if (!job) return null;
+  return (
+    <>
+      <TextField
+        label={t('rolePosition')}
+        value={job.position}
+        onChange={(position) => builder.updateExperience(itemId, { position })}
+      />
+      <div className={styles.pair}>
+        <TextField
+          label={t('company')}
+          value={job.company}
+          onChange={(company) => builder.updateExperience(itemId, { company })}
+        />
+        <TextField
+          label={t('location')}
+          value={job.location ?? ''}
+          onChange={(location) => builder.updateExperience(itemId, { location })}
         />
       </div>
-    );
-  }
+      <DateFields
+        value={job}
+        currentLabel={t('currentlyWorkHere')}
+        onChange={(patch) => builder.updateExperience(itemId, patch)}
+      />
+    </>
+  );
+}
 
-  return null;
+function ProjectDetails({ builder, itemId }: DetailsProps) {
+  const t = useTranslations('workbench.canvas');
+  // What was typed: the stored list has no trailing comma or space.
+  const [technologies, setTechnologies] = useState<string | null>(null);
+  const project = builder.cv.content.projects.find((entry) => entry.id === itemId);
+  if (!project) return null;
+  return (
+    <>
+      <div className={styles.pair}>
+        <TextField
+          label={t('projectName')}
+          value={project.name}
+          onChange={(name) => builder.updateProject(itemId, { name })}
+        />
+        <TextField
+          label={t('urlLink')}
+          type="url"
+          placeholder="https://github.com/..."
+          value={project.url ?? ''}
+          onChange={(url) => builder.updateProject(itemId, { url })}
+        />
+      </div>
+      <TextField
+        label={t('technologiesCsv')}
+        placeholder="Golang, Next.js, Kafka"
+        value={technologies ?? (project.technologies ?? []).join(', ')}
+        onChange={(text) => {
+          setTechnologies(text);
+          builder.updateProject(itemId, { technologies: parseCommaList(text) });
+        }}
+      />
+      <TextField
+        label={t('description')}
+        multiline
+        rows={2}
+        value={project.description}
+        onChange={(description) => builder.updateProject(itemId, { description })}
+      />
+    </>
+  );
+}
+
+function SchoolDetails({ builder, itemId }: DetailsProps) {
+  const t = useTranslations('workbench.canvas');
+  const school = builder.cv.content.education.find((entry) => entry.id === itemId);
+  if (!school) return null;
+  return (
+    <>
+      <DegreeFields builder={builder} itemId={itemId} />
+      <div className={styles.pair}>
+        <TextField
+          label={t('institution')}
+          value={school.institution}
+          onChange={(institution) => builder.updateEducation(itemId, { institution })}
+        />
+        <TextField
+          label={t('gpa')}
+          placeholder="3.8/4.0"
+          value={school.gpa ?? ''}
+          onChange={(gpa) => builder.updateEducation(itemId, { gpa })}
+        />
+      </div>
+      <DateFields value={school} onChange={(patch) => builder.updateEducation(itemId, patch)} />
+    </>
+  );
+}
+
+function VolunteerDetails({ builder, itemId }: DetailsProps) {
+  const t = useTranslations('workbench.volunteer');
+  const role = (builder.cv.content.volunteer ?? []).find((entry) => entry.id === itemId);
+  if (!role) return null;
+  return (
+    <>
+      <div className={styles.pair}>
+        <TextField
+          label={t('position')}
+          value={role.position}
+          onChange={(position) => builder.updateVolunteer(itemId, { position })}
+        />
+        <TextField
+          label={t('organization')}
+          value={role.organization}
+          onChange={(organization) => builder.updateVolunteer(itemId, { organization })}
+        />
+      </div>
+      <TextField
+        label={t('location')}
+        value={role.location ?? ''}
+        onChange={(location) => builder.updateVolunteer(itemId, { location })}
+      />
+    </>
+  );
+}
+
+function CertificationDetails({ builder, itemId }: DetailsProps) {
+  const t = useTranslations('workbench.canvas');
+  const tCerts = useTranslations('workbench.certifications');
+  const cert = (builder.cv.content.certifications ?? []).find((entry) => entry.id === itemId);
+  if (!cert) return null;
+  return (
+    <>
+      <TextField
+        label={tCerts('title')}
+        value={cert.title}
+        onChange={(title) => builder.updateCertification(itemId, { title })}
+      />
+      <div className={styles.pair}>
+        <TextField
+          label={tCerts('issuer')}
+          value={cert.issuer}
+          onChange={(issuer) => builder.updateCertification(itemId, { issuer })}
+        />
+        <TextField
+          label={tCerts('date')}
+          value={cert.date}
+          onChange={(date) => builder.updateCertification(itemId, { date })}
+        />
+      </div>
+      <TextField
+        label={t('summaryNote')}
+        value={cert.description ?? ''}
+        onChange={(description) => builder.updateCertification(itemId, { description })}
+      />
+    </>
+  );
+}
+
+function AwardDetails({ builder, itemId }: DetailsProps) {
+  const t = useTranslations('workbench.canvas');
+  const tAwards = useTranslations('workbench.awards');
+  const award = (builder.cv.content.awards ?? []).find((entry) => entry.id === itemId);
+  if (!award) return null;
+  return (
+    <>
+      <TextField
+        label={tAwards('title')}
+        value={award.title}
+        onChange={(title) => builder.updateAward(itemId, { title })}
+      />
+      <div className={styles.pair}>
+        <TextField
+          label={tAwards('awarder')}
+          value={award.awarder}
+          onChange={(awarder) => builder.updateAward(itemId, { awarder })}
+        />
+        <TextField
+          label={tAwards('date')}
+          value={award.date}
+          onChange={(date) => builder.updateAward(itemId, { date })}
+        />
+      </div>
+      <TextField
+        label={t('urlLink')}
+        type="url"
+        value={award.url ?? ''}
+        onChange={(url) => builder.updateAward(itemId, { url })}
+      />
+      <TextField
+        label={t('description')}
+        multiline
+        rows={2}
+        value={award.description ?? ''}
+        onChange={(description) => builder.updateAward(itemId, { description })}
+      />
+    </>
+  );
+}
+
+function RefereeDetails({ builder, itemId }: DetailsProps) {
+  const t = useTranslations('workbench.references');
+  const referee = (builder.cv.content.references ?? []).find((entry) => entry.id === itemId);
+  if (!referee) return null;
+  return (
+    <>
+      <TextField
+        label={t('name')}
+        value={referee.name}
+        onChange={(name) => builder.updateReference(itemId, { name })}
+      />
+      <RefereeRoleFields builder={builder} itemId={itemId} />
+      <RefereeContactFields builder={builder} itemId={itemId} />
+    </>
+  );
+}
+
+const DETAILS: Partial<Record<ListSectionId, typeof JobDetails>> = {
+  experience: JobDetails,
+  projects: ProjectDetails,
+  education: SchoolDetails,
+  volunteer: VolunteerDetails,
+  certifications: CertificationDetails,
+  awards: AwardDetails,
+  references: RefereeDetails,
+  skills: SkillNameField,
+};
+
+export function ItemDetails({ sectionId, ...props }: DetailsProps & { sectionId: ListSectionId }) {
+  const Details = DETAILS[sectionId];
+  return Details ? <Details {...props} /> : null;
 }

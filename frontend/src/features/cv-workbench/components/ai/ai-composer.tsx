@@ -1,479 +1,243 @@
 'use client';
 
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { ArrowUp, AtSign, Lightbulb, Paperclip, Square } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import {
-  ArrowUp,
-  AtSign,
-  Check,
-  ChevronDown,
-  FileText,
-  Paperclip,
-  Sparkles,
-  Square,
-  X,
-} from 'lucide-react';
-import type {
-  AiChatAttachment,
-  AiFocusContext,
-  AiProvider,
-} from '@/contracts/ai.contract';
-import type { AiSettingsState } from '../../hooks/use-ai-assistant';
+
+import { IconButton } from '@/components/icon-button';
+import { MenuButton } from '@/components/menu';
+import { snackbars } from '@/components/snackbar';
+import { Tooltip } from '@/components/tooltip';
+import type { AiChatAttachment, AiFocusContext } from '@/contracts/ai.contract';
+
+import type { AiAssistant } from '../../hooks/use-ai-assistant';
+import { fitText, mentionAt, mentionsFor, type Mention } from '../../lib/chat-text';
 import styles from './ai-composer.module.css';
-
-interface MentionOption {
-  handle: string;
-  labelKey:
-    | 'mentionSummary'
-    | 'mentionExperience'
-    | 'mentionProjects'
-    | 'mentionSkills'
-    | 'mentionEducation'
-    | 'mentionDesign'
-    | 'mentionJd'
-    | 'mentionCoverLetter'
-    | 'mentionTracker';
-}
-
-const SECTION_MENTIONS: MentionOption[] = [
-  { handle: 'summary', labelKey: 'mentionSummary' },
-  { handle: 'experience', labelKey: 'mentionExperience' },
-  { handle: 'projects', labelKey: 'mentionProjects' },
-  { handle: 'skills', labelKey: 'mentionSkills' },
-  { handle: 'education', labelKey: 'mentionEducation' },
-  { handle: 'design', labelKey: 'mentionDesign' },
-  { handle: 'jd', labelKey: 'mentionJd' },
-  { handle: 'cover_letter', labelKey: 'mentionCoverLetter' },
-  { handle: 'tracker', labelKey: 'mentionTracker' },
-];
-
-const PROVIDER_META: {
-  id: AiProvider;
-  level: 1 | 2 | 3;
-  labelKey: 'providerBuiltin' | 'providerOpenai' | 'providerGemini' | 'providerOllama';
-  descKey: 'providerBuiltinDesc' | 'providerOpenaiDesc' | 'providerGeminiDesc' | 'providerOllamaDesc';
-}[] = [
-  { id: 'builtin', level: 1, labelKey: 'providerBuiltin', descKey: 'providerBuiltinDesc' },
-  { id: 'ollama', level: 2, labelKey: 'providerOllama', descKey: 'providerOllamaDesc' },
-  { id: 'openai', level: 3, labelKey: 'providerOpenai', descKey: 'providerOpenaiDesc' },
-  { id: 'gemini', level: 3, labelKey: 'providerGemini', descKey: 'providerGeminiDesc' },
-];
+import { AttachmentChips } from './attachment-chips';
+import { MentionMenu, mentionOptionId } from './mention-menu';
+import { ProviderPicker } from './provider-picker';
+import { useQuickPrompts } from './use-quick-prompts';
+import hidden from './visually-hidden.module.css';
 
 const MAX_LENGTH = 2000;
-const MAX_ATTACHMENT_CHARS = 18000;
-
-function LevelBars({ level }: { level: 1 | 2 | 3 }) {
-  return (
-    <span aria-hidden className={styles.levelBars}>
-      <span
-        className={`${styles.levelBar} ${styles.levelBar1} ${level >= 1 ? styles.levelBarActive : ''}`}
-      />
-      <span
-        className={`${styles.levelBar} ${styles.levelBar2} ${level >= 2 ? styles.levelBarActive : ''}`}
-      />
-      <span
-        className={`${styles.levelBar} ${styles.levelBar3} ${level >= 3 ? styles.levelBarActive : ''}`}
-      />
-    </span>
-  );
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024 * 1024) {
-    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
+const MAX_FILE_CHARS = 18000;
+const MAX_HEIGHT = 144;
 
 export interface AiComposerProps {
-  text: string;
-  onTextChange: (next: string) => void;
-  sending: boolean;
-  settings: AiSettingsState;
-  onUpdateSettings: (patch: Partial<AiSettingsState>) => void;
+  assistant: AiAssistant;
   focusContext: AiFocusContext | null;
   onClearFocusContext: () => void;
-  onSend: (text: string, attachments: AiChatAttachment[]) => void;
-  onStop: () => void;
 }
 
-export function AiComposer({
-  text,
-  onTextChange,
-  sending,
-  settings,
-  onUpdateSettings,
-  focusContext,
-  onClearFocusContext,
-  onSend,
-  onStop,
-}: AiComposerProps) {
+export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiComposerProps) {
   const t = useTranslations('workbench.ai');
+  const tCommon = useTranslations('common.workspace');
   const uid = useId();
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const listId = `${uid}-mentions`;
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const modelPopRef = useRef<HTMLDivElement>(null);
+  const prompts = useQuickPrompts();
 
-  const [attachments, setAttachments] = useState<AiChatAttachment[]>([]);
+  const { chat, settings, setDraft } = assistant;
+  const { draft: text, attachments, isRunning } = chat;
   const [caret, setCaret] = useState(0);
-  const [mentionIndex, setMentionIndex] = useState(0);
-  const [mentionDismissed, setMentionDismissed] = useState(false);
-  const [modelOpen, setModelOpen] = useState(false);
-
-  useEffect(() => {
-    if (!modelOpen) return;
-    const onDown = (e: MouseEvent) => {
-      if (!modelPopRef.current?.contains(e.target as Node)) {
-        setModelOpen(false);
-      }
-    };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setModelOpen(false);
-    };
-    document.addEventListener('mousedown', onDown);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDown);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [modelOpen]);
+  const [isFocused, setFocused] = useState(false);
+  const [isDismissed, setDismissed] = useState(false);
+  const [activeHandle, setActiveHandle] = useState<Mention | null>(null);
+  const [isCut, setCut] = useState(false);
 
   useLayoutEffect(() => {
-    const el = textareaRef.current;
-    if (!el) return;
-    el.style.height = '0px';
-    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+    const input = inputRef.current;
+    if (!input) return;
+    input.style.height = '0px';
+    input.style.height = `${Math.min(input.scrollHeight, MAX_HEIGHT)}px`;
   }, [text]);
 
-  const beforeCaret = text.slice(0, caret);
-  const mentionMatch = /(^|\s)@(\w*)$/.exec(beforeCaret);
-  const mentionQuery = mentionMatch ? mentionMatch[2].toLowerCase() : null;
-  const mentionOptions =
-    mentionQuery !== null
-      ? SECTION_MENTIONS.filter((opt) => opt.handle.startsWith(mentionQuery))
-      : [];
-  const mentionOpen =
-    mentionQuery !== null && !mentionDismissed && mentionOptions.length > 0;
-  const activeMention = Math.min(mentionIndex, Math.max(0, mentionOptions.length - 1));
+  const mention = mentionAt(text, caret);
+  const options = mention && isFocused && !isDismissed ? mentionsFor(mention.query) : [];
+  const active = activeHandle && options.includes(activeHandle) ? activeHandle : options[0];
 
-  const insertAt = (insert: string, replaceFrom = caret) => {
-    const next = (text.slice(0, replaceFrom) + insert + text.slice(caret)).slice(
-      0,
-      MAX_LENGTH
-    );
-    const pos = Math.min(replaceFrom + insert.length, next.length);
-    onTextChange(next);
-    setCaret(pos);
+  const change = (value: string, at: number) => {
+    const fitted = fitText(value, MAX_LENGTH, at);
+    setDraft(fitted.text);
+    setCut(fitted.isCut);
+    setDismissed(false);
+    const position = Math.max(0, at - (value.length - fitted.text.length));
+    setCaret(position);
+    return position;
+  };
+
+  const insert = (words: string, from = caret) => {
+    const position = change(text.slice(0, from) + words + text.slice(caret), from + words.length);
     requestAnimationFrame(() => {
-      const el = textareaRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(pos, pos);
+      inputRef.current?.focus();
+      inputRef.current?.setSelectionRange(position, position);
     });
   };
 
-  const pickMention = (opt: MentionOption) => {
-    const start = caret - (mentionQuery?.length ?? 0) - 1;
-    insertAt(`@${opt.handle} `, start);
-    setMentionIndex(0);
+  const pick = (handle: Mention) => {
+    if (mention) insert(`@${handle} `, mention.start);
+    setActiveHandle(null);
   };
 
-  const handleSend = () => {
-    const trimmed = text.trim();
-    if ((!trimmed && attachments.length === 0) || sending) return;
-    const sentAttachments = attachments;
-    onSend(trimmed, sentAttachments);
-    onTextChange('');
+  const send = () => {
+    if (isRunning) return;
+    inputRef.current?.focus();
+    if (!text.trim() && attachments.length === 0) return;
+    assistant.sendDraft();
     setCaret(0);
-    setAttachments([]);
+    setCut(false);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (mentionOpen) {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        const delta = e.key === 'ArrowDown' ? 1 : -1;
-        setMentionIndex(
-          (activeMention + delta + mentionOptions.length) % mentionOptions.length
-        );
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    // Enter and the arrows belong to the input method while it is composing.
+    if (event.nativeEvent.isComposing) return;
+    if (active) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        setActiveHandle(options[(options.indexOf(active) + step + options.length) % options.length]);
         return;
       }
-      if (e.key === 'Enter' || e.key === 'Tab') {
-        e.preventDefault();
-        pickMention(mentionOptions[activeMention]);
+      if (event.key === 'Enter' || event.key === 'Tab') {
+        event.preventDefault();
+        pick(active);
         return;
       }
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setMentionDismissed(true);
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setDismissed(true);
         return;
       }
     }
-
-    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      handleSend();
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      send();
     }
   };
 
-  const handleFilesSelected = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
-    const nextItems: AiChatAttachment[] = [];
-    for (const file of Array.from(files)) {
-      let content = '';
+  const addFiles = async (files: File[]) => {
+    const added: AiChatAttachment[] = [];
+    for (const file of files) {
       try {
-        const raw = await file.text();
-        content = raw.slice(0, MAX_ATTACHMENT_CHARS);
+        // At most four bytes a character.
+        const content = (await file.slice(0, MAX_FILE_CHARS * 4).text()).slice(0, MAX_FILE_CHARS);
+        added.push({ id: crypto.randomUUID(), name: file.name, size: file.size, content });
       } catch {
-        content = '';
+        snackbars.add({ text: t('fileUnreadable', { name: file.name }), closeLabel: tCommon('close') });
       }
-      nextItems.push({
-        id: `att-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`,
-        name: file.name,
-        size: file.size,
-        content,
-      });
     }
-    setAttachments((prev) => [...prev, ...nextItems]);
-    textareaRef.current?.focus();
+    assistant.addAttachments(added);
+    inputRef.current?.focus();
   };
-
-  const activeProviderMeta =
-    PROVIDER_META.find((p) => p.id === settings.provider) ?? PROVIDER_META[0];
-  const canSend = (text.trim().length > 0 || attachments.length > 0) && !sending;
-  const nearLimit = text.length > MAX_LENGTH * 0.9;
 
   return (
-    <div className={styles.composerWrap}>
-      <div className={styles.composerBox}>
-        {mentionOpen ? (
-          <ul
-            id={`${uid}-mentions`}
-            role="listbox"
-            aria-label={t('mentionAria')}
-            className={`${styles.popover} ${styles.mentionPopover}`}
-          >
-            {mentionOptions.map((opt, idx) => (
-              <li key={opt.handle} role="option" aria-selected={idx === activeMention}>
-                <button
-                  type="button"
-                  tabIndex={-1}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setMentionIndex(idx)}
-                  onClick={() => pickMention(opt)}
-                  className={`${styles.mentionItemBtn} ${idx === activeMention ? styles.mentionItemActive : ''}`}
-                >
-                  <span className={styles.mentionHandle}>@{opt.handle}</span>
-                  <span className={styles.mentionDesc}>{t(opt.labelKey)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+    <div className={styles.composer}>
+      <div className={styles.box}>
+        {active ? (
+          <MentionMenu id={listId} options={options} active={active} onActivate={setActiveHandle} onPick={pick} />
         ) : null}
+        <AttachmentChips
+          focusContext={focusContext}
+          onClearFocusContext={() => {
+            onClearFocusContext();
+            inputRef.current?.focus();
+          }}
+          attachments={attachments}
+          onRemove={(id) => {
+            assistant.removeAttachment(id);
+            inputRef.current?.focus();
+          }}
+          provider={settings.provider}
+        />
 
-        {focusContext || attachments.length > 0 ? (
-          <div className={styles.chipsRow}>
-            {focusContext ? (
-              <span className={styles.focusChip}>
-                <span className={styles.focusIconBadge}>
-                  <Sparkles size={11} />
-                </span>
-                <span className={styles.chipLabel}>
-                  {focusContext.label || focusContext.section}
-                </span>
-                <button
-                  type="button"
-                  className={styles.chipRemoveBtn}
-                  onClick={onClearFocusContext}
-                  aria-label={t('removeFocus')}
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            ) : null}
-            {attachments.map((att) => (
-              <span key={att.id} className={styles.attachChip}>
-                <span className={styles.attachIconBadge}>
-                  <FileText size={11} />
-                </span>
-                <span className={styles.chipLabel}>{att.name}</span>
-                <span className={styles.chipSize}>{formatFileSize(att.size)}</span>
-                <button
-                  type="button"
-                  className={styles.chipRemoveBtn}
-                  onClick={() =>
-                    setAttachments((prev) => prev.filter((item) => item.id !== att.id))
-                  }
-                  aria-label={t('removeAttachment', { name: att.name })}
-                >
-                  <X size={11} />
-                </button>
-              </span>
-            ))}
-          </div>
-        ) : null}
-
-        <label htmlFor={`${uid}-input`} className={styles.srOnly}>
+        <label htmlFor={`${uid}-input`} className={hidden.hidden}>
           {t('composerLabel')}
         </label>
         <textarea
-          ref={textareaRef}
+          ref={inputRef}
           id={`${uid}-input`}
           rows={1}
           value={text}
-          maxLength={MAX_LENGTH}
           placeholder={t('composerPlaceholder')}
           aria-autocomplete="list"
-          aria-controls={mentionOpen ? `${uid}-mentions` : undefined}
-          onChange={(e) => {
-            onTextChange(e.target.value);
-            setCaret(e.target.selectionStart);
-            setMentionDismissed(false);
-          }}
-          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
-          onKeyDown={handleKeyDown}
-          className={styles.textarea}
+          aria-controls={active ? listId : undefined}
+          aria-activedescendant={active ? mentionOptionId(listId, active) : undefined}
+          aria-describedby={`${uid}-hint`}
+          onChange={(event) => change(event.target.value, event.target.selectionStart)}
+          onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+          onKeyDown={onKeyDown}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          className={styles.input}
         />
 
         <div className={styles.toolbar}>
-          <button
-            type="button"
-            className={styles.toolBtn}
-            onClick={() => fileRef.current?.click()}
-            aria-label={t('attachFile')}
-            title={t('attachFile')}
-          >
-            <Paperclip size={15} />
-          </button>
+          <Tooltip content={t('attachFile')}>
+            <IconButton aria-label={t('attachFile')} onPress={() => fileRef.current?.click()}>
+              <Paperclip />
+            </IconButton>
+          </Tooltip>
           <input
             ref={fileRef}
             type="file"
             accept=".txt,.md,.json,.csv"
             multiple
-            className={styles.srOnly}
-            tabIndex={-1}
-            aria-hidden
-            onChange={(e) => {
-              void handleFilesSelected(e.target.files);
-              e.target.value = '';
+            hidden
+            onChange={(event) => {
+              void addFiles(Array.from(event.target.files ?? []));
+              event.target.value = '';
             }}
           />
-
-          <button
-            type="button"
-            className={styles.toolBtn}
-            onClick={() => {
-              const needsSpace = caret > 0 && !/\s/.test(text[caret - 1] ?? '');
-              insertAt(needsSpace ? ' @' : '@');
-              setMentionDismissed(false);
-            }}
-            aria-label={t('mentionSection')}
-            title={t('mentionSection')}
-          >
-            <AtSign size={15} />
-          </button>
-
-          <div ref={modelPopRef} className={styles.modelWrap}>
-            <button
-              type="button"
-              aria-haspopup="listbox"
-              aria-expanded={modelOpen}
-              onClick={() => setModelOpen((o) => !o)}
-              className={styles.modelBtn}
+          <Tooltip content={t('mentionSection')}>
+            <IconButton
+              aria-label={t('mentionSection')}
+              onPress={() => insert(caret > 0 && !/\s/.test(text[caret - 1] ?? ' ') ? ' @' : '@')}
             >
-              <LevelBars level={activeProviderMeta.level} />
-              <span>{t(activeProviderMeta.labelKey)}</span>
-              <ChevronDown
-                size={12}
-                className={`${styles.chevron} ${modelOpen ? styles.chevronOpen : ''}`}
-              />
-            </button>
-
-            {modelOpen ? (
-              <div
-                role="listbox"
-                aria-label={t('providerTitle')}
-                className={`${styles.popover} ${styles.modelPopover}`}
-              >
-                {PROVIDER_META.map((opt) => {
-                  const selected = opt.id === settings.provider;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      role="option"
-                      aria-selected={selected}
-                      onClick={() => onUpdateSettings({ provider: opt.id })}
-                      className={`${styles.providerOpt} ${selected ? styles.providerOptActive : ''}`}
-                    >
-                      <LevelBars level={opt.level} />
-                      <span className={styles.providerOptText}>
-                        <span className={styles.providerOptName}>{t(opt.labelKey)}</span>
-                        <span className={styles.providerOptDesc}>{t(opt.descKey)}</span>
-                      </span>
-                      {selected ? <Check size={14} /> : null}
-                    </button>
-                  );
-                })}
-
-                {settings.provider !== 'builtin' ? (
-                  <div className={styles.providerFields}>
-                    {(settings.provider === 'openai' || settings.provider === 'gemini') && (
-                      <input
-                        type="password"
-                        className={styles.fieldInput}
-                        placeholder={t('apiKeyPlaceholder', {
-                          provider: settings.provider.toUpperCase(),
-                        })}
-                        value={settings.apiKey}
-                        onChange={(e) => onUpdateSettings({ apiKey: e.target.value })}
-                      />
-                    )}
-                    <input
-                      type="text"
-                      className={styles.fieldInput}
-                      placeholder={t('modelPlaceholder')}
-                      value={settings.model}
-                      onChange={(e) => onUpdateSettings({ model: e.target.value })}
-                    />
-                    {(settings.provider === 'ollama' || settings.provider === 'openai') && (
-                      <input
-                        type="url"
-                        className={styles.fieldInput}
-                        placeholder={t('baseUrlPlaceholder')}
-                        value={settings.baseUrl}
-                        onChange={(e) => onUpdateSettings({ baseUrl: e.target.value })}
-                      />
-                    )}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-
-          <span
-            className={`${styles.charCount} ${nearLimit ? styles.charCountNear : ''}`}
+              <AtSign />
+            </IconButton>
+          </Tooltip>
+          {chat.messages.length > 0 ? (
+            <MenuButton
+              aria-label={t('promptsMenu')}
+              placement="top start"
+              trigger={
+                <IconButton aria-label={t('promptsMenu')} isDisabled={isRunning}>
+                  <Lightbulb />
+                </IconButton>
+              }
+              items={prompts.map(({ id, label, icon, prompt }) => ({
+                id,
+                label,
+                icon,
+                onAction: () => void assistant.sendMessage(prompt),
+              }))}
+            />
+          ) : null}
+          <ProviderPicker settings={settings} onChange={assistant.updateSettings} />
+          {/* One button for both, so that it keeps the focus. */}
+          <IconButton
+            variant="filled"
+            aria-label={t(isRunning ? 'stopBtn' : 'sendBtn')}
+            className={styles.send}
+            onPress={isRunning ? assistant.stopGenerating : send}
           >
-            {text.length}/{MAX_LENGTH}
-          </span>
-
-          <button
-            type="button"
-            onClick={sending ? onStop : handleSend}
-            disabled={!sending && !canSend}
-            aria-label={sending ? t('stopBtn') : t('sendBtn')}
-            className={`${styles.sendBtn} ${sending ? styles.sendBtnSending : ''}`}
-          >
-            {sending ? <span aria-hidden className={styles.spinRing} /> : null}
-            {sending ? <Square size={12} fill="currentColor" /> : <ArrowUp size={15} strokeWidth={2.4} />}
-          </button>
+            {isRunning ? <Square fill="currentColor" /> : <ArrowUp />}
+          </IconButton>
         </div>
       </div>
 
-      <p className={styles.shortcutHint}>
-        <kbd className={styles.kbd}>Enter</kbd> {t('hintSend')} ·{' '}
-        <kbd className={styles.kbd}>Shift + Enter</kbd> {t('hintNewline')}
-      </p>
+      <div className={styles.below}>
+        <p id={`${uid}-hint`} className={styles.hint}>
+          {t('hintKeys')}
+        </p>
+        <p role="status" className={styles.count}>
+          {isCut ? t('textCut', { max: MAX_LENGTH }) : null}
+        </p>
+        {text.length > MAX_LENGTH * 0.9 && !isCut ? (
+          <p className={styles.count}>{t('charCount', { count: text.length, max: MAX_LENGTH })}</p>
+        ) : null}
+      </div>
     </div>
   );
 }

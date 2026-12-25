@@ -15,6 +15,7 @@ import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
 import { buildPhotoContactBlock, type PhotoContactLayout } from './pdf-contact-rows';
 import type { PdfPalette } from './pdf-theme';
+import { readableInk } from './template-colors';
 import { mixHex, type TemplateStyleSpec } from './template-specs';
 import { resolveAvatarShape } from './photo-layout';
 import { diagonalHeaderHeight, readableTracking, resolvePhotoInks, splitNameForTwoWeights } from './photo-shapes';
@@ -231,7 +232,7 @@ function splitSidebar(input: BuildPhotoHeaderInput): React.ReactElement {
   const { cv, spec, palette, contactItems, baseFs, fontCategory, availableWidthPt } = input;
   const side = sidebarColors(palette);
   const size = Math.min(spec.avatarSizePt ?? 80, availableWidthPt);
-  const avatar = photoAvatar(cv, spec, size, { color: side.accentInk, width: spec.sidebarBleed ? 0 : 1 });
+  const avatar = photoAvatar(cv, spec, size, { color: palette.sidebarRule || palette.hdrRule, width: spec.sidebarBleed ? 0 : 1 });
   return header(
     <View style={{ marginBottom: 12 }}>
       {avatar ? <View style={{ alignItems: 'center', marginBottom: 12 }}>{avatar}</View> : null}
@@ -273,7 +274,7 @@ function splitMain(input: BuildPhotoHeaderInput): React.ReactElement {
       })}
       {titleEl(cv, {
         fs: baseFs + (upper ? 0 : 0.5),
-        color: upper ? palette.hdrRule : palette.subInk,
+        color: upper ? palette.accentInk : palette.subInk,
         bg: palette.pageBg,
         fontCategory,
         uppercase: upper,
@@ -289,7 +290,7 @@ function splitMain(input: BuildPhotoHeaderInput): React.ReactElement {
 function bandOverlap(input: BuildPhotoHeaderInput): React.ReactElement {
   const { cv, spec, palette, baseFs, fontCategory, bleed } = input;
   const bandBg = palette.hdrRule;
-  const inks = resolvePhotoInks(bandBg);
+  const inks = resolvePhotoInks(bandBg, palette.headerInk);
   const size = spec.avatarSizePt ?? 72;
   const avatar = photoAvatar(cv, spec, size, { color: '#ffffff', width: 3 });
   const overlap = avatar ? Math.round(size * 0.4) : 0;
@@ -323,7 +324,7 @@ function bandOverlap(input: BuildPhotoHeaderInput): React.ReactElement {
 function bandPhotoLeft(input: BuildPhotoHeaderInput): React.ReactElement {
   const { cv, spec, palette, contactItems, baseFs, fontCategory, bleed } = input;
   const bandBg = palette.hdrRule;
-  const inks = resolvePhotoInks(bandBg);
+  const inks = resolvePhotoInks(bandBg, palette.headerInk);
   const avatar = photoAvatar(cv, spec, spec.avatarSizePt ?? 66, { color: '#ffffff', width: 2.5 });
   return header(
     <View
@@ -451,7 +452,9 @@ function diagonalTop(input: BuildPhotoHeaderInput): React.ReactElement {
   const { cv, spec, palette, contactItems, baseFs, fontCategory, bleed, availableWidthPt } = input;
   const bg = palette.hdrRule;
   const second = spec.secondAccent || mixHex(bg, '#ffffff', 0.5);
-  const inks = resolvePhotoInks(bg);
+  const inks = resolvePhotoInks(bg, palette.headerInk);
+  // The second accent belongs to the template; next to an own accent it can be too pale to read.
+  const secondInk = readableInk(bg, second, inks.ink);
   const width = availableWidthPt + bleed.left + bleed.right;
   const size = spec.avatarSizePt ?? 70;
   const avatar = photoAvatar(cv, spec, size, { color: '#ffffff', width: 3 });
@@ -503,14 +506,14 @@ function diagonalTop(input: BuildPhotoHeaderInput): React.ReactElement {
       >
         <View style={{ width: textWidth }}>
           {nameEl(cv, { fs: 20, color: inks.ink, bg, fontCategory, uppercase: true, letterSpacing: 1 })}
-          {titleEl(cv, { fs: baseFs, color: second, bg, fontCategory, letterSpacing: 1.4, uppercase: true, bold: true, marginTop: 4 })}
+          {titleEl(cv, { fs: baseFs, color: secondInk, bg, fontCategory, letterSpacing: 1.4, uppercase: true, bold: true, marginTop: 4 })}
           {buildPhotoContactBlock({
             items: contactItems,
             layout: 'icon-inline',
             fontCategory,
             fontSize: baseFs - 1.8,
             ink: inks.ink,
-            iconColor: second,
+            iconColor: secondInk,
             bgColor: bg,
             marginTop: 7,
           })}

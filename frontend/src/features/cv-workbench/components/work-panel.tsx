@@ -7,7 +7,6 @@ import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
 import type { ToolMode } from './builder-frame';
 import { EditorPanel } from './editor/editor-panel';
 import { WorkbenchPanelSkeleton } from './workbench-panel-skeleton';
-import styles from './work-panel.module.css';
 
 interface PanelProps {
   builder: UseCvBuilderReturn;
@@ -27,26 +26,16 @@ const AtsLiveAnalyzer = dynamic(() => import('./analyzer/ats-live-analyzer').the
   loading,
 });
 
-/**
- * One panel per mode. `isFullBleed` is for panels from before EditorShell, which bring their own
- * padding and scroll box: drop it when a panel is rebuilt to use the shell's.
- */
-const PANELS: Record<ToolMode, { Panel: ComponentType<PanelProps>; isFullBleed?: boolean }> = {
-  split: { Panel: EditorPanel },
-  templates: { Panel: TemplatePickerPanel },
-  design: { Panel: DesignPanel },
-  ai: { Panel: AiAssistantPanel, isFullBleed: true },
-  ats: { Panel: AtsLiveAnalyzer },
+const PANELS: Record<ToolMode, ComponentType<PanelProps>> = {
+  split: EditorPanel,
+  templates: TemplatePickerPanel,
+  design: DesignPanel,
+  ai: AiAssistantPanel,
+  ats: AtsLiveAnalyzer,
 };
 
 /** The builder's work panel for a mode. */
 export function WorkPanel({ mode, builder }: { mode: ToolMode; builder: UseCvBuilderReturn }) {
-  const { Panel, isFullBleed } = PANELS[mode];
-  return isFullBleed ? (
-    <div key={mode} className={styles.fullBleed}>
-      <Panel builder={builder} />
-    </div>
-  ) : (
-    <Panel key={mode} builder={builder} />
-  );
+  const Panel = PANELS[mode];
+  return <Panel key={mode} builder={builder} />;
 }

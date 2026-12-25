@@ -8,10 +8,12 @@
 import React from 'react';
 import { Svg, View, Text } from '@formepdf/react';
 import type { PdfFontCategory } from './forme-client';
+import { hasWideText } from './contact-layout';
 import { pdfFieldKeys, tagPdfField, type PdfFieldStyleMeta } from './page-map';
 import { isPhotoHeadingStyle, renderPhotoHeading } from './pdf-headings-photo';
 import { isLightHex, type TemplateHeadingStyle } from './template-specs';
 import { starPolygonPoints } from './photo-shapes';
+import { headingInkOn, readableShade } from './template-colors';
 
 export interface SectionHeadingProps {
   title: string;
@@ -32,6 +34,8 @@ export interface SectionHeadingProps {
   bgColor?: string;
   /** Fixed second colour (two-tone templates), used by `underline-short`. */
   secondAccent?: string;
+  /** Colour of bands, bars and dots; the ink of the title when left out. */
+  headingFill?: string;
 }
 
 export function SectionHeading({
@@ -51,6 +55,7 @@ export function SectionHeading({
   fontCategory = 'sans',
   bgColor = '#ffffff',
   secondAccent,
+  headingFill = secTitleInk,
 }: SectionHeadingProps): React.ReactElement {
   const topMargin = insideCard ? 0 : isCompact ? 6 : 9;
   const isTerminal = headingStyle === 'terminal' || tpl === 'terminal-noir';
@@ -122,6 +127,7 @@ export function SectionHeading({
       secFs,
       secRule,
       secTitleInk,
+      headingFill,
       bgColor: bgColor ?? '#ffffff',
       topMargin,
       secondAccent,
@@ -130,8 +136,8 @@ export function SectionHeading({
   }
 
   if (headingStyle === 'solid-bar') {
-    const barBg = secTitleInk;
-    const textInk = isLightHex(barBg) ? '#09090b' : '#ffffff';
+    const barBg = headingFill;
+    const textInk = headingInkOn(barBg, '#09090b');
     return (
       <View
         wrap={false}
@@ -157,9 +163,9 @@ export function SectionHeading({
   }
 
   if (headingStyle === 'card-legend') {
-    const badgeInk = isLightHex(secRule) ? secTitleInk : '#ffffff';
-    const badgeBg = isLightHex(secRule) ? pillBg : secTitleInk;
-    const textColor = isLightHex(secRule) ? secTitleInk : badgeInk;
+    const isPaleBadge = isLightHex(secRule);
+    const badgeBg = isPaleBadge ? pillBg : headingFill;
+    const textColor = isPaleBadge ? readableShade(secTitleInk, badgeBg, 3) : headingInkOn(badgeBg, '#ffffff');
     return (
       <View wrap={false} style={{ flexDirection: 'row', marginBottom: 5 }}>
         <View
@@ -199,7 +205,7 @@ export function SectionHeading({
             {
               fontSize: secFs - 0.5,
               fontWeight: 'bold',
-              color: pillInk,
+              color: readableShade(pillInk, pillBg, 3),
               letterSpacing: 0.5,
             },
             pillBg
@@ -217,7 +223,7 @@ export function SectionHeading({
           marginTop: topMargin,
           marginBottom: 5,
           borderLeftWidth: 2.5,
-          borderColor: secTitleInk,
+          borderColor: headingFill,
           paddingLeft: 6,
         }}
       >
@@ -254,7 +260,7 @@ export function SectionHeading({
           {
             fontSize: secFs,
             fontWeight: 'bold',
-            color: pillInk,
+            color: readableShade(pillInk, bgColor, 3),
             letterSpacing: 0.6,
           },
           bgColor
@@ -374,6 +380,13 @@ export function SectionHeading({
   );
 }
 
+/**
+ * Characters up to which a bullet moves to the next page as a whole. The engine loses its place when
+ * a row breaks over two pages and prints what follows on top of it. A bullet of this length still
+ * takes less than half a page in the narrowest main column at the largest font size.
+ */
+const MAX_WHOLE_BULLET = 1000;
+
 export interface BulletRowsProps {
   items?: string[];
   indexedItems?: Array<{ text: string; origIndex: number }>;
@@ -431,7 +444,7 @@ export function BulletRows({
         return (
           <View
             key={origIndex}
-            wrap={displayText.length <= 260 ? false : undefined}
+            wrap={displayText.length <= (hasWideText(displayText) ? MAX_WHOLE_BULLET / 2 : MAX_WHOLE_BULLET) ? false : undefined}
             style={{ flexDirection: 'row', gap: 5, paddingLeft: 4 }}
           >
             <Text style={{ fontSize: subFs, color: bodyInk }}>•</Text>
