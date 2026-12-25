@@ -10,7 +10,6 @@ import {
   hasActiveClientSession,
   isGuestSession,
   readClientUserCookie,
-  readLocalJson,
   writeLocalJson,
 } from '@/lib/workspace/types';
 
@@ -29,10 +28,6 @@ export function notifySessionChanged(): void {
   if (typeof window !== 'undefined') {
     window.dispatchEvent(new Event('ezcv:session-changed'));
   }
-}
-
-export function readGuestMarker(): GuestMarker | null {
-  return readLocalJson<GuestMarker | null>(GUEST_MARKER_KEY, null);
 }
 
 /** What a guest made before there was a session goes to the server as soon as there is one. */

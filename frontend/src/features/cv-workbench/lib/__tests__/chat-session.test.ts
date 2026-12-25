@@ -305,6 +305,38 @@ test('an idle chat picks up what another tab stored; one the browser could not s
   });
 });
 
+test('the thread on screen does not shrink when the browser keeps less of it', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = chatSession('short');
+    const line = (id: string) => ({ id, role: 'user' as const, text: id });
+    const lines = Array.from({ length: 20 }, (_, i) => line(`m${i}`));
+    const write = localStorage.setItem;
+    localStorage.setItem = function (key: string, value: string) {
+      if (value.length > 700) throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    };
+    session.edit(() => lines);
+    assert.equal(texts('short').length, 12);
+    session.refresh();
+    assert.deepEqual(shown('short'), lines.map((m) => m.text));
+
+    // Another tab, opened later, knows the last twelve and goes on from there.
+    saveChat('short', [...loadChat('short').slice(0, -1), { ...line('m19'), text: 'sửa' }, line('mới')].slice(-4));
+    session.refresh();
+    assert.deepEqual(shown('short'), [...lines.slice(0, 19).map((m) => m.text), 'sửa', 'mới']);
+
+    // All of it had to make room for a document.
+    localStorage.clear();
+    session.refresh();
+    assert.equal(shown('short').length, 21);
+
+    // Cleared in the other tab.
+    saveChat('short', []);
+    session.refresh();
+    assert.deepEqual(shown('short'), []);
+  });
+});
+
 test('clearing the workspace ends every chat and a late reply is not stored', async () => {
   await withBrowser('', async () => {
     const reply = stubReply();

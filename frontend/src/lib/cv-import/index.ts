@@ -15,4 +15,4 @@ export {
   type PositionedPdfSpan,
 } from './pdf-layout.ts';
 export { reviewImportedCv, type ImportReview } from './review-import.ts';
-export { extractPdfDocument, extractPdfText, importCvFromFile } from './extract-file.ts';
+export { extractPdfDocument, importCvFromFile } from './extract-file.ts';

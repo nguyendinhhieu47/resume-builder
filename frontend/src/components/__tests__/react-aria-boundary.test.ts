@@ -8,9 +8,8 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url));
 
 const REACT_ARIA = /^(react-aria|react-stately|react-aria-components|@react-aria|@react-stately)(\/|$)/;
 
-/** What a light page may import: the shared barrel and the components that need no React Aria. */
+/** What a light page may import: the components that need no React Aria. */
 const LIGHT = [
-  'components/index.ts',
   ...[
     'link-button',
     'card',

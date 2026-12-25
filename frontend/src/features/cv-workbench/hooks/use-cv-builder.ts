@@ -49,11 +49,9 @@ import {
   moveSectionOrderInCv,
   reorderEntryHighlightsInCv,
   reorderSectionItemInCv,
-  reorderSectionItemRelativeToId,
   reorderSectionOrderInCv,
 } from '../lib/cv-reorder';
 import {
-  BLANK_CV,
   createInitialHistoryState,
   cvHistoryReducer,
 } from '../lib/cv-history-reducer';
@@ -65,22 +63,6 @@ import {
   setPersonalInfoField,
   toggleSectionItemHiddenById,
 } from '../lib/cv-collection-mutators';
-
-export type BuilderSectionTab =
-  | 'basics'
-  | 'summary'
-  | 'profiles'
-  | 'experience'
-  | 'education'
-  | 'skills'
-  | 'projects'
-  | 'languages'
-  | 'awards'
-  | 'certifications'
-  | 'interests'
-  | 'volunteer'
-  | 'references'
-  | 'jd-matcher';
 
 export type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
 export type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
@@ -102,8 +84,6 @@ export interface UseCvBuilderReturn {
   acceptRemoteUpdate: () => void;
   dismissRemoteUpdate: () => void;
   cv: CvDetail;
-  activeTab: BuilderSectionTab;
-  setActiveTab: (tab: BuilderSectionTab) => void;
   /** What is currently open in the editor panel; null shows the section overview. */
   selection: EditorSelection | null;
   setSelection: (selection: EditorSelection | null, opts?: { replace?: boolean }) => void;
@@ -168,12 +148,6 @@ export interface UseCvBuilderReturn {
     opts?: { visibleOnly?: boolean }
   ) => void;
   reorderSectionItem: (sectionId: ListSectionId, fromItemId: string, toIndex: number) => void;
-  reorderSectionItemRelative: (
-    sectionId: ListSectionId,
-    fromItemId: string,
-    targetItemId: string,
-    placement: 'before' | 'after'
-  ) => void;
   reorderEntryHighlights: (
     sectionId: HighlightSectionId,
     itemId: string,
@@ -254,8 +228,6 @@ export interface UseCvBuilderReturn {
   toggleReferenceVisibility: (id: string) => void;
 
   setTemplate: (templateId: string) => void;
-  loadSampleCv: () => void;
-  resetToBlankCv: () => void;
 }
 
 const DEFAULT_DESIGN_BASE: DesignConfig = {
@@ -279,7 +251,6 @@ export function useCvBuilder(
   const { current: cv, past, future, hydrated, dirty } = historyState;
   const [activeDocumentId, setActiveDocumentId] = useState<string | undefined>(documentId);
   const { versions, legacyVersions, openVersions, addVersion } = useCvVersions();
-  const [activeTab, setActiveTab] = useState<BuilderSectionTab>('basics');
   const { selection, setSelection, viewMode, setViewMode } = useWorkbenchUrlSync({
     initialUrlParams,
     activeDocumentId,
@@ -453,29 +424,6 @@ export function useCvBuilder(
       const previewNext = reorderSectionItemInCv(snap, sectionId, fromItemId, toIndex);
       syncSkillFallbackSelection(sectionId, previewNext, snap.content.skills);
       setCv((prev) => reorderSectionItemInCv(prev, sectionId, fromItemId, toIndex));
-    },
-    [syncSkillFallbackSelection]
-  );
-
-  const reorderSectionItemRelative = useCallback(
-    (
-      sectionId: ListSectionId,
-      fromItemId: string,
-      targetItemId: string,
-      placement: 'before' | 'after'
-    ) => {
-      const snap = cvRef.current;
-      const previewNext = reorderSectionItemRelativeToId(
-        snap,
-        sectionId,
-        fromItemId,
-        targetItemId,
-        placement
-      );
-      syncSkillFallbackSelection(sectionId, previewNext, snap.content.skills);
-      setCv((prev) =>
-        reorderSectionItemRelativeToId(prev, sectionId, fromItemId, targetItemId, placement)
-      );
     },
     [syncSkillFallbackSelection]
   );
@@ -924,14 +872,6 @@ export function useCvBuilder(
   const setTemplate = useCallback((templateId: string) => {
     setCv((prev) => ({ ...prev, templateId }));
   }, []);
-  const loadSampleCv = useCallback(
-    () => setCv(normalizeLegacyPersonalLinks(SAMPLE_CV_DATA)),
-    []
-  );
-  const resetToBlankCv = useCallback(
-    () => setCv({ ...BLANK_CV, id: crypto.randomUUID() }),
-    []
-  );
   const clearPendingAiPrompt = useCallback(() => {
     setPendingAiPrompt(null);
   }, []);
@@ -965,8 +905,6 @@ export function useCvBuilder(
     acceptRemoteUpdate,
     dismissRemoteUpdate,
     cv,
-    activeTab,
-    setActiveTab,
     selection,
     setSelection,
     viewMode,
@@ -1005,7 +943,6 @@ export function useCvBuilder(
     reorderSectionOrder,
     moveSectionItem,
     reorderSectionItem,
-    reorderSectionItemRelative,
     reorderEntryHighlights,
     updateCustomSectionTitle,
     applyInlinePatch,
@@ -1059,7 +996,5 @@ export function useCvBuilder(
     removeReference,
     toggleReferenceVisibility,
     setTemplate,
-    loadSampleCv,
-    resetToBlankCv,
   };
 }

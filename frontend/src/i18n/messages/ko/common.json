@@ -100,15 +100,8 @@
     "coverLetterDesc": "이력서와 톤을 맞춘 자기소개서를 작성하고 바로 PDF로 내보내세요."
   },
   "general": {
-    "savedLocally": "로컬에 저장됨",
-    "saving": "저장 중...",
-    "history": "버전 기록",
-    "exportPdf": "PDF 내보내기",
     "cancel": "취소",
-    "confirm": "확인",
-    "back": "뒤로",
     "loading": "불러오는 중...",
-    "atsScore": "ATS 점수",
     "notFound": "페이지를 찾을 수 없습니다.",
     "pageError": "이 페이지에서 오류가 발생했습니다.",
     "builderError": "이력서 편집기에서 오류가 발생했습니다.",

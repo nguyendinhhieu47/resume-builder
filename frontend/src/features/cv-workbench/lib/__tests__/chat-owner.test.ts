@@ -171,7 +171,8 @@ test('originals that had to make room in the browser stay in the open chat', asy
   const undo = { before: {}, after: {}, order: 1 };
   const applied = { id: 'p', kind: 'patch_content' as const, toolName: 'x', summary: '', payload: {}, status: 'applied' as const, undos: [undo] };
   session.edit((messages) => messages.map((m) => (m.role === 'assistant' ? { ...m, proposals: [applied] } : m)));
-  storage.removeScopedKey(storage.WORKSPACE_KEYS.aiChatHistory);
+  const scope = storage.getWorkspaceScope();
+  scope.storage?.removeItem(scope.prefix + storage.WORKSPACE_KEYS.aiChatHistory);
   session.refresh();
   assert.deepEqual(session.getState().messages[1].proposals, [applied]);
 });

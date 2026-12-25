@@ -18,7 +18,7 @@ frontend/src/
 ├── contracts/               # Zod v4 schemas & inferred TS types (Single Source of Truth — zero UI imports)
 ├── components/              # Domain-agnostic UI primitives, one folder each (button, text-field, dialog, header, pdf-live-canvas)
 ├── lib/                     # Core infrastructure (api-client, env.server, auth, pdf-engine, workspace/*)
-├── features/<slice>/        # Domain slices (cv-workbench, cover-letter, dashboard, job-tracker, public-viewer, auth)
+├── features/<slice>/        # Domain slices (cv-workbench, cover-letter, dashboard, job-tracker, agent-integrations, public-viewer, portfolio, blog, auth)
 │   ├── components/          # Feature-scoped React components & CSS Modules
 │   ├── hooks/               # Feature state hooks composing pure reducers/mutators
 │   ├── lib/                 # Pure domain calculators, reducers, mutators, and __tests__/
@@ -47,13 +47,13 @@ The UI is Material 3 Expressive, styled with CSS Modules (`*.module.css`) and gl
 | Component tokens | `--button-*` and the like | top of the root class in the component's CSS Module; variants override only these |
 
 - To change a colour, edit a seed or role in `scripts/design-tokens/palette.mjs`, then run `npm run tokens`.
-- `src/styles/legacy-bridge.css` (`--bg-*`, `--text-*`, `--border-*`, `--p-*`, `--signal-*`, `--interactive-*`, `--border-glow`, `--focus-ring`) exists for un-migrated screens only. New and migrated code uses `--md-sys-*`. There `--p-font-mono` is the UI font on purpose; real code uses `--md-sys-typescale-font-code`.
+- Everything else in `src/styles/` is the reset (`globals.css`), the status roles (`status.css`) and reduced motion (`motion.css`). There are no global utility classes: layout and looks live in CSS Modules. `globals.css` gives a bare `h1`–`h6` a large size, so set the type of a heading in its module.
 - A CV sheet and its thumbnails look the same in both themes: use the paper tokens `--ezcv-paper`, `--ezcv-paper-ink`, `--ezcv-paper-muted`, `--ezcv-paper-rule`, `--ezcv-paper-placeholder`.
 - `@material/material-color-utilities` is pinned to exactly `0.3.0`: the ESM build of 0.4.0 has extensionless relative imports that plain Node cannot resolve.
 
 ### Status colours
 
-- Roles: `success`, `warning`, `attention`, `neutral`, `letter`, `info`, `progress`, `closed`. Get one from `src/lib/status-role.ts` (`atsScoreStatus`, `jobStageStatus`); `statusAccentVar` gives its accent colour.
+- Roles: `success`, `warning`, `attention`, `neutral`, `letter`, `info`, `progress`, `closed`. Get one from `src/lib/status-role.ts` (`atsScoreStatus`, `jobStageStatus`).
 - Set `data-status="<role>"` and style with `--status-container`, `--on-status-container`, `--status-accent`, `--on-status-accent` (`src/styles/status.css`). `Card`, `CardLink`, `CardButton`, `Chip` and `Badge` take a `status` prop.
 - Always put a label or icon next to the colour. `error` red is only for real failures and invalid or destructive actions, never for a low score or a rejection. Selected state never rests on hue alone either.
 
@@ -61,8 +61,9 @@ The UI is Material 3 Expressive, styled with CSS Modules (`*.module.css`) and gl
 
 Use a component from `src/components/` before styling a control by hand. The catalog at `/dev/ui` (`src/app/dev/ui/`, 404 in production) shows the Material 3 components, not everything in `src/components/`; **add every new component there**.
 
-- One folder per component, with an `index.ts` that exports it and its prop types. Import from the folder (`@/components/button`). Do not add it to `src/components/index.ts`: light pages import that barrel, and it would pull React Aria into them.
+- One folder per component, with an `index.ts` that exports it and its prop types. Import from the folder (`@/components/button`); there is no barrel for all of them, because it would pull React Aria into light pages.
 - The new interactive components wrap React Aria Components. Start the file with `'use client'` and import by subpath (`react-aria-components/Button`).
+- The public pages (home, `/templates`, `/blog`, a shared CV) are light: what they import statically must not reach React Aria. The list is `LIGHT` in `src/components/__tests__/react-aria-boundary.test.ts`; add the entry file of a new public page to it. What needs React Aria there (a dialog, a password form) is loaded with `import()` when it is asked for.
 - These load no React Aria, and must stay that way: `LinkButton`, `Card`, `CardLink`, `Divider`, `Badge`, `Avatar`, `Shape`, `TopAppBar`, `NavigationRail`, `NavigationBar`, `PageHeader`, `Skeleton`, `NativeButton`, `NativeIconButton`, `LanguageSwitcher`, `EditorShell` (with `EditorTopBar` and `SaveStatus`) and the snackbar region. So the React Aria variant of one gets its own folder (`card-button` beside `card`; `button` beside `link-button` and `native-button`; `icon-button` beside `native-icon-button`). On a light page a plain action is a `NativeButton` or `NativeIconButton`, and the language menu is `LanguageSwitcher`; elsewhere the language is a `radio-group` entry of a `MenuButton`, as in the account menu. No `package.json` inside component folders.
 - A component that wraps one React Aria element extends its props; a composite one (`Dialog`, `Sheet`, `MenuButton`, `Popover`, `Tooltip`, `RichTooltip`, `InputChip`, `SegmentedButton`, `TabList`) declares its own. Take `className?: string`, no function forms, and no `style` (of the Material 3 components only `Shape`, `Card` and `Skeleton` accept it).
 - Names: `variant`, `size: 's' | 'm' | 'l'`, `icon`; events and state keep React Aria's names (`onPress`, `isDisabled`, `isSelected`, `onSelectionChange`). Items of `SegmentedButton`, `TabList` and `Select` take `isDisabled`, and so does `SegmentedButton` as a whole.
@@ -76,37 +77,33 @@ Use a component from `src/components/` before styling a control by hand. The cat
 - `MenuButton` and `Popover` take the whole button element as `trigger`; `MenuButton`'s `aria-label` names the menu. Its `header` is not read out, so the `aria-label` says the same.
 - A `NavigationRail` or `NavigationBar` item is a link (`href`, `aria-current="page"` when active) or a button (`onPress`). A button without `hasPopup` or `isExpanded` switches a mode (`aria-pressed`); with them it opens something and is marked `aria-current="true"` when active.
 - A workspace page starts with `PageHeader` (its `h1`, count and actions) and adds no outer padding: `WorkspaceShell` owns that and puts the account menu in the header on phones. For a row that runs to the screen's edge use the shell's `--workspace-padding-inline` (and `--workspace-padding-block`); to float a button above the phone's bottom bar use `--workspace-bar-height`, which includes the safe area and is `0px` where there is no bar.
+- The CV builder and the cover letter builder share `EditorShell`: the modes (a rail, below 900px a bottom bar), the panel, the preview and the splitter between them, which it remembers under `splitStorageKey`. It fills its parent's height, and only the panel and the preview scroll. Its `topBar` is an `EditorTopBar` with a `SaveStatus`.
+- In the CV builder's section forms use `FormField`, `FormSelect` (`form-field.tsx`) and `TagInput` (`tag-input.tsx`) from `src/features/cv-workbench/components/editor/`, not `TextField` and `Select` directly: each key press renders the whole form again, and these render only when what they show has changed. The `items` of a `FormSelect` must be the same array from render to render.
 - Snackbars: call `snackbars.add({ text, closeLabel, … })` from `@/components/snackbar`. The region is already mounted in the layout. `onDismiss` runs when the message goes away without its action (timeout or close button), for work that Undo can still stop.
 
-Older components still on the bridge tokens. Do not use them in new or migrated screens:
-
-| Older | Use instead |
-|---|---|
-| `PillTabs` | `Tabs` when it switches panels, `SegmentedButton` when it picks a filter or view |
-| `InfoTooltip` | `RichTooltip` for an explanation, `Tooltip` for a control's short description |
-| `CrosshairCard` | `Card` |
-| `TelemetryBadge` | `Badge` |
-
-### Guard tests (part of `npm test`, in `src/styles/__tests__/` and `src/components/__tests__/`)
+### Guard tests (part of `npm test`, in `src/styles/__tests__/`, `src/components/__tests__/` and `src/i18n/__tests__/`)
 
 | Failure | What to do |
 |---|---|
 | Colour written by hand in `.css`, `.ts` or `.tsx`: hex, `rgb()`/`hsl()`/`hwb()`/`lab()`/`lch()`/`oklab()`/`oklch()` or a CSS named colour (`no-literal-colors`) | Use a token. Extend the `ALLOWED` list only for document or artwork colours, with a reason. |
 | `backdrop-filter` or `prism-` (`no-literal-colors`) | Remove the effect; `ALLOWED` does not cover this check. |
+| The old design is back: `btn btn--*`, `badge badge--*`, `tag--*`, bridge tokens (`--bg-*`, `--text-*`, `--border-*`, `--p-*`, `--signal-*`, `--interactive-*`, `--focus-*`) or a deleted component (`no-literal-colors`) | Use `--md-sys-*` tokens and `src/components/`: `Tabs` or `SegmentedButton` for `PillTabs`, `RichTooltip` or `Tooltip` for `InfoTooltip`, `Card` for `CrosshairCard`, `Badge` for `TelemetryBadge`. |
 | Undefined CSS variable (`css-variables`) | Fix the name or define it. `RUNTIME_DEFINED` is only for variables set at run time. |
 | A CSS module defines a custom property nothing reads (`css-variables`) | Usually a misspelled override. Fix the name or delete it. |
 | Committed file differs from the generator (`tokens-generated`) | Run `npm run tokens` and commit the result; do not hand-edit. |
 | A required surface or accent pair is not listed (`tokens-generated`) | Put it back in `CONTRAST_PAIRS`. |
 | Contrast below WCAG AA, hover, focus and press layers included, or an on-colour role without a pair (`tokens-generated`) | Change the tone in `ROLES` or add the pair to `CONTRAST_PAIRS`, then `npm run tokens`. Do not lower the threshold. |
 | Primary loses the seed's hue or vividness, or `attention` looks like `warning`/`error` (`tokens-generated`) | Revisit the seed or tone you changed. |
-| A light component or the barrel reaches React Aria (`react-aria-boundary`) | Move the React Aria part to its own folder, or import it with `import()`. |
+| A light component or page reaches React Aria (`react-aria-boundary`) | Move the React Aria part to its own folder, or import it with `import()`. |
+| A message nothing reads, or a key that no message has (`message-keys`) | Delete the message in all six locales, or fix the key. A key built from a plain `string` goes into `BY_HAND`, with the file that reads it. |
+| The locales differ in keys or placeholders, or a message is empty (`i18n-parity`) | Bring all six in line. |
 
 ### React 19
 
 - **React 19 Compiler / Hook Hygiene**:
   - NEVER declare subcomponents inside another component's render body (`react-hooks/static-components`).
   - Avoid synchronous `setState` directly inside `useEffect` bodies (`react-hooks/set-state-in-effect`).
-  - Isolate heavy DOM layout/measurement subtrees (such as `<XrayDomCanvas>`) so they mount strictly on-demand instead of running offscreen during normal editing.
+  - Mount heavy subtrees on demand instead of running them offscreen during normal editing.
 
 ## 3. PDF Engine (`@formepdf` WASM + `pdfjs-dist`)
 

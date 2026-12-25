@@ -193,30 +193,6 @@ export function reorderSectionItemInCv(
   return nextList === list ? prev : withSectionList(prev, sectionId, nextList);
 }
 
-export function reorderSectionItemRelativeToId(
-  prev: CvDetail,
-  sectionId: ListSectionId,
-  fromItemId: string,
-  targetItemId: string,
-  placement: 'before' | 'after'
-): CvDetail {
-  if (fromItemId === targetItemId) return prev;
-  const list = getSectionList(prev, sectionId);
-  const fromIndex = findListItemIndex(prev, sectionId, fromItemId);
-  const targetRawIndex = findListItemIndex(prev, sectionId, targetItemId);
-  if (fromIndex < 0 || targetRawIndex < 0) return prev;
-
-  const withoutMoved = list.filter((_, idx) => idx !== fromIndex);
-  const targetIdxInRemaining =
-    targetRawIndex > fromIndex ? targetRawIndex - 1 : targetRawIndex;
-  const insertAt = placement === 'after' ? targetIdxInRemaining + 1 : targetIdxInRemaining;
-  if (insertAt === fromIndex) return prev;
-
-  const nextList = [...withoutMoved];
-  nextList.splice(insertAt, 0, list[fromIndex]);
-  return withSectionList(prev, sectionId, nextList);
-}
-
 export function reorderEntryHighlightsInCv(
   prev: CvDetail,
   sectionId: HighlightSectionId,

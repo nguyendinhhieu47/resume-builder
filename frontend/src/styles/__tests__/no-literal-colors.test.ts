@@ -59,10 +59,6 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'shows the approved mockup colours beside the generated ones',
     only: /hex: '#(3d5afe|dde1ff|d8f08f|ffdcb0|f2dbff|ebe9f2)'/g,
   },
-  'styles/components.css': {
-    reason: 'the alpha of a fading mask, not a visible colour',
-    only: /black (?:8|92)%/g,
-  },
   'features/cv-workbench/lib/templates.ts': {
     reason: 'CV template data: the colours of the document',
     only: /themeColor: '#[0-9a-f]{6}'|\(`#[0-9a-f]{6}`\)/g,
@@ -83,7 +79,6 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'white behind a transparent CV photo saved as JPEG',
     only: /ctx\.fillStyle = '#ffffff'/g,
   },
-  'components/ghost-fibers/': { reason: 'canvas effect with its own palette' },
 };
 
 interface Line {
@@ -174,9 +169,42 @@ test('no colour is written by hand outside the token files', () => {
 });
 
 test('no glass or prism styling is left', () => {
-  const leftovers = hits(
-    ({ text }, file) =>
-      !file.startsWith('components/ghost-fibers/') && /backdrop-filter|prism-/i.test(text),
-  );
-  assert.deepEqual(leftovers, []);
+  assert.deepEqual(hits(({ text }) => /backdrop-filter|prism-/i.test(text)), []);
+});
+
+// Deleted with the Material 3 relayout. AGENTS.md says what stands in for each.
+const OLD_DESIGN = new RegExp(
+  [
+    // Token names of the bridge, such as `--p-sp-8` or `--bg-primary`; not `.card--text-only`.
+    '(?<![\\w-])--(?:bg|text|border|signal|interactive|p|focus)-\\w',
+    // Global classes: `btn btn--primary`, `badge__icon`.
+    '(?<![\\w-])(?:btn|badge|tag)(?:--|__)\\w',
+    '\\b(?:PillTabs|InfoTooltip|CrosshairCard|TelemetryBadge|GhostFibers|HeartbeatBar)\\b',
+    '\\b(?:pill-tabs|info-tooltip|crosshair-card|telemetry-badge|ghost-fibers|heartbeat-bar)\\b',
+  ].join('|'),
+);
+
+test('the check for the old design knows it from the new', () => {
+  for (const old of [
+    'gap: var(--p-sp-8);',
+    '--bg-primary: var(--md-sys-color-surface);',
+    'className="btn btn--primary"',
+    "cx('badge', isNew && 'badge--new')",
+    "import { PillTabs } from '@/components/pill-tabs';",
+  ]) {
+    assert.match(old, OLD_DESIGN);
+  }
+  for (const current of [
+    'color: var(--md-sys-color-on-surface);',
+    'border-radius: var(--button-border-radius);',
+    '.card--text-only {',
+    'id="toolbar-more-btn"',
+    "import { Badge } from '@/components/badge';",
+  ]) {
+    assert.doesNotMatch(current, OLD_DESIGN);
+  }
+});
+
+test('nothing of the old design comes back', () => {
+  assert.deepEqual(hits(({ text }) => OLD_DESIGN.test(text)), []);
 });
