@@ -13,7 +13,7 @@
     "moreExportFormats": "Định dạng khác",
     "exportWord": "Tải Word (.doc)",
     "exportMarkdown": "Tải Markdown (.md)",
-    "exportJson": "Tải JSON",
+    "exportJson": "Tải JSON (gồm cả mục đang ẩn)",
     "printPdf": "In CV",
     "backTitle": "Về Tài liệu",
     "connectAgent": "Kết nối AI Agent",

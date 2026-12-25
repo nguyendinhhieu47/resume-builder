@@ -13,7 +13,7 @@
     "moreExportFormats": "다른 형식",
     "exportWord": "Word 다운로드 (.doc)",
     "exportMarkdown": "Markdown 다운로드 (.md)",
-    "exportJson": "JSON 다운로드",
+    "exportJson": "JSON 다운로드 (숨긴 항목 포함)",
     "printPdf": "이력서 인쇄",
     "backTitle": "문서로 돌아가기",
     "connectAgent": "AI Agent 연결",

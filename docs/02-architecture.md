@@ -54,7 +54,7 @@ flowchart LR
    - Browser không tự giữ JWT thô trong `localStorage`; JWT nằm trong **HttpOnly cookies** do các route `/api/auth/{guest,logout,refresh}` và Server Action đăng nhập/đăng ký đặt; trình duyệt gọi Go API trực tiếp cùng origin qua `/api/v1/*`, Go kiểm tra Origin (cùng host với request, hoặc nằm trong `ALLOWED_ORIGINS`) với request dùng cookie và `apiClient` tự refresh khi access token hết hạn.
    - `proxy.ts` ở tầng Edge và `dal.ts` ở Server Component đều xác thực chữ ký HMAC-SHA256 (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`) trực tiếp thay vì tin cookie JSON phía client; mật khẩu chia sẻ CV không bao giờ lưu plaintext ở Web Storage.
 2. **PDF render & khôi phục dữ liệu bằng WASM (`@formepdf/core`)**:
-   - Mọi mẫu CV và Cover Letter được render bằng `@formepdf/core` (Rust/WASM) + `pdfjs-dist` ngay tại trình duyệt (với bản đồ tọa độ `PageMap` sửa inline và nhúng `forme-data.json` để import lossless).
+   - Mọi mẫu CV và Cover Letter được render bằng `@formepdf/core` (Rust/WASM) + `pdfjs-dist` ngay tại trình duyệt (với bản đồ tọa độ `PageMap` sửa inline và nhúng `forme-data.json`, chỉ gồm những gì có trên trang, để import lại).
    - Ngoài ra, Next.js server có route nội bộ `/api/internal/render-pdf` (bảo vệ bằng `X-Internal-Render-Token` HMAC) dùng chung chính bộ template React + WASM đó để Go MCP (`export_document_pdf`) render và xuất file PDF trực tiếp cho AI Agent.
 3. **Ngăn chứa dữ liệu linh hoạt bằng JSONB ở Backend**:
    - Backend Go lưu `content` và `design_config` của CV dạng `JSONB` (kèm validate JSON Schema đối với MCP tools), giúp Frontend dễ bổ sung trường mới (như `documentLanguage`, `avatar`, `showAvatar`, `avatarShape`, `customSections`…) mà không phải sửa bảng SQL liên tục.

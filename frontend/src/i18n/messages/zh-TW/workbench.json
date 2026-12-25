@@ -13,7 +13,7 @@
     "moreExportFormats": "其他格式",
     "exportWord": "下載 Word (.doc)",
     "exportMarkdown": "下載 Markdown (.md)",
-    "exportJson": "下載 JSON",
+    "exportJson": "下載 JSON（含已隱藏的內容）",
     "printPdf": "列印履歷",
     "backTitle": "返回文件",
     "connectAgent": "連接 AI Agent",

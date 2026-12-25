@@ -145,7 +145,7 @@
     "importCountCerts": "{count} Certifications",
     "importCountAwards": "{count} Awards",
     "importLowStructureHint": "Standard section headings were not clearly detected — all extracted text was kept in Summary so you can organize it in the editor.",
-    "importLosslessBadge": "100% exact EzCV data",
+    "importLosslessBadge": "Everything shown in the PDF",
     "importLeftoversTitle": "{count} lines couldn't be placed in a section",
     "importKeepLeftovers": "Keep these lines in Summary to sort later",
     "importMissingContact": "Name and contact details weren't detected — you can add them in the editor.",

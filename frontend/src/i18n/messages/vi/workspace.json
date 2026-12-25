@@ -145,7 +145,7 @@
     "importCountCerts": "{count} Chứng chỉ",
     "importCountAwards": "{count} Giải thưởng",
     "importLowStructureHint": "Bố cục CV chưa có tiêu đề mục rõ ràng — toàn bộ nội dung đã được giữ nguyên trong phần Tóm tắt để bạn sắp xếp lại trong trình soạn thảo.",
-    "importLosslessBadge": "Khớp 100% dữ liệu gốc EzCV",
+    "importLosslessBadge": "Đủ mọi nội dung trên PDF",
     "importLeftoversTitle": "{count} dòng chưa tự phân loại vào mục",
     "importKeepLeftovers": "Giữ các dòng này trong phần Tóm tắt để sắp xếp lại sau",
     "importMissingContact": "Chưa nhận diện được họ tên hoặc thông tin liên hệ — bạn có thể bổ sung trong trình soạn thảo.",

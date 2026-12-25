@@ -13,7 +13,7 @@
     "moreExportFormats": "その他の形式",
     "exportWord": "Word をダウンロード (.doc)",
     "exportMarkdown": "Markdown をダウンロード (.md)",
-    "exportJson": "JSON をダウンロード",
+    "exportJson": "JSON をダウンロード（非表示の項目も含む）",
     "printPdf": "履歴書を印刷",
     "backTitle": "ドキュメントに戻る",
     "connectAgent": "AI Agent を接続",

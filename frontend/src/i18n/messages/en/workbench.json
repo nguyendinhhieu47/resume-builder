@@ -13,7 +13,7 @@
     "moreExportFormats": "Other formats",
     "exportWord": "Download Word (.doc)",
     "exportMarkdown": "Download Markdown (.md)",
-    "exportJson": "Download JSON",
+    "exportJson": "Download JSON (with hidden entries)",
     "printPdf": "Print CV",
     "backTitle": "Back to Documents",
     "connectAgent": "Connect an AI agent",

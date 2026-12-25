@@ -145,7 +145,7 @@
     "importCountCerts": "{count} 項證照",
     "importCountAwards": "{count} 項獎項",
     "importLowStructureHint": "未偵測到明確的履歷區段標題 — 已將所有擷取文字保留在個人簡介中，方便您在編輯器內整理。",
-    "importLosslessBadge": "100% 符合 EzCV 原始資料",
+    "importLosslessBadge": "包含 PDF 上的全部內容",
     "importLeftoversTitle": "有 {count} 行未能自動歸類到區段",
     "importKeepLeftovers": "將這些行保留在個人簡介中以便稍後整理",
     "importMissingContact": "未偵測到姓名或聯絡資訊 — 您可以在編輯器中補充。",

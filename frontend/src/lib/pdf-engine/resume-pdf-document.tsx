@@ -33,6 +33,7 @@ import {
   resolvePdfPalette,
   type ResumePdfLabels,
 } from './pdf-theme';
+import { pdfAttachment } from './shown-cv';
 import { computeSidebarStripe, encodePlainPng, encodeStripePng } from './sidebar-stripe';
 import { getTemplateSpec } from './template-specs';
 import { isPhotoHeaderStyle, resolveTwoColGapPt, templateSidebarKeys } from './photo-layout';
@@ -274,7 +275,7 @@ export function buildResumeFormeDocument({
   return (
     <Document
       lang={docLang}
-      title={personalInfo.fullName || cv.title || 'Resume'}
+      title={personalInfo.fullName || 'Resume'}
       author={personalInfo.fullName || effectiveLabels.candidateFallback || 'Candidate'}
       creator="EzCV by Kassa"
       tagged
@@ -411,14 +412,7 @@ export async function generateResumePdfWithPageMap(
       activeHighlight,
     }),
     {
-      embedData: {
-        format: 'ezcv-resume',
-        version: 1,
-        title: cv.title,
-        templateId: cv.templateId,
-        designConfig: cv.designConfig,
-        content: cv.content,
-      },
+      embedData: pdfAttachment(cv, docLang),
     }
   );
   lastCacheKey = key;

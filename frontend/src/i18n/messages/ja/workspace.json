@@ -145,7 +145,7 @@
     "importCountCerts": "資格 {count}件",
     "importCountAwards": "受賞歴 {count}件",
     "importLowStructureHint": "標準的なセクション見出しが検出されなかったため、抽出したテキストをすべて要約欄に保持しました。エディタで自由に整理できます。",
-    "importLosslessBadge": "EzCV 元データと 100% 一致",
+    "importLosslessBadge": "PDF に載っている内容をすべて取得",
     "importLeftoversTitle": "セクションに自動分類できなかった行が {count} 件あります",
     "importKeepLeftovers": "後で整理できるよう、これらの行を要約欄に保持する",
     "importMissingContact": "氏名や連絡先を検出できませんでした — エディタで追加できます。",
