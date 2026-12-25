@@ -103,7 +103,7 @@ export interface StubBrowser {
     path: string,
     body: Record<string, unknown>,
     idempotencyKey?: string,
-  ) => { status: number; body?: unknown };
+  ) => { status: number; body?: unknown; headers?: Record<string, string> };
 }
 
 export function stubBrowser(t: { after: (fn: () => void) => void }): StubBrowser {
@@ -138,8 +138,8 @@ export function stubBrowser(t: { after: (fn: () => void) => void }): StubBrowser
     const [method, path] = [init?.method ?? 'GET', String(input)];
     browser.requests.push(`${method} ${path}`);
     const key = new Headers(init?.headers).get('Idempotency-Key') ?? undefined;
-    const { status, body } = browser.respond(method, path, init?.body ? JSON.parse(String(init.body)) : {}, key);
-    return new Response(JSON.stringify(body ?? {}), { status });
+    const { status, body, headers } = browser.respond(method, path, init?.body ? JSON.parse(String(init.body)) : {}, key);
+    return new Response(JSON.stringify(body ?? {}), { status, headers });
   }) as typeof fetch;
   return browser;
 }

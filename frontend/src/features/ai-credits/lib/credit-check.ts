@@ -15,8 +15,13 @@ const AFTER_MS = 1500;
 
 interface CreditCheck {
   feature: 'chat' | 'assist' | 'review';
-  /** When the answer began, by the server's clock; null when nothing came back at all. */
-  openedAt: Date | null;
+  /**
+   * When the answer began, by the server's clock; null when that is not known. A function where only
+   * the answer with the history tells.
+   */
+  openedAt: Date | null | (() => Date | null);
+  /** How long the credit may have been taken after that: without an answer, up to the end of the request. */
+  lastsMs?: number;
   /** Whether text or a proposal had reached the person, which is what a credit is spent on. */
   hasContent: boolean;
   fetchHistory: () => Promise<CreditHistoryItem[]>;
@@ -28,14 +33,17 @@ const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, 
 export async function checkCredit({
   feature,
   openedAt,
+  lastsMs = 0,
   hasContent,
   fetchHistory,
   sleep = wait,
 }: CreditCheck): Promise<'spent' | 'returned' | 'unknown'> {
   if (!openedAt) return 'unknown';
   const isOurs = (item: CreditHistoryItem) => {
-    const after = Date.parse(item.createdAt) - openedAt.getTime();
-    return item.feature === feature && ['hold', 'return'].includes(item.reason) && after >= -BEFORE_MS && after <= AFTER_MS;
+    const start = typeof openedAt === 'function' ? openedAt() : openedAt;
+    if (!start || item.feature !== feature || !['hold', 'return'].includes(item.reason)) return false;
+    const after = Date.parse(item.createdAt) - start.getTime();
+    return after >= -BEFORE_MS && after <= lastsMs + AFTER_MS;
   };
   for (const ms of WAITS_MS) {
     await sleep(ms);

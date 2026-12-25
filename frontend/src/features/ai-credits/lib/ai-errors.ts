@@ -9,7 +9,7 @@ import type { CreditsOverview } from '../../../contracts/billing.contract.ts';
 
 /**
  * - `none`: refused before a credit was taken.
- * - `checking`: the answer never came, so only the balance can tell.
+ * - `checking`: the answer never came, so only the history can tell.
  * - `unknown`: it could not be found out.
  */
 export type CreditOutcome = 'spent' | 'returned' | 'none' | 'checking' | 'unknown';

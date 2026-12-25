@@ -51,3 +51,18 @@ test('another request is never taken for this one', async () => {
 test('without the time of the answer nothing is claimed and nothing asked', async () => {
   assert.deepEqual(await check([[row('return', mine)]], { openedAt: null }), { outcome: 'unknown', asked: 0 });
 });
+
+test('of a request without any answer, the row is looked for from its start to its end', async () => {
+  const since = { openedAt: () => openedAt, lastsMs: 60_000 };
+  // The credit is held once the session has been renewed.
+  assert.equal((await check([[row('return', '2026-12-25T03:00:40Z')]], since)).outcome, 'returned');
+  // The next press.
+  assert.equal((await check([[row('return', '2026-12-25T03:01:20Z')]], since)).outcome, 'unknown');
+  // The server's clock is known only once it has answered.
+  let known: Date | null = null;
+  const late = await check([new Error('offline'), [row('return', mine)]], {
+    openedAt: () => known,
+    sleep: async () => void (known = openedAt),
+  });
+  assert.deepEqual(late, { outcome: 'returned', asked: 2 });
+});

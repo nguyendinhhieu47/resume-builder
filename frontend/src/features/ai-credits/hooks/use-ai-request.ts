@@ -39,7 +39,12 @@ export function useAiRequest(): AiRequest {
     setFailure(null);
     const answer = await askAi(path, body, owner);
     setRunning(false);
-    if (!answer.ok) setFailure(answer.failure);
+    if (!answer.ok) {
+      const { failure, later } = answer;
+      setFailure(failure);
+      // Unless something else was asked meanwhile.
+      void later?.then((credit) => setFailure((now) => (now === failure ? { ...failure, credit } : now)));
+    }
     return answer as never;
   }, []);
 

@@ -1,7 +1,7 @@
 import { requestSettings, type RequestSettings } from '@/lib/ai/ai-settings';
 import { getAiSettings } from '@/lib/ai/ai-settings-store';
 
-import { creditsNow, creditsReady } from '../hooks/use-credits';
+import { creditsNow, creditsReady } from './credits';
 import { resolveProvider } from './ai-provider';
 
 /**

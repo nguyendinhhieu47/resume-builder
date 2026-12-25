@@ -10,8 +10,8 @@ import { countsCredits, ezcvAccess, type CreditsView } from './ezcv-access.ts';
 
 export type AiNoteAction = 'buy' | 'register' | 'confirm' | 'useEzcv';
 
-/** `kept`: the credits stay during a pause. `updated`: read again after a lost connection. */
-export type NoteCredit = CreditOutcome | 'kept' | 'updated';
+/** `kept`: the credits stay during a pause. */
+export type NoteCredit = CreditOutcome | 'kept';
 
 export interface AiNote extends AiErrorMessage {
   credit?: NoteCredit;
@@ -70,7 +70,6 @@ export function aiNote(facts: NoteFacts): AiNote | null {
   if (failure.code === 'AI_FAILED' && provider !== 'ezcv' && provider !== 'builtin') {
     return { key: 'ownAiFailed', time: null, credit: undefined };
   }
-  const credit = failure.credit === 'checking' && isNewer ? 'updated' : failure.credit;
   const hasCredits = countsCredits(credits) && failure.code !== 'AI_NOT_CONFIGURED';
-  return { ...aiErrorMessage(failure), credit: hasCredits ? credit : undefined };
+  return { ...aiErrorMessage(failure), credit: hasCredits ? failure.credit : undefined };
 }

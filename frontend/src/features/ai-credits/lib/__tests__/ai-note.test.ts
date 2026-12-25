@@ -72,12 +72,13 @@ test('EzCV AI that is gone from the server is said to be, without a word about c
   }
 });
 
-test('after a lost connection the balance is being checked until a newer one is there', () => {
+test('after a lost connection a newer balance alone does not say what became of the credit', () => {
   const seen = overview();
   const lost = failure('OFFLINE', { credit: 'checking', seen });
-  assert.equal(aiNote({ ...ezcv, failure: lost, credits: registered(seen) })?.credit, 'checking');
-  assert.equal(aiNote({ ...ezcv, failure: lost, credits: registered(null) })?.credit, 'checking');
-  assert.equal(aiNote({ ...ezcv, failure: lost, credits: registered(overview({ free: 2 })) })?.credit, 'updated');
+  // The server may still hold the credit when the balance is read again.
+  for (const now of [seen, null, overview({ free: 2 })]) {
+    assert.equal(aiNote({ ...ezcv, failure: lost, credits: registered(now) })?.credit, 'checking');
+  }
   assert.equal(aiNote({ ...ezcv, failure: lost, credits: registered(overview({ unlimited: true })) })?.credit, undefined);
 });
 

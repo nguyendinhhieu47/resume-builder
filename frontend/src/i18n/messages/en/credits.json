@@ -41,8 +41,7 @@
     "none": "No credit was used.",
     "checking": "Checking your credits.",
     "unknown": "It is not clear whether this credit was used. The number left will update by itself.",
-    "kept": "Your credits stay as they are.",
-    "updated": "The number of credits left is up to date."
+    "kept": "Your credits stay as they are."
   },
   "notices": {
     "answerCut": "The answer reached its length limit, so the end is missing. Ask for the rest if you need it.",

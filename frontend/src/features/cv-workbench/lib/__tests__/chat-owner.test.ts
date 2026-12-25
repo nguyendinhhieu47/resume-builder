@@ -11,7 +11,7 @@ import { stubServer } from '../../../../lib/workspace/__tests__/stub-server.ts';
 resolveSourceImports();
 // The feature's index also exports components, which Node cannot load; the chat needs none of them.
 const credits = (file: string) => new URL(`../../../ai-credits/${file}.ts`, import.meta.url).href;
-const CREDITS = ['hooks/use-credits', 'lib/ai-errors', 'lib/find-credit', 'lib/data-notice', 'lib/current-choice']
+const CREDITS = ['lib/credits', 'lib/ai-errors', 'lib/find-credit', 'lib/data-notice', 'lib/current-choice']
   .map((file) => `export * from ${JSON.stringify(credits(file))};`)
   .join('');
 type Resolve = (specifier: string, context: unknown) => unknown;

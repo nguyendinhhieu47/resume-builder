@@ -41,8 +41,7 @@
     "none": "Bạn không bị trừ lượt nào.",
     "checking": "Đang kiểm tra lại số lượt của bạn.",
     "unknown": "Chưa rõ lượt này có được tính hay không. Số lượt còn lại sẽ tự cập nhật.",
-    "kept": "Số lượt của bạn vẫn giữ nguyên.",
-    "updated": "Số lượt còn lại đã được cập nhật."
+    "kept": "Số lượt của bạn vẫn giữ nguyên."
   },
   "notices": {
     "answerCut": "Câu trả lời dài quá giới hạn nên thiếu phần cuối. Hãy hỏi tiếp nếu bạn cần.",

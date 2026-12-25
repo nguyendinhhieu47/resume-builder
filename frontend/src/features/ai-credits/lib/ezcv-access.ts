@@ -4,6 +4,7 @@
  * EzCV AI; this only says what to show before and after it has.
  */
 
+import type { AiProvider } from '../../../contracts/ai.contract.ts';
 import type { CreditsOverview } from '../../../contracts/billing.contract.ts';
 
 export interface CreditsView {
@@ -39,6 +40,9 @@ export function ezcvAccess({ isRegistered, overview }: CreditsView): EzcvAccess 
 
 /** Whether credits mean anything here: not on a server without EzCV AI, or with it for free. */
 export const countsCredits = (view: CreditsView): boolean => ezcvAccess(view) !== 'off' && !view.overview?.unlimited;
+
+/** Whether a request to this AI takes one, as far as is known. */
+export const usesCredit = (provider: AiProvider, view: CreditsView): boolean => provider === 'ezcv' && countsCredits(view);
 
 /** How many credits can be used now, or null where a number would say nothing. */
 export function creditsLeft(overview: CreditsOverview | null): number | null {

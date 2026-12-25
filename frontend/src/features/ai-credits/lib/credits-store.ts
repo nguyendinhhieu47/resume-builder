@@ -1,7 +1,7 @@
 /**
  * @file credits-store.ts
  * @description The person's credits as the server knows them, shared by everything on the page
- * that shows them. Pure, with its requests injected; `use-credits.ts` connects it to the browser.
+ * that shows them. Pure, with its requests injected; `credits.ts` connects it to the browser.
  */
 
 import type { CreditsOverview } from '../../../contracts/billing.contract.ts';

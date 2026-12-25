@@ -54,6 +54,8 @@ export interface FetchOptions<T> extends Omit<RequestInit, 'body'> {
   skipAuthRefresh?: boolean;
   /** Reads for the sign-in page, which are not in the way of a sign-in. */
   duringSignIn?: boolean;
+  /** Sees the last response before its body is read, for its headers. */
+  onResponse?: (response: Response) => void;
   /** Delay between retry attempts; injectable so tests do not wait. */
   sleep?: (ms: number) => Promise<void>;
   next?: {
@@ -117,6 +119,7 @@ export async function apiClient<T>(
     timeoutMs = 10000,
     skipAuthRefresh = false,
     duringSignIn = false,
+    onResponse,
     sleep = defaultSleep,
     headers,
     ...restConfig
@@ -216,6 +219,7 @@ export async function apiClient<T>(
       }
     }
 
+    onResponse?.(response);
     if (!response.ok) {
       const errorPayload = await response.json().catch(() => ({}));
       throw new ApiError(

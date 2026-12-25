@@ -3,15 +3,17 @@
  * Free of React Aria, so that light pages can show the balance too.
  */
 
-export { useCredits, creditsNow, recheckCredits, refreshCredits, type Credits } from './hooks/use-credits';
+export { useCredits, type Credits } from './hooks/use-credits';
+export { creditsNow, recheckCredits, refreshCredits } from './lib/credits';
 export { useAiChoice, type AiChoice } from './hooks/use-ai-choice';
 export { useAiRequest, type AiRequest } from './hooks/use-ai-request';
 export { AiNotices, CreditLink, type AiNoticesProps } from './components/ai-notices';
 export { EzcvStatus } from './components/ezcv-status';
+export { CreditCost, costsCredit } from './components/credit-cost';
 export { CreditBadge } from './components/credit-badge';
 export { failureFrom, type AiFailure, type CreditOutcome } from './lib/ai-errors';
 export { countsCredits, creditsLeft, type EzcvAccess } from './lib/ezcv-access';
-export { findChatCredit } from './lib/find-credit';
+export { findChatCredit, findLostCredit } from './lib/find-credit';
 export { markDataNoticeSeen } from './lib/data-notice';
 export { askAi, type AiAnswer } from './lib/ask-ai';
 export { requestChoice } from './lib/current-choice';
