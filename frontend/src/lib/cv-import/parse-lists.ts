@@ -1,19 +1,17 @@
 /**
  * @file parse-lists.ts
- * @description Sections without periods: skills, languages, certificates, awards, interests, references.
+ * @description Sections without periods: skills, certificates, awards, interests, references.
  */
 
 import type {
   AwardEntry,
   CertificationEntry,
   InterestEntry,
-  LanguageEntry,
   ReferenceEntry,
   Skill,
 } from '../../contracts/cv.contract.ts';
 import { isDateLine, readDates } from './date-range.ts';
 import { splitRoleAndOrg } from './entry-names.ts';
-import { mapFluency } from './normalize-cv.ts';
 import { BULLET_PREFIX_RE, EMAIL_SEARCH_RE, plainText, splitColumns, stripMarkdownFormatting, URL_SEARCH_RE } from './text-lines.ts';
 
 export function parseSkillsSection(lines: string[]): Skill[] {
@@ -63,65 +61,6 @@ export function parseSkillsSection(lines: string[]): Skill[] {
   }
 
   return skills;
-}
-
-export function parseLanguagesSection(lines: string[]): LanguageEntry[] {
-  const entries: LanguageEntry[] = [];
-  for (const rawLine of lines) {
-    const clean = stripMarkdownFormatting(rawLine.replace(BULLET_PREFIX_RE, '')).trim();
-    if (!clean) continue;
-
-    // Split on wide gaps / delimiters first, then also split inline "Lang1: Val1 Lang2: Val2" pairs
-    const primaryChunks = clean
-      .split(/\s{2,}|[;|•]/)
-      .map((c) => c.trim())
-      .filter(Boolean);
-
-    const chunks: string[] = [];
-    for (const pc of primaryChunks) {
-      const splitMatches = [
-        ...pc.matchAll(/(?:^|\s)((?:Tiếng\s+\p{L}+|[A-ZÀ-Ỵ]\p{L}{1,18})\s*[:：])/gu),
-      ];
-      if (splitMatches.length >= 2) {
-        for (let idx = 0; idx < splitMatches.length; idx++) {
-          const start =
-            (splitMatches[idx].index ?? 0) +
-            splitMatches[idx][0].indexOf(splitMatches[idx][1]);
-          const end =
-            idx + 1 < splitMatches.length
-              ? (splitMatches[idx + 1].index ?? pc.length)
-              : pc.length;
-          const part = pc.slice(start, end).trim();
-          if (part) chunks.push(part);
-        }
-      } else {
-        chunks.push(pc);
-      }
-    }
-
-    for (const chunk of chunks) {
-      const certMatch = chunk.match(
-        /\b(IELTS\s*[0-9.]+|TOEIC\s*\d+|TOEFL\s*\d+|JLPT\s*N[1-5]|HSK\s*[1-6]|TOPIK\s*[1-6]|C[12]|B[12]|A[12])\b/i
-      );
-      const colonIdx = chunk.search(/[:：\-–—]/);
-      let language = chunk;
-      let levelText = chunk;
-      if (colonIdx > 0) {
-        language = chunk.slice(0, colonIdx).trim();
-        levelText = chunk.slice(colonIdx + 1).trim();
-      } else if (certMatch) {
-        language = chunk.replace(certMatch[0], '').replace(/[()]/g, '').trim() || chunk;
-      }
-      entries.push({
-        id: crypto.randomUUID(),
-        language: language.replace(/[()]/g, '').trim(),
-        fluency: mapFluency(levelText),
-        ...(certMatch ? { certification: certMatch[1].trim() } : {}),
-        hidden: false,
-      });
-    }
-  }
-  return entries;
 }
 
 const TITLE_SEPARATORS = [' — ', ' – ', ' | ', ' @ '];

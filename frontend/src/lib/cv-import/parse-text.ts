@@ -15,18 +15,18 @@ import {
 } from './normalize-cv.ts';
 import { parseEducationSection, parseExperienceSection, parseVolunteerSection } from './parse-entries.ts';
 import { parseHeaderLines } from './parse-header.ts';
+import { parseLanguagesSection } from './parse-languages.ts';
 import {
   parseAwardsSection,
   parseCertificationsSection,
   parseInterestsSection,
-  parseLanguagesSection,
   parseReferencesSection,
   parseSkillsSection,
 } from './parse-lists.ts';
 import { parseProjectsSection } from './parse-projects.ts';
 import { reviewImportedCv } from './review-import.ts';
 import type { SectionKind } from './section-aliases.ts';
-import { findHeadings, type LineRole } from './section-headings.ts';
+import { findHeadings } from './section-headings.ts';
 import { normalizeInputLines, plainText, stripMarkdownFormatting } from './text-lines.ts';
 
 interface CvSections {

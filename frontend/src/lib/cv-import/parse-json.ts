@@ -9,10 +9,10 @@ import {
   cleanText,
   CvImportError,
   detectCvLanguage,
-  mapFluency,
   sanitizeImportedCvContent,
   type ImportedCvDraft,
 } from './normalize-cv.ts';
+import { readLanguageLevel } from './parse-languages.ts';
 
 function asRecord(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -215,8 +215,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
         return {
           id: crypto.randomUUID(),
           language: asString(rec.language),
-          fluency: mapFluency(rec.fluency),
-          certification: '',
+          ...readLanguageLevel(asString(rec.fluency)),
           hidden: false,
         };
       }),
