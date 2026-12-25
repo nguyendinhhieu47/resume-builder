@@ -62,9 +62,32 @@ func (r *PostgresAdminRepo) Hold(ctx context.Context, id uuid.UUID) (domain.Held
 	if err != nil {
 		return domain.HeldTransfer{}, booksUnread(err)
 	}
-	return domain.HeldTransfer{
-		State: domain.TransactionState(row.State), AmountVND: row.AmountVnd, Credits: int(row.CreditsGranted), OrderID: row.OrderID,
-	}, nil
+	held := domain.HeldTransfer{
+		State: domain.TransactionState(row.State), AmountVND: row.AmountVnd, Credits: int(row.CreditsGranted),
+		OccurredAt: row.OccurredAt, OrderID: row.OrderID, BuyerID: row.UserID,
+	}
+	if row.Code != nil {
+		held.OrderCode = *row.Code
+	}
+	return held, nil
+}
+
+func (r *PostgresAdminRepo) Find(ctx context.Context, codes []string, userID *uuid.UUID) ([]domain.FoundTransfer, error) {
+	rows, err := r.queries(ctx).FindTransactions(ctx, sqlcgen.FindTransactionsParams{Codes: codes, UserID: userID})
+	if err != nil {
+		return nil, booksUnread(err)
+	}
+	list := make([]domain.FoundTransfer, len(rows))
+	for i, row := range rows {
+		list[i] = domain.FoundTransfer{
+			ID: row.ID, OccurredAt: row.OccurredAt, AmountVND: row.AmountVnd,
+			State: domain.TransactionState(row.State), Credits: int(row.CreditsGranted),
+		}
+		if row.Code != nil {
+			list[i].OrderCode = *row.Code
+		}
+	}
+	return list, nil
 }
 
 func (r *PostgresAdminRepo) Close(ctx context.Context, id uuid.UUID, state domain.TransactionState, addCredits int, note string) error {
@@ -109,7 +132,7 @@ func (r *PostgresAdminRepo) Report(ctx context.Context, month, from, to time.Tim
 		Received: int(row.Received), ReceivedVND: row.ReceivedVnd,
 		Refunded: int(row.Refunded), RefundedVND: row.RefundedVnd,
 		Doubtful: int(row.Doubtful), DoubtfulVND: row.DoubtfulVnd,
-		Sold: int(row.Sold), UsedFree: int(row.UsedFree), UsedPaid: int(row.UsedPaid), Returned: int(row.Returned),
+		Sold: int(row.Sold), Given: int(row.Given), UsedFree: int(row.UsedFree), UsedPaid: int(row.UsedPaid), Returned: int(row.Returned),
 		CostMicros: row.CostMicros, CreditCostMicros: row.CreditCostMicros,
 	}, nil
 }

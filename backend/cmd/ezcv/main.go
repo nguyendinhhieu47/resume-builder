@@ -18,7 +18,7 @@ commands:
   api              run the HTTP API
   migrate up       apply pending database migrations
   migrate status   print the migration status
-  credits          prepaid AI credits: unmatched, grant, refund, report
+  credits          prepaid AI credits: find, grant, refund and more (--help)
   healthcheck      probe the local API health endpoint
   version          print build information
 `

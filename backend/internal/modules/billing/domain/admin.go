@@ -33,10 +33,24 @@ type Unmatched struct {
 
 // HeldTransfer is a stored transfer, locked so that the owner can close it.
 type HeldTransfer struct {
-	State     TransactionState
-	AmountVND int64
-	Credits   int
-	OrderID   *uuid.UUID
+	State      TransactionState
+	AmountVND  int64
+	Credits    int
+	OccurredAt time.Time
+	OrderID    *uuid.UUID
+	OrderCode  string // empty when there is no order
+	// BuyerID is whose order it is; nil without an order or an account.
+	BuyerID *uuid.UUID
+}
+
+// FoundTransfer is a transfer the owner looked for, whatever its state.
+type FoundTransfer struct {
+	ID         uuid.UUID
+	OccurredAt time.Time
+	AmountVND  int64
+	State      TransactionState
+	Credits    int
+	OrderCode  string
 }
 
 // Recipient is an account that got credits for a transfer.
@@ -59,6 +73,8 @@ type MonthReport struct {
 	DoubtfulVND                  int64
 	Sold                         int
 	UsedFree, UsedPaid, Returned int
+	// Given is what the owner gave without a transfer, by the day of the gift.
+	Given                        int
 	CostMicros, CreditCostMicros int64 // CreditCost: of the requests that take a credit
 	AverageCostMicros            int64 // CreditCost per spent credit; 0 when none was spent
 }
@@ -67,6 +83,10 @@ type MonthReport struct {
 type AdminRepository interface {
 	// Unmatched lists the transfers that need attention, newest last.
 	Unmatched(ctx context.Context) ([]Unmatched, error)
+	// Find lists the transfers of orders with one of these codes and, with a
+	// user, those of the user's orders and those that gave the user credits;
+	// newest last.
+	Find(ctx context.Context, codes []string, userID *uuid.UUID) ([]FoundTransfer, error)
 	// Hold locks a transfer until the transaction ends. NotFound when there is none.
 	Hold(ctx context.Context, id uuid.UUID) (HeldTransfer, error)
 	// Close gives a held transfer its last state, adds to what it gave, and

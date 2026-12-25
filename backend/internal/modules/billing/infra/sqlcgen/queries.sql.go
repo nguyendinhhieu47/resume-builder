@@ -369,6 +369,59 @@ func (q *Queries) FindReusableOrder(ctx context.Context, arg FindReusableOrderPa
 	return i, err
 }
 
+const findTransactions = `-- name: FindTransactions :many
+SELECT t.id, t.occurred_at, t.amount_vnd, t.state, t.credits_granted, o.code
+FROM bank_transactions t
+LEFT JOIN credit_orders o ON o.id = t.order_id
+WHERE o.code = ANY($1::text[])
+   OR o.user_id = $2::uuid
+   OR t.id IN (SELECT e.transaction_id FROM credit_entries e WHERE e.user_id = $2::uuid)
+ORDER BY t.occurred_at, t.created_at
+`
+
+type FindTransactionsParams struct {
+	Codes  []string
+	UserID *uuid.UUID
+}
+
+type FindTransactionsRow struct {
+	ID             uuid.UUID
+	OccurredAt     time.Time
+	AmountVnd      int64
+	State          string
+	CreditsGranted int32
+	Code           *string
+}
+
+// Of orders with one of the codes; with a user, of the user's orders too, and
+// those that gave the user credits. Newest last.
+func (q *Queries) FindTransactions(ctx context.Context, arg FindTransactionsParams) ([]FindTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, findTransactions, arg.Codes, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FindTransactionsRow{}
+	for rows.Next() {
+		var i FindTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.OccurredAt,
+			&i.AmountVnd,
+			&i.State,
+			&i.CreditsGranted,
+			&i.Code,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const finishAIRequest = `-- name: FinishAIRequest :exec
 UPDATE ai_requests
 SET state = $2, input_tokens = $3, output_tokens = $4, cost_micros = $5,
@@ -457,16 +510,24 @@ func (q *Queries) GetAlertedPercent(ctx context.Context, month pgtype.Date) (int
 }
 
 const getBankTransactionForUpdate = `-- name: GetBankTransactionForUpdate :one
-SELECT state, amount_vnd, credits_granted, order_id FROM bank_transactions WHERE id = $1 FOR UPDATE
+SELECT t.state, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
+FROM bank_transactions t
+LEFT JOIN credit_orders o ON o.id = t.order_id
+WHERE t.id = $1
+FOR UPDATE OF t
 `
 
 type GetBankTransactionForUpdateRow struct {
 	State          string
 	AmountVnd      int64
 	CreditsGranted int32
+	OccurredAt     time.Time
 	OrderID        *uuid.UUID
+	Code           *string
+	UserID         *uuid.UUID
 }
 
+// Locks the transfer only; the order is a plain read.
 func (q *Queries) GetBankTransactionForUpdate(ctx context.Context, id uuid.UUID) (GetBankTransactionForUpdateRow, error) {
 	row := q.db.QueryRow(ctx, getBankTransactionForUpdate, id)
 	var i GetBankTransactionForUpdateRow
@@ -474,7 +535,10 @@ func (q *Queries) GetBankTransactionForUpdate(ctx context.Context, id uuid.UUID)
 		&i.State,
 		&i.AmountVnd,
 		&i.CreditsGranted,
+		&i.OccurredAt,
 		&i.OrderID,
+		&i.Code,
+		&i.UserID,
 	)
 	return i, err
 }
@@ -534,9 +598,10 @@ func (q *Queries) GetCreditAccountForUpdate(ctx context.Context, userID uuid.UUI
 
 const getCreditOrder = `-- name: GetCreditOrder :one
 SELECT o.id, o.user_id, o.code, o.pack, o.price_vnd, o.credits, o.created_at, o.paid_at,
-       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state NOT IN ('refunded', 'dismissed')
                  AND NOT (t.state = 'attention' AND t.attention_reason = 'possible_repeat')), 0)::bigint AS received_vnd,
-       COALESCE((SELECT sum(t.credits_granted) FROM bank_transactions t WHERE t.order_id = o.id), 0)::bigint AS received_credits
+       COALESCE((SELECT sum(e.delta) FROM credit_entries e JOIN bank_transactions t ON t.id = e.transaction_id
+                 WHERE t.order_id = o.id AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS received_credits
 FROM credit_orders o
 WHERE o.id = $1::uuid
   AND o.user_id = $2::uuid
@@ -553,8 +618,9 @@ type GetCreditOrderRow struct {
 	ReceivedCredits int64
 }
 
-// With what all transfers for it brought. Money paid back does not count, nor
-// what may be a second report of the same money.
+// With what all transfers for it brought. Money paid back or dismissed does not
+// count, nor what may be a second report of the same money. The credits are
+// those its buyer got: the owner may have given some to somebody else.
 func (q *Queries) GetCreditOrder(ctx context.Context, arg GetCreditOrderParams) (GetCreditOrderRow, error) {
 	row := q.db.QueryRow(ctx, getCreditOrder, arg.ID, arg.UserID)
 	var i GetCreditOrderRow
@@ -580,6 +646,7 @@ WITH money AS (
            (state = 'attention' AND COALESCE(attention_reason, '') = 'possible_repeat') AS doubtful
     FROM bank_transactions
     WHERE occurred_at >= $1::timestamptz AND occurred_at < $2::timestamptz
+      AND state <> 'dismissed'
 ), requests AS (
     SELECT kind, state, cost_micros FROM ai_requests r WHERE r.month = $3
 )
@@ -591,6 +658,9 @@ SELECT
     (SELECT count(*) FROM money WHERE doubtful) AS doubtful,
     (SELECT COALESCE(sum(amount_vnd), 0) FROM money WHERE doubtful)::bigint AS doubtful_vnd,
     (SELECT COALESCE(sum(credits_granted), 0) FROM money WHERE NOT refunded)::bigint AS sold,
+    (SELECT COALESCE(sum(delta), 0) FROM credit_entries
+     WHERE reason = 'grant' AND transaction_id IS NULL
+       AND created_at >= $1::timestamptz AND created_at < $2::timestamptz)::bigint AS given,
     (SELECT count(*) FROM requests WHERE state = 'spent' AND kind = 'free') AS used_free,
     (SELECT count(*) FROM requests WHERE state = 'spent' AND kind = 'paid') AS used_paid,
     (SELECT count(*) FROM requests WHERE state = 'returned' AND kind <> 'unlimited') AS returned,
@@ -612,6 +682,7 @@ type GetMonthReportRow struct {
 	Doubtful         int64
 	DoubtfulVnd      int64
 	Sold             int64
+	Given            int64
 	UsedFree         int64
 	UsedPaid         int64
 	Returned         int64
@@ -631,6 +702,7 @@ func (q *Queries) GetMonthReport(ctx context.Context, arg GetMonthReportParams) 
 		&i.Doubtful,
 		&i.DoubtfulVnd,
 		&i.Sold,
+		&i.Given,
 		&i.UsedFree,
 		&i.UsedPaid,
 		&i.Returned,
@@ -642,7 +714,7 @@ func (q *Queries) GetMonthReport(ctx context.Context, arg GetMonthReportParams) 
 
 const listAttentionTransactions = `-- name: ListAttentionTransactions :many
 SELECT t.id, t.amount_vnd, t.attention_reason, t.credits_granted, t.content, t.occurred_at, o.code, o.user_id,
-       COALESCE((SELECT sum(x.credits_granted) FROM bank_transactions x WHERE x.order_id = t.order_id AND x.id <> t.id), 0)::bigint AS other_credits
+       COALESCE((SELECT sum(x.credits_granted) FROM bank_transactions x WHERE x.order_id = t.order_id AND x.id <> t.id AND x.state <> 'refunded'), 0)::bigint AS other_credits
 FROM bank_transactions t
 LEFT JOIN credit_orders o ON o.id = t.order_id
 WHERE t.state = 'attention'

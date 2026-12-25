@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -39,6 +40,29 @@ func (m *memBooks) Unmatched(context.Context) ([]domain.Unmatched, error) {
 	return out, nil
 }
 
+func (m *memBooks) Find(_ context.Context, codes []string, userID *uuid.UUID) ([]domain.FoundTransfer, error) {
+	var out []domain.FoundTransfer
+	for _, t := range m.transfers {
+		var order domain.Order
+		if t.OrderID != nil {
+			order = m.orders[*t.OrderID]
+		}
+		hit := slices.Contains(codes, order.Code) || (userID != nil && (order.UserID != nil && *order.UserID == *userID ||
+			slices.ContainsFunc(m.entries, func(e domain.Entry) bool {
+				return e.UserID == *userID && e.TransactionID != nil && *e.TransactionID == t.ID
+			})))
+		if !hit {
+			continue
+		}
+		state := t.State()
+		if closed := m.closed[t.ID]; closed != "" {
+			state = closed
+		}
+		out = append(out, domain.FoundTransfer{ID: t.ID, OccurredAt: t.OccurredAt, AmountVND: t.AmountVND, State: state, Credits: t.Credits, OrderCode: order.Code})
+	}
+	return out, nil
+}
+
 func (m *memBooks) Hold(_ context.Context, id uuid.UUID) (domain.HeldTransfer, error) {
 	for _, t := range m.transfers {
 		if t.ID == id {
@@ -46,7 +70,11 @@ func (m *memBooks) Hold(_ context.Context, id uuid.UUID) (domain.HeldTransfer, e
 			if closed := m.closed[id]; closed != "" {
 				state = closed
 			}
-			return domain.HeldTransfer{State: state, AmountVND: t.AmountVND, Credits: t.Credits, OrderID: t.OrderID}, m.mustBeInTx()
+			held := domain.HeldTransfer{State: state, AmountVND: t.AmountVND, Credits: t.Credits, OccurredAt: t.OccurredAt, OrderID: t.OrderID}
+			if t.OrderID != nil {
+				held.OrderCode, held.BuyerID = m.orders[*t.OrderID].Code, m.orders[*t.OrderID].UserID
+			}
+			return held, m.mustBeInTx()
 		}
 	}
 	return domain.HeldTransfer{}, errs.NotFound("TRANSFER_NOT_FOUND", "There is no transfer with this id")
@@ -121,6 +149,9 @@ func (b *adminBench) transferFor(id uuid.UUID, amount int64) (order OrderView, r
 	return order, b.store.transfers[len(b.store.transfers)-1].ID
 }
 
+// on reports failures to a subtest.
+func (b *adminBench) on(t *testing.T) { b.t = t }
+
 // refusedAs expects a refusal of this kind that changed nothing.
 func (b *adminBench) refusedAs(err error, kind errs.Kind, before memState, text string) {
 	b.t.Helper()
@@ -128,8 +159,14 @@ func (b *adminBench) refusedAs(err error, kind errs.Kind, before memState, text 
 	if !ok || e.Kind != kind || !strings.Contains(e.Message, text) {
 		b.t.Fatalf("err = %v, want a refusal about %q", err, text)
 	}
-	if len(b.store.entries) != len(before.entries) {
-		b.t.Fatal("a refusal changed the history")
+	now := b.store.memState
+	for what, pair := range map[string][2]any{
+		"transfers": {before.transfers, now.transfers}, "closed transfers": {before.closed, now.closed},
+		"orders": {before.orders, now.orders}, "balances": {before.accounts, now.accounts}, "history": {before.entries, now.entries},
+	} {
+		if !reflect.DeepEqual(pair[0], pair[1]) {
+			b.t.Fatalf("a refusal changed the %s", what)
+		}
 	}
 }
 
@@ -152,14 +189,16 @@ func TestAdminGrant_Refused(t *testing.T) {
 		"no note":             {Grant{Email: b.email(id), Credits: 1, Note: "  "}, errs.KindValidation, "note"},
 		"a note with NUL":     {Grant{Email: b.email(id), Credits: 1, Note: "a\x00"}, errs.KindValidation, "note"},
 		"a huge note":         {Grant{Email: b.email(id), Credits: 1, Note: strings.Repeat("x", 501)}, errs.KindValidation, "note"},
-		"large without yes":   {Grant{Email: b.email(id), Credits: 1001, Note: "n"}, errs.KindValidation, "--yes"},
+		"large without yes":   {Grant{Email: b.email(id), Credits: 1001, Note: "n"}, errs.KindConflict, "--yes"},
 		"beyond any grant":    {Grant{Email: b.email(id), Credits: 1_000_001, Note: "n", Yes: true}, errs.KindValidation, "1000000"},
 		"unknown transaction": {Grant{Email: b.email(id), Credits: 1, Note: "n", TransactionID: &unknown}, errs.KindNotFound, "no transfer"},
 	} {
-		before := b.store.clone()
-		_, err := b.admin.Grant(t.Context(), tc.grant)
-		t.Log(name)
-		b.refusedAs(err, tc.kind, before, tc.text)
+		t.Run(name, func(t *testing.T) {
+			b.on(t)
+			before := b.store.clone()
+			_, err := b.admin.Grant(t.Context(), tc.grant)
+			b.refusedAs(err, tc.kind, before, tc.text)
+		})
 	}
 }
 
@@ -178,12 +217,16 @@ func TestAdminGrant_Gift(t *testing.T) {
 	// The same again is taken for the same command run twice.
 	before := b.store.clone()
 	_, err = b.admin.Grant(t.Context(), g)
-	b.refusedAs(err, errs.KindConflict, before, "--yes")
+	b.refusedAs(err, errs.KindConflict, before, "--again")
 	g.Yes = true
+	before = b.store.clone()
+	_, err = b.admin.Grant(t.Context(), g)
+	b.refusedAs(err, errs.KindConflict, before, "--again")
+	g.Yes, g.Again = false, true
 	if _, err := b.admin.Grant(t.Context(), g); err != nil || b.paid(id) != 2000 {
-		t.Fatalf("with yes: %v, %d", err, b.paid(id))
+		t.Fatalf("again: %v, %d", err, b.paid(id))
 	}
-	g.Yes = false
+	g.Again = false
 	b.clock = b.clock.Add(11 * time.Minute)
 	if _, err := b.admin.Grant(t.Context(), g); err != nil || b.paid(id) != 3000 {
 		t.Fatalf("later: %v, %d", err, b.paid(id))
@@ -192,6 +235,14 @@ func TestAdminGrant_Gift(t *testing.T) {
 	if _, err := b.admin.Grant(t.Context(), large); err != nil || b.paid(id) != 4001 {
 		t.Fatalf("large: %v, %d", err, b.paid(id))
 	}
+	before = b.store.clone()
+	_, err = b.admin.Grant(t.Context(), large)
+	b.refusedAs(err, errs.KindConflict, before, "--again")
+	// All reasons at once.
+	large.Yes = false
+	_, err = b.admin.Grant(t.Context(), large)
+	b.refusedAs(err, errs.KindConflict, before, "--yes")
+	b.refusedAs(err, errs.KindConflict, before, "--again")
 }
 
 func TestAdminGrant_SettlesOnce(t *testing.T) {
@@ -256,7 +307,8 @@ func TestAdminRefund(t *testing.T) {
 		b.settle(b.hold(id), true, 1)
 	}
 	got, err := b.admin.Refund(t.Context(), row, "asked for it")
-	if err != nil || got != (Refunded{AmountVND: 25_000, Granted: 30, Taken: 25}) || b.paid(id) != 0 {
+	want := Refunded{AmountVND: 25_000, Granted: 30, Taken: 25, OccurredAt: b.clock, OrderCode: o.Code, Email: b.email(id)}
+	if err != nil || got != want || b.paid(id) != 0 {
 		t.Fatalf("Refund = %+v, %v; %d left", got, err, b.paid(id))
 	}
 	e := b.store.entries[len(b.store.entries)-1]
@@ -275,17 +327,21 @@ func TestAdminRefund_OnlyWhatTheTransferGave(t *testing.T) {
 	b := newAdminBench(t)
 	buyer, friend := b.person(0, 100), b.person(0, 3)
 	_, row := b.transferFor(buyer, 60_000)
-	if _, err := b.admin.Grant(t.Context(), Grant{Email: b.email(friend), Credits: 40, Note: "n", TransactionID: &row, Yes: true}); err != nil {
+	if _, err := b.admin.Grant(t.Context(), Grant{Email: b.email(friend), Credits: 40, Note: "n", TransactionID: &row, Yes: true, OtherAccount: true}); err != nil {
 		t.Fatal(err)
 	}
-	// Settled by the grant: nothing more to do with it.
+	// Settled by the grant: both get taken back what this transfer gave them.
+	got, err := b.admin.Refund(t.Context(), row, "n")
+	if err != nil || got.Granted != 70 || got.Taken != 70 || b.paid(buyer) != 100 || b.paid(friend) != 3 {
+		t.Fatalf("settled: %+v, %v; %d and %d", got, err, b.paid(buyer), b.paid(friend))
+	}
 	before := b.store.clone()
-	_, err := b.admin.Refund(t.Context(), row, "n")
-	b.refusedAs(err, errs.KindConflict, before, "settled already")
+	_, err = b.admin.Refund(t.Context(), row, "n")
+	b.refusedAs(err, errs.KindConflict, before, "refunded already")
 
 	_, plain := b.transferFor(buyer, 25_000)
-	got, err := b.admin.Refund(t.Context(), plain, "n")
-	if err != nil || got.Taken != 30 || got.Granted != 30 || b.paid(buyer) != 130 || b.paid(friend) != 43 {
+	got, err = b.admin.Refund(t.Context(), plain, "n")
+	if err != nil || got.Taken != 30 || got.Granted != 30 || b.paid(buyer) != 100 || b.paid(friend) != 3 {
 		t.Fatalf("Refund = %+v, %v; %d and %d", got, err, b.paid(buyer), b.paid(friend))
 	}
 }
@@ -295,7 +351,7 @@ func TestAdminRefund_NothingToTake(t *testing.T) {
 	id := b.person(0, 4)
 	_, short := b.transferFor(id, 10_000)
 	got, err := b.admin.Refund(t.Context(), short, "sent back")
-	if err != nil || got != (Refunded{AmountVND: 10_000}) || b.paid(id) != 4 || b.books.closed[short] != domain.TransactionRefunded || b.books.notes[short] != "sent back" {
+	if err != nil || got.AmountVND != 10_000 || got.Granted != 0 || got.Taken != 0 || b.paid(id) != 4 || b.books.closed[short] != domain.TransactionRefunded || b.books.notes[short] != "sent back" {
 		t.Fatalf("short: %+v, %v, %d", got, err, b.paid(id))
 	}
 	_, row := b.transferFor(id, 25_000)
@@ -310,11 +366,22 @@ func TestAdminRefund_Refused(t *testing.T) {
 	b := newAdminBench(t)
 	id := b.person(0, 0)
 	_, row := b.transferFor(id, 25_000)
-	before := b.store.clone()
-	_, err := b.admin.Refund(t.Context(), row, " ")
-	b.refusedAs(err, errs.KindValidation, before, "note")
-	_, err = b.admin.Refund(t.Context(), uuid.New(), "n")
-	b.refusedAs(err, errs.KindNotFound, before, "no transfer")
+	for name, tc := range map[string]struct {
+		row  uuid.UUID
+		note string
+		kind errs.Kind
+		text string
+	}{
+		"no note": {row, " ", errs.KindValidation, "note"},
+		"unknown": {uuid.New(), "n", errs.KindNotFound, "no transfer"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b.on(t)
+			before := b.store.clone()
+			_, err := b.admin.Refund(t.Context(), tc.row, tc.note)
+			b.refusedAs(err, tc.kind, before, tc.text)
+		})
+	}
 }
 
 func TestAdminUnmatched(t *testing.T) {
@@ -346,7 +413,104 @@ func TestAdminReport(t *testing.T) {
 		t.Fatalf("asked for %v from %v to %v", b.books.month, b.books.from, b.books.to)
 	}
 	for _, month := range []string{"2026-13", "2026-1", "December", "2026-12-01"} {
-		_, err := b.admin.Report(t.Context(), month)
-		b.refusedAs(err, errs.KindValidation, b.store.clone(), "YYYY-MM")
+		t.Run(month, func(t *testing.T) {
+			b.on(t)
+			before := b.store.clone()
+			_, err := b.admin.Report(t.Context(), month)
+			b.refusedAs(err, errs.KindValidation, before, "YYYY-MM")
+		})
+	}
+}
+
+func TestAdminGrant_OtherAccount(t *testing.T) {
+	b := newAdminBench(t)
+	buyer, friend := b.person(0, 0), b.person(0, 0)
+	o, row := b.transferFor(buyer, 10_000)
+	g := Grant{Email: b.email(friend), Credits: 12, Note: "n", TransactionID: &row}
+	before := b.store.clone()
+	_, err := b.admin.Grant(t.Context(), g)
+	b.refusedAs(err, errs.KindConflict, before, b.email(buyer))
+	b.refusedAs(err, errs.KindConflict, before, "--other-account")
+	// --yes does not say this.
+	g.Yes = true
+	_, err = b.admin.Grant(t.Context(), g)
+	b.refusedAs(err, errs.KindConflict, before, "--other-account")
+	g.Yes, g.OtherAccount = false, true
+	if _, err := b.admin.Grant(t.Context(), g); err != nil || b.paid(friend) != 12 || b.paid(buyer) != 0 {
+		t.Fatalf("Grant: %v", err)
+	}
+	if v := b.order(buyer, o.ID); b.store.orders[o.ID].PaidAt != nil || v.State == domain.OrderPaid || v.CreditsGranted != 0 {
+		t.Fatalf("the buyer's order says paid: %+v", v)
+	}
+}
+
+func TestAdminDismiss(t *testing.T) {
+	b := newAdminBench(t)
+	id := b.person(0, 0)
+	o, short := b.transferFor(id, 10_000)
+	_, excess := b.transferFor(id, 60_000)
+	_, credited := b.transferFor(id, 25_000)
+	for name, tc := range map[string]struct {
+		row  uuid.UUID
+		note string
+		kind errs.Kind
+		text string
+	}{
+		"no note":      {short, " ", errs.KindValidation, "note"},
+		"unknown":      {uuid.New(), "n", errs.KindNotFound, "no transfer"},
+		"gave credits": {excess, "n", errs.KindConflict, "30 credits"},
+		"credited":     {credited, "n", errs.KindConflict, "credited already"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b.on(t)
+			before := b.store.clone()
+			_, err := b.admin.Dismiss(t.Context(), tc.row, tc.note)
+			b.refusedAs(err, tc.kind, before, tc.text)
+		})
+	}
+	b.on(t)
+	got, err := b.admin.Dismiss(t.Context(), short, "my own transfer")
+	if err != nil || got.AmountVND != 10_000 || b.books.closed[short] != domain.TransactionDismissed || b.books.notes[short] != "my own transfer" {
+		t.Fatalf("Dismiss = %+v, %v", got, err)
+	}
+	if v := b.order(id, o.ID); v.ReceivedVND != 0 {
+		t.Fatalf("order = %+v", v)
+	}
+	before := b.store.clone()
+	_, err = b.admin.Dismiss(t.Context(), short, "n")
+	b.refusedAs(err, errs.KindConflict, before, "dismissed already")
+	_, err = b.admin.Grant(t.Context(), Grant{Email: b.email(id), Credits: 1, Note: "n", TransactionID: &short})
+	b.refusedAs(err, errs.KindConflict, before, "dismissed already")
+	_, err = b.admin.Refund(t.Context(), short, "n")
+	b.refusedAs(err, errs.KindConflict, before, "dismissed already")
+}
+
+func TestAdminFind(t *testing.T) {
+	b := newAdminBench(t)
+	id, other := b.person(0, 0), b.person(0, 0)
+	o, row := b.transferFor(id, 25_000)
+	b.transferFor(other, 25_000)
+	code := strings.ToLower(o.Code[:4] + " " + o.Code[4:8] + " " + o.Code[8:])
+	for name, find := range map[string][2]string{"by code": {code, ""}, "by address": {"", " " + strings.ToUpper(b.email(id))}} {
+		list, err := b.admin.Find(t.Context(), find[0], find[1])
+		if err != nil || len(list) != 1 || list[0].ID != row || list[0].State != domain.TransactionCredited || list[0].Credits != 30 || list[0].OrderCode != o.Code {
+			t.Fatalf("%s: %+v, %v", name, list, err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		order, email, text string
+		kind               errs.Kind
+	}{
+		"neither":         {"", "", "one of", errs.KindValidation},
+		"both":            {o.Code, b.email(id), "one of", errs.KindValidation},
+		"no code":         {"hello", "", "order code", errs.KindValidation},
+		"unknown address": {"", "nobody@example.com", "no registered account", errs.KindNotFound},
+	} {
+		t.Run(name, func(t *testing.T) {
+			b.on(t)
+			before := b.store.clone()
+			_, err := b.admin.Find(t.Context(), tc.order, tc.email)
+			b.refusedAs(err, tc.kind, before, tc.text)
+		})
 	}
 }

@@ -94,7 +94,7 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
     content               TEXT        NOT NULL,
     reference             TEXT        NOT NULL DEFAULT '',
     order_id              UUID,
-    state                 VARCHAR(10) NOT NULL CHECK (state IN ('credited', 'attention', 'settled', 'refunded')),
+    state                 VARCHAR(10) NOT NULL CHECK (state IN ('credited', 'attention', 'settled', 'refunded', 'dismissed')),
     attention_reason      TEXT,
     credits_granted       INT         NOT NULL DEFAULT 0 CHECK (credits_granted >= 0),
     occurred_at           TIMESTAMPTZ NOT NULL,

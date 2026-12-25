@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -57,8 +58,10 @@ type Grant struct {
 	Note    string
 	// TransactionID is the transfer the credits settle; nil for a gift.
 	TransactionID *uuid.UUID
-	// Yes confirms what is refused without it.
-	Yes bool
+	// Yes confirms a large number and more credits for a transfer that gave
+	// some; Again a gift that was just made; OtherAccount that the credits go to
+	// somebody else than the buyer of the order.
+	Yes, Again, OtherAccount bool
 }
 
 // Granted is what a grant left behind.
@@ -72,6 +75,9 @@ type Refunded struct {
 	AmountVND int64
 	// Granted is what the transfer gave, Taken what could be taken back.
 	Granted, Taken int
+	OccurredAt     time.Time
+	// OrderCode and Email are of the order; empty when not known.
+	OrderCode, Email string
 }
 
 // Unmatched lists the transfers that wait for the owner, newest last.
@@ -96,11 +102,12 @@ func (a *Admin) Unmatched(ctx context.Context) ([]Waiting, error) {
 }
 
 // Grant gives paid credits to a registered account. With a transfer it settles
-// that transfer in the same transaction, so a transfer is settled once. A gift
-// that was just made is not made again without Yes, so that two people who run
-// the same command give it once.
+// that transfer in the same transaction, so a transfer is settled once. What
+// is unusual is refused until the owner confirms it, all reasons at once. A
+// gift that was just made needs Again, whatever else is confirmed, so that two
+// people who run the same command give it once.
 func (a *Admin) Grant(ctx context.Context, g Grant) (Granted, error) {
-	email := strings.ToLower(strings.TrimSpace(g.Email))
+	email := cleanEmail(g.Email)
 	note, err := cleanNote(g.Note)
 	switch {
 	case !strings.Contains(email, "@"):
@@ -111,15 +118,10 @@ func (a *Admin) Grant(ctx context.Context, g Grant) (Granted, error) {
 		return Granted{}, invalid(fmt.Sprintf("No more than %d credits can be given at once", maxGrant))
 	case err != nil:
 		return Granted{}, err
-	case g.Credits > largeGrant && !g.Yes:
-		return Granted{}, invalid(fmt.Sprintf("More than %d credits are given only with --yes", largeGrant))
 	}
-	userID, found, err := a.Finder.ByEmail(ctx, email)
+	userID, err := a.account(ctx, email)
 	if err != nil {
 		return Granted{}, err
-	}
-	if !found {
-		return Granted{}, noAccount()
 	}
 
 	now := a.now()
@@ -128,11 +130,8 @@ func (a *Admin) Grant(ctx context.Context, g Grant) (Granted, error) {
 		var transfer domain.HeldTransfer
 		if g.TransactionID != nil {
 			var err error
-			if transfer, err = a.open(txCtx, *g.TransactionID); err != nil {
+			if transfer, err = a.hold(txCtx, *g.TransactionID, domain.TransactionCredited, domain.TransactionAttention); err != nil {
 				return err
-			}
-			if transfer.Credits > 0 && !g.Yes {
-				return errs.Conflict(codeAlreadyCredited, fmt.Sprintf("This transfer gave %d credits already; add --yes to give more", transfer.Credits))
 			}
 		}
 		account, err := a.Credits.LockAccount(txCtx, userID)
@@ -143,16 +142,15 @@ func (a *Admin) Grant(ctx context.Context, g Grant) (Granted, error) {
 			return err
 		}
 		// Behind the lock, a second run of the command sees what the first did.
-		if g.TransactionID == nil && !g.Yes {
-			given, err := a.Books.Given(txCtx, userID, g.Credits, note, now.Add(-giftRepeat))
-			if err != nil {
-				return err
-			}
-			if given {
-				return errs.Conflict(codeGivenJustNow, fmt.Sprintf("These credits were given with this note less than %d minutes ago; add --yes to give them again", int(giftRepeat.Minutes())))
-			}
+		reasons, err := a.unconfirmed(txCtx, g, userID, note, transfer, now)
+		if err != nil {
+			return err
 		}
-		if transfer.OrderID != nil {
+		if len(reasons) > 0 {
+			return errs.Conflict(codeUnconfirmed, "Nothing was given:\n  - "+strings.Join(reasons, "\n  - "))
+		}
+		// The order of somebody else was not paid for by these credits.
+		if transfer.OrderID != nil && (transfer.BuyerID == nil || *transfer.BuyerID == userID) {
 			if err := a.Orders.MarkPaid(txCtx, *transfer.OrderID, now); err != nil {
 				return err
 			}
@@ -175,6 +173,35 @@ func (a *Admin) Grant(ctx context.Context, g Grant) (Granted, error) {
 	return granted, nil
 }
 
+// unconfirmed lists why a grant is unusual and has not been confirmed.
+func (a *Admin) unconfirmed(ctx context.Context, g Grant, userID uuid.UUID, note string, transfer domain.HeldTransfer, now time.Time) ([]string, error) {
+	var reasons []string
+	if g.Credits > largeGrant && !g.Yes {
+		reasons = append(reasons, fmt.Sprintf("it is more than %d credits: add --yes", largeGrant))
+	}
+	if transfer.Credits > 0 && !g.Yes {
+		reasons = append(reasons, fmt.Sprintf("this transfer gave %d credits already: add --yes to give more", transfer.Credits))
+	}
+	if transfer.BuyerID != nil && *transfer.BuyerID != userID && !g.OtherAccount {
+		buyer, err := a.Accounts.Status(ctx, *transfer.BuyerID)
+		if err != nil {
+			return nil, err
+		}
+		reasons = append(reasons, fmt.Sprintf("order %s of this transfer belongs to %s: add --other-account to give the credits to somebody else",
+			transfer.OrderCode, buyer.Email))
+	}
+	if g.TransactionID == nil && !g.Again {
+		given, err := a.Books.Given(ctx, userID, g.Credits, note, now.Add(-giftRepeat))
+		if err != nil {
+			return nil, err
+		}
+		if given {
+			reasons = append(reasons, fmt.Sprintf("these credits were given with this note less than %d minutes ago: add --again to give them again", int(giftRepeat.Minutes())))
+		}
+	}
+	return reasons, nil
+}
+
 // Refund marks a transfer as paid back and takes away what it gave, as far as
 // the paid credits are still there. The owner sends the money in their bank.
 func (a *Admin) Refund(ctx context.Context, transactionID uuid.UUID, note string) (Refunded, error) {
@@ -185,11 +212,18 @@ func (a *Admin) Refund(ctx context.Context, transactionID uuid.UUID, note string
 	now := a.now()
 	var refunded Refunded
 	err = a.UoW.WithinTransaction(ctx, func(txCtx context.Context) error {
-		transfer, err := a.open(txCtx, transactionID)
+		transfer, err := a.hold(txCtx, transactionID, domain.TransactionCredited, domain.TransactionAttention, domain.TransactionSettled)
 		if err != nil {
 			return err
 		}
-		refunded = Refunded{AmountVND: transfer.AmountVND, Granted: transfer.Credits}
+		refunded = Refunded{AmountVND: transfer.AmountVND, Granted: transfer.Credits, OccurredAt: transfer.OccurredAt, OrderCode: transfer.OrderCode}
+		if transfer.BuyerID != nil {
+			buyer, err := a.Accounts.Status(txCtx, *transfer.BuyerID)
+			if err != nil {
+				return err
+			}
+			refunded.Email = buyer.Email
+		}
 		recipients, err := a.Books.Recipients(txCtx, transactionID)
 		if err != nil {
 			return err
@@ -222,17 +256,72 @@ func (a *Admin) Refund(ctx context.Context, transactionID uuid.UUID, note string
 	return refunded, nil
 }
 
-// open locks a transfer that the owner has not closed yet.
-func (a *Admin) open(ctx context.Context, id uuid.UUID) (domain.HeldTransfer, error) {
+// Dismiss closes a transfer that needs attention and gave nothing, without
+// credits: a false alarm, or money that was not for credits.
+func (a *Admin) Dismiss(ctx context.Context, transactionID uuid.UUID, note string) (domain.HeldTransfer, error) {
+	note, err := cleanNote(note)
+	if err != nil {
+		return domain.HeldTransfer{}, err
+	}
+	var dismissed domain.HeldTransfer
+	err = a.UoW.WithinTransaction(ctx, func(txCtx context.Context) error {
+		transfer, err := a.hold(txCtx, transactionID, domain.TransactionAttention)
+		if err != nil {
+			return err
+		}
+		if transfer.Credits > 0 {
+			return errs.Conflict(codeAlreadyCredited, fmt.Sprintf("This transfer gave %d credits; it can be refunded, not dismissed", transfer.Credits))
+		}
+		dismissed = transfer
+		return a.Books.Close(txCtx, transactionID, domain.TransactionDismissed, 0, note)
+	})
+	if err != nil {
+		return domain.HeldTransfer{}, err
+	}
+	return dismissed, nil
+}
+
+// Find looks for transfers by the code of their order, written in any way a
+// transfer may write it, or by the address of an account. Exactly one of the
+// two is given.
+func (a *Admin) Find(ctx context.Context, order, email string) ([]domain.FoundTransfer, error) {
+	order, email = strings.TrimSpace(order), cleanEmail(email)
+	if (order == "") == (email == "") {
+		return nil, invalid("Give one of an order code and an email address")
+	}
+	if order != "" {
+		codes := domain.FindOrderCodes(order)
+		if len(codes) == 0 {
+			return nil, invalid("This is not an order code")
+		}
+		return a.Books.Find(ctx, codes, nil)
+	}
+	userID, err := a.account(ctx, email)
+	if err != nil {
+		return nil, err
+	}
+	return a.Books.Find(ctx, []string{}, &userID)
+}
+
+// account finds the registered account of an address.
+func (a *Admin) account(ctx context.Context, email string) (uuid.UUID, error) {
+	userID, found, err := a.Finder.ByEmail(ctx, email)
+	if err == nil && !found {
+		err = noAccount()
+	}
+	return userID, err
+}
+
+func cleanEmail(email string) string { return strings.ToLower(strings.TrimSpace(email)) }
+
+// hold locks a transfer that is in one of the allowed states.
+func (a *Admin) hold(ctx context.Context, id uuid.UUID, allowed ...domain.TransactionState) (domain.HeldTransfer, error) {
 	transfer, err := a.Books.Hold(ctx, id)
 	if err != nil {
 		return domain.HeldTransfer{}, err
 	}
-	switch transfer.State {
-	case domain.TransactionSettled:
-		return transfer, errs.Conflict(codeClosed, "This transfer is settled already")
-	case domain.TransactionRefunded:
-		return transfer, errs.Conflict(codeClosed, "This transfer is refunded already")
+	if !slices.Contains(allowed, transfer.State) {
+		return transfer, errs.Conflict(codeClosed, fmt.Sprintf("This transfer is %s already", transfer.State))
 	}
 	return transfer, nil
 }
@@ -265,7 +354,7 @@ const (
 	codeInvalid         = "INVALID_INPUT"
 	codeAccountNotFound = "ACCOUNT_NOT_FOUND"
 	codeAlreadyCredited = "ALREADY_CREDITED"
-	codeGivenJustNow    = "GIVEN_JUST_NOW"
+	codeUnconfirmed     = "NEEDS_CONFIRMATION"
 	codeClosed          = "TRANSFER_CLOSED"
 )
 

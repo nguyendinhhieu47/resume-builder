@@ -32,6 +32,11 @@ func TestRun_CreditsUsage(t *testing.T) {
 		"credits refund --transaction abc --note n":                             "not an id",
 		"credits report --month=":                                               "--month",
 		"credits report 2026-12":                                                "unexpected argument",
+		"credits find":                                                          "one of",
+		"credits find --order EZCVAAAAAAAA --email a@b.co":                      "one of",
+		"credits find --order=":                                                 "one of",
+		"credits dismiss --note n":                                              "--transaction is required",
+		"credits dismiss --transaction " + id:                                   "--note is required",
 	} {
 		var out, errb bytes.Buffer
 		if code := run(context.Background(), strings.Fields(line), &out, &errb); code != 2 {
@@ -39,6 +44,20 @@ func TestRun_CreditsUsage(t *testing.T) {
 		}
 		if !strings.Contains(errb.String(), want) || out.Len() != 0 {
 			t.Errorf("%q: stderr %q, want %q; stdout %q", line, errb.String(), want, out.String())
+		}
+	}
+}
+
+func TestRun_CreditsHelp(t *testing.T) {
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("DATABASE_URL", "postgres://user:pw@127.0.0.1:1/db?connect_timeout=1")
+	for _, line := range []string{"--help", "-h", "help", "grant --help", "report -h", "refund --transaction x --help"} {
+		var out, errb bytes.Buffer
+		if code := run(context.Background(), append([]string{"credits"}, strings.Fields(line)...), &out, &errb); code != 0 {
+			t.Errorf("%q = %d, want 0; %s", line, code, errb.String())
+		}
+		if !strings.Contains(out.String(), "usage: ezcv credits") || errb.Len() != 0 {
+			t.Errorf("%q: stdout %q, stderr %q", line, out.String(), errb.String())
 		}
 	}
 }

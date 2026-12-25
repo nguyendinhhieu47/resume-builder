@@ -137,12 +137,14 @@ WHERE user_id = sqlc.arg(user_id)::uuid
   AND created_at >= sqlc.arg(since)::timestamptz;
 
 -- name: GetCreditOrder :one
--- With what all transfers for it brought. Money paid back does not count, nor
--- what may be a second report of the same money.
+-- With what all transfers for it brought. Money paid back or dismissed does not
+-- count, nor what may be a second report of the same money. The credits are
+-- those its buyer got: the owner may have given some to somebody else.
 SELECT sqlc.embed(o),
-       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state NOT IN ('refunded', 'dismissed')
                  AND NOT (t.state = 'attention' AND t.attention_reason = 'possible_repeat')), 0)::bigint AS received_vnd,
-       COALESCE((SELECT sum(t.credits_granted) FROM bank_transactions t WHERE t.order_id = o.id), 0)::bigint AS received_credits
+       COALESCE((SELECT sum(e.delta) FROM credit_entries e JOIN bank_transactions t ON t.id = e.transaction_id
+                 WHERE t.order_id = o.id AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS received_credits
 FROM credit_orders o
 WHERE o.id = sqlc.arg(id)::uuid
   AND o.user_id = sqlc.arg(user_id)::uuid;
@@ -206,14 +208,30 @@ WHERE id = $1;
 -- What waits for the owner, newest last. other_credits is what the other
 -- transfers of the same order gave.
 SELECT t.id, t.amount_vnd, t.attention_reason, t.credits_granted, t.content, t.occurred_at, o.code, o.user_id,
-       COALESCE((SELECT sum(x.credits_granted) FROM bank_transactions x WHERE x.order_id = t.order_id AND x.id <> t.id), 0)::bigint AS other_credits
+       COALESCE((SELECT sum(x.credits_granted) FROM bank_transactions x WHERE x.order_id = t.order_id AND x.id <> t.id AND x.state <> 'refunded'), 0)::bigint AS other_credits
 FROM bank_transactions t
 LEFT JOIN credit_orders o ON o.id = t.order_id
 WHERE t.state = 'attention'
 ORDER BY t.occurred_at, t.created_at;
 
 -- name: GetBankTransactionForUpdate :one
-SELECT state, amount_vnd, credits_granted, order_id FROM bank_transactions WHERE id = $1 FOR UPDATE;
+-- Locks the transfer only; the order is a plain read.
+SELECT t.state, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
+FROM bank_transactions t
+LEFT JOIN credit_orders o ON o.id = t.order_id
+WHERE t.id = $1
+FOR UPDATE OF t;
+
+-- name: FindTransactions :many
+-- Of orders with one of the codes; with a user, of the user's orders too, and
+-- those that gave the user credits. Newest last.
+SELECT t.id, t.occurred_at, t.amount_vnd, t.state, t.credits_granted, o.code
+FROM bank_transactions t
+LEFT JOIN credit_orders o ON o.id = t.order_id
+WHERE o.code = ANY(sqlc.arg(codes)::text[])
+   OR o.user_id = sqlc.narg(user_id)::uuid
+   OR t.id IN (SELECT e.transaction_id FROM credit_entries e WHERE e.user_id = sqlc.narg(user_id)::uuid)
+ORDER BY t.occurred_at, t.created_at;
 
 -- name: CloseBankTransaction :exec
 UPDATE bank_transactions
@@ -245,6 +263,7 @@ WITH money AS (
            (state = 'attention' AND COALESCE(attention_reason, '') = 'possible_repeat') AS doubtful
     FROM bank_transactions
     WHERE occurred_at >= sqlc.arg(since)::timestamptz AND occurred_at < sqlc.arg(until)::timestamptz
+      AND state <> 'dismissed'
 ), requests AS (
     SELECT kind, state, cost_micros FROM ai_requests r WHERE r.month = sqlc.arg(month)
 )
@@ -256,6 +275,9 @@ SELECT
     (SELECT count(*) FROM money WHERE doubtful) AS doubtful,
     (SELECT COALESCE(sum(amount_vnd), 0) FROM money WHERE doubtful)::bigint AS doubtful_vnd,
     (SELECT COALESCE(sum(credits_granted), 0) FROM money WHERE NOT refunded)::bigint AS sold,
+    (SELECT COALESCE(sum(delta), 0) FROM credit_entries
+     WHERE reason = 'grant' AND transaction_id IS NULL
+       AND created_at >= sqlc.arg(since)::timestamptz AND created_at < sqlc.arg(until)::timestamptz)::bigint AS given,
     (SELECT count(*) FROM requests WHERE state = 'spent' AND kind = 'free') AS used_free,
     (SELECT count(*) FROM requests WHERE state = 'spent' AND kind = 'paid') AS used_paid,
     (SELECT count(*) FROM requests WHERE state = 'returned' AND kind <> 'unlimited') AS returned,

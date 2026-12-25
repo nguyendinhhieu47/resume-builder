@@ -54,6 +54,9 @@ const (
 	TransactionAttention TransactionState = "attention"
 	TransactionSettled   TransactionState = "settled"
 	TransactionRefunded  TransactionState = "refunded"
+	// TransactionDismissed: the owner closed it without credits, as a false
+	// alarm or money that was not for credits.
+	TransactionDismissed TransactionState = "dismissed"
 )
 
 // AttentionReason is why a transfer needs the owner.

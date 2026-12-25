@@ -1,13 +1,17 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"net"
 	"strconv"
 	"strings"
+	"text/tabwriter"
+	"time"
 	"unicode"
 
 	"github.com/google/uuid"
@@ -25,22 +29,33 @@ const ownerUsage = `usage: ezcv credits <command>
 commands:
   unmatched
       list the transfers that need your attention, newest last
-  grant --email ADDRESS --credits N --note TEXT [--transaction ID] [--yes]
+  find --order CODE | --email ADDRESS
+      list the transfers of an order or of an account, in any state
+  grant --email ADDRESS --credits N --note TEXT [--transaction ID]
+        [--yes] [--again] [--other-account]
       give paid credits; with --transaction they settle that transfer.
-      --yes is needed for more than 1000 credits, for a transfer that gave
-      credits already, and to repeat a gift that was just made
+      --yes confirms more than 1000 credits, or more for a transfer that gave
+      credits already; --again repeats a gift that was just made;
+      --other-account gives the credits of an order to somebody else than its
+      buyer, and the order does not count as paid
   refund --transaction ID --note TEXT
-      mark a transfer as paid back and take its unspent credits away; you send
-      the money in your bank
+      mark a transfer as paid back and take its unspent credits away. It is
+      always the whole transfer, and you send the money in your bank. A request
+      that is running meanwhile may still return one credit
+  dismiss --transaction ID --note TEXT
+      close a transfer that needs attention without giving credits: a false
+      alarm, or money that was not for credits
   report [--month YYYY-MM]
       money, credits and AI cost of a month in Vietnam time; default: this one
+
+Every command says on stderr which database it works on.
 `
 
 // creditsAction is a command whose arguments are in order.
 type creditsAction func(ctx context.Context, admin *billingapp.Admin, stdout io.Writer) error
 
 // runCredits runs the owner's commands for prepaid AI credits. Like migrate it
-// loads only the database settings. It exits 2 for wrong usage and refused
+// loads only the database settings, and says which database that is. It exits 2 for wrong usage and refused
 // input, 1 when something failed, 0 otherwise.
 func runCredits(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) < 1 {
@@ -50,6 +65,10 @@ func runCredits(ctx context.Context, args []string, stdout, stderr io.Writer) in
 	name, rest := args[0], args[1:]
 	command := "credits " + name
 	action, err := parseCredits(name, rest)
+	if errors.Is(err, flag.ErrHelp) {
+		_, _ = io.WriteString(stdout, ownerUsage)
+		return 0
+	}
 	if err != nil {
 		writeError(stderr, command, err)
 		_, _ = io.WriteString(stderr, ownerUsage)
@@ -61,7 +80,16 @@ func runCredits(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		writeError(stderr, command, err)
 		return 1
 	}
-	pool, err := postgres.ConnectWithRetry(ctx, cfg.MigrationDatabaseURL(), 0, postgres.PoolOptions{MaxConns: 2})
+	options := postgres.PoolOptions{MaxConns: 2}
+	// The host and nothing else of the address, which holds the password.
+	target, err := postgres.BuildPoolConfig(cfg.MigrationDatabaseURL(), options)
+	if err != nil {
+		writeError(stderr, command, err)
+		return 1
+	}
+	_, _ = fmt.Fprintf(stderr, "ezcv %s: environment %s, host %s\n", command, cfg.AppEnv,
+		net.JoinHostPort(target.ConnConfig.Host, strconv.Itoa(int(target.ConnConfig.Port))))
+	pool, err := postgres.ConnectWithRetry(ctx, cfg.MigrationDatabaseURL(), 0, options)
 	if err != nil {
 		writeError(stderr, command, err)
 		return 1
@@ -101,8 +129,22 @@ func parseCredits(command string, args []string) (creditsAction, error) {
 	}
 
 	switch command {
+	case "help", "-h", "-help", "--help":
+		return nil, flag.ErrHelp
 	case "unmatched":
 		return printUnmatched, parse()
+	case "find":
+		order := flags.String("order", "", "")
+		email := flags.String("email", "", "")
+		if err := parse(); err != nil {
+			return nil, err
+		}
+		if (*order == "") == (*email == "") {
+			return nil, errors.New("give one of --order and --email")
+		}
+		return func(ctx context.Context, admin *billingapp.Admin, stdout io.Writer) error {
+			return find(ctx, admin, *order, *email, stdout)
+		}, nil
 	case "grant":
 		var g billingapp.Grant
 		flags.StringVar(&g.Email, "email", "", "")
@@ -111,6 +153,8 @@ func parseCredits(command string, args []string) (creditsAction, error) {
 		flags.StringVar(&g.Note, "note", "", "")
 		transaction := flags.String("transaction", "", "")
 		flags.BoolVar(&g.Yes, "yes", false, "")
+		flags.BoolVar(&g.Again, "again", false, "")
+		flags.BoolVar(&g.OtherAccount, "other-account", false, "")
 		if err := parse("email", "credits", "note"); err != nil {
 			return nil, err
 		}
@@ -130,7 +174,7 @@ func parseCredits(command string, args []string) (creditsAction, error) {
 		return func(ctx context.Context, admin *billingapp.Admin, stdout io.Writer) error {
 			return grant(ctx, admin, g, stdout)
 		}, nil
-	case "refund":
+	case "refund", "dismiss":
 		transaction := flags.String("transaction", "", "")
 		note := flags.String("note", "", "")
 		if err := parse("transaction", "note"); err != nil {
@@ -140,8 +184,12 @@ func parseCredits(command string, args []string) (creditsAction, error) {
 		if err != nil {
 			return nil, err
 		}
+		run := refund
+		if command == "dismiss" {
+			run = dismiss
+		}
 		return func(ctx context.Context, admin *billingapp.Admin, stdout io.Writer) error {
-			return refund(ctx, admin, id, *note, stdout)
+			return run(ctx, admin, id, *note, stdout)
 		}, nil
 	case "report":
 		month := flags.String("month", "", "")
@@ -161,7 +209,7 @@ func parseCredits(command string, args []string) (creditsAction, error) {
 func transactionID(text string) (uuid.UUID, error) {
 	id, err := uuid.Parse(text)
 	if err != nil {
-		return uuid.Nil, fmt.Errorf("--transaction: %q is not an id; `ezcv credits unmatched` and the mail show it", text)
+		return uuid.Nil, fmt.Errorf("--transaction: %q is not an id; `ezcv credits unmatched` and `find` list them, and the mail about a transfer names it", text)
 	}
 	return id, nil
 }
@@ -192,12 +240,8 @@ func printUnmatched(ctx context.Context, admin *billingapp.Admin, stdout io.Writ
 	line := func(name, value string) { _, _ = fmt.Fprintf(stdout, "  %-9s%s\n", name+":", value) }
 	for _, t := range list {
 		_, _ = fmt.Fprintf(stdout, "\nid: %s\n", t.ID)
-		line("time", billingdomain.InVietnam(t.OccurredAt).Format("2006-01-02 15:04"))
-		amount := vnd(t.AmountVND)
-		if t.AmountVND == 0 {
-			amount = "unknown"
-		}
-		line("amount", amount)
+		line("time", vietnamTime(t.OccurredAt))
+		line("amount", amountText(t.AmountVND))
 		reason, ok := reasonTexts[t.Reason]
 		if !ok {
 			reason = string(t.Reason)
@@ -239,12 +283,59 @@ func refund(ctx context.Context, admin *billingapp.Admin, id uuid.UUID, note str
 		return err
 	}
 	_, _ = fmt.Fprintf(stdout, "Transfer %s is marked refunded. Took back %d of the %d credits it gave.\n", id, done.Taken, done.Granted)
+	order := "No order"
+	if done.OrderCode != "" {
+		order = "Order " + done.OrderCode
+	}
+	if done.Email != "" {
+		order += ", buyer " + oneLine(done.Email)
+	}
+	_, _ = fmt.Fprintf(stdout, "%s, transfer of %s (Vietnam time).\n", order, vietnamTime(done.OccurredAt))
 	amount := vnd(done.AmountVND)
 	if done.AmountVND == 0 {
 		amount = "the money"
 	}
 	_, _ = fmt.Fprintf(stdout, "Now send %s back in your bank: EzCV sends no money.\n", amount)
+	_, _ = fmt.Fprintln(stdout, "A request that is running now may still return one credit.")
 	return nil
+}
+
+func dismiss(ctx context.Context, admin *billingapp.Admin, id uuid.UUID, note string, stdout io.Writer) error {
+	done, err := admin.Dismiss(ctx, id, note)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(stdout, "Transfer %s is dismissed: %s of %s (Vietnam time). No credits were given.\n",
+		id, amountText(done.AmountVND), vietnamTime(done.OccurredAt))
+	return nil
+}
+
+func find(ctx context.Context, admin *billingapp.Admin, order, email string, stdout io.Writer) error {
+	list, err := admin.Find(ctx, order, email)
+	if err != nil {
+		return err
+	}
+	if len(list) == 0 {
+		_, _ = fmt.Fprintln(stdout, "No transfer found.")
+		return nil
+	}
+	table := tabwriter.NewWriter(stdout, 0, 0, 2, ' ', 0)
+	_, _ = fmt.Fprintln(table, "id\ttime (Vietnam)\tamount\tstate\tcredits\torder")
+	for _, t := range list {
+		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%s\t%d\t%s\n",
+			t.ID, vietnamTime(t.OccurredAt), amountText(t.AmountVND), t.State, t.Credits, cmp.Or(t.OrderCode, "none"))
+	}
+	return table.Flush()
+}
+
+func vietnamTime(t time.Time) string { return billingdomain.InVietnam(t).Format("2006-01-02 15:04") }
+
+// amountText is vnd for a stored transfer, whose amount may not have been read.
+func amountText(amount int64) string {
+	if amount == 0 {
+		return "unknown"
+	}
+	return vnd(amount)
 }
 
 func report(ctx context.Context, admin *billingapp.Admin, month string, stdout io.Writer) error {
@@ -261,6 +352,7 @@ func report(ctx context.Context, admin *billingapp.Admin, month string, stdout i
 	line("refunded", money(r.RefundedVND, r.Refunded))
 	line("possible repeats", money(r.DoubtfulVND, r.Doubtful)+", not in received")
 	line("credits sold", strconv.Itoa(r.Sold))
+	line("credits given", strconv.Itoa(r.Given)+" (gifts without a transfer)")
 	line("credits used", fmt.Sprintf("%d (free %d, paid %d)", r.UsedFree+r.UsedPaid, r.UsedFree, r.UsedPaid))
 	line("credits returned", strconv.Itoa(r.Returned))
 	line("AI cost", usd(r.CostMicros, 4))

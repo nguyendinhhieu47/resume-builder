@@ -24,7 +24,8 @@ func (m memOrders) Create(_ context.Context, o domain.Order) error {
 
 func (m memOrders) Reusable(_ context.Context, userID uuid.UUID, pack domain.PackID, after time.Time) (domain.Order, bool, error) {
 	for _, o := range m.orders {
-		if o.UserID != nil && *o.UserID == userID && o.Pack == pack && o.PaidAt == nil && o.CreatedAt.After(after) && m.received(o.ID) == (domain.Received{}) {
+		if o.UserID != nil && *o.UserID == userID && o.Pack == pack && o.PaidAt == nil && o.CreatedAt.After(after) &&
+			!slices.ContainsFunc(m.transfers, func(t memTransfer) bool { return t.OrderID != nil && *t.OrderID == o.ID }) {
 			return o, true, nil
 		}
 	}
@@ -41,11 +42,22 @@ func (m memOrders) CountSince(_ context.Context, userID uuid.UUID, since time.Ti
 	return n, m.mustBeInTx()
 }
 
+// received is as the query: the money for the order, and what its buyer got.
 func (m *memStore) received(id uuid.UUID) (sum domain.Received) {
+	buyer := m.orders[id].UserID
 	for _, t := range m.transfers {
-		if t.OrderID != nil && *t.OrderID == id && t.Reason != domain.AttentionPossibleRepeat {
+		if t.OrderID == nil || *t.OrderID != id {
+			continue
+		}
+		open := m.closed[t.ID] == ""
+		if m.closed[t.ID] != domain.TransactionRefunded && m.closed[t.ID] != domain.TransactionDismissed &&
+			(!open || t.Reason != domain.AttentionPossibleRepeat) {
 			sum.VND += t.AmountVND
-			sum.Credits += t.Credits
+		}
+		for _, e := range m.entries {
+			if e.TransactionID != nil && *e.TransactionID == t.ID && e.Delta > 0 && buyer != nil && e.UserID == *buyer {
+				sum.Credits += e.Delta
+			}
 		}
 	}
 	return sum
