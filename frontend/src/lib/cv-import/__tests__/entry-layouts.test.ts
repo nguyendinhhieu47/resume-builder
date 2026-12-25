@@ -321,3 +321,34 @@ it('a Vietnamese town is a place without its marks too', () => {
     assert.deepEqual([company, location], ['Foxglove Inc.', town]);
   }
 });
+
+describe('a remark on a school is no name of the next one', () => {
+  const REMARKS = [
+    'Tốt nghiệp loại Khá', 'TỐT NGHIỆP LOẠI GIỎI', 'Tot nghiep loai Gioi', 'Tốt nghiệp thủ khoa', 'Tốt nghiệp đúng hạn', 'Xếp loại: Giỏi', 'Xếp loại Khá', 'Loại Giỏi', 'Học bổng toàn phần', 'Đạt học bổng khuyến khích', 'GPA 3.4', 'Điểm trung bình 8.2',
+    'Thủ khoa đầu vào', 'Đồ án tốt nghiệp về cầu dây văng', 'Graduated with Honours', 'Graduated with distinction from the Faculty of Law', 'First Class Honours', 'Relevant coursework: Statistics', 'Relevant Coursework', "Dean's List", 'Full Scholarship',
+    '卒業論文は橋の設計', '首席卒業', '奨学金を受給', '优秀毕业生', '一等奖学金', '수석 졸업', '장학금 수상',
+  ];
+
+  for (const remark of REMARKS) {
+    it(remark, () => {
+      const school = 'Trường Đại học Bách khoa Sông Hàn\nKỹ sư Xây dựng\n2010 - 2015';
+      const below = schoolsOf(`${school}\n${remark}\nTrường THPT Hoa Phượng\n2007 - 2010`);
+      assert.deepEqual(below.map((entry) => entry.slice(0, 4)), [
+        ['Kỹ sư Xây dựng', 'Trường Đại học Bách khoa Sông Hàn', '2010', '2015'], ['', 'Trường THPT Hoa Phượng', '2007', '2010'],
+      ]);
+      assert.deepEqual(vanished('Học vấn', `${school}\n${remark.replace(/^(?:GPA|Điểm trung bình)/, '')}`), []);
+      // The same with two names over the dates of the next one.
+      const two = schoolsOf(`${school}\n${remark}\nCao đẳng Thương mại Lá Xanh\nKế toán\n2007 - 2010`);
+      assert.deepEqual(two[1]?.slice(0, 4), ['Kế toán', 'Cao đẳng Thương mại Lá Xanh', '2007', '2010']);
+      // And over the dates, in every entry.
+      const above = schoolsOf(`Đại học Sông Hàn\nDu lịch\n${remark}\n2010 - 2014\nCao đẳng Thương mại Lá Xanh\nKế toán\n${remark}\n2007 - 2010`);
+      assert.deepEqual(above.map((entry) => entry.slice(0, 4)), [['Du lịch', 'Đại học Sông Hàn', '2010', '2014'], ['Kế toán', 'Cao đẳng Thương mại Lá Xanh', '2007', '2010']]);
+    });
+  }
+
+  it('a school or a degree with such a word stays a name', () => {
+    assert.deepEqual(schoolsOf('Tốt nghiệp Đại học Kinh tế Sông Hàn\n2010 - 2014\nTốt nghiệp THPT Hoa Phượng\n2007 - 2010').map(([, name]) => name), ['Tốt nghiệp Đại học Kinh tế Sông Hàn', 'Tốt nghiệp THPT Hoa Phượng']);
+    assert.deepEqual(schoolsOf('Graduated from Lakeside University\n2010 - 2014').map(([, name]) => name), ['Graduated from Lakeside University']);
+    assert.deepEqual(schoolsOf('Honours Bachelor of Science\nLakeside University\n2010 - 2014').map((entry) => entry.slice(0, 2)), [['Honours Bachelor of Science', 'Lakeside University']]);
+  });
+});

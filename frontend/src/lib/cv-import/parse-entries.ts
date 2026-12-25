@@ -7,7 +7,7 @@ import type { EducationEntry, ExperienceEntry, VolunteerEntry } from '../../cont
 import { readNames, type EntryName, type NameReader } from './entry-names.ts';
 import { FIELD_LABEL_RE, JOB_LABELS, SCHOOL_LABELS } from './field-labels.ts';
 import { groupEntries, type EntryGroup, type EntryReader } from './group-entries.ts';
-import { isPlace, jobKind, schoolKind, type JobKind, type SchoolKind } from './line-kind.ts';
+import { isPlace, isSchoolRemark, jobKind, schoolKind, type JobKind, type SchoolKind } from './line-kind.ts';
 
 const JOB_NAMES: NameReader<JobKind> = { slots: 2, kindOf: jobKind, labels: JOB_LABELS };
 const SCHOOL_NAMES: NameReader<SchoolKind> = { slots: 2, kindOf: schoolKind, labels: SCHOOL_LABELS, kindWithComma: 'degree' };
@@ -20,6 +20,7 @@ function readerOf<Kind extends string>(names: NameReader<Kind>): EntryReader {
     countNames: (lines) => readNames(lines, names).names.length,
     isPlace: (text, hasNames) => kindOf(text) === 'place' || isPlace(text, hasNames),
     startsWithOneDate: () => false,
+    isRemark: () => false,
   };
 }
 
@@ -27,6 +28,7 @@ const JOB_READER = readerOf(JOB_NAMES);
 const SCHOOL_READER: EntryReader = {
   ...readerOf(SCHOOL_NAMES),
   startsWithOneDate: (text) => schoolKind(text) !== null,
+  isRemark: isSchoolRemark,
 };
 
 /** Sorts two names by what their words say. `null`: they do not say it. */
@@ -171,7 +173,10 @@ export function parseEducationSection(lines: string[]): EducationEntry[] {
     };
     const head = group.head.map(take).filter(Boolean);
     const notes = group.body.map(({ text }) => (isGrade(text) || !grades.length ? take(text) : text)).filter(Boolean);
-    return { ...readNames(head, SCHOOL_NAMES), notes, grades, fields, dates: group.dates };
+    const { names, place } = readNames(head, SCHOOL_NAMES);
+    // "Cao đẳng Kinh tế Sao Mai" is a school, "Cao đẳng Kế toán" a degree: the rest of the section tells.
+    const isOpen = (name: EntryName<SchoolKind>) => name.kind === 'degree' && !name.isLabelled && /^(?:cao đẳng|trung cấp)(?!\p{L})/iu.test(name.text);
+    return { place, names: names.map((name) => (isOpen(name) ? { ...name, kind: null } : name)), notes, grades, fields, dates: group.dates };
   });
   const usual = usualOrder(groups.map(({ names }) => names), 'school');
 

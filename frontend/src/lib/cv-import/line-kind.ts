@@ -53,6 +53,31 @@ export function schoolKind(text: string): SchoolKind | null {
   return DEGREE.test(text) || CJK_DEGREE.test(text) ? 'degree' : null;
 }
 
+/** Vietnamese without its marks, as `withoutMarks` leaves it. */
+const REMARK = first(
+  "(?:xep )?loai|(?:dat |nhan |gianh )?hoc bong|thu khoa|a khoa|c?gpa|diem|do an|de tai|luan van|khoa luan|sinh vien (?:gioi|xuat sac|tieu bieu|5 tot)|" +
+    "graduated with|(?:first|second|upper second|lower second)[- ]class|(?:with )?(?:high )?distinction|(?:relevant |key |selected )?(?:coursework|courses|modules)|dean['’]?s list|(?:\\p{L}+ )?scholarship|(?:summa |magna )?cum laude|thesis|dissertation|valedictorian|top \\d"
+);
+const CJK_REMARK = /^(?:首席|卒業論文|卒論|卒業研究|成績|特待生|[一二三]等|国家|國家|优秀|優秀|主修课程|主要课程|毕业论文|畢業論文|绩点|수석|차석|우등|졸업\s?논문|학점|평점|성적|이수)|奨学金|奖学金|獎學金|장학/u;
+/** "Tốt nghiệp loại Khá" is a remark, "Tốt nghiệp Đại học Kinh tế" may name the school. */
+const FINISHED = /^(?:tot nghiep|graduated(?: from)?|honou?rs)(?![\p{L}\p{N}])\s*/iu;
+const GRADE = /[\s,(-]*(?:(?:xep )?loai|hang) .*$/iu;
+const PLAIN_SCHOOL = word('dai hoc|cao dang|hoc vien|truong|thpt|thcs|trung hoc|trung cap');
+
+const withoutMarks = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').normalize('NFC');
+
+/** Whether the line tells how somebody studied: a grade, an honour, a grant. It never names a school. */
+export function isSchoolRemark(text: string): boolean {
+  const plain = withoutMarks(text.trim());
+  if (REMARK.test(plain) || CJK_REMARK.test(text)) return true;
+  if (!FINISHED.test(plain)) return false;
+  const rest = plain.replace(FINISHED, '');
+  const name = rest.replace(GRADE, '');
+  if (!PLAIN_SCHOOL.test(name) && schoolKind(name) === null) return true;
+  // "Tốt nghiệp Đại học loại Giỏi" has no name in it.
+  return name !== rest && name.split(/\s+/).length <= 2;
+}
+
 const PLACE = new RegExp(
   `^(?:(?:tp\\.?|thành phố|tỉnh|quận|huyện)\\s*)?(?:${[
     'hà nội|hồ chí minh|hcm|hcmc|tphcm|sài gòn|đà nẵng|hải phòng|cần thơ|huế|nha trang|đà lạt|vũng tàu|bình dương|đồng nai|biên hòa|bắc ninh|bắc giang|hải dương|hưng yên|quảng ninh|hạ long|nghệ an|vinh|thanh hóa|quảng nam|hội an|quảng ngãi|bình định|quy nhơn|khánh hòa|lâm đồng|đắk lắk|long an|tiền giang|an giang|kiên giang|thái nguyên|nam định|thái bình|ninh bình|việt nam|toàn quốc|từ xa',

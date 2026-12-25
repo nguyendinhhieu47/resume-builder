@@ -37,6 +37,8 @@ export interface EntryReader {
   isPlace: (text: string, hasNames?: boolean) => boolean;
   /** Whether a line with one date alone may start an entry, where others have two. */
   startsWithOneDate: (text: string) => boolean;
+  /** Whether the line is a remark, which never names an entry however it looks. */
+  isRemark: (text: string) => boolean;
 }
 
 interface Line {
@@ -79,7 +81,7 @@ function readLines(section: readonly string[], reader: EntryReader): Line[] {
     const isAnchor =
       dates !== null && dates.isApart &&
       (dates.isRange || !hasRange || reader.startsWithOneDate(dates.withoutDate)) &&
-      !isSentence(dates.withoutDate, reader.kindOf(dates.withoutDate));
+      !reader.isRemark(dates.withoutDate) && !isSentence(dates.withoutDate, reader.kindOf(dates.withoutDate));
     return [{ ...base, kind: isAnchor ? 'dated' : isBullet ? 'bullet' : 'text' }];
   });
 }
@@ -115,6 +117,8 @@ class SectionGrouper {
   private readonly groups: EntryGroup[] = [];
   /** How many lines the names take above the dates, as the first entry has it. */
   private lead: number | null = null;
+  /** How many remarks stand between the names and the dates, as the first entry has it. */
+  private remarks: number | null = null;
   private readonly maxWidth: number;
   private readonly lines: Line[];
   private readonly reader: EntryReader;
@@ -144,7 +148,7 @@ class SectionGrouper {
 
   private isName({ kind, text }: Line): boolean {
     if (kind === 'heading') return true;
-    if (kind !== 'text') return false;
+    if (kind !== 'text' || this.reader.isRemark(text)) return false;
     return splitColumns(text).length >= 2 || isDuration(text) || this.reader.isPlace(text) || !isSentence(text, this.reader.kindOf(text));
   }
 
@@ -171,9 +175,10 @@ class SectionGrouper {
       const beside = part[anchor].dates!.withoutDate;
       const ownText = beside && !isDuration(beside) ? [beside] : [];
       this.lead ??= part[0].kind === 'heading' ? null : names.length;
+      this.remarks ??= names.length === 0 ? 0 : above.length - 1 - above.lastIndexOf(names[names.length - 1]);
 
       const head = [...names.map(({ text }) => text), ...ownText];
-      const nextStart = next === part.length ? next : next - this.countLead(part, anchor + 1, next, this.areNamesAbove() ? 0 : this.missing(head));
+      const nextStart = next === part.length ? next : next - this.countLead(part, anchor + 1, next, this.areNamesAbove() || this.isNextHead(part.slice(anchor + 1, next), head) ? 0 : this.missing(head));
       const rest = part.slice(anchor + 1, nextStart);
       const below = this.takeNames(rest, head);
       const body = toBody(rest.slice(below.length), this.maxWidth);
@@ -205,6 +210,12 @@ class SectionGrouper {
     return (this.lead ?? 0) >= this.reader.slots;
   }
 
+  /** Whether the few lines between two dates say the same kind of name again: two schools, one line each. */
+  private isNextHead(between: readonly Line[], head: readonly string[]): boolean {
+    const kind = between.length > 0 && between.length <= (this.lead ?? 0) ? this.reader.kindOf(between[0].text) : null;
+    return kind !== null && head.some((text) => this.reader.kindOf(text) === kind);
+  }
+
   private missing(head: readonly string[]): number {
     return Math.max(0, this.reader.slots - this.reader.countNames(head));
   }
@@ -227,6 +238,19 @@ class SectionGrouper {
 
   /** How many of the lines before `anchor` are names of the entry that has its dates there. */
   private countLead(part: readonly Line[], from: number, anchor: number, missingAbove: number): number {
+    const remarks = this.countRemarks(part, from, anchor);
+    const names = this.countNamesAbove(part, from, anchor - remarks, missingAbove);
+    return names > 0 ? names + remarks : 0;
+  }
+
+  /** The remarks right above the dates, where the first entry has some there too. */
+  private countRemarks(part: readonly Line[], from: number, anchor: number): number {
+    let count = 0;
+    while (count < (this.remarks ?? 0) && anchor - count > from && this.reader.isRemark(part[anchor - count - 1].text)) count += 1;
+    return count;
+  }
+
+  private countNamesAbove(part: readonly Line[], from: number, anchor: number, missingAbove: number): number {
     const firstText = part.findLastIndex((line, index) => index < anchor && line.kind !== 'text') + 1;
     const hasBullets = firstText > from;
     const first = Math.max(from, firstText);

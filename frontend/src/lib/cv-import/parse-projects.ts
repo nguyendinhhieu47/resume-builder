@@ -74,6 +74,7 @@ const READER: EntryReader = {
   countNames: (lines) => lines.length,
   isPlace: () => false,
   startsWithOneDate: () => false,
+  isRemark: () => false,
 };
 
 export function parseProjectsSection(lines: string[]): ProjectEntry[] {
