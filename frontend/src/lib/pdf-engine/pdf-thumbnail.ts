@@ -88,8 +88,9 @@ async function renderBlobFirstPageDataUrl(
       const vp = page.getViewport({ scale });
 
       const canvas = document.createElement('canvas');
-      canvas.width = Math.ceil(vp.width);
-      canvas.height = Math.ceil(vp.height);
+      // Rounded down: a last row the page only half covers would be a white line on dark paper.
+      canvas.width = Math.floor(vp.width);
+      canvas.height = Math.floor(vp.height);
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Thumbnail 2D context unavailable');
 

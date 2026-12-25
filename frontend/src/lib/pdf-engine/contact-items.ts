@@ -1,4 +1,5 @@
 import type { CvContent } from '@/contracts/cv.contract';
+import { hasWideText, type LineRoom } from './contact-layout.ts';
 import type { ResumePdfLabels } from './pdf-theme.ts';
 
 export type ContactKind =
@@ -117,10 +118,16 @@ const BREAK_AFTER = new Set(['/', '-', '.', '_', '?', '&', '=', '#', '+']);
  * Splits a contact value with a long unbroken word (typically a URL) into pieces that end
  * after URL punctuation, at most 20 characters each. The PDF draws the pieces as a wrapping
  * row, so the column can break the line without inserting any character into the text;
- * the layout engine would otherwise widen the column to fit the whole word.
+ * the layout engine would otherwise widen the column to fit the whole word. With `room`, a word
+ * or piece wider than the line counts as too long as well.
+ *
+ * Chinese, Japanese and Korean stay whole: with them the columns have a fixed width, and in a
+ * fixed column the engine breaks lines itself, never before a closing or after an opening mark.
  */
-export function splitBreakableChunks(value: string): string[] {
-  if (!value.split(/\s+/).some((token) => token.length > LONG_TOKEN)) return [value];
+export function splitBreakableChunks(value: string, room?: LineRoom): string[] {
+  const isTooWide = (text: string) => room !== undefined && room.widthOf(text) > room.maxWidthPt;
+  if (hasWideText(value)) return [value];
+  if (!value.split(/\s+/).some((token) => token.length > LONG_TOKEN || isTooWide(token))) return [value];
   const chunks: string[] = [];
   let current = '';
   for (let i = 0; i < value.length; i++) {
@@ -128,11 +135,39 @@ export function splitBreakableChunks(value: string): string[] {
     current += ch;
     const next = value[i + 1];
     const endsAtBreak = BREAK_AFTER.has(ch) && next !== undefined && !BREAK_AFTER.has(next);
-    if (endsAtBreak || current.length >= MAX_CHUNK) {
+    if (endsAtBreak || current.length >= MAX_CHUNK || (next !== undefined && isTooWide(current + next))) {
       chunks.push(current);
       current = '';
     }
   }
   if (current) chunks.push(current);
   return chunks;
+}
+
+/**
+ * The lines of a small text in a side column; the pieces of one line may wrap between them.
+ * A very long word gets a line of its own, the words around it stay together. Korean is broken at
+ * its spaces: the engine would break it inside a word.
+ */
+export function splitDetailLines(value: string, room: LineRoom): string[][] {
+  if (hasWideText(value) && !/[\uAC00-\uD7AF]/.test(value)) return [[value]];
+  const isKorean = hasWideText(value);
+  const lines: string[][] = [];
+  let words = '';
+  const endLine = () => {
+    if (words) lines.push([words]);
+    words = '';
+  };
+  for (const word of value.split(/\s+/).filter(Boolean)) {
+    const pieces = splitBreakableChunks(word, room);
+    if (pieces.length > 1) {
+      endLine();
+      lines.push(pieces);
+      continue;
+    }
+    if (isKorean && words && room.widthOf(`${words} ${word}`) > room.maxWidthPt) endLine();
+    words = words ? `${words} ${word}` : word;
+  }
+  endLine();
+  return lines;
 }
