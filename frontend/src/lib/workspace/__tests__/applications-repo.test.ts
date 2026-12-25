@@ -324,6 +324,17 @@ describe('a delete that can still be undone when the page is hidden', () => {
     repo.holdApplicationDelete('s1');
     void (await nextPage('other-tab')).loadJobApplications();
     assert.equal(repo.releaseApplicationDelete('s1'), false);
+    await settle();
+    // Also when it is done.
+    assert.equal(repo.releaseApplicationDelete('s1'), false);
+  });
+
+  it('is still ours when the note is gone but the item is not: another tab came back or undid it', () => {
+    for (const id of ['s1', 'l1']) {
+      repo.holdApplicationDelete(id);
+      assert.equal(repo.releaseApplicationDelete(id), true);
+      assert.equal(repo.releaseApplicationDelete(id), true);
+    }
   });
 
   it('says when it could not be written down', () => {

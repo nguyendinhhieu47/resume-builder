@@ -17,11 +17,13 @@ export interface UndoableDeletesOptions {
   remove: (id: string) => Promise<void>;
   /** Writes a waiting delete down for the next page; false when it could not. */
   hold: (id: string) => boolean;
-  /** Takes it back; false when another page has already carried it out. */
+  /** Takes the note back; false when another page has already carried the delete out. */
   release: (id: string) => boolean;
   onHiddenChange: (ids: ReadonlySet<string>) => void;
   onDeleted: (id: string) => void;
   onFailed: (id: string, error: unknown) => void;
+  /** Taken back here: other tabs may be deleting it too, see `undoneElsewhere`. */
+  onUndone: (id: string) => void;
 }
 
 export function createUndoableDeletes(options: UndoableDeletesOptions) {
@@ -40,6 +42,14 @@ export function createUndoableDeletes(options: UndoableDeletesOptions) {
 
   /** Whether the delete is still ours to undo. */
   const takeBack = (id: string) => !held.delete(id) || options.release(id);
+
+  const giveUp = (id: string) => {
+    undoable.delete(id);
+    held.delete(id);
+    // Also a note that another tab wrote: the next page would carry it out.
+    options.release(id);
+    setHidden(id, false);
+  };
 
   const removeItem = async (id: string) => {
     try {
@@ -68,12 +78,21 @@ export function createUndoableDeletes(options: UndoableDeletesOptions) {
         closeLabel: texts.closeLabel,
         onAction: () => {
           if (!takeBack(id)) return carryOut(id);
-          undoable.delete(id);
-          setHidden(id, false);
+          giveUp(id);
+          options.onUndone(id);
         },
-        onDismiss: () => carryOut(id),
+        onDismiss: () => {
+          if (undoable.has(id)) carryOut(id);
+        },
       });
       undoable.set(id, snackbar);
+    },
+    /** The same item was deleted and taken back in another tab: it stays. */
+    undoneElsewhere(id: string): void {
+      const snackbar = undoable.get(id);
+      if (!snackbar) return;
+      giveUp(id);
+      options.snackbars.close(snackbar);
     },
     /** The page is being left: carries out what is waiting. Resolves when every delete is done. */
     async finish(): Promise<void> {

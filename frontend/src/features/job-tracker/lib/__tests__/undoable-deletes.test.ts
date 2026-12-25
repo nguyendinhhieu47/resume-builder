@@ -28,6 +28,7 @@ function setup(remove: (id: string) => Promise<void> = async () => {}, canWrite 
     onHiddenChange: (ids) => (hidden = [...ids]),
     onDeleted: (id) => log.push(`deleted ${id}`),
     onFailed: (id) => log.push(`failed ${id}`),
+    onUndone: (id) => log.push(`undone ${id}`),
   });
   return { queue, deletes, removed, log, written, hidden: () => hidden, shown: () => queue.getSnapshot()[0]?.id };
 }
@@ -158,5 +159,41 @@ describe('createUndoableDeletes', () => {
     s.queue.act(s.shown());
     assert.deepEqual(s.hidden(), []);
     assert.deepEqual(s.removed, []);
+  });
+
+  it('says when an item is taken back, and takes its note off whoever wrote it', () => {
+    const s = setup();
+    s.deletes.start('a', texts);
+    // Another tab has the same item waiting and is hidden.
+    s.written.add('a');
+    s.queue.act(s.shown());
+    assert.deepEqual(s.log, ['undone a']);
+    assert.deepEqual([...s.written], []);
+  });
+
+  it('gives up its own delete when the item was taken back in another tab', async () => {
+    for (const isHidden of [false, true]) {
+      const s = setup();
+      s.deletes.start('a', texts);
+      s.deletes.start('b', texts);
+      if (isHidden) s.deletes.pageHidden();
+      s.deletes.undoneElsewhere('a');
+      assert.deepEqual(s.hidden(), ['b']);
+      if (isHidden) s.deletes.pageShown();
+      await s.deletes.finish();
+      assert.deepEqual(s.removed, ['b']);
+      assert.deepEqual([...s.written], []);
+      assert.deepEqual(s.log, ['deleted b']);
+    }
+  });
+
+  it('does not mind news about an item it is not deleting', () => {
+    const s = setup();
+    s.deletes.undoneElsewhere('a');
+    assert.deepEqual(s.hidden(), []);
+    s.deletes.start('a', texts);
+    s.queue.close(s.shown());
+    s.deletes.undoneElsewhere('a');
+    assert.deepEqual([s.removed, s.hidden()], [['a'], ['a']]);
   });
 });

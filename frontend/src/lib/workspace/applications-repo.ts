@@ -118,10 +118,16 @@ export function holdApplicationDelete(id: string, owner: WorkOwner = createWorkO
   return setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, true, owner.scope());
 }
 
-/** False when another page has taken it over; it can no longer be undone then. */
+/**
+ * False when another page has taken it over; it can no longer be undone then. Two tabs that delete
+ * the same item share the note: where it is gone and the item is not, it was only released.
+ */
 export function releaseApplicationDelete(id: string, owner: WorkOwner = createWorkOwner()): boolean {
   const scope = owner.scope();
-  if (!readIds(WORKSPACE_KEYS.applicationsDeleteHeld, scope).includes(id)) return false;
+  if (!readIds(WORKSPACE_KEYS.applicationsDeleteHeld, scope).includes(id)) {
+    const isDeleting = readIds(WORKSPACE_KEYS.applicationsDeleting, scope).includes(id);
+    return !isDeleting && readStored(scope).some((item) => item.id === id);
+  }
   setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false, scope);
   return true;
 }
