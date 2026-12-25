@@ -14,6 +14,11 @@ export function hasWideText(text: string): boolean {
   return WIDE_CHAR.test(text);
 }
 
+/** True for a name written without spaces, longer than any word: the engine widens a row or a column to it. */
+export function hasLongRun(name: string | null | undefined): boolean {
+  return /\S{40}/.test(name ?? '');
+}
+
 /**
  * Replaces spaces inside short or label-prefixed contact items with non-breaking spaces (`\u00A0`)
  * so `Label: @handle` or `+84 819 530 009` stays intact on a single line.

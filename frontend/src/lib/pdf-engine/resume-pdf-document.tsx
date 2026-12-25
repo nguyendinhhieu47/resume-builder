@@ -22,9 +22,10 @@ import {
   type PdfFontCategory,
 } from './forme-client';
 import { getDocumentPdfLabels } from './pdf-labels';
+import { shownEntries } from '../cv-entries';
 import { type PageMap } from './page-map';
 import { buildContactItems } from './contact-items';
-import { hasWideText } from './contact-layout';
+import { hasLongRun, hasWideText } from './contact-layout';
 import { buildResumeHeader } from './pdf-headers';
 import { buildPhotoResumeHeader } from './pdf-headers-photo';
 import { buildResumePdfSections, type ActivePdfHighlight } from './pdf-sections';
@@ -150,7 +151,15 @@ export function buildResumeFormeDocument({
   // A run of Chinese, Japanese or Korean counts as one word when the engine sizes a row, and would
   // push the main column off the paper. Fixed columns make it break the lines instead. Other CVs
   // keep the widths they have always had: there a slightly long e-mail address just widens its column.
-  const hasFixedColumns = isTwoCol && hasWideText(JSON.stringify([cv.content, design?.sectionTitles]));
+  const { experience, education, volunteer, projects } = shownEntries(cv.content);
+  const names = [
+    ...experience.flatMap(({ position, company }) => [position, company]),
+    ...education.flatMap(({ degree, institution }) => [degree, institution]),
+    ...volunteer.flatMap(({ position, organization }) => [position, organization]),
+    ...projects.map(({ name }) => name),
+  ];
+  const hasFixedColumns =
+    isTwoCol && (hasWideText(JSON.stringify([cv.content, design?.sectionTitles])) || names.some(hasLongRun));
   const columnWidth = (widthPt: number, widthPct: number) =>
     hasFixedColumns ? { flex: widthPt, maxWidth: widthPt } : { width: `${widthPct}%` };
 

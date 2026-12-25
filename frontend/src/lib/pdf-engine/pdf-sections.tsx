@@ -4,7 +4,7 @@ import type { CvContent, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import { periodText, saidOf, shownEntries } from '../cv-entries';
 import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
-import { hasWideText } from './contact-layout';
+import { hasLongRun, hasWideText } from './contact-layout';
 import { buildDetailLine } from './pdf-detail-line';
 import {
   BulletRows,
@@ -145,9 +145,12 @@ function resolveSectionTheme(
   };
 }
 
-/** The first text of a row in Chinese, Japanese or Korean wraps only when it gets the free room. */
+/**
+ * The first text of a row wraps only when it gets the free room, in Chinese, Japanese and Korean
+ * and where it has no spaces.
+ */
 function rowShare(value: string | undefined): { flex?: number } {
-  return value && hasWideText(value) ? { flex: 1 } : {};
+  return value && (hasWideText(value) || hasLongRun(value)) ? { flex: 1 } : {};
 }
 
 interface SectionFlow {
