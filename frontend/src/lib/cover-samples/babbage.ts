@@ -28,7 +28,7 @@ export const BABBAGE: CoverProfile = {
       endDate: '1842',
       highlights: [
         'Set out to remove human error from printed tables, starting with other people’s.',
-        'Spent £17,000 of government funding, about ten times the first estimate.',
+        'Spent £17,000 of government funding, about ten times the first grant.',
         'Parted ways with the engineer, his tools and, in 1842, the investor.',
       ],
     },

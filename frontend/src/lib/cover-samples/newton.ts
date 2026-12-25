@@ -16,7 +16,6 @@ export const NEWTON: CoverProfile = {
       endDate: '1727',
       highlights: [
         'Took a post meant to be ceremonial and, to general surprise, turned up.',
-        'Oversaw the replacement of the nation’s silver coins.',
         'Investigated counterfeiters in person, with the methods of a physicist and the mood of one.',
       ],
     },
@@ -50,7 +49,7 @@ export const NEWTON: CoverProfile = {
       endDate: '1667',
       highlights: [
         'Began calculus, split white light and thought about gravity while the office was closed for plague.',
-        'Mentioned the calculus to colleagues some decades later.',
+        'Published the calculus some decades later.',
         'Workplace equipment: one apple tree.',
       ],
     },
