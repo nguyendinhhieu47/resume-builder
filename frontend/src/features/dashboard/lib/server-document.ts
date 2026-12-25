@@ -1,4 +1,4 @@
-import { getLocalDocuments, refreshLocalDocument } from '@/lib/workspace/documents-repo';
+import { getLocalDocuments, refreshLocalDocument } from '@/lib/workspace/local-documents';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 
 /**

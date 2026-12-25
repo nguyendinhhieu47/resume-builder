@@ -36,14 +36,15 @@ export function resumeDraftFromChoice(
   { uiLocale, blankTitle, resumeCount }: NewResumeContext,
 ): NewResumeDraft {
   const language = resolveDocumentLanguage(docLang, uiLocale);
+  const template = templateId || undefined;
   const start =
     mode === 'blank'
-      ? { ...createBlankCv(language), title: blankTitle }
-      : createStarterCvForIndustry(industry, language);
+      ? { ...createBlankCv(language, template), title: blankTitle }
+      : createStarterCvForIndustry(industry, language, template);
   return {
     docType: 'resume',
     title: `${start.title} (${resumeCount + 1})`,
-    templateId: templateId || start.templateId,
+    templateId: start.templateId,
     designConfig: start.designConfig,
     content: start.content,
   };

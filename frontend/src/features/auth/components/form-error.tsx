@@ -9,14 +9,14 @@ import styles from './auth-form.module.css';
 export function FormError({ message, action }: { message: ReactNode; action?: ReactNode }) {
   const ref = useRef<HTMLParagraphElement>(null);
 
-  // The pressed button can be gone by now ("Create the account anyway"): do not leave focus lost.
+  // What was pressed can be gone by now: do not leave focus lost.
   useEffect(() => {
     if (message && document.activeElement === document.body) ref.current?.focus();
   }, [message]);
 
   if (!message) return null;
   return (
-    <p ref={ref} className={styles.formError} role="alert" tabIndex={-1}>
+    <p className={styles.formError} role="alert">
       <CircleAlert aria-hidden="true" />
       <span>
         {message}

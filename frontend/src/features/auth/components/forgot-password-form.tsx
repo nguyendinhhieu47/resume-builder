@@ -15,7 +15,7 @@ import { CodeField } from '@/components/code-field';
 import { TextField } from '@/components/text-field';
 import type { AccountErrorMessage } from '@/lib/auth/account-errors';
 import { broadcastAuthEvent } from '@/lib/auth/client-session';
-import { clearAllWorkspaceClientData } from '@/lib/workspace-store';
+import { clearWorkspaceFor } from '@/lib/workspace-store';
 
 import { forgotPasswordAction, resetPasswordAction } from '../actions/account.action';
 import { useIsOnPage } from '../hooks/use-is-on-page';
@@ -175,7 +175,7 @@ function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
     if (!result.ok) return;
     forgetResetProgress();
     if (result.data.signedOut) {
-      clearAllWorkspaceClientData();
+      clearWorkspaceFor('logout');
       broadcastAuthEvent('logout');
     }
     // Whoever has gone elsewhere meanwhile stays there.

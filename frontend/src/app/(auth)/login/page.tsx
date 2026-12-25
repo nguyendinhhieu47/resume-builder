@@ -8,8 +8,7 @@ import React from 'react';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
-import { LinkButton } from '@/components/link-button';
-import { LoginForm } from '@/features/auth';
+import { LeaveAuthLink, LoginForm } from '@/features/auth';
 import { sanitizeInternalRedirect } from '@/lib/redirect';
 
 import styles from '../auth-layout.module.css';
@@ -32,10 +31,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     typeof redirectTo === 'string' ? redirectTo : undefined,
     '/dashboard'
   );
-  const [t, tAuth] = await Promise.all([
-    getTranslations('common.auth'),
-    getTranslations('workspace.auth'),
-  ]);
+  const t = await getTranslations('common.auth');
 
   return (
     <>
@@ -44,9 +40,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         {t('noAccount')} <Link href="/register">{t('createAccount')}</Link>
       </p>
       <LoginForm redirectTo={target} isPasswordReset={reset === '1'} />
-      <LinkButton href="/dashboard" variant="text" className={styles.back}>
-        {tAuth('backToDashboard')}
-      </LinkButton>
+      <LeaveAuthLink className={styles.back} />
     </>
   );
 }

@@ -33,7 +33,3 @@ const JOB_STAGE_ROLES: Record<JobStatus, StatusRole> = {
 export function jobStageStatus(stage: JobStatus): StatusRole {
   return JOB_STAGE_ROLES[stage];
 }
-
-export function statusAccentVar(role: StatusRole): string {
-  return `var(--md-sys-color-status-${role})`;
-}

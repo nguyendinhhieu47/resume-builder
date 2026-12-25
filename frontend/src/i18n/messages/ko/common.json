@@ -28,6 +28,7 @@
     "signOut": "로그아웃",
     "sharedPcMode": "공용 PC 모드",
     "sharedPcActiveHint": "현재 브라우저 세션 동안만 임시 저장",
+    "sharedPcUnchanged": "브라우저가 데이터를 저장하지 못해 공용 PC 모드를 바꾸지 못했습니다. 설정과 데이터는 그대로입니다.",
     "clearGuestSession": "게스트 데이터 삭제",
     "clearGuestConfirm": "이 기기에 있는 게스트 이력서, 자기소개서, 지원 내역이 모두 삭제되며 되돌릴 수 없습니다.",
     "more": "더보기",
@@ -43,19 +44,15 @@
     "clearGuestTitle": "게스트 데이터를 삭제할까요?",
     "confirmEmailNotice": "이메일이 아직 인증되지 않았습니다.",
     "confirmEmailAction": "인증",
-    "confirmEmailDismiss": "알림 닫기"
+    "confirmEmailDismiss": "알림 닫기",
+    "guestWorkKept": "다른 탭에서 계정에 로그인하면서 게스트 데이터를 유지했습니다. 여기에 열린 내용은 이제 그 계정에 저장됩니다.",
+    "guestWorkDeleted": "다른 탭에서 게스트 데이터가 이 브라우저에서 삭제되어, 여기에 열린 내용은 더 이상 저장할 수 없습니다. 필요하면 내려받아 주세요."
   },
   "snackbar": {
     "regionLabel": "알림"
   },
   "footer": {
     "company": "EzCV · ATS 이력서 빌더",
-    "signupLabel": "ATS 이력서 작성 팁과 제품 소식 받기",
-    "placeholder": "이메일 주소",
-    "subscribeAria": "구독하기",
-    "subscribedMessage": "구독되었습니다 — 감사합니다!",
-    "invalidEmailMessage": "올바른 이메일 주소를 입력해 주세요.",
-    "failedMessage": "오류가 발생했습니다 — 다시 시도해 주세요.",
     "socialAria": "탐색",
     "github": "GitHub"
   },
@@ -64,22 +61,19 @@
     "createAccount": "회원가입",
     "noAccount": "계정이 없으신가요?",
     "hasAccount": "이미 계정이 있으신가요?",
-    "guestUpgradeTitle": "기존 초안 유지됨",
-    "guestUpgradeNotice": "현재 게스트 모드에서 작성한 이력서와 연동 설정이 새 계정에 자동으로 유지됩니다.",
     "rememberMe": "로그인 상태 유지",
     "rememberMeHint": "공용 컴퓨터에서는 선택하지 마세요. 브라우저를 닫으면 자동으로 로그아웃됩니다.",
-    "mergeBoth": "작업 중인 이력서·자기소개서 {docs}개와 지원 기록 {apps}개 유지",
-    "mergeDocs": "작업 중인 이력서·자기소개서 {docs}개 유지",
-    "mergeApps": "지원 기록 {apps}개 유지",
-    "mergeMoved": "로그인하면 계정으로 옮겨집니다.",
-    "mergeDiscarded": "선택을 해제하면 로그인할 때 게스트 데이터가 삭제됩니다.",
+    "mergeKeep": "{items} 유지",
+    "guestCvs": "이력서 {count, plural, other {#개}}",
+    "guestLetters": "자기소개서 {count, plural, other {#개}}",
+    "guestApplications": "지원 내역 {count, plural, other {#개}}",
+    "mergeMoved": "내 계정으로 옮겨집니다.",
+    "mergeDiscarded": "게스트로 만든 데이터는 삭제되며 되돌릴 수 없습니다.",
     "mergeUnknown": "게스트 데이터 유지",
     "mergeUnknownHint": "게스트 데이터를 확인하지 못했습니다. 선택한 상태로 두면 계정으로 옮기기를 시도합니다.",
-    "mergeAsk": "위의 게스트 데이터 선택을 확인한 다음 로그인을 다시 누르세요.",
-    "mergeUnreachable": "지금은 게스트 데이터에 연결할 수 없습니다. 이대로 로그인하면 데이터가 게스트 세션에 남을 수 있습니다. 로그인을 다시 누르면 다시 시도하고 계속합니다.",
-    "guestEnded": "게스트 세션이 만료되어 데이터를 계정으로 옮길 수 없습니다. 로그인이나 계정 만들기는 그대로 할 수 있습니다.",
-    "upgradeUnsure": "게스트 데이터에 연결할 수 없어 새 계정으로 옮겨지지 않을 수 있습니다. 계정 만들기를 다시 눌러 재시도하거나 그대로 만드세요.",
-    "createAnyway": "그대로 계정 만들기"
+    "mergeAsk": "위의 게스트 데이터 선택을 확인한 다음 ‘{action}’ 버튼을 다시 누르세요.",
+    "mergeUnreachable": "지금은 게스트 데이터에 연결할 수 없습니다. 이대로 계속하면 데이터가 계정으로 옮겨지지 않을 수 있습니다. ‘{action}’ 버튼을 다시 누르면 다시 시도하고 계속합니다.",
+    "guestEnded": "게스트 세션이 만료되었습니다. 이 브라우저에 아직 저장된 내용만 유지할 수 있습니다."
   },
   "languageSwitcher": {
     "ariaLabel": "인터페이스 언어 선택",
@@ -106,15 +100,8 @@
     "coverLetterDesc": "이력서와 톤을 맞춘 자기소개서를 작성하고 바로 PDF로 내보내세요."
   },
   "general": {
-    "savedLocally": "로컬에 저장됨",
-    "saving": "저장 중...",
-    "history": "버전 기록",
-    "exportPdf": "PDF 내보내기",
     "cancel": "취소",
-    "confirm": "확인",
-    "back": "뒤로",
     "loading": "불러오는 중...",
-    "atsScore": "ATS 점수",
     "notFound": "페이지를 찾을 수 없습니다.",
     "pageError": "이 페이지에서 오류가 발생했습니다.",
     "builderError": "이력서 편집기에서 오류가 발생했습니다.",
@@ -125,86 +112,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "세이지",
-      "subtitle": "사진이 있는 모스그린 사이드바",
-      "description": "페이지 전체 높이의 모스그린 사이드바, 밝은 사진 블록, 아이콘이 있는 연락처, 알약형 섹션 제목.",
       "bestFor": "마케팅, 콘텐츠, 커뮤니케이션"
     },
     "photo-navy": {
       "name": "네이비",
-      "subtitle": "스킬 바가 있는 네이비 사이드바",
-      "description": "사진, 커리어 목표, 스킬 바가 담긴 네이비 사이드바. 본문 제목 앞에 원형 배지.",
       "bestFor": "IT 지원, 운영, 행정"
     },
     "photo-teal": {
       "name": "틸",
-      "subtitle": "큰 사진과 별점이 있는 틸 사이드바",
-      "description": "큰 정사각형 사진과 라벨형 연락처가 있는 틸 사이드바. 큰 대문자 이름, 색상 막대 제목, 별점.",
       "bestFor": "영업, 사업 개발, 고객 관리"
     },
     "photo-elegant": {
       "name": "엘레강트",
-      "subtitle": "가는 구분선이 있는 깔끔한 2단",
-      "description": "둥근 사진, 단 사이의 가는 강조선, 섹션 사이의 얇은 선이 있는 흰 페이지.",
       "bestFor": "영업, 고객 관계, 사무직"
     },
     "photo-band": {
       "name": "컬러 밴드",
-      "subtitle": "사진이 겹치는 컬러 밴드 헤더",
-      "description": "이름과 직함이 있는 전폭 컬러 밴드, 가장자리에 겹친 둥근 사진, 아래 어두운 사이드바.",
       "bestFor": "IT, 기술 지원, 운영"
     },
     "photo-single": {
       "name": "사진이 있는 1단",
-      "subtitle": "1단, 사진, 한 줄 연락처",
-      "description": "사진, 강조색 이름, 생년월일을 포함한 한 줄 연락처의 1단 레이아웃. 세트 중 가장 파싱하기 쉬움.",
       "bestFor": "회계, 재무, 행정"
     },
     "photo-blush": {
       "name": "블러시",
-      "subtitle": "스킬 칩이 있는 연분홍 사이드바",
-      "description": "어두운 글자의 파스텔 핑크 사이드바, 흰 테두리 둥근 사진, 칩 형태 스킬.",
       "bestFor": "인사, 채용, 행정"
     },
     "photo-sunrise": {
       "name": "비비드 오렌지",
-      "subtitle": "사진이 있는 강렬한 오렌지 헤더",
-      "description": "둥근 사진과 연락처가 있는 전폭 오렌지 헤더, 가는 강조선으로 나뉜 흰 2단.",
       "bestFor": "고객 서비스, 판매, 리테일"
     },
     "photo-burgundy": {
       "name": "버건디",
-      "subtitle": "세리프 서체와 오른쪽 버건디 사이드바",
-      "description": "오른쪽 버건디 사이드바, 둥근 모서리 사진, 세리프 이름과 제목, 헤더 아래 이중선.",
       "bestFor": "회계, 감사, 법무, 은행"
     },
     "photo-timeline": {
       "name": "타임라인",
-      "subtitle": "경력 타임라인이 있는 1단",
-      "description": "사진 헤더가 있는 1단, 경력은 점이 있는 세로 타임라인.",
       "bestFor": "마케팅, 프로젝트 조율, 이벤트"
     },
     "photo-graduate": {
       "name": "신입 졸업생",
-      "subtitle": "밝은 사이드바, 학력 우선",
-      "description": "사진과 스킬 칩이 있는 밝은 파란 사이드바, 함께 제공되는 샘플은 학력, 활동, 인턴십을 먼저 배치.",
       "bestFor": "학생, 신입 졸업생, 인턴"
     },
     "photo-lavender": {
       "name": "라벤더",
-      "subtitle": "두 가지 굵기의 이름과 연보라 사이드바",
-      "description": "두 가지 굵기의 이름과 오른쪽 둥근 사진의 헤더, 연락처와 평가 점이 있는 연보라 사이드바.",
       "bestFor": "그래픽 디자인, UI/UX, 크리에이티브 직무"
     },
     "photo-minimal": {
       "name": "미니멀",
-      "subtitle": "회색과 검정, 가운데 작은 사진",
-      "description": "회색과 검정만 사용, 자간을 넓힌 이름 위의 작은 가운데 사진, 좁은 왼쪽 단.",
       "bestFor": "IT, 엔지니어링, 모든 공식 지원"
     },
     "photo-twotone": {
       "name": "투톤",
-      "subtitle": "대각선 투톤 헤더",
-      "description": "대각선으로 나뉜 두 색 헤더, 흰 테두리 둥근 사진, 오른쪽 밝은 사이드바.",
       "bestFor": "IT, 제품, 프로젝트 관리"
     },
     "features": {

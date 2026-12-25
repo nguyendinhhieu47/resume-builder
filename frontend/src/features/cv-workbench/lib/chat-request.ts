@@ -10,26 +10,38 @@ import {
 } from '@/features/ai-credits';
 import { ApiError, CLIENT_API_BASE_URL, refreshClientSession } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { checkAuthor, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import type { Question, ReplyRequest } from './chat-session';
 import { ChatRefusal, readChatEvents } from './chat-stream';
 
 /**
  * Sends the question. `apiClient` reads whole answers only, so the one retry after an expired
- * session is repeated here.
+ * session is repeated here. Asks for the `owner` of the CV or not at all.
  */
-async function openChat(body: object, signal: AbortSignal): Promise<Response & { body: ReadableStream<Uint8Array> }> {
-  const post = () =>
-    fetch(`${CLIENT_API_BASE_URL}/ai/chat`, {
+async function openChat(
+  body: object,
+  signal: AbortSignal,
+  owner: WorkOwner,
+): Promise<Response & { body: ReadableStream<Uint8Array> }> {
+  const post = async () => {
+    await ensureSession();
+    checkAuthor(owner);
+    return fetch(`${CLIENT_API_BASE_URL}/ai/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
       signal,
       body: JSON.stringify(body),
     });
+  };
 
   let response = await post();
-  if (response.status === 401 && (await refreshClientSession()) === 'refreshed') response = await post();
+  if (response.status === 401) {
+    const outcome = await refreshClientSession();
+    // A guest whose session is over goes on as the next.
+    if (outcome === 'refreshed' || owner.isGuest) response = await post();
+  }
   if (!response.ok || !response.body) {
     const answer = await response.json().catch(() => ({}));
     throw new ApiError(response.status, answer.code ?? 'UNKNOWN_ERROR', response.statusText, undefined, undefined, answer);
@@ -47,16 +59,24 @@ interface ChatQuestion {
   attachments: AiChatAttachment[];
   /** What the AI gets to see of the CV, and the language of the answer. */
   context: object;
+  /** Whoever has the CV open. */
+  owner: WorkOwner;
 }
 
 /** A question to whichever AI is chosen when it is sent. */
-export function chatQuestion({ text, attachments, context }: ChatQuestion): Question {
+export function chatQuestion({ text, attachments, context, owner }: ChatQuestion): Question {
   let provider: AiProvider | undefined;
   let openedAt: Date | null = null;
 
   async function* openReply({ history, signal }: ReplyRequest): AsyncGenerator<AiChatEvent> {
-    await ensureSession();
-    const choice = await requestChoice();
+    let choice;
+    try {
+      await ensureSession();
+      choice = await requestChoice();
+    } catch (error) {
+      // Nothing was sent, so there is no credit to speak of.
+      throw new ChatRefusal(failureFrom(error, 'builtin', null));
+    }
     signal.throwIfAborted();
     provider = choice.provider;
     const takesCredit = provider === 'ezcv';
@@ -64,7 +84,7 @@ export function chatQuestion({ text, attachments, context }: ChatQuestion): Ques
 
     let response;
     try {
-      response = await openChat({ ...context, ...choice, messages: history, attachments }, signal);
+      response = await openChat({ ...context, ...choice, messages: history, attachments }, signal, owner);
     } catch (error) {
       const failure = failureFrom(error, provider, seen);
       if (failure.credit === 'checking') recheckCredits();

@@ -2,10 +2,17 @@
  * @file document-moves.ts
  * @description Remembers which documents got another id when a guest's CVs were imported, and
  * tells an open editor right away. Kept with the guest data, so an old link still works after a
- * reload or in another tab.
+ * reload or in another tab. An account's are in `localStorage` whatever it answered to "remember
+ * me": they are ids only, and another tab has to find what this one sent.
  */
 
-import { readScopedJson, registerWorkspaceCleanupHook, writeScopedJson } from './storage.ts';
+import { readScopeJson, writeScopeRaw } from './scope-storage.ts';
+import {
+  getWorkspaceScope,
+  registerWorkspaceCleanupHook,
+  WORKSPACE_KEYS,
+  type WorkspaceScope,
+} from './storage.ts';
 
 export interface DocumentMove {
   /** The id the document had. */
@@ -19,7 +26,8 @@ export interface DocumentMove {
 type Listener = (moves: DocumentMove[]) => void;
 
 /** A list of entries with an `id`, so that switching shared-computer mode can merge it. */
-const MOVES_KEY = 'document_moves_v1';
+export const movesScopeOf = (scope: WorkspaceScope): WorkspaceScope =>
+  scope.kind === 'user' && typeof window !== 'undefined' ? { ...scope, storage: window.localStorage } : scope;
 
 /** Also in memory: the browser storage may be full. */
 const known = new Map<string, DocumentMove>();
@@ -27,7 +35,7 @@ const listeners = new Set<Listener>();
 registerWorkspaceCleanupHook(() => known.clear());
 
 function readStored(): DocumentMove[] {
-  const stored = readScopedJson<unknown>(MOVES_KEY, []);
+  const stored = readScopeJson<unknown>(movesScopeOf(getWorkspaceScope()), WORKSPACE_KEYS.documentMoves, []);
   if (!Array.isArray(stored)) return [];
   return (stored as Array<DocumentMove | null>).filter(
     (m): m is DocumentMove => typeof m?.id === 'string' && typeof m.to === 'string'
@@ -39,7 +47,8 @@ export function recordDocumentMoves(moves: DocumentMove[]): void {
   if (moves.length === 0) return;
   for (const move of moves) known.set(move.id, move);
   const movedIds = new Set(moves.map((m) => m.id));
-  writeScopedJson(MOVES_KEY, [...readStored().filter((m) => !movedIds.has(m.id)), ...moves]);
+  const all = [...readStored().filter((m) => !movedIds.has(m.id)), ...moves];
+  writeScopeRaw(movesScopeOf(getWorkspaceScope()), WORKSPACE_KEYS.documentMoves, JSON.stringify(all));
   for (const listener of [...listeners]) {
     try {
       listener(moves);
@@ -61,6 +70,18 @@ export function findDocumentMove(id: string): DocumentMove | null {
     seen.add(next.to);
     found = { id, to: next.to, updatedAt: next.updatedAt ?? null };
   }
+}
+
+const POLL_MS = 250;
+
+/** For a document another tab is sending right now: resolves as soon as that tab has written it down. */
+export async function waitForDocumentMove(id: string, limitMs = 8000): Promise<DocumentMove | null> {
+  for (let waited = 0; waited < limitMs; waited += POLL_MS) {
+    const move = findDocumentMove(id);
+    if (move) return move;
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+  return findDocumentMove(id);
 }
 
 export function resolveMigratedDocumentId(id: string): string {

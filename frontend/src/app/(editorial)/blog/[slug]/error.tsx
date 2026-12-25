@@ -12,8 +12,8 @@ import { useTranslations } from 'next-intl';
 
 import type { ErrorBoundaryProps } from '@/app/error-boundary-view';
 import { StatusView } from '@/app/status-view';
-import { Button } from '@/components/button';
 import { LinkButton } from '@/components/link-button';
+import { NativeButton } from '@/components/native-button';
 
 export default function ArticleError({ error, retry }: ErrorBoundaryProps) {
   const t = useTranslations('editorial.blogPage.detail');
@@ -25,7 +25,7 @@ export default function ArticleError({ error, retry }: ErrorBoundaryProps) {
 
   return (
     <StatusView shape="soft-burst" icon={<TriangleAlert />} title={t('errorTitle')} isError>
-      <Button onPress={() => retry()}>{t('errorRetry')}</Button>
+      <NativeButton onClick={() => retry()}>{t('errorRetry')}</NativeButton>
       <LinkButton href="/blog" variant="tonal">
         {t('backNav')}
       </LinkButton>

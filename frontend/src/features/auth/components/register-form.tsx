@@ -1,6 +1,6 @@
 /**
  * @file register-form.tsx
- * @description Sign-up form. A guest's account is upgraded in place by the server.
+ * @description Sign-up form, with the choice to keep a guest's work in the account.
  */
 
 'use client';
@@ -17,10 +17,10 @@ import { registerAction } from '../actions/auth.action';
 import { carryResetEmail } from '../hooks/use-reset-progress';
 import { validateRegister } from '../lib/auth-form';
 import { FormError, FormNotice } from './form-error';
-import { hasGuestSessionEnded, loadGuestSummary } from './guest-session';
+import { GuestWorkChoice } from './guest-work-choice';
 import { PasswordField } from './password-field';
-import { RegisterGuestHint } from './register-guest-hint';
 import { useAuthForm } from './use-auth-form';
+import { useGuestMerge } from './use-guest-merge';
 
 import styles from './auth-form.module.css';
 
@@ -34,30 +34,16 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
   const tAuth = useTranslations('workspace.auth');
   const [rememberMe, setRememberMe] = useState(false);
   const rememberHintId = useId();
-  const [notice, setNotice] = useState<'upgradeUnsure' | 'guestEnded' | null>(null);
+  const merge = useGuestMerge();
 
-  // Set while we cannot tell whether the work will move; outlives the notice.
-  const [isUnsure, setUnsure] = useState(false);
-
-  // A guest's account is upgraded only with a good token, so renew it before sending.
-  const prepare = async ({ isGuest, force }: { isGuest: boolean; force: boolean }) => {
-    if (!isGuest || force) return true;
-    const fresh = await loadGuestSummary();
-    const ended = hasGuestSessionEnded();
-    setUnsure(ended || fresh === 'failed');
-    if (!ended && fresh !== 'failed') return true;
-    setNotice(ended ? 'guestEnded' : 'upgradeUnsure');
-    return null;
-  };
-
-  const { isReady, isPending, errors, formError, field, onSubmit, submit } = useAuthForm({
+  const { isReady, isPending, errors, formError, field, onSubmit } = useAuthForm({
     initial: { name: '', email: '', password: '', confirmPassword: '' },
     order: ['name', 'email', 'password', 'confirmPassword'],
     validate: validateRegister,
-    prepare,
-    onAttempt: () => setNotice(null),
-    send: ({ name, email, password }) =>
-      registerAction({ name, email, password, rememberMe, redirectTo }),
+    prepare: merge.prepare,
+    onAttempt: merge.dismissNotice,
+    send: ({ name, email, password }, keep) =>
+      registerAction({ name, email, password, dropGuest: keep === false, rememberMe, redirectTo }),
     fallbackError: 'registrationFailed',
     unansweredError: 'registrationUnanswered',
     onSuccess,
@@ -65,9 +51,6 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
 
   return (
     <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
-      {/* No promise while we cannot tell whether the work will move. */}
-      {isUnsure ? null : <RegisterGuestHint />}
-
       <TextField
         {...field('name')}
         label={tAuth('fullNameLabel')}
@@ -99,6 +82,8 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
         errorMessage={errors.confirmPassword && tAuth(errors.confirmPassword)}
       />
 
+      <GuestWorkChoice merge={merge} isPending={isPending} />
+
       <div>
         <Checkbox
           isSelected={rememberMe}
@@ -124,7 +109,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
           ) : null
         }
       />
-      <FormNotice message={notice && t(notice)} />
+      <FormNotice message={merge.notice && t(merge.notice, { action: tAuth('createAccount') })} />
 
       <Button
         type="submit"
@@ -135,11 +120,6 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
       >
         {isPending ? tAuth('creatingAccount') : tAuth('createAccount')}
       </Button>
-      {notice === 'upgradeUnsure' ? (
-        <Button variant="text" onPress={() => submit(true)} isDisabled={isPending}>
-          {t('createAnyway')}
-        </Button>
-      ) : null}
     </form>
   );
 }

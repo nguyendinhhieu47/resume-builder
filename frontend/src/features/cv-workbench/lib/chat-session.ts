@@ -1,15 +1,18 @@
 /**
  * @file chat-session.ts
  * @description The open AI chats, one per CV, outside React: a reply on its way belongs to the CV
- * and not to the panel that asked, so the panel can close and open again without losing it.
+ * and not to the panel that asked, so the panel can close and open again without losing it. It is
+ * whose the CV is: stored in that person's part of the browser, and sent only while they are here.
  */
 
 import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
 import type { AiFailure, CreditOutcome } from '@/features/ai-credits';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
-import { registerWorkspaceCleanupHook } from '../../../lib/workspace/storage.ts';
+import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
+import { registerWorkspaceCleanupHook, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
+import { isSamePerson, type WorkOwner } from '../../../lib/workspace/work-owner.ts';
 import type { ChatProposal } from './ai-proposal.ts';
-import { loadChat, removeChat, saveChat, type AnswerNotice, type ChatMessage } from './chat-history-store.ts';
+import { loadChat, saveChat, wasCleared, type AnswerNotice, type ChatMessage } from './chat-history-store.ts';
 import { ChatRefusal, type ChatNotice } from './chat-stream.ts';
 import { createChatTurns } from './chat-turns.ts';
 import { createDeltaBuffer, type DeltaBuffer } from './delta-buffer.ts';
@@ -69,8 +72,13 @@ const nameOnly = ({ id, name, size }: AiChatAttachment): AiChatAttachment => ({ 
 
 export class ChatSession {
   key: string;
+  readonly owner: WorkOwner;
   private state: ChatState;
+  /** Where it was read or written last. */
+  private scope: WorkspaceScope;
   private isStored = true;
+  /** Where the stored copy still is, when the chat could not be stored under its new key. */
+  private storedAt: string | null = null;
   private isDropped = false;
   /** The reply that is coming in, and what it answers. */
   private runningId: string | null = null;
@@ -78,9 +86,11 @@ export class ChatSession {
   private readonly turns = createChatTurns();
   private buffer: DeltaBuffer | null = null;
 
-  constructor(key: string) {
+  constructor(key: string, owner: WorkOwner) {
     this.key = key;
-    this.state = { ...EMPTY, messages: loadChat(key) };
+    this.owner = owner;
+    this.scope = owner.scope();
+    this.state = { ...EMPTY, messages: loadChat(key, this.scope) };
   }
 
   getState = (): ChatState => this.state;
@@ -93,12 +103,20 @@ export class ChatSession {
 
   private setMessages(messages: ChatMessage[], store = true): void {
     if (this.isDropped) return;
-    if (store) {
-      // A page that is reloaded now has a reply that was cut off.
-      const cut = (m: ChatMessage): ChatMessage => (m.id === this.runningId ? { ...m, notice: 'cut', stopped: true } : m);
-      this.isStored = saveChat(this.key, messages.map(cut));
-    }
+    if (store) this.store(messages);
     this.update({ messages });
+  }
+
+  private store(messages: ChatMessage[]): void {
+    // Nothing to write, also not an empty chat: after signing out there is to be no trace of the CV.
+    // But when there was a chat here, an empty one tells other tabs that it was cleared.
+    const wasEmpty = this.state.messages.length === 0 && loadChat(this.key, this.owner.scope()).length === 0;
+    if (messages.length === 0 && this.isStored && wasEmpty) return;
+    // A page that is reloaded now has a reply that was cut off.
+    const cut = (m: ChatMessage): ChatMessage => (m.id === this.runningId ? { ...m, notice: 'cut', stopped: true } : m);
+    this.scope = this.owner.scope();
+    this.isStored = saveChat(this.key, messages.map(cut), this.scope, this.storedAt);
+    if (this.isStored) this.storedAt = null;
   }
 
   /** Changes messages and stores them at once: the CV has the change too, whatever happens next. */
@@ -114,15 +132,29 @@ export class ChatSession {
   /** Takes over what another tab stored, unless this tab holds something newer. */
   refresh(): void {
     if (this.turns.isRunning() || !this.isStored || this.state.applying.length > 0) return;
-    const stored = loadChat(this.key);
-    if (JSON.stringify(stored) !== JSON.stringify(this.state.messages)) this.update({ messages: stored });
+    const scope = this.owner.scope();
+    const { messages } = this.state;
+    let stored = loadChat(this.key, scope);
+    const isOurs = ({ id }: ChatMessage) => messages.some((m) => m.id === id);
+    const missing = messages.filter(({ id }) => !stored.some((m) => m.id === id));
+    if (scope.prefix !== this.scope.prefix || scope.storage !== this.scope.storage) {
+      // The guest's work was kept in an account, and what this tab has may not have got there.
+      stored = [...stored.filter((m) => !isOurs(m)), ...messages];
+      this.scope = scope;
+    } else if (missing.some(holdsOriginal) || (missing.length > 0 && !wasCleared(this.key, scope, messages))) {
+      // The browser had no room for all of it. On the page nothing goes without being asked.
+      const newer = new Map(stored.map((m) => [m.id, m]));
+      stored = [...messages.map((m) => newer.get(m.id) ?? m), ...stored.filter((m) => !isOurs(m))];
+    }
+    if (JSON.stringify(stored) !== JSON.stringify(messages)) this.update({ messages: stored });
   }
 
-  /** Resolves to false when the question was not sent: it was empty, or a reply is still running. */
+  /** Resolves to false when the question was not sent: it was empty, a reply is still running, or its author is not here. */
   async ask(asked: Question): Promise<boolean> {
     const { text, attachments, openReply } = asked;
     const content = text.trim();
     if ((!content && attachments.length === 0) || this.turns.isRunning() || this.isDropped) return false;
+    if (this.owner.access() !== 'open') return false;
     this.refresh();
 
     const now = new Date().toISOString();
@@ -180,7 +212,9 @@ export class ChatSession {
     this.buffer = null;
     this.runningId = null;
     this.question = null;
-    this.setMessages(this.state.messages.filter((m) => !ids.includes(m.id)));
+    // It is stored only when something else in the chat was changed since.
+    const isStored = loadChat(this.key, this.owner.scope()).some((m) => ids.includes(m.id));
+    this.setMessages(this.state.messages.filter((m) => !ids.includes(m.id)), isStored);
     const { draft, attachments: added } = this.state;
     // Asked again as it stands there already, from a suggestion for one.
     const isThere = draft === text || draft.startsWith(`${text}\n`);
@@ -236,7 +270,11 @@ export class ChatSession {
     const checking = credit && ({ credit: 'checking' } as const);
     this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true, ...checking } : m), true);
     this.update({ isRunning: false, tool: null, settledId: id });
-    void credit?.then((outcome) => this.patchMessage(id, (m) => ({ ...m, credit: outcome }), true));
+    void credit?.then((outcome) => {
+      // The chat may have been cleared meanwhile, also in another tab.
+      this.refresh();
+      if (this.message(id)) this.patchMessage(id, (m) => ({ ...m, credit: outcome }), true);
+    });
   }
 
   stop(): void {
@@ -271,38 +309,45 @@ export class ChatSession {
     this.state = EMPTY;
   }
 
+  /** Somebody else has opened a CV with this key. Tells nobody: it happens while that is drawn. */
+  leave(): void {
+    if (this.turns.isRunning()) this.store(this.state.messages);
+    this.drop();
+  }
+
   setProposal(messageId: string, proposalId: string, patch: Partial<ChatProposal>): void {
     this.edit((messages) => withProposal(messages, messageId, proposalId, patch));
   }
 
   moveTo(key: string): void {
-    this.isStored = saveChat(key, this.state.messages);
-    removeChat(this.key);
+    this.storedAt ??= this.key;
     this.key = key;
+    this.store(this.state.messages);
   }
 }
 
-/** The chat of a CV, also under an id that a guest import has replaced since. */
-export function chatSession(docKey: string): ChatSession {
+/** The chat of a CV `owner` has open, also under an id that a guest import has replaced since. */
+export function chatSession(docKey: string, owner: WorkOwner): ChatSession {
   const id = resolveMigratedDocumentId(docKey);
   const open = sessions.get(id);
-  if (open) return open;
+  if (open && isSamePerson(open.owner, owner)) return open;
+  open?.leave();
   for (const [key, session] of sessions) {
-    if (resolveMigratedDocumentId(key) !== id) continue;
+    if (session === open || resolveMigratedDocumentId(key) !== id || !isSamePerson(session.owner, owner)) continue;
     sessions.delete(key);
     session.key = id;
     sessions.set(id, session);
     return session;
   }
-  const session = new ChatSession(id);
+  const session = new ChatSession(id, owner);
   sessions.set(id, session);
   return session;
 }
 
 /** The CV on screen got its first id: its chat goes along, unless that id has one already. */
-export function followChatId(from: string, to: string): void {
-  const source = chatSession(from);
-  const target = chatSession(to);
+export function followChatId(from: string, to: string, owner: WorkOwner): void {
+  const source = chatSession(from, owner);
+  const target = chatSession(to, owner);
   if (source === target || target.getState().messages.length > 0 || source.getState().messages.length === 0) return;
   sessions.delete(source.key);
   source.moveTo(target.key);
@@ -320,8 +365,13 @@ export function subscribeChats(listener: () => void): () => void {
 /** During server rendering there is no chat; one object, as useSyncExternalStore requires. */
 export const emptyChatState = () => EMPTY;
 
-registerWorkspaceCleanupHook(() => {
-  for (const session of sessions.values()) session.drop();
-  sessions.clear();
+registerWorkspaceCleanupHook((whose, { isElsewhere }) => {
+  for (const [key, session] of sessions) {
+    // An account's chat that waits for its author is not the guest's, nor is what a guest has
+    // begun since another tab ended the one before.
+    if (whose === 'guest' && (!session.owner.isGuest || (isElsewhere && session.owner.access() === 'open'))) continue;
+    session.drop();
+    sessions.delete(key);
+  }
   emit();
 });

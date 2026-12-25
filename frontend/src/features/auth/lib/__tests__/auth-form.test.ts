@@ -5,11 +5,10 @@ import {
   authErrorKey,
   decideMerge,
   firstInvalid,
-  mergeSummary,
-  mergeView,
   validateLogin,
   validateRegister,
   validateReset,
+  workView,
   type GuestLoad,
 } from '../auth-form.ts';
 
@@ -97,64 +96,75 @@ test('server messages become translation keys, unknown ones the fallback', () =>
   assert.equal(key(undefined), 'signInFailed');
 });
 
-test('mergeSummary names only what the guest has', () => {
-  assert.equal(mergeSummary(null), null);
-  assert.equal(mergeSummary({ documentsCount: 0, applicationsCount: 0 }), null);
-  assert.deepEqual(mergeSummary({ documentsCount: 4, applicationsCount: 7 }), {
-    key: 'mergeBoth',
-    values: { docs: 4, apps: 7 },
-  });
-  assert.deepEqual(mergeSummary({ documentsCount: 1, applicationsCount: 0 }), {
-    key: 'mergeDocs',
-    values: { docs: 1 },
-  });
-  assert.deepEqual(mergeSummary({ documentsCount: 0, applicationsCount: 2 }), {
-    key: 'mergeApps',
-    values: { apps: 2 },
-  });
+const some = { cvs: 2, letters: 0, applications: 1, other: true };
+const none = { cvs: 0, letters: 0, applications: 0, other: false };
+
+test('workView: nothing while loading or without work, the counts there are, or only that there is something', () => {
+  assert.equal(workView('loading'), null);
+  assert.equal(workView(none), null);
+  assert.deepEqual(workView('failed'), []);
+  assert.deepEqual(workView({ ...none, other: true }), []);
+  assert.deepEqual(workView(some), [
+    { key: 'guestCvs', count: 2 },
+    { key: 'guestApplications', count: 1 },
+  ]);
+  assert.deepEqual(workView({ ...some, letters: 3 })?.map((part) => part.key), ['guestCvs', 'guestLetters', 'guestApplications']);
 });
 
-const data = { documentsCount: 2, applicationsCount: 1 };
-const none = { documentsCount: 0, applicationsCount: 0 };
-
-test('mergeView: no checkbox while loading or with nothing, one without counts when unknown', () => {
-  assert.equal(mergeView('loading'), null);
-  assert.equal(mergeView(none), null);
-  assert.deepEqual(mergeView('failed'), { key: 'mergeUnknown' });
-  assert.equal(mergeView(data)?.key, 'mergeBoth');
-});
-
-const sends = (mergeGuest: boolean, shows: GuestLoad) => ({ send: true, mergeGuest, shows });
-const holds = (reason: 'ask' | 'unreachable', shows: GuestLoad) => ({ send: false, reason, shows });
+const press = { isChecked: true, isWarned: false, isEnded: false };
+const sends = (keep: boolean | null, shows: GuestLoad) => ({ send: true, keep, shows });
+const holds = (reason: 'mergeAsk' | 'mergeUnreachable' | 'guestEnded', shows: GuestLoad) => ({ send: false, reason, shows });
 
 test('decideMerge: the person was asked and the reload works, so their choice is sent', () => {
-  assert.deepEqual(decideMerge(data, data, true, false), sends(true, data));
-  assert.deepEqual(decideMerge(data, data, false, false), sends(false, data));
-  assert.deepEqual(decideMerge('failed', data, false, false), sends(false, data));
+  assert.deepEqual(decideMerge(some, some, press), sends(true, some));
+  assert.deepEqual(decideMerge(some, some, { ...press, isChecked: false }), sends(false, some));
+  assert.deepEqual(decideMerge('failed', some, { ...press, isChecked: false }), sends(false, some));
 });
 
 test('decideMerge: ticked and the reload fails holds once, then goes on', () => {
   // The token may have expired since the counts loaded: the promise to move no longer holds.
-  assert.deepEqual(decideMerge(data, 'failed', true, false), holds('unreachable', data));
-  assert.deepEqual(decideMerge(data, 'failed', true, true), sends(true, data));
-  assert.deepEqual(decideMerge('failed', 'failed', true, false), holds('unreachable', 'failed'));
-  assert.deepEqual(decideMerge('failed', 'failed', true, true), sends(true, 'failed'));
+  const warned = { ...press, isWarned: true };
+  assert.deepEqual(decideMerge(some, 'failed', press), holds('mergeUnreachable', some));
+  assert.deepEqual(decideMerge(some, 'failed', warned), sends(true, some));
+  assert.deepEqual(decideMerge('failed', 'failed', press), holds('mergeUnreachable', 'failed'));
+  assert.deepEqual(decideMerge('failed', 'failed', warned), sends(true, 'failed'));
   // Submitted before the first load ended, or after a zero that may be stale.
-  assert.deepEqual(decideMerge('loading', 'failed', true, false), holds('unreachable', 'failed'));
-  assert.deepEqual(decideMerge(none, 'failed', true, false), holds('unreachable', 'failed'));
+  assert.deepEqual(decideMerge('loading', 'failed', press), holds('mergeUnreachable', 'failed'));
+  assert.deepEqual(decideMerge(none, 'failed', press), holds('mergeUnreachable', 'failed'));
+  // A box that was never on the page was not ticked either.
+  assert.deepEqual(decideMerge('loading', 'failed', warned), holds('mergeAsk', 'failed'));
 });
 
 test('decideMerge: an unticked box is sent as is when the reload fails', () => {
-  assert.deepEqual(decideMerge(data, 'failed', false, false), sends(false, data));
-  assert.deepEqual(decideMerge('failed', 'failed', false, false), sends(false, 'failed'));
+  const unticked = { ...press, isChecked: false };
+  assert.deepEqual(decideMerge(some, 'failed', unticked), sends(false, some));
+  assert.deepEqual(decideMerge('failed', 'failed', unticked), sends(false, 'failed'));
 });
 
-test('decideMerge: nothing to keep is sent as false, as before', () => {
-  assert.deepEqual(decideMerge('loading', none, true, false), sends(false, none));
-  assert.deepEqual(decideMerge(data, none, true, false), sends(false, none));
+test('decideMerge: with nothing there nobody was asked', () => {
+  assert.deepEqual(decideMerge('loading', none, press), sends(null, none));
+  assert.deepEqual(decideMerge(none, none, press), sends(null, none));
+  assert.deepEqual(decideMerge(some, none, press), sends(null, none));
 });
 
 test('decideMerge: never sends a choice the person has not been shown', () => {
-  assert.deepEqual(decideMerge('loading', data, true, false), holds('ask', data));
-  assert.deepEqual(decideMerge(none, data, true, false), holds('ask', data));
+  for (const isChecked of [true, false]) {
+    assert.deepEqual(decideMerge('loading', some, { ...press, isChecked }), holds('mergeAsk', some));
+    assert.deepEqual(decideMerge(none, some, { ...press, isChecked }), holds('mergeAsk', some));
+  }
+});
+
+test('decideMerge: less can be kept than the box says, because the guest session ended', () => {
+  const ended = { ...press, isEnded: true };
+  const less = { ...some, cvs: 1 };
+  assert.deepEqual(decideMerge(some, less, ended), holds('guestEnded', less));
+  assert.deepEqual(decideMerge(less, less, ended), sends(true, less));
+  assert.deepEqual(decideMerge(some, some, ended), sends(true, some));
+  assert.deepEqual(decideMerge(some, none, ended), holds('guestEnded', none));
+  assert.deepEqual(decideMerge('failed', none, ended), holds('guestEnded', none));
+  assert.deepEqual(decideMerge(none, none, ended), sends(null, none));
+  // Nothing was to be kept anyway.
+  assert.deepEqual(decideMerge(some, less, { ...ended, isChecked: false }), sends(false, less));
+  // It went away in another tab: the box says so, and is asked again.
+  assert.deepEqual(decideMerge(some, less, press), holds('mergeAsk', less));
 });

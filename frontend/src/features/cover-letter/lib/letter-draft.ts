@@ -13,11 +13,25 @@ export type LetterDraft = CoverLetterDetail & {
   basedOn?: string;
   /** The id this letter had before it was saved as the present document. */
   cameFrom?: string;
+  /** Texts that were sent without an answer, see `letter-writes.ts`. */
+  pendingWrites?: string[];
+  /** The offered text these edits started from. */
+  chosenUnsentId?: string;
 };
+
+const DRAFT_KEYS = [
+  'draftSavedAt',
+  'pending',
+  'isNew',
+  'basedOn',
+  'cameFrom',
+  'pendingWrites',
+  'chosenUnsentId',
+] as const;
 
 export function letterOf(draft: LetterDraft): CoverLetterDetail {
   const letter = { ...draft };
-  for (const key of ['draftSavedAt', 'pending', 'isNew', 'basedOn', 'cameFrom'] as const) delete letter[key];
+  for (const key of DRAFT_KEYS) delete letter[key];
   return letter;
 }
 

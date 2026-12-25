@@ -10,7 +10,7 @@ import styles from './conflict-banner.module.css';
 
 interface ConflictBannerProps {
   /** Who made the other version, as far as the save knows. */
-  clientName: string;
+  clientName: string | null;
   onUseOther: () => void;
   onKeepMine: () => void;
 }

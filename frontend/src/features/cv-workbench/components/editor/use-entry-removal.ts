@@ -6,8 +6,9 @@ import { useTranslations } from 'next-intl';
 import { snackbars } from '@/components/snackbar';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import type { ListSectionId } from '../../lib/editor-selection';
 import { isEntryBack, putEntryBack, takeEntry, type RemovedEntry } from '../../lib/entry-removal';
-import { entryActions, type BodySectionId } from './section-meta';
+import { entryActions } from './section-meta';
 
 /** The message about the entry deleted last. The next one replaces it, or its undo would come late. */
 let shown: { id: string; removed: RemovedEntry } | undefined;
@@ -39,10 +40,11 @@ export function useEntryRemoval(builder: UseCvBuilderReturn) {
   const { cv, undoStep } = builder;
 
   /** Says whether there was such an entry. */
-  return (sectionId: BodySectionId, itemId: string, title: string): boolean => {
+  return (sectionId: ListSectionId, itemId: string, title: string): boolean => {
     const removed = takeEntry(cv, sectionId, itemId);
     if (!removed) return false;
-    entryActions(builder, sectionId).remove(itemId);
+    if (sectionId === 'profiles') builder.removeProfile(itemId);
+    else entryActions(builder, sectionId).remove(itemId);
     closeMessage();
     const id = snackbars.add({
       text: t('removed', { title }),

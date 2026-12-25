@@ -19,6 +19,7 @@ import { normalizeLocale, type AppLocale } from '../i18n/locales.ts';
 import { ALL_PDF_LABELS_BY_LOCALE } from './pdf-engine/pdf-labels.ts';
 import { buildContactItems, normalizeUrlKey } from './pdf-engine/contact-items.ts';
 import type { ResumePdfLabels } from './pdf-engine/pdf-theme.ts';
+import { getTemplateSpec } from './pdf-engine/template-specs.ts';
 import {
   CJK_INDUSTRY_COPY_OVERRIDES,
   createLocalizedStarterContent,
@@ -104,7 +105,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'e.g. Operations leader with 6+ years streamlining cross-functional workflows, reducing vendor costs by 22%, and leading 30-person regional teams...',
         atsTipBody: 'Keep your summary focused (35–60 words). Highlight years of experience, core domain expertise, and 1–2 measurable outcomes (%, $, headcount, or turnaround time).',
         projectSectionTitle: 'Key Projects & Initiatives',
-        projectNameLabel: 'Project / Initiative Name *',
+        projectNameLabel: 'Project / Initiative Name',
         projectNamePlaceholder: 'e.g. Regional Supply Chain ERP Rollout',
         projectTagsLabel: 'Tools, Skills & Methods',
         projectTagsPlaceholder: 'e.g. SAP, Six Sigma, Stakeholder Management, Power BI...',
@@ -124,11 +125,11 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'Ví dụ: Chuyên gia Quản trị Vận hành với hơn 6 năm kinh nghiệm chuẩn hóa quy trình liên phòng ban, tiết kiệm 22% chi phí nhà cung cấp...',
         atsTipBody: 'Giữ phần tóm tắt súc tích (35–60 từ). Nêu rõ số năm kinh nghiệm, chuyên môn cốt lõi và 1–2 kết quả định lượng nổi bật (%, doanh thu, quy mô nhân sự, thời gian xử lý).',
         projectSectionTitle: 'Dự án & Sáng kiến tiêu biểu',
-        projectNameLabel: 'Tên dự án / Sáng kiến *',
+        projectNameLabel: 'Tên dự án / Sáng kiến',
         projectNamePlaceholder: 'Ví dụ: Chuyển đổi hệ thống ERP quản lý kho vận toàn miền Nam',
         projectTagsLabel: 'Công cụ, Kỹ năng & Phương pháp',
         projectTagsPlaceholder: 'Ví dụ: SAP, Lean Six Sigma, Power BI, Đàm phán hợp đồng...',
-        projectBulletPlaceholder: 'Ví dụ: Rút ngắn 35% thời gian phê duyệt mua hàng qua 4 chi nhánh nhờ chuẩn hóa quy trình...',
+        projectBulletPlaceholder: 'Ví dụ: Tối ưu quy trình phê duyệt mua hàng qua 4 chi nhánh, rút ngắn 35% thời gian...',
         skillCategoryPlaceholder: 'Ví dụ: Quản trị & Phân tích dữ liệu',
         skillToolsPlaceholder: 'Ví dụ: Quản lý dự án, Excel nâng cao, Power BI, KPI...',
         sectionHeadings: {
@@ -174,7 +175,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'e.g. Revenue-focused Growth Marketer with 7+ years scaling multi-channel acquisition, managing $1.8M annual ad spend, and lifting pipeline ROI by 3.2x...',
         atsTipBody: 'Emphasize commercial KPIs: revenue growth (%), ARR/GMV, ROAS, CAC/LTV, budget managed, client retention, or audit accuracy.',
         projectSectionTitle: 'Key Campaigns & Commercial Deals',
-        projectNameLabel: 'Campaign / Deal / Initiative *',
+        projectNameLabel: 'Campaign / Deal / Initiative',
         projectNamePlaceholder: 'e.g. Q4 APAC Omnichannel Product Launch',
         projectTagsLabel: 'Channels, Tools & KPIs',
         projectTagsPlaceholder: 'e.g. HubSpot, Google Ads, Financial Modeling, SQL, SEO...',
@@ -196,11 +197,11 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'Ví dụ: Chuyên gia Marketing Tăng trưởng với 7 năm kinh nghiệm vận hành ngân sách quảng cáo 15 tỷ VNĐ/năm, tăng 3.2x ROAS và mở rộng thị phần...',
         atsTipBody: 'Nhấn mạnh các chỉ số thương mại cụ thể: tăng trưởng doanh thu (%), ROAS, tỷ lệ chuyển đổi, ngân sách quản lý, số lượng khách hàng doanh nghiệp.',
         projectSectionTitle: 'Chiến dịch & Thương vụ tiêu biểu',
-        projectNameLabel: 'Tên chiến dịch / Thương vụ *',
+        projectNameLabel: 'Tên chiến dịch / Thương vụ',
         projectNamePlaceholder: 'Ví dụ: Chiến dịch ra mắt sản phẩm mới đa kênh Quý 4',
         projectTagsLabel: 'Kênh triển khai, Công cụ & KPI',
         projectTagsPlaceholder: 'Ví dụ: Google Ads, HubSpot, Dự phóng tài chính, CRM, SEO...',
-        projectBulletPlaceholder: 'Ví dụ: Mang về 12.000 khách hàng tiềm năng và tăng 48% doanh thu thuần với ROAS 4.2x...',
+        projectBulletPlaceholder: 'Ví dụ: Triển khai chiến dịch mang về 12.000 khách hàng tiềm năng, tăng 48% doanh thu thuần với ROAS 4.2x...',
         skillCategoryPlaceholder: 'Ví dụ: Phân tích Tài chính & Tăng trưởng',
         skillToolsPlaceholder: 'Ví dụ: Quản lý P&L, Salesforce, GA4, Đàm phán B2B...',
         sectionHeadings: {
@@ -249,7 +250,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'e.g. Product Designer with 6+ years crafting accessible mobile experiences and multi-brand design systems, improving checkout conversion by 28%...',
         atsTipBody: 'Pair your portfolio link in Personal Details with Behance/Dribbble in Profiles, and back every case study with user/conversion metrics.',
         projectSectionTitle: 'Selected Case Studies & Works',
-        projectNameLabel: 'Case Study / Project Title *',
+        projectNameLabel: 'Case Study / Project Title',
         projectNamePlaceholder: 'e.g. Fintech Mobile Checkout Redesign & Design System',
         projectTagsLabel: 'Design Tools & Deliverables',
         projectTagsPlaceholder: 'e.g. Figma, Prototyping, Usability Testing, Design Tokens, Motion...',
@@ -269,11 +270,11 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'Ví dụ: Nhà thiết kế sản phẩm với hơn 6 năm xây dựng Design System đa nền tảng và tối ưu trải nghiệm người dùng, giúp tăng 28% tỷ lệ hoàn tất thanh toán...',
         atsTipBody: 'Đặt link Portfolio chính ở Thông tin cá nhân, thêm Behance/Dribbble ở mục Mạng xã hội và bổ sung số liệu chuyển đổi người dùng cho từng Case Study.',
         projectSectionTitle: 'Case Study & Tác phẩm chọn lọc',
-        projectNameLabel: 'Tên Case Study / Tác phẩm *',
+        projectNameLabel: 'Tên Case Study / Tác phẩm',
         projectNamePlaceholder: 'Ví dụ: Tái thiết kế luồng thanh toán Ví điện tử & Design System',
         projectTagsLabel: 'Công cụ & Hạng mục thực hiện',
         projectTagsPlaceholder: 'Ví dụ: Figma, Usability Testing, Prototyping, Adobe CC, 3Ds Max...',
-        projectBulletPlaceholder: 'Ví dụ: Nâng tỷ lệ kích hoạt người dùng mới từ 41% lên 64% sau 3 vòng kiểm thử khả dụng...',
+        projectBulletPlaceholder: 'Ví dụ: Cải thiện tỷ lệ kích hoạt người dùng mới từ 41% lên 64% sau 3 vòng kiểm thử khả dụng...',
         skillCategoryPlaceholder: 'Ví dụ: Thiết kế Sản phẩm & Nghiên cứu UX',
         skillToolsPlaceholder: 'Ví dụ: Figma, Design Tokens, Wireframing, Adobe Creative Suite...',
         sectionHeadings: {
@@ -320,7 +321,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'e.g. Backend Engineer with 7+ years building resilient microservices, optimizing high-volume PostgreSQL workloads, and reducing P99 latency by 45%...',
         atsTipBody: 'List your main languages and tools clearly in Skills, and describe your work with concrete numbers (traffic, speed, uptime, or cost savings).',
         projectSectionTitle: 'Technical Projects & Open Source',
-        projectNameLabel: 'Project / Repository Name *',
+        projectNameLabel: 'Project / Repository Name',
         projectNamePlaceholder: 'e.g. High-Throughput Event Router',
         projectTagsLabel: 'Tech Stack & Architecture',
         projectTagsPlaceholder: 'e.g. Go, TypeScript, PostgreSQL, Docker, Kubernetes...',
@@ -340,7 +341,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'Ví dụ: Kỹ sư Backend với hơn 7 năm phát triển hệ thống phân tán chịu tải cao, tối ưu truy vấn cơ sở dữ liệu và giảm 45% độ trễ P99...',
         atsTipBody: 'Đặt rõ ngôn ngữ và công cụ chủ lực ở mục Kỹ năng, đồng thời nêu kết quả công việc kèm số liệu cụ thể (tải hệ thống, tốc độ, độ ổn định hoặc chi phí tiết kiệm được).',
         projectSectionTitle: 'Dự án kỹ thuật & Mã nguồn mở',
-        projectNameLabel: 'Tên dự án / Repository *',
+        projectNameLabel: 'Tên dự án / Repository',
         projectNamePlaceholder: 'Ví dụ: Hệ thống định tuyến sự kiện thời gian thực',
         projectTagsLabel: 'Tech Stack & Kiến trúc',
         projectTagsPlaceholder: 'Ví dụ: Go, TypeScript, PostgreSQL, Redis, Docker...',
@@ -389,7 +390,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'e.g. Board-certified clinician and researcher with 8+ years in multi-center clinical trials, 14 peer-reviewed publications, and dedicated patient care...',
         atsTipBody: 'Lead with degrees, board licensures, accreditation numbers, peer-reviewed publications, patient/student cohorts, and grant funding secured.',
         projectSectionTitle: 'Research, Publications & Clinical Studies',
-        projectNameLabel: 'Publication / Study / Grant Title *',
+        projectNameLabel: 'Publication / Study / Grant Title',
         projectNamePlaceholder: 'e.g. Multi-Center Cohort Study on Early Biomarker Detection',
         projectTagsLabel: 'Methodology, Journal & Scope',
         projectTagsPlaceholder: 'e.g. Randomized Trial, R / SPSS, IRB Compliance, Lancet...',
@@ -412,7 +413,7 @@ export const INDUSTRY_PRESETS: Record<IndustryPresetId, IndustryPresetDefinition
         summaryPlaceholder: 'Ví dụ: Bác sĩ chuyên khoa và nhà nghiên cứu với 8 năm kinh nghiệm điều trị lâm sàng, chủ trì 12 công trình đăng tải quốc tế và giảng dạy đại học...',
         atsTipBody: 'Ưu tiên bằng cấp chuyên sâu, chứng chỉ hành nghề, số lượng công bố khoa học (ISI/Scopus), quy mô bệnh nhân/sinh viên và đề tài nghiên cứu.',
         projectSectionTitle: 'Công trình nghiên cứu & Ấn phẩm khoa học',
-        projectNameLabel: 'Tên công trình / Bài báo / Đề tài *',
+        projectNameLabel: 'Tên công trình / Bài báo / Đề tài',
         projectNamePlaceholder: 'Ví dụ: Nghiên cứu đa trung tâm ứng dụng dấu ấn sinh học chẩn đoán sớm',
         projectTagsLabel: 'Phương pháp, Tạp chí & Phạm vi',
         projectTagsPlaceholder: 'Ví dụ: Nghiên cứu lâm sàng, SPSS / R, Tạp chí Y học, Luật Thương mại...',
@@ -621,12 +622,19 @@ export function buildUniqueHeaderContacts(content: CvContent, labels?: ResumePdf
   return buildContactItems(content, labels ?? {}, 'legacy').map((item) => item.value);
 }
 
-function createPresetDesignConfig(industry: IndustryPresetId, docLang?: AppLocale): DesignConfig {
+/** The size and margin are the template's own: a new CV looks like its picture in the gallery. */
+function createPresetDesignConfig(
+  industry: IndustryPresetId,
+  templateId: string,
+  docLang?: AppLocale
+): DesignConfig {
+  const { defaultBaseFontSize, defaultMarginMm } = getTemplateSpec(templateId);
   return {
     paperSize: 'a4',
-    fontSize: 10.5,
+    fontSize: defaultBaseFontSize,
+    // Not drawn: the PDF engine takes the line height from the template.
     lineHeight: 0.62,
-    marginMm: 16,
+    marginMm: defaultMarginMm,
     industry,
     ...(docLang ? { documentLanguage: docLang } : {}),
     sectionOrder: [...getIndustryPreset(industry).sectionOrder],
@@ -637,14 +645,17 @@ function createPresetDesignConfig(industry: IndustryPresetId, docLang?: AppLocal
  * Creates an empty resume: the general section layout with every field blank, so the user
  * writes from scratch instead of deleting sample content.
  */
-export function createBlankCv(docLang?: AppLocale): {
+export function createBlankCv(
+  docLang?: AppLocale,
+  templateId: string = getIndustryPreset('general').defaultTemplateId
+): {
   templateId: string;
   designConfig: DesignConfig;
   content: CvContent;
 } {
   return {
-    templateId: getIndustryPreset('general').defaultTemplateId,
-    designConfig: createPresetDesignConfig('general', docLang),
+    templateId,
+    designConfig: createPresetDesignConfig('general', templateId, docLang),
     content: {
       personalInfo: {
         fullName: '',
@@ -675,21 +686,21 @@ export function createBlankCv(docLang?: AppLocale): {
  */
 export function createStarterCvForIndustry(
   industry: IndustryPresetId,
-  docLang?: AppLocale
+  docLang?: AppLocale,
+  templateId: string = getIndustryPreset(industry).defaultTemplateId
 ): {
   title: string;
   templateId: string;
   designConfig: DesignConfig;
   content: CvContent;
 } {
-  const preset = getIndustryPreset(industry);
-  const designConfig = createPresetDesignConfig(industry, docLang);
+  const designConfig = createPresetDesignConfig(industry, templateId, docLang);
 
   if (docLang && docLang !== 'en') {
     const localized = createLocalizedStarterContent(industry, docLang);
     return {
       title: localized.title,
-      templateId: preset.defaultTemplateId,
+      templateId,
       designConfig,
       content: localized.content,
     };
@@ -699,7 +710,7 @@ export function createStarterCvForIndustry(
     case 'business':
       return {
         title: 'Growth Marketing & Commercial Lead CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -799,7 +810,7 @@ export function createStarterCvForIndustry(
     case 'creative':
       return {
         title: 'Senior Product & UX Designer CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -898,7 +909,7 @@ export function createStarterCvForIndustry(
     case 'academic':
       return {
         title: 'Clinical Research & Academic CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -1015,7 +1026,7 @@ export function createStarterCvForIndustry(
     case 'tech':
       return {
         title: 'Senior Software Engineer CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -1115,7 +1126,7 @@ export function createStarterCvForIndustry(
     default:
       return {
         title: 'Professional Resume',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {

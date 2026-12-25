@@ -13,4 +13,5 @@ export { failureFrom, type AiFailure, type CreditOutcome } from './lib/ai-errors
 export { countsCredits, creditsLeft, type EzcvAccess } from './lib/ezcv-access';
 export { findChatCredit } from './lib/find-credit';
 export { markDataNoticeSeen } from './lib/data-notice';
+export { askAi, type AiAnswer } from './lib/ask-ai';
 export { requestChoice } from './lib/current-choice';

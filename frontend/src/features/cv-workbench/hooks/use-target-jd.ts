@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { registerWorkspaceCleanupHook } from '@/lib/workspace-store';
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { loadTargetJd, saveTargetJd } from '../lib/target-jd-store';
 
 const WRITE_DEBOUNCE_MS = 500;
@@ -9,8 +10,8 @@ const WRITE_DEBOUNCE_MS = 500;
 export interface UseTargetJdReturn {
   targetJd: string;
   setTargetJd: (jd: string) => void;
-  /** Shows the text stored for this CV. */
-  openTargetJd: (docId: string) => void;
+  /** Shows the text its owner stored for this CV. */
+  openTargetJd: (docId: string, owner: WorkOwner) => void;
   /** The same CV now has this id; its stored text has been moved already. */
   renameTargetJd: (docId: string) => void;
 }
@@ -19,6 +20,7 @@ export interface UseTargetJdReturn {
 export function useTargetJd(): UseTargetJdReturn {
   const [targetJd, setText] = useState('');
   const docIdRef = useRef<string | null>(null);
+  const ownerRef = useRef<WorkOwner | null>(null);
   const pendingRef = useRef<string | null>(null);
   const timerRef = useRef<number | null>(null);
 
@@ -30,7 +32,7 @@ export function useTargetJd(): UseTargetJdReturn {
   const flushTargetJd = useCallback(() => {
     dropTimer();
     if (pendingRef.current === null || docIdRef.current === null) return;
-    saveTargetJd(docIdRef.current, pendingRef.current);
+    saveTargetJd(docIdRef.current, pendingRef.current, ownerRef.current?.scope());
     pendingRef.current = null;
   }, [dropTimer]);
 
@@ -45,13 +47,14 @@ export function useTargetJd(): UseTargetJdReturn {
   );
 
   const openTargetJd = useCallback(
-    (docId: string) => {
+    (docId: string, owner: WorkOwner) => {
       if (docIdRef.current === docId) return;
       const typedBeforeOpen = docIdRef.current === null && pendingRef.current !== null;
       if (!typedBeforeOpen) flushTargetJd();
       docIdRef.current = docId;
+      ownerRef.current = owner;
       if (typedBeforeOpen) flushTargetJd();
-      else setText(loadTargetJd(docId));
+      else setText(loadTargetJd(docId, owner.scope()));
     },
     [flushTargetJd]
   );
@@ -62,7 +65,7 @@ export function useTargetJd(): UseTargetJdReturn {
       docIdRef.current = docId;
       // Text (or its removal) still waiting is newer than the one that was moved.
       if (pendingRef.current !== null) flushTargetJd();
-      else setText((shown) => shown || loadTargetJd(docId));
+      else setText((shown) => shown || loadTargetJd(docId, ownerRef.current?.scope()));
     },
     [flushTargetJd]
   );
@@ -70,7 +73,8 @@ export function useTargetJd(): UseTargetJdReturn {
   useEffect(() => {
     window.addEventListener('pagehide', flushTargetJd);
     // Signing out clears the workspace; a late write must not bring the text back.
-    const unregister = registerWorkspaceCleanupHook(() => {
+    const unregister = registerWorkspaceCleanupHook((whose) => {
+      if (whose === 'guest' && ownerRef.current?.isGuest === false) return;
       dropTimer();
       pendingRef.current = null;
     });

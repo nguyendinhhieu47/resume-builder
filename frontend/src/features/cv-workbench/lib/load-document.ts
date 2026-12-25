@@ -10,14 +10,14 @@ import {
   fetchServerDocument,
   getLocalDocuments,
   hasActiveClientSession,
-  readScopedJson,
   refreshLocalDocument,
   settleLocalEdit,
   toCvDetail,
-  WORKSPACE_KEYS,
 } from '@/lib/workspace-store';
+import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import { documentFingerprint, isNewerTimestamp, lastSeenServerVersion } from './document-sync';
-import { pickNewerDraft, pickNewestDraft, type DraftRecord } from './draft-recovery';
+import { pickNewerDraft, pickNewestDraft } from './draft-recovery';
+import { readDraft } from './draft-store';
 import { SAMPLE_CV_DATA } from './sample-data';
 
 export interface LoadedDocument {
@@ -31,6 +31,10 @@ export interface LoadedDocument {
   missing: boolean;
   /** Fingerprints of saves the last visit sent without getting an answer. */
   pendingWrites?: string[];
+  /** Fingerprint of the server's content, when the opened content is based on it. */
+  baseFingerprint?: string;
+  /** The score the server has; undefined when it did not say. */
+  storedScore?: number | null;
 }
 
 export async function loadBuilderDocument(input: {
@@ -38,9 +42,11 @@ export async function loadBuilderDocument(input: {
   initialCv?: CvDetail;
   /** The copy the page fetched on the server. */
   initialDocument?: CvDetail;
+  /** Whose copies of it are looked for, also while they are signed out. */
+  owner?: WorkOwner;
 }): Promise<LoadedDocument> {
-  const { docId, initialCv, initialDocument } = input;
-  const draft = readScopedJson<DraftRecord | null>(WORKSPACE_KEYS.activeDraft, null);
+  const { docId, initialCv, initialDocument, owner = createWorkOwner() } = input;
+  const draft = readDraft(owner.scope(), docId);
 
   if (!docId) {
     if (!draft?.content?.personalInfo) return { baseUpdatedAt: null, unsaved: false, missing: false };
@@ -56,12 +62,14 @@ export async function loadBuilderDocument(input: {
     };
   }
 
-  const unsent = getLocalDocuments().find((d) => d.id === docId && d.localEdit);
-  const pendingWrites = draft?.id === docId ? draft.pendingWrites : undefined;
+  const unsent = getLocalDocuments(owner.scope()).find((d) => d.id === docId && d.localEdit);
+  const ofRecord = unsent?.localEdit?.pendingWrites;
+  const ofDraft = draft?.id === docId ? draft.pendingWrites : undefined;
+  const pendingWrites = ofDraft && ofRecord ? [...ofRecord, ...ofDraft] : (ofDraft ?? ofRecord);
   /** `stored` is what the server has, or had when this browser last asked. */
-  const recover = (stored: CvDetail): LoadedDocument => {
+  const recover = (stored: CvDetail, storedScore?: number | null): LoadedDocument => {
     const mine = unsent && toCvDetail(unsent, stored);
-    if (mine && documentFingerprint(mine) === documentFingerprint(stored)) {
+    if (mine && owner.access() === 'open' && documentFingerprint(mine) === documentFingerprint(stored)) {
       settleLocalEdit(docId, stored.updatedAt);
     }
     const picked = pickNewestDraft(stored, [
@@ -70,6 +78,7 @@ export async function loadBuilderDocument(input: {
         ...mine,
         draftSavedAt: unsent.updatedAt,
         serverUpdatedAt: unsent.localEdit?.serverUpdatedAt,
+        pendingWrites: ofRecord,
         unsent: true,
       },
     ]);
@@ -79,6 +88,8 @@ export async function loadBuilderDocument(input: {
       unsaved: picked.useLocal,
       missing: false,
       pendingWrites,
+      baseFingerprint: picked.baseUpdatedAt === stored.updatedAt ? documentFingerprint(stored) : undefined,
+      storedScore,
     };
   };
 
@@ -88,18 +99,18 @@ export async function loadBuilderDocument(input: {
     initialDocument?.id === docId &&
     !isNewerTimestamp(lastSeenServerVersion(docId), initialDocument.updatedAt)
   ) {
-    return recover(initialDocument);
+    return recover(initialDocument, initialDocument.atsScore);
   }
 
   const fetched = hasActiveClientSession()
     ? await fetchServerDocument(docId).catch(() => null)
     : null;
   if (fetched) {
-    refreshLocalDocument(fetched);
-    return recover(toCvDetail(fetched, initialCv ?? SAMPLE_CV_DATA));
+    if (owner.access() === 'open') refreshLocalDocument(fetched);
+    return recover(toCvDetail(fetched, initialCv ?? SAMPLE_CV_DATA), fetched.atsScore);
   }
 
-  const local = getLocalDocuments().find((d) => d.id === docId);
+  const local = getLocalDocuments(owner.scope()).find((d) => d.id === docId);
   if (local) {
     const stored = toCvDetail(local, initialCv ?? SAMPLE_CV_DATA);
     if (!local.localEdit) return recover(stored);
@@ -109,7 +120,7 @@ export async function loadBuilderDocument(input: {
     return {
       cv: normalizeLegacyPersonalLinks(picked.cv),
       baseUpdatedAt: draftBase === undefined ? local.localEdit.serverUpdatedAt : draftBase,
-      unsaved: picked.useLocal || hasActiveClientSession(),
+      unsaved: picked.useLocal || hasActiveClientSession() || !owner.isGuest,
       missing: false,
       pendingWrites,
     };

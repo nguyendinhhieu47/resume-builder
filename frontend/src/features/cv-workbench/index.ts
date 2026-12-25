@@ -17,7 +17,6 @@ export { TemplatePickerPanel } from './components/templates/template-picker-pane
 export { useCvBuilder } from './hooks/use-cv-builder';
 export type {
   UseCvBuilderReturn,
-  BuilderSectionTab,
   BuilderViewMode,
   WorkbenchUrlParams,
 } from './hooks/use-cv-builder';

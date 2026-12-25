@@ -1,6 +1,7 @@
 import type { AiCredit } from '@/contracts/ai.contract';
 import { apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { checkAuthor, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { creditsNow, recheckCredits, refreshCredits } from '../hooks/use-credits';
 import { failureFrom, type AiFailure } from './ai-errors';
@@ -18,13 +19,25 @@ interface Answered {
   credit?: AiCredit;
 }
 
-/** One request to the chosen AI that is answered as a whole: a review or a draft. Never throws. */
+/**
+ * One request to the chosen AI that is answered as a whole: a review or a draft. Asks for the
+ * `owner` of the document or not at all. Never throws.
+ */
 export async function askAi<T extends Answered>(
   path: '/ai/assist' | '/ai/review',
   body: Record<string, unknown>,
+  owner: WorkOwner,
 ): Promise<AiAnswer<T>> {
-  await ensureSession();
-  const choice = await requestChoice();
+  let choice;
+  try {
+    await ensureSession();
+    choice = await requestChoice();
+    // Both take time, in which somebody else can sign in.
+    checkAuthor(owner);
+  } catch (error) {
+    // Nothing was sent, so there is no credit to speak of.
+    return { ok: false, failure: failureFrom(error, 'builtin', null) };
+  }
   const { provider } = choice;
   const seen = creditsNow().overview;
   try {

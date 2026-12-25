@@ -5,13 +5,20 @@ import { recordDocumentMoves } from '../../../../lib/workspace/document-moves.ts
 import {
   clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
+  getWorkspaceScope,
   moveDocumentScopedData,
+  WORKSPACE_KEYS,
 } from '../../../../lib/workspace/storage.ts';
+import { readScopeJson } from '../../../../lib/workspace/scope-storage.ts';
+import { createWorkOwner } from '../../../../lib/workspace/work-owner.ts';
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
-import { loadChat, saveChat } from '../chat-history-store.ts';
-import { chatSession, followChatId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
+import { loadChat, saveChat, wasCleared } from '../chat-history-store.ts';
+import { chatSession as openChat, followChatId as followId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
 import type { AiFailure } from '@/features/ai-credits';
 import { ChatRefusal } from '../chat-stream.ts';
+
+const chatSession = (key: string) => openChat(key, createWorkOwner());
+const followChatId = (from: string, to: string) => followId(from, to, createWorkOwner());
 
 /** A reply that arrives piece by piece, when the test says so. */
 function stubReply() {
@@ -302,6 +309,56 @@ test('an idle chat picks up what another tab stored; one the browser could not s
   });
 });
 
+test('the thread on screen does not shrink when the browser keeps less of it', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = chatSession('short');
+    const line = (id: string) => ({ id, role: 'user' as const, text: id });
+    const lines = Array.from({ length: 20 }, (_, i) => line(`m${i}`));
+    const write = localStorage.setItem;
+    localStorage.setItem = function (key: string, value: string) {
+      if (value.length > 700) throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    };
+    session.edit(() => lines);
+    assert.equal(texts('short').length, 12);
+    session.refresh();
+    assert.deepEqual(shown('short'), lines.map((m) => m.text));
+
+    // Another tab, opened later, knows the last twelve and goes on from there.
+    saveChat('short', [...loadChat('short').slice(0, -1), { ...line('m19'), text: 'sửa' }, line('mới')].slice(-4));
+    session.refresh();
+    assert.deepEqual(shown('short'), [...lines.slice(0, 19).map((m) => m.text), 'sửa', 'mới']);
+
+    // All of it had to make room for a document.
+    localStorage.clear();
+    session.refresh();
+    assert.equal(shown('short').length, 21);
+
+    // Cleared in the other tab.
+    saveChat('short', []);
+    session.refresh();
+    assert.deepEqual(shown('short'), []);
+  });
+});
+
+test('a chat cleared after it had made room does not come back in another tab', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = chatSession('gone');
+    const lines = ['một', 'hai'].map((text) => ({ id: text, role: 'user' as const, text }));
+    session.edit(() => lines);
+    localStorage.clear();
+    session.clear();
+    assert.deepEqual(shown('gone'), []);
+    // What a tab that still shows it goes by.
+    assert.equal(wasCleared('gone', getWorkspaceScope(), lines), true);
+
+    // A chat that was empty all along leaves no trace of the CV.
+    chatSession('never').clear();
+    const chats = readScopeJson(getWorkspaceScope(), WORKSPACE_KEYS.aiChatHistory, {});
+    assert.deepEqual(chats, { gone: [] });
+  });
+});
+
 test('clearing the workspace ends every chat and a late reply is not stored', async () => {
   await withBrowser('', async () => {
     const reply = stubReply();
@@ -428,6 +485,37 @@ test('after Stop the credit is looked up, and an open question is not kept as on
     await later();
     assert.equal(session.getState().messages[1].credit, 'spent');
     assert.equal(loadChat('stop-credit')[1].credit, 'spent');
+  });
+});
+
+test('a chat cleared in another tab stays cleared when the word on the credit comes', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const session = chatSession('credit-late');
+    let found: (outcome: 'returned') => void = () => {};
+    const turn = session.ask({
+      text: 'hỏi', attachments: [], provider: 'ezcv', openReply: reply.open,
+      findCredit: () => new Promise((resolve) => (found = resolve)),
+    });
+    session.stop();
+    await turn;
+    saveChat('credit-late', []);
+    found('returned');
+    await later();
+    assert.deepEqual(texts('credit-late'), []);
+    assert.deepEqual(shown('credit-late'), []);
+  });
+});
+
+test('a first question that is refused leaves no trace of the CV in the browser', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const turn = chatSession('refused-first').ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    reply.end(new ChatRefusal(refusal('CREDITS_EXHAUSTED')));
+    await turn;
+    assert.equal(chatSession('refused-first').getState().draft, 'hỏi');
+    const chats = readScopeJson(getWorkspaceScope(), WORKSPACE_KEYS.aiChatHistory, {});
+    assert.ok(!('refused-first' in chats));
   });
 });
 

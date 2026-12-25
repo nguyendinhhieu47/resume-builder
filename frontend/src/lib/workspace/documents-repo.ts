@@ -1,153 +1,111 @@
-import type { CvContent, CvVersionSnapshot, DesignConfig } from '@/contracts/cv.contract';
-import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
+/**
+ * @file documents-repo.ts
+ * @description Reads and saves the documents of whoever is here: on the server when it answers,
+ * otherwise in this browser. Next to it: `create-document` and `new-documents` make documents and
+ * send those the server does not have, `document-actions` is what a person does in a list,
+ * `local-documents` and `local-edits` are this browser's records and their unsent changes.
+ * Components import all of them from `@/lib/workspace-store`.
+ */
+
 import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
-import { findDocumentMove, resolveMigratedDocumentId } from './document-moves';
+import { findDocumentMove, resolveMigratedDocumentId, waitForDocumentMove } from './document-moves';
+import { isSentElsewhere } from './handover-note';
+import {
+  getLocalDocuments,
+  holdDocuments,
+  refreshLocalDocument,
+  saveLocalDocuments,
+  startContentSave,
+  upsertLocalDocument,
+} from './local-documents';
+import {
+  GUEST_MAX_DOCUMENTS,
+  isOnlyHere,
+  isSameText,
+  isUnanswered,
+  sendNewDocument,
+  sendNewDocuments,
+} from './new-documents';
 import {
   applyUnsentPatch,
   keepUnsentEdits,
   patchUnsentDraft,
   UNKNOWN_SERVER_VERSION,
-  withUnsentEdit,
 } from './local-edits';
 import {
   hasActiveClientSession,
   hasRegisteredSession,
   isGuestSession,
-  makeSlug,
-  readClientUserCookie,
   type StoredDocumentRecord,
   type StoredDocumentSummary,
+  type WorkspaceDocumentPatch,
 } from './types';
-import {
-  getWorkspaceScope,
-  isGuestOwnedDocument,
-  readScopedJson,
-  registerWorkspaceCleanupHook,
-  WORKSPACE_KEYS,
-  writeScopedJson,
-} from './storage';
+import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
-export { serverUpdatedAtOf } from './local-edits';
+/**
+ * The server answers, so what it does not have yet is sent now. What it still does not take stays
+ * here and in the list. `before` are the ids that were here when the server was asked.
+ */
+async function joinWithLocal(
+  serverItems: StoredDocumentRecord[],
+  before: ReadonlySet<string>
+): Promise<StoredDocumentRecord[]> {
+  const holder = holdDocuments(createWorkOwner());
+  const room = isGuestSession() ? GUEST_MAX_DOCUMENTS - serverItems.length : Infinity;
+  await sendNewDocuments(room);
+  if (!holder.isCurrent()) return serverItems;
 
-const LEGACY_DOCS_KEY = 'ezcv_documents_v1';
-
-/** Counts clearings (sign-out), so that a late answer does not write a CV back. */
-let cleared = 0;
-registerWorkspaceCleanupHook(() => {
-  cleared += 1;
-});
-const workspaceStamp = () => `${cleared} ${getWorkspaceScope().prefix}`;
-
-/** Per document, the number of the last content save that started; answers can overtake. */
-const lastContentSave = new Map<string, number>();
-let contentSaves = 0;
-
-export function getLocalDocuments(): StoredDocumentRecord[] {
-  const parsed = readScopedJson<unknown>(WORKSPACE_KEYS.documents, []);
-  let docs = Array.isArray(parsed) ? (parsed as StoredDocumentRecord[]) : [];
-
-  if (!hasRegisteredSession()) {
-    if (typeof window !== 'undefined') {
-      try {
-        const legacyRaw = window.localStorage.getItem(LEGACY_DOCS_KEY);
-        if (legacyRaw) {
-          const legacyParsed = JSON.parse(legacyRaw) as unknown;
-          window.localStorage.removeItem(LEGACY_DOCS_KEY);
-          if (Array.isArray(legacyParsed)) {
-            const guestLegacy = (legacyParsed as StoredDocumentRecord[]).filter((d) =>
-              isGuestOwnedDocument(d)
-            );
-            if (guestLegacy.length > 0) {
-              const seen = new Set(docs.map((d) => d.id));
-              const merged = [...docs, ...guestLegacy.filter((d) => !seen.has(d.id))];
-              writeScopedJson(WORKSPACE_KEYS.documents, merged);
-              docs = merged;
-            }
-          }
-        }
-      } catch {
-        // Ignore malformed legacy storage
-      }
-    }
-    return docs.filter((d) => isGuestOwnedDocument(d));
-  }
-
-  return docs;
+  const listed = new Set(serverItems.map((d) => d.id));
+  const local = getLocalDocuments();
+  const active = local.filter((d) => !d.deletedAt);
+  // Sent just now, made here meanwhile, or still only here.
+  const others = active.filter((d) => !listed.has(d.id) && (isOnlyHere(d) || !before.has(d.id)));
+  // Edited here and gone from the server: the text exists nowhere else.
+  const orphans = active.filter((d) => !listed.has(d.id) && !others.includes(d) && d.localEdit);
+  // The server had it already, without what was sent after the list was read.
+  const newer = new Map(active.filter((d) => !before.has(d.id)).map((d) => [d.id, d]));
+  const items = serverItems.map((item) => newer.get(item.id) ?? item);
+  // With the unsent edits, so that the list does not go back to a title the person has changed.
+  const shown = [...others, ...keepUnsentEdits(items, active)];
+  // A document the server lists is not in the trash, whatever an old copy here says.
+  const trashed = local.filter((d) => d.deletedAt && !listed.has(d.id));
+  saveLocalDocuments([...shown, ...orphans, ...trashed]);
+  return shown;
 }
 
-/** Returns false when the browser could not store the list. */
-export function saveLocalDocuments(docs: StoredDocumentRecord[]): boolean {
-  return writeScopedJson(WORKSPACE_KEYS.documents, docs);
+/** The server's trash with what was trashed here and never reached the server. */
+function joinWithLocalTrash(serverItems: StoredDocumentRecord[]): StoredDocumentRecord[] {
+  const listed = new Set(serverItems.map((d) => d.id));
+  const onlyHere = getLocalDocuments().filter((d) => d.deletedAt && !listed.has(d.id) && isOnlyHere(d));
+  return [...onlyHere, ...serverItems];
 }
 
-function putLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
-  const docs = getLocalDocuments();
-  const idx = docs.findIndex((d) => d.id === doc.id);
-  const next = idx >= 0 ? docs.map((d, i) => (i === idx ? doc : d)) : [doc, ...docs];
-  saveLocalDocuments(next);
-  return doc;
-}
-
-/** Replaces the local record, unsent changes included; a save still running is outdated by it. */
-export function upsertLocalDocument(doc: StoredDocumentRecord): StoredDocumentRecord {
-  lastContentSave.set(doc.id, ++contentSaves);
-  return putLocalDocument(doc);
-}
-
-/** Takes over what the server has, except the user's unsent changes. Returns the local record. */
-export function refreshLocalDocument(
-  doc: StoredDocumentRecord,
-  sent?: WorkspaceDocumentPatch
-): StoredDocumentRecord {
-  const mine = getLocalDocuments().find((d) => d.id === doc.id);
-  const next = withUnsentEdit(doc, mine, sent);
-  if (sent) patchUnsentDraft(mine, next, sent);
-  return putLocalDocument(next);
-}
-
-/** The server turned out to have this content already: nothing is unsent any more. */
-export function settleLocalEdit(id: string, serverUpdatedAt: string): void {
-  const mine = getLocalDocuments().find((d) => d.id === id);
-  if (!mine?.localEdit) return;
-  putLocalDocument({ ...mine, updatedAt: serverUpdatedAt, localEdit: undefined });
+async function listFromServer(includeTrash: boolean): Promise<StoredDocumentRecord[] | null> {
+  const holder = holdDocuments(createWorkOwner());
+  // Another list may send a document while this one is on its way.
+  const before = new Set(getLocalDocuments().map((d) => d.id));
+  const { items } = await apiClient<{ items: StoredDocumentRecord[] }>(
+    `/documents${includeTrash ? '?trash=true' : ''}`,
+    { cache: 'no-store' }
+  );
+  if (!Array.isArray(items)) return null;
+  if (!holder.isCurrent()) return items;
+  return includeTrash ? joinWithLocalTrash(items) : joinWithLocal(items, before);
 }
 
 export async function fetchWorkspaceDocuments(includeTrash = false): Promise<StoredDocumentRecord[]> {
   if (hasActiveClientSession()) {
     const wasRegistered = hasRegisteredSession();
     try {
-      const data = await apiClient<{ items: StoredDocumentRecord[] }>(
-        `/documents${includeTrash ? '?trash=true' : ''}`,
-        { cache: 'no-store' }
-      );
-      if (Array.isArray(data.items)) {
-        if (!includeTrash) {
-          const allLocal = getLocalDocuments();
-          const localActive = allLocal.filter((d) => !d.deletedAt);
-          if (data.items.length === 0 && isGuestSession() && localActive.length > 0) {
-            return localActive;
-          }
-          const trashedLocal = allLocal.filter((d) => Boolean(d.deletedAt));
-          saveLocalDocuments([...keepUnsentEdits(data.items, localActive), ...trashedLocal]);
-        }
-        return data.items;
-      }
+      const items = await listFromServer(includeTrash);
+      if (items) return items;
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
-        if (wasRegistered) {
-          throw err;
-        }
+        if (wasRegistered) throw err;
         await ensureSession();
-        if (hasActiveClientSession()) {
-          const retry = await apiClient<{ items: StoredDocumentRecord[] }>(
-            `/documents${includeTrash ? '?trash=true' : ''}`,
-            { cache: 'no-store' }
-          );
-          if (Array.isArray(retry.items)) {
-            return retry.items;
-          }
-        }
+        const items = hasActiveClientSession() ? await listFromServer(includeTrash) : null;
+        if (items) return items;
       }
       // Fall through to local mirror when offline
     }
@@ -166,7 +124,11 @@ export async function fetchWorkspaceDocumentSummaries(): Promise<StoredDocumentS
       const data = await apiClient<{ items: StoredDocumentSummary[] }>('/documents?view=summary', {
         cache: 'no-store',
       });
-      if (Array.isArray(data.items)) return data.items;
+      if (Array.isArray(data.items)) {
+        const listed = new Set(data.items.map((d) => d.id));
+        const isMissing = (d: StoredDocumentRecord) => !d.deletedAt && !listed.has(d.id) && isOnlyHere(d);
+        return [...getLocalDocuments().filter(isMissing), ...data.items];
+      }
     } catch {
       // Fall through to local mirror when offline
     }
@@ -185,109 +147,23 @@ export function fetchServerDocument(id: string): Promise<StoredDocumentRecord> {
  * The server's copy, or this browser's when the server cannot be reached. Unsent changes stay in
  * the local record (`localEdit`); the caller decides what to do when there are both.
  */
-export async function fetchWorkspaceDocumentById(id: string): Promise<StoredDocumentRecord | null> {
+export async function fetchWorkspaceDocumentById(
+  id: string,
+  owner: WorkOwner = createWorkOwner()
+): Promise<StoredDocumentRecord | null> {
   const docId = resolveMigratedDocumentId(id);
   if (hasActiveClientSession()) {
+    const holder = holdDocuments(owner);
     try {
       const doc = await fetchServerDocument(docId);
-      refreshLocalDocument(doc);
+      if (holder.isCurrent()) refreshLocalDocument(doc);
       return doc;
     } catch {
       // Fall through to local mirror
     }
   }
-  return getLocalDocuments().find((d) => d.id === docId) ?? null;
+  return getLocalDocuments(owner.scope()).find((d) => d.id === docId) ?? null;
 }
-
-export async function createWorkspaceDocument(params: {
-  docType: 'resume' | 'cover_letter';
-  title: string;
-  templateId?: string;
-  linkedResumeId?: string | null;
-  designConfig?: DesignConfig;
-  content: CvContent | CoverLetterContent;
-}): Promise<StoredDocumentRecord> {
-  const slug = makeSlug(params.title);
-  await ensureSession();
-
-  if (hasActiveClientSession()) {
-    const wasRegistered = hasRegisteredSession();
-    const requestBody = {
-      docType: params.docType,
-      linkedResumeId: params.linkedResumeId ?? null,
-      title: params.title,
-      slug,
-      templateId: params.templateId ?? 'harvard-ats-clean',
-      designConfig: params.designConfig ?? {},
-      content: params.content,
-    };
-    // One key per user action: the 401 re-send and the transport retry reuse it.
-    const idempotencyKey = crypto.randomUUID();
-    try {
-      const created = await apiClient<StoredDocumentRecord>('/documents', {
-        method: 'POST',
-        headers: { 'Idempotency-Key': idempotencyKey },
-        body: requestBody,
-      });
-      return upsertLocalDocument(created);
-    } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 401 && !wasRegistered) {
-          await ensureSession();
-          if (hasActiveClientSession()) {
-            const retried = await apiClient<StoredDocumentRecord>('/documents', {
-              method: 'POST',
-              headers: { 'Idempotency-Key': idempotencyKey },
-              body: requestBody,
-            });
-            return upsertLocalDocument(retried);
-          }
-        }
-        throw err;
-      }
-      // Fall through to local mirror only when network is offline
-    }
-  }
-
-  const now = new Date().toISOString();
-  const user = readClientUserCookie();
-  const localDoc: StoredDocumentRecord = {
-    id: crypto.randomUUID(),
-    docType: params.docType,
-    ownerUsername: user?.username || 'guest',
-    linkedResumeId: params.linkedResumeId ?? null,
-    title: params.title,
-    slug,
-    templateId: params.templateId ?? 'harvard-ats-clean',
-    status: 'draft',
-    atsScore: null,
-    designConfig: params.designConfig,
-    content: params.content,
-    isPublic: false,
-    hasSharePassword: false,
-    viewCount: 0,
-    downloadCount: 0,
-    deletedAt: null,
-    createdAt: now,
-    updatedAt: now,
-    localEdit: { serverUpdatedAt: null },
-  };
-  return upsertLocalDocument(localDoc);
-}
-
-export type WorkspaceDocumentPatch = Partial<{
-  title: string;
-  slug: string;
-  templateId: string;
-  status: 'draft' | 'published' | 'archived';
-  atsScore: number | null;
-  designConfig: DesignConfig;
-  content: CvContent | CoverLetterContent;
-  isPublic: boolean;
-  sharePassword: string;
-  /** The server version the change is based on; null: compare, but no version is known. */
-  expectedUpdatedAt: string | null;
-}>;
 
 export interface DocumentSaveResult {
   document: StoredDocumentRecord | null;
@@ -304,11 +180,6 @@ export interface DocumentSaveResult {
 
 export interface DocumentSaveOptions {
   keepalive?: boolean;
-  /**
-   * For a caller that lets the server take the change unchecked: the server version it was made
-   * on, remembered when the change stays in this browser.
-   */
-  basedOn?: string;
 }
 
 /** Saves a change and says where it ended up. Rejects when the server refuses it. */
@@ -317,9 +188,15 @@ export async function saveWorkspaceDocument(
   patch: WorkspaceDocumentPatch,
   options?: DocumentSaveOptions
 ): Promise<DocumentSaveResult> {
+  const owner = createWorkOwner();
   // The unload/keepalive path must fire immediately; never await a session refresh there.
   if (!options?.keepalive) await ensureSession();
-  const move = findDocumentMove(id);
+  checkAuthor(owner);
+  let move = findDocumentMove(id);
+  if (!move && !options?.keepalive && isSentElsewhere(id) && !getLocalDocuments().some((d) => d.id === id)) {
+    move = await waitForDocumentMove(id);
+    checkAuthor(owner);
+  }
   const targetId = move?.to ?? id;
   // A timestamp known for the old id says nothing about the imported copy; its own one does.
   const change =
@@ -327,31 +204,46 @@ export async function saveWorkspaceDocument(
       ? { ...patch, expectedUpdatedAt: move.updatedAt }
       : patch;
   const savesContent = patch.content !== undefined;
-  const saveNumber = savesContent ? ++contentSaves : 0;
-  if (savesContent) lastContentSave.set(targetId, saveNumber);
-  const isNewest = () => lastContentSave.get(targetId) === saveNumber;
-  const workspace = workspaceStamp();
+  const isNewest = savesContent ? startContentSave(targetId) : () => false;
+  const holder = holdDocuments(owner);
   const keepLocally = (): { document: StoredDocumentRecord | null; stored: boolean } => {
-    if (workspaceStamp() !== workspace) return { document: null, stored: false };
-    const docs = getLocalDocuments();
+    const scope = holder.scope();
+    // A smaller change is not worth keeping for somebody who is gone.
+    if (!scope || (!savesContent && !holder.isCurrent())) return { document: null, stored: false };
+    const docs = getLocalDocuments(scope);
     const existing = docs.find((d) => d.id === targetId);
-    const basedOn = move ? undefined : options?.basedOn;
-    const next = applyUnsentPatch(
-      targetId,
-      existing,
-      basedOn && change.expectedUpdatedAt === undefined
-        ? { ...change, expectedUpdatedAt: basedOn }
-        : change
-    );
+    const next = applyUnsentPatch(targetId, existing, change);
     if (!next) return { document: null, stored: false };
     const stored = saveLocalDocuments(
-      existing ? docs.map((d) => (d === existing ? next : d)) : [next, ...docs]
+      existing ? docs.map((d) => (d === existing ? next : d)) : [next, ...docs],
+      scope
     );
     if (!savesContent) patchUnsentDraft(existing, next, patch);
     return { document: next, stored };
   };
   const hasSession = hasActiveClientSession();
   let httpStatus: number | null = null;
+  const mine = hasSession ? getLocalDocuments().find((d) => d.id === targetId) : undefined;
+  if (mine && isOnlyHere(mine)) {
+    // Kept first, so that it is what gets sent. A page that closes has no time for a new document.
+    const kept = keepLocally();
+    try {
+      const sent = options?.keepalive ? null : await sendNewDocument(targetId, owner);
+      const document = sent && getLocalDocuments().find((d) => d.id === sent.to);
+      // Another tab can have sent it, or put its list over this one, without this change.
+      if (document && kept.document && !isSameText(document, kept.document)) {
+        return saveWorkspaceDocument(id, patch, options);
+      }
+      if (document) {
+        const source = document.localEdit ? 'local' : 'server';
+        return { document, documentId: sent.to, source, stored: true, hasSession, httpStatus };
+      }
+    } catch (err) {
+      if (!isUnanswered(err)) throw err;
+      if (err instanceof ApiError) httpStatus = err.status;
+    }
+    return { documentId: targetId, source: 'local', hasSession, httpStatus, ...kept };
+  }
   if (hasSession) {
     try {
       const updated = await apiClient<StoredDocumentRecord>(
@@ -365,7 +257,7 @@ export async function saveWorkspaceDocument(
           keepalive: options?.keepalive,
         }
       );
-      if (workspaceStamp() === workspace) {
+      if (holder.isCurrent()) {
         // Sending the content sends every unsent change with it.
         if (savesContent && isNewest()) upsertLocalDocument(updated);
         // An older save that lands late says nothing about the edit made after it.
@@ -402,80 +294,23 @@ export async function saveWorkspaceDocument(
   return { ...local, ...keepLocally() };
 }
 
-export async function updateWorkspaceDocument(
+/**
+ * Stores the score of a CV and nothing else: no edit is kept here when it fails. The server
+ * refuses it when the CV has changed since `expectedUpdatedAt`. Returns the new version.
+ */
+export async function saveDocumentScore(
   id: string,
-  patch: WorkspaceDocumentPatch,
-  options?: DocumentSaveOptions
-): Promise<StoredDocumentRecord | null> {
-  return (await saveWorkspaceDocument(id, patch, options)).document;
-}
-
-export async function softDeleteWorkspaceDocument(id: string): Promise<void> {
-  await ensureSession();
-  if (hasActiveClientSession()) {
-    try {
-      await apiClient(`/documents/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    } catch {
-      // Mirror deletion locally even if offline
-    }
-  }
-  const now = new Date().toISOString();
-  saveLocalDocuments(
-    getLocalDocuments().map((d) => (d.id === id ? { ...d, deletedAt: now, updatedAt: now } : d))
-  );
-}
-
-export async function restoreWorkspaceDocument(id: string): Promise<void> {
-  await ensureSession();
-  if (hasActiveClientSession()) {
-    try {
-      await apiClient(`/documents/${encodeURIComponent(id)}/restore`, { method: 'POST' });
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        throw err;
-      }
-      // Mirror restore locally even if offline
-    }
-  }
-  const now = new Date().toISOString();
-  saveLocalDocuments(
-    getLocalDocuments().map((d) => (d.id === id ? { ...d, deletedAt: null, updatedAt: now } : d))
-  );
-}
-
-export async function duplicateWorkspaceDocument(id: string): Promise<StoredDocumentRecord | null> {
-  await ensureSession();
-  if (hasActiveClientSession()) {
-    try {
-      const dup = await apiClient<StoredDocumentRecord>(
-        `/documents/${encodeURIComponent(id)}/duplicate`,
-        { method: 'POST', headers: { 'Idempotency-Key': crypto.randomUUID() } }
-      );
-      return upsertLocalDocument(dup);
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        throw err;
-      }
-      // Fall through to local mirror
-    }
-  }
-
-  const orig = getLocalDocuments().find((d) => d.id === id);
-  if (!orig) return null;
-  const now = new Date().toISOString();
-  const copyTitle = `${orig.title} (Copy)`;
-  return upsertLocalDocument({
-    ...orig,
-    id: crypto.randomUUID(),
-    title: copyTitle,
-    slug: makeSlug(copyTitle),
-    isPublic: false,
-    viewCount: 0,
-    downloadCount: 0,
-    createdAt: now,
-    updatedAt: now,
-    localEdit: { serverUpdatedAt: null },
+  atsScore: number,
+  expectedUpdatedAt: string
+): Promise<string | null> {
+  const holder = holdDocuments(createWorkOwner());
+  const answer = await apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    body: { atsScore, expectedUpdatedAt },
   });
+  if (!holder.isCurrent()) return null;
+  refreshLocalDocument(answer);
+  return answer.updatedAt;
 }
 
 export async function restoreDocumentVersionRemote(
@@ -487,12 +322,4 @@ export async function restoreDocumentVersionRemote(
     { method: 'POST' }
   );
   return refreshLocalDocument(restored);
-}
-
-export async function fetchDocumentVersionsRemote(docId: string): Promise<CvVersionSnapshot[]> {
-  const data = await apiClient<{ items: CvVersionSnapshot[] }>(
-    `/documents/${encodeURIComponent(docId)}/versions`,
-    { cache: 'no-store' }
-  );
-  return Array.isArray(data.items) ? data.items : [];
 }

@@ -28,6 +28,7 @@
     "signOut": "ログアウト",
     "sharedPcMode": "共有PCモード",
     "sharedPcActiveHint": "このブラウザセッション内のみ一時保存",
+    "sharedPcUnchanged": "ブラウザがデータを保存できなかったため、共有PCモードを切り替えられませんでした。設定とデータは元のままです。",
     "clearGuestSession": "ゲストデータを消去",
     "clearGuestConfirm": "この端末にあるゲストの履歴書、カバーレター、応募情報がすべて消去されます。元に戻すことはできません。",
     "more": "その他",
@@ -43,19 +44,15 @@
     "clearGuestTitle": "ゲストデータを消去しますか？",
     "confirmEmailNotice": "メールアドレスはまだ確認されていません。",
     "confirmEmailAction": "確認する",
-    "confirmEmailDismiss": "お知らせを閉じる"
+    "confirmEmailDismiss": "お知らせを閉じる",
+    "guestWorkKept": "別のタブでログインし、ゲストデータを引き継ぎました。ここで開いている内容は、今後そのアカウントに保存されます。",
+    "guestWorkDeleted": "別のタブでゲストデータがこのブラウザから削除されたため、ここで開いている内容はもう保存できません。必要な場合はダウンロードしてください。"
   },
   "snackbar": {
     "regionLabel": "通知"
   },
   "footer": {
     "company": "EzCV · ATS 履歴書ビルダー",
-    "signupLabel": "ATS 履歴書の書き方とアップデートを受け取る",
-    "placeholder": "メールアドレス",
-    "subscribeAria": "登録する",
-    "subscribedMessage": "登録が完了しました。ありがとうございます！",
-    "invalidEmailMessage": "有効なメールアドレスを入力してください。",
-    "failedMessage": "エラーが発生しました。もう一度お試しください。",
     "socialAria": "ナビゲーション",
     "github": "GitHub"
   },
@@ -64,22 +61,19 @@
     "createAccount": "アカウント登録",
     "noAccount": "アカウントをお持ちでないですか？",
     "hasAccount": "すでにアカウントをお持ちですか？",
-    "guestUpgradeTitle": "現在の下書きデータを保持",
-    "guestUpgradeNotice": "ゲストモードで作成した履歴書や連携設定は、新しいアカウントに自動で引き継がれます。",
     "rememberMe": "ログイン状態を保持",
     "rememberMeHint": "共有のパソコンではチェックしないでください。ブラウザを閉じると自動でログアウトします。",
-    "mergeBoth": "作成中の履歴書・送付状 {docs} 件と応募記録 {apps} 件を残す",
-    "mergeDocs": "作成中の履歴書・送付状 {docs} 件を残す",
-    "mergeApps": "応募記録 {apps} 件を残す",
-    "mergeMoved": "ログイン後、アカウントに移されます。",
-    "mergeDiscarded": "チェックを外すと、ゲストで作成したデータはログイン時に削除されます。",
+    "mergeKeep": "{items}を残す",
+    "guestCvs": "履歴書 {count, plural, other {# 件}}",
+    "guestLetters": "カバーレター {count, plural, other {# 件}}",
+    "guestApplications": "応募情報 {count, plural, other {# 件}}",
+    "mergeMoved": "あなたのアカウントに移されます。",
+    "mergeDiscarded": "ゲストで作成したデータは削除され、元に戻せません。",
     "mergeUnknown": "ゲストで作成したデータを残す",
     "mergeUnknownHint": "ゲストのデータを確認できませんでした。チェックしたままにすると、アカウントへの移行を試みます。",
-    "mergeAsk": "上のゲストデータに関する選択を確認してから、もう一度ログインを押してください。",
-    "mergeUnreachable": "現在ゲストのデータに接続できません。このままログインすると、データはゲストのまま残る可能性があります。もう一度ログインを押すと、再試行して続行します。",
-    "guestEnded": "ゲストの利用期限が切れたため、データをアカウントに移せません。ログインやアカウント作成はそのまま行えます。",
-    "upgradeUnsure": "ゲストのデータに接続できないため、新しいアカウントに引き継がれない可能性があります。もう一度アカウント作成を押すか、このまま作成してください。",
-    "createAnyway": "このまま作成する"
+    "mergeAsk": "上のゲストデータに関する選択を確認してから、もう一度「{action}」を押してください。",
+    "mergeUnreachable": "現在ゲストのデータに接続できません。このまま続けると、データがアカウントに移されない可能性があります。もう一度「{action}」を押すと、再試行して続行します。",
+    "guestEnded": "ゲストの利用期限が切れました。残せるのは、このブラウザにまだ保存されている内容だけです。"
   },
   "languageSwitcher": {
     "ariaLabel": "表示言語を選択",
@@ -106,15 +100,8 @@
     "coverLetterDesc": "履歴書とデザインを揃えたカバーレターを作成し、そのまま PDF 出力。"
   },
   "general": {
-    "savedLocally": "ローカル保存済み",
-    "saving": "保存中...",
-    "history": "履歴",
-    "exportPdf": "PDF 出力",
     "cancel": "キャンセル",
-    "confirm": "確定",
-    "back": "戻る",
     "loading": "読み込み中...",
-    "atsScore": "ATS スコア",
     "notFound": "ページが見つかりません。",
     "pageError": "このページでエラーが発生しました。",
     "builderError": "履歴書エディターでエラーが発生しました。",
@@ -125,86 +112,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "セージ",
-      "subtitle": "写真付きモスグリーンのサイドバー",
-      "description": "ページ全高のモスグリーンのサイドバー、明るい写真ブロック、アイコン付き連絡先、ピル型の見出し。",
       "bestFor": "マーケティング、コンテンツ、広報"
     },
     "photo-navy": {
       "name": "ネイビー",
-      "subtitle": "スキルバー付きネイビーのサイドバー",
-      "description": "写真・キャリア目標・スキルバーを載せたネイビーのサイドバー。本文の見出しには丸いバッジ。",
       "bestFor": "ITサポート、運用、総務"
     },
     "photo-teal": {
       "name": "ティール",
-      "subtitle": "大きな写真と星評価のティールのサイドバー",
-      "description": "大きな正方形の写真とラベル付き連絡先のティールのサイドバー。大きな大文字の氏名、塗りの見出しバー、星評価。",
       "bestFor": "営業、事業開発、アカウント管理"
     },
     "photo-elegant": {
       "name": "エレガント",
-      "subtitle": "細い区切り線の白い2カラム",
-      "description": "丸い写真、カラム間の細いアクセント線、セクション間の極細罫線の白いページ。",
       "bestFor": "営業、顧客対応、事務職"
     },
     "photo-band": {
       "name": "カラーバンド",
-      "subtitle": "写真が重なるカラーバンドのヘッダー",
-      "description": "氏名と肩書きの全幅カラーバンド、その縁に重なる丸い写真、下に濃色のサイドバー。",
       "bestFor": "IT、テクニカルサポート、運用"
     },
     "photo-single": {
       "name": "写真付き1カラム",
-      "subtitle": "1カラム、写真、1行の連絡先",
-      "description": "写真、アクセントカラーの氏名、生年月日を含む1行の連絡先の1カラム。このセットで最も解析しやすい。",
       "bestFor": "経理、財務、総務"
     },
     "photo-blush": {
       "name": "ブラッシュ",
-      "subtitle": "スキルチップ付き淡いピンクのサイドバー",
-      "description": "濃い文字のパステルピンクのサイドバー、白縁の丸い写真、チップ表示のスキル。",
       "bestFor": "人事、採用、総務"
     },
     "photo-sunrise": {
       "name": "ビビッドオレンジ",
-      "subtitle": "写真付きの鮮やかなオレンジのヘッダー",
-      "description": "丸い写真と連絡先を載せた全幅のオレンジのヘッダー。細いアクセント線で区切られた白い2カラム。",
       "bestFor": "カスタマーサービス、販売、小売"
     },
     "photo-burgundy": {
       "name": "バーガンディ",
-      "subtitle": "セリフ書体と右側のバーガンディのサイドバー",
-      "description": "右側のバーガンディのサイドバー、角丸の写真、セリフの氏名と見出し、ヘッダー下の二重線。",
       "bestFor": "経理、監査、法務、銀行"
     },
     "photo-timeline": {
       "name": "タイムライン",
-      "subtitle": "職歴タイムライン付きの1カラム",
-      "description": "写真付きヘッダーの1カラム。職歴はドット付きの縦タイムライン。",
       "bestFor": "マーケティング、プロジェクト調整、イベント"
     },
     "photo-graduate": {
       "name": "新卒向け",
-      "subtitle": "明るいサイドバー、学歴を先頭に",
-      "description": "写真とスキルチップの明るい青のサイドバー。付属サンプルは学歴・活動・インターンを先に配置。",
       "bestFor": "学生、新卒、インターン"
     },
     "photo-lavender": {
       "name": "ラベンダー",
-      "subtitle": "2種の太さの氏名と淡いラベンダーのサイドバー",
-      "description": "2種の太さの氏名と右側の丸い写真のヘッダー。連絡先と評価ドットを載せた淡いラベンダーのサイドバー。",
       "bestFor": "グラフィックデザイン、UI/UX、クリエイティブ職"
     },
     "photo-minimal": {
       "name": "ミニマル",
-      "subtitle": "グレーと黒、中央の小さな写真",
-      "description": "グレーと黒のみ。字間を広げた氏名の上に小さな中央写真、狭い左カラム。",
       "bestFor": "IT、エンジニアリング、あらゆる正式な応募"
     },
     "photo-twotone": {
       "name": "ツートーン",
-      "subtitle": "斜めに分かれた2色のヘッダー",
-      "description": "斜線で分かれた2色のヘッダー、白縁の丸い写真、右側の明るいサイドバー。",
       "bestFor": "IT、プロダクト、プロジェクト管理"
     },
     "features": {

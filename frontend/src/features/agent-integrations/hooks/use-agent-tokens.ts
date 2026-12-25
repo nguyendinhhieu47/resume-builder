@@ -69,8 +69,8 @@ function useAgentTokens(endpoint: '/me/tokens' | '/agent/pairings', onSignedOut?
 
   const create = useCallback(
     async (body: object): Promise<IssuedAgentToken> => {
-      if (needsGuestSession(endpoint)) await ensureSession();
       try {
+        if (needsGuestSession(endpoint)) await ensureSession();
         const issued = await apiClient(endpoint, {
           method: 'POST',
           body,

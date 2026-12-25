@@ -2,6 +2,8 @@ type Texts = Readonly<Record<string, string>>;
 
 type Add = (entryId: string, keyword: string) => void;
 
+export type PendingKeywords = ReturnType<typeof createPendingKeywords>;
+
 interface Options {
   add: Add;
   onChange: (texts: Texts) => void;
@@ -56,6 +58,12 @@ export function createPendingKeywords({ add, onChange, later }: Options) {
     setText,
     add: addPending,
     addAll,
+    /** Throws the texts away: the work they belong to was cleared from this browser. */
+    forget: () => {
+      waiting.clear();
+      texts = {};
+      onChange(texts);
+    },
     leave: (entryId: string) => {
       if (press === 'panel') waiting.add(entryId);
       else addPending(entryId);

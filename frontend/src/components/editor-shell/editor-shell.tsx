@@ -2,13 +2,14 @@
 
 /** The frame of the CV builder and the cover letter builder. No React Aria. */
 
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 
 import { NavigationBar, type NavigationBarProps } from '@/components/navigation-bar';
 import { NavigationRail, type NavigationItem } from '@/components/navigation-rail';
 
 import { BackLink, type EditorBack } from './back-link';
 import { SplitPane } from './split-pane';
+import { usePressHold } from './use-press-hold';
 import styles from './editor-shell.module.css';
 
 export interface EditorMode<Id extends string> {
@@ -60,6 +61,9 @@ export function EditorShell<Id extends string>({
   splitterLabel,
   mobileFab,
 }: EditorShellProps<Id>) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  usePressHold(rootRef);
+
   const items = (short: boolean): NavigationItem[] =>
     modes.map(({ id, label, shortLabel, icon }) => ({
       id,
@@ -69,7 +73,7 @@ export function EditorShell<Id extends string>({
     }));
 
   return (
-    <div className={styles.shell}>
+    <div ref={rootRef} className={styles.shell}>
       <NavigationRail
         className={styles.rail}
         aria-label={modesLabel}

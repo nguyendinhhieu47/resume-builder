@@ -9,6 +9,7 @@ import { RichTooltip } from '@/components/tooltip';
 import { getIndustryCopy } from '@/lib/resume-presets';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { useFluencyLevels } from '../../hooks/use-fluency-levels';
 import { getEntryRows, rowAfterRemoval, type EntryRow } from '../../lib/entry-rows';
 import { AwardsForm } from './awards-form';
 import { BasicsForm } from './basics-form';
@@ -17,6 +18,7 @@ import { EditorEntryList } from './editor-entry-list';
 import { EditorSectionList } from './editor-section-list';
 import { EducationForm } from './education-form';
 import { ExperienceForm } from './experience-form';
+import type { EntryFormProps } from './form-types';
 import { InterestsForm } from './interests-form';
 import { LanguagesForm } from './languages-form';
 import { PanelHeader } from './panel-header';
@@ -35,7 +37,7 @@ interface EditorPanelProps {
   builder: UseCvBuilderReturn;
 }
 
-const FORMS: Record<BodySectionId, ComponentType<{ builder: UseCvBuilderReturn; embedded: true; entryId: string }>> = {
+const FORMS: Record<BodySectionId, ComponentType<EntryFormProps>> = {
   experience: ExperienceForm,
   education: EducationForm,
   skills: SkillsForm,
@@ -56,6 +58,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const locale = useLocale();
   const t = useTranslations('workbench.sections');
   const tBasics = useTranslations('workbench.basics');
+  const levels = useFluencyLevels();
   const sections = useSections(builder);
   const openEntries = useOpenEntries(builder);
   const removeEntry = useEntryRemoval(builder);
@@ -89,7 +92,8 @@ export function EditorPanel({ builder }: EditorPanelProps) {
 
   useRevealSelection(rootRef, builder);
 
-  const rowsOf = (id: BodySectionId) => getEntryRows(cv.content, id, { locale, present: t('present') });
+  const levelOf = (fluency: string) => levels.find(({ id }) => id === fluency)?.label ?? '';
+  const rowsOf = (id: BodySectionId) => getEntryRows(cv.content, id, { locale, present: t('present'), levelOf });
 
   const focusCard = (id: string | undefined) => {
     const card = id ? rootRef.current?.querySelector(`[data-entry-id="${CSS.escape(id)}"]`) : null;
@@ -170,7 +174,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
               />
             }
           />
-          <BasicsForm builder={builder} embedded focusProfiles={selection?.kind !== 'header'} />
+          <BasicsForm builder={builder} focusProfiles={selection?.kind !== 'header'} />
         </>
       );
     }
@@ -205,7 +209,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
             openEntries={openEntries}
             untitledLabel={t('drillUntitled')}
             onRemove={(entry) => remove(view, entries.indexOf(entry), entry)}
-            renderForm={(entryId) => <Form builder={builder} embedded entryId={entryId} />}
+            renderForm={(entryId) => <Form builder={builder} entryId={entryId} />}
           />
         ) : (
           <div className={styles.empty}>

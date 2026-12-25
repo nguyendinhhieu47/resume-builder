@@ -20,13 +20,6 @@ export const rect = (x: number, y: number, w: number, h: number): string =>
 export const slant = (x1: number, y1: number, x2: number, y2: number, t: number): string =>
   "M" + f(x1) + " " + f(y1) + "H" + f(x1 + t) + "L" + f(x2 + t) + " " + f(y2) + "H" + f(x2) + "Z"
 
-/** Closed polygon from [x, y, x, y, …]. */
-export const poly = (pts: number[]): string => {
-  let d = ""
-  for (let i = 0; i + 1 < pts.length; i += 2) d += (i ? "L" : "M") + f(pts[i]) + " " + f(pts[i + 1])
-  return d + "Z"
-}
-
 const at = (cx: number, cy: number, rx: number, ry: number, deg: number): string => {
   const a = (deg * Math.PI) / 180
   return f(cx + rx * Math.cos(a)) + " " + f(cy + ry * Math.sin(a))

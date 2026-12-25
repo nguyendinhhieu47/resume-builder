@@ -5,6 +5,8 @@
 
 import type { CvContent, CvDetail, DesignConfig } from '@/contracts/cv.contract';
 
+import { withHiddenEndDates } from './ai-content.ts';
+
 /** The design of a CV that has none of its own yet. */
 export const DESIGN_BASE = { paperSize: 'a4', fontSize: 10.5, lineHeight: 0.62, marginMm: 16 } as const;
 
@@ -32,7 +34,7 @@ export function applyContentPatchToCv(
     }
 
     if (val !== undefined) {
-      nextContent[key] = val;
+      nextContent[key] = withHiddenEndDates(prevContent[key as keyof CvContent], val);
     }
   }
 

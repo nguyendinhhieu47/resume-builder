@@ -32,10 +32,10 @@ interface ShareDialogProps {
   /** A change of the document is on its way. */
   isBusy: boolean;
   onClose: () => void;
-  /** Resolves to the stored document, or `null` when the page is being left; throws translated errors. */
+  /** Resolves to the stored document, or `null` when the list is being left; throws translated errors. */
   onSave: (id: string, patch: SharePatch) => Promise<StoredDocumentRecord | null>;
-  /** Gets the document as the server has it, read when the dialog asks. */
-  onRead: (doc: StoredDocumentRecord) => void;
+  /** Reads the document as the server has it. */
+  read: (id: string) => Promise<StoredDocumentRecord>;
   onSignedOut: () => void;
 }
 
@@ -55,9 +55,9 @@ function markNotACredential(input: HTMLInputElement | HTMLTextAreaElement | null
   input.setAttribute('data-form-type', 'other');
 }
 
-export function ShareDialog({ doc, username, isBusy, onClose, onSave, onRead, onSignedOut }: ShareDialogProps) {
+export function ShareDialog({ doc, username, isBusy, onClose, onSave, read, onSignedOut }: ShareDialogProps) {
   const t = useTranslations('workspace.dashboard');
-  const { sharing, check, confirm, recheck } = useShareState(doc.id, isBusy, onRead, onSignedOut);
+  const { sharing, check, confirm, recheck } = useShareState(doc.id, isBusy, read, onSignedOut);
   const [password, setPassword] = useState('');
   const [isPasswordUnlocked, setPasswordUnlocked] = useState(false);
   const [error, setError] = useState<{ at: Place; text: string } | null>(null);

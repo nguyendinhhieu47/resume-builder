@@ -1,14 +1,12 @@
 /* ============================================================
-   GLOBALS — Reset, Base Styles, Utility Classes
+   GLOBALS — Reset and Base Styles
    Imports the tokens first
    ============================================================ */
 
 @import './tokens.generated.css';
 @import './tokens.css';
-@import './legacy-bridge.css';
 @import './status.css';
 @import './motion.css';
-@import './components.css';
 
 /* ── PDF-Matched @font-face declarations for 1:1 inline overlay typography ── */
 @font-face {
@@ -118,13 +116,13 @@ html {
 body {
   font-family: var(--md-sys-typescale-font-plain);
   font-variation-settings: var(--md-sys-typescale-roundness);
-  font-weight: var(--p-fw-regular);
-  font-size: var(--p-fs-base);
-  line-height: var(--p-lh-normal);
-  color: var(--text-primary);
-  background-color: var(--bg-primary);
-  transition: background-color var(--p-dur-normal) var(--p-ease-out),
-              color var(--p-dur-normal) var(--p-ease-out);
+  font-weight: var(--md-sys-typescale-body-large-weight);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: 1.5;
+  color: var(--md-sys-color-on-surface);
+  background-color: var(--md-sys-color-surface);
+  transition: background-color 250ms var(--md-sys-motion-easing-standard),
+              color 250ms var(--md-sys-motion-easing-standard);
   overflow-x: hidden;
 }
 
@@ -177,8 +175,8 @@ button {
 }
 
 select option {
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
 }
 
 ::selection {
@@ -190,89 +188,25 @@ select option {
 /* ── Base Typography ────────────────────────────────────────── */
 h1, h2, h3, h4, h5, h6 {
   font-weight: var(--md-sys-typescale-headline-large-weight);
-  line-height: var(--p-lh-tight);
-  letter-spacing: var(--p-ls-tight);
+  line-height: 1.2; /* lower clips Vietnamese diacritics */
+  letter-spacing: -0.025em;
 }
 
 h1, h2 {
   font-weight: var(--md-sys-typescale-display-large-weight);
 }
 
-h1 { font-size: var(--p-fs-hero); }
-h2 { font-size: var(--p-fs-4xl);  }
-h3 { font-size: var(--p-fs-3xl);  }
-h4 { font-size: var(--p-fs-2xl);  }
-h5 { font-size: var(--p-fs-xl);   }
-h6 { font-size: var(--p-fs-lg);   }
+h1 { font-size: 3.75rem; }
+h2 { font-size: 3rem; }
+h3 { font-size: 2.25rem; }
+h4 { font-size: 1.875rem; }
+h5 { font-size: 1.5rem; }
+h6 { font-size: 1.25rem; }
 
 p {
-  color: var(--text-secondary);
-  line-height: var(--p-lh-relaxed);
+  color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.65;
 }
-
-.mono-label {
-  font-family: var(--p-font-mono);
-  font-size: var(--p-fs-xs);
-  font-weight: var(--p-fw-medium);
-  letter-spacing: var(--p-ls-caps);
-  text-transform: uppercase;
-  color: var(--text-tertiary);
-}
-
-
-/* ── Layout Container ───────────────────────────────────────── */
-.container {
-  width: 100%;
-  max-width: var(--p-max-width);
-  margin-left: auto;
-  margin-right: auto;
-  padding-left: var(--p-sp-24);
-  padding-right: var(--p-sp-24);
-}
-
-.full-bleed {
-  width: 100%;
-  padding-left: 0;
-  padding-right: 0;
-}
-
-
-/* ── Section Header Bar (Clean Recruitment Section Pill) ─────── */
-.section-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  max-width: var(--p-max-width);
-  margin: 0 auto;
-  padding: var(--p-sp-12) var(--p-sp-24);
-  font-size: var(--p-fs-xs);
-  font-weight: var(--p-fw-semibold);
-  letter-spacing: var(--p-ls-caps);
-  text-transform: uppercase;
-  color: var(--p-violet-400);
-}
-
-.section-bar__left {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--p-sp-8);
-  padding: 6px 14px;
-  border-radius: var(--p-radius-full);
-  background-color: var(--md-sys-color-secondary-container);
-  border: 1px solid transparent;
-  color: var(--md-sys-color-on-secondary-container);
-}
-
-.section-bar__number {
-  color: inherit;
-  font-weight: var(--p-fw-bold);
-}
-
-.section-bar__divider {
-  color: var(--text-tertiary);
-  opacity: 0.5;
-}
-
 
 /* ── Clean Print Isolation Fallback ─────────────────────────── */
 @media print {
@@ -302,6 +236,13 @@ p {
   body:has(#cv-print-sheet) :not(:has(#cv-print-sheet), #cv-print-sheet, #cv-print-sheet *) {
     display: none !important;
   }
+  /* White paper in both themes: the colour of the app would show around and below the sheet. */
+  :root:has(#cv-print-sheet),
+  body:has(#cv-print-sheet),
+  body:has(#cv-print-sheet) :has(#cv-print-sheet) {
+    background: var(--ezcv-paper) !important;
+    transition: none !important;
+  }
   /* One printed page each, whatever the zoom and the paper: as large as fits, never cut or
      stretched. A little less than the full height, or rounding adds an empty page. */
   #cv-print-sheet {
@@ -311,6 +252,7 @@ p {
   #cv-print-sheet [data-pdf-page-index] > img {
     width: 100% !important;
     height: 99.5vh !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
   }
   #cv-print-sheet [data-pdf-page-index] > img {
@@ -331,25 +273,20 @@ p {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-primary);
-  border-radius: var(--p-radius-full);
+  background: var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-full);
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--border-hover);
+  background: var(--md-sys-color-outline);
 }
 
 
 /* ── Responsive ─────────────────────────────────────────────── */
 @media (max-width: 768px) {
-  h1 { font-size: var(--p-fs-4xl); }
-  h2 { font-size: var(--p-fs-3xl); }
-  h3 { font-size: var(--p-fs-2xl); }
-
-  .container {
-    padding-left: var(--p-sp-16);
-    padding-right: var(--p-sp-16);
-  }
+  h1 { font-size: 3rem; }
+  h2 { font-size: 2.25rem; }
+  h3 { font-size: 1.875rem; }
 }
 
 /* Phones and portrait tablets: iOS zooms the page into any text field whose font is

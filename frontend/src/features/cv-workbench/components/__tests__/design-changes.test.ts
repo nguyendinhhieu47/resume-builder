@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { DesignConfigSchema, type DesignConfig } from '../../../../contracts/cv.contract.ts';
 import { getDocumentPdfLabels } from '../../../../lib/pdf-engine/pdf-labels.ts';
 import { getTemplateSpec } from '../../../../lib/pdf-engine/template-specs.ts';
+import { resumeDraftFromChoice } from '../../../../lib/workspace/create-resume-draft.ts';
 import { RESUME_TEMPLATES } from '../../lib/templates.ts';
 import { isDesignDefault, patchDesign, resetDesign, restoreDesign } from '../design/design-changes.ts';
 
@@ -64,10 +65,12 @@ describe('resetDesign', () => {
     assert.deepEqual(reset, { ...own, ...kept });
   });
 
-  it('drops a heading that is only the default of a language, as the language goes back to automatic', () => {
-    const builtIn = getDocumentPdfLabels('ja').skills;
-    const reset = resetDesign(design({ documentLanguage: 'ja', sectionTitles: { skills: builtIn } }), spec);
-    assert.deepEqual(reset, own);
+  it('leaves the language and the headings alone: neither is part of how the sheet looks', () => {
+    const kept = {
+      documentLanguage: 'ja' as const,
+      sectionTitles: { skills: getDocumentPdfLabels('ja').skills },
+    };
+    assert.deepEqual(resetDesign(design({ fontSize: 12, ...structuredClone(kept) }), spec), { ...own, ...kept });
   });
 });
 
@@ -100,11 +103,24 @@ describe('isDesignDefault', () => {
     assert.equal(isDesignDefault(design({}), spec), true);
     assert.equal(isDesignDefault(design(own), spec), true);
     assert.equal(isDesignDefault(design({ industry: 'business', sectionTitles: { skills: 'x' } }), spec), true);
+    assert.equal(isDesignDefault(design({ documentLanguage: 'ja' }), spec), true);
     // No template is drawn from the stored line height.
     assert.equal(isDesignDefault(design({ lineHeight: 0.62 }), spec), true);
     assert.equal(isDesignDefault(design({ showAvatar: false }), spec), false);
     assert.equal(isDesignDefault(design({ marginMm: 16 }), spec), false);
     assert.equal(isDesignDefault(design({ paperSize: 'letter' }), spec), false);
+  });
+
+  it('is true for every new CV, whatever its template, language and start', () => {
+    for (const mode of ['blank', 'sample'] as const) {
+      for (const { id } of RESUME_TEMPLATES) {
+        const { designConfig } = resumeDraftFromChoice(
+          { mode, industry: 'business', docLang: 'ja', templateId: id },
+          { uiLocale: 'vi', blankTitle: 'CV', resumeCount: 0 },
+        );
+        assert.equal(isDesignDefault(designConfig, getTemplateSpec(id)), true, `${mode} ${id}`);
+      }
+    }
   });
 });
 
@@ -120,14 +136,10 @@ describe('restoreDesign', () => {
     });
   });
 
-  it('brings back the default headings the reset dropped, beside the ones typed since', () => {
-    const builtIn = getDocumentPdfLabels('ja').skills;
-    const before = design({ ...own, documentLanguage: 'ja', sectionTitles: { skills: builtIn } });
-    const current = design({ ...own, sectionTitles: { experience: 'Việc đã làm' } });
-    assert.deepEqual(restoreDesign(current, before, spec)?.sectionTitles, {
-      skills: builtIn,
-      experience: 'Việc đã làm',
-    });
+  it('keeps a language and headings that were changed since the reset', () => {
+    const before = design({ ...own, fontSize: 12, documentLanguage: 'ja' });
+    const since = { documentLanguage: 'ko' as const, sectionTitles: { experience: 'Việc đã làm' } };
+    assert.deepEqual(restoreDesign(design({ ...own, ...since }), before, spec), { ...own, fontSize: 12, ...since });
   });
 
   it('gives the current object back when the design is already there, so redo survives', () => {

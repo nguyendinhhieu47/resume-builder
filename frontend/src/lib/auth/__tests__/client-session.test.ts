@@ -1,43 +1,52 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { registerSourceResolver, withBrowser } from '../../workspace/__tests__/browser-env.ts';
+import { resolveSourceImports, stubBrowser } from '../../workspace/__tests__/stub-browser.ts';
 
-registerSourceResolver();
-const { broadcastAccountChange, broadcastAuthEvent, subscribeAccountBroadcast, subscribeAuthBroadcast } =
-  await import('../client-session.ts');
+resolveSourceImports();
+const here = await import('../client-session.ts');
+const otherTab = (await import(`../client-session.ts?${'other-tab'}`)) as typeof here;
 
-/** Long enough for a BroadcastChannel message to arrive. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+/** Messages between channels arrive a little later. */
+const arrive = () => new Promise((resolve) => setTimeout(resolve, 50));
 
-async function heard(act: () => void) {
+type Test = Parameters<typeof stubBrowser>[0];
+
+/** What this tab hears while `action` runs. An open channel would keep the test from ending. */
+async function heardDuring(t: Test, action: () => void) {
+  stubBrowser(t);
+  Object.assign(window, { addEventListener: () => {}, removeEventListener: () => {} });
   const session: string[] = [];
   let account = 0;
-  await withBrowser('', async () => {
-    Object.assign(window, { addEventListener() {}, removeEventListener() {}, dispatchEvent() {} });
-    const stops = [subscribeAuthBroadcast((kind) => session.push(kind)), subscribeAccountBroadcast(() => account++)];
-    act();
-    await settle();
+  const stops = [
+    here.subscribeAuthBroadcast((kind) => session.push(kind)),
+    here.subscribeAccountBroadcast(() => account++),
+  ];
+  try {
+    action();
+    await arrive();
+  } finally {
     stops.forEach((stop) => stop());
-  });
+  }
   return { session, account };
 }
 
-function fromAnotherTab(kind: string) {
-  const channel = new BroadcastChannel('ezcv_auth');
-  channel.postMessage({ kind, ts: Date.now(), from: 'another-tab' });
-  channel.close();
-}
-
-test('the tab that signs out does not hear itself, which would send it to the sign-in page', async () => {
-  assert.deepEqual((await heard(() => broadcastAuthEvent('logout'))).session, []);
+test('the tab that signs out does not hear itself, which would send it to the sign-in page', async (t) => {
+  assert.deepEqual(await heardDuring(t, () => here.broadcastAuthEvent('logout')), { session: [], account: 0 });
 });
 
-test('a sign-out in another tab is heard', async () => {
-  assert.deepEqual((await heard(() => fromAnotherTab('logout'))).session, ['logout']);
+test('a tab hears what another one did', async (t) => {
+  assert.deepEqual(await heardDuring(t, () => otherTab.broadcastAuthEvent('logout')), { session: ['logout'], account: 1 });
 });
 
-test('an account change makes the other tabs read the account again and is no sign-in or sign-out', async () => {
-  assert.deepEqual(await heard(() => fromAnotherTab('account-changed')), { session: [], account: 1 });
-  assert.deepEqual(await heard(broadcastAccountChange), { session: [], account: 0 });
+test('news from a tab that still runs an older version is heard', async (t) => {
+  const old = new BroadcastChannel('ezcv_auth');
+  const heard = await heardDuring(t, () => old.postMessage({ kind: 'guest-reset', ts: 1 }));
+  old.close();
+  assert.deepEqual(heard.session, ['guest-reset']);
+});
+
+test('an account change makes the other tabs read the account again and is no sign-in or sign-out', async (t) => {
+  assert.deepEqual(await heardDuring(t, () => otherTab.broadcastAccountChange()), { session: [], account: 1 });
+  assert.deepEqual(await heardDuring(t, () => here.broadcastAccountChange()), { session: [], account: 0 });
 });

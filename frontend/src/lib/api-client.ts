@@ -10,9 +10,13 @@
 
 import { z } from 'zod';
 
+import { endedAccountId, rememberSender } from './auth/ended-session.ts';
 import { clientRefreshOutcome, type ClientRefreshOutcome } from './auth/refresh-failure.ts';
 import { backendApiUrl } from './backend-url.ts';
 import { RETRY_DELAYS_MS, defaultSleep, shouldRetry } from './retry-policy.ts';
+import { asGuestRequest } from './auth/session-lock.ts';
+import { isSigningIn } from './workspace/handover-note.ts';
+import { hasRegisteredSession } from './workspace/types.ts';
 
 export class ApiError extends Error {
   status: number;
@@ -48,6 +52,8 @@ export interface FetchOptions<T> extends Omit<RequestInit, 'body'> {
   mockData?: () => Promise<T>;
   timeoutMs?: number;
   skipAuthRefresh?: boolean;
+  /** Reads for the sign-in page, which are not in the way of a sign-in. */
+  duringSignIn?: boolean;
   /** Delay between retry attempts; injectable so tests do not wait. */
   sleep?: (ms: number) => Promise<void>;
   next?: {
@@ -63,31 +69,40 @@ function isMockEnabled(): boolean {
   return process.env.NEXT_PUBLIC_USE_MOCK === 'true' && process.env.NODE_ENV !== 'production';
 }
 
-const REFRESH_TIMEOUT_MS = 10000;
+/**
+ * Well over the 10 s in which the backend takes a used refresh token once more: giving up that
+ * soon and sending it again could end the session.
+ */
+const REFRESH_TIMEOUT_MS = 30_000;
+
+/** Somebody is signing in, and no guest may change the session they are about to get. */
+const isGuestInTheWay = () => !hasRegisteredSession() && isSigningIn();
 
 let refreshInFlight: Promise<ClientRefreshOutcome> | null = null;
+
+async function refresh(): Promise<ClientRefreshOutcome> {
+  // Asked again here: a guest's refresh may have waited for a sign-in to begin.
+  if (isGuestInTheWay()) return 'unavailable';
+  const res = await fetch('/api/auth/refresh', {
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    // The old refresh token is spent once this is sent, so leaving the page must not lose the answer.
+    keepalive: true,
+    signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+  });
+  const body = res.ok ? {} : await res.json().catch(() => ({}));
+  return clientRefreshOutcome(res.status, (body as { code?: unknown }).code);
+}
 
 /** Renews the access token; calls made while one is running share it. */
 export async function refreshClientSession(): Promise<ClientRefreshOutcome> {
   if (typeof window === 'undefined') return 'refused';
-  if (!refreshInFlight) {
-    refreshInFlight = fetch('/api/auth/refresh', {
-      method: 'POST',
-      credentials: 'include',
-      cache: 'no-store',
-      // The old refresh token is spent once this is sent, so leaving the page must not lose the answer.
-      keepalive: true,
-      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
-    })
-      .then(async (res) => {
-        const body = res.ok ? {} : await res.json().catch(() => ({}));
-        return clientRefreshOutcome(res.status, (body as { code?: unknown }).code);
-      })
-      .catch((): ClientRefreshOutcome => 'unavailable')
-      .finally(() => {
-        refreshInFlight = null;
-      });
-  }
+  refreshInFlight ??= (hasRegisteredSession() ? refresh() : asGuestRequest(refresh))
+    .catch((): ClientRefreshOutcome => 'unavailable')
+    .finally(() => {
+      refreshInFlight = null;
+    });
   return refreshInFlight;
 }
 
@@ -101,6 +116,7 @@ export async function apiClient<T>(
     mockData,
     timeoutMs = 10000,
     skipAuthRefresh = false,
+    duringSignIn = false,
     sleep = defaultSleep,
     headers,
     ...restConfig
@@ -112,6 +128,16 @@ export async function apiClient<T>(
   }
 
   const isBrowser = typeof window !== 'undefined';
+  if (isBrowser) endedAccountId();
+  if (isBrowser && !duringSignIn && !endpoint.startsWith('/auth/') && isGuestInTheWay()) {
+    // Not reachable for now: what was to be sent is kept here and sent by whoever has it then.
+    throw new ApiError(503, 'SIGNING_IN', 'Somebody is signing in');
+  }
+  const isSenderHere = rememberSender();
+  /** A request made by one person is never repeated in the name of another. */
+  const checkSender = () => {
+    if (!isSenderHere()) throw new ApiError(401, 'SESSION_CHANGED', 'Another account is signed in now');
+  };
   const requestHeaders = new Headers(headers);
   if (body !== undefined && !(body instanceof FormData)) {
     requestHeaders.set('Content-Type', 'application/json');
@@ -155,6 +181,7 @@ export async function apiClient<T>(
           shouldRetry({ method, networkError: true, hasIdempotencyKey, attempt })
         ) {
           await sleep(RETRY_DELAYS_MS[attempt]);
+          checkSender();
           continue;
         }
         throw err;
@@ -162,6 +189,7 @@ export async function apiClient<T>(
       if (shouldRetry({ method, status: response.status, networkError: false, hasIdempotencyKey, attempt })) {
         await response.body?.cancel().catch(() => {});
         await sleep(RETRY_DELAYS_MS[attempt]);
+        checkSender();
         continue;
       }
       return response;
@@ -180,6 +208,7 @@ export async function apiClient<T>(
     ) {
       const outcome = await refreshClientSession();
       if (outcome === 'refreshed') {
+        checkSender();
         response = await fetchWithRetry();
       } else if (outcome === 'unavailable') {
         // Not the 401: that reads as "signed out".

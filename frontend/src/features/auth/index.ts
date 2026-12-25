@@ -29,6 +29,8 @@ export type { ResendTimer } from './hooks/use-resend-timer';
 export { codeProblem } from './lib/auth-form';
 export { RESEND_WAIT_SECONDS } from './lib/resend-wait';
 
+export { LeaveAuthLink } from './components/leave-auth-link';
+
 export { loginAction, registerAction } from './actions/auth.action';
 export type {
   LoginActionParams,

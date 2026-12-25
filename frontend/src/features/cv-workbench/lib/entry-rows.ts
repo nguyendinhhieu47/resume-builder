@@ -8,6 +8,11 @@ interface PeriodWords {
   present: string;
 }
 
+interface RowWords extends PeriodWords {
+  /** The name of a language level such as `fluent`. */
+  levelOf: (fluency: string) => string;
+}
+
 interface Dates {
   startDate: string;
   endDate: string | null;
@@ -41,7 +46,7 @@ export interface EntryRow {
 }
 
 /** The entries of a section as the editor lists them. */
-export function getEntryRows(content: CvContent, sectionId: ListSectionId, words: PeriodWords): EntryRow[] {
+export function getEntryRows(content: CvContent, sectionId: ListSectionId, words: RowWords): EntryRow[] {
   const detailAt = (index: number, fallback: string): string => {
     switch (sectionId) {
       case 'experience': {
@@ -59,6 +64,8 @@ export function getEntryRows(content: CvContent, sectionId: ListSectionId, words
       case 'awards':
       case 'certifications':
         return join(fallback, formatDate(content[sectionId][index].date, words.locale));
+      case 'languages':
+        return words.levelOf(fallback);
       default:
         return fallback;
     }

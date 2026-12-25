@@ -1,6 +1,5 @@
 'use client';
 
-import type { MouseEvent } from 'react';
 import { BriefcaseBusiness, CircleCheck, Eye, LoaderCircle, Minimize2, Plus, Trash2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -78,25 +77,12 @@ function ContextChips({ builder, assistant }: { builder: UseCvBuilderReturn; ass
   );
 }
 
-/** Where EditorShell has its bottom bar. */
-const HAS_BOTTOM_BAR = '(max-width: 899px)';
-
-/**
- * The question field keeps the focus while a button of the panel is pressed. The shell hides the
- * bottom bar while someone types; bringing it back in the middle of a press would move the button
- * away from under the finger. In the capture phase, because React Aria stops the event.
- */
-function keepFieldFocus(event: MouseEvent) {
-  if (!(document.activeElement instanceof HTMLTextAreaElement) || !window.matchMedia(HAS_BOTTOM_BAR).matches) return;
-  if ((event.target as Element).closest('button, a')) event.preventDefault();
-}
-
 /** Chat with an AI that sees the open CV and proposes changes to it. */
 export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
   const assistant = useAiAssistant(builder);
 
   return (
-    <div className={styles.panel} onMouseDownCapture={keepFieldFocus}>
+    <div className={styles.panel}>
       <PanelHeader builder={builder} assistant={assistant} />
       <ContextChips builder={builder} assistant={assistant} />
       <ChatThread assistant={assistant} cv={builder.cv} hasJobPost={builder.targetJd.trim().length > 0} />

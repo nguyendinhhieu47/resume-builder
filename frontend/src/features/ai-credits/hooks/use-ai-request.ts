@@ -34,10 +34,10 @@ export function useAiRequest(): AiRequest {
     [base],
   );
 
-  const ask = useCallback<Ask>(async (path, body) => {
+  const ask = useCallback<Ask>(async (path, body, owner) => {
     setRunning(true);
     setFailure(null);
-    const answer = await askAi(path, body);
+    const answer = await askAi(path, body, owner);
     setRunning(false);
     if (!answer.ok) setFailure(answer.failure);
     return answer as never;

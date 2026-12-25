@@ -13,11 +13,11 @@ import {
 import { endSession } from '@/lib/auth/end-session';
 import { signOutBrowser } from '@/lib/auth/sign-out';
 import {
-  clearAllWorkspaceClientData,
-  clearGuestWorkspaceClientData,
+  clearWorkspaceFor,
   isSharedPcMode,
   setSharedPcMode,
 } from '@/lib/workspace-store';
+import { settleGuestWork } from '@/lib/workspace/guest-handover';
 
 import { workspaceAccount, type WorkspaceAccount } from './workspace-account';
 
@@ -26,7 +26,8 @@ type Router = ReturnType<typeof useRouter>;
 export interface WorkspaceSession {
   account: WorkspaceAccount;
   isSharedPc: boolean;
-  changeSharedPc(isShared: boolean): void;
+  /** `false` when the browser could not do it; the mode is then what it was. */
+  changeSharedPc(isShared: boolean): boolean;
   signOut(): Promise<void>;
   clearGuestSession(): Promise<void>;
 }
@@ -57,13 +58,14 @@ export function useWorkspaceSession(): WorkspaceSession {
   const [, reread] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {
-    if (user && !user.isAnonymous) clearGuestWorkspaceClientData();
+    // Not settled yet when another tab signed in, or when there was no room before.
+    settleGuestWork();
   }, [user]);
 
   useEffect(
     () =>
       subscribeAuthBroadcast((kind) => {
-        clearAllWorkspaceClientData();
+        clearWorkspaceFor(kind, { isElsewhere: true });
         if (kind === 'logout') {
           router.replace('/login');
           router.refresh();
@@ -78,8 +80,9 @@ export function useWorkspaceSession(): WorkspaceSession {
     account: workspaceAccount(user, isSharedPc),
     isSharedPc,
     changeSharedPc(isShared) {
-      setSharedPcMode(isShared);
+      const isChanged = setSharedPcMode(isShared);
       reread();
+      return isChanged;
     },
     async signOut() {
       await signOutBrowser();
@@ -88,7 +91,7 @@ export function useWorkspaceSession(): WorkspaceSession {
     },
     async clearGuestSession() {
       await endSession();
-      clearAllWorkspaceClientData();
+      clearWorkspaceFor('guest-reset');
       broadcastAuthEvent('guest-reset');
       openEmptyDashboard(router);
     },

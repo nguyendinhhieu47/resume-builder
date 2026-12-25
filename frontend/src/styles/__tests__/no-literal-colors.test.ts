@@ -59,10 +59,6 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'shows the approved mockup colours beside the generated ones',
     only: /hex: '#(3d5afe|dde1ff|d8f08f|ffdcb0|f2dbff|ebe9f2)'/g,
   },
-  'styles/components.css': {
-    reason: 'the alpha of a fading mask, not a visible colour',
-    only: /black (?:8|92)%/g,
-  },
   'features/cv-workbench/lib/templates.ts': {
     reason: 'CV template data: the colours of the document',
     only: /themeColor: '#[0-9a-f]{6}'|\(`#[0-9a-f]{6}`\)/g,
@@ -83,7 +79,6 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'white behind a transparent CV photo saved as JPEG',
     only: /ctx\.fillStyle = '#ffffff'/g,
   },
-  'components/ghost-fibers/': { reason: 'canvas effect with its own palette' },
 };
 
 interface Line {
@@ -174,9 +169,94 @@ test('no colour is written by hand outside the token files', () => {
 });
 
 test('no glass or prism styling is left', () => {
-  const leftovers = hits(
-    ({ text }, file) =>
-      !file.startsWith('components/ghost-fibers/') && /backdrop-filter|prism-/i.test(text),
-  );
-  assert.deepEqual(leftovers, []);
+  assert.deepEqual(hits(({ text }) => /backdrop-filter|prism-/i.test(text)), []);
+});
+
+// Deleted with the Material 3 relayout. AGENTS.md says what stands in for each.
+const OLD_DESIGN = new RegExp(
+  [
+    // Token names of the bridge, such as `--p-sp-8` or `--bg-primary`; not `.card--text-only`.
+    '(?<![\\w-])--(?:bg|text|border|signal|interactive|p|focus)-\\w',
+    // Global classes: `btn btn--primary`, `badge__icon`.
+    '(?<![\\w-])(?:btn|badge|tag|section-bar)(?:--|__)\\w',
+    // The blog has a `./category-icon` of its own.
+    '\\bCategoryIcon\\b|@/components/category-icon\\b',
+    '\\b(?:PillTabs|InfoTooltip|CrosshairCard|TelemetryBadge|GhostFibers|HeartbeatBar)\\b',
+    '\\b(?:pill-tabs|info-tooltip|crosshair-card|telemetry-badge|ghost-fibers|heartbeat-bar)\\b',
+  ].join('|'),
+);
+
+// Global classes with everyday names, which a CSS module may use as well (`styles.tag`).
+const OLD_CLASSES = ['btn', 'tag', 'mono-label', 'container', 'full-bleed', 'section-bar'];
+const OLD_SELECTOR = `\\.(?:${OLD_CLASSES.join('|')})(?![\\w-])`;
+const OLD_GLOBAL_RULE = new RegExp(OLD_SELECTOR);
+const OLD_RULE_IN_MODULE = new RegExp(`:global\\([^)]*${OLD_SELECTOR}`);
+
+/** The class names written as text after `className`, `class=`, `cx(` or `classList`, on the same line. */
+function globalClasses(line: string): string[] {
+  const value = line.match(/(?:\bclassName\b|\bclass=|\bcx\(|\bclassList\b)(.*)/)?.[1] ?? '';
+  // Not the key in `styles['tag']`, nor what something is compared with.
+  const text = value.replace(/(?:\[|[!=]==?\s*)(?:'[^']*'|"[^"]*")/g, '');
+  const templates = (text.match(/`[^`]*`/g) ?? []).map((part) => part.replace(/\$\{[^}]*\}/g, ' '));
+  return [...(text.match(/'[^']*'|"[^"]*"/g) ?? []), ...templates].flatMap((part) => part.slice(1, -1).split(/\s+/));
+}
+
+function usesOldClass(line: string, file: string): boolean {
+  if (file.endsWith('.module.css')) return OLD_RULE_IN_MODULE.test(line);
+  if (file.endsWith('.css')) return OLD_GLOBAL_RULE.test(line);
+  return globalClasses(line).some((name) => OLD_CLASSES.includes(name));
+}
+
+test('the check for the old design knows it from the new', () => {
+  for (const old of [
+    'gap: var(--p-sp-8);',
+    '--bg-primary: var(--md-sys-color-surface);',
+    'className="btn btn--primary"',
+    "cx('badge', isNew && 'badge--new')",
+    "import { PillTabs } from '@/components/pill-tabs';",
+    "import { CategoryIcon } from '@/components/category-icon';",
+  ]) {
+    assert.match(old, OLD_DESIGN);
+  }
+  for (const current of [
+    'color: var(--md-sys-color-on-surface);',
+    'border-radius: var(--button-border-radius);',
+    '.card--text-only {',
+    'id="toolbar-more-btn"',
+    "import { Badge } from '@/components/badge';",
+    "import { ArticleCategoryIcon } from './category-icon';",
+  ]) {
+    assert.doesNotMatch(current, OLD_DESIGN);
+  }
+});
+
+test('the old global classes are told from those of a CSS module', () => {
+  for (const [old, file] of [
+    ['<div className="container">', 'a.tsx'],
+    ["className={cx(styles.row, isNew && 'tag')}", 'a.tsx'],
+    ['className={`${styles.row} mono-label`}', 'a.tsx'],
+    ["className={`row ${isWide ? 'full-bleed' : ''}`}", 'a.tsx'],
+    ['<p class="lead section-bar">', 'a.ts'],
+    ['.btn:hover {', 'styles/globals.css'],
+    ['.content :global(.tag) {', 'a.module.css'],
+  ]) {
+    assert.ok(usesOldClass(old, file), old);
+  }
+  for (const [current, file] of [
+    ['<li key={tag} className={styles.tag}>', 'a.tsx'],
+    ['className={cx(fieldStyles.container, styles.btn)}', 'a.tsx'],
+    ['className={`${styles.tag} ${tag}`}', 'a.tsx'],
+    ["className={cx(styles['tag'], kind === 'tag' && styles.on)}", 'a.tsx'],
+    ['className="app-layout"', 'a.tsx'],
+    ["const kind = 'tag';", 'a.ts'],
+    ['.tag {', 'a.module.css'],
+    ['.container > .btn {', 'a.module.css'],
+    ['.container-wide {', 'styles/globals.css'],
+  ]) {
+    assert.ok(!usesOldClass(current, file), current);
+  }
+});
+
+test('nothing of the old design comes back', () => {
+  assert.deepEqual(hits(({ text }, file) => OLD_DESIGN.test(text) || usesOldClass(text, file)), []);
 });

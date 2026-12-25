@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
-import { extname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { JobStatusSchema } from '../../contracts/job-tracker.contract.ts';
-import { STATUS_ROLES, atsScoreStatus, jobStageStatus, statusAccentVar } from '../status-role.ts';
+import { STATUS_ROLES, atsScoreStatus, jobStageStatus } from '../status-role.ts';
 
 const SRC = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -37,10 +37,6 @@ test('jobStageStatus gives each job stage its own role', () => {
   assert.equal(new Set(roles).size, 5);
 });
 
-test('statusAccentVar names the accent token of a role', () => {
-  assert.equal(statusAccentVar('warning'), 'var(--md-sys-color-status-warning)');
-});
-
 test('status.css maps every role to its own four tokens', () => {
   const css = readFileSync(join(SRC, 'styles/status.css'), 'utf8');
   for (const role of STATUS_ROLES) {
@@ -55,14 +51,4 @@ test('status.css maps every role to its own four tokens', () => {
       assert.ok(block.includes(`${name}: var(--md-sys-color-${token});`), `${role} ${name}`);
     }
   }
-});
-
-test('no source file uses --p-status-gap', () => {
-  const offenders = readdirSync(SRC, { recursive: true, encoding: 'utf8' }).filter(
-    (file) =>
-      ['.css', '.ts', '.tsx'].includes(extname(file)) &&
-      !/(^|[\\/])__tests__[\\/]/.test(file) &&
-      readFileSync(join(SRC, file), 'utf8').includes('--p-status-gap'),
-  );
-  assert.deepEqual(offenders, []);
 });

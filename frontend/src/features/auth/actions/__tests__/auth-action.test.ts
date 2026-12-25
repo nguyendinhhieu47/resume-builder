@@ -20,7 +20,7 @@ const src = path.resolve(import.meta.dirname, '../../../..');
 const STUBS: Record<string, string> = {
   'server-only': 'export {}',
   'next/headers':
-    'export const cookies = async () => ({ get: () => undefined, set() {}, delete() {} });' +
+    'export const cookies = async () => ({ has: () => false, get: () => undefined, set() {}, delete() {} });' +
     'export const headers = async () => new Headers()',
   'next/navigation': 'export const redirect = (to) => { throw new Error(`redirect ${to}`) }',
   'next-intl/server': 'export const getLocale = async () => "vi"',
@@ -31,6 +31,7 @@ registerHooks({
     if (specifier in STUBS) {
       return { url: `data:text/javascript,${encodeURIComponent(STUBS[specifier])}`, shortCircuit: true };
     }
+    if (/^\.\.?\//.test(specifier) && !/\.\w+$/.test(specifier)) return nextResolve(`${specifier}.ts`, context);
     if (!specifier.startsWith('@/')) return nextResolve(specifier, context);
     return nextResolve(pathToFileURL(path.join(src, `${specifier.slice(2)}.ts`)).href, context);
   },

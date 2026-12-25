@@ -34,7 +34,7 @@ registerWorkspaceCleanupHook(() => {
   clearByokKeys();
   cached = null;
   listeners.forEach((listener) => listener());
-});
+}, { whenSessionEnds: true });
 
 /** What the person saved. `resolveProvider` says which AI answers when they have not chosen one. */
 export function getAiSettings(): SavedAiSettings {

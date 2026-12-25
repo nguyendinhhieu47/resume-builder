@@ -17,19 +17,19 @@ import { DocumentPreview } from './document-preview';
 import { DocumentTitle } from './document-title';
 
 /** The same documents as connected rows. */
-export function DocumentList({ docs, busyIds, ...item }: DocumentCollectionProps) {
+export function DocumentList({ docs, busyIds, onlyHereIds, ...item }: DocumentCollectionProps) {
   return (
     <ul role="list" className={styles.list}>
       {docs.map((doc) => (
         <li key={doc.id}>
-          <DocumentRow doc={doc} isBusy={busyIds.has(doc.id)} {...item} />
+          <DocumentRow doc={doc} isBusy={busyIds.has(doc.id)} isOnlyHere={onlyHereIds.has(doc.id)} {...item} />
         </li>
       ))}
     </ul>
   );
 }
 
-function DocumentRow({ doc, now, isTrash, isBusy, actions }: DocumentItemProps) {
+function DocumentRow({ doc, now, isTrash, isBusy, isOnlyHere, actions }: DocumentItemProps) {
   const t = useTranslations('workspace.dashboard');
   const titleId = useId();
   const status = documentStatus(doc);
@@ -39,7 +39,7 @@ function DocumentRow({ doc, now, isTrash, isBusy, actions }: DocumentItemProps) 
       <DocumentPreview doc={doc} className={styles.preview} />
       <div className={styles.text}>
         <DocumentTitle id={titleId} doc={doc} isStatic={isTrash} />
-        <DocumentMeta doc={doc} now={now} />
+        <DocumentMeta doc={doc} now={now} isOnlyHere={isOnlyHere} />
       </div>
       <div className={styles.badge}>
         <DocumentBadge status={status} />

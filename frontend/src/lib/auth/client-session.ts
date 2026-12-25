@@ -11,7 +11,6 @@ const SESSION_KINDS: readonly AuthBroadcastEvent[] = ['logout', 'login', 'guest-
 
 const AUTH_CHANNEL_NAME = 'ezcv_auth';
 const AUTH_SYNC_PULSE_KEY = 'ezcv_auth_sync_pulse';
-
 /** A BroadcastChannel also delivers to the tab that posted. */
 const THIS_TAB = Math.random().toString(36).slice(2);
 

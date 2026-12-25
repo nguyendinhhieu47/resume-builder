@@ -65,14 +65,16 @@ export function DashboardView() {
   const isTrash = filter === 'trash';
 
   const user = useSyncExternalStore(subscribeClientSession, getClientSessionSnapshot, getServerSessionSnapshot);
-  const documents = useDashboardDocuments();
   const applications = useApplicationsSummary();
   const [layout, setLayout] = useDashboardLayout();
   const [search, setSearch] = useState('');
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  /** The document of the dialog is gone: the list is somebody else's now. */
+  const closeDocumentDialog = useCallback(() => setDialog((open) => (open && 'doc' in open ? null : open)), []);
+  const documents = useDashboardDocuments(closeDocumentDialog);
   const documentsRef = useRef<HTMLElement>(null);
 
-  const { active, trashed, loadedAt, creating, busyIds } = documents;
+  const { active, trashed, loadedAt, creating, busyIds, onlyHereIds } = documents;
   const stored = isTrash ? trashed : active;
   const shown = useMemo(() => filterDocuments(stored ?? [], filter, search), [stored, filter, search]);
   const nextStep = useMemo(() => pickNextStep(active ?? []), [active]);
@@ -118,7 +120,8 @@ export function DashboardView() {
     if (stored === null && !documents.isLoadFailed) return <DashboardSkeleton layout={layout} />;
     if (shown.length > 0) {
       const Collection = layout === 'grid' ? DocumentGrid : DocumentList;
-      return <Collection docs={shown} now={loadedAt} isTrash={isTrash} busyIds={busyIds} actions={actions} />;
+      const marks = { busyIds, onlyHereIds };
+      return <Collection docs={shown} now={loadedAt} isTrash={isTrash} actions={actions} {...marks} />;
     }
     const hasMatchesWithoutSearch = search.trim() !== '' && filterDocuments(stored ?? [], filter, '').length > 0;
     return (
@@ -243,7 +246,7 @@ export function DashboardView() {
           isBusy={busyIds.has(dialog.doc.id)}
           onClose={() => setDialog(null)}
           onSave={documents.updateSharing}
-          onRead={documents.showServerDocument}
+          read={documents.readDocument}
           onSignedOut={documents.leaveSignedOut}
         />
       ) : null}

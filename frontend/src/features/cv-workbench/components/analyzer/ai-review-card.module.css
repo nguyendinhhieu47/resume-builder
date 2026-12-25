@@ -1,0 +1,54 @@
+.scores {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary {
+  white-space: pre-line;
+}
+
+.strengthsTitle {
+  margin-bottom: 4px;
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+}
+
+.strengths {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strengths li {
+  display: flex;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.strengths svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  color: var(--md-sys-color-status-success);
+}
+
+/* Always in the page, so that a change is read out; no gap while it is empty. */
+.status:empty {
+  position: absolute;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -75,6 +75,7 @@ export function FormsSection() {
             <TextField variant={variant} label={LONG_LABEL} multiline />
             <TextField variant={variant} label="Tìm kiếm" type="search" placeholder="Tìm CV" hideLabel leadingIcon={<Search />} />
             <TextField variant={variant} label="Giới thiệu bản thân" multiline supportingText="Tự giãn theo nội dung" />
+            <TextField variant={variant} label="Ngôn ngữ (có gợi ý)" suggestions={['Tiếng Việt', 'Tiếng Anh', 'Tiếng Nhật']} />
             <TextField variant={variant} label="Đã tắt" isDisabled />
             <TextField variant={variant} label="Đã tắt, có nội dung" isDisabled defaultValue="Không sửa được" />
             <TextField variant={variant} label="Email công việc" defaultValue="an@@example" errorMessage={LONG_ERROR} supportingText="Bị thay bằng lỗi" />

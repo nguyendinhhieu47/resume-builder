@@ -9,8 +9,6 @@
 
 import type { AuthResponse } from '@/contracts/auth.contract';
 import type { CvDetail } from '@/contracts/cv.contract';
-import type { AtsReport } from '@/contracts/ats-report.contract';
-import type { TelemetryDashboard } from '@/contracts/telemetry.contract';
 
 /**
  * Loads mock authentication response.
@@ -28,22 +26,4 @@ export async function loadMockAuth(): Promise<AuthResponse> {
 export async function loadMockCvDetail(): Promise<CvDetail> {
   const data = await import('./cv.mock.json');
   return data.default as unknown as CvDetail;
-}
-
-/**
- * Loads mock ATS analysis report.
- * @returns Promise resolving to mock AtsReport payload
- */
-export async function loadMockAtsReport(): Promise<AtsReport> {
-  const data = await import('./ats-report.mock.json');
-  return data.default as unknown as AtsReport;
-}
-
-/**
- * Loads mock telemetry dashboard state.
- * @returns Promise resolving to mock TelemetryDashboard payload
- */
-export async function loadMockTelemetry(): Promise<TelemetryDashboard> {
-  const data = await import('./telemetry.mock.json');
-  return data.default as unknown as TelemetryDashboard;
 }

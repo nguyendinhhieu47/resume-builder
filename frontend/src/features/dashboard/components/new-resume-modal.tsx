@@ -10,7 +10,7 @@ import { Radio, RadioGroup } from '@/components/radio-group';
 import { Select } from '@/components/select';
 import type { IndustryPresetId } from '@/contracts/cv.contract';
 import { LOCALE_META, SUPPORTED_LOCALES, resolveDocumentLanguage, type DocumentLanguage } from '@/i18n/locales';
-import { getIndustryCopy } from '@/lib/resume-presets';
+import { getIndustryCopy, INDUSTRY_PRESET_IDS } from '@/lib/resume-presets';
 import type { NewResumeChoice, NewResumeStartMode } from '@/lib/workspace/create-resume';
 
 import styles from './dialogs.module.css';
@@ -22,8 +22,6 @@ interface NewResumeModalProps {
   /** Resolves to why nothing was created, or `null`. */
   onConfirm: (choice: NewResumeChoice) => Promise<string | null>;
 }
-
-const INDUSTRIES: IndustryPresetId[] = ['general', 'business', 'creative', 'tech', 'academic'];
 
 export function NewResumeModal({ preselectedTemplateId, isCreating, onClose, onConfirm }: NewResumeModalProps) {
   const locale = useLocale();
@@ -96,7 +94,7 @@ export function NewResumeModal({ preselectedTemplateId, isCreating, onClose, onC
           <Select
             label={t('industryLabel')}
             placeholder={t('industryLabel')}
-            items={INDUSTRIES.map((id) => ({ id, label: getIndustryCopy(id, locale).label }))}
+            items={INDUSTRY_PRESET_IDS.map((id) => ({ id, label: getIndustryCopy(id, locale).label }))}
             selectedKey={industry}
             onSelectionChange={setIndustry}
           />

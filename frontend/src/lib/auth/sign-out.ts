@@ -1,6 +1,6 @@
 'use client';
 
-import { clearAllWorkspaceClientData } from '@/lib/workspace-store';
+import { clearWorkspaceFor } from '@/lib/workspace-store';
 
 import { broadcastAuthEvent } from './client-session';
 import { endSession } from './end-session';
@@ -11,6 +11,6 @@ import { endSession } from './end-session';
  */
 export async function signOutBrowser(): Promise<void> {
   await endSession();
-  clearAllWorkspaceClientData();
+  clearWorkspaceFor('logout');
   broadcastAuthEvent('logout');
 }

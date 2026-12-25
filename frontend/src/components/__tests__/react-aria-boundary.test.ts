@@ -8,9 +8,8 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url));
 
 const REACT_ARIA = /^(react-aria|react-stately|react-aria-components|@react-aria|@react-stately)(\/|$)/;
 
-/** What a light page may import: the shared barrel and the components that need no React Aria. */
+/** What a light page may import: the components that need no React Aria. */
 const LIGHT = [
-  'components/index.ts',
   ...[
     'link-button',
     'card',
@@ -40,6 +39,9 @@ const LIGHT = [
   // The template gallery; the details of a template are loaded on demand.
   'features/cv-workbench/components/templates/template-gallery.tsx',
   'app/(editorial)/templates/page.tsx',
+  'app/(editorial)/blog/page.tsx',
+  'app/(editorial)/blog/[slug]/page.tsx',
+  'app/(editorial)/blog/[slug]/error.tsx',
 ];
 
 // `import … from 'x'`, `export … from 'x'` and `import 'x'`. Not `import('x')`, which is lazy.

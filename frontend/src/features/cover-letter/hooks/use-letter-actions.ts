@@ -70,7 +70,8 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     const session = current();
     // The request would start a guest session in place of the author's.
     if (!session || isDrafting || !requireAuthor()) return;
-    const answer = await ask<{ result?: unknown; provider?: string }>('/ai/assist', draftRequest(session.letter, jobDescription));
+    const request = draftRequest(session.letter, jobDescription);
+    const answer = await ask<{ result?: unknown; provider?: string }>('/ai/assist', request, session.owner);
     if (!session.isOpen) return;
     const text = answer.ok ? answer.data.result : null;
     const paragraphs = typeof text === 'string' ? splitParagraphs(text) : [];

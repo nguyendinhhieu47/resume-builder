@@ -8,12 +8,10 @@ import React from 'react';
 import { useLocale } from 'next-intl';
 import { BlogBrowser } from './blog-browser';
 import { getArticles } from '../lib/blog-data';
-import { parseCategory, toSummaries } from '../lib/blog-list';
+import { toSummaries } from '../lib/blog-list';
 
-export function BlogPage({ initialCategory }: { initialCategory?: string | string[] } = {}) {
+export function BlogPage() {
   const locale = useLocale();
 
-  return (
-    <BlogBrowser articles={toSummaries(getArticles(locale))} category={parseCategory(initialCategory)} />
-  );
+  return <BlogBrowser articles={toSummaries(getArticles(locale))} />;
 }

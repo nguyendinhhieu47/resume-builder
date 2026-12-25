@@ -28,6 +28,7 @@
     "signOut": "Đăng xuất",
     "sharedPcMode": "Máy dùng chung",
     "sharedPcActiveHint": "Chỉ lưu tạm trong phiên trình duyệt này",
+    "sharedPcUnchanged": "Không đổi được chế độ máy dùng chung vì trình duyệt không lưu được dữ liệu. Chế độ và dữ liệu vẫn như cũ.",
     "clearGuestSession": "Xóa phiên khách",
     "clearGuestConfirm": "Toàn bộ CV, thư xin việc và hồ sơ ứng tuyển của khách sẽ bị xóa khỏi máy này. Không thể hoàn tác.",
     "more": "Thêm",
@@ -43,19 +44,15 @@
     "clearGuestTitle": "Xóa phiên khách?",
     "confirmEmailNotice": "Email của bạn chưa được xác nhận.",
     "confirmEmailAction": "Xác nhận",
-    "confirmEmailDismiss": "Đóng thông báo"
+    "confirmEmailDismiss": "Đóng thông báo",
+    "guestWorkKept": "Tài khoản đã đăng nhập ở một thẻ khác và giữ lại dữ liệu khách. Nội dung đang mở giờ được lưu vào tài khoản đó.",
+    "guestWorkDeleted": "Dữ liệu khách đã bị xóa khỏi trình duyệt này ở một thẻ khác, nên nội dung đang mở không lưu được nữa. Hãy tải về nếu bạn còn cần."
   },
   "snackbar": {
     "regionLabel": "Thông báo"
   },
   "footer": {
     "company": "EzCV · Trình tạo CV chuẩn ATS",
-    "signupLabel": "Nhận mẹo viết CV chuẩn ATS & cập nhật mới",
-    "placeholder": "Địa chỉ email",
-    "subscribeAria": "Đăng ký nhận tin",
-    "subscribedMessage": "Đã đăng ký — cảm ơn bạn!",
-    "invalidEmailMessage": "Vui lòng nhập địa chỉ email hợp lệ.",
-    "failedMessage": "Có lỗi xảy ra — vui lòng thử lại.",
     "socialAria": "Điều hướng",
     "github": "GitHub"
   },
@@ -64,22 +61,19 @@
     "createAccount": "Tạo tài khoản",
     "noAccount": "Chưa có tài khoản?",
     "hasAccount": "Đã có tài khoản?",
-    "guestUpgradeTitle": "Giữ nguyên dữ liệu hiện có",
-    "guestUpgradeNotice": "Các CV và kết nối bạn đã thiết lập ở chế độ khách sẽ tự động được giữ lại trong tài khoản mới.",
     "rememberMe": "Ghi nhớ đăng nhập",
     "rememberMeHint": "Trên máy dùng chung, đừng chọn: đóng trình duyệt là tự đăng xuất.",
-    "mergeBoth": "Giữ lại {docs} CV, thư và {apps} hồ sơ ứng tuyển đang làm",
-    "mergeDocs": "Giữ lại {docs} CV, thư đang làm",
-    "mergeApps": "Giữ lại {apps} hồ sơ ứng tuyển đang theo dõi",
-    "mergeMoved": "Được chuyển vào tài khoản sau khi đăng nhập.",
-    "mergeDiscarded": "Nếu bỏ chọn, dữ liệu làm ở chế độ khách sẽ bị xóa khi đăng nhập.",
+    "mergeKeep": "Giữ lại {items}",
+    "guestCvs": "{count, plural, other {# CV}}",
+    "guestLetters": "{count, plural, other {# thư xin việc}}",
+    "guestApplications": "{count, plural, other {# hồ sơ ứng tuyển}}",
+    "mergeMoved": "Sẽ được chuyển vào tài khoản của bạn.",
+    "mergeDiscarded": "Dữ liệu làm ở chế độ khách sẽ bị xóa và không khôi phục được.",
     "mergeUnknown": "Giữ lại dữ liệu đang làm ở chế độ khách",
     "mergeUnknownHint": "Chưa kiểm tra được dữ liệu khách. Để nguyên dấu chọn để thử chuyển vào tài khoản.",
-    "mergeAsk": "Xem lựa chọn về dữ liệu khách ở phía trên rồi bấm Đăng nhập lần nữa.",
-    "mergeUnreachable": "Chưa kết nối được với dữ liệu khách. Nếu đăng nhập lúc này, dữ liệu đó có thể không được chuyển vào tài khoản. Bấm Đăng nhập lần nữa để thử lại và tiếp tục.",
-    "guestEnded": "Phiên khách đã hết hạn nên không chuyển được dữ liệu khách vào tài khoản. Bạn vẫn đăng nhập hoặc tạo tài khoản được như bình thường.",
-    "upgradeUnsure": "Chưa kết nối được với dữ liệu khách, nên không chắc dữ liệu đó sẽ sang tài khoản mới. Bấm Tạo tài khoản để thử lại, hoặc vẫn tạo tài khoản.",
-    "createAnyway": "Vẫn tạo tài khoản"
+    "mergeAsk": "Xem lựa chọn về dữ liệu khách ở phía trên rồi bấm {action} lần nữa.",
+    "mergeUnreachable": "Chưa kết nối được với dữ liệu khách. Nếu tiếp tục lúc này, dữ liệu đó có thể không được chuyển vào tài khoản. Bấm {action} lần nữa để thử lại và tiếp tục.",
+    "guestEnded": "Phiên khách đã hết hạn. Chỉ giữ lại được những gì còn lưu trên trình duyệt này."
   },
   "languageSwitcher": {
     "ariaLabel": "Chọn ngôn ngữ giao diện",
@@ -106,15 +100,8 @@
     "coverLetterDesc": "Viết thư xin việc đồng bộ cùng CV và xuất trực tiếp ra file PDF sắc nét."
   },
   "general": {
-    "savedLocally": "Đã lưu nội bộ",
-    "saving": "Đang lưu...",
-    "history": "Lịch sử",
-    "exportPdf": "Xuất PDF",
     "cancel": "Hủy",
-    "confirm": "Xác nhận",
-    "back": "Quay lại",
     "loading": "Đang tải...",
-    "atsScore": "Điểm ATS",
     "notFound": "Không tìm thấy trang này.",
     "pageError": "Trang này gặp lỗi.",
     "builderError": "Trình soạn CV gặp lỗi.",
@@ -125,86 +112,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "Xanh rêu",
-      "subtitle": "Sidebar xanh rêu, có ảnh và tiêu đề dạng nhãn",
-      "description": "Sidebar xanh rêu chạy hết chiều cao trang, khối ảnh sáng màu ở đầu, thông tin liên hệ có biểu tượng và tiêu đề mục dạng nhãn bo tròn.",
       "bestFor": "Marketing, nội dung, truyền thông"
     },
     "photo-navy": {
       "name": "Xanh than",
-      "subtitle": "Sidebar xanh than với thanh kỹ năng",
-      "description": "Sidebar xanh than chứa ảnh, mục tiêu nghề nghiệp và thanh kỹ năng; tiêu đề cột chính có chấm tròn phía trước.",
       "bestFor": "IT hỗ trợ, vận hành, hành chính"
     },
     "photo-teal": {
       "name": "Xanh ngọc",
-      "subtitle": "Sidebar xanh ngọc, ảnh lớn và đánh giá sao",
-      "description": "Sidebar xanh ngọc với ảnh vuông lớn và khối liên hệ có nhãn; tên in hoa cỡ lớn, tiêu đề mục là thanh màu, kỹ năng chấm sao.",
       "bestFor": "Kinh doanh, phát triển thị trường, quản lý khách hàng"
     },
     "photo-elegant": {
       "name": "Thanh lịch",
-      "subtitle": "Nền trắng thoáng, hai cột với đường kẻ mảnh",
-      "description": "Trang trắng với ảnh tròn, đường kẻ dọc mảnh màu nhấn giữa hai cột và đường kẻ mảnh giữa các mục.",
       "bestFor": "Kinh doanh, chăm sóc khách hàng, văn phòng"
     },
     "photo-band": {
       "name": "Dải màu",
-      "subtitle": "Dải màu đầu trang với ảnh nằm đè mép",
-      "description": "Dải màu ngang toàn trang chứa tên và chức danh, ảnh tròn đè lên mép dải, bên dưới là sidebar màu tối.",
       "bestFor": "IT, hỗ trợ kỹ thuật, vận hành"
     },
     "photo-single": {
       "name": "Một cột có ảnh",
-      "subtitle": "Một cột, có ảnh và một dòng liên hệ",
-      "description": "Bố cục một cột với ảnh, tên màu nhấn và một dòng liên hệ gồm cả ngày sinh. Đọc tốt nhất với hệ thống lọc tự động trong bộ mẫu này.",
       "bestFor": "Kế toán, tài chính, hành chính"
     },
     "photo-blush": {
       "name": "Hồng phấn",
-      "subtitle": "Sidebar hồng nhạt với kỹ năng dạng thẻ",
-      "description": "Sidebar hồng phấn chữ tối, ảnh tròn viền trắng và kỹ năng hiển thị dạng thẻ.",
       "bestFor": "Nhân sự, tuyển dụng, hành chính"
     },
     "photo-sunrise": {
       "name": "Cam năng động",
-      "subtitle": "Đầu trang cam nổi bật có ảnh",
-      "description": "Đầu trang màu cam toàn chiều ngang với ảnh tròn và dòng liên hệ; hai cột nền trắng ngăn bởi đường kẻ mảnh màu nhấn.",
       "bestFor": "Chăm sóc khách hàng, bán hàng, bán lẻ"
     },
     "photo-burgundy": {
       "name": "Đỏ đô",
-      "subtitle": "Chữ có chân, sidebar đỏ đô bên phải",
-      "description": "Sidebar đỏ đô bên phải, ảnh bo góc, tên và tiêu đề dùng chữ có chân, đường kẻ đôi dưới phần đầu.",
       "bestFor": "Kế toán, kiểm toán, pháp lý, ngân hàng"
     },
     "photo-timeline": {
       "name": "Dòng thời gian",
-      "subtitle": "Một cột với kinh nghiệm theo dòng thời gian",
-      "description": "Một cột với phần đầu có ảnh; kinh nghiệm làm việc trình bày trên trục thời gian dọc có chấm tròn.",
       "bestFor": "Marketing, điều phối dự án, sự kiện"
     },
     "photo-graduate": {
       "name": "Sinh viên mới ra trường",
-      "subtitle": "Sidebar tươi sáng, học vấn lên đầu",
-      "description": "Sidebar xanh dương tươi với ảnh và kỹ năng dạng thẻ; CV mẫu đi kèm đặt học vấn, hoạt động và thực tập lên trước.",
       "bestFor": "Sinh viên, mới tốt nghiệp, thực tập sinh"
     },
     "photo-lavender": {
       "name": "Tím oải hương",
-      "subtitle": "Tên hai độ đậm, sidebar tím nhạt",
-      "description": "Phần đầu có tên hai độ đậm và ảnh tròn bên phải; sidebar tím nhạt chứa liên hệ và chấm đánh giá.",
       "bestFor": "Thiết kế đồ họa, UI/UX, sáng tạo"
     },
     "photo-minimal": {
       "name": "Tối giản",
-      "subtitle": "Xám đen, ảnh nhỏ ở giữa",
-      "description": "Chỉ dùng xám và đen, ảnh nhỏ đặt giữa phía trên tên giãn chữ, cột trái hẹp.",
       "bestFor": "IT, kỹ thuật, mọi hồ sơ trang trọng"
     },
     "photo-twotone": {
       "name": "Hai tông",
-      "subtitle": "Đầu trang hai màu cắt chéo",
-      "description": "Phần đầu hai màu chia bởi đường chéo, ảnh tròn viền trắng và sidebar sáng màu bên phải.",
       "bestFor": "IT, sản phẩm, quản lý dự án"
     },
     "features": {

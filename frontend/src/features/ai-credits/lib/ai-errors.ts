@@ -38,6 +38,8 @@ const KEYS: Record<string, string> = {
   AI_FAILED: 'failed',
   RATE_LIMITED: 'tooFast',
   UNAUTHORIZED: 'sessionEnded',
+  SESSION_ENDED: 'sessionEnded',
+  SESSION_CHANGED: 'sessionEnded',
   SESSION_INVALID: 'sessionEnded',
   ACCOUNT_NOT_FOUND: 'sessionEnded',
   UNSAFE_BASE_URL: 'unsafeAddress',
@@ -67,8 +69,8 @@ export function aiErrorMessage({ code, resumesAt }: Pick<AiFailure, 'code' | 're
 const TAKES_NONE = new Set([
   'REGISTRATION_REQUIRED', 'EMAIL_NOT_VERIFIED', 'AI_NOT_CONFIGURED', 'AI_PAUSED_TODAY', 'AI_BUDGET_REACHED',
   'CREDITS_EXHAUSTED', 'AI_BUSY', 'API_KEY_REQUIRED', 'AI_INPUT_TOO_LARGE', 'PAYLOAD_TOO_LARGE', 'RATE_LIMITED',
-  'UNAUTHORIZED', 'SESSION_INVALID', 'ACCOUNT_NOT_FOUND', 'AUTH_UNAVAILABLE', 'CSRF_FORBIDDEN', 'INVALID_JSON',
-  'VALIDATION_FAILED', 'EMPTY_MESSAGES',
+  'UNAUTHORIZED', 'SESSION_ENDED', 'SESSION_CHANGED', 'SESSION_INVALID', 'SIGNING_IN', 'ACCOUNT_NOT_FOUND',
+  'AUTH_UNAVAILABLE', 'CSRF_FORBIDDEN', 'INVALID_JSON', 'VALIDATION_FAILED', 'EMPTY_MESSAGES',
 ]);
 
 const isDate = (value: unknown): value is string => typeof value === 'string' && !Number.isNaN(Date.parse(value));

@@ -16,6 +16,7 @@ import { isSameLetter, keepDraft, letterHref, signInHref, type LetterSession } f
 const PROBLEM_KEYS = {
   'signed-out': 'saveErrorSession',
   'other-account': 'saveErrorAccount',
+  discarded: 'saveErrorDiscarded',
   quota: 'saveErrorQuota',
   failed: 'saveErrorOther',
 } as const;
@@ -56,6 +57,9 @@ function secureText(of: LetterSession): string | undefined {
   return restoreLetterDraft(of.owner.scope(), of.letter, of.documentId, of.basedOn);
 }
 
+/** The browser does not hold the text for this person, whatever became of the draft. */
+const isAway = (problem: SaveProblem) => problem === 'other-account' || problem === 'discarded';
+
 export function useSaveProblems() {
   const router = useRouter();
   const t = useTranslations('workspace.coverLetter');
@@ -69,7 +73,7 @@ export function useSaveProblems() {
 
     const actionFor = (from: LetterSession, problem: SaveProblem) => {
       const byDownload = { actionLabel: t('downloadPdf'), onAction: () => download(from) };
-      if (!from.isDraftKept || problem === 'other-account') return byDownload;
+      if (!from.isDraftKept || isAway(problem)) return byDownload;
       if (problem === 'signed-out') return { actionLabel: t('signIn'), onAction: () => signIn(from) };
       if (!from.isOpen) {
         return { actionLabel: t('openLetter'), onAction: () => router.push(letterHref(secureText(from))) };
@@ -85,7 +89,7 @@ export function useSaveProblems() {
       clearProblem(from);
       from.toldProblem = problem;
       from.problemId = snackbars.add({
-        text: t(from.isDraftKept || problem === 'other-account' ? PROBLEM_KEYS[problem] : 'saveErrorNotKept'),
+        text: t(from.isDraftKept || isAway(problem) ? PROBLEM_KEYS[problem] : 'saveErrorNotKept'),
         closeLabel: t('close'),
         ...actionFor(from, problem),
       });

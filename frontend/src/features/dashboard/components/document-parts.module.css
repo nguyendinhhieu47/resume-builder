@@ -58,6 +58,12 @@
   line-height: var(--md-sys-typescale-body-medium-line-height);
 }
 
+/* On a line of its own under the date. */
+.onlyHere {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+
 /* Above the link that covers the card. */
 .menuButton.menuButton {
   --icon-button-content-color: var(--on-status-container);

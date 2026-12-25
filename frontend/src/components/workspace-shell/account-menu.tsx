@@ -17,6 +17,7 @@ import { Button } from 'react-aria-components/Button';
 import { initials } from '@/components/avatar';
 import { MenuButton, type MenuButtonProps, type MenuEntry } from '@/components/menu';
 import { Shape } from '@/components/shape';
+import { snackbars } from '@/components/snackbar';
 import { LOCALE_META, SUPPORTED_LOCALES, normalizeLocale } from '@/i18n/locales';
 import { useChangeLocale } from '@/i18n/use-change-locale';
 import { useTheme } from '@/lib/theme';
@@ -83,7 +84,9 @@ export function AccountMenu({ session, onClearGuestSession, placement }: Account
       options: toggles,
       onChange: (id, isSelected) => {
         if (id === 'dark') toggleTheme();
-        else session.changeSharedPc(isSelected);
+        else if (!session.changeSharedPc(isSelected)) {
+          snackbars.add({ text: t('sharedPcUnchanged'), closeLabel: t('close') });
+        }
       },
     },
     { id: 'home', label: t('backToHome'), icon: <House />, href: '/' },

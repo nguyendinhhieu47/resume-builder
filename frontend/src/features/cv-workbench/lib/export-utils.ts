@@ -9,6 +9,8 @@ import {
 import { buildUniqueHeaderContacts } from '@/lib/resume-presets';
 import { toFileSlug } from '@/lib/file-slug';
 
+import { htmlLines, markdownItem, markdownLines } from './export-text';
+
 function safeSlug(cv: CvDetail): string {
   return toFileSlug(cv.content.personalInfo.fullName || cv.title || '', 'resume');
 }
@@ -61,10 +63,10 @@ export function exportCvMarkdown(cv: CvDetail): void {
   lines.push('');
 
   if (personalInfo.summary?.trim()) {
-    lines.push('## Summary', personalInfo.summary, '');
+    lines.push('## Summary', markdownLines(personalInfo.summary), '');
   }
   if (personalInfo.objective?.trim()) {
-    lines.push('## Objective', personalInfo.objective, '');
+    lines.push('## Objective', markdownLines(personalInfo.objective), '');
   }
 
   const visExp = (experience || []).filter((e) => !e.hidden);
@@ -74,7 +76,7 @@ export function exportCvMarkdown(cv: CvDetail): void {
       const end = exp.isCurrentRole ? 'Present' : exp.endDate || 'Present';
       lines.push(`### ${exp.position} — ${exp.company} (${exp.startDate} – ${end})`);
       for (const h of exp.highlights || []) {
-        if (h) lines.push(`- ${h}`);
+        if (h?.trim()) lines.push(markdownItem(h));
       }
       lines.push('');
     }
@@ -85,9 +87,9 @@ export function exportCvMarkdown(cv: CvDetail): void {
     lines.push('## Key Projects & Initiatives');
     for (const prj of visProj) {
       lines.push(`### ${prj.name}`);
-      if (prj.description) lines.push(prj.description);
+      if (prj.description) lines.push(markdownLines(prj.description));
       for (const h of prj.highlights || []) {
-        if (h) lines.push(`- ${h}`);
+        if (h?.trim()) lines.push(markdownItem(h));
       }
       lines.push('');
     }
@@ -139,6 +141,7 @@ export function exportCvWordDoc(cv: CvDetail): void {
   const { personalInfo, experience, education, skills, projects, languages } = cv.content;
   const esc = (s?: string | null) =>
     (s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const escLines = (s?: string | null) => htmlLines(esc(s));
 
   const contacts = buildUniqueHeaderContacts(cv.content).map(esc).join(' | ');
   const visLangs = (languages || []).filter((l) => !l.hidden && l.language.trim());
@@ -149,8 +152,8 @@ export function exportCvWordDoc(cv: CvDetail): void {
   <h1>${esc(personalInfo.fullName)}</h1>
   <div><strong>${esc(personalInfo.title)}</strong></div>
   <div>${contacts}</div>
-  ${personalInfo.summary?.trim() ? `<h2>Summary</h2><p>${esc(personalInfo.summary)}</p>` : ''}
-  ${personalInfo.objective?.trim() ? `<h2>Objective</h2><p>${esc(personalInfo.objective)}</p>` : ''}
+  ${personalInfo.summary?.trim() ? `<h2>Summary</h2><p>${escLines(personalInfo.summary)}</p>` : ''}
+  ${personalInfo.objective?.trim() ? `<h2>Objective</h2><p>${escLines(personalInfo.objective)}</p>` : ''}
   ${
     experience?.filter((e) => !e.hidden).length
       ? `<h2>Experience</h2>` +
@@ -160,7 +163,7 @@ export function exportCvWordDoc(cv: CvDetail): void {
             (e) =>
               `<div><strong>${esc(e.position)}</strong> — ${esc(e.company)} (${esc(e.startDate)} – ${
                 e.isCurrentRole ? 'Present' : esc(e.endDate)
-              })<ul>${(e.highlights || []).map((h) => `<li>${esc(h)}</li>`).join('')}</ul></div>`
+              })<ul>${(e.highlights || []).map((h) => `<li>${escLines(h)}</li>`).join('')}</ul></div>`
           )
           .join('')
       : ''
@@ -172,8 +175,8 @@ export function exportCvWordDoc(cv: CvDetail): void {
           .filter((p) => !p.hidden)
           .map(
             (p) =>
-              `<div><strong>${esc(p.name)}</strong><p>${esc(p.description)}</p><ul>${(p.highlights || [])
-                .map((h) => `<li>${esc(h)}</li>`)
+              `<div><strong>${esc(p.name)}</strong><p>${escLines(p.description)}</p><ul>${(p.highlights || [])
+                .map((h) => `<li>${escLines(h)}</li>`)
                 .join('')}</ul></div>`
           )
           .join('')

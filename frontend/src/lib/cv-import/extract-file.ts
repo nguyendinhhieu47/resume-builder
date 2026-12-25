@@ -78,11 +78,6 @@ export async function extractPdfDocument(buffer: ArrayBuffer): Promise<{
   }
 }
 
-export async function extractPdfText(buffer: ArrayBuffer): Promise<string> {
-  const { text } = await extractPdfDocument(buffer);
-  return text;
-}
-
 function baseNameWithoutExtension(filename: string): string {
   return filename.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim();
 }
