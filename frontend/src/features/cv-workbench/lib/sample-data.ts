@@ -12,7 +12,7 @@ export const SAMPLE_CV_DATA: CvDetail = {
   slug: 'principal-systems-architect',
   templateId: 'harvard-ats-clean',
   status: 'published',
-  atsScore: 92,
+  atsScore: 98,
   createdAt: '2026-02-01T12:00:00Z',
   updatedAt: '2026-03-20T14:22:00Z',
   content: {

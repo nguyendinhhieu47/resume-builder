@@ -6,6 +6,7 @@
 
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import { saysAction } from './action-verbs.ts';
+import { findFigure } from './figures.ts';
 import { extractDomainKeywordsFromJd } from './jd-extract.ts';
 import { cvText, MIN_JD_CHARS } from './jd-keywords.ts';
 import { containsTerm } from './term-match.ts';
@@ -72,9 +73,6 @@ export interface AtsEvaluationResult {
   missingKeywords: string[];
 }
 
-const METRIC_REGEX =
-  /(\d+(\.\d+)?\s*(%|％|ms|s|m|x|k|b|bps|gbps|mbps|rps|tps|mb|gb|tb|fps|roi|yoy|qoq|nps|arr|mrr|roas|vnd|₫|\$|€|£|¥|￥|₩|万円|億円|万|萬|亿|億|명|억원|만원|건|배|倍|人|件|名|年|ヶ月|か月|개월|triệu|tỷ|nghìn)|(\$|€|£|¥|￥|₩|₫)\s*\d+(\.\d+)?|\b\d+([.,]\d+)?\+?\s+(engineers|nodes|servers|teams|users|clients|customers|patients|students|campaigns|accounts|leads|deals|projects|publications|citations|branches|stores|markets|stakeholders|members|microservices|services|hours|days|weeks|months|người|khách hàng|dự án|nhân viên|chi nhánh|tháng|năm|tuần|giờ)\b)/i;
-
 export function auditBulletPoint(bullet: string): BulletAuditResult {
   const trimmed = bullet.trim();
   if (!trimmed) {
@@ -89,9 +87,8 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
   }
 
   const hasActionVerb = saysAction(trimmed);
-  const metricMatch = trimmed.match(METRIC_REGEX);
-  const hasMetric = Boolean(metricMatch);
-  const matchedMetric = metricMatch ? metricMatch[0] : undefined;
+  const matchedMetric = findFigure(trimmed);
+  const hasMetric = matchedMetric !== undefined;
 
   let score = 40;
   if (hasActionVerb) score += 30;
