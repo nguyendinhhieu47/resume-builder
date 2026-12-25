@@ -5,6 +5,7 @@
  */
 
 import { CvImportError } from './normalize-cv.ts';
+import { BULLET_PREFIX_RE } from './text-lines.ts';
 
 const EOCD_SIGNATURE = 0x06054b50;
 const CENTRAL_DIR_SIGNATURE = 0x02014b50;
@@ -128,6 +129,15 @@ function decodeXmlEntities(raw: string): string {
     .replace(/&apos;/g, "'");
 }
 
+/** Word keeps the bullet of a list item in the paragraph's properties, not in its text. */
+function isListItem(paragraph: string): boolean {
+  const properties = /<w:pPr>([\s\S]*?)<\/w:pPr>/.exec(paragraph)?.[1] ?? '';
+  const style = /<w:pStyle\s[^>]*w:val="([^"]*)"/.exec(properties)?.[1] ?? '';
+  if (/^(?:heading|title)/i.test(style)) return false;
+  const list = /<w:numId\s[^>]*w:val="(\d+)"/.exec(properties)?.[1];
+  return list ? list !== '0' : /^List(?:Bullet|Number)/.test(style);
+}
+
 function extractParagraphsFromDocumentXml(xml: string): string {
   const paragraphs: string[] = [];
   const pMatches = xml.matchAll(/<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g);
@@ -155,7 +165,7 @@ function extractParagraphsFromDocumentXml(xml: string): string {
     }
     const clean = buffer.replace(/[ \t]+\n/g, '\n').trim();
     if (clean) {
-      paragraphs.push(clean);
+      paragraphs.push(isListItem(pBody) && !BULLET_PREFIX_RE.test(clean) ? `• ${clean}` : clean);
     }
   }
 

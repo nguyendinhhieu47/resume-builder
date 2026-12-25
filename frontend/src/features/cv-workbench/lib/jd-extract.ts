@@ -35,6 +35,15 @@ function byFrequency(words: string[]): [string, number][] {
   return [...count].sort((a, b) => b[1] - a[1]);
 }
 
+/** The post without its known skills of several words: `Power` in `Power BI` is no skill of its own. */
+function withoutPhrases(jd: string): string {
+  let rest = jd;
+  for (const term of CURATED_TERMS.filter((name) => name.includes(' '))) {
+    for (let found = findTerm(rest, term); found; found = findTerm(rest, term)) rest = rest.replaceAll(found, ' | ');
+  }
+  return rest;
+}
+
 export function extractDomainKeywordsFromJd(text: string, limit = MAX_JD_KEYWORDS): string[] {
   // Accents as one character, or a letter would look like the end of its word.
   const jd = text.normalize('NFC');
@@ -50,8 +59,9 @@ export function extractDomainKeywordsFromJd(text: string, limit = MAX_JD_KEYWORD
 
   // 1. Known skills
   for (const term of CURATED_TERMS) if (findTerm(lower, term)) add(term);
+  const rest = withoutPhrases(jd);
   // 2. Capitalised words and acronyms (IELTS, GDPR, HubSpot)
-  for (const word of jd.match(CAPITALISED_WORD) ?? []) {
+  for (const word of rest.match(CAPITALISED_WORD) ?? []) {
     const clean = word.replace(/[.,;:()/&-]+$/g, '');
     if (clean.length >= 3) add(clean);
   }
@@ -59,7 +69,7 @@ export function extractDomainKeywordsFromJd(text: string, limit = MAX_JD_KEYWORD
   const cjkTerms = jd.match(KANA_OR_HANGUL.test(jd) ? KANA_OR_HANGUL_TERM : CHINESE_TERM) ?? [];
   byFrequency(cjkTerms.map(koreanNoun).filter((term) => term !== null)).forEach(([term]) => add(term));
   // 4. Words that come more than once, for a post in small letters only
-  byFrequency((lower.match(LOWERCASE_WORD) ?? []).filter((word) => !/^\d+$/.test(word)))
+  byFrequency((rest.toLowerCase().match(LOWERCASE_WORD) ?? []).filter((word) => !/^\d+$/.test(word)))
     .filter(([, times]) => times >= 2)
     .forEach(([word]) => add(word));
 

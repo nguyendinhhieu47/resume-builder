@@ -9,10 +9,10 @@ import {
   cleanText,
   CvImportError,
   detectCvLanguage,
-  mapFluency,
   sanitizeImportedCvContent,
   type ImportedCvDraft,
 } from './normalize-cv.ts';
+import { readLanguageLevel } from './parse-languages.ts';
 
 function asRecord(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -192,7 +192,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
         const rec = asRecord(s);
         return {
           id: crypto.randomUUID(),
-          name: asString(rec.name) || 'Skills',
+          name: asString(rec.name),
           category: asString(rec.level) || 'General',
           keywords: asStringArray(rec.keywords),
           hidden: false,
@@ -215,8 +215,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
         return {
           id: crypto.randomUUID(),
           language: asString(rec.language),
-          fluency: mapFluency(rec.fluency),
-          certification: '',
+          ...readLanguageLevel(asString(rec.fluency)),
           hidden: false,
         };
       }),
@@ -273,7 +272,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
         return {
           id: crypto.randomUUID(),
           name: asString(rec.name),
-          position: asString(rec.position) || 'Reference',
+          position: asString(rec.position),
           company: asString(rec.company),
           description: asString(rec.reference),
           hidden: false,

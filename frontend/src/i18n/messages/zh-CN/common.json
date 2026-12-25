@@ -105,6 +105,10 @@
   },
   "general": {
     "cancel": "取消",
+    "discardTitle": "放弃已输入的内容？",
+    "discardBody": "这些内容尚未保存。",
+    "discardConfirm": "放弃",
+    "discardKeep": "继续填写",
     "loading": "加载中...",
     "notFound": "找不到这个页面。",
     "pageError": "这个页面出错了。",

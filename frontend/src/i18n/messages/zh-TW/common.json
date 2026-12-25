@@ -105,6 +105,10 @@
   },
   "general": {
     "cancel": "取消",
+    "discardTitle": "捨棄已輸入的內容？",
+    "discardBody": "這些內容尚未儲存。",
+    "discardConfirm": "捨棄",
+    "discardKeep": "繼續填寫",
     "loading": "載入中...",
     "notFound": "找不到這個頁面。",
     "pageError": "這個頁面發生錯誤。",

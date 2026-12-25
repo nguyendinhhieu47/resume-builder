@@ -86,7 +86,13 @@ export function A4CanvasPreview({ builder, onFailedChange }: A4CanvasPreviewProp
     },
     [setRenderedPageCount]
   );
-  const pdf = useCvPdf({ cv, labels: pdfLabels, activeHighlight: editing.activeHighlight, onDrawn: handleDrawn });
+  const pdf = useCvPdf({
+    cv,
+    labels: pdfLabels,
+    activeHighlight: editing.activeHighlight,
+    showsPlaceholders: Boolean(setSelection),
+    onDrawn: handleDrawn,
+  });
 
   const hasFailed = pdf.failures > 0;
   useEffect(() => {

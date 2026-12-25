@@ -78,7 +78,7 @@ export function importSections(content: CvContent): ImportSection[] {
   return [
     section('importCountExp', content.experience.map((x) => x.company || x.position)),
     section('importCountEdu', content.education.map((x) => x.institution || x.degree)),
-    section('importCountSkills', content.skills.map((x) => x.name)),
+    section('importCountSkills', content.skills.map((x) => x.name || (x.keywords ?? []).slice(0, 3).join(', '))),
     section('importCountProjects', content.projects.map((x) => x.name)),
     section('importCountLanguages', (content.languages ?? []).map((x) => x.language)),
     section('importCountCerts', (content.certifications ?? []).map((x) => x.title)),

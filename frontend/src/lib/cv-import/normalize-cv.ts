@@ -326,7 +326,7 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
           : undefined;
       return {
         id: ensureUuid(rec.id),
-        name: name || 'Skills',
+        name,
         category: asString(rec.category, 'General') || 'General',
         ...(isSkillProficiency(rec.proficiency) ? { proficiency: rec.proficiency } : {}),
         ...(level !== undefined ? { level } : {}),

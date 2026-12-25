@@ -100,6 +100,15 @@ afterEach(() => {
   delete (globalThis as { document?: unknown }).document;
 });
 
+describe('a guest who has no applications', () => {
+  it('has none, and the first one made is the only one', async () => {
+    assert.deepEqual(await repo.fetchJobApplications(), []);
+    assert.equal(storage.get(KEY), undefined, 'nothing is stored in their name');
+    const created = await repo.createJobApplication(input);
+    assert.deepEqual(local().map((item) => item.id), [created.id]);
+  });
+});
+
 describe('createJobApplication', () => {
   it('sends the contacts it was given', async () => {
     signIn();
