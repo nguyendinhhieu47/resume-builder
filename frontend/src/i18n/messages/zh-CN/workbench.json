@@ -310,6 +310,7 @@
     "changeRemoved": "删除",
     "nothingToApply": "简历中已有这些内容，无需应用。",
     "cannotApply": "此建议有误，无法应用。请重新询问 AI。",
+    "hasExamples": "这句话由内置规则按范例写成。请把 [数字] 换成您的真实数据，并删去与您不符的内容。",
     "jobPostAttached": "您添加的招聘信息会一并保存。",
     "undoPartly": "之后修改或删除的部分保持不变。原文保留在建议卡片上。",
     "reworkedLeft": "这部分由 AI 添加并经您修改，因此仍保留在简历中。",

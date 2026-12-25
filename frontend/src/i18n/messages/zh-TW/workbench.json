@@ -310,6 +310,7 @@
     "changeRemoved": "刪除",
     "nothingToApply": "履歷中已有這些內容，不需套用。",
     "cannotApply": "此建議有誤，無法套用。請重新詢問 AI。",
+    "hasExamples": "這句話由內建規則依範例寫成。請把 [數字] 換成您的真實數據，並刪去與您不符的內容。",
     "jobPostAttached": "您加入的徵才資訊會一併儲存。",
     "undoPartly": "之後修改或刪除的部分維持不變。原文保留在建議卡片上。",
     "reworkedLeft": "這部分由 AI 新增並經您修改，因此仍保留在履歷中。",
