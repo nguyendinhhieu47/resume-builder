@@ -23,10 +23,50 @@ export const CreditsOverviewSchema = z.object({
   unlimited: z.boolean(),
 });
 
-/** What `GET /billing/packs` tells everybody, also visitors without a session. */
+/** What `GET /billing/packs` tells about EzCV AI, also to visitors without a session. */
 export const EzcvOfferSchema = z.object({
   configured: z.boolean(),
   unlimited: z.boolean(),
+});
+
+/** A number of credits for a price. The names of the packs are in the messages, by id. */
+export const PackSchema = z.object({
+  id: z.string(),
+  priceVnd: z.number().int(),
+  credits: z.number().int(),
+});
+
+/** All of `GET /billing/packs`. */
+export const ShopSchema = EzcvOfferSchema.extend({
+  /** Whether an order can be made now. */
+  selling: z.boolean(),
+  /** When selling goes on by itself; null when it does not, or nobody knows. */
+  resumesAt: z.string().nullable(),
+  supportEmail: z.string().nullable(),
+  packs: z.array(PackSchema),
+});
+
+/** `POST /billing/orders` and `GET /billing/orders/{id}`: one purchase, as its buyer sees it. */
+export const OrderSchema = z.object({
+  id: z.string(),
+  /** What the transfer has to say. */
+  code: z.string(),
+  pack: z.string(),
+  priceVnd: z.number().int(),
+  credits: z.number().int(),
+  /** `short`: money came, but no transfer paid for the pack. */
+  state: z.enum(['waiting', 'paid', 'short', 'expired']),
+  /** All transfers for the order together. */
+  receivedVnd: z.number().int(),
+  missingVnd: z.number().int(),
+  /** When the page stops waiting. Money that comes later still counts. */
+  expiresAt: z.string(),
+  /** What this buyer got; twice the pack when it was paid twice. */
+  creditsGranted: z.number().int(),
+  bank: z
+    .object({ name: z.string(), account: z.string(), holder: z.string(), qrUrl: z.string() })
+    .nullable(),
+  supportEmail: z.string().nullable(),
 });
 
 export const CreditHistoryItemSchema = z.object({
@@ -48,5 +88,8 @@ export const CreditHistorySchema = z.object({
 
 export type CreditsOverview = z.infer<typeof CreditsOverviewSchema>;
 export type EzcvOffer = z.infer<typeof EzcvOfferSchema>;
+export type Pack = z.infer<typeof PackSchema>;
+export type Shop = z.infer<typeof ShopSchema>;
+export type Order = z.infer<typeof OrderSchema>;
 export type CreditHistoryItem = z.infer<typeof CreditHistoryItemSchema>;
 export type CreditHistory = z.infer<typeof CreditHistorySchema>;
