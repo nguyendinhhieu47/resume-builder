@@ -38,7 +38,7 @@ export const NAPOLEON: CoverProfile = {
       endDate: '1814',
       highlights: [
         'Took a personal role in onboarding by placing the crown on his own head.',
-        'Expanded into most of Europe; the Russian launch taught us about seasonality.',
+        'Expanded into most of Europe; Russia taught us about seasonality.',
       ],
     },
     {
@@ -60,7 +60,19 @@ export const NAPOLEON: CoverProfile = {
       field: 'Artillery',
       startDate: '1784',
       endDate: '1785',
-      highlights: ['Finished the two-year course in one. Ranked 42nd of 58; later results improved.'],
+      highlights: ['Finished the two-year course in one. Ranked 42nd of 58.'],
+    },
+  ],
+  projects: [
+    {
+      name: 'Expedition to Egypt',
+      description: '1798–1801. A military campaign with more than 150 scholars on board.',
+      highlights: ['Found the Rosetta Stone. It is currently with a competitor in London.'],
+    },
+    {
+      name: 'Food in Jars',
+      description: '1810. A government prize of 12,000 francs went to Nicolas Appert for preserved food.',
+      highlights: ['Tins came next; the tin opener, some decades later.'],
     },
   ],
   skills: [

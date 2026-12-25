@@ -65,6 +65,18 @@ export const NEWTON: CoverProfile = {
       highlights: ['Paid his way as a sizar, waiting on richer students.'],
     },
   ],
+  projects: [
+    {
+      name: 'Opticks',
+      description: '1704. Showed that white light is a mixture of colours.',
+      highlights: ['Published some thirty years after the experiments, to avoid comments.'],
+    },
+    {
+      name: 'User Testing',
+      description: '1660s. Pressed a blunt needle beside his own eye to study colour.',
+      highlights: ['Sample size: one. Nobody has asked to repeat it.'],
+    },
+  ],
   skills: [
     { name: 'Mathematics', level: 5, keywords: ['Fluxions', 'Series', 'Inventing What Is Missing'] },
     { name: 'Physics', level: 5, keywords: ['Motion', 'Gravity', 'Tides'] },

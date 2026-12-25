@@ -39,7 +39,7 @@ export const GALILEO: CoverProfile = {
       startDate: '1592',
       endDate: '1610',
       highlights: [
-        'Improved a new Dutch gadget into a telescope that magnified about twenty times.',
+        'Improved a new Dutch gadget into a telescope with twenty times zoom.',
         'Found mountains on the Moon, moons at Jupiter and stars nobody had counted.',
         'Took lodgers and sold instruments to top up the salary.',
       ],
@@ -53,6 +53,18 @@ export const GALILEO: CoverProfile = {
       startDate: '1580',
       endDate: '1585',
       highlights: ['Returned four years later as the lecturer.'],
+    },
+  ],
+  projects: [
+    {
+      name: 'The Size of Dante’s Inferno',
+      description: '1588. Two lectures that worked out its measurements with geometry.',
+      highlights: ['Helped to win a teaching post in Pisa.'],
+    },
+    {
+      name: 'Pendulum Clock',
+      description: '1641. Designed from home, with his son Vincenzo.',
+      highlights: ['On time in theory.'],
     },
   ],
   skills: [

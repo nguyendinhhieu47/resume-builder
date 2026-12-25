@@ -1,7 +1,10 @@
 // Dev-only: renders CV templates with the real PDF engine and writes preview images.
 //
-//   npm run render:templates -- --ids <id,id|photo-all> --out <dir>
+//   npm run render:templates -- --ids <id,id|cover-all|photo-all> --out <dir>
 //                               [--role <sample role> | --payload <json file>] [--pages all] [--width <px>] [--pdf]
+//
+// Without --role or --payload a template is drawn with the person on its cover: a historical
+// figure (src/lib/cover-samples), or for a photo template a folk-tale one (src/lib/role-samples).
 //
 // Writes <out>/<id>.webp (page 1, 640×906). With --pages all it also writes
 // <out>/<id>-p<n>.png for every page. The engine runs in this Node process (same WASM
@@ -64,7 +67,7 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.ids || !args.out) {
-  console.error('Usage: --ids <id,id|photo-all> --out <dir> [--role <role>|--payload <file>] [--pages all]');
+  console.error('Usage: --ids <id,id|cover-all|photo-all> --out <dir> [--role <role>|--payload <file>] [--pages all]');
   process.exit(1);
 }
 
@@ -74,6 +77,8 @@ const { defaultFontCategoryForTemplate } = require('../src/lib/pdf-engine/pdf-th
 const { sanitizeImportedCvContent } = require('../src/lib/cv-import/normalize-cv.ts');
 const { DesignConfigSchema } = require('../src/contracts/cv.contract.ts');
 
+const covers = require('../src/lib/cover-samples/index.ts');
+
 let roleSamples = null;
 function loadRoleSamples() {
   if (!roleSamples) roleSamples = require('../src/lib/role-samples/index.ts');
@@ -81,6 +86,7 @@ function loadRoleSamples() {
 }
 
 function resolveIds(raw) {
+  if (raw === 'cover-all') return Object.keys(covers.COVER_FIGURE);
   if (raw === 'photo-all') {
     const { PHOTO_TEMPLATE_IDS } = require('../src/lib/pdf-engine/template-specs-photo.ts');
     return [...PHOTO_TEMPLATE_IDS];
@@ -95,6 +101,7 @@ function avatarDataUri(role) {
 
 function payloadFor(id) {
   if (args.payload) return JSON.parse(readFileSync(resolve(process.cwd(), args.payload), 'utf8'));
+  if (!args.role && Object.hasOwn(covers.COVER_FIGURE, id)) return covers.createCoverCv(id);
   const samples = loadRoleSamples();
   const role = args.role || samples.TEMPLATE_PREVIEW_ROLE[id];
   if (!role) throw new Error(`No --payload/--role and no preview role for ${id}`);

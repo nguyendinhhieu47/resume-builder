@@ -16,7 +16,7 @@ export const EIFFEL: CoverProfile = {
       endDate: '1889',
       highlights: [
         'Built the tallest structure in the world in just over two years, from about 18,000 parts.',
-        'Received a permit for twenty years and a letter of protest from the artists of Paris.',
+        'Received a permit for twenty years and a protest letter from artists.',
         'Made the tower useful for radio, so that nobody could take it down.',
       ],
     },
@@ -59,6 +59,18 @@ export const EIFFEL: CoverProfile = {
       startDate: '1852',
       endDate: '1855',
       highlights: [],
+    },
+  ],
+  projects: [
+    {
+      name: 'Wind Tunnel',
+      description: '1909. A laboratory at the foot of the tower, later moved across Paris.',
+      highlights: ['Tested early aeroplanes; still in use.'],
+    },
+    {
+      name: 'Bridges in a Box',
+      description: '1880s. Portable bridges in standard parts, bolted together without experts.',
+      highlights: ['Shipped as far as Indochina.'],
     },
   ],
   skills: [

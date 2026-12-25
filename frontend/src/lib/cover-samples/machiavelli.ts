@@ -55,6 +55,18 @@ export const MACHIAVELLI: CoverProfile = {
       highlights: ['Studied Livy from a copy for which his father had compiled the index.'],
     },
   ],
+  projects: [
+    {
+      name: 'Moving the River Arno',
+      description: '1503–1504. An attempt to leave Pisa without water, after an idea of Leonardo da Vinci.',
+      highlights: ['The river did not cooperate.'],
+    },
+    {
+      name: 'The Art of War',
+      description: '1521. A dialogue on armies, printed in his lifetime.',
+      highlights: ['Not to be confused with the earlier product of the same name.'],
+    },
+  ],
   skills: [
     { name: 'Leadership Advice', level: 5, keywords: ['Lions', 'Foxes', 'Timing'] },
     { name: 'Diplomacy', level: 5, keywords: ['France', 'Rome', 'Long Dispatches'] },

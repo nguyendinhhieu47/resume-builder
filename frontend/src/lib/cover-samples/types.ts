@@ -45,6 +45,7 @@ export interface CoverProfile {
     endDate: string;
     highlights: string[];
   }[];
+  projects: { name: string; description: string; highlights: string[] }[];
   skills: { name: string; level: number; keywords: string[] }[];
   awards: { title: string; awarder: string; date: string; description?: string }[];
   languages: { language: string; fluency: Fluency }[];

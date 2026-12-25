@@ -41,7 +41,7 @@ export const LEONARDO: CoverProfile = {
       highlights: [
         'Won the post with a ten-point letter on war machines; painting got a line near the end.',
         'Delivered The Last Supper (1495–1498) in an experimental technique that began to flake at once.',
-        'Led the bronze horse project up to the bronze, which was reassigned to cannons.',
+        'Led the bronze horse project until the bronze became cannons.',
       ],
     },
   ],
@@ -53,6 +53,13 @@ export const LEONARDO: CoverProfile = {
       startDate: 'c. 1466',
       endDate: '1472',
       highlights: ['Painted an angel in the master’s picture; the master is said to have put down his brush.'],
+    },
+  ],
+  projects: [
+    {
+      name: 'Bridge for the Sultan',
+      description: '1502. A single stone arch of about 280 metres across the Golden Horn.',
+      highlights: ['Offered to Bayezid II in writing; not built.', 'A scale model was tested at MIT in 2019. It holds.'],
     },
   ],
   skills: [

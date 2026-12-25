@@ -29,7 +29,7 @@ export const SHAKESPEARE: CoverProfile = {
       highlights: [
         'Shipped Romeo and Juliet, Hamlet and Julius Caesar, at about two releases a year.',
         'Turned an indecisive prince into the longest role in the catalogue.',
-        'Became part-owner of the Globe, a round venue with standing tickets for a penny.',
+        'Became part-owner of the Globe, a round venue with penny standing tickets.',
       ],
     },
     {
@@ -52,6 +52,18 @@ export const SHAKESPEARE: CoverProfile = {
       startDate: 'c. 1571',
       endDate: 'c. 1578',
       highlights: ['Description of the languages supplied by a colleague, Ben Jonson.'],
+    },
+  ],
+  projects: [
+    {
+      name: 'First Folio',
+      description: '1623. Thirty-six plays collected by two colleagues.',
+      highlights: ['Saved about half of them, Macbeth included, from never being printed.'],
+    },
+    {
+      name: 'The Sonnets',
+      description: '1609. A collection of 154 poems, dedicated to a “Mr. W. H.”',
+      highlights: ['Mr. W. H. has not come forward.'],
     },
   ],
   skills: [

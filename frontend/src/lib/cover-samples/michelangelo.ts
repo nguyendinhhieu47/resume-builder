@@ -61,6 +61,18 @@ export const MICHELANGELO: CoverProfile = {
       highlights: ['Left early for the sculpture garden of Lorenzo de’ Medici.'],
     },
   ],
+  projects: [
+    {
+      name: 'Sleeping Cupid',
+      description: '1496. A new statue, sold in Rome as an antique.',
+      highlights: ['The buyer found out, and the artist was invited to Rome.'],
+    },
+    {
+      name: 'Snowman',
+      description: '1494. Commissioned by Piero de’ Medici after a heavy snowfall.',
+      highlights: ['Not preserved.'],
+    },
+  ],
   skills: [
     { name: 'Sculpture', level: 5, keywords: ['Carrara Marble', 'Veins', 'Drapery'] },
     { name: 'Painting', level: 5, keywords: ['Fresco', 'Ceilings', 'Reluctance'] },

@@ -28,7 +28,7 @@ export const NIGHTINGALE: CoverProfile = {
       endDate: '1858',
       highlights: [
         'Drew mortality as coloured wedges, so that the point could not be missed.',
-        'Showed that most deaths came from preventable disease and not from wounds.',
+        'Showed that most deaths came from preventable disease, not wounds.',
         'Designed the chart for readers who skip tables, including ministers.',
       ],
     },
@@ -50,9 +50,21 @@ export const NIGHTINGALE: CoverProfile = {
       institution: 'Institution of Deaconesses, Kaiserswerth',
       degree: 'Nursing Training',
       field: 'Care of the Sick',
-      startDate: '1851',
-      endDate: '1851',
+      startDate: 'July 1851',
+      endDate: 'October 1851',
       highlights: ['Attended against the wishes of the family.'],
+    },
+  ],
+  projects: [
+    {
+      name: 'Notes on Nursing',
+      description: '1859. A handbook for anyone who looks after anyone.',
+      highlights: ['Chapter one is about opening a window.'],
+    },
+    {
+      name: 'Standard Hospital Forms',
+      description: '1860. One way of counting patients for all hospitals.',
+      highlights: ['Presented to an international congress of people who enjoy forms.'],
     },
   ],
   skills: [

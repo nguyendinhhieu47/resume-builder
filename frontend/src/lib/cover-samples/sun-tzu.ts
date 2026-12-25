@@ -16,7 +16,7 @@ export const SUN_TZU: CoverProfile = {
       endDate: null,
       highlights: [
         'Put a whole consulting practice into thirteen chapters.',
-        'Advised readers to know the enemy and themselves; most stop after the first part.',
+        'Advised readers to know the enemy and themselves; most stop halfway.',
         'Reached audiences outside the target group, among them football coaches and sales teams.',
       ],
     },
@@ -52,6 +52,18 @@ export const SUN_TZU: CoverProfile = {
       startDate: 'c. 544 BC',
       endDate: 'c. 520 BC',
       highlights: ['Records are thin. This is deliberate.'],
+    },
+  ],
+  projects: [
+    {
+      name: 'Terrain Review',
+      description: 'Chapter 10. Six kinds of ground, with advice for each.',
+      highlights: ['Advice for the sixth kind: go somewhere else.'],
+    },
+    {
+      name: 'Spy Programme',
+      description: 'Chapter 13. Five kinds of agents, all working at once.',
+      highlights: ['No further details can be shared.'],
     },
   ],
   skills: [

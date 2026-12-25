@@ -65,6 +65,13 @@ export const BABBAGE: CoverProfile = {
       highlights: ['Co-founded the Analytical Society, as the lecturers were behind on calculus.'],
     },
   ],
+  projects: [
+    {
+      name: 'Difference Engine No. 2',
+      description: '1847–1849. Simpler, lighter and also not built.',
+      highlights: ['Assembled from the drawings by the Science Museum, London, in 1991.', 'It works.'],
+    },
+  ],
   skills: [
     { name: 'Hardware Design', level: 5, keywords: ['Brass', 'Cogwheels', 'Steam', 'Carry Mechanism'] },
     { name: 'Architecture', level: 5, keywords: ['Mill', 'Store', 'Punched Cards'] },

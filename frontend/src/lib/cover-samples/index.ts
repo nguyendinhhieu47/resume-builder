@@ -85,7 +85,7 @@ function toContent(p: CoverProfile): CvContent {
     experience: p.experience.map((e) => ({ ...e, id: uuid(), isCurrentRole: e.endDate === null, hidden: false })),
     education: p.education.map((e) => ({ ...e, id: uuid(), hidden: false })),
     skills: p.skills.map((s) => ({ ...s, id: uuid(), category: 'General', hidden: false })),
-    projects: [],
+    projects: p.projects.map((e) => ({ ...e, id: uuid(), url: '', technologies: [], hidden: false })),
     languages: p.languages.map((l) => ({ ...l, id: uuid(), hidden: false })),
     certifications: [],
     awards: p.awards.map((a) => ({ ...a, id: uuid(), hidden: false })),

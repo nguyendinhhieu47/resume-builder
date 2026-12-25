@@ -36,8 +36,8 @@ export const ADA: CoverProfile = {
       company: 'Self-Employed',
       position: 'Flight Researcher',
       location: 'Kent',
-      startDate: '1828',
-      endDate: '1828',
+      startDate: 'February 1828',
+      endDate: 'April 1828',
       highlights: [
         'Designed a flying machine at the age of twelve after a study of the wings of birds.',
         'Planned a book on the findings under the title “Flyology”.',
@@ -60,6 +60,18 @@ export const ADA: CoverProfile = {
       startDate: '1820s',
       endDate: '1835',
       highlights: [],
+    },
+  ],
+  projects: [
+    {
+      name: 'Computer Music',
+      description: '1843. Proposal: let the engine compose, once somebody builds it.',
+      highlights: ['Idea picked up by the industry about a century later.'],
+    },
+    {
+      name: 'A Mathematical Approach to Horse Racing',
+      description: '1840s. Applied modelling with live data.',
+      highlights: ['Results were not published.'],
     },
   ],
   skills: [

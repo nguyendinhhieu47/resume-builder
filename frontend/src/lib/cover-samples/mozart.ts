@@ -53,6 +53,18 @@ export const MOZART: CoverProfile = {
       highlights: ['Learned the first pieces from his sister’s music book.'],
     },
   ],
+  projects: [
+    {
+      name: 'A Musical Joke, K. 522',
+      description: '1787. A piece that is wrong on purpose.',
+      highlights: ['Harder to write than it sounds, and it sounds terrible.'],
+    },
+    {
+      name: 'Starling',
+      description: '1784. Bought a bird that sang a theme from his piano concerto.',
+      highlights: ['Noted its one wrong note in the account book.'],
+    },
+  ],
   skills: [
     { name: 'Composition', level: 5, keywords: ['Operas', 'Symphonies', 'Concertos', 'Quartets'] },
     { name: 'Performance', level: 5, keywords: ['Piano', 'Violin', 'Sight-Reading'] },
@@ -67,5 +79,5 @@ export const MOZART: CoverProfile = {
     { language: 'Italian', fluency: 'fluent' },
     { language: 'French', fluency: 'professional' },
   ],
-  interests: [{ name: 'After Work', keywords: ['Billiards', 'Dancing', 'A Pet Starling That Could Sing'] }],
+  interests: [{ name: 'After Work', keywords: ['Billiards', 'Dancing', 'Masked Balls'] }],
 };

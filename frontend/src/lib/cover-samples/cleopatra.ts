@@ -25,8 +25,8 @@ export const CLEOPATRA: CoverProfile = {
       company: 'In Exile',
       position: 'Queen Between Positions',
       location: 'Syria',
-      startDate: '48 BC',
-      endDate: '48 BC',
+      startDate: 'Early 48 BC',
+      endDate: 'Late 48 BC',
       highlights: [
         'Raised an army while looking for the next opportunity.',
         'Reached Julius Caesar past palace security, by some accounts inside a bed sack.',
@@ -52,6 +52,18 @@ export const CLEOPATRA: CoverProfile = {
       startDate: '60s BC',
       endDate: '51 BC',
       highlights: ['Library card for the largest collection in the world.'],
+    },
+  ],
+  projects: [
+    {
+      name: 'Small Change',
+      description: '51–30 BC. Bronze coins with their value marked on them.',
+      highlights: ['Shoppers could finally check the change.'],
+    },
+    {
+      name: 'The Pearl Dinner',
+      description: '30s BC. Bet Mark Antony that one meal could cost ten million sesterces.',
+      highlights: ['Dissolved a pearl in vinegar and won, according to Pliny.'],
     },
   ],
   skills: [

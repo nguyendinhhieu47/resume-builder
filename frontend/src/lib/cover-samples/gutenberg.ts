@@ -55,6 +55,18 @@ export const GUTENBERG: CoverProfile = {
       highlights: ['No certificate. It would have had to be written by hand.'],
     },
   ],
+  projects: [
+    {
+      name: 'Printed Forms',
+      description: '1454–1455. Letters of indulgence with a blank space for the name.',
+      highlights: ['An early case of “fill in and sign here”.'],
+    },
+    {
+      name: 'Latin Grammar for Schools',
+      description: '1450s. The Donatus, a steady seller to a captive audience.',
+      highlights: ['Pupils were not consulted.'],
+    },
+  ],
   skills: [
     { name: 'Printing', level: 5, keywords: ['Movable Type', '42 Lines per Page', 'Oil-Based Ink'] },
     { name: 'Metalwork', level: 5, keywords: ['Casting', 'Alloys', 'Mirrors'] },

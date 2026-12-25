@@ -62,6 +62,18 @@ export const DARWIN: CoverProfile = {
       highlights: ['Left after discovering what surgery looks like.'],
     },
   ],
+  projects: [
+    {
+      name: 'Orchid and Moth',
+      description: '1862. Predicted a moth with a 30 cm tongue from the shape of a flower.',
+      highlights: ['The moth was described in 1903.'],
+    },
+    {
+      name: 'Earthworms',
+      description: '1881. Played the piano and the bassoon to worms to test their hearing.',
+      highlights: ['They have none. The book sold thousands of copies.'],
+    },
+  ],
   skills: [
     { name: 'Observation', level: 5, keywords: ['Finches', 'Tortoises', 'Worms', 'Own Children'] },
     { name: 'Research', level: 5, keywords: ['Specimens', 'Breeding Pigeons', 'Notebooks'] },
