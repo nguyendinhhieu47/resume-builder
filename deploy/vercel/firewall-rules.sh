@@ -47,6 +47,23 @@ rate_rule() {
   vc "${args[@]}"
 }
 
+# SePay's notifications come from a server, which cannot pass a browser check, and a refused
+# one means a buyer without credits. No custom rule or managed ruleset may touch them; the
+# backend checks their signature itself. First in this script for two reasons: rules run from
+# top to bottom, and on the Hobby plan the script stops at the second rate limit below.
+# Attack Mode still challenges SePay: a bypass rule does not go past it.
+WEBHOOK="ezcv-bypass-sepay-webhook"
+if rule_exists "$WEBHOOK"; then
+  echo "skip   : '$WEBHOOK' already exists"
+else
+  echo "staging: '$WEBHOOK'"
+  vc rules add "$WEBHOOK" \
+    --condition '{"type":"path","op":"eq","value":"/api/v1/billing/webhooks/sepay"}' \
+    --condition '{"type":"method","op":"eq","value":"POST"}' \
+    --action bypass \
+    --yes
+fi
+
 # Browsers log in and register through Next.js Server Actions: a POST to the page path
 # (/login, /register) carrying the `next-action` header. API clients POST to the backend
 # paths. Same limits for both. Guest sessions start at the Next.js route /api/auth/guest.
@@ -96,6 +113,10 @@ fi
 cat <<'EOF'
 
 Rules are staged as drafts only. Nothing is live yet.
+
+Rules run from top to bottom. If the project had rules before, move the one for SePay to the
+top (the id is in "vercel firewall rules list --json"):
+  vercel firewall rules move "ezcv-bypass-sepay-webhook" --first --confirm-name <rule-id>
 
 Staged rollout:
   1. Review the drafts:        vercel firewall diff
