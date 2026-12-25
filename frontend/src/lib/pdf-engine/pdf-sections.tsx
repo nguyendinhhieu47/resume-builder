@@ -153,6 +153,11 @@ function rowShare(value: string | undefined): { flex?: number } {
   return value && (hasWideText(value) || hasLongRun(value)) ? { flex: 1 } : {};
 }
 
+/** The lines of such a text are full: without this they touch the text beside them. */
+function rowGap(value: string | undefined): { gap?: number } {
+  return hasLongRun(value) ? { gap: 8 } : {};
+}
+
 interface SectionFlow {
   lead: React.ReactNode;
   rest?: React.ReactNode[];
@@ -862,7 +867,7 @@ export function buildResumePdfSections({
           </View>
           {(exp.company || exp.location) && (
             <View
-              style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}
+              style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1, ...rowGap(exp.company) }}
             >
               {tagPdfField(
                 pdfFieldKeys.itemField('experience', expId, 'company'),
@@ -982,6 +987,7 @@ export function buildResumePdfSections({
               flexDirection: eduInSidebar ? 'column' : 'row',
               justifyContent: 'space-between',
               marginTop: 1,
+              ...(eduInSidebar ? {} : rowGap(edu.institution)),
             }}
           >
             {tagPdfField(
@@ -1617,7 +1623,7 @@ export function buildResumePdfSections({
             )}
           </View>
           <View
-            style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}
+            style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1, ...rowGap(v.organization) }}
           >
             {tagPdfField(
               pdfFieldKeys.itemField('volunteer', volId, 'organization'),

@@ -55,7 +55,7 @@ describe('a long name without spaces', () => {
       for (const name of ['Hà Nội', 'Huế', '3.6']) {
         const beside = texts.find(({ text }) => text.includes(name));
         assert.ok(beside, name);
-        const under = texts.filter((other) => other !== beside && Math.abs(other.y - beside.y) < 3 && other.from < beside.to - 1 && other.to > beside.from + 1);
+        const under = texts.filter((other) => other.text.includes('ngty') && Math.abs(other.y - beside.y) < 3 && other.from < beside.to + 4 && other.to > beside.from - 4);
         assert.deepEqual(under.map(({ text }) => text), [], name);
       }
     });
