@@ -108,8 +108,8 @@ type TransactionRepository interface {
 	// Related lists the stored transfers that Compare needs for t. Until the
 	// transaction ends, no other one gets past this call.
 	Related(ctx context.Context, t Transfer, orderID *uuid.UUID) ([]StoredTransfer, error)
-	// SetOtherID records under which id the other source reported a transfer.
-	SetOtherID(ctx context.Context, id uuid.UUID, otherID string) error
+	// SetCounterpart records how the other source reported a stored transfer.
+	SetCounterpart(ctx context.Context, id uuid.UUID, other Transfer) error
 	// Add stores a transfer as needing attention, until Decide. Call Related first.
 	Add(ctx context.Context, t BankTransaction) error
 	Decide(ctx context.Context, id uuid.UUID, v Verdict) error

@@ -49,7 +49,7 @@ func (r *PostgresTransactionRepo) Related(ctx context.Context, t domain.Transfer
 			Incoming: true, AmountVND: row.AmountVnd, Reference: row.Reference, OccurredAt: row.OccurredAt,
 		}}
 		if row.OtherTxID != nil {
-			list[i].OtherID = *row.OtherTxID
+			list[i].OtherID, list[i].OtherReference = *row.OtherTxID, row.OtherReference
 		}
 		if row.Unreadable {
 			list[i].Unreadable = "a stored field"
@@ -58,8 +58,8 @@ func (r *PostgresTransactionRepo) Related(ctx context.Context, t domain.Transfer
 	return list, nil
 }
 
-func (r *PostgresTransactionRepo) SetOtherID(ctx context.Context, id uuid.UUID, otherID string) error {
-	if err := r.queries(ctx).SetOtherTransactionID(ctx, sqlcgen.SetOtherTransactionIDParams{ID: id, OtherTxID: otherID}); err != nil {
+func (r *PostgresTransactionRepo) SetCounterpart(ctx context.Context, id uuid.UUID, other domain.Transfer) error {
+	if err := r.queries(ctx).SetTransactionCounterpart(ctx, sqlcgen.SetTransactionCounterpartParams{ID: id, OtherTxID: other.ID, OtherReference: other.Reference}); err != nil {
 		return errs.Internal("DB_CHANGE_TRANSFER", "Failed to change the transfer", err)
 	}
 	return nil

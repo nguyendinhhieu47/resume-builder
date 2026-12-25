@@ -513,9 +513,10 @@ func TestTransfer_FromBothSources(t *testing.T) {
 	}{
 		"the same":             {func(*domain.Transfer) {}, 30, 1, ""},
 		"another id":           {func(tr *domain.Transfer) { tr.ID = "1007" }, 30, 1, ""},
-		"another reference":    {func(tr *domain.Transfer) { tr.Reference = "FT8" }, 60, 2, ""},
+		"another reference":    {func(tr *domain.Transfer) { tr.Reference = "FT8" }, 30, 2, domain.AttentionPossibleRepeat},
+		"both are different":   {func(tr *domain.Transfer) { tr.ID, tr.Reference = "8", "FT8" }, 60, 2, ""},
 		"another time":         {func(tr *domain.Transfer) { tr.OccurredAt = tr.OccurredAt.Add(time.Hour) }, 30, 2, domain.AttentionPossibleRepeat},
-		"no reference":         {func(tr *domain.Transfer) { tr.Reference = " " }, 30, 2, domain.AttentionPossibleRepeat},
+		"no reference":         {func(tr *domain.Transfer) { tr.Reference = " " }, 30, 1, ""},
 		"another amount":       {func(tr *domain.Transfer) { tr.AmountVND = 26_000 }, 60, 2, domain.AttentionExcess},
 		"nothing but the code": {func(tr *domain.Transfer) { tr.ID, tr.Reference = "8", "" }, 30, 2, domain.AttentionPossibleRepeat},
 	} {

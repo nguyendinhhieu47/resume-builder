@@ -130,12 +130,10 @@ func Judge(order *Order, t Transfer, ours bool, match Match) Verdict {
 		return Verdict{Reason: AttentionOtherAccount}
 	case match == MatchIDReused:
 		return Verdict{Reason: AttentionIDReused}
-	}
-	v := Assess(order, t.AmountVND, t.OccurredAt)
-	if match == MatchDoubtful && (v.Credits > 0 || v.Reason == AttentionShort) {
+	case match == MatchDoubtful:
 		return Verdict{Reason: AttentionPossibleRepeat}
 	}
-	return v
+	return Assess(order, t.AmountVND, t.OccurredAt)
 }
 
 // Attention is what the owner is told about a transfer. The content of the

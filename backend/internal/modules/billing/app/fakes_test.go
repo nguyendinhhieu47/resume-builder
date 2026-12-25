@@ -30,7 +30,7 @@ type memState struct {
 type memTransfer struct {
 	domain.BankTransaction
 	notifiedAt *time.Time
-	otherID    string
+	other      domain.Transfer
 }
 
 func (s memState) clone() memState {

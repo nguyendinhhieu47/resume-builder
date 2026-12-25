@@ -69,6 +69,7 @@ type BankTransaction struct {
 	Source              string
 	ProviderTxID        string
 	OtherTxID           *string
+	OtherReference      string
 	Account             string
 	AmountVnd           int64
 	Content             string

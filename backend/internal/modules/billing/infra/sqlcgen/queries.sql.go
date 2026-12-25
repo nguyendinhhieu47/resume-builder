@@ -591,36 +591,37 @@ func (q *Queries) ListCreditOrdersByCode(ctx context.Context, codes []string) ([
 }
 
 const listRelatedTransactions = `-- name: ListRelatedTransactions :many
-SELECT id, source, provider_tx_id, other_tx_id, account, amount_vnd, reference, order_id, occurred_at,
+SELECT id, source, provider_tx_id, other_tx_id, other_reference, account, amount_vnd, reference, order_id, occurred_at,
        (COALESCE(attention_reason, '') = 'unreadable')::boolean AS unreadable
 FROM bank_transactions
 WHERE provider = $1::text
-  AND ((source = $2::text AND provider_tx_id = $3::text)
-    OR (source <> $2::text AND (
-           other_tx_id = $3::text
+  AND (provider_tx_id = $2::text
+    OR (source <> $3::text AND (
+           other_tx_id = $2::text
         OR (reference <> '' AND reference = $4::text)
         OR order_id = $5::uuid)))
 `
 
 type ListRelatedTransactionsParams struct {
 	Provider  string
-	Source    string
 	TxID      string
+	Source    string
 	Reference string
 	OrderID   *uuid.UUID
 }
 
 type ListRelatedTransactionsRow struct {
-	ID           uuid.UUID
-	Source       string
-	ProviderTxID string
-	OtherTxID    *string
-	Account      string
-	AmountVnd    int64
-	Reference    string
-	OrderID      *uuid.UUID
-	OccurredAt   time.Time
-	Unreadable   bool
+	ID             uuid.UUID
+	Source         string
+	ProviderTxID   string
+	OtherTxID      *string
+	OtherReference string
+	Account        string
+	AmountVnd      int64
+	Reference      string
+	OrderID        *uuid.UUID
+	OccurredAt     time.Time
+	Unreadable     bool
 }
 
 // What Compare in billing's domain needs. Run LockTransfers first, as a
@@ -628,8 +629,8 @@ type ListRelatedTransactionsRow struct {
 func (q *Queries) ListRelatedTransactions(ctx context.Context, arg ListRelatedTransactionsParams) ([]ListRelatedTransactionsRow, error) {
 	rows, err := q.db.Query(ctx, listRelatedTransactions,
 		arg.Provider,
-		arg.Source,
 		arg.TxID,
+		arg.Source,
 		arg.Reference,
 		arg.OrderID,
 	)
@@ -645,6 +646,7 @@ func (q *Queries) ListRelatedTransactions(ctx context.Context, arg ListRelatedTr
 			&i.Source,
 			&i.ProviderTxID,
 			&i.OtherTxID,
+			&i.OtherReference,
 			&i.Account,
 			&i.AmountVnd,
 			&i.Reference,
@@ -842,16 +844,19 @@ func (q *Queries) SetAlertedPercent(ctx context.Context, arg SetAlertedPercentPa
 	return err
 }
 
-const setOtherTransactionID = `-- name: SetOtherTransactionID :exec
-UPDATE bank_transactions SET other_tx_id = $2::text WHERE id = $1
+const setTransactionCounterpart = `-- name: SetTransactionCounterpart :exec
+UPDATE bank_transactions
+SET other_tx_id = $2::text, other_reference = $3::text
+WHERE id = $1
 `
 
-type SetOtherTransactionIDParams struct {
-	ID        uuid.UUID
-	OtherTxID string
+type SetTransactionCounterpartParams struct {
+	ID             uuid.UUID
+	OtherTxID      string
+	OtherReference string
 }
 
-func (q *Queries) SetOtherTransactionID(ctx context.Context, arg SetOtherTransactionIDParams) error {
-	_, err := q.db.Exec(ctx, setOtherTransactionID, arg.ID, arg.OtherTxID)
+func (q *Queries) SetTransactionCounterpart(ctx context.Context, arg SetTransactionCounterpartParams) error {
+	_, err := q.db.Exec(ctx, setTransactionCounterpart, arg.ID, arg.OtherTxID, arg.OtherReference)
 	return err
 }

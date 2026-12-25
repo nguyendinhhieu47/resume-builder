@@ -34,26 +34,30 @@ const (
 type StoredTransfer struct {
 	RowID   uuid.UUID
 	OrderID *uuid.UUID
-	// OtherID is the id under which the other source reported it too; empty
-	// until then. One row stands for one transfer of each source at most.
-	OtherID string
+	// OtherID and OtherReference are what the other source reported it under
+	// too; empty until then. One row stands for one transfer of each source.
+	OtherID, OtherReference string
 	Transfer
 }
 
 // Compare says whether a transfer is stored already. A real payment must not
 // vanish and none may count twice, so only a full agreement makes it known, and
 // what could be the same is doubtful. With MatchCounterpart comes the row.
+//
+// Nobody promises that the two sources use the same ids. An equal id therefore
+// only counts when everything else agrees too; then it can stand in for a
+// reference that the bank does not give.
 func Compare(t Transfer, orderID *uuid.UUID, stored []StoredTransfer) (Match, *StoredTransfer) {
-	var counterpart *StoredTransfer
-	idReused, doubtful := false, false
+	var byID, byReference *StoredTransfer
+	idReused, contradicted, doubtful := false, false, false
 	for i := range stored {
 		s := &stored[i]
-		id := s.ID
+		id, reference := s.ID, s.Reference
 		if s.Source != t.Source {
-			id = s.OtherID
+			id, reference = s.OtherID, s.OtherReference
 		}
 		if id == t.ID {
-			if s.AmountVND == t.AmountVND && s.Reference == t.Reference && s.Account == t.Account {
+			if s.AmountVND == t.AmountVND && s.Account == t.Account && reference == t.Reference {
 				return MatchRepeat, nil
 			}
 			idReused = true
@@ -62,10 +66,15 @@ func Compare(t Transfer, orderID *uuid.UUID, stored []StoredTransfer) (Match, *S
 		if s.Source == t.Source {
 			continue
 		}
+		agrees, sameID := s.agreesWith(t, orderID), s.ID == t.ID
 		switch {
-		case s.isCounterpartOf(t, orderID):
-			if counterpart == nil || apart(s.OccurredAt, t.OccurredAt) < apart(counterpart.OccurredAt, t.OccurredAt) {
-				counterpart = s
+		case agrees && sameID && (s.Reference == t.Reference || s.Reference == "" || t.Reference == ""):
+			byID = s
+		case agrees && sameID:
+			contradicted = true
+		case agrees && s.Reference != "" && s.Reference == t.Reference:
+			if byReference == nil || apart(s.OccurredAt, t.OccurredAt) < apart(byReference.OccurredAt, t.OccurredAt) {
+				byReference = s
 			}
 		case s.mayBe(t, orderID):
 			doubtful = true
@@ -74,19 +83,23 @@ func Compare(t Transfer, orderID *uuid.UUID, stored []StoredTransfer) (Match, *S
 	switch {
 	case idReused:
 		return MatchIDReused, nil
-	case counterpart != nil:
-		return MatchCounterpart, counterpart
+	case byID != nil:
+		return MatchCounterpart, byID
+	case contradicted:
+		return MatchDoubtful, nil
+	case byReference != nil:
+		return MatchCounterpart, byReference
 	case doubtful:
 		return MatchDoubtful, nil
 	}
 	return MatchNone, nil
 }
 
-// isCounterpartOf is true when t is proven to be this transfer.
-func (s *StoredTransfer) isCounterpartOf(t Transfer, orderID *uuid.UUID) bool {
+// agreesWith is true when nothing but the id and the reference can tell t from
+// this transfer, and the other source has not reported this one yet.
+func (s *StoredTransfer) agreesWith(t Transfer, orderID *uuid.UUID) bool {
 	return s.OtherID == "" && s.Unreadable == "" && t.Unreadable == "" &&
 		s.Account == t.Account && s.AmountVND == t.AmountVND &&
-		s.Reference != "" && s.Reference == t.Reference &&
 		sameOrder(s.OrderID, orderID) && apart(s.OccurredAt, t.OccurredAt) <= clockSkew
 }
 
@@ -103,7 +116,7 @@ func (s *StoredTransfer) mayBe(t Transfer, orderID *uuid.UUID) bool {
 	case s.OrderID != nil && orderID != nil:
 		return *s.OrderID == *orderID && (sameReference || s.Reference == "" || t.Reference == "")
 	case s.OrderID == nil && orderID == nil:
-		return false // Nothing is credited without an order.
+		return false // Nothing is credited without an order, so nothing twice.
 	}
 	return sameReference && apart(s.OccurredAt, t.OccurredAt) <= orderDoubt
 }

@@ -163,18 +163,20 @@ SELECT pg_advisory_xact_lock(hashtextextended('bank_transfers', 0));
 -- name: ListRelatedTransactions :many
 -- What Compare in billing's domain needs. Run LockTransfers first, as a
 -- statement of its own: this one must see what the last holder committed.
-SELECT id, source, provider_tx_id, other_tx_id, account, amount_vnd, reference, order_id, occurred_at,
+SELECT id, source, provider_tx_id, other_tx_id, other_reference, account, amount_vnd, reference, order_id, occurred_at,
        (COALESCE(attention_reason, '') = 'unreadable')::boolean AS unreadable
 FROM bank_transactions
 WHERE provider = sqlc.arg(provider)::text
-  AND ((source = sqlc.arg(source)::text AND provider_tx_id = sqlc.arg(tx_id)::text)
+  AND (provider_tx_id = sqlc.arg(tx_id)::text
     OR (source <> sqlc.arg(source)::text AND (
            other_tx_id = sqlc.arg(tx_id)::text
         OR (reference <> '' AND reference = sqlc.arg(reference)::text)
         OR order_id = sqlc.narg(order_id)::uuid)));
 
--- name: SetOtherTransactionID :exec
-UPDATE bank_transactions SET other_tx_id = sqlc.arg(other_tx_id)::text WHERE id = $1;
+-- name: SetTransactionCounterpart :exec
+UPDATE bank_transactions
+SET other_tx_id = sqlc.arg(other_tx_id)::text, other_reference = sqlc.arg(other_reference)::text
+WHERE id = $1;
 
 -- name: AddBankTransaction :exec
 INSERT INTO bank_transactions (id, provider, provider_tx_id, source, account, amount_vnd, content, reference, order_id, state, occurred_at, created_at)

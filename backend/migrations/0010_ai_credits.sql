@@ -86,8 +86,9 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
     -- Who reported it first: SePay's webhook, or its list of transactions (API).
     source                VARCHAR(10) NOT NULL CHECK (source IN ('webhook', 'api')),
     provider_tx_id        TEXT        NOT NULL,
-    -- The id under which the other source reported it too, once it did.
+    -- What the other source reported it under too, once it did.
     other_tx_id           TEXT,
+    other_reference       TEXT        NOT NULL DEFAULT '',
     account               TEXT        NOT NULL,
     amount_vnd            BIGINT      NOT NULL,
     content               TEXT        NOT NULL,

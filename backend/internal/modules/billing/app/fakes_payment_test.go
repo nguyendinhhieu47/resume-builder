@@ -84,13 +84,13 @@ type memTransfers struct{ *memStore }
 func (m memTransfers) Related(context.Context, domain.Transfer, *uuid.UUID) ([]domain.StoredTransfer, error) {
 	out := make([]domain.StoredTransfer, len(m.transfers))
 	for i, t := range m.transfers {
-		out[i] = domain.StoredTransfer{RowID: t.ID, OrderID: t.OrderID, OtherID: t.otherID, Transfer: t.Transfer}
+		out[i] = domain.StoredTransfer{RowID: t.ID, OrderID: t.OrderID, OtherID: t.other.ID, OtherReference: t.other.Reference, Transfer: t.Transfer}
 	}
 	return out, m.mustBeInTx()
 }
 
-func (m memTransfers) SetOtherID(_ context.Context, id uuid.UUID, otherID string) error {
-	m.transfers[m.index(id)].otherID = otherID
+func (m memTransfers) SetCounterpart(_ context.Context, id uuid.UUID, other domain.Transfer) error {
+	m.transfers[m.index(id)].other = other
 	return m.mustBeInTx()
 }
 

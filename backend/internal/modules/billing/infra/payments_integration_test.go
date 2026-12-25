@@ -4,6 +4,7 @@ package infra_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -181,11 +182,28 @@ func TestTransfer_SameOrNot(t *testing.T) {
 			later.OccurredAt = later.OccurredAt.Add(time.Hour)
 			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "01"), later}
 		}, 30, 1},
-		"no reference on both sides": {func(id func(int) string, a, _ string) []domain.Transfer {
+		"one id, no reference on both sides": {func(id func(int) string, a, _ string) []domain.Transfer {
 			return []domain.Transfer{transferOf(web, id(1), 25_000, a, ""), transferOf(api, id(1), 25_000, a, " ")}
-		}, 30, 1},
-		"no reference on one side": {func(id func(int) string, a, _ string) []domain.Transfer {
+		}, 30, 0},
+		"one id, no reference on one side": {func(id func(int) string, a, _ string) []domain.Transfer {
 			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(api, id(1), 25_000, a, "")}
+		}, 30, 0},
+		"one id, two references": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(api, id(1), 25_000, a, "R2")}
+		}, 30, 1},
+		"one id, no order and no reference": {func(id func(int) string, _, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, "khong co ma", ""), transferOf(api, id(1), 25_000, "khong co ma", "")}
+		}, 0, 1},
+		"one id, no reference, another time": {func(id func(int) string, a, _ string) []domain.Transfer {
+			later := transferOf(api, id(1), 25_000, a, "")
+			later.OccurredAt = later.OccurredAt.Add(time.Hour)
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, ""), later}
+		}, 30, 1},
+		"two ids, no reference on both sides": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, ""), transferOf(api, id(2), 25_000, a, "")}
+		}, 30, 1},
+		"two ids, no reference on one side": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(api, id(2), 25_000, a, "")}
 		}, 30, 1},
 		"no reference and two reports of the webhook": {func(id func(int) string, a, _ string) []domain.Transfer {
 			return []domain.Transfer{transferOf(web, id(1), 25_000, a, ""), transferOf(web, id(2), 25_000, a, "")}
@@ -217,6 +235,73 @@ func TestTransfer_SameOrNot(t *testing.T) {
 		}
 	}
 	s.booksAgree()
+}
+
+// What the webhook told of comes back in the list for three days. However the
+// two differ in their references, that changes nothing and mails nobody.
+func TestReconcile_AgainAndAgain(t *testing.T) {
+	const web, api = domain.SourceWebhook, domain.SourceAPI
+	for name, tc := range map[string]struct {
+		webReference, apiReference string
+		payments                   int
+		noOrder                    bool
+	}{
+		"both have a reference":             {"R", "R", 1, false},
+		"no references":                     {"", "", 1, false},
+		"only the webhook has a reference":  {"R", "", 1, false},
+		"only the list has a reference":     {"", "R", 1, false},
+		"two payments without references":   {"", "", 2, false},
+		"two payments, one short reference": {"01", "01", 2, false},
+		"no order and no references":        {"", "", 1, true},
+	} {
+		for _, listFirst := range []bool{false, true} {
+			// A database each, closed at once: Postgres has only so many connections.
+			t.Run(fmt.Sprintf("%s, list first %v", name, listFirst), func(t *testing.T) {
+				s := newStack(t, pgtest.New(t))
+				id := s.user(0)
+				content := s.order(id, "small").Code
+				wantPaid, wantMails := int64(30*tc.payments), int64(0)
+				if tc.noOrder {
+					content, wantPaid, wantMails = "khong co ma", 0, 1
+				}
+				var reports []domain.Transfer
+				*s.api = nil
+				for i := range tc.payments {
+					fromWeb := transferOf(web, strconv.Itoa(i+1), 25_000, content, tc.webReference)
+					fromWeb.OccurredAt = fromWeb.OccurredAt.Add(time.Duration(i) * 5 * time.Second)
+					fromAPI := fromWeb
+					fromAPI.Source, fromAPI.Reference = api, tc.apiReference
+					reports = append(reports, fromWeb)
+					// SePay lists the newest first.
+					*s.api = append(listed{fromAPI}, *s.api...)
+				}
+				reconcile := func(want int) {
+					t.Helper()
+					if n, err := s.Reconcile(t.Context(), time.Now()); err != nil || n != want {
+						t.Fatalf("Reconcile = %d, %v, want %d", n, err, want)
+					}
+					if _, err := s.NotifyAttention(t.Context()); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if listFirst {
+					reconcile(tc.payments)
+				}
+				for range 3 {
+					for _, r := range reports {
+						noErrors(t, []error{s.HandleTransfer(t.Context(), r)})
+					}
+					reconcile(0)
+				}
+				rows, paid := s.number(`SELECT count(*) FROM bank_transactions`), s.number(`SELECT COALESCE(sum(paid_balance), 0) FROM credit_accounts`)
+				if rows != int64(tc.payments) || paid != wantPaid || s.mailbox.attention.Load() != wantMails {
+					t.Errorf("%d rows, %d credits, %d mails; want %d, %d, %d",
+						rows, paid, s.mailbox.attention.Load(), tc.payments, wantPaid, wantMails)
+				}
+				s.booksAgree()
+			})
+		}
+	}
 }
 
 func TestTransfer_UnreadableIsStoredOnce(t *testing.T) {

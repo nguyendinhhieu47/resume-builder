@@ -90,7 +90,7 @@ func (s *Service) receive(ctx context.Context, t domain.Transfer) (*domain.Atten
 		case domain.MatchRepeat:
 			return nil
 		case domain.MatchCounterpart:
-			return s.Transactions.SetOtherID(txCtx, known.RowID, t.ID)
+			return s.Transactions.SetCounterpart(txCtx, known.RowID, t)
 		}
 		isNew = true
 		if err := s.Transactions.Add(txCtx, row); err != nil {
