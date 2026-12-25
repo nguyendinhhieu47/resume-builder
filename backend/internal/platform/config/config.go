@@ -48,7 +48,8 @@ type Config struct {
 	EmailFrom    string `env:"EMAIL_FROM"`
 	// EmailDailyCodeLimit is how many code emails the service sends per UTC day.
 	EmailDailyCodeLimit int `env:"EMAIL_DAILY_CODE_LIMIT" envDefault:"80"`
-	// SupportEmail is named in notice emails when set.
+	// SupportEmail is named in notice emails when set. Billing shows it to
+	// buyers and sends the owner's mails there.
 	SupportEmail string `env:"SUPPORT_EMAIL"`
 
 	// EzCV AI runs on the owner's key above. The prices are what its model
@@ -61,7 +62,20 @@ type Config struct {
 	// EzCVAIUnlimited opens EzCV AI to every session without credits, for
 	// self-hosted copies. The total budget still holds.
 	EzCVAIUnlimited bool `env:"EZCV_AI_UNLIMITED" envDefault:"false"`
+
+	// Selling credits by bank transfer: set all four or none. SePay signs its
+	// notifications with the secret; the account is where buyers send money.
+	SePayWebhookSecret string `env:"SEPAY_WEBHOOK_SECRET"`
+	PaymentBank        string `env:"PAYMENT_BANK"`
+	PaymentAccount     string `env:"PAYMENT_ACCOUNT"`
+	PaymentHolder      string `env:"PAYMENT_HOLDER"`
+	// SePayAPIToken lets the maintenance job look for transfers no notification
+	// came for.
+	SePayAPIToken string `env:"SEPAY_API_TOKEN"`
 }
+
+// PaymentConfigured is whether buyers can pay by bank transfer.
+func (c Config) PaymentConfigured() bool { return c.PaymentAccount != "" }
 
 // maxUSD is far above any sensible price or budget and safe in micro-USD.
 const maxUSD = 1_000_000
@@ -115,6 +129,9 @@ func Load() (Config, error) {
 		cfg.EzCVAIModel = "gemini-3.5-flash-lite"
 	}
 	if err := cfg.validateEzCVAI(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.normalizePayment(); err != nil {
 		return Config{}, err
 	}
 
@@ -190,6 +207,42 @@ func (c Config) validateEzCVAI() error {
 	} {
 		if !(budget.usd >= 0 && budget.usd <= maxUSD) {
 			return fmt.Errorf("%s must be between 0 and %d, got %v", budget.name, maxUSD, budget.usd)
+		}
+	}
+	return nil
+}
+
+// normalizePayment refuses half a set of payment settings: people could pay
+// without getting anything.
+func (c *Config) normalizePayment() error {
+	c.SePayAPIToken = strings.TrimSpace(c.SePayAPIToken)
+	c.PaymentAccount = strings.ReplaceAll(c.PaymentAccount, " ", "") // often written in groups
+	var missing []string
+	settings := []struct {
+		name  string
+		value *string
+	}{
+		{"SEPAY_WEBHOOK_SECRET", &c.SePayWebhookSecret},
+		{"PAYMENT_BANK", &c.PaymentBank},
+		{"PAYMENT_ACCOUNT", &c.PaymentAccount},
+		{"PAYMENT_HOLDER", &c.PaymentHolder},
+	}
+	for _, s := range settings {
+		if *s.value = strings.TrimSpace(*s.value); *s.value == "" {
+			missing = append(missing, s.name)
+		}
+	}
+	switch len(missing) {
+	case len(settings):
+		return nil
+	case 0:
+	default:
+		return fmt.Errorf("SEPAY_WEBHOOK_SECRET, PAYMENT_BANK, PAYMENT_ACCOUNT and PAYMENT_HOLDER must be set together; missing: %s", strings.Join(missing, ", "))
+	}
+	// Mails about money that needs attention go there.
+	if c.SupportEmail != "" {
+		if a, err := mail.ParseAddress(c.SupportEmail); err != nil || a.Address != c.SupportEmail {
+			return errors.New("SUPPORT_EMAIL must be one plain email address when payments are set up")
 		}
 	}
 	return nil

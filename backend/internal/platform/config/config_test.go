@@ -413,3 +413,39 @@ func TestLoadEzCVAISettings_Refused(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadPaymentSettings(t *testing.T) {
+	set := func(secret, bank, account, holder, support string) {
+		t.Setenv("SEPAY_WEBHOOK_SECRET", secret)
+		t.Setenv("PAYMENT_BANK", bank)
+		t.Setenv("PAYMENT_ACCOUNT", account)
+		t.Setenv("PAYMENT_HOLDER", holder)
+		t.Setenv("SUPPORT_EMAIL", support)
+	}
+	set("", " ", "", "", "")
+	t.Setenv("SEPAY_API_TOKEN", " token ")
+	if cfg, err := Load(); err != nil || cfg.PaymentConfigured() || cfg.SePayAPIToken != "token" {
+		t.Fatalf("none = %+v, %v", cfg.PaymentConfigured(), err)
+	}
+	set(" whsec ", "MBBank", " 0123 456 789 ", "NGUYEN VAN A", "")
+	cfg, err := Load()
+	if err != nil || !cfg.PaymentConfigured() || cfg.SePayWebhookSecret != "whsec" || cfg.PaymentAccount != "0123456789" || cfg.PaymentBank != "MBBank" || cfg.PaymentHolder != "NGUYEN VAN A" {
+		t.Fatalf("all = %v, %v", cfg.PaymentConfigured(), err)
+	}
+	for name, v := range map[string][4]string{
+		"SEPAY_WEBHOOK_SECRET": {"", "MBBank", "0123", "A"}, "PAYMENT_BANK": {"whsec", "", "0123", "A"},
+		"PAYMENT_ACCOUNT": {"whsec", "MBBank", " ", "A"}, "PAYMENT_HOLDER": {"whsec", "MBBank", "0123", ""},
+	} {
+		set(v[0], v[1], v[2], v[3], "")
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), name) || strings.Contains(err.Error(), "whsec") {
+			t.Errorf("without %s: %v", name, err)
+		}
+	}
+	// Mail about lost money goes to this address, so it has to be one.
+	for support, ok := range map[string]bool{"help@ezcv.test": true, "ask us": false, "EzCV <help@ezcv.test>": false} {
+		set("whsec", "MBBank", "0123", "A", support)
+		if _, err := Load(); (err == nil) != ok {
+			t.Errorf("SUPPORT_EMAIL %q: %v", support, err)
+		}
+	}
+}
