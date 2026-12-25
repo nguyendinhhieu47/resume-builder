@@ -120,85 +120,71 @@
     "photo-sage": {
       "name": "苔綠",
       "subtitle": "苔綠側欄，附照片與標籤式標題",
-      "description": "貫穿整頁的苔綠側欄，淺色照片區，附圖示的聯絡方式，圓角標籤式欄目標題。",
       "bestFor": "行銷、內容、傳播"
     },
     "photo-navy": {
       "name": "藏青",
       "subtitle": "藏青側欄，技能進度條",
-      "description": "藏青側欄放置照片、求職目標與技能條；主欄標題前帶圓點。",
       "bestFor": "IT支援、營運、行政"
     },
     "photo-teal": {
       "name": "青綠",
       "subtitle": "青綠側欄，大照片與星級評分",
-      "description": "青綠側欄配大幅方形照片與附標籤的聯絡方式；大寫姓名、色塊欄目標題、星級技能。",
       "bestFor": "銷售、業務拓展、客戶管理"
     },
     "photo-elegant": {
       "name": "雅緻",
       "subtitle": "白底兩欄，細分隔線",
-      "description": "白色頁面，圓形照片，兩欄之間細強調色分隔線，欄目間細線。",
       "bestFor": "銷售、客戶關係、辦公室職位"
     },
     "photo-band": {
       "name": "色帶",
       "subtitle": "頁首色帶，照片壓邊",
-      "description": "通欄色帶放置姓名與職位，圓形照片壓在色帶邊緣，下方為深色側欄。",
       "bestFor": "IT、技術支援、營運"
     },
     "photo-single": {
       "name": "單欄附照片",
       "subtitle": "單欄、照片、一行聯絡方式",
-      "description": "單欄版面，附照片、強調色姓名與包含出生日期的一行聯絡方式，是本組中最易被系統解析的。",
       "bestFor": "會計、財務、行政"
     },
     "photo-blush": {
       "name": "粉紅",
       "subtitle": "淺粉側欄，技能標籤",
-      "description": "深色文字的淡粉側欄，白邊圓形照片，技能以標籤呈現。",
       "bestFor": "人力資源、招募、行政"
     },
     "photo-sunrise": {
       "name": "活力橙",
       "subtitle": "醒目橙色頁首附照片",
-      "description": "通欄橙色頁首附圓形照片與聯絡方式；兩欄白底，以細強調線分隔。",
       "bestFor": "客戶服務、銷售、零售"
     },
     "photo-burgundy": {
       "name": "酒紅",
       "subtitle": "襯線字體，右側酒紅側欄",
-      "description": "右側酒紅側欄，圓角照片，襯線姓名與標題，頁首下方雙線。",
       "bestFor": "會計、審計、法務、銀行"
     },
     "photo-timeline": {
       "name": "時間軸",
       "subtitle": "單欄，經歷時間軸",
-      "description": "單欄，頁首附照片；工作經歷以帶圓點的縱向時間軸呈現。",
       "bestFor": "行銷、專案協調、活動"
     },
     "photo-graduate": {
       "name": "應屆畢業生",
       "subtitle": "明亮側欄，教育優先",
-      "description": "明亮藍色側欄附照片與技能標籤；配套範例將教育、活動與實習放在前面。",
       "bestFor": "學生、應屆畢業生、實習生"
     },
     "photo-lavender": {
       "name": "薰衣草紫",
       "subtitle": "雙字重姓名，淺紫側欄",
-      "description": "頁首姓名採用兩種字重，右側圓形照片；淺紫側欄放置聯絡方式與評分圓點。",
       "bestFor": "平面設計、UI/UX、創意職位"
     },
     "photo-minimal": {
       "name": "極簡",
       "subtitle": "灰黑配色，置中小照片",
-      "description": "僅用灰與黑，字距加寬的姓名上方置中小照片，左欄較窄。",
       "bestFor": "IT、工程、各類正式求職"
     },
     "photo-twotone": {
       "name": "雙色",
       "subtitle": "斜切雙色頁首",
-      "description": "頁首以斜線分為兩色，白邊圓形照片，右側淺色側欄。",
       "bestFor": "IT、產品、專案管理"
     },
     "features": {

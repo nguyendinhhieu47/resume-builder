@@ -28,5 +28,3 @@ export function getAdjacentArticles(
   if (index === -1) return { prev: null, next: null };
   return { prev: toLink(articles[index - 1]), next: toLink(articles[index + 1]) };
 }
-
-export { formatArticleDate } from './blog-list.ts';

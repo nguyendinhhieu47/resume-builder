@@ -45,12 +45,12 @@ test('ATS-friendly label only on the single-column photo templates', () => {
   assert.deepEqual(safe, ['photo-single', 'photo-timeline']);
 });
 
-test('every locale names and describes every photo template', () => {
+test('every locale names every photo template and says whom it suits', () => {
   for (const locale of LOCALES) {
     const photo = common(locale).photoTemplates as Record<string, Record<string, string>>;
     assert.ok(photo, `${locale}: missing photoTemplates`);
     for (const id of PHOTO_TEMPLATE_IDS) {
-      for (const field of ['name', 'subtitle', 'description', 'bestFor']) {
+      for (const field of ['name', 'subtitle', 'bestFor']) {
         const value = photo[id]?.[field];
         assert.ok(typeof value === 'string' && value.trim().length > 0, `${locale}: ${id}.${field}`);
       }

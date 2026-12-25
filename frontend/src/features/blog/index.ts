@@ -9,7 +9,6 @@ export type { ArticleDetailPageProps } from './components/article-detail-page';
 export {
   ARTICLE_CATEGORIES,
   ARTICLE_SLUGS,
-  formatArticleDate,
   getAdjacentArticles,
   getArticleBySlug,
   getArticles,

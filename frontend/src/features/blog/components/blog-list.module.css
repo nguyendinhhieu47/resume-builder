@@ -25,7 +25,13 @@
   overflow-wrap: anywhere;
 }
 
-.search {
+/* A pill as tall as the filters. Twice the class wins over the field's own. */
+.search.search {
+  --field-container-color: var(--md-sys-color-surface-container-high);
+  --field-line-color: transparent;
+  --field-radius: 24px;
+  --field-height: 44px;
+
   flex: 0 1 300px;
 }
 
@@ -54,14 +60,15 @@
     background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
 }
 
+/* Half the height, not corner-full: a huge radius would shrink the inner corners to nothing. */
 .filter:first-child {
-  border-start-start-radius: var(--md-sys-shape-corner-full);
-  border-end-start-radius: var(--md-sys-shape-corner-full);
+  border-start-start-radius: 22px;
+  border-end-start-radius: 22px;
 }
 
 .filter:last-child {
-  border-start-end-radius: var(--md-sys-shape-corner-full);
-  border-end-end-radius: var(--md-sys-shape-corner-full);
+  border-start-end-radius: 22px;
+  border-end-end-radius: 22px;
 }
 
 .filter:hover {
@@ -69,7 +76,7 @@
 }
 
 .filter[aria-current='true'] {
-  border-radius: var(--md-sys-shape-corner-full);
+  border-radius: 22px;
   background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
 }
@@ -289,7 +296,7 @@
     line-height: var(--md-sys-typescale-headline-large-line-height);
   }
 
-  .search {
+  .search.search {
     flex-basis: 100%;
   }
 
@@ -311,6 +318,10 @@
 }
 
 @media (pointer: coarse) {
+  .search.search {
+    --field-height: 48px;
+  }
+
   .filter {
     min-height: 48px;
   }
