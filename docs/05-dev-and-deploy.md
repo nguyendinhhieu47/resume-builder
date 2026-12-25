@@ -95,7 +95,7 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credi
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | *(trống)* | Biến hệ thống Vercel tự cấp khi bật *Protection Bypass for Automation*. Nếu có, backend gửi nó trong header `x-vercel-protection-bypass` khi gọi `FRONTEND_INTERNAL_URL`, để render PDF chạy được trên deployment có Deployment Protection (mục 6.9). Không tự đặt tay. |
 | `GEMINI_API_KEY`, `OPENAI_API_KEY` | *(trống)* | Khóa của chủ dự án, **chỉ** dùng cho AI của EzCV: Gemini nếu có, không thì OpenAI (xem bước 3 mục 6.12). Trống cả hai thì không có AI của EzCV; người dùng vẫn dùng được khóa của họ và gợi ý theo mẫu. |
 | `OLLAMA_BASE_URL` | *(trống)* | Máy chủ Ollama của bạn, dùng khi người dùng chọn Ollama. |
-| `EZCV_AI_MODEL` | `gemini-3.5-flash-lite` | Model Gemini của AI của EzCV. Đổi model thì đổi cả hai giá dưới đây; nếu một yêu cầu có thể tốn quá 0,02 USD thì app không khởi động. Khi chạy bằng OpenAI, ba biến này không có tác dụng (luôn là `gpt-4o-mini`). |
+| `EZCV_AI_MODEL` | `gemini-3.5-flash-lite` | Model Gemini của AI của EzCV. Đổi model thì đổi cả hai giá dưới đây; nếu một yêu cầu có thể tốn quá 0,02 USD thì AI của EzCV tự tắt và log có lỗi `EzCV AI is off`. Khi chạy bằng OpenAI, ba biến này không có tác dụng (luôn là `gpt-4o-mini`). |
 | `EZCV_AI_INPUT_USD_PER_MTOK`, `EZCV_AI_OUTPUT_USD_PER_MTOK` | `0.30`, `2.50` | Giá USD mỗi một triệu token vào và ra, để tính ngân sách. |
 | `EZCV_AI_TRIAL_BUDGET_USD`, `EZCV_AI_TOTAL_BUDGET_USD` | `5`, `50` | Chi phí tối đa mỗi tháng (giờ Việt Nam) cho lượt miễn phí, và cho tất cả. |
 | `EZCV_AI_UNLIMITED` | `false` | `true`: mọi phiên, kể cả khách, dùng AI của EzCV không tính lượt, và không bán gì. Chỉ cho bản chạy riêng; ngân sách tổng vẫn có hiệu lực. |
