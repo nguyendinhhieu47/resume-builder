@@ -203,3 +203,20 @@ test('nothing is saved or reported after stop', async (t) => {
   assert.equal(statuses.length, before);
   assert.deepEqual(saved, []);
 });
+
+test('a save that hangs counts as one that did not arrive, until it does', async (t) => {
+  const { saver, calls } = setup(t, 'doc-1');
+  mock.timers.reset();
+  mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  saver.edit('a');
+  mock.timers.tick(500);
+  assert.equal(calls.length, 1);
+  mock.timers.tick(1500);
+  assert.equal(saver.isUnreached(), false);
+  saver.edit('ab');
+  mock.timers.tick(1000);
+  assert.equal(saver.isUnreached(), true);
+  calls[0].resolve(record('doc-1'));
+  await settle();
+  assert.equal(saver.isUnreached(), false);
+});

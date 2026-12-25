@@ -5,8 +5,7 @@
  * long as the server has the text that is right; what it did not take exists nowhere else.
  */
 
-import { getLocalDocuments } from './local-documents';
-import { listScopeKeys } from './scope-storage';
+import { isTakingLong } from './slow-save';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from './storage';
 import type { WorkOwner } from './work-owner';
 
@@ -23,12 +22,47 @@ export const workPlace = (): 'tab' | 'device' => (isTabOnly(getWorkspaceScope())
 export const goesWithTab = (owner: WorkOwner, isUnreached: boolean): boolean =>
   isUnreached && isTabOnly(owner.scope());
 
-/** For what an editor left behind: unsent texts, and those of a letter that are offered. */
+interface StoredDraft {
+  /** Of a CV, and of a letter. */
+  unsent?: boolean;
+  pending?: boolean;
+  unreached?: boolean;
+  draftSavedAt?: string;
+}
+
+/** A draft is written with every change, so one that was just typed may still be on its way. */
+const isLeft = (draft: StoredDraft | null): boolean =>
+  (draft?.unsent === true || draft?.pending === true) &&
+  (draft.unreached === true || isTakingLong(Date.parse(draft.draftSavedAt ?? '') || 0));
+
+/** Whether a stored value holds text that the server does not have. */
+const HOLDS_UNSENT: Record<string, (value: unknown) => boolean> = {
+  [WORKSPACE_KEYS.documents]: (docs) => (docs as Array<{ localEdit?: unknown }>).some((doc) => doc.localEdit),
+  [WORKSPACE_KEYS.activeDraft]: (draft) => isLeft(draft as StoredDraft),
+  [WORKSPACE_KEYS.coverLetterDraft]: (draft) => isLeft(draft as StoredDraft),
+  [WORKSPACE_KEYS.letterUnsent]: (offered) => (offered as unknown[]).length > 0,
+};
+
+/** The name of a workspace key, without its person and its document. */
+const nameOf = (key: string) => /^ezcv_(?:user:[^:]+|guest(?:-\d+)?):([^:]+)/.exec(key)?.[1] ?? '';
+
+/** For what an editor left behind, also of somebody whose session is over. */
 function warnOfTabOnlyWork(event: BeforeUnloadEvent): void {
-  const scope = getWorkspaceScope();
-  if (!isTabOnly(scope)) return;
-  const isOffer = (key: string) => key.startsWith(`${WORKSPACE_KEYS.letterUnsent}:`);
-  if (getLocalDocuments(scope).some((doc) => doc.localEdit) || listScopeKeys(scope).some(isOffer)) event.preventDefault();
+  try {
+    const { sessionStorage: tab } = window;
+    const keys = Array.from({ length: tab.length }, (_, index) => tab.key(index) ?? '');
+    const isUnsent = (key: string) => {
+      try {
+        return HOLDS_UNSENT[nameOf(key)]?.(JSON.parse(tab.getItem(key) ?? 'null')) ?? false;
+      } catch {
+        // Not of this version.
+        return false;
+      }
+    };
+    if (keys.some(isUnsent)) event.preventDefault();
+  } catch {
+    // Blocked storage.
+  }
 }
 
 /** From now on this tab asks before it closes with such work, on any page. Calling it again changes nothing. */

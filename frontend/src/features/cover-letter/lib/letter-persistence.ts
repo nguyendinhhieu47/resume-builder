@@ -3,6 +3,8 @@
  * (hooks/use-cover-letter.ts).
  */
 
+import { isTakingLong } from '../../../lib/workspace/slow-save.ts';
+
 export type PersistStep = 'none' | 'create' | 'update';
 
 /** What an unsaved letter needs next. While its document is being created, edits wait for the id. */
@@ -80,6 +82,7 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
   let latest: { letter: T } | null = null;
   let dirty = false;
   let isBusy = false;
+  let busySince = 0;
   /** Until a save succeeds the status stays what it is, instead of flickering. */
   let hasFailed = false;
   let isOnlyLocal = false;
@@ -101,6 +104,7 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
     const { letter } = latest;
     dirty = false;
     isBusy = true;
+    busySince = Date.now();
     if (!hasFailed && !isOnlyLocal) onStatus('saving');
 
     let saved: R | null;
@@ -181,8 +185,8 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
     },
     saveAgain,
     hasUnsaved: (): boolean => dirty || isBusy,
-    /** Whether the last save did not reach the server. */
-    isUnreached: (): boolean => isUnreached,
+    /** Whether the last save did not reach the server, or this one takes too long. */
+    isUnreached: (): boolean => isUnreached || (isBusy && isTakingLong(busySince)),
     stop,
   };
 }

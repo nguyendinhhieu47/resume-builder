@@ -7,6 +7,7 @@ import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import { fetchServerDocument, fetchWorkspaceDocumentById } from '@/lib/workspace/documents-repo';
 import { serverUpdatedAtOf, UNKNOWN_SERVER_VERSION } from '@/lib/workspace/local-edits';
 import { createDefaultCoverLetterContent, documentTypeOf, toCoverLetterDetail } from '@/lib/workspace/seed-data';
+import { isTabOnly } from '@/lib/workspace/tab-only';
 import { hasActiveClientSession, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
@@ -282,6 +283,8 @@ export function startLetter(
       onSaved,
       onStatus: (status, error) => {
         const problem = status === 'error' ? saveProblemOf(error, owner) : null;
+        // The draft says so too: it is all that is left of the text when the editor is gone.
+        if (problem && isTabOnly(owner.scope()) && isDraftOurs()) keepDraft(opened);
         if (opened.isOpen) screen.showState(problem ?? (status as Exclude<typeof status, 'error'>));
         else if (status === 'saved' || status === 'local') settleLeft();
         // Its text is in the draft: it may be opened again.

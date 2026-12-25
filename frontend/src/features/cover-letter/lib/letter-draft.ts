@@ -8,6 +8,8 @@ export type LetterDraft = CoverLetterDetail & {
   draftSavedAt?: string;
   /** Typed but not saved. Drafts of the old editor do not say. */
   pending?: boolean;
+  /** A save of it, or of an earlier text, did not reach the server. */
+  unreached?: boolean;
   /** Not a document yet. */
   isNew?: boolean;
   /** The document's `updatedAt` that these edits started from. */
@@ -23,6 +25,7 @@ export type LetterDraft = CoverLetterDetail & {
 const DRAFT_KEYS = [
   'draftSavedAt',
   'pending',
+  'unreached',
   'isNew',
   'basedOn',
   'cameFrom',
