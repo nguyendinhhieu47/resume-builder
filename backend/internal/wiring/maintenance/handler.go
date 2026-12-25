@@ -39,6 +39,9 @@ func Handler(secret string, d Deps) http.Handler {
 			"idempotencyKeys", rep.IdempotencyKeysDeleted,
 			"rateLimitWindows", rep.RateLimitWindowsDeleted,
 			"emailChallenges", rep.EmailChallengesDeleted,
+			"staleHolds", rep.StaleHoldsReturned,
+			"transfersRecovered", rep.TransfersRecovered,
+			"attentionMails", rep.AttentionMailsSent,
 		)
 		if err != nil {
 			httpx.WriteError(w, r, errs.Internal("MAINTENANCE_FAILED", "Maintenance run failed", err))

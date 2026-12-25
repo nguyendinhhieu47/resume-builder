@@ -20,11 +20,16 @@ type creditService interface {
 	History(ctx context.Context, userID uuid.UUID, before int64) (app.HistoryPage, error)
 }
 
-type Handler struct {
-	service creditService
+type service interface {
+	creditService
+	orderService
 }
 
-func NewHandler(service creditService) *Handler {
+type Handler struct {
+	service service
+}
+
+func NewHandler(service service) *Handler {
 	return &Handler{service: service}
 }
 

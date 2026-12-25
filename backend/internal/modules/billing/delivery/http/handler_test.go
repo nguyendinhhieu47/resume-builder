@@ -16,6 +16,7 @@ import (
 )
 
 type fakeCredits struct {
+	orderService
 	overview app.Overview
 	page     app.HistoryPage
 

@@ -3,6 +3,8 @@ package maintenance
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -42,6 +44,51 @@ func (c *cutoffStep) DeleteOlderThan(_ context.Context, t time.Time) (int64, err
 func (c *cutoffStep) DeleteBefore(_ context.Context, t time.Time) (int64, error) {
 	c.called, c.got = true, t
 	return c.n, c.err
+}
+
+// credits is billing's part. Each step returns its own number, or err.
+type credits struct {
+	err   error
+	calls []string
+}
+
+func (c *credits) step(name string, n int) (int, error) {
+	c.calls = append(c.calls, name)
+	return n, c.err
+}
+
+func (c *credits) ReleaseStale(context.Context, time.Time) (int64, error) {
+	n, err := c.step("stale", 6)
+	return int64(n), err
+}
+func (c *credits) Reconcile(context.Context, time.Time) (int, error) { return c.step("reconcile", 7) }
+func (c *credits) NotifyAttention(context.Context) (int, error)      { return c.step("notify", 8) }
+func (c *credits) AlertBudget(context.Context, time.Time) error {
+	_, err := c.step("budget", 0)
+	return err
+}
+
+// Recovered transfers may need a mail, so that step comes after them.
+func TestRun_Credits(t *testing.T) {
+	want := []string{"stale", "reconcile", "notify", "budget"}
+	c := &credits{}
+	rep, err := Run(context.Background(), Deps{Credits: c}, time.Now())
+	if err != nil || rep != (Report{StaleHoldsReturned: 6, TransfersRecovered: 7, AttentionMailsSent: 8}) || !slices.Equal(c.calls, want) {
+		t.Fatalf("report = %+v, %v, calls %v", rep, err, c.calls)
+	}
+
+	// Each step runs although all fail, and what they managed is still reported.
+	c = &credits{err: errors.New("down")}
+	codes := &cutoffStep{fakeStep: fakeStep{err: errors.New("codes")}}
+	rep, err = Run(context.Background(), Deps{EmailChallenges: codes, Credits: c}, time.Now())
+	if err == nil || rep.TransfersRecovered != 7 || !slices.Equal(c.calls, want) {
+		t.Fatalf("report = %+v, %v, calls %v", rep, err, c.calls)
+	}
+	for _, name := range []string{"email challenges", "stale holds", "bank transfers", "attention mails", "budget alert"} {
+		if !strings.Contains(err.Error(), name) {
+			t.Errorf("%q is missing in %v", name, err)
+		}
+	}
 }
 
 func TestRun_CallsAllSteps(t *testing.T) {

@@ -31,6 +31,8 @@ import (
 	billinghttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/delivery/http"
 	billingdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
 	billinginfra "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/infra"
+	billingmail "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/infra/mail"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/infra/sepay"
 
 	docapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/app"
 	dochttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/delivery/http"
@@ -174,6 +176,15 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	if ezcvErr != nil {
 		logger.Error("EzCV AI is off: its model is too expensive for the cost limit of a request", "err", ezcvErr)
 	}
+	ownerMail := billingmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)
+	// An interface, so that it is nil without a token.
+	var transferList billingdomain.TransferList
+	if cfg.SePayAPIToken != "" {
+		transferList = sepay.NewClient(cfg.SePayAPIToken)
+	}
+	if cfg.PaymentConfigured() && (!ezcvAI.Configured() || !ownerMail.Enabled()) {
+		logger.Warn("credits are not on sale although payments are set up: that also needs an AI key, email (RESEND_API_KEY, EMAIL_FROM) and SUPPORT_EMAIL")
+	}
 	aiRequestRepo := billinginfra.NewPostgresRequestRepo(pool)
 	billingSvc := billingapp.NewService(billingapp.Deps{
 		UoW:       txManager,
@@ -183,6 +194,11 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		Budget:    aiRequestRepo,
 		Addresses: billinginfra.NewAddressHasher(cfg.JWTSecret),
 		Grants:    billinginfra.NewGrantCounter(rateStore),
+
+		Orders:       billinginfra.NewPostgresOrderRepo(pool),
+		Transactions: billinginfra.NewPostgresTransactionRepo(pool),
+		TransferList: transferList,
+		Owner:        ownerMail,
 	}, billingapp.Settings{
 		Configured: ezcvAI.Configured(),
 		Unlimited:  cfg.EzCVAIUnlimited,
@@ -191,6 +207,8 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 			Trial: config.MicroUSD(cfg.EzCVAITrialBudgetUSD),
 			Total: config.MicroUSD(cfg.EzCVAITotalBudgetUSD),
 		},
+		Payment:      billingdomain.BankAccount{Bank: cfg.PaymentBank, Number: cfg.PaymentAccount, Holder: cfg.PaymentHolder},
+		SupportEmail: cfg.SupportEmail,
 	})
 	aiSvc := aiapp.NewService(aiGateway, aiapp.ProviderDefaults{EzCV: ezcvAI, OllamaBaseURL: cfg.OllamaBaseURL}).
 		WithCredits(creditGuardAdapter{billing: billingSvc})
@@ -275,7 +293,16 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		Idempotency:     idemStore,
 		RateLimits:      rateStore,
 		EmailChallenges: challengeRepo,
+		Credits:         billingSvc,
 	}))
+
+	// SePay reports bank transfers here and signs them. Like the job above it
+	// has no session and no origin, and it exists only when payments are set up.
+	var paymentWebhook http.Handler = http.HandlerFunc(middleware.NotFound)
+	if cfg.PaymentConfigured() {
+		paymentWebhook = billinghttp.NewWebhookHandler(sepay.NewWebhook(cfg.SePayWebhookSecret), billingSvc)
+	}
+	r.Method(http.MethodPost, "/api/v1/billing/webhooks/sepay", paymentWebhook)
 
 	r.Route("/api/v1", func(api chi.Router) {
 		api.Use(middleware.OriginGuard(cfg.AllowedOrigins, cfg.TrustProxyHeaders))
@@ -284,6 +311,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		api.Get("/readyz", health.Readyz(pool))
 
 		api.Get("/public/{username}/{slug}", documentHandler.GetPublic)
+		api.Get("/billing/packs", billingHandler.Packs)
 		api.Mount("/auth", identityHandler.Routes())
 
 		api.Group(func(priv chi.Router) {

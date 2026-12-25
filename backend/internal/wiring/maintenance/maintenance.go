@@ -1,5 +1,5 @@
-// Package maintenance runs the periodic data-retention jobs that used to live in
-// an in-process goroutine. It is invoked by a scheduler through Handler, so it
+// Package maintenance runs the periodic jobs: data retention, and what billing
+// has to look after between requests. It is invoked by a scheduler through Handler, so it
 // works when instances scale to zero.
 package maintenance
 
@@ -15,7 +15,7 @@ const (
 	windowRetention = 24 * time.Hour
 )
 
-// Deps are the stores the maintenance run cleans. A nil dependency is skipped.
+// Deps are what the maintenance run works on. A nil dependency is skipped.
 type Deps struct {
 	Guests interface {
 		CleanupInactiveGuests(context.Context, time.Duration) (int64, error)
@@ -32,18 +32,27 @@ type Deps struct {
 	EmailChallenges interface {
 		DeleteExpired(context.Context, time.Time) (int64, error)
 	}
+	Credits interface {
+		ReleaseStale(context.Context, time.Time) (int64, error)
+		Reconcile(context.Context, time.Time) (int, error)
+		NotifyAttention(context.Context) (int, error)
+		AlertBudget(context.Context, time.Time) error
+	}
 }
 
-// Report holds how many rows each step deleted.
+// Report holds how much each step did, also when it failed midway.
 type Report struct {
 	GuestsDeleted           int64 `json:"guestsDeleted"`
 	RefreshTokensDeleted    int64 `json:"refreshTokensDeleted"`
 	IdempotencyKeysDeleted  int64 `json:"idempotencyKeysDeleted"`
 	RateLimitWindowsDeleted int64 `json:"rateLimitWindowsDeleted"`
 	EmailChallengesDeleted  int64 `json:"emailChallengesDeleted"`
+	StaleHoldsReturned      int64 `json:"staleHoldsReturned"`
+	TransfersRecovered      int64 `json:"transfersRecovered"`
+	AttentionMailsSent      int64 `json:"attentionMailsSent"`
 }
 
-// Run executes every cleanup step. A failing step does not stop the others;
+// Run executes every step. A failing step does not stop the others;
 // the errors are joined. Nil dependencies are skipped and report 0.
 func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 	var rep Report
@@ -53,7 +62,6 @@ func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 		n, err := fn()
 		if err != nil {
 			errList = append(errList, fmt.Errorf("%s: %w", name, err))
-			return
 		}
 		*out = n
 	}
@@ -83,6 +91,23 @@ func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 		step("email challenges", &rep.EmailChallengesDeleted, func() (int64, error) {
 			return d.EmailChallenges.DeleteExpired(ctx, now.Add(-windowRetention))
 		})
+	}
+	if d.Credits != nil {
+		step("stale holds", &rep.StaleHoldsReturned, func() (int64, error) {
+			return d.Credits.ReleaseStale(ctx, now)
+		})
+		step("bank transfers", &rep.TransfersRecovered, func() (int64, error) {
+			n, err := d.Credits.Reconcile(ctx, now)
+			return int64(n), err
+		})
+		// After the transfers, since a recovered one may need a mail.
+		step("attention mails", &rep.AttentionMailsSent, func() (int64, error) {
+			n, err := d.Credits.NotifyAttention(ctx)
+			return int64(n), err
+		})
+		if err := d.Credits.AlertBudget(ctx, now); err != nil {
+			errList = append(errList, fmt.Errorf("budget alert: %w", err))
+		}
 	}
 
 	return rep, errors.Join(errList...)

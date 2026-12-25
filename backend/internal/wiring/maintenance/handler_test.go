@@ -52,7 +52,7 @@ func TestHandler_RejectsMissingOrWrongSecret(t *testing.T) {
 func TestHandler_ReturnsReport(t *testing.T) {
 	rl := &cutoffStep{fakeStep: fakeStep{n: 7}}
 	codes := &cutoffStep{fakeStep: fakeStep{n: 3}}
-	rec := do(Handler(testSecret, Deps{RateLimits: rl, EmailChallenges: codes}), "Bearer "+testSecret)
+	rec := do(Handler(testSecret, Deps{RateLimits: rl, EmailChallenges: codes, Credits: &credits{}}), "Bearer "+testSecret)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
 	}
@@ -60,7 +60,8 @@ func TestHandler_ReturnsReport(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if got["rateLimitWindowsDeleted"] != 7 || got["emailChallengesDeleted"] != 3 {
+	if got["rateLimitWindowsDeleted"] != 7 || got["emailChallengesDeleted"] != 3 ||
+		got["staleHoldsReturned"] != 6 || got["transfersRecovered"] != 7 || got["attentionMailsSent"] != 8 {
 		t.Fatalf("body = %v", got)
 	}
 }
