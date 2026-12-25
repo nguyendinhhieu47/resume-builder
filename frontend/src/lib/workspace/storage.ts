@@ -175,10 +175,6 @@ export function writeScopedJson<T>(baseKey: string, value: T): boolean {
   return writeScopedRaw(baseKey, JSON.stringify(value));
 }
 
-export function removeScopedKey(baseKey: string): void {
-  removeScopeKey(getWorkspaceScope(), baseKey);
-}
-
 /** In place of the id, for what is kept of a CV that is not a document yet. */
 export const UNSAVED_DOCUMENT_KEY = 'unsaved';
 

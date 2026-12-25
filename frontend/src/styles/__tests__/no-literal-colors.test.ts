@@ -59,10 +59,6 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'shows the approved mockup colours beside the generated ones',
     only: /hex: '#(3d5afe|dde1ff|d8f08f|ffdcb0|f2dbff|ebe9f2)'/g,
   },
-  'styles/components.css': {
-    reason: 'the alpha of a fading mask, not a visible colour',
-    only: /black (?:8|92)%/g,
-  },
   'features/cv-workbench/lib/templates.ts': {
     reason: 'CV template data: the colours of the document',
     only: /themeColor: '#[0-9a-f]{6}'|\(`#[0-9a-f]{6}`\)/g,
@@ -83,7 +79,6 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'white behind a transparent CV photo saved as JPEG',
     only: /ctx\.fillStyle = '#ffffff'/g,
   },
-  'components/ghost-fibers/': { reason: 'canvas effect with its own palette' },
 };
 
 interface Line {
@@ -174,9 +169,5 @@ test('no colour is written by hand outside the token files', () => {
 });
 
 test('no glass or prism styling is left', () => {
-  const leftovers = hits(
-    ({ text }, file) =>
-      !file.startsWith('components/ghost-fibers/') && /backdrop-filter|prism-/i.test(text),
-  );
-  assert.deepEqual(leftovers, []);
+  assert.deepEqual(hits(({ text }) => /backdrop-filter|prism-/i.test(text)), []);
 });

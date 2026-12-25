@@ -60,7 +60,6 @@ import {
   moveSectionOrderInCv,
   reorderEntryHighlightsInCv,
   reorderSectionItemInCv,
-  reorderSectionItemRelativeToId,
   reorderSectionOrderInCv,
 } from '../cv-reorder.ts';
 
@@ -907,7 +906,7 @@ test('moveSectionOrderInCv and reorderSectionOrderInCv preserve non-visible slot
   );
 });
 
-test('moveSectionItemInCv, reorderSectionItemInCv, and reorderSectionItemRelativeToId handle projects, hidden items, and skills fallback IDs', () => {
+test('moveSectionItemInCv and reorderSectionItemInCv handle projects, hidden items, and skills fallback IDs', () => {
   const cvWithProjects = {
     ...BLANK_CV,
     content: {
@@ -938,31 +937,6 @@ test('moveSectionItemInCv, reorderSectionItemInCv, and reorderSectionItemRelativ
   });
   assert.deepEqual(
     p1DownVisible.content.projects.map((p) => p.id),
-    ['p2', 'p3', 'p1', 'p4']
-  );
-
-  // Relative reorder before/after across hidden items
-  const p4BeforeP3 = reorderSectionItemRelativeToId(
-    cvWithProjects,
-    'projects',
-    'p4',
-    'p3',
-    'before'
-  );
-  assert.deepEqual(
-    p4BeforeP3.content.projects.map((p) => p.id),
-    ['p1', 'p2', 'p4', 'p3']
-  );
-
-  const p1AfterP3 = reorderSectionItemRelativeToId(
-    cvWithProjects,
-    'projects',
-    'p1',
-    'p3',
-    'after'
-  );
-  assert.deepEqual(
-    p1AfterP3.content.projects.map((p) => p.id),
     ['p2', 'p3', 'p1', 'p4']
   );
 
