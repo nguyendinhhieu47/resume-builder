@@ -28,6 +28,9 @@ const SECTION = {
 
 type AiFixable = Extract<CheckIssue, { code: keyof typeof SECTION }>;
 
+/** Fields of the header, which only the person can fill in. */
+const CONTACT = new Set<string>(['missingName', 'missingEmail', 'missingPhone', 'missingLocation']);
+
 /** What only the person can fill in is not for the AI: it would have to make it up. */
 const isAiFixable = (issue: CheckIssue): issue is AiFixable => issue.code in SECTION;
 
@@ -140,7 +143,7 @@ export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, 
                     {t('seeAllKeywords', { count: issue.keywords.length })}
                   </Button>
                 ) : null}
-                {issue.code === 'missingName' || issue.code === 'missingEmail' ? (
+                {CONTACT.has(issue.code) ? (
                   <Button
                     size="s"
                     aria-label={`${t('fillIn')}: ${titleOf(issue)}`}

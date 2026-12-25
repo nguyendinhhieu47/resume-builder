@@ -3,10 +3,10 @@
  * @description What the Check panel lists as worth fixing, from the evaluator's result.
  */
 
-import type { AtsEvaluationResult } from './ats-evaluator.ts';
+import type { AtsEvaluationResult, AtsWarningCode } from './ats-evaluator.ts';
 
 export type CheckIssue =
-  | { code: 'missingName' | 'missingEmail' | 'noBullets' | 'lowSkills' | 'missingSummary' }
+  | { code: AtsWarningCode | 'noBullets' | 'lowSkills' | 'missingSummary' }
   /** `bullets`: the ones without; `ratio`: how many percent have it. */
   | { code: 'lowActionVerbs' | 'lowMetrics'; ratio: number; bullets: string[] }
   | { code: 'missingJdKeywords'; keywords: string[] };

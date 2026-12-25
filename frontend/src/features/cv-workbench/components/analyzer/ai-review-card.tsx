@@ -9,8 +9,8 @@ import { isReviewOutdated, type ReviewEntry } from '../../lib/ai-review';
 import { NoteCard } from './note-card';
 import styles from './ai-review-card.module.css';
 
-/** The server hands the AI about this much of a job description. */
-const JD_READ_BY_AI = 4000;
+/** The server hands the AI this many bytes of a job description. */
+const JD_BYTES_READ_BY_AI = 4000;
 
 interface AiReviewCardProps {
   builder: UseCvBuilderReturn;
@@ -72,7 +72,7 @@ export function AiReviewCard({ builder, entry, onRun }: AiReviewCardProps) {
       </p>
       {isOutdated && !isRunning ? <p>{t('aiOutdated')}</p> : null}
       {isAiReview ? <p>{t('aiCombinedHint', { score: review.atsScore })}</p> : null}
-      {builder.targetJd.length > JD_READ_BY_AI ? <p>{t('aiLongJd')}</p> : null}
+      {new TextEncoder().encode(builder.targetJd).length > JD_BYTES_READ_BY_AI ? <p>{t('aiLongJd')}</p> : null}
       <div className={styles.actions}>
         <Button variant="tonal" icon={<Sparkles />} isLoading={isRunning} onPress={onRun}>
           {t(isAiReview ? 'aiRerun' : 'aiRun')}

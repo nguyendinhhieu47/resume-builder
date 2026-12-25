@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import { RotateCcw } from 'lucide-react';
 
@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { useUndoMessage } from '../analyzer/use-undo-message';
+import { useJdClear } from '../analyzer/use-jd-clear';
 import styles from './jd-matcher-form.module.css';
 
 type JdMatcherFormProps = Pick<UseCvBuilderReturn, 'targetJd' | 'setTargetJd'>;
@@ -19,17 +19,11 @@ type JdMatcherFormProps = Pick<UseCvBuilderReturn, 'targetJd' | 'setTargetJd'>;
  */
 export function JdMatcherForm({ targetJd, setTargetJd }: JdMatcherFormProps) {
   const t = useTranslations('workbench.check');
-  const message = useUndoMessage();
+  const clearJd = useJdClear({ targetJd, setTargetJd });
   const fieldRef = useRef<HTMLTextAreaElement>(null);
 
-  // New text: bringing the old one back would write over it.
-  useEffect(() => {
-    if (targetJd !== '') message.close();
-  }, [message, targetJd]);
-
   const clear = () => {
-    setTargetJd('');
-    message.show(t('jdCleared'), () => setTargetJd(targetJd));
+    clearJd();
     // The button goes away with the text.
     fieldRef.current?.focus();
   };

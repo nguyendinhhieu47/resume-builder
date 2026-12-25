@@ -20,7 +20,9 @@ const cvWith = (highlights: string[]): CvDetail => ({
 const codes = (cv: CvDetail, jd?: string) => checkIssues(evaluateAtsCompliance(cv, jd)).map((issue) => issue.code);
 
 test('an empty CV is told what is missing, once each', () => {
-  assert.deepEqual(codes(BLANK_CV), ['missingName', 'missingEmail', 'noBullets', 'lowSkills', 'missingSummary']);
+  assert.deepEqual(codes(BLANK_CV), [
+    'missingName', 'missingEmail', 'missingPhone', 'missingLocation', 'noBullets', 'lowSkills', 'missingSummary',
+  ]);
 });
 
 test('bullets without a number are counted and quoted', () => {
@@ -42,4 +44,19 @@ test('a long bullet is cut at a word, and a short one is left alone', () => {
   assert.equal(excerpt('  Led a   team '), 'Led a team');
   assert.equal(excerpt('Led the whole team', 12), 'Led the…');
   assert.equal(excerpt('負'.repeat(20), 10), `${'負'.repeat(10)}…`);
+});
+
+test('whatever takes a point off the contact part is listed, so "nothing left to fix" is true', () => {
+  const contact = { fullName: 'A', email: 'a@b.c', phone: '1', location: 'X' };
+  for (const [field, code] of [
+    ['fullName', 'missingName'],
+    ['email', 'missingEmail'],
+    ['phone', 'missingPhone'],
+    ['location', 'missingLocation'],
+  ] as const) {
+    const cv = cvWith(['Led 3 teams']);
+    cv.content.personalInfo = { ...cv.content.personalInfo, ...contact, [field]: ' ' };
+    const found = codes(cv).filter((issue) => issue !== 'lowSkills');
+    assert.deepEqual(found, [code]);
+  }
 });

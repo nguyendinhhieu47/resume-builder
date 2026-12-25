@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useLocale } from 'next-intl';
 
 import type { AiProvider } from '@/contracts/ai.contract';
@@ -46,16 +46,13 @@ function readAiConfig() {
   };
 }
 
-const isExternal = ({ provider, apiKey }: ReturnType<typeof readAiConfig>) =>
-  provider === 'ollama' || (provider !== 'builtin' && apiKey.trim() !== '');
-
 /** The photo says nothing to a language model, and would crowd out the text. */
 const withoutPhoto = (content: CvContent): CvContent => ({
   ...content,
   personalInfo: { ...content.personalInfo, avatar: undefined },
 });
 
-/** The AI's review of the open CV. With an AI of the user's own it runs once by itself. */
+/** The AI's review of the open CV. It runs on a press only: it sends personal text, and may cost money. */
 export function useAiReview(builder: UseCvBuilderReturn) {
   const locale = useLocale();
   const { cv, documentId, targetJd, renderedPageCount } = builder;
@@ -66,7 +63,7 @@ export function useAiReview(builder: UseCvBuilderReturn) {
     () => undefined,
   );
 
-  const run = useCallback(() => {
+  const run = () => {
     const config = readAiConfig();
     reviews.run(docKey, { content: cv.content, targetJd, provider: config.provider }, async () => {
       await ensureSession();
@@ -76,13 +73,7 @@ export function useAiReview(builder: UseCvBuilderReturn) {
         body: { locale, content: withoutPhoto(cv.content), targetJd, pageCount: renderedPageCount || 1, ...config },
       });
     });
-  }, [cv.content, docKey, locale, renderedPageCount, targetJd]);
-
-  // Until the document has loaded, a starter CV stands in for it.
-  const isLoaded = documentId !== undefined && cv.id === documentId;
-  useEffect(() => {
-    if (isLoaded && !reviews.get(docKey) && isExternal(readAiConfig())) run();
-  }, [docKey, isLoaded, run]);
+  };
 
   return { entry, run };
 }

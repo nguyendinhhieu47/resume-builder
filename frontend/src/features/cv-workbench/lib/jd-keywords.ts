@@ -12,34 +12,10 @@ export const MIN_JD_CHARS = 20;
 /** The most keywords taken from one post. */
 export const MAX_JD_KEYWORDS = 18;
 
-/** A letter, accent or digit that would make a Latin term part of a longer word. */
-const WORD = '[\\p{Script=Latin}\\p{M}\\p{N}]';
-const CJK = /[\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]/;
+/** Fields that hold nothing the CV prints as written. */
+const NOT_TEXT = new Set(['id', 'avatar', 'category', 'proficiency', 'fluency']);
 
-const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-/** Capitalised words and acronyms, whole: `Tuy` is not taken from `Tuyển`. */
-export const CAPITALISED_WORD = new RegExp(`(?<!${WORD})[A-Z][A-Za-z0-9+&/.-]{2,18}(?!${WORD})`, 'gu');
-export const LOWERCASE_WORD = new RegExp(`(?<!${WORD})[a-z0-9+#.-]{5,20}(?!${WORD})`, 'gu');
-
-/** Whether the text has the term as a word of its own; singular and plural are the same word. */
-export function containsTerm(text: string, term: string): boolean {
-  if (CJK.test(term)) return text.toLowerCase().includes(term.toLowerCase());
-  const singular = term.length > 3 && /[^s]s$/i.test(term) ? term.slice(0, -1) : term;
-  return new RegExp(`(?<!${WORD})${escapeRegExp(singular)}(?:e?s)?(?!${WORD})`, 'iu').test(text);
-}
-
-/** The term as the post spells it: `gRPC`, not `grpc`. */
-export function asWrittenInJd(jd: string, term: string): string {
-  const boundary = CJK.test(term) ? ['', ''] : [`(?<!${WORD})`, `(?!${WORD})`];
-  const found = new RegExp(`${boundary[0]}${escapeRegExp(term)}${boundary[1]}`, 'iu').exec(jd.normalize('NFC'));
-  return found ? found[0] : term;
-}
-
-/** Fields that hold no words of the CV. */
-const NOT_TEXT = new Set(['id', 'avatar']);
-
-/** Everything the CV says: no field names, no hidden entries, no photo. */
+/** Everything the CV says: no field names, no hidden entries, no photo, no codes. */
 export function cvText(content: CvContent): string {
   const texts: string[] = [];
   const collect = (value: unknown) => {

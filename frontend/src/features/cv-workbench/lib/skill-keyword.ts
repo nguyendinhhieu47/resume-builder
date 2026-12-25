@@ -14,9 +14,12 @@ export interface AddedKeyword {
   isNewGroup: boolean;
 }
 
+/** Old and imported data may have no list of skills. */
+const skillsOf = (cv: CvDetail): Skill[] => cv.content.skills ?? [];
+
 /** Where a keyword goes: the first group the CV shows. */
 export function keywordGroup(cv: CvDetail): Skill | undefined {
-  return cv.content.skills.find((group) => !group.hidden);
+  return skillsOf(cv).find((group) => !group.hidden);
 }
 
 const withSkills = (cv: CvDetail, skills: Skill[]): CvDetail => ({ ...cv, content: { ...cv.content, skills } });
@@ -27,7 +30,7 @@ export function addKeyword(
   keyword: string,
   newGroup: { id: string; name: string },
 ): { cv: CvDetail; added: AddedKeyword } | null {
-  const { skills } = cv.content;
+  const skills = skillsOf(cv);
   const isSame = (other: string) => other.trim().toLowerCase() === keyword.toLowerCase();
   if (skills.some((group) => !group.hidden && group.keywords?.some(isSame))) return null;
 
@@ -50,7 +53,8 @@ export function addKeyword(
 }
 
 /** The group the keyword is in now. One without an id is found by its place, else by its name. */
-function groupWith({ content: { skills } }: CvDetail, added: AddedKeyword): Skill | undefined {
+function groupWith(cv: CvDetail, added: AddedKeyword): Skill | undefined {
+  const skills = skillsOf(cv);
   const hasIt = (group: Skill | undefined) => Boolean(group?.keywords?.includes(added.keyword));
   if (added.groupId) return skills.find((group) => group.id === added.groupId && hasIt(group));
   const inPlace = skills[added.groupIndex];
@@ -65,7 +69,7 @@ export function hasAddedKeyword(cv: CvDetail, added: AddedKeyword): boolean {
 export function removeAddedKeyword(cv: CvDetail, added: AddedKeyword): CvDetail {
   const group = groupWith(cv, added);
   if (!group) return cv;
-  const { skills } = cv.content;
+  const skills = skillsOf(cv);
   const isUntouched = added.isNewGroup && group.keywords.length === 1 && group.name === added.groupName;
   if (isUntouched) return withSkills(cv, skills.filter((other) => other !== group));
   const at = group.keywords.lastIndexOf(added.keyword);

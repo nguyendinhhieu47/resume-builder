@@ -5,7 +5,8 @@ import type { CvDetail } from '@/contracts/cv.contract';
 
 import { evaluateAtsCompliance, extractDomainKeywordsFromJd } from '../ats-evaluator.ts';
 import { BLANK_CV } from '../cv-history-reducer.ts';
-import { asWrittenInJd, containsTerm, jdMatch, MIN_JD_CHARS } from '../jd-keywords.ts';
+import { cvText, jdMatch, MIN_JD_CHARS } from '../jd-keywords.ts';
+import { asWrittenInJd, containsTerm } from '../term-match.ts';
 
 const withContent = (patch: Partial<CvDetail['content']>): CvDetail => ({
   ...BLANK_CV,
@@ -80,4 +81,74 @@ test('a 50,000 character post is read in full within the keyword limit', () => {
   assert.ok(jd.length > 49_000);
   const result = evaluateAtsCompliance(withContent({ skills: [skills(['Kafka'])] }), jd);
   assert.deepEqual(result.matchedKeywords, ['kafka']);
+});
+
+test('a version number or a JS ending does not make another skill, whichever side has it', () => {
+  const same = [
+    ['ReactJS', 'react'], ['React.js', 'react'], ['React', 'reactjs'], ['React 18', 'react'], ['AngularJS', 'angular'],
+    ['Angular', 'angularjs'], ['VueJS', 'vue.js'], ['NodeJS', 'node.js'], ['Node.js', 'nodejs'], ['HTML5', 'html'],
+    ['HTML', 'html5'], ['CSS3', 'css'], ['CSS', 'css3'], ['Python3', 'python'], ['Python', 'python3'], ['Java8', 'java'],
+    ['C++17', 'c++'], ['Excel2016', 'excel'], ['IELTS7.0', 'ielts'], ['Go1.22', 'go'],
+    ['MySQL', 'sql'], ['PostgreSQL', 'sql'], ['SQL Server', 'sql'], ['Postgres', 'postgresql'], ['PostgreSQL', 'postgres'],
+    ['K8s', 'kubernetes'], ['Golang', 'go'], ['Go', 'golang'], ['JS', 'javascript'],
+    ['C#', 'c#'], ['ASP.NET Core', '.net'], ['.NET 8', '.net'], ['C#/.NET', '.net'],
+  ];
+  assert.deepEqual(same.filter(([cv, term]) => !containsTerm(cv, term)), []);
+});
+
+test('skills that only look alike stay apart', () => {
+  const different = [
+    ['JavaScript', 'java'], ['Java', 'javascript'], ['category', 'go'], ['It goes on', 'go'], ['140 nodes', 'node.js'],
+    ['next quarter', 'next.js'], ['SQL', 'mysql'], ['Enterprise', 'erp'], ['MongoDB', 'go'], ['C++', 'c#'],
+    ['internet', '.net'], ['Net profit', '.net'], ['S3', 'sap'], ['Reaction', 'react'],
+  ];
+  assert.deepEqual(different.filter(([cv, term]) => containsTerm(cv, term)), []);
+});
+
+test('a CV that spells its skills another way matches the post', () => {
+  const cv = withContent({
+    skills: [skills(['ReactJS', 'AngularJS', 'HTML5', 'CSS3', 'MySQL', 'Python3', 'Java8', 'C++17', 'Postgres'])],
+  });
+  const jd = 'Requirements: React, Angular, HTML, CSS, SQL, Python, Java, C++, PostgreSQL';
+  const { matchedKeywords, missingKeywords } = evaluateAtsCompliance(cv, jd);
+  assert.deepEqual(missingKeywords, []);
+  assert.equal(matchedKeywords.length, 9);
+});
+
+test('one skill under two names is one keyword', () => {
+  const found = extractDomainKeywordsFromJd('React, ReactJS, Golang, Go, PostgreSQL, Postgres, HTML5 and HTML');
+  assert.equal(found.length, 4, found.join());
+});
+
+test('C# and .NET are keywords, and NET is not', () => {
+  assert.deepEqual(extractDomainKeywordsFromJd('Looking for C#, .NET Core and ASP.NET developers').sort(), ['.net', 'asp.net', 'c#']);
+});
+
+test('trade words of a Vietnamese post are found, in either accent style', () => {
+  const jd = 'Tuyển kế toán: kê khai thuế, lập báo cáo tài chính, thiết kế đồ họa là lợi thế.';
+  assert.deepEqual(extractDomainKeywordsFromJd(jd).sort(), ['báo cáo tài chính', 'kê khai thuế', 'kế toán', 'thiết kế đồ họa'].sort());
+  assert.equal(containsTerm('Thiết kế đồ hoạ', 'thiết kế đồ họa'), true);
+});
+
+test('sentences and headings of a Chinese, Japanese or Korean post are not keywords', () => {
+  assert.deepEqual(
+    extractDomainKeywordsFromJd('岗位职责：我们正在招聘一名高级工程师。任职要求：熟悉数据分析、供应链。'),
+    ['数据分析', '供应链'],
+  );
+  assert.deepEqual(
+    extractDomainKeywordsFromJd('백엔드 개발자를 모집합니다. 자격 요건: 클라우드를 이용한 개발 경험이 있는 분'),
+    ['클라우드', '백엔드', '개발자'],
+  );
+  assert.deepEqual(extractDomainKeywordsFromJd('応募資格：クラウドの経験、歓迎条件：データ分析'), ['クラウド', 'データ分析']);
+});
+
+test('the CV text leaves out what is not printed', () => {
+  const text = cvText({
+    ...BLANK_CV.content,
+    skills: [{ ...skills(['Kafka']), category: 'Zcategory', proficiency: 'expert' }],
+    languages: [{ id: 'l', language: 'English', fluency: 'professional', hidden: false }],
+  });
+  assert.match(text, /Tools\nKafka/);
+  assert.doesNotMatch(text, /Zcategory|expert|professional/);
+  assert.match(text, /English/);
 });

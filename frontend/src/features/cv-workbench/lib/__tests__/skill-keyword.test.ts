@@ -81,3 +81,12 @@ test('once the keyword is gone there is nothing to undo', () => {
   assert.equal(hasAddedKeyword(cv, step.added), false);
   assert.equal(removeAddedKeyword(cv, step.added), cv);
 });
+
+test('a CV without a list of skills gets one, and loses the group again on undo', () => {
+  const cv = { ...BLANK_CV, content: { ...BLANK_CV.content, skills: undefined as unknown as Skill[] } };
+  assert.equal(keywordGroup(cv), undefined);
+  const step = addKeyword(cv, 'Kafka', newGroup);
+  assert.ok(step);
+  assert.deepEqual(words(step.cv), [['Kafka']]);
+  assert.deepEqual(words(removeAddedKeyword(step.cv, step.added)), []);
+});

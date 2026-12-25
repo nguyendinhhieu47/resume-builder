@@ -4,8 +4,8 @@ import { useTranslations } from 'next-intl';
 import { snackbars } from '@/components/snackbar';
 
 /**
- * One message with an undo at a time. It closes with the panel: from then on the toolbar's undo is
- * the way back.
+ * One message at a time about a change to the CV. It closes with the panel: from then on the
+ * toolbar's undo is the way back, so this is only for what the toolbar can undo.
  */
 export function useUndoMessage() {
   const t = useTranslations('workbench.toolbar');

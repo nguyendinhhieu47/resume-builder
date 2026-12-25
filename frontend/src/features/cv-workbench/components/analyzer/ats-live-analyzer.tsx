@@ -9,7 +9,8 @@ import { SegmentedButton } from '@/components/segmented-button';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { checkIssues } from '../../lib/check-issues';
-import { asWrittenInJd, jdMatch } from '../../lib/jd-keywords';
+import { jdMatch } from '../../lib/jd-keywords';
+import { asWrittenInJd } from '../../lib/term-match';
 import { JdMatcherForm } from '../editor/jd-matcher-form';
 import { AiReviewCard } from './ai-review-card';
 import styles from './ats-live-analyzer.module.css';
