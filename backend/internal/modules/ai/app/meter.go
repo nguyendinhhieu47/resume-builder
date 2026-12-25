@@ -18,19 +18,20 @@ type meter struct {
 	usage domain.TokenUsage
 }
 
-// call makes one AI call with a body of at most size bytes. Until its real use
-// is known the call counts with its worst case, also when do never returns.
-func (m *meter) call(ctx context.Context, size int, do func() (domain.TokenUsage, error)) error {
+// call makes one AI call with a body of at most size bytes, and tells do how much
+// it may generate: what is left of the limit allows. Until its real use is known
+// the call counts with its worst case, also when do never returns.
+func (m *meter) call(ctx context.Context, size int, do func(maxOutput int) (domain.TokenUsage, error)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	before := m.cost
-	worst := before + m.price.WorstCase(size)
-	if worst > domain.MaxRequestMicros {
+	room := min(m.price.Room(size, domain.MaxRequestMicros-before), domain.MaxOutputTokens)
+	if room < domain.MinOutputTokens {
 		return errCostLimit
 	}
-	m.cost = worst
-	usage, err := do()
+	m.cost = before + m.price.Cost((size+1)/2, int(room))
+	usage, err := do(int(room))
 	switch {
 	case usage.Reported():
 		m.cost = before + m.price.Cost(usage.PromptTokens, usage.CompletionTokens)

@@ -29,29 +29,41 @@ func capText(s string, limit int) string {
 }
 
 // fitFirstCall shortens the given texts, in their order and no more than
-// needed, until the call is small enough. size measures the whole call with the
-// texts as they are. When emptying all of them is not enough, the CV itself is
-// too large.
-func fitFirstCall(size func() int, texts ...*string) error {
+// needed, until the call is small enough, and reports whether it had to. size
+// measures the whole call with the texts as they are. When shortening all of
+// them is not enough, the rest is too large.
+func fitFirstCall(size func() int, texts ...*string) (shortened bool, err error) {
 	for _, text := range texts {
 		excess := size() - domain.MaxFirstCallBytes
 		if excess <= 0 {
-			return nil
+			return shortened, nil
 		}
-		// A byte of text takes at least one byte in the call; the mark takes one more.
-		keep := len(*text) - excess - len(truncatedMark) - 1
-		if keep <= 0 {
-			*text = ""
+		if len(*text) <= len(truncatedMark) {
 			continue
 		}
-		*text = capText(*text, keep)
+		// A byte of text takes at least one byte in the call; the mark takes one more.
+		// The mark stays even when nothing else does, so the AI knows of the gap.
+		*text = capText(*text, max(0, len(*text)-excess-len(truncatedMark)-1))
+		shortened = true
 	}
 	if size() > domain.MaxFirstCallBytes {
-		return errInputTooLarge()
+		return shortened, errInputTooLarge()
 	}
-	return nil
+	return shortened, nil
 }
 
 func errInputTooLarge() error {
-	return errs.Unprocessable(domain.CodeInputTooLarge, "This CV is too long for EzCV AI")
+	return errs.Unprocessable(domain.CodeInputTooLarge, "This is too long for EzCV AI; please shorten the CV or the message")
+}
+
+// notices lists what the person has to know about a result.
+func notices(answerCut, inputShortened bool) []domain.Notice {
+	var list []domain.Notice
+	if inputShortened {
+		list = append(list, domain.NoticeInputShortened)
+	}
+	if answerCut {
+		list = append(list, domain.NoticeAnswerCut)
+	}
+	return list
 }

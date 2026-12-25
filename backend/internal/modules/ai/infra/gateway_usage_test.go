@@ -17,24 +17,24 @@ import (
 
 var ownerLimits = domain.CallLimits{MaxOutputTokens: 4096, ReasoningEffort: "minimal", RetryOnlyUncharged: true}
 
-// gatewayCalls is every method, each giving its token use and error.
-var gatewayCalls = map[string]func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.TokenUsage, error){
-	"prompt": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.TokenUsage, error) {
-		_, usage, err := g.CompleteOpenAICompatible(ctx, domain.PromptRequest{BaseURL: url, Model: "m", Prompt: "p", Limits: limits})
-		return usage, err
+// gatewayCalls is every method, each giving its report and error.
+var gatewayCalls = map[string]func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.CallReport, error){
+	"prompt": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.CallReport, error) {
+		_, report, err := g.CompleteOpenAICompatible(ctx, domain.PromptRequest{BaseURL: url, Model: "m", Prompt: "p", Limits: limits})
+		return report, err
 	},
-	"gemini": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.TokenUsage, error) {
+	"gemini": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.CallReport, error) {
 		g.geminiBaseURL = url
-		_, usage, err := g.CompleteGemini(ctx, domain.PromptRequest{Model: "m", Prompt: "p", Limits: limits})
-		return usage, err
+		_, report, err := g.CompleteGemini(ctx, domain.PromptRequest{Model: "m", Prompt: "p", Limits: limits})
+		return report, err
 	},
-	"tools": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.TokenUsage, error) {
+	"tools": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.CallReport, error) {
 		resp, err := g.CompleteWithTools(ctx, domain.ToolCompletionRequest{BaseURL: url, Model: "m", Limits: limits})
-		return resp.Usage, err
+		return domain.CallReport{Usage: resp.Usage, FinishReason: resp.FinishReason}, err
 	},
-	"json": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.TokenUsage, error) {
-		_, usage, err := g.CompleteStructuredJSON(ctx, domain.StructuredJSONRequest{BaseURL: url, Model: "m", Limits: limits})
-		return usage, err
+	"json": func(g *HTTPCompletionGateway, ctx context.Context, url string, limits domain.CallLimits) (domain.CallReport, error) {
+		_, report, err := g.CompleteStructuredJSON(ctx, domain.StructuredJSONRequest{BaseURL: url, Model: "m", Limits: limits})
+		return report, err
 	},
 }
 
@@ -51,9 +51,9 @@ func TestUsage_IncludesThinking(t *testing.T) {
 	}))
 	defer srv.Close()
 	for name, call := range gatewayCalls {
-		usage, err := call(newTestGateway(), t.Context(), srv.URL, ownerLimits)
-		if err != nil || usage != (domain.TokenUsage{PromptTokens: 100, CompletionTokens: 50, TotalTokens: 150}) {
-			t.Errorf("%s: usage = %+v, %v", name, usage, err)
+		report, err := call(newTestGateway(), t.Context(), srv.URL, ownerLimits)
+		if err != nil || report.Usage != (domain.TokenUsage{PromptTokens: 100, CompletionTokens: 50, TotalTokens: 150}) {
+			t.Errorf("%s: usage = %+v, %v", name, report, err)
 		}
 	}
 }
@@ -67,18 +67,68 @@ func TestUsage_GivenNextToAnError(t *testing.T) {
 	}))
 	defer srv.Close()
 	for name, call := range gatewayCalls {
-		usage, err := call(newTestGateway(), t.Context(), srv.URL, ownerLimits)
-		if err == nil || errors.Is(err, domain.ErrNotCharged) || usage.CompletionTokens != 20 {
-			t.Errorf("%s: usage = %+v, %v", name, usage, err)
+		report, err := call(newTestGateway(), t.Context(), srv.URL, ownerLimits)
+		if err == nil || errors.Is(err, domain.ErrNotCharged) || report.Usage.CompletionTokens != 20 {
+			t.Errorf("%s: usage = %+v, %v", name, report, err)
 		}
 	}
 
 	cut := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"summary\":\"cut o"}}],"usage":{"prompt_tokens":9,"completion_tokens":4096,"total_tokens":4105}}`))
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{\"summary\":\"cut o"},"finish_reason":"length"}],"usage":{"prompt_tokens":9,"completion_tokens":4096,"total_tokens":4105}}`))
 	}))
 	defer cut.Close()
-	if usage, err := gatewayCalls["json"](newTestGateway(), t.Context(), cut.URL, ownerLimits); err == nil || usage.CompletionTokens != 4096 {
-		t.Errorf("cut off JSON: usage = %+v, %v", usage, err)
+	if report, err := gatewayCalls["json"](newTestGateway(), t.Context(), cut.URL, ownerLimits); err == nil || report.Usage.CompletionTokens != 4096 || report.FinishReason != "length" {
+		t.Errorf("cut off JSON: usage = %+v, %v", report, err)
+	}
+}
+
+func TestFinishReason(t *testing.T) {
+	var openAI, google string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"{}"},"finish_reason":"` + openAI + `"}],
+			"candidates":[{"content":{"parts":[{"text":"{}"}]},"finishReason":"` + google + `"}]}`))
+	}))
+	defer srv.Close()
+	for _, reasons := range [][2]string{{"length", "MAX_TOKENS"}, {"stop", "STOP"}} {
+		openAI, google = reasons[0], reasons[1]
+		for name, call := range gatewayCalls {
+			if report, err := call(newTestGateway(), t.Context(), srv.URL, ownerLimits); err != nil || report.FinishReason != openAI {
+				t.Errorf("%s: %+v, %v; want %s", name, report, err, openAI)
+			}
+		}
+	}
+}
+
+// On the owner's key an error is a status and a name: the text may quote the CV.
+func TestErrors_NameWithoutTheText(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	for sent, want := range map[string]string{
+		`[{"error":{"code":400,"message":"SECRET","status":"INVALID_ARGUMENT"}}]`:           "INVALID_ARGUMENT",
+		`{"error":{"code":400,"message":"SECRET","status":"INVALID_ARGUMENT"}}`:             "INVALID_ARGUMENT",
+		`{"error":{"message":"SECRET","type":"invalid_request_error","code":null}}`:         "invalid_request_error",
+		`{"error":{"message":"SECRET","type":"requests","code":"context_length_exceeded"}}`: "context_length_exceeded",
+		`{"error":{"message":"SECRET","type":"the CV says SECRET"}}`:                        "",
+		`{"error":"SECRET"}`:  "",
+		`<html>SECRET</html>`: "",
+		`[]`:                  "",
+		``:                    "",
+	} {
+		body = sent
+		for name, call := range gatewayCalls {
+			_, err := call(newTestGateway(), t.Context(), srv.URL, ownerLimits)
+			var upstream *domain.UpstreamError
+			if !errors.As(err, &upstream) || upstream.Status != 400 || upstream.Code != want || strings.Contains(err.Error(), "SECRET") || !errors.Is(err, domain.ErrNotCharged) {
+				t.Errorf("%s, %s: %v; want %q", name, sent, err, want)
+			}
+			if _, err := call(newTestGateway(), t.Context(), srv.URL, domain.CallLimits{}); !strings.Contains(err.Error(), "400: "+sent) && sent != "" {
+				t.Errorf("%s, own key: %v, want the text as before", name, err)
+			}
+		}
 	}
 }
 

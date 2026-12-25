@@ -81,6 +81,7 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 		if err := input.fit(prov.Model, tools); err != nil {
 			return ChatResult{}, err
 		}
+		out.inputShortened = input.shortened
 	}
 	messages := input.messages()
 	held, err := s.takeCredit(ctx, prov, cmd.UserID, domain.FeatureChat)
@@ -111,6 +112,11 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 	toolsCalled := make([]string, 0)
 	var lastCallSig string
 	var finalReply string
+	// For EzCV AI: the last text that came next to a tool call and whether it was
+	// cut, why there is no closing text, and whether a failure broke off the work.
+	var sideText string
+	var sideCut, brokenOff bool
+	cause := errEmptyAnswer
 	steps := 0
 
 	out.send(domain.ChatEvent{Type: "status", Message: "Analyzing CV & context...", Provider: prov.Name})
@@ -118,13 +124,9 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 	for step := 1; step <= maxAgentSteps; step++ {
 		steps = step
 		resp, callErr := complete(tools)
-		if errors.Is(callErr, errCostLimit) && len(state.proposals) > 0 {
-			break
-		}
 		if callErr != nil && held != nil {
-			held.logFailure(ctx, domain.FeatureChat, callErr)
-			out.fail()
-			return ChatResult{}, callErr
+			cause, brokenOff = callErr, !errors.Is(callErr, errCostLimit)
+			break
 		}
 		if callErr != nil {
 			s.logger.ErrorContext(ctx, "ai tool completion failed",
@@ -142,6 +144,19 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 			return ChatResult{}, callErr
 		}
 
+		if held != nil {
+			out.answerCut = resp.FinishReason == domain.FinishLength
+			if text := strings.TrimSpace(resp.Content); text != "" {
+				sideText, sideCut = text, out.answerCut
+			}
+			for i, tc := range resp.ToolCalls {
+				if !json.Valid(tc.Arguments) {
+					// Cut off midway. It goes back with the next call, where the
+					// AI service might refuse it.
+					resp.ToolCalls[i].Arguments = json.RawMessage(`{}`)
+				}
+			}
+		}
 		if len(resp.ToolCalls) == 0 {
 			finalReply = strings.TrimSpace(resp.Content)
 			break
@@ -189,16 +204,34 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 			if sumErr == nil && strings.TrimSpace(summaryResp.Content) != "" {
 				finalReply = strings.TrimSpace(summaryResp.Content)
 			}
+			if held != nil {
+				out.answerCut = summaryResp.FinishReason == domain.FinishLength
+				if sumErr != nil {
+					cause = sumErr
+				}
+			}
 			break
 		}
 	}
 
-	if finalReply == "" && len(state.proposals) == 0 && held != nil {
-		held.logFailure(ctx, domain.FeatureChat, errEmptyAnswer)
-		out.fail()
-		return ChatResult{}, errEmptyAnswer
-	}
-	if finalReply == "" {
+	if held != nil {
+		atLimit := errors.Is(cause, errCostLimit)
+		// Text next to a tool call only announces the work. It is no answer when
+		// the AI service then failed, unless a change came of it.
+		if finalReply == "" && (errors.Is(cause, errEmptyAnswer) || atLimit || len(state.proposals) > 0) {
+			finalReply = sideText
+			out.answerCut = out.answerCut || sideCut || atLimit
+		}
+		if brokenOff || finalReply == "" && len(state.proposals) == 0 {
+			held.log(ctx, "ezcv ai request failed", domain.FeatureChat, cause)
+			streamTextChunks(finalReply, prov.Name, out.deliver)
+			out.fail()
+			return ChatResult{}, cause
+		}
+		if !errors.Is(cause, errEmptyAnswer) {
+			held.log(ctx, "ezcv ai answer without its end", domain.FeatureChat, cause)
+		}
+	} else if finalReply == "" {
 		if len(state.proposals) > 0 {
 			finalReply = fmt.Sprintf("Prepared %d change proposal(s). Review each diff card below and click Apply to update your CV.", len(state.proposals))
 		} else {
@@ -236,15 +269,24 @@ type chatInput struct {
 	targetJD    string
 	// wholeCV sends the CV as it is. Otherwise a long one is cut.
 	wholeCV bool
+	// shortened is whether any of these texts is not sent as it came.
+	shortened bool
 }
 
 func newChatInput(cmd ChatCommand, state *agentSessionState) *chatInput {
-	in := &chatInput{cmd: cmd, state: state, targetJD: capText(strings.TrimSpace(cmd.TargetJD), 5000)}
+	in := &chatInput{cmd: cmd, state: state}
+	limited := func(s string, limit int) string {
+		s = strings.TrimSpace(s)
+		in.shortened = in.shortened || len(s) > limit
+		return capText(s, limit)
+	}
+	in.targetJD = limited(cmd.TargetJD, 5000)
 
 	// Keep recent conversation window bounded to protect context window & token budget.
 	recent := cmd.Messages
 	if len(recent) > 12 {
 		recent = recent[len(recent)-12:]
+		in.shortened = true
 	}
 	for _, m := range recent {
 		role := strings.ToLower(strings.TrimSpace(m.Role))
@@ -255,7 +297,7 @@ func newChatInput(cmd ChatCommand, state *agentSessionState) *chatInput {
 
 	var b strings.Builder
 	for _, att := range cmd.Attachments {
-		fmt.Fprintf(&b, "- %s (%d bytes):\n%s\n", att.Name, att.Size, capText(strings.TrimSpace(att.Content), 4000))
+		fmt.Fprintf(&b, "- %s (%d bytes):\n%s\n", att.Name, att.Size, limited(att.Content, 4000))
 	}
 	in.attachments = b.String()
 	return in
@@ -270,31 +312,33 @@ func (in *chatInput) messages() []domain.ChatMessage {
 	return messages
 }
 
-// fit shortens the oldest messages first, then the attachments, the job
-// description and, last, the message to answer. The CV is never cut: a change
-// to a list replaces the whole list, so what is missing here would be lost.
+// fit shortens the oldest messages first, then the attachments and the job
+// description. The message to answer is never cut, nor is the CV: a change to a
+// list replaces the whole list, so what is missing here would be lost.
 func (in *chatInput) fit(model string, tools []domain.ToolDefinition) error {
-	texts := make([]*string, 0, len(in.history)+2)
-	for i := range in.history {
-		texts = append(texts, &in.history[i].Content)
-	}
-	question := texts[max(0, len(texts)-1):]
-	texts = append(slices.Clone(texts[:len(texts)-len(question)]), &in.attachments, &in.targetJD)
-	texts = append(texts, question...)
-
-	asked := len(question) > 0 && *question[0] != ""
-	if err := fitFirstCall(func() int { return domain.CallSize(model, in.messages(), tools) }, texts...); err != nil {
-		return err
-	}
-	if asked && *question[0] == "" {
-		return errInputTooLarge()
-	}
-	// What is left empty goes, except the last message: it carries the attachments.
 	if last := len(in.history) - 1; last > 0 {
+		// An answer that was only proposals has no text to send. The last message
+		// stays: it carries the attachments.
 		older := slices.DeleteFunc(in.history[:last:last], func(m domain.ChatMessage) bool { return m.Content == "" })
 		in.history = append(older, in.history[last])
 	}
-	return nil
+
+	question := len(in.history) - 1
+	for i, m := range in.history {
+		if m.Role == "user" {
+			question = i
+		}
+	}
+	texts := make([]*string, 0, len(in.history)+2)
+	for i := range in.history {
+		if i != question {
+			texts = append(texts, &in.history[i].Content)
+		}
+	}
+	texts = append(texts, &in.attachments, &in.targetJD)
+	shortened, err := fitFirstCall(func() int { return domain.CallSize(model, in.messages(), tools) }, texts...)
+	in.shortened = in.shortened || shortened
+	return err
 }
 
 func buildAgentSystemPrompt(in *chatInput) string {

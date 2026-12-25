@@ -15,20 +15,20 @@ import (
 type scriptedGateway struct {
 	toolStepFn   func(step int, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error)
 	structuredFn func(req domain.StructuredJSONRequest) (json.RawMessage, error)
-	promptFn     func(req domain.PromptRequest) (string, domain.TokenUsage, error)
-	// usage is what structuredFn's answers report.
-	usage domain.TokenUsage
-	calls int
+	promptFn     func(req domain.PromptRequest) (string, domain.CallReport, error)
+	// report comes with structuredFn's answers.
+	report domain.CallReport
+	calls  int
 }
 
-func (g *scriptedGateway) CompleteOpenAICompatible(_ context.Context, req domain.PromptRequest) (string, domain.TokenUsage, error) {
+func (g *scriptedGateway) CompleteOpenAICompatible(_ context.Context, req domain.PromptRequest) (string, domain.CallReport, error) {
 	if g.promptFn != nil {
 		return g.promptFn(req)
 	}
-	return "", domain.TokenUsage{}, nil
+	return "", domain.CallReport{}, nil
 }
-func (g *scriptedGateway) CompleteGemini(context.Context, domain.PromptRequest) (string, domain.TokenUsage, error) {
-	return "", domain.TokenUsage{}, nil
+func (g *scriptedGateway) CompleteGemini(context.Context, domain.PromptRequest) (string, domain.CallReport, error) {
+	return "", domain.CallReport{}, nil
 }
 func (g *scriptedGateway) CompleteWithTools(_ context.Context, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
 	g.calls++
@@ -37,12 +37,12 @@ func (g *scriptedGateway) CompleteWithTools(_ context.Context, req domain.ToolCo
 	}
 	return domain.ToolCompletionResponse{Content: "done"}, nil
 }
-func (g *scriptedGateway) CompleteStructuredJSON(_ context.Context, req domain.StructuredJSONRequest) (json.RawMessage, domain.TokenUsage, error) {
+func (g *scriptedGateway) CompleteStructuredJSON(_ context.Context, req domain.StructuredJSONRequest) (json.RawMessage, domain.CallReport, error) {
 	if g.structuredFn != nil {
 		raw, err := g.structuredFn(req)
-		return raw, g.usage, err
+		return raw, g.report, err
 	}
-	return json.RawMessage(`{}`), domain.TokenUsage{}, nil
+	return json.RawMessage(`{}`), domain.CallReport{}, nil
 }
 
 func sampleResumeJSON() json.RawMessage {

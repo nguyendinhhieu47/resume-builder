@@ -12,17 +12,17 @@ import (
 
 type noopGateway struct{}
 
-func (noopGateway) CompleteOpenAICompatible(context.Context, domain.PromptRequest) (string, domain.TokenUsage, error) {
-	return "mocked completion", domain.TokenUsage{}, nil
+func (noopGateway) CompleteOpenAICompatible(context.Context, domain.PromptRequest) (string, domain.CallReport, error) {
+	return "mocked completion", domain.CallReport{}, nil
 }
-func (noopGateway) CompleteGemini(context.Context, domain.PromptRequest) (string, domain.TokenUsage, error) {
-	return "mocked gemini", domain.TokenUsage{}, nil
+func (noopGateway) CompleteGemini(context.Context, domain.PromptRequest) (string, domain.CallReport, error) {
+	return "mocked gemini", domain.CallReport{}, nil
 }
 func (noopGateway) CompleteWithTools(context.Context, domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
 	return domain.ToolCompletionResponse{Content: "mocked tool completion"}, nil
 }
-func (noopGateway) CompleteStructuredJSON(context.Context, domain.StructuredJSONRequest) (json.RawMessage, domain.TokenUsage, error) {
-	return json.RawMessage(`{"aiScore":85,"summary":"Solid CV","strengths":["Clear metrics"],"issues":[]}`), domain.TokenUsage{}, nil
+func (noopGateway) CompleteStructuredJSON(context.Context, domain.StructuredJSONRequest) (json.RawMessage, domain.CallReport, error) {
+	return json.RawMessage(`{"aiScore":85,"summary":"Solid CV","strengths":["Clear metrics"],"issues":[]}`), domain.CallReport{}, nil
 }
 
 func TestSSRFGuardBlocksPrivateAndInternalBaseURLs(t *testing.T) {

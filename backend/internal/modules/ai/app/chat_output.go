@@ -14,6 +14,9 @@ type chatOutput struct {
 	stop context.CancelFunc
 	held *credit
 	gone bool
+
+	// What the person has to know about an answer they pay for.
+	answerCut, inputShortened bool
 }
 
 func (o *chatOutput) send(ev domain.ChatEvent) {
@@ -34,9 +37,15 @@ func (o *chatOutput) deliver(ev domain.ChatEvent) {
 	}
 }
 
-// end settles the credit, says what became of it, and sends the last event.
+// end settles the credit, says what became of it, and sends the last event. Only
+// an answer that is paid for gets notices: otherwise there is none to explain.
 func (o *chatOutput) end(last domain.ChatEvent) {
 	if outcome := o.held.settle(o.ctx); outcome != "" {
+		if outcome == domain.CreditSpent {
+			for _, notice := range notices(o.answerCut, o.inputShortened) {
+				o.send(domain.ChatEvent{Type: "notice", Code: string(notice)})
+			}
+		}
 		o.send(domain.ChatEvent{Type: "credit", Outcome: outcome})
 	}
 	o.send(last)

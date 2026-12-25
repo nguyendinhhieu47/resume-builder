@@ -21,45 +21,52 @@ type Suggestion struct {
 	Variants []string
 	Provider string
 	Credit   CreditOutcome
+	Notices  []Notice
 }
 
 // AssistSystemPrompt goes with every prompt of BuildPrompt.
 const AssistSystemPrompt = "You are an expert technical recruiter and Harvard ATS resume editor."
 
 // CompletionGateway abstracts external LLM completion APIs (OpenAI, Ollama, Gemini).
-// The token use is given whenever the service reported it, also next to an
-// error. An error that cost nothing is ErrNotCharged.
+// The report is given whenever the service sent one, also next to an error. An
+// error that cost nothing is ErrNotCharged.
 type CompletionGateway interface {
-	CompleteOpenAICompatible(ctx context.Context, req PromptRequest) (string, TokenUsage, error)
+	CompleteOpenAICompatible(ctx context.Context, req PromptRequest) (string, CallReport, error)
 	// CompleteGemini ignores BaseURL: it only ever calls Google.
-	CompleteGemini(ctx context.Context, req PromptRequest) (string, TokenUsage, error)
+	CompleteGemini(ctx context.Context, req PromptRequest) (string, CallReport, error)
 	CompleteWithTools(ctx context.Context, req ToolCompletionRequest) (ToolCompletionResponse, error)
-	CompleteStructuredJSON(ctx context.Context, req StructuredJSONRequest) (json.RawMessage, TokenUsage, error)
+	CompleteStructuredJSON(ctx context.Context, req StructuredJSONRequest) (json.RawMessage, CallReport, error)
 }
+
+// inventNothing is the rule of the chat for what the AI writes in one go.
+const inventNothing = "Never fabricate companies, degrees, dates, results, or numbers. Where a figure is missing, leave a blank such as [X%] or [N users] for the candidate to fill in."
 
 func BuildPrompt(spec AssistSpec) string {
 	switch spec.Action {
 	case "draft_cover_letter":
 		return fmt.Sprintf(
-			"Write a concise, high-impact 3-paragraph cover letter for %s applying for %s at %s.\nJob Description:\n%s\nCandidate Highlights:\n%s\nReturn ONLY the body paragraphs separated by blank lines (no greeting or sign-off).",
+			"Write a concise, high-impact 3-paragraph cover letter for %s applying for %s at %s.\nJob Description:\n%s\nCandidate Highlights:\n%s\n%s\nReturn ONLY the body paragraphs separated by blank lines (no greeting or sign-off).",
 			nonEmpty(spec.CandidateName, "the candidate"),
 			nonEmpty(spec.RoleTitle, "the target role"),
 			nonEmpty(spec.Company, "your organization"),
 			spec.JobDescription,
 			spec.Text,
+			inventNothing,
 		)
 	case "tailor_summary":
 		return fmt.Sprintf(
-			"Rewrite this professional resume summary for a %s role so it aligns with ATS keywords in the job description while staying factual and concise (3 sentences max).\nCurrent Summary:\n%s\nJob Description:\n%s\nReturn ONLY the improved summary text.",
+			"Rewrite this professional resume summary for a %s role so it aligns with ATS keywords in the job description while staying factual and concise (3 sentences max).\nCurrent Summary:\n%s\nJob Description:\n%s\n%s\nReturn ONLY the improved summary text.",
 			nonEmpty(spec.RoleTitle, "Software Engineer"),
 			spec.Text,
 			spec.JobDescription,
+			inventNothing,
 		)
 	default:
 		return fmt.Sprintf(
-			"Rewrite the following resume bullet point using Google's XYZ formula ('Accomplished [X] as measured by [Y], by doing [Z]'). Keep it concise, metric-driven, and ATS-friendly.\nOriginal Bullet:\n%s\nTarget JD Context:\n%s\nReturn ONLY the improved bullet text without leading dash.",
+			"Rewrite the following resume bullet point using Google's XYZ formula ('Accomplished [X] as measured by [Y], by doing [Z]'). Keep it concise and ATS-friendly.\nOriginal Bullet:\n%s\nTarget JD Context:\n%s\n%s\nReturn ONLY the improved bullet text without leading dash.",
 			spec.Text,
 			spec.JobDescription,
+			inventNothing,
 		)
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 )
@@ -46,6 +48,8 @@ const (
 	MaxRequestMicros int64 = 20_000
 	// MaxOutputTokens is the most one call may generate, thinking included.
 	MaxOutputTokens = 4_096
+	// MinOutputTokens is the least room for an answer a call is worth making with.
+	MinOutputTokens = 1_024
 	// MaxFirstCallBytes bounds the first call, so that it always fits.
 	MaxFirstCallBytes = 48_000
 )
@@ -53,6 +57,32 @@ const (
 // ErrNotCharged marks a call that cost nothing: the AI service was not reached,
 // or answered with an error status.
 var ErrNotCharged = errors.New("not charged")
+
+// UpstreamError is an error status of the AI service. It costs nothing.
+type UpstreamError struct {
+	Status int
+	// Code is what the service calls the error; empty when it did not say.
+	Code string
+	// Body is the start of the answer. It may quote what was sent, so it is
+	// left out of calls on the owner's key.
+	Body string
+}
+
+func (e *UpstreamError) Error() string {
+	return strings.TrimRight(fmt.Sprintf("upstream status %d: %s%s", e.Status, e.Code, e.Body), ": ")
+}
+
+func (e *UpstreamError) Is(target error) bool { return target == ErrNotCharged }
+
+// Notice tells the person that something is missing from what they got.
+type Notice string
+
+const (
+	// NoticeAnswerCut is an answer that reached the output limit.
+	NoticeAnswerCut Notice = "ANSWER_CUT"
+	// NoticeInputShortened is an answer that does not rest on all they sent.
+	NoticeInputShortened Notice = "INPUT_SHORTENED"
+)
 
 // CallLimits bounds a call the owner pays for. The zero value limits nothing.
 type CallLimits struct {
@@ -78,6 +108,12 @@ func (p Price) Cost(inputTokens, outputTokens int) int64 {
 // take more.
 func (p Price) WorstCase(size int) int64 {
 	return p.Cost((size+1)/2, MaxOutputTokens)
+}
+
+// Room is how many tokens a call with a body of size bytes may generate without
+// costing more than micros. It can be negative.
+func (p Price) Room(size int, micros int64) int64 {
+	return (micros*1_000_000 - int64((size+1)/2)*p.Input) / p.Output
 }
 
 // CallSize is an upper bound for the bytes of a call as they are sent.

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptrace"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -48,8 +49,8 @@ func isTransientStatus(code int) bool {
 }
 
 // postJSON POSTs body to endpoint and retries transient failures. A non-2xx
-// final answer becomes an error carrying the status and a short body snippet
-// (provider error messages never echo the API key, which travels in a header).
+// final answer becomes a *domain.UpstreamError (provider error messages never
+// echo the API key, which travels in a header).
 // On success the caller owns resp.Body.
 //
 // A failure is domain.ErrNotCharged when the service answered with an error
@@ -82,9 +83,8 @@ func (g *HTTPCompletionGateway) postJSON(ctx context.Context, client *http.Clien
 		case resp.StatusCode < 300:
 			return resp, nil
 		default:
-			snippet, _ := io.ReadAll(io.LimitReader(resp.Body, upstreamErrorSnippet))
+			failure = upstreamError(resp, limits)
 			_ = resp.Body.Close()
-			failure = fmt.Errorf("upstream status %d: %s (%w)", resp.StatusCode, strings.TrimSpace(string(snippet)), domain.ErrNotCharged)
 			transient = isTransientStatus(resp.StatusCode)
 		}
 
@@ -99,6 +99,48 @@ func (g *HTTPCompletionGateway) postJSON(ctx context.Context, client *http.Clien
 		case <-timer.C:
 		}
 	}
+}
+
+// errorCode is a name such as INVALID_ARGUMENT, never a sentence.
+var errorCode = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+
+// upstreamError reads an error answer. With limits, so on the owner's key, it
+// keeps only the name of the error: the message may quote the CV.
+func upstreamError(resp *http.Response, limits domain.CallLimits) *domain.UpstreamError {
+	failure := &domain.UpstreamError{Status: resp.StatusCode}
+	if limits == (domain.CallLimits{}) {
+		snippet, _ := io.ReadAll(io.LimitReader(resp.Body, upstreamErrorSnippet))
+		failure.Body = strings.TrimSpace(string(snippet))
+		return failure
+	}
+
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	raw = bytes.TrimSpace(raw)
+	type answer struct {
+		Error struct {
+			// Google names it in status and has a number in code; OpenAI has
+			// names in code, which may be null, and type.
+			Status any `json:"status"`
+			Code   any `json:"code"`
+			Type   any `json:"type"`
+		} `json:"error"`
+	}
+	var parsed answer
+	if bytes.HasPrefix(raw, []byte("[")) { // Google may wrap it in a list
+		var list []answer
+		if json.Unmarshal(raw, &list) == nil && len(list) > 0 {
+			parsed = list[0]
+		}
+	} else {
+		_ = json.Unmarshal(raw, &parsed)
+	}
+	for _, field := range []any{parsed.Error.Status, parsed.Error.Code, parsed.Error.Type} {
+		if name, ok := field.(string); ok && errorCode.MatchString(name) {
+			failure.Code = name
+			break
+		}
+	}
+	return failure
 }
 
 // setLimits adds the limits to the body of an OpenAI-compatible call. Google and
@@ -128,6 +170,25 @@ func (u openAIUsage) tokens() domain.TokenUsage {
 	return tokenUsage(u.PromptTokens, u.CompletionTokens, u.TotalTokens)
 }
 
+// openAIText is an answer that holds one text.
+type openAIText struct {
+	Choices []struct {
+		Message struct {
+			Content string `json:"content"`
+		} `json:"message"`
+		FinishReason string `json:"finish_reason"`
+	} `json:"choices"`
+	Usage openAIUsage `json:"usage"`
+}
+
+func (t openAIText) report() domain.CallReport {
+	report := domain.CallReport{Usage: t.Usage.tokens()}
+	if len(t.Choices) > 0 {
+		report.FinishReason = t.Choices[0].FinishReason
+	}
+	return report
+}
+
 func bearer(apiKey string) map[string]string {
 	if apiKey == "" {
 		return nil
@@ -142,7 +203,7 @@ func (g *HTTPCompletionGateway) clientFor(clientSupplied bool) *http.Client {
 	return g.trusted
 }
 
-func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, req domain.PromptRequest) (string, domain.TokenUsage, error) {
+func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, req domain.PromptRequest) (string, domain.CallReport, error) {
 	payload := map[string]any{
 		"model": req.Model,
 		"messages": []map[string]string{
@@ -154,30 +215,23 @@ func (g *HTTPCompletionGateway) CompleteOpenAICompatible(ctx context.Context, re
 	setLimits(payload, req.Limits)
 	raw, err := json.Marshal(payload)
 	if err != nil {
-		return "", domain.TokenUsage{}, err
+		return "", domain.CallReport{}, err
 	}
 
 	resp, err := g.postJSON(ctx, g.clientFor(req.ClientSupplied), req.BaseURL+"/chat/completions", raw, bearer(req.APIKey), req.Limits)
 	if err != nil {
-		return "", domain.TokenUsage{}, err
+		return "", domain.CallReport{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	var parsed struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-		Usage openAIUsage `json:"usage"`
-	}
+	var parsed openAIText
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&parsed); err != nil || len(parsed.Choices) == 0 {
-		return "", parsed.Usage.tokens(), fmt.Errorf("empty completion")
+		return "", parsed.report(), fmt.Errorf("empty completion")
 	}
-	return parsed.Choices[0].Message.Content, parsed.Usage.tokens(), nil
+	return parsed.Choices[0].Message.Content, parsed.report(), nil
 }
 
-func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, req domain.PromptRequest) (string, domain.TokenUsage, error) {
+func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, req domain.PromptRequest) (string, domain.CallReport, error) {
 	endpoint := fmt.Sprintf(
 		"%s/v1beta/models/%s:generateContent",
 		strings.TrimRight(g.geminiBaseURL, "/"),
@@ -200,12 +254,12 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, req domain.P
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
-		return "", domain.TokenUsage{}, err
+		return "", domain.CallReport{}, err
 	}
 
 	resp, err := g.postJSON(ctx, g.clientFor(false), endpoint, raw, map[string]string{"x-goog-api-key": req.APIKey}, req.Limits)
 	if err != nil {
-		return "", domain.TokenUsage{}, fmt.Errorf("gemini: %w", err)
+		return "", domain.CallReport{}, fmt.Errorf("gemini: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 
@@ -217,6 +271,7 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, req domain.P
 					Thought bool   `json:"thought"`
 				} `json:"parts"`
 			} `json:"content"`
+			FinishReason string `json:"finishReason"`
 		} `json:"candidates"`
 		UsageMetadata struct {
 			PromptTokenCount     int `json:"promptTokenCount"`
@@ -227,9 +282,13 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, req domain.P
 	}
 	decodeErr := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&parsed)
 	reported := parsed.UsageMetadata
-	usage := tokenUsage(reported.PromptTokenCount, reported.CandidatesTokenCount+reported.ThoughtsTokenCount, reported.TotalTokenCount)
+	report := domain.CallReport{Usage: tokenUsage(reported.PromptTokenCount, reported.CandidatesTokenCount+reported.ThoughtsTokenCount, reported.TotalTokenCount)}
 	if decodeErr != nil || len(parsed.Candidates) == 0 {
-		return "", usage, fmt.Errorf("empty gemini response")
+		return "", report, fmt.Errorf("empty gemini response")
+	}
+	report.FinishReason = strings.ToLower(parsed.Candidates[0].FinishReason)
+	if report.FinishReason == "max_tokens" {
+		report.FinishReason = domain.FinishLength
 	}
 	// Thinking models may split the answer over several parts and prepend
 	// thought summaries; the answer is the non-thought text in order.
@@ -240,9 +299,9 @@ func (g *HTTPCompletionGateway) CompleteGemini(ctx context.Context, req domain.P
 		}
 	}
 	if b.Len() == 0 {
-		return "", usage, fmt.Errorf("empty gemini response")
+		return "", report, fmt.Errorf("empty gemini response")
 	}
-	return b.String(), usage, nil
+	return b.String(), report, nil
 }
 
 type openAIMessage struct {
@@ -330,6 +389,7 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 				Content   string           `json:"content"`
 				ToolCalls []openAIToolCall `json:"tool_calls"`
 			} `json:"message"`
+			FinishReason string `json:"finish_reason"`
 		} `json:"choices"`
 		Usage openAIUsage `json:"usage"`
 	}
@@ -339,8 +399,9 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 
 	msg := parsed.Choices[0].Message
 	out := domain.ToolCompletionResponse{
-		Content: msg.Content,
-		Usage:   parsed.Usage.tokens(),
+		Content:      msg.Content,
+		Usage:        parsed.Usage.tokens(),
+		FinishReason: parsed.Choices[0].FinishReason,
 	}
 	for i, tc := range msg.ToolCalls {
 		callID := strings.TrimSpace(tc.ID)
@@ -365,7 +426,7 @@ func (g *HTTPCompletionGateway) CompleteWithTools(ctx context.Context, req domai
 	return out, nil
 }
 
-func (g *HTTPCompletionGateway) CompleteStructuredJSON(ctx context.Context, req domain.StructuredJSONRequest) (json.RawMessage, domain.TokenUsage, error) {
+func (g *HTTPCompletionGateway) CompleteStructuredJSON(ctx context.Context, req domain.StructuredJSONRequest) (json.RawMessage, domain.CallReport, error) {
 	payload := map[string]any{
 		"model": req.Model,
 		"messages": []map[string]string{
@@ -379,33 +440,26 @@ func (g *HTTPCompletionGateway) CompleteStructuredJSON(ctx context.Context, req 
 
 	raw, err := json.Marshal(payload)
 	if err != nil {
-		return nil, domain.TokenUsage{}, err
+		return nil, domain.CallReport{}, err
 	}
 
 	endpoint := strings.TrimRight(req.BaseURL, "/") + "/chat/completions"
 	resp, err := g.postJSON(ctx, g.clientFor(req.ClientSupplied), endpoint, raw, bearer(req.APIKey), req.Limits)
 	if err != nil {
-		return nil, domain.TokenUsage{}, err
+		return nil, domain.CallReport{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 
-	var parsed struct {
-		Choices []struct {
-			Message struct {
-				Content string `json:"content"`
-			} `json:"message"`
-		} `json:"choices"`
-		Usage openAIUsage `json:"usage"`
-	}
+	var parsed openAIText
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(&parsed); err != nil || len(parsed.Choices) == 0 {
-		return nil, parsed.Usage.tokens(), fmt.Errorf("empty structured json response")
+		return nil, parsed.report(), fmt.Errorf("empty structured json response")
 	}
 
 	cleaned := stripJSONFences(parsed.Choices[0].Message.Content)
 	if !json.Valid([]byte(cleaned)) {
-		return nil, parsed.Usage.tokens(), fmt.Errorf("invalid structured json payload")
+		return nil, parsed.report(), fmt.Errorf("invalid structured json payload")
 	}
-	return json.RawMessage(cleaned), parsed.Usage.tokens(), nil
+	return json.RawMessage(cleaned), parsed.report(), nil
 }
 
 func stripJSONFences(raw string) string {

@@ -96,9 +96,9 @@ func TestOwnerKey_OnlyForEzCV(t *testing.T) {
 
 type slowGateway struct{ domain.CompletionGateway }
 
-func (slowGateway) CompleteOpenAICompatible(context.Context, domain.PromptRequest) (string, domain.TokenUsage, error) {
+func (slowGateway) CompleteOpenAICompatible(context.Context, domain.PromptRequest) (string, domain.CallReport, error) {
 	time.Sleep(300 * time.Millisecond)
-	return "Dear team", domain.TokenUsage{}, nil
+	return "Dear team", domain.CallReport{}, nil
 }
 
 // The server gives up writing after 35 s, the AI may take longer. The answer

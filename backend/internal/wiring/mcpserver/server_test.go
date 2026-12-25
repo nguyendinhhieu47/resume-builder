@@ -209,17 +209,17 @@ func (r *stubAuditRepo) ListByUserSince(context.Context, uuid.UUID, time.Time, i
 
 type stubAIGateway struct{}
 
-func (stubAIGateway) CompleteOpenAICompatible(context.Context, aidomain.PromptRequest) (string, aidomain.TokenUsage, error) {
-	return "", aidomain.TokenUsage{}, nil
+func (stubAIGateway) CompleteOpenAICompatible(context.Context, aidomain.PromptRequest) (string, aidomain.CallReport, error) {
+	return "", aidomain.CallReport{}, nil
 }
-func (stubAIGateway) CompleteGemini(context.Context, aidomain.PromptRequest) (string, aidomain.TokenUsage, error) {
-	return "", aidomain.TokenUsage{}, nil
+func (stubAIGateway) CompleteGemini(context.Context, aidomain.PromptRequest) (string, aidomain.CallReport, error) {
+	return "", aidomain.CallReport{}, nil
 }
 func (stubAIGateway) CompleteWithTools(context.Context, aidomain.ToolCompletionRequest) (aidomain.ToolCompletionResponse, error) {
 	return aidomain.ToolCompletionResponse{}, nil
 }
-func (stubAIGateway) CompleteStructuredJSON(context.Context, aidomain.StructuredJSONRequest) (json.RawMessage, aidomain.TokenUsage, error) {
-	return json.RawMessage(`{}`), aidomain.TokenUsage{}, nil
+func (stubAIGateway) CompleteStructuredJSON(context.Context, aidomain.StructuredJSONRequest) (json.RawMessage, aidomain.CallReport, error) {
+	return json.RawMessage(`{}`), aidomain.CallReport{}, nil
 }
 
 type bearerRoundTripper struct {

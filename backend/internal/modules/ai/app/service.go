@@ -94,7 +94,8 @@ func (s *Service) assistOnCredit(ctx context.Context, cmd AssistCommand, prov re
 			{Role: "user", Content: domain.BuildPrompt(spec)},
 		}
 	}
-	if err := fitFirstCall(func() int { return domain.CallSize(prov.Model, messages(), nil) }, &spec.JobDescription); err != nil {
+	shortened, err := fitFirstCall(func() int { return domain.CallSize(prov.Model, messages(), nil) }, &spec.JobDescription)
+	if err != nil {
 		return domain.Suggestion{}, err
 	}
 	held, err := s.takeCredit(ctx, prov, cmd.UserID, domain.FeatureAssist)
@@ -106,22 +107,27 @@ func (s *Service) assistOnCredit(ctx context.Context, cmd AssistCommand, prov re
 	callCtx, cancel := context.WithTimeout(ctx, assistTimeout)
 	defer cancel()
 	var out string
+	var report domain.CallReport
 	err = held.call(callCtx, messages(), nil, func(limits domain.CallLimits) (domain.TokenUsage, error) {
-		var usage domain.TokenUsage
 		var callErr error
-		out, usage, callErr = s.gateway.CompleteOpenAICompatible(callCtx, domain.PromptRequest{
+		out, report, callErr = s.gateway.CompleteOpenAICompatible(callCtx, domain.PromptRequest{
 			BaseURL: prov.BaseURL, APIKey: prov.APIKey, Model: prov.Model, Prompt: domain.BuildPrompt(spec), Limits: limits,
 		})
-		return usage, callErr
+		return report.Usage, callErr
 	})
-	if out = strings.TrimSpace(out); err == nil && out == "" {
+	out = strings.TrimSpace(out)
+	switch {
+	case err != nil:
+	case report.FinishReason == domain.FinishLength:
+		err = errAnswerCut
+	case out == "":
 		err = errEmptyAnswer
 	}
 	if err != nil {
 		return domain.Suggestion{}, held.failed(ctx, domain.FeatureAssist, err)
 	}
 	held.deliver(ctx)
-	return domain.Suggestion{Result: out, Provider: prov.Name, Credit: held.settle(ctx)}, nil
+	return domain.Suggestion{Result: out, Provider: prov.Name, Credit: held.settle(ctx), Notices: notices(false, shortened)}, nil
 }
 
 const (
@@ -129,7 +135,10 @@ const (
 	assistTimeout        = 55 * time.Second
 )
 
-var errEmptyAnswer = errors.New("the answer holds nothing usable")
+var (
+	errEmptyAnswer = errors.New("the answer holds nothing usable")
+	errAnswerCut   = errors.New("the answer was cut off at the output limit")
+)
 
 // resolveSafeBaseURL prevents SSRF against internal Docker services, loopback, and cloud metadata IPs.
 func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string, error) {

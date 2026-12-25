@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 
 	"github.com/google/uuid"
@@ -36,10 +37,8 @@ func (s *Service) takeCredit(ctx context.Context, prov resolvedProvider, userID 
 	}
 	return &credit{
 		guard: s.credits, logger: s.logger, requestID: requestID, model: prov.Model,
-		limits: domain.CallLimits{
-			MaxOutputTokens: domain.MaxOutputTokens, ReasoningEffort: s.defaults.EzCV.effort, RetryOnlyUncharged: true,
-		},
-		meter: meter{price: s.defaults.EzCV.Price},
+		limits: domain.CallLimits{ReasoningEffort: s.defaults.EzCV.effort, RetryOnlyUncharged: true},
+		meter:  meter{price: s.defaults.EzCV.Price},
 	}, nil
 }
 
@@ -49,8 +48,10 @@ func (c *credit) call(ctx context.Context, messages []domain.ChatMessage, tools 
 		_, err := do(domain.CallLimits{})
 		return err
 	}
-	return c.meter.call(ctx, domain.CallSize(c.model, messages, tools), func() (domain.TokenUsage, error) {
-		return do(c.limits)
+	return c.meter.call(ctx, domain.CallSize(c.model, messages, tools), func(maxOutput int) (domain.TokenUsage, error) {
+		limits := c.limits
+		limits.MaxOutputTokens = maxOutput
+		return do(limits)
 	})
 }
 
@@ -91,22 +92,33 @@ func (c *credit) settle(ctx context.Context) domain.CreditOutcome {
 // failed settles a request without a usable result and gives the error for it.
 func (c *credit) failed(ctx context.Context, feature string, cause error) error {
 	outcome := c.settle(ctx)
-	c.logFailure(ctx, feature, cause)
+	c.log(ctx, "ezcv ai request failed", feature, cause)
 	e := errs.BadGateway(domain.CodeFailed, "EzCV AI could not answer")
 	e.Meta = map[string]any{"credit": outcome}
 	return e
 }
 
-func (c *credit) logFailure(ctx context.Context, feature string, cause error) {
+// log writes down why a call or the request failed, never what was sent or
+// answered.
+func (c *credit) log(ctx context.Context, msg, feature string, cause error) {
 	level := slog.LevelError
-	if ctx.Err() != nil {
+	switch {
+	case ctx.Err() != nil:
 		level = slog.LevelInfo // the person stopped it
+	case errors.Is(cause, errCostLimit):
+		level = slog.LevelWarn
 	}
-	c.logger.Log(ctx, level, "ezcv ai request failed",
+	attrs := []slog.Attr{
 		slog.String("requestId", c.requestID.String()),
 		slog.String("feature", feature),
 		slog.String("model", c.model),
 		slog.Int64("costMicros", c.meter.cost),
-		slog.String("err", cause.Error()),
-	)
+	}
+	var upstream *domain.UpstreamError
+	if errors.As(cause, &upstream) {
+		attrs = append(attrs, slog.Int("upstreamStatus", upstream.Status), slog.String("upstreamCode", upstream.Code))
+	} else {
+		attrs = append(attrs, slog.String("err", cause.Error()))
+	}
+	c.logger.LogAttrs(ctx, level, msg, attrs...)
 }

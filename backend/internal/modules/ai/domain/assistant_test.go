@@ -60,3 +60,13 @@ func TestSynthesizeHeuristic_JobSkillsAreBlanks(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildPrompt_ForbidsInventing(t *testing.T) {
+	for _, action := range []string{"improve_bullet", "tailor_summary", "draft_cover_letter"} {
+		got := BuildPrompt(AssistSpec{Action: action, Text: "Built 100% of the APIs", JobDescription: "Go"})
+		if !strings.Contains(got, "Never fabricate") || !strings.Contains(got, "[X%]") || !strings.Contains(got, "Built 100% of the APIs") ||
+			strings.Contains(got, "metric-driven") || strings.Contains(got, "%!") {
+			t.Errorf("%s: prompt = %s", action, got)
+		}
+	}
+}

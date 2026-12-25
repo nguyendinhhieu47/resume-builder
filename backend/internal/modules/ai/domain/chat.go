@@ -57,14 +57,14 @@ type ProposedChange struct {
 }
 
 type ChatEvent struct {
-	Type     string          `json:"type"` // status | tool_start | tool_done | delta | proposal | credit | done | error
+	Type     string          `json:"type"` // status | tool_start | tool_done | delta | proposal | notice | credit | done | error
 	Message  string          `json:"message,omitempty"`
 	ToolName string          `json:"toolName,omitempty"`
 	Delta    string          `json:"delta,omitempty"`
 	Proposal *ProposedChange `json:"proposal,omitempty"`
 	Provider string          `json:"provider,omitempty"`
 	Error    string          `json:"error,omitempty"`
-	// Code says which error it is.
+	// Code says which error or notice it is.
 	Code string `json:"code,omitempty"`
 	// Outcome is what became of the credit, for the event "credit".
 	Outcome CreditOutcome `json:"outcome,omitempty"`
@@ -91,6 +91,7 @@ type ReviewResult struct {
 	Issues        []ReviewIssue `json:"issues"`
 	ATS           ATSResult     `json:"ats"`
 	Credit        CreditOutcome `json:"credit,omitempty"`
+	Notices       []Notice      `json:"notices,omitempty"`
 }
 
 type PromptRequest struct {
@@ -118,6 +119,18 @@ type ToolCompletionResponse struct {
 	Content   string
 	ToolCalls []ToolCall
 	Usage     TokenUsage
+	// FinishReason is as in CallReport.
+	FinishReason string
+}
+
+// FinishLength is the finish reason of an answer cut off at the output limit.
+const FinishLength = "length"
+
+// CallReport is what the AI service said about a call besides the answer.
+type CallReport struct {
+	Usage TokenUsage
+	// FinishReason is why the answer ended, in OpenAI's words.
+	FinishReason string
 }
 
 // TokenUsage is what the AI service reported for a call. CompletionTokens is

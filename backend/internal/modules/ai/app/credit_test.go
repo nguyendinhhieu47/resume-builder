@@ -77,7 +77,8 @@ func steps(t *testing.T, all ...toolStep) *scriptedGateway {
 			t.Fatalf("call %d was made, want %d", step, len(all))
 		}
 		if req.APIKey != "owner-gemini" || req.Model != "gemini-3.5-flash-lite" || req.BaseURL != geminiDefaultBaseURL || req.ClientSupplied ||
-			req.Limits != (domain.CallLimits{MaxOutputTokens: 4096, ReasoningEffort: "minimal", RetryOnlyUncharged: true}) {
+			req.Limits != (domain.CallLimits{MaxOutputTokens: req.Limits.MaxOutputTokens, ReasoningEffort: "minimal", RetryOnlyUncharged: true}) ||
+			step == 1 && req.Limits.MaxOutputTokens != 4096 {
 			t.Errorf("call %d = %+v", step, req)
 		}
 		return all[step-1](req)
@@ -86,6 +87,26 @@ func steps(t *testing.T, all ...toolStep) *scriptedGateway {
 
 // used is a call that cost 800 micro-USD.
 var used = domain.TokenUsage{PromptTokens: 1_000, CompletionTokens: 200, TotalTokens: 1_200}
+
+var reported = domain.CallReport{Usage: used, FinishReason: "stop"}
+
+// saying adds text to the answer of a call.
+func saying(text string, next toolStep) toolStep {
+	return func(req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+		resp, err := next(req)
+		resp.Content = text
+		return resp, err
+	}
+}
+
+// cut is an answer that ends at the output limit.
+func cut(next toolStep) toolStep {
+	return func(req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+		resp, err := next(req)
+		resp.FinishReason = "length"
+		return resp, err
+	}
+}
 
 func answer(text string) toolStep {
 	return func(domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
@@ -132,7 +153,22 @@ func worstOf(t *testing.T, cmd ChatCommand) int64 {
 func TestChat_WhatBecomesOfTheCredit(t *testing.T) {
 	overloaded := errors.Join(errors.New("upstream status 503"), domain.ErrNotCharged)
 	lost := errors.New("upstream request failed")
-	expensive := domain.TokenUsage{PromptTokens: 30_000, CompletionTokens: 1_000, TotalTokens: 31_000} // 11,500 micro-USD
+	expensive := domain.TokenUsage{PromptTokens: 50_000, CompletionTokens: 1_000, TotalTokens: 51_000} // 17,500 micro-USD
+	halfCall := func(domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+		return domain.ToolCompletionResponse{Usage: used, ToolCalls: []domain.ToolCall{{ID: "c", Name: "patch_cv_content", Arguments: json.RawMessage(`{"summary":"s","pa`)}}}, nil
+	}
+	valid := func(next toolStep) toolStep {
+		return func(req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+			for _, m := range req.Messages {
+				for _, call := range m.ToolCalls {
+					if !json.Valid(call.Arguments) {
+						t.Errorf("sent back half a tool call: %s", call.Arguments)
+					}
+				}
+			}
+			return next(req)
+		}
+	}
 	worst := worstOf(t, ezcvChat())
 
 	for name, tc := range map[string]struct {
@@ -140,26 +176,51 @@ func TestChat_WhatBecomesOfTheCredit(t *testing.T) {
 		spent  bool
 		cost   int64
 		events string // without repeats
+		reply  string
 	}{
-		"text":                       {[]toolStep{answer("Looks good.")}, true, 800, "status delta credit done"},
-		"proposal and text":          {[]toolStep{propose(used), answer("Done.")}, true, 1_600, "status tool_start tool_done proposal delta credit done"},
-		"proposal without text":      {[]toolStep{propose(used), answer("")}, true, 1_600, "status tool_start tool_done proposal delta credit done"},
-		"overloaded":                 {[]toolStep{failure(overloaded)}, false, 0, "status credit error"},
-		"lost":                       {[]toolStep{failure(lost)}, false, worst, "status credit error"},
-		"proposal, then overloaded":  {[]toolStep{propose(used), failure(overloaded)}, true, 800, "status tool_start tool_done proposal credit error"},
-		"tool, then overloaded":      {[]toolStep{look(used), failure(overloaded)}, false, 800, "status tool_start tool_done credit error"},
-		"empty":                      {[]toolStep{answer(" \n")}, false, 800, "status credit error"},
-		"proposal at the cost limit": {[]toolStep{propose(expensive)}, true, 11_500, "status tool_start tool_done proposal delta credit done"},
-		"nothing at the cost limit":  {[]toolStep{look(expensive)}, false, 11_500, "status tool_start tool_done credit error"},
-		"the same tool twice":        {[]toolStep{look(used), look(used), answer("Fine.")}, true, 2_400, "status tool_start tool_done delta credit done"},
-		"the same tool, no summary":  {[]toolStep{look(used), look(used), answer("")}, false, 2_400, "status tool_start tool_done credit error"},
+		"text":                      {[]toolStep{answer("Looks good.")}, true, 800, "status delta credit done", "Looks good."},
+		"proposal and text":         {[]toolStep{propose(used), answer("Done.")}, true, 1_600, "status tool_start tool_done proposal delta credit done", "Done."},
+		"proposal without text":     {[]toolStep{propose(used), answer("")}, true, 1_600, "status tool_start tool_done proposal credit done", ""},
+		"overloaded":                {[]toolStep{failure(overloaded)}, false, 0, "status credit error", ""},
+		"lost":                      {[]toolStep{failure(lost)}, false, worst, "status credit error", ""},
+		"proposal, then overloaded": {[]toolStep{propose(used), failure(overloaded)}, true, 800, "status tool_start tool_done proposal credit error", ""},
+		"tool, then overloaded":     {[]toolStep{look(used), failure(overloaded)}, false, 800, "status tool_start tool_done credit error", ""},
+		"empty":                     {[]toolStep{answer(" \n")}, false, 800, "status credit error", ""},
+
+		"proposal at the cost limit": {[]toolStep{propose(expensive)}, true, 17_500, "status tool_start tool_done proposal notice:ANSWER_CUT credit done", ""},
+		"text at the cost limit":     {[]toolStep{saying("Checked it.", look(expensive))}, true, 17_500, "status tool_start tool_done delta notice:ANSWER_CUT credit done", "Checked it."},
+		"nothing at the cost limit":  {[]toolStep{look(expensive)}, false, 17_500, "status tool_start tool_done credit error", ""},
+
+		"the same tool twice":       {[]toolStep{look(used), look(used), answer("Fine.")}, true, 2_400, "status tool_start tool_done delta credit done", "Fine."},
+		"the same tool, no summary": {[]toolStep{look(used), look(used), answer("")}, false, 2_400, "status tool_start tool_done credit error", ""},
+		"summary overloaded":        {[]toolStep{look(used), look(used), failure(overloaded)}, false, 1_600, "status tool_start tool_done credit error", ""},
+		"proposal, summary overloaded": {[]toolStep{propose(used), propose(used), failure(overloaded)}, true, 1_600,
+			"status tool_start tool_done proposal credit done", ""},
+		"summary cut": {[]toolStep{look(used), look(used), cut(answer("Fi"))}, true, 2_400, "status tool_start tool_done delta notice:ANSWER_CUT credit done", "Fi"},
+
+		"text next to the proposal": {[]toolStep{saying("I made it shorter.", propose(used)), answer("")}, true, 1_600,
+			"status tool_start tool_done proposal delta credit done", "I made it shorter."},
+		"text next to a tool":  {[]toolStep{saying("First.", look(used)), saying("Your CV is fine.", propose(used)), answer("")}, true, 2_400, "status tool_start tool_done tool_start tool_done proposal delta credit done", "Your CV is fine."},
+		"only the last text":   {[]toolStep{saying("Let me look.", look(used)), answer("Fine.")}, true, 1_600, "status tool_start tool_done delta credit done", "Fine."},
+		"only text at a tool":  {[]toolStep{saying("Your CV is fine.", look(used)), answer("")}, true, 1_600, "status tool_start tool_done delta credit done", "Your CV is fine."},
+		"announced, then down": {[]toolStep{saying("Let me look.", look(used)), failure(overloaded)}, false, 800, "status tool_start tool_done credit error", ""},
+		"explained, then down": {[]toolStep{saying("I made it shorter.", propose(used)), failure(overloaded)}, true, 800,
+			"status tool_start tool_done proposal delta credit error", ""},
+
+		"cut":                      {[]toolStep{cut(answer("Looks go"))}, true, 800, "status delta notice:ANSWER_CUT credit done", "Looks go"},
+		"cut before any text":      {[]toolStep{cut(answer(""))}, false, 800, "status credit error", ""},
+		"cut in a call, recovered": {[]toolStep{cut(halfCall), valid(answer("Done."))}, true, 1_600, "status tool_start tool_done delta credit done", "Done."},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, g := ownerService(t, steps(t, tc.steps...))
 			var events []string
-			_, err := s.Chat(t.Context(), ezcvChat(), func(ev domain.ChatEvent) error {
-				if len(events) == 0 || events[len(events)-1] != ev.Type {
-					events = append(events, ev.Type)
+			res, err := s.Chat(t.Context(), ezcvChat(), func(ev domain.ChatEvent) error {
+				what := ev.Type
+				if what == "notice" {
+					what += ":" + ev.Code
+				}
+				if len(events) == 0 || events[len(events)-1] != what {
+					events = append(events, what)
 				}
 				switch ev.Type {
 				case "credit":
@@ -170,6 +231,7 @@ func TestChat_WhatBecomesOfTheCredit(t *testing.T) {
 					if ev.Outcome != want || g.settled != 1 {
 						t.Errorf("credit event %q after %d settlements, want %q", ev.Outcome, g.settled, want)
 					}
+				case "notice":
 				case "error":
 					if ev.Code != "AI_FAILED" || ev.Error == "" {
 						t.Errorf("error event = %+v", ev)
@@ -181,8 +243,8 @@ func TestChat_WhatBecomesOfTheCredit(t *testing.T) {
 				}
 				return nil
 			})
-			if got := strings.Join(events, " "); got != tc.events {
-				t.Errorf("events = %s, want %s", got, tc.events)
+			if got := strings.Join(events, " "); got != tc.events || res.Reply != tc.reply {
+				t.Errorf("events = %s, reply %q; want %s, %q", got, res.Reply, tc.events, tc.reply)
 			}
 			if failed := strings.HasSuffix(tc.events, "error"); (err != nil) != failed {
 				t.Errorf("err = %v", err)
@@ -266,7 +328,7 @@ func TestCredit_SettledOnPanic(t *testing.T) {
 			return domain.ToolCompletionResponse{}, nil
 		},
 		structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) { boom(); return nil, nil },
-		promptFn:     func(domain.PromptRequest) (string, domain.TokenUsage, error) { boom(); return "", used, nil },
+		promptFn:     func(domain.PromptRequest) (string, domain.CallReport, error) { boom(); return "", reported, nil },
 	}
 	for feature, run := range map[string]func(*Service){
 		"chat":   func(s *Service) { _, _ = s.Chat(t.Context(), ezcvChat(), nil) },
@@ -335,24 +397,29 @@ func ezcvReview() ReviewCommand {
 		Content: sampleResumeJSON(), TargetJD: "Go engineer"}
 }
 
+// endless is an answer that ran into the output limit.
+var endless = domain.CallReport{Usage: domain.TokenUsage{PromptTokens: 1_000, CompletionTokens: 4_096, TotalTokens: 5_096}, FinishReason: "length"}
+
 func TestAssist_WhatBecomesOfTheCredit(t *testing.T) {
 	for name, tc := range map[string]struct {
 		out    string
-		usage  domain.TokenUsage
+		report domain.CallReport
 		err    error
 		usable bool
 		cost   int64
 	}{
-		"answer":     {" Dear team \n", used, nil, true, 800},
-		"empty":      {"\n", used, nil, false, 800},
-		"overloaded": {"", domain.TokenUsage{}, domain.ErrNotCharged, false, 0},
-		"no choices": {"", used, errors.New("empty completion"), false, 800},
+		"answer":     {" Dear team \n", reported, nil, true, 800},
+		"empty":      {"\n", reported, nil, false, 800},
+		"overloaded": {"", domain.CallReport{}, domain.ErrNotCharged, false, 0},
+		"no choices": {"", reported, errors.New("empty completion"), false, 800},
+		// 1,000 tokens in and 4,096 out.
+		"endless": {"Dear te", endless, nil, false, 10_540},
 	} {
-		s, g := ownerService(t, &scriptedGateway{promptFn: func(req domain.PromptRequest) (string, domain.TokenUsage, error) {
+		s, g := ownerService(t, &scriptedGateway{promptFn: func(req domain.PromptRequest) (string, domain.CallReport, error) {
 			if req.APIKey != "owner-gemini" || req.Model != "gemini-3.5-flash-lite" || req.BaseURL != geminiDefaultBaseURL || req.Limits.MaxOutputTokens != 4096 {
 				t.Errorf("request = %+v", req)
 			}
-			return tc.out, tc.usage, tc.err
+			return tc.out, tc.report, tc.err
 		}})
 		got, err := s.Assist(t.Context(), ezcvAssist())
 		if tc.usable {
@@ -366,9 +433,9 @@ func TestAssist_WhatBecomesOfTheCredit(t *testing.T) {
 	}
 
 	ctx, stop := context.WithCancel(t.Context())
-	s, g := ownerService(t, &scriptedGateway{promptFn: func(domain.PromptRequest) (string, domain.TokenUsage, error) {
+	s, g := ownerService(t, &scriptedGateway{promptFn: func(domain.PromptRequest) (string, domain.CallReport, error) {
 		stop()
-		return "Dear team", used, nil
+		return "Dear team", reported, nil
 	}})
 	if got, _ := s.Assist(ctx, ezcvAssist()); got.Credit != "returned" {
 		t.Errorf("nobody was there: %+v", got)
@@ -387,7 +454,7 @@ func TestReview_WhatBecomesOfTheCredit(t *testing.T) {
 		`[]`:                                                            false,
 		`{"aiScore":"high","summary":"Strong."}`:                        false,
 	} {
-		s, g := ownerService(t, &scriptedGateway{usage: used, structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) {
+		s, g := ownerService(t, &scriptedGateway{report: reported, structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) {
 			return json.RawMessage(raw), nil
 		}})
 		got, err := s.Review(t.Context(), ezcvReview())
@@ -402,6 +469,80 @@ func TestReview_WhatBecomesOfTheCredit(t *testing.T) {
 	}
 }
 
+// Also when the JSON happens to be whole: the model had more to say.
+func TestReview_Endless(t *testing.T) {
+	for raw, failure := range map[string]error{`{"aiScore":84,"summary":"Strong."}`: nil, "": errors.New("invalid structured json payload")} {
+		s, g := ownerService(t, &scriptedGateway{report: endless, structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) {
+			return json.RawMessage(raw), failure
+		}})
+		_, err := s.Review(t.Context(), ezcvReview())
+		_ = requireCode(t, err, errs.KindBadGateway, "AI_FAILED")
+		g.expect("review", false, 10_540)
+	}
+}
+
+func TestReview_ScoreIsRoundedAndClamped(t *testing.T) {
+	for raw, want := range map[string]int{"82.5": 83, "82.4": 82, "120.7": 100, "-3.2": 0, "1e30": 100} {
+		s, _ := ownerService(t, &scriptedGateway{report: reported, structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) {
+			return json.RawMessage(`{"summary":"Strong.","aiScore":` + raw + `}`), nil
+		}})
+		if got, err := s.Review(t.Context(), ezcvReview()); err != nil || *got.AiScore != want {
+			t.Errorf("%s: %+v, %v; want %d", raw, got, err, want)
+		}
+	}
+}
+
+// Reading a tool first must leave room for the answer, also with a long CV.
+func TestChat_LongCVAndAToolFirst(t *testing.T) {
+	cmd := ezcvChat()
+	cmd.Content = resumeOf(strings.Repeat("Built APIs. ", 3_200))
+	first := domain.TokenUsage{PromptTokens: 12_000, CompletionTokens: 1_500, TotalTokens: 13_500} // 7,350 micro-USD
+	s, g := ownerService(t, steps(t, look(first), func(req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+		// The whole 4,096 would not have fitted any more.
+		input := domain.CallSize(req.Model, req.Messages, req.Tools) / 2 * 3 / 10
+		if out := req.Limits.MaxOutputTokens; out < 1_024 || out >= 4_096 || 7_350+input+out*5/2 > 20_000 || 7_350+input+out*5/2 < 19_990 {
+			t.Errorf("%d tokens for the answer after %d micro-USD of input", out, input)
+		}
+		return answer("Fine.")(req)
+	}))
+	if res, err := s.Chat(t.Context(), cmd, nil); err != nil || res.Reply != "Fine." {
+		t.Fatalf("chat = %+v, %v", res, err)
+	}
+	g.expect("chat", true, 7_350+800)
+}
+
+// What the AI service says about an error may quote the CV.
+func TestCredit_LogsTheStatusAndNoText(t *testing.T) {
+	down := &domain.UpstreamError{Status: 400, Code: "INVALID_ARGUMENT", Body: "SECRET"}
+	gw := func() *scriptedGateway {
+		return &scriptedGateway{
+			toolStepFn: func(step int, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+				if step < 3 {
+					return propose(used)(req)
+				}
+				return domain.ToolCompletionResponse{}, down
+			},
+			promptFn:     func(domain.PromptRequest) (string, domain.CallReport, error) { return "", domain.CallReport{}, down },
+			structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) { return nil, down },
+		}
+	}
+	for feature, run := range map[string]func(*Service){
+		// The summary fails after a proposal.
+		"chat":   func(s *Service) { _, _ = s.Chat(t.Context(), ezcvChat(), nil) },
+		"assist": func(s *Service) { _, _ = s.Assist(t.Context(), ezcvAssist()) },
+		"review": func(s *Service) { _, _ = s.Review(t.Context(), ezcvReview()) },
+	} {
+		s, _ := ownerService(t, gw())
+		var log strings.Builder
+		s.SetLogger(slog.New(slog.NewTextHandler(&log, nil)))
+		run(s)
+		if !strings.Contains(log.String(), "level=ERROR") || !strings.Contains(log.String(), "feature="+feature) ||
+			!strings.Contains(log.String(), "upstreamStatus=400 upstreamCode=INVALID_ARGUMENT") || strings.Contains(log.String(), "SECRET") {
+			t.Errorf("%s: log = %s", feature, log.String())
+		}
+	}
+}
+
 func TestOtherProviders_TakeNoCredit(t *testing.T) {
 	gw := &scriptedGateway{
 		toolStepFn: func(_ int, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
@@ -411,8 +552,8 @@ func TestOtherProviders_TakeNoCredit(t *testing.T) {
 			return domain.ToolCompletionResponse{}, errors.New("down")
 		},
 		structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) { return nil, errors.New("down") },
-		promptFn: func(domain.PromptRequest) (string, domain.TokenUsage, error) {
-			return "", domain.TokenUsage{}, errors.New("down")
+		promptFn: func(domain.PromptRequest) (string, domain.CallReport, error) {
+			return "", domain.CallReport{}, errors.New("down")
 		},
 	}
 	for _, provider := range []string{"", "builtin", "openai", "gemini", "ollama"} {
@@ -448,13 +589,55 @@ func resumeOf(summary string) json.RawMessage {
 	return raw
 }
 
+func chatNotices(t *testing.T, s *Service, cmd ChatCommand) (codes []string) {
+	t.Helper()
+	if _, err := s.Chat(t.Context(), cmd, func(ev domain.ChatEvent) error {
+		if ev.Type == "notice" {
+			codes = append(codes, ev.Code)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	return codes
+}
+
+// What is left out before the size of the call matters is told as well.
+func TestInput_LimitsOfTheChatAreTold(t *testing.T) {
+	many := make([]domain.ChatMessage, 13)
+	for i := range many {
+		many[i] = domain.ChatMessage{Role: "user", Content: "hi"}
+	}
+	for name, change := range map[string]func(*ChatCommand){
+		"job description": func(c *ChatCommand) { c.TargetJD = strings.Repeat("a", 5_001) },
+		"attachment": func(c *ChatCommand) {
+			c.Attachments = []domain.ChatAttachment{{Name: "f", Content: strings.Repeat("a", 4_001)}}
+		},
+		"old messages": func(c *ChatCommand) { c.Messages = many },
+	} {
+		cmd := ezcvChat()
+		change(&cmd)
+		s, _ := ownerService(t, steps(t, cut(answer("Fi"))))
+		if got := chatNotices(t, s, cmd); !reflect.DeepEqual(got, []string{"INPUT_SHORTENED", "ANSWER_CUT"}) {
+			t.Errorf("%s: notices = %v", name, got)
+		}
+		cmd.Provider, cmd.APIKey, cmd.BaseURL = "openai", "own", ""
+		s, _ = ownerService(t, &scriptedGateway{toolStepFn: func(_ int, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
+			return cut(answer("Fi"))(req)
+		}})
+		if got := chatNotices(t, s, cmd); got != nil {
+			t.Errorf("%s: another provider got notices %v", name, got)
+		}
+	}
+}
+
 func TestInput_IsShortenedInOrder(t *testing.T) {
 	const word = "kỹ sư "
 	long := func(bytes int) string { return strings.Repeat(word, bytes/len(word)) }
 	const question = "Viết lại phần tóm tắt"
 	for name, tc := range map[string]struct {
 		old, attached, jd, cv int
-		// What is left of each: 0 nothing, 1 a part, 2 all of it.
+		// What is left of each: 0 only the mark, 1 a part, 2 all of it.
 		wantOld, wantAttached, wantJD int
 	}{
 		"all fits":                 {2_000, 2_000, 2_000, 10_000, 2, 2, 2},
@@ -476,26 +659,27 @@ func TestInput_IsShortenedInOrder(t *testing.T) {
 				if !strings.Contains(system, string(cmd.Content)) || !strings.HasPrefix(last, question) {
 					t.Error("the CV or the question was cut")
 				}
-				old := ""
-				if strings.HasPrefix(req.Messages[1].Content, "OLD:") {
-					old = req.Messages[1].Content
+				if len(req.Messages) != 4 {
+					t.Fatalf("%d messages, want all", len(req.Messages))
 				}
-				jd := ""
-				if at := strings.Index(system, "<target_jd>\nJD:"); at >= 0 {
-					jd = system[at:]
-				}
+				old := req.Messages[1].Content
+				_, jd, _ := strings.Cut(system, "<target_jd>\n")
+				_, attached, _ := strings.Cut(last, "<attachments>\n")
 				for _, part := range []struct {
 					what, text, whole string
 					want              int
 				}{
 					{"old message", old, cmd.Messages[0].Content, tc.wantOld},
-					{"attachment", last, cmd.Attachments[0].Content, tc.wantAttached},
+					{"attachment", attached, cmd.Attachments[0].Content, tc.wantAttached},
 					{"job description", jd, strings.TrimSpace(cmd.TargetJD), tc.wantJD},
 				} {
-					got := 0
-					if strings.Contains(part.text, strings.TrimSpace(part.whole)) {
+					got := -1
+					switch {
+					case strings.Contains(part.text, strings.TrimSpace(part.whole)):
 						got = 2
-					} else if strings.Contains(part.text, "...[truncated]") {
+					case strings.HasPrefix(part.text, "\n...[truncated]"):
+						got = 0
+					case strings.Contains(part.text, "...[truncated]"):
 						got = 1
 					}
 					if got != part.want {
@@ -509,8 +693,9 @@ func TestInput_IsShortenedInOrder(t *testing.T) {
 				}
 				return answer("Done.")(req)
 			}))
-			if _, err := s.Chat(t.Context(), cmd, nil); err != nil {
-				t.Fatal(err)
+			told := chatNotices(t, s, cmd)
+			if want := tc.wantOld < 2; want != reflect.DeepEqual(told, []string{"INPUT_SHORTENED"}) || !want && told != nil {
+				t.Errorf("notices = %v", told)
 			}
 			g.expect("chat", true, 800)
 		})
@@ -536,12 +721,15 @@ func TestInput_AttachmentWithoutText(t *testing.T) {
 func TestInput_TooLargeTakesNoCredit(t *testing.T) {
 	s, g := ownerService(t, nil)
 	long := strings.Repeat("a", 48_000)
+	question := ezcvChat()
+	question.Messages = []domain.ChatMessage{{Role: "user", Content: long}}
+	_, questionErr := s.Chat(t.Context(), question, nil)
 	chat, assist, review := ezcvChat(), ezcvAssist(), ezcvReview()
 	chat.Content, review.Content, assist.Spec.Text = resumeOf(long), resumeOf(long), long
 	_, chatErr := s.Chat(t.Context(), chat, nil)
 	_, assistErr := s.Assist(t.Context(), assist)
 	_, reviewErr := s.Review(t.Context(), review)
-	for _, err := range []error{chatErr, assistErr, reviewErr} {
+	for _, err := range []error{questionErr, chatErr, assistErr, reviewErr} {
 		_ = requireCode(t, err, errs.KindUnprocessable, "AI_INPUT_TOO_LARGE")
 	}
 	if len(g.features) != 0 {
@@ -552,15 +740,15 @@ func TestInput_TooLargeTakesNoCredit(t *testing.T) {
 func TestInput_JobDescriptionIsShortened(t *testing.T) {
 	jd := strings.Repeat("kỹ sư ", 20_000)
 	check := func(size int, prompt string) {
-		if size > 48_000 || !utf8.ValidString(prompt) || !strings.Contains(prompt, "kỹ sư") {
+		if size > 48_000 || !utf8.ValidString(prompt) || !strings.Contains(prompt, "[truncated]") && len(prompt) > 47_000 {
 			t.Errorf("%d bytes sent", size)
 		}
 	}
 	s, _ := ownerService(t, &scriptedGateway{
-		usage: used,
-		promptFn: func(req domain.PromptRequest) (string, domain.TokenUsage, error) {
+		report: reported,
+		promptFn: func(req domain.PromptRequest) (string, domain.CallReport, error) {
 			check(domain.CallSize(req.Model, []domain.ChatMessage{{Content: domain.AssistSystemPrompt}, {Content: req.Prompt}}, nil), req.Prompt)
-			return "ok", used, nil
+			return "ok", reported, nil
 		},
 		structuredFn: func(req domain.StructuredJSONRequest) (json.RawMessage, error) {
 			check(domain.CallSize(req.Model, []domain.ChatMessage{{Content: req.SystemPrompt}, {Content: req.UserPrompt}}, nil), req.UserPrompt)
@@ -572,10 +760,21 @@ func TestInput_JobDescriptionIsShortened(t *testing.T) {
 	})
 	assist, review := ezcvAssist(), ezcvReview()
 	assist.Spec.JobDescription, review.TargetJD, review.Content = jd, jd, resumeOf(strings.Repeat("b", 42_000))
-	if _, err := s.Assist(t.Context(), assist); err != nil {
-		t.Error(err)
+	told := []domain.Notice{"INPUT_SHORTENED"}
+	if got, err := s.Assist(t.Context(), assist); err != nil || !reflect.DeepEqual(got.Notices, told) {
+		t.Errorf("assist = %+v, %v", got, err)
 	}
-	if _, err := s.Review(t.Context(), review); err != nil {
-		t.Error(err)
+	if got, err := s.Review(t.Context(), review); err != nil || !reflect.DeepEqual(got.Notices, told) {
+		t.Errorf("review = %+v, %v", got, err)
+	}
+
+	// The review's own limit for it.
+	review.Content, review.TargetJD = resumeOf(strings.Repeat("b", 42_000)), strings.Repeat("a", 4_000)
+	if got, err := s.Review(t.Context(), review); err != nil || got.Notices != nil {
+		t.Errorf("review = %+v, %v", got, err)
+	}
+	review.TargetJD += "a"
+	if got, err := s.Review(t.Context(), review); err != nil || !reflect.DeepEqual(got.Notices, told) {
+		t.Errorf("review = %+v, %v", got, err)
 	}
 }

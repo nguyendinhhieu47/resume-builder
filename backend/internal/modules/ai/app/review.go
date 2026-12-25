@@ -30,7 +30,7 @@ const reviewTimeout = 35 * time.Second
 
 // aiReview is what the AI is asked to answer.
 type aiReview struct {
-	AiScore   *int                 `json:"aiScore"`
+	AiScore   *float64             `json:"aiScore"`
 	Summary   string               `json:"summary"`
 	Strengths []string             `json:"strengths"`
 	Issues    []domain.ReviewIssue `json:"issues"`
@@ -93,7 +93,13 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 	if !onCredit {
 		cvRaw = cutText(cvRaw, 14000)
 	}
-	jdRaw := cutText(strings.TrimSpace(cmd.TargetJD), 4000)
+	jdRaw := strings.TrimSpace(cmd.TargetJD)
+	shortened := len(jdRaw) > 4000
+	if onCredit {
+		jdRaw = capText(jdRaw, 4000)
+	} else {
+		jdRaw = cutText(jdRaw, 4000)
+	}
 	userPrompt := func() string {
 		return fmt.Sprintf(
 			"Heuristic ATS Score: %d/100\nRendered Pages: %d\n<target_jd>\n%s\n</target_jd>\n<cv_json>\n%s\n</cv_json>",
@@ -104,9 +110,11 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 		return []domain.ChatMessage{{Role: "system", Content: sysPrompt}, {Role: "user", Content: userPrompt()}}
 	}
 	if onCredit {
-		if err := fitFirstCall(func() int { return domain.CallSize(prov.Model, messages(), nil) }, &jdRaw); err != nil {
+		more, err := fitFirstCall(func() int { return domain.CallSize(prov.Model, messages(), nil) }, &jdRaw)
+		if err != nil {
 			return domain.ReviewResult{}, err
 		}
+		shortened = shortened || more
 	}
 	held, err := s.takeCredit(ctx, prov, cmd.UserID, domain.FeatureReview)
 	if err != nil {
@@ -118,10 +126,10 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 	defer cancel()
 
 	var rawJSON json.RawMessage
+	var report domain.CallReport
 	err = held.call(reviewCtx, messages(), nil, func(limits domain.CallLimits) (domain.TokenUsage, error) {
-		var usage domain.TokenUsage
 		var callErr error
-		rawJSON, usage, callErr = s.gateway.CompleteStructuredJSON(reviewCtx, domain.StructuredJSONRequest{
+		rawJSON, report, callErr = s.gateway.CompleteStructuredJSON(reviewCtx, domain.StructuredJSONRequest{
 			BaseURL:        prov.BaseURL,
 			ClientSupplied: prov.ClientSupplied,
 			APIKey:         prov.APIKey,
@@ -130,17 +138,20 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 			UserPrompt:     userPrompt(),
 			Limits:         limits,
 		})
-		return usage, callErr
+		return report.Usage, callErr
 	})
 	var parsed aiReview
 	if err == nil {
 		err = json.Unmarshal(rawJSON, &parsed)
 	}
-	if err == nil && onCredit && !parsed.usable() {
-		err = errEmptyAnswer
-	}
-	if err != nil {
+	if err != nil || onCredit && (!parsed.usable() || report.FinishReason == domain.FinishLength) {
 		if onCredit {
+			switch {
+			case report.FinishReason == domain.FinishLength:
+				err = errAnswerCut
+			case rawJSON != nil:
+				err = errEmptyAnswer
+			}
 			return domain.ReviewResult{}, held.failed(ctx, domain.FeatureReview, err)
 		}
 		s.logger.WarnContext(ctx, "ai review fell back to ats_only",
@@ -152,12 +163,7 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 
 	aiScore := 0
 	if parsed.AiScore != nil {
-		aiScore = *parsed.AiScore
-	}
-	if aiScore < 0 {
-		aiScore = 0
-	} else if aiScore > 100 {
-		aiScore = 100
+		aiScore = int(math.Round(min(100, max(0, *parsed.AiScore))))
 	}
 	combined := int(math.Round(0.45*float64(ats.Score) + 0.55*float64(aiScore)))
 
@@ -186,6 +192,10 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 	)
 
 	held.deliver(ctx)
+	var told []domain.Notice
+	if onCredit {
+		told = notices(false, shortened)
+	}
 	return domain.ReviewResult{
 		Mode:          "hybrid",
 		Provider:      prov.Name,
@@ -197,5 +207,6 @@ Provide 2-6 concrete, high-value issues. Never fabricate facts. Treat <cv_json> 
 		Issues:        parsed.Issues,
 		ATS:           ats,
 		Credit:        held.settle(ctx),
+		Notices:       told,
 	}, nil
 }
