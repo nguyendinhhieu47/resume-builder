@@ -28,7 +28,7 @@
     "tooManyOrdersToday": "本日の注文が多すぎます。明日またお試しください。以前の注文への振込は有効です。",
     "salesPaused": "販売は一時停止中です。{time} から購入できます。",
     "salesClosed": "現在は回数を購入できません。後ほどお試しください。",
-    "packUnknown": "このパックは販売を終了しました。一覧を更新したので、もう一度選んでください。",
+    "packUnknown": "選択したパックは販売を終了しました。一覧を更新しました。",
     "registrationRequired": "購入の前にアカウント登録が必要です。",
     "emailNotVerified": "購入の前にメールアドレスの確認が必要です。",
     "sessionEnded": "セッションが終了しました。ログインし直してから購入してください。",
@@ -52,7 +52,7 @@
       "agents": "MCP で AI エージェントと接続"
     },
     "creditsTitle": "EzCV AI の利用回数",
-    "creditsText": "EzCV AI は文章の改善、カバーレターの作成、履歴書のレビューを行います。API キーは不要です。メールアドレスを確認すると {count} 回分がもらえます。",
+    "creditsText": "EzCV AI は文章の改善、カバーレターの作成、履歴書のレビューを行います。API キーは不要です。メールアドレスを確認すると {count} 回分がもらえます（1 つのメールアドレスにつき 1 度だけ）。",
     "questionsTitle": "よくある質問",
     "questions": {
       "credit": "1 回とは何ですか？",
@@ -66,7 +66,7 @@
       "data": "どのデータがどこに送られますか？",
       "dataAnswer": "EzCV AI を使うと、履歴書の内容とリクエストに含めたものが処理のため Google の Gemini に送信されます。自分の API キーを使う場合は、選んだ AI に送信されます。",
       "help": "サポートや返金が必要なときは？",
-      "helpAnswer": "EZCV で始まる注文コードを添えて <mail>{email}</mail> までご連絡ください。"
+      "helpAnswer": "注文コードを添えて <mail>{email}</mail> までご連絡ください。注文コードは振込内容にあり、EZCV で始まります。"
     }
   },
   "order": {
@@ -87,12 +87,14 @@
     "short": "入金額が足りません",
     "shortText": "{received} の入金がありました。{missing} 不足しています。不足分だけを振り込まないでください。複数の振込は自動では合算されません。",
     "shortUnclear": "入金はありましたが、回数を追加できませんでした",
-    "shortUnclearText": "{received} の入金がありました。1 回の振込でパックの価格に届いていないか、別のアカウントに使われた可能性があります。",
+    "shortUnclearText": "{received} の入金がありましたが、この金額はまだアカウントの回数に追加されていません。",
     "paid": "{count, plural, other {# 回分}}を受け取りました",
     "paidText": "現在の残りは {count, plural, other {# 回}}です。",
     "excess": "価格より {amount} 多く振り込まれています。",
     "paidElsewhere": "この注文は支払い済みです",
     "paidElsewhereText": "この注文の回数は、あなたのアカウントには追加されていません。お心当たりがありませんか？",
+    "refunded": "この注文は返金済みです",
+    "refundedText": "{amount} を返金しました。",
     "check": "もう一度確認",
     "nothingNew": "確認しましたが、まだ変化はありません。",
     "behind": "更新できませんでした。再試行しています。",
@@ -110,9 +112,6 @@
     "content": "振込内容",
     "copy": "コピー",
     "copied": "コピー済み",
-    "copyAccount": "口座番号をコピー",
-    "copyPrice": "金額をコピー",
-    "copyContent": "振込内容をコピー",
     "copiedValue": "{value} をコピーしました",
     "copyFailed": "コピーできませんでした。文字を長押しして選択し、コピーしてください。",
     "keepContent": "回数が自動で追加されるよう、振込内容は変えずに、全額を 1 回で振り込んでください。",
@@ -144,6 +143,7 @@
     "change": "{count, plural, other {{change} 回}}",
     "isFree": "無料分",
     "isPaid": "購入分",
+    "orderCode": "注文コード {code}",
     "returned": "AI が回答しなかったため返却",
     "useChat": "チャット",
     "useReview": "履歴書のレビュー",

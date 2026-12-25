@@ -86,7 +86,12 @@
   margin-top: 16px;
 }
 
+/* Waiting for something to announce: there for screen readers, but no gap for the eye. */
+.shop > [role='alert']:empty {
+  position: absolute;
+}
+
 .problem {
-  margin-top: 12px;
   outline: none;
+  scroll-margin-block: 96px;
 }

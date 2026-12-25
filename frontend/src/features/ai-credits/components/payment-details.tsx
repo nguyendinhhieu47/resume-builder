@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Check, Copy, ExternalLink } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
@@ -12,6 +12,7 @@ import { useCopy } from '../hooks/use-copy';
 import { copyableAmount, formatVnd, withoutSpaces } from '../lib/money';
 import { Notice } from './notice';
 import styles from './payment-details.module.css';
+import srOnly from './sr-only.module.css';
 
 export interface PaymentDetailsProps {
   order: Order;
@@ -23,14 +24,15 @@ export function PaymentDetails({ order, bank }: PaymentDetailsProps) {
   const t = useTranslations('billing.order');
   const locale = useLocale();
   const { result, copy } = useCopy();
+  const id = useId();
   const price = formatVnd(order.priceVnd, locale);
 
   const rows = [
     { label: 'bank', value: bank.name, copies: null },
     { label: 'holder', value: bank.holder, copies: null },
-    { label: 'account', value: bank.account, copies: withoutSpaces(bank.account), copyLabel: 'copyAccount' },
-    { label: 'price', value: price, copies: copyableAmount(order.priceVnd), copyLabel: 'copyPrice' },
-    { label: 'content', value: order.code, copies: withoutSpaces(order.code), copyLabel: 'copyContent' },
+    { label: 'account', value: bank.account, copies: withoutSpaces(bank.account) },
+    { label: 'price', value: price, copies: copyableAmount(order.priceVnd) },
+    { label: 'content', value: order.code, copies: withoutSpaces(order.code) },
   ] as const;
 
   return (
@@ -43,7 +45,7 @@ export function PaymentDetails({ order, bank }: PaymentDetailsProps) {
             return (
               <div key={row.label} className={styles.row}>
                 <div className={styles.what}>
-                  <dt>{t(row.label)}</dt>
+                  <dt id={`${id}-${row.label}`}>{t(row.label)}</dt>
                   <dd>{row.value}</dd>
                 </div>
                 {row.copies === null ? null : (
@@ -51,7 +53,9 @@ export function PaymentDetails({ order, bank }: PaymentDetailsProps) {
                     variant="tonal"
                     size="s"
                     icon={isCopied ? <Check /> : <Copy />}
-                    aria-label={t(row.copyLabel)}
+                    // What it says at the moment, "Copy" or "Copied", and of which row.
+                    id={`${id}-${row.label}-copy`}
+                    aria-labelledby={`${id}-${row.label}-copy ${id}-${row.label}`}
                     onClick={() => void copy(row.copies)}
                   >
                     {isCopied ? t('copied') : t('copy')}
@@ -61,7 +65,7 @@ export function PaymentDetails({ order, bank }: PaymentDetailsProps) {
             );
           })}
         </dl>
-        <p role="status" className={result?.ok === false ? styles.copyFailed : styles.srOnly}>
+        <p role="status" className={result?.ok === false ? styles.copyFailed : srOnly.text}>
           {result ? (result.ok ? t('copiedValue', { value: result.value }) : t('copyFailed')) : null}
         </p>
         <p className={styles.keep}>{t('keepContent')}</p>

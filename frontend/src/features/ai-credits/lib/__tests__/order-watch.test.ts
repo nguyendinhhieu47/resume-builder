@@ -223,3 +223,19 @@ test('the time left follows the clock of the server, not that of the device', as
   await answer(order());
   assert.equal(watch.getSnapshot().clockOffsetMs, 10 * 60_000);
 });
+
+test('what is shown is judged by the time of the last answer, and of a question that is on its way or failed', async () => {
+  const { watch, page, answer, pass } = setup();
+  page.serverAhead = 60_000;
+  watch.start();
+  await answer(order({ state: 'expired' }));
+  assert.equal(watch.getSnapshot().asOf, START + 60_000);
+  // A phone tab, opened again after two days without a network.
+  const days = 48 * 3_600_000;
+  pass(days);
+  watch.resume();
+  assert.equal(watch.getSnapshot().asOf, START + 60_000 + days);
+  pass(5000);
+  await answer(new TypeError('Failed to fetch'));
+  assert.equal(watch.getSnapshot().asOf, START + 60_000 + days + 5000);
+});

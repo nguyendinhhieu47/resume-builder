@@ -40,7 +40,7 @@ function withEzcv(browser: StubBrowser, answer: () => { status: number; body?: u
     const headers = { Date: new Date().toUTCString() };
     if (path.endsWith('/billing/credits')) return { status: 200, body: overview({ free: 2 }), headers };
     if (path.endsWith('/billing/history')) {
-      const row = { id: 'h', reason, kind: 'free', delta: -1, createdAt: heldAt, pack: null, feature: 'review' };
+      const row = { id: 'h', reason, kind: 'free', delta: -1, createdAt: heldAt, pack: null, orderCode: null, feature: 'review' };
       return { status: 200, body: { items: [row], nextCursor: null }, headers };
     }
     heldAt = new Date().toISOString();

@@ -28,7 +28,7 @@
     "tooManyOrdersToday": "Hôm nay bạn đã mở quá nhiều đơn. Hãy quay lại vào ngày mai. Tiền đã chuyển cho các đơn trước vẫn được tính.",
     "salesPaused": "Việc bán lượt đang tạm dừng. Bạn mua được từ {time}.",
     "salesClosed": "Hiện chưa mua được lượt. Hãy quay lại sau.",
-    "packUnknown": "Gói này không còn bán. Danh sách gói vừa được tải lại, hãy chọn lại.",
+    "packUnknown": "Gói bạn chọn không còn bán. Danh sách gói vừa được tải lại.",
     "registrationRequired": "Bạn cần đăng ký tài khoản trước khi mua.",
     "emailNotVerified": "Bạn cần xác nhận email trước khi mua.",
     "sessionEnded": "Phiên đăng nhập đã hết. Hãy đăng nhập lại rồi mua.",
@@ -52,7 +52,7 @@
       "agents": "Kết nối AI Agents qua MCP"
     },
     "creditsTitle": "Lượt dùng AI của EzCV",
-    "creditsText": "AI của EzCV sửa câu chữ, viết thư xin việc và kiểm tra CV, không cần khóa API. Khi xác nhận email, bạn được tặng {count} lượt.",
+    "creditsText": "AI của EzCV sửa câu chữ, viết thư xin việc và kiểm tra CV, không cần khóa API. Khi xác nhận email, bạn được tặng {count} lượt, một lần cho mỗi địa chỉ email.",
     "questionsTitle": "Câu hỏi thường gặp",
     "questions": {
       "credit": "Một lượt là gì?",
@@ -66,7 +66,7 @@
       "data": "Dữ liệu nào được gửi đi đâu?",
       "dataAnswer": "Khi bạn dùng AI của EzCV, nội dung CV và những gì bạn gửi kèm trong yêu cầu được gửi đến Gemini của Google để xử lý. Nếu bạn dùng khóa API của mình, chúng được gửi đến AI mà bạn chọn.",
       "help": "Cần hỗ trợ hoặc hoàn tiền?",
-      "helpAnswer": "Hãy viết cho <mail>{email}</mail> và ghi mã đơn, bắt đầu bằng EZCV."
+      "helpAnswer": "Hãy viết cho <mail>{email}</mail> và ghi mã đơn. Mã này có trong nội dung chuyển khoản, bắt đầu bằng EZCV."
     }
   },
   "order": {
@@ -87,12 +87,14 @@
     "short": "Tiền đến chưa đủ",
     "shortText": "Đã nhận {received}, còn thiếu {missing}. Đừng chuyển riêng phần thiếu: các lần chuyển không được tự cộng lại với nhau.",
     "shortUnclear": "Tiền đã đến nhưng chưa cộng được lượt",
-    "shortUnclearText": "Đã nhận {received}. Có thể không có lần chuyển nào đủ giá gói, hoặc số tiền này đã được dùng cho tài khoản khác.",
+    "shortUnclearText": "Đã nhận {received}, nhưng số tiền này chưa được cộng thành lượt trong tài khoản của bạn.",
     "paid": "Đã nhận {count, plural, other {# lượt}}",
     "paidText": "Hiện bạn có {count, plural, other {# lượt}}.",
     "excess": "Bạn đã chuyển thừa {amount} so với giá gói.",
     "paidElsewhere": "Đơn này đã được thanh toán",
     "paidElsewhereText": "Lượt của đơn này không được cộng vào tài khoản của bạn. Bạn thấy không đúng?",
+    "refunded": "Đơn này đã được hoàn tiền",
+    "refundedText": "Đã hoàn lại {amount}.",
     "check": "Kiểm tra lại",
     "nothingNew": "Vừa kiểm tra: chưa có gì mới.",
     "behind": "Chưa cập nhật được. Trang đang thử lại.",
@@ -110,9 +112,6 @@
     "content": "Nội dung chuyển khoản",
     "copy": "Chép",
     "copied": "Đã chép",
-    "copyAccount": "Chép số tài khoản",
-    "copyPrice": "Chép số tiền",
-    "copyContent": "Chép nội dung chuyển khoản",
     "copiedValue": "Đã chép {value}",
     "copyFailed": "Chưa chép được. Hãy nhấn giữ vào chữ để chọn rồi chép.",
     "keepContent": "Giữ đúng nội dung và chuyển đủ số tiền trong một lần để lượt được cộng tự động.",
@@ -144,6 +143,7 @@
     "change": "{count, plural, other {{change} lượt}}",
     "isFree": "Lượt miễn phí",
     "isPaid": "Lượt đã mua",
+    "orderCode": "Mã đơn {code}",
     "returned": "Được trả lại vì AI chưa trả lời",
     "useChat": "Trò chuyện",
     "useReview": "Kiểm tra CV",

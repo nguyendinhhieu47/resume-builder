@@ -65,11 +65,12 @@ export function useOrder(id: string): OrderSnapshot & { check: () => Promise<voi
     };
   }, [watch, userId]);
 
-  // Also when a second payment arrives. The other tabs follow.
+  // Also when a second payment arrives or one is paid back. The other tabs follow.
   const granted = snapshot.order?.state === 'paid' ? snapshot.order.creditsGranted : 0;
+  const refunded = snapshot.order?.creditsRefunded ?? 0;
   useEffect(() => {
     if (granted > 0) void refreshCredits();
-  }, [granted]);
+  }, [granted, refunded]);
 
   const check = useCallback(() => watch.check(), [watch]);
   return { ...(userId === null ? { ...LOADING_ORDER, status: 'signed-out' as const } : snapshot), check };

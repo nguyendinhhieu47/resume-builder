@@ -6,7 +6,7 @@ import { checkCredit } from '../credit-check.ts';
 
 const openedAt = new Date('2026-12-25T03:00:10Z');
 const row = (reason: string, createdAt: string, feature = 'chat'): CreditHistoryItem =>
-  ({ id: createdAt, reason, kind: 'free', delta: reason === 'return' ? 0 : -1, createdAt, pack: null, feature });
+  ({ id: createdAt, reason, kind: 'free', delta: reason === 'return' ? 0 : -1, createdAt, pack: null, orderCode: null, feature });
 const mine = '2026-12-25T03:00:09.500Z';
 
 function check(answers: Array<CreditHistoryItem[] | Error>, patch: Partial<Parameters<typeof checkCredit>[0]> = {}) {

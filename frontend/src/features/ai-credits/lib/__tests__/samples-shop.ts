@@ -25,6 +25,8 @@ export const order = (patch: Partial<Order> = {}): Order => ({
   missingVnd: 25000,
   expiresAt: '2026-12-25T03:30:00Z',
   creditsGranted: 0,
+  refundedVnd: 0,
+  creditsRefunded: 0,
   bank: { name: 'MBBank', account: '0123456789', holder: 'NGUYEN VAN A', qrUrl: 'https://vietqr.app/img?acc=1' },
   supportEmail: 'help@ezcv.test',
   ...patch,

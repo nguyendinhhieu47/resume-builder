@@ -63,6 +63,10 @@ export const OrderSchema = z.object({
   expiresAt: z.string(),
   /** What this buyer got; twice the pack when it was paid twice. */
   creditsGranted: z.number().int(),
+  /** Paid back; not part of `receivedVnd`. */
+  refundedVnd: z.number().int(),
+  /** The part of `creditsGranted` that the money paid back had bought. */
+  creditsRefunded: z.number().int(),
   bank: z
     .object({ name: z.string(), account: z.string(), holder: z.string(), qrUrl: z.string() })
     .nullable(),
@@ -77,6 +81,8 @@ export const CreditHistoryItemSchema = z.object({
   delta: z.number().int(),
   createdAt: z.string(),
   pack: z.string().nullable(),
+  /** Of the person's own order. */
+  orderCode: z.string().nullable(),
   feature: z.string().nullable(),
 });
 

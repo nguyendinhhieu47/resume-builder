@@ -28,7 +28,7 @@
     "tooManyOrdersToday": "您今天建立的訂單過多。請明天再來。先前訂單已轉的款項仍然有效。",
     "salesPaused": "銷售已暫停。{time} 起可以購買。",
     "salesClosed": "目前無法購買次數。請稍後再來。",
-    "packUnknown": "此方案已停售。方案列表已更新，請重新選擇。",
+    "packUnknown": "您選擇的方案已停售。方案列表已更新。",
     "registrationRequired": "購買前請先註冊帳號。",
     "emailNotVerified": "購買前請先驗證電子郵件。",
     "sessionEnded": "登入已過期。請重新登入後再購買。",
@@ -52,7 +52,7 @@
       "agents": "透過 MCP 連接 AI 代理"
     },
     "creditsTitle": "EzCV AI 使用次數",
-    "creditsText": "EzCV AI 可以修改文字、撰寫求職信和點評履歷，不需 API 金鑰。驗證電子郵件後即可獲贈 {count} 次。",
+    "creditsText": "EzCV AI 可以修改文字、撰寫求職信和點評履歷，不需 API 金鑰。驗證電子郵件後即可獲贈 {count} 次，每個電子郵件地址僅限一次。",
     "questionsTitle": "常見問題",
     "questions": {
       "credit": "什麼算一次？",
@@ -66,7 +66,7 @@
       "data": "哪些資料會傳送到哪裡？",
       "dataAnswer": "使用 EzCV AI 時，履歷內容和請求中附帶的其他內容會傳送給 Google 的 Gemini 處理。如果使用您自己的 API 金鑰，內容會傳送給您選擇的 AI。",
       "help": "需要協助或退款？",
-      "helpAnswer": "請寫信至 <mail>{email}</mail>，並註明以 EZCV 開頭的訂單編號。"
+      "helpAnswer": "請寫信至 <mail>{email}</mail>，並註明訂單編號。訂單編號在轉帳附言中，以 EZCV 開頭。"
     }
   },
   "order": {
@@ -87,12 +87,14 @@
     "short": "入帳金額不足",
     "shortText": "已收到 {received}，還差 {missing}。請不要單獨補轉差額：多次轉帳不會自動合併計算。",
     "shortUnclear": "款項已入帳，但無法增加次數",
-    "shortUnclearText": "已收到 {received}。可能沒有任何一筆轉帳達到方案價格，或這筆款項已用於其他帳號。",
+    "shortUnclearText": "已收到 {received}，但這筆款項尚未轉為您帳號中的次數。",
     "paid": "已獲得 {count, plural, other {# 次}}",
     "paidText": "您現在有 {count, plural, other {# 次}}。",
     "excess": "您比方案價格多轉了 {amount}。",
     "paidElsewhere": "此訂單已付款",
     "paidElsewhereText": "此訂單的次數沒有加到您的帳號。認為有誤？",
+    "refunded": "此訂單已退款",
+    "refundedText": "已退還 {amount}。",
     "check": "再次檢查",
     "nothingNew": "剛剛檢查過：暫無變化。",
     "behind": "無法更新。頁面正在重試。",
@@ -110,9 +112,6 @@
     "content": "轉帳附言",
     "copy": "複製",
     "copied": "已複製",
-    "copyAccount": "複製帳號",
-    "copyPrice": "複製金額",
-    "copyContent": "複製轉帳附言",
     "copiedValue": "已複製 {value}",
     "copyFailed": "無法複製。請長按文字選取後複製。",
     "keepContent": "請保持附言不變，並一次轉足金額，這樣次數才能自動增加。",
@@ -144,6 +143,7 @@
     "change": "{count, plural, other {{change} 次}}",
     "isFree": "免費次數",
     "isPaid": "已購買的次數",
+    "orderCode": "訂單編號 {code}",
     "returned": "AI 未回答，次數已退還",
     "useChat": "聊天",
     "useReview": "履歷點評",

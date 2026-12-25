@@ -20,6 +20,8 @@ export interface OrderSnapshot {
   isChecking: boolean;
   /** How far the server's clock is ahead of this device's. */
   clockOffsetMs: number;
+  /** The server's time when it was last asked or answered; it tells how old the order is. */
+  asOf: number;
 }
 
 export interface OrderWatchDeps {
@@ -37,6 +39,7 @@ export const LOADING_ORDER: OrderSnapshot = {
   isBehind: false,
   isChecking: false,
   clockOffsetMs: 0,
+  asOf: 0,
 };
 
 export function createOrderWatch({ fetchOrder, isVisible, now, setTimer }: OrderWatchDeps) {
@@ -80,19 +83,20 @@ export function createOrderWatch({ fetchOrder, isVisible, now, setTimer }: Order
     if (inFlight) return inFlight;
     if (!isRunning) return Promise.resolve();
     pause();
-    show({ isChecking: true });
+    const time = (offsetMs = snapshot.clockOffsetMs) => ({ asOf: now() + offsetMs });
+    show({ isChecking: true, ...time() });
     const mine = run;
     const request = fetchOrder().then(
       ({ order, serverNow }) => {
         if (mine !== run) return;
         const clockOffsetMs = serverNow ? serverNow.getTime() - now() : snapshot.clockOffsetMs;
-        show({ status: 'ready', order, isBehind: false, clockOffsetMs });
+        show({ status: 'ready', order, isBehind: false, clockOffsetMs, ...time(clockOffsetMs) });
       },
       (error: { status?: number } | null) => {
         if (mine !== run) return;
         if (error?.status === 404) show({ status: 'not-found', order: null, isBehind: false });
         else if (error?.status === 401) show({ status: 'signed-out', order: null, isBehind: false });
-        else show({ status: snapshot.order ? 'ready' : 'unavailable', isBehind: true });
+        else show({ status: snapshot.order ? 'ready' : 'unavailable', isBehind: true, ...time() });
       },
     );
     const done = request.then(() => {

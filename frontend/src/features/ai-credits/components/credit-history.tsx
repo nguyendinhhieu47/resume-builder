@@ -15,6 +15,7 @@ import { historyLine } from '../lib/history-text';
 import styles from './credit-history.module.css';
 import sectionStyles from './credits-view.module.css';
 import { Notice } from './notice';
+import srOnly from './sr-only.module.css';
 
 /** What was bought, given and used, newest first. */
 export function CreditHistory({ credits }: { credits: Credits }) {
@@ -72,7 +73,7 @@ export function CreditHistory({ credits }: { credits: Credits }) {
           ))}
         </ul>
       ) : null}
-      <p role="status" className={styles.srOnly}>
+      <p role="status" className={srOnly.text}>
         {items.length > 0 ? t('shown', { count: items.length }) : null}
       </p>
       <div role="alert">{hasFailed ? <Notice status="warning">{t('moreFailed')}</Notice> : null}</div>
@@ -108,6 +109,7 @@ function HistoryRow({ item }: { item: CreditHistoryItem }) {
           <time dateTime={item.createdAt}>{formatLocalizedDateTime(item.createdAt, locale)}</time>
           {' · '}
           {isReturned ? t('returned') : t(item.kind === 'free' ? 'isFree' : 'isPaid')}
+          {item.orderCode ? ` · ${t('orderCode', { code: item.orderCode })}` : null}
         </p>
       </div>
       <p className={cx(styles.change, item.delta > 0 && styles.gain, isReturned && styles.none)}>

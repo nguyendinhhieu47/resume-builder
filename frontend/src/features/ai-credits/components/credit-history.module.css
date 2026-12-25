@@ -63,16 +63,6 @@
   align-self: flex-start;
 }
 
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 @media (max-width: 639px) {
   .row {
     gap: 12px;

@@ -28,7 +28,7 @@
     "tooManyOrdersToday": "You have opened too many orders today. Come back tomorrow. Money sent for earlier orders still counts.",
     "salesPaused": "Sales are paused. You can buy from {time}.",
     "salesClosed": "Credits cannot be bought at the moment. Come back later.",
-    "packUnknown": "This pack is no longer sold. The list has been updated, so please choose again.",
+    "packUnknown": "The pack you chose is no longer sold. The list has been updated.",
     "registrationRequired": "You need to sign up before you buy.",
     "emailNotVerified": "You need to confirm your email before you buy.",
     "sessionEnded": "Your session has ended. Sign in again, then buy.",
@@ -52,7 +52,7 @@
       "agents": "Connect AI agents through MCP"
     },
     "creditsTitle": "Credits for EzCV AI",
-    "creditsText": "EzCV AI improves your wording, writes cover letters and reviews your CV, with no API key needed. You get {count} credits when you confirm your email.",
+    "creditsText": "EzCV AI improves your wording, writes cover letters and reviews your CV, with no API key needed. You get {count} credits when you confirm your email, once per email address.",
     "questionsTitle": "Common questions",
     "questions": {
       "credit": "What is a credit?",
@@ -66,7 +66,7 @@
       "data": "Which data is sent where?",
       "dataAnswer": "When you use EzCV AI, the CV content and anything else in your request is sent to Google’s Gemini to be processed. If you use your own API key, it is sent to the AI you chose.",
       "help": "Need help or a refund?",
-      "helpAnswer": "Write to <mail>{email}</mail> and include your order code, which starts with EZCV."
+      "helpAnswer": "Write to <mail>{email}</mail> and include your order code. It is in the content of your bank transfer and starts with EZCV."
     }
   },
   "order": {
@@ -87,12 +87,14 @@
     "short": "Not enough money arrived",
     "shortText": "{received} arrived, {missing} is missing. Do not send the missing part separately: transfers are not added together automatically.",
     "shortUnclear": "The money arrived, but no credits could be added",
-    "shortUnclearText": "{received} arrived. Perhaps no single transfer covered the price of the pack, or the money was used for another account.",
+    "shortUnclearText": "{received} arrived, but this money has not been turned into credits in your account.",
     "paid": "You received {count, plural, one {# credit} other {# credits}}",
     "paidText": "You now have {count, plural, one {# credit} other {# credits}}.",
     "excess": "You sent {amount} more than the price.",
     "paidElsewhere": "This order has been paid",
     "paidElsewhereText": "Its credits were not added to your account. Does that look wrong?",
+    "refunded": "This order has been refunded",
+    "refundedText": "{amount} was paid back.",
     "check": "Check again",
     "nothingNew": "Checked just now: nothing new yet.",
     "behind": "Could not update. The page keeps trying.",
@@ -110,9 +112,6 @@
     "content": "Transfer content",
     "copy": "Copy",
     "copied": "Copied",
-    "copyAccount": "Copy account number",
-    "copyPrice": "Copy amount",
-    "copyContent": "Copy transfer content",
     "copiedValue": "Copied {value}",
     "copyFailed": "Could not copy. Press and hold the text to select it, then copy.",
     "keepContent": "Keep the content exactly as it is and send the full amount in one transfer, so that the credits are added automatically.",
@@ -144,6 +143,7 @@
     "change": "{count, plural, one {{change} credit} other {{change} credits}}",
     "isFree": "Free credits",
     "isPaid": "Bought credits",
+    "orderCode": "Order code {code}",
     "returned": "Returned because the AI did not answer",
     "useChat": "Chat",
     "useReview": "CV review",

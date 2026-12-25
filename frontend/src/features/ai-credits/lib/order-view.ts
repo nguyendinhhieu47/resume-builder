@@ -12,37 +12,44 @@ const PAYABLE_AFTER_EXPIRY_MS = 24 * 3_600_000;
 /**
  * - `expired`: the page has stopped waiting, the money still counts. `old`: long ago.
  * - `short`: too little came. `shortUnclear`: enough came, but not in a way that pays for the pack.
- * - `paidElsewhere`: paid, and the credits went to another account.
+ * - `paidElsewhere`: paid, and the credits went to another account. `refunded`: all of it was paid back.
  */
-export type OrderKind = 'waiting' | 'expired' | 'old' | 'short' | 'shortUnclear' | 'paid' | 'paidElsewhere';
+export type OrderKind =
+  | 'waiting' | 'expired' | 'old' | 'short' | 'shortUnclear' | 'paid' | 'paidElsewhere' | 'refunded';
 
 export interface OrderView {
   kind: OrderKind;
   canPay: boolean;
+  /** What this buyer got for money that was not paid back. */
+  credits: number;
   /** What came beyond the price of the packs that were credited. */
   excessVnd: number;
 }
 
-function kindOf(order: Order, now: number): OrderKind {
+function kindOf(order: Order, credits: number, now: number): OrderKind {
+  if (order.refundedVnd > 0 && order.receivedVnd === 0 && credits === 0) return 'refunded';
+  const isOld = now >= Date.parse(order.expiresAt) + PAYABLE_AFTER_EXPIRY_MS;
   switch (order.state) {
     case 'waiting':
-      return 'waiting';
     case 'expired':
-      return now < Date.parse(order.expiresAt) + PAYABLE_AFTER_EXPIRY_MS ? 'expired' : 'old';
+      return isOld ? 'old' : order.state;
     case 'short':
       return order.missingVnd > 0 ? 'short' : 'shortUnclear';
     case 'paid':
-      return order.creditsGranted > 0 ? 'paid' : 'paidElsewhere';
+      if (credits > 0) return 'paid';
+      return order.refundedVnd > 0 ? 'shortUnclear' : 'paidElsewhere';
   }
 }
 
 /** `now` is the server's time. */
 export function orderView(order: Order, now: number): OrderView {
-  const kind = kindOf(order, now);
-  const packs = Math.ceil(order.creditsGranted / order.credits);
+  const credits = order.creditsGranted - order.creditsRefunded;
+  const kind = kindOf(order, credits, now);
+  const packs = Math.ceil(credits / order.credits);
   return {
     kind,
     canPay: (kind === 'waiting' || kind === 'expired') && order.bank !== null,
+    credits,
     excessVnd: kind === 'paid' ? Math.max(order.receivedVnd - packs * order.priceVnd, 0) : 0,
   };
 }

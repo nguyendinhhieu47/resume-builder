@@ -12,6 +12,7 @@ const item = (id: number, patch: Partial<CreditHistoryItem> = {}): CreditHistory
   delta: -1,
   createdAt: '2026-12-25T03:00:00Z',
   pack: null,
+  orderCode: null,
   feature: 'chat',
   ...patch,
 });

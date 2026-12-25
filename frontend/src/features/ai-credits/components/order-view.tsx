@@ -29,6 +29,7 @@ import { CREDITS_PATH, backLabel, loginPath, orderPath, shopPath } from '../lib/
 import { Notice } from './notice';
 import styles from './order-view.module.css';
 import { PaymentDetails } from './payment-details';
+import srOnly from './sr-only.module.css';
 import { SupportLine } from './support-line';
 
 export interface OrderViewProps {
@@ -103,7 +104,11 @@ const TONES: Record<OrderKind, StatusRole> = {
   shortUnclear: 'warning',
   paid: 'success',
   paidElsewhere: 'neutral',
+  refunded: 'neutral',
 };
+
+/** Nothing more is expected to happen. */
+const isFinal = (kind: OrderKind) => kind === 'paid' || kind === 'paidElsewhere' || kind === 'refunded';
 
 interface OrderCardProps {
   order: Order;
@@ -116,9 +121,7 @@ function OrderCard({ order, state, check, from }: OrderCardProps) {
   const t = useTranslations('billing.order');
   const tBilling = useTranslations('billing');
   const locale = useLocale();
-  // Which day it is matters only once the server has stopped waiting, and it says so in an answer.
-  const [openedAt] = useState(Date.now);
-  const { kind, canPay, excessVnd } = orderView(order, openedAt + state.clockOffsetMs);
+  const { kind, canPay, credits, excessVnd } = orderView(order, state.asOf);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shownKind = useRef(kind);
 
@@ -139,8 +142,9 @@ function OrderCard({ order, state, check, from }: OrderCardProps) {
     old: t('old'),
     short: t('short'),
     shortUnclear: t('shortUnclear'),
-    paid: t('paid', { count: order.creditsGranted }),
+    paid: t('paid', { count: credits }),
     paidElsewhere: t('paidElsewhere'),
+    refunded: t('refunded'),
   }[kind];
 
   const text: Record<OrderKind, ReactNode> = {
@@ -175,8 +179,9 @@ function OrderCard({ order, state, check, from }: OrderCardProps) {
         {t('paidElsewhereText')} {support}
       </>
     ),
+    refunded: null,
   };
-  const isSupportSaid = !['waiting', 'expired', 'paid'].includes(kind) || excessVnd > 0;
+  const isSupportSaid = !['waiting', 'expired', 'paid', 'refunded'].includes(kind) || excessVnd > 0;
 
   return (
     <Card className={styles.card}>
@@ -200,6 +205,7 @@ function OrderCard({ order, state, check, from }: OrderCardProps) {
           </div>
           {kind === 'paid' ? <Balance /> : null}
           {text[kind] ? <p>{text[kind]}</p> : null}
+          {order.refundedVnd > 0 ? <p>{t('refundedText', { amount: formatVnd(order.refundedVnd, locale) })}</p> : null}
           <CheckAgain kind={kind} isBehind={state.isBehind} check={check} />
         </div>
       </div>
@@ -219,7 +225,7 @@ function OrderCard({ order, state, check, from }: OrderCardProps) {
 
 function StateIcon({ kind }: { kind: OrderKind }) {
   if (kind === 'waiting') return <LoaderCircle className={styles.spinner} aria-hidden="true" />;
-  if (kind === 'paid' || kind === 'paidElsewhere') return <CircleCheck aria-hidden="true" />;
+  if (isFinal(kind)) return <CircleCheck aria-hidden="true" />;
   return kind === 'short' || kind === 'shortUnclear' ? <CircleAlert aria-hidden="true" /> : <Clock aria-hidden="true" />;
 }
 
@@ -237,7 +243,7 @@ function TimeLeft({ expiresAt, clockOffsetMs }: { expiresAt: string; clockOffset
   return (
     <p className={styles.timeLeft}>
       <span aria-hidden="true">{t('timeLeft', { time: clock(secondsLeft(expiresAt, now + clockOffsetMs)) })}</span>
-      <span className={styles.srOnly}>
+      <span className={srOnly.text}>
         {t('waitsUntil', { time: formatLocalizedDate(expiresAt, locale, { timeStyle: 'short' }) })}
       </span>
     </p>
@@ -269,7 +275,7 @@ function CheckAgain({ kind, isBehind, check }: { kind: OrderKind; isBehind: bool
   const [isPressed, setPressed] = useState(false);
   const [checkedKind, setCheckedKind] = useState<OrderKind | null>(null);
   const isWaiting = kind === 'waiting';
-  const isDone = kind === 'paid' || kind === 'paidElsewhere';
+  const isDone = isFinal(kind);
 
   const press = async () => {
     setPressed(true);
@@ -302,7 +308,7 @@ function CheckAgain({ kind, isBehind, check }: { kind: OrderKind; isBehind: bool
 /** Where to go from here. A paid order offers no further payment. */
 function Ways({ kind, order, from }: { kind: OrderKind; order: Order; from: string | null }) {
   const t = useTranslations('billing.order');
-  const isDone = kind === 'paid' || kind === 'paidElsewhere';
+  const isDone = isFinal(kind);
   const target = from ?? CREDITS_PATH;
   const canRenew = kind === 'expired' || kind === 'old';
   const label = backLabel(target);

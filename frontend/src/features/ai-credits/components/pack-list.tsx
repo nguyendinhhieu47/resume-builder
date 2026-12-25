@@ -36,11 +36,39 @@ export interface PackListProps {
 }
 
 export function PackList({ page, headingLevel }: PackListProps) {
+  const { shop } = useShop();
+  const purchase = usePurchase();
+  const { problem } = purchase;
+  const problemRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!problem) return;
+    // The pack that was pressed can go away with the focus: with the problem, or with the packs
+    // that are read again because of it.
+    if (document.activeElement === document.body) problemRef.current?.focus({ preventScroll: true });
+    problemRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [problem, shop]);
+
+  return (
+    <div className={styles.shop}>
+      <Packs page={page} headingLevel={headingLevel} purchase={purchase} />
+      {/* Always there, whatever became of the packs above. */}
+      <div role="alert">
+        {problem ? (
+          <div ref={problemRef} tabIndex={-1} className={styles.problem}>
+            <Problem problem={problem} />
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function Packs({ page, headingLevel, purchase }: PackListProps & { purchase: PurchaseState }) {
   const t = useTranslations('billing.shop');
   const tGeneral = useTranslations('common.general');
   const locale = useLocale();
   const { status, shop } = useShop();
-  const purchase = usePurchase();
   const search = useSearchParams();
   const chosen = search.get('pack');
   const from = returnPath(search.get('from'));
@@ -77,7 +105,7 @@ export function PackList({ page, headingLevel }: PackListProps) {
   if (mode === 'off' || mode === 'unlimited') return <Notice>{t(mode)}</Notice>;
 
   return (
-    <div className={styles.shop}>
+    <>
       {mode === 'soon' ? <Notice>{t('soonText')}</Notice> : null}
       {mode === 'paused' ? (
         <Notice>{t('paused', { time: formatLocalizedDateTime(shop.resumesAt ?? '', locale) })}</Notice>
@@ -100,7 +128,7 @@ export function PackList({ page, headingLevel }: PackListProps) {
           {page === '/pricing' ? t('needsAccount') : null} {t('terms')}
         </p>
       ) : null}
-    </div>
+    </>
   );
 }
 
@@ -122,7 +150,6 @@ function PackCard({ pack, mode, isChosen, headingLevel: Heading, purchase, onBuy
   const known = knownPack(pack.id);
   const amount = tBilling('amount', { count: pack.credits });
   const name = known ? tBilling(`packs.${known}`) : amount;
-  const problem = purchase.problem?.pack === pack.id ? purchase.problem : null;
 
   useEffect(() => {
     // The packs come after the page, so the browser could not scroll to it.
@@ -153,7 +180,6 @@ function PackCard({ pack, mode, isChosen, headingLevel: Heading, purchase, onBuy
             {t('buy')}
           </NativeButton>
         ) : null}
-        <div role="alert">{problem ? <Problem problem={problem} /> : null}</div>
       </Card>
     </li>
   );
@@ -168,28 +194,20 @@ function Problem({ problem }: { problem: NonNullable<PurchaseState['problem']> }
   const t = useTranslations('billing');
   const tCredits = useTranslations('credits');
   const locale = useLocale();
-  const ref = useRef<HTMLDivElement>(null);
   const label = HELP_LABELS[problem.key];
 
-  useEffect(() => {
-    // The button is gone when selling has stopped: the focus must not be lost with it.
-    if (document.activeElement === document.body) ref.current?.focus({ preventScroll: true });
-  }, [problem]);
-
   return (
-    <div ref={ref} tabIndex={-1} className={styles.problem}>
-      <Notice
-        status="warning"
-        action={
-          problem.path ? (
-            <LinkButton size="s" href={problem.path}>
-              {label ? tCredits(label) : t('signIn')}
-            </LinkButton>
-          ) : null
-        }
-      >
-        {t(`problems.${problem.key}`, { time: formatLocalizedDateTime(problem.time ?? '', locale) })}
-      </Notice>
-    </div>
+    <Notice
+      status="warning"
+      action={
+        problem.path ? (
+          <LinkButton size="s" href={problem.path}>
+            {label ? tCredits(label) : t('signIn')}
+          </LinkButton>
+        ) : null
+      }
+    >
+      {t(`problems.${problem.key}`, { time: formatLocalizedDateTime(problem.time ?? '', locale) })}
+    </Notice>
   );
 }
