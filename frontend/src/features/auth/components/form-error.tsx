@@ -16,7 +16,7 @@ export function FormError({ message, action }: { message: ReactNode; action?: Re
 
   if (!message) return null;
   return (
-    <p className={styles.formError} role="alert">
+    <p ref={ref} className={styles.formError} role="alert" tabIndex={-1}>
       <CircleAlert aria-hidden="true" />
       <span>
         {message}
