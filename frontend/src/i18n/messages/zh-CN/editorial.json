@@ -8,11 +8,11 @@
     "sheetAlt": "{name} 简历模板"
   },
   "paid": {
-    "text": "唯一可能需要付费的是 EzCV AI 的使用次数，这是可选的附加功能。<link>查看价格</link>"
+    "text": "EzCV 只对 EzCV AI 的使用次数收费，这是可选的附加功能。<link>查看价格</link>"
   },
   "ownership": {
     "title": "您的数据属于您",
-    "text": "PDF 直接在浏览器中生成。开源，无广告，无跟踪器。只有在您使用 AI 时，简历内容才会发送给 AI：使用 EzCV AI 时发送给 Google 的 Gemini；使用您自己的 API 密钥时发送给您选择的 AI。"
+    "text": "PDF 直接在浏览器中生成。开源，无广告，无跟踪器。只有在您使用 AI 时，简历内容才会发送给 AI：使用 EzCV AI 时发送给 Google 的 Gemini；其他情况下发送给您自己选择或连接的 AI。"
   },
   "features": {
     "reviewTitle": "看清简历的强项与弱项",

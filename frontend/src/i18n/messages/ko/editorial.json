@@ -8,11 +8,11 @@
     "sheetAlt": "{name} 이력서 템플릿"
   },
   "paid": {
-    "text": "비용을 낼 수 있는 것은 선택 기능인 EzCV AI 사용 횟수뿐입니다. <link>요금 보기</link>"
+    "text": "EzCV가 요금을 받는 것은 선택 기능인 EzCV AI 사용 횟수뿐입니다. <link>요금 보기</link>"
   },
   "ownership": {
     "title": "데이터는 당신의 것입니다",
-    "text": "PDF는 브라우저에서 바로 만들어집니다. 오픈소스이며 광고도 추적기도 없습니다. 이력서 내용은 AI를 사용할 때만 AI로 전송됩니다. EzCV AI는 Google의 Gemini로, 내 API 키를 사용하면 선택한 AI로 전송됩니다."
+    "text": "PDF는 브라우저에서 바로 만들어집니다. 오픈소스이며 광고도 추적기도 없습니다. 이력서 내용은 AI를 사용할 때만 AI로 전송됩니다. EzCV AI는 Google의 Gemini로, 그 밖에는 직접 선택하거나 연결한 AI로 전송됩니다."
   },
   "features": {
     "reviewTitle": "이력서의 강점과 약점을 한눈에",
