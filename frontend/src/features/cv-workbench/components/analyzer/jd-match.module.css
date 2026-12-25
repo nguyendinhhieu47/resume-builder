@@ -1,0 +1,108 @@
+.summary,
+.group {
+  --card-radius: var(--md-sys-shape-corner-large-increased);
+
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.group {
+  --card-container-color: var(--md-sys-color-surface-container);
+}
+
+/* The page's own colour for paragraphs is not made for a status container. */
+.summary p,
+.group p {
+  color: inherit;
+  line-height: inherit;
+}
+
+.level {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--md-sys-typescale-title-large-size);
+  font-weight: var(--md-sys-typescale-title-large-weight);
+  line-height: var(--md-sys-typescale-title-large-line-height);
+}
+
+.level span {
+  min-width: 0;
+}
+
+.level svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* On the status container, so the groove is mixed from its text colour. */
+.track {
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: color-mix(in srgb, var(--status-container), var(--on-status-container) 16%);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--status-accent);
+}
+
+.title {
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+.matched {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.matched li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 5px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-small);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+  font-weight: var(--md-sys-typescale-label-large-weight);
+}
+
+.matched span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.matched svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+@media (forced-colors: active) {
+  .matched li,
+  .track {
+    border-color: CanvasText;
+  }
+
+  .fill {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
+}
