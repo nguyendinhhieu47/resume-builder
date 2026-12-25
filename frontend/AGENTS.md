@@ -17,22 +17,36 @@ frontend/src/
 ├── app/                     # Thin Next.js 16 App Router pages, layouts, and BFF Route Handlers (/api/*)
 ├── contracts/               # Zod v4 schemas & inferred TS types (Single Source of Truth — zero UI imports)
 ├── components/              # Domain-agnostic UI primitives, one folder each (button, text-field, dialog, header, pdf-live-canvas)
-├── lib/                     # Core infrastructure (api-client, env.server, auth, pdf-engine, workspace/*)
+├── lib/                     # Shared logic: api-client, auth, workspace (storage and saving), pdf-engine, cv-import, ai, security
 ├── features/<slice>/        # Domain slices (cv-workbench, cover-letter, dashboard, job-tracker, agent-integrations, public-viewer, portfolio, blog, auth)
 │   ├── components/          # Feature-scoped React components & CSS Modules
 │   ├── hooks/               # Feature state hooks composing pure reducers/mutators
 │   ├── lib/                 # Pure domain calculators, reducers, mutators, and __tests__/
 │   └── index.ts             # Public barrel (cross-feature imports MUST go through index.ts)
 ├── styles/                  # Design tokens + global CSS (see section 2)
-├── i18n/                    # next-intl dictionaries (vi / en / zh-CN / zh-TW / ja / ko)
+├── i18n/                    # next-intl dictionaries (vi / en / zh-CN / zh-TW / ja / ko), see section 6
+├── mocks/                   # Starter data for mock mode
 └── proxy.ts                 # Next.js 16 Edge optimistic route guard (excludes /api, fonts, .wasm, .mjs)
 ```
 
 ### Strict Import Rules
 - `src/contracts/` -> NEVER import from `lib`, `components`, `features`, `mocks`, or `app`.
 - `src/lib/` & `src/components/` -> NEVER import from `features` or `app`.
-- `src/features/<A>/` -> NEVER import from `app`, and NEVER reach into internal files of `src/features/<B>/` (only import via `@/features/<B>`).
-- Keep files focused (<350–400 lines): extract pure state machines (`*-reducer.ts`), generic collection helpers, and sub-components rather than creating 800+ line God Hooks/Components.
+- `src/features/<A>/` -> NEVER import from `app`, and NEVER reach into internal files of `src/features/<B>/` (only import via `@/features/<B>`). ESLint does not check this last rule, so mind it yourself. The one exception: a public page imports the single file it needs, because the barrel of `cv-workbench` would pull in the whole editor and React Aria.
+- What two features need goes to `src/lib/` (logic) or `src/components/` (UI), not into one of them.
+- Keep files focused (<350–400 lines): extract pure state machines (`*-reducer.ts`), generic collection helpers, and sub-components rather than creating 800+ line God Hooks/Components. A few older files are longer (`pdf-sections.tsx`, `use-cv-builder.ts`, `normalize-cv.ts`, the template and preset tables): put new logic in a file beside them.
+
+### Where things go
+
+| You add | Put it in |
+|---|---|
+| A page | A thin `page.tsx` in the route group of `src/app/` that has the right shell: `(workspace)` with navigation, `(workbench)` for the two editors, `(editorial)` for public pages, `(auth)`. It sets the metadata and renders one view from a feature. |
+| A rule, calculation or text format | A pure `.ts` file in the feature's `lib/`, with a test |
+| State of a screen | A hook in the feature's `hooks/` that calls those files |
+| A control two screens use | `src/components/<name>/`, see section 2 |
+| A shape that is stored or sent | A Zod schema in `src/contracts/`. After a change of the CV or letter content run `node scripts/export-schemas.mjs` and commit the schemas it writes here and in `backend/`: CI compares them. |
+
+Look for a helper before writing one: `cx`, `downloadFile`, `toFileSlug`, `relativeDate`, `formatLocalizedDate`, `useIsCompactLayout` (below 900px), `useDismiss`, `useShallowQueryParam`, `isSignedOut`.
 
 ## 2. Design System & React 19 Rules
 
@@ -79,6 +93,7 @@ Use a component from `src/components/` before styling a control by hand. The cat
 - A workspace page starts with `PageHeader` (its `h1`, count and actions) and adds no outer padding: `WorkspaceShell` owns that and puts the account menu in the header on phones. For a row that runs to the screen's edge use the shell's `--workspace-padding-inline` (and `--workspace-padding-block`); to float a button above the phone's bottom bar use `--workspace-bar-height`, which includes the safe area and is `0px` where there is no bar.
 - The CV builder and the cover letter builder share `EditorShell`: the modes (a rail, below 900px a bottom bar), the panel, the preview and the splitter between them, which it remembers under `splitStorageKey`. It fills its parent's height, and only the panel and the preview scroll. Its `topBar` is an `EditorTopBar` with a `SaveStatus`.
 - In the CV builder's section forms use `FormField`, `FormSelect` (`form-field.tsx`) and `TagInput` (`tag-input.tsx`) from `src/features/cv-workbench/components/editor/`, not `TextField` and `Select` directly: each key press renders the whole form again, and these render only when what they show has changed. The `items` of a `FormSelect` must be the same array from render to render.
+- Dialogs: use `Dialog`, `AlertDialog` or, on small screens, `Sheet`. With `closesOnBack` the browser's Back closes a dialog instead of leaving the page. A dialog with fields asks with `DiscardDialog` before Back, X or Escape drops what was typed.
 - Snackbars: call `snackbars.add({ text, closeLabel, … })` from `@/components/snackbar`. The region is already mounted in the layout. `onDismiss` runs when the message goes away without its action (timeout or close button), for work that Undo can still stop.
 
 ### Guard tests (part of `npm test`, in `src/styles/__tests__/`, `src/components/__tests__/` and `src/i18n/__tests__/`)
@@ -113,18 +128,68 @@ Use a component from `src/components/` before styling a control by hand. The cat
 - **Adding an inline script**: a plain `<script>` without the nonce is blocked. Read the nonce server-side with `(await headers()).get('x-nonce')` and pass `nonce={nonce}` to the tag or to `next/script`. This makes the route dynamic (not statically cached), so avoid it on pages that should stay static. Prefer a bundled module over an inline script.
 - **Adding a third-party origin**: the Go API is same-origin (`/api/v1`), so `connect-src 'self'` already covers it. For any other fetch/XHR/WebSocket origin, pass it in `connectOrigins` in `proxy.ts`; for images `img-src` already allows `https:`; fonts and styles are limited to `fonts.googleapis.com` / `fonts.gstatic.com` and need an edit in `csp.ts` for anything else. Do not add `'unsafe-inline'` to `script-src`; add a test in `src/lib/security/__tests__` for any `csp.ts` change.
 
+### What a PDF contains
+
+- Every PDF of a CV carries its own data, so that EzCV can open it again. `shown-cv.ts` writes that data field by field from what is on the pages. Whoever gets the file can read it, so nothing hidden, internal or switched off may get in; `pdf-privacy.test.ts` checks this. A new field that is printed is added there by hand.
+- `shownEntries()` (`src/lib/cv-entries.ts`) decides which entries count. The pages, the exports and the score use it, and `contentForAi` follows the same rules: do not filter `hidden` or empty entries yourself.
+- The browser and `server-pdf-renderer.server.ts` draw the same document component. Change the look there, not in one of the two.
+- The language of the document (`documentLanguage`) is not the language of the website. Labels on the page come from `cv-pdf-labels.ts` and `pdf-labels.ts`, never from the website's messages.
+
+### Templates
+
+A template is an entry in the catalog (`cv-workbench/lib/templates.ts`, photo templates in `templates-photo.ts`) and a spec under the same id in `pdf-engine/template-specs.ts` (`template-specs-photo.ts`). `npm run render:templates -- --ids <id> --out <dir>` makes its picture. Templates that applicant tracking systems read well come first everywhere and photo templates last; no template is labelled as being for one country.
+
 ## 4. Data Fetching, Auth & Security
 
 - **Server Secrets**: Centralize server env access in `src/lib/env.server.ts` guarded by `import 'server-only'`. Never silently fall back to mock authentication in production (`ALLOW_OFFLINE_MOCK_AUTH` is dev-only opt-in).
 - **Safe Redirects**: Always sanitize user-supplied `redirectTo` query params through `sanitizeInternalRedirect()` before calling `redirect()`.
 - **Unified Client Networking**: Route client API calls through `apiClient` (`src/lib/api-client.ts`) so timeouts, `ApiError` normalization, and deduplicated silent `401` token refresh (`/api/auth/refresh`) apply uniformly. Check `hasActiveClientSession()` in local-first repositories (`src/lib/workspace/*`) to avoid futile `401` requests in Guest mode.
 
-## 5. Mandatory Verification Before Completion
+## 5. A Person's Work: Storage, Saving, Content
+
+EzCV works without an account and without a connection. The rule above all others: **what somebody typed is never lost, never shown to somebody else, and never changed without a word.**
+
+- **Documents and applications**: components read and change them through `@/lib/workspace-store`, not with `apiClient` or `localStorage`. The repositories decide between the server and this browser, keep edits that were not sent, and send them later. The header of `documents-repo.ts` says which file does what.
+- **Browser storage**: a value that belongs to a person goes through `readScopedJson` / `writeScopedJson` with a key in `WORKSPACE_KEYS`, or `documentScopedKey` for one per document. That keeps guests and accounts apart and uses the tab's storage on a shared computer. Storage can be full or blocked: a write returns `false`, and the person has to hear about it.
+- **Long-lived work** (an open editor, a request that can answer late) takes a `createWorkOwner()` when it starts and asks `access()` before it writes: the session can end or change in between.
+- **Ids can change**: a document made without a connection gets a new id from the server. Use `resolveMigratedDocumentId`.
+- **A conflict is a question to the person**, not a reason to overwrite. Saves send the version they are based on.
+- **Reading stored content**: go through `toCvDetail` / `toCoverLetterDetail`, which fill in what is missing (`complete-content.ts`). Never validate a stored document so strictly that it cannot be opened: a half-typed email is normal.
+- **No invented content**: a new entry is empty (`cv-workbench/lib/new-entry.ts`), examples are placeholders, and text from the built-in rules is marked as a model with gaps for figures (`example-figures.ts`). Never store sample data as the person's own.
+- **AI**: a proposal is shown and applied only when the person accepts it, and can be undone. Send content through `contentForAi`, which leaves out hidden and empty entries. An API key stays in memory (`byok-key-store.ts`) and is never stored or logged.
+- **Import** (`src/lib/cv-import/`): no word of the file may disappear without the review step saying so, and nothing is made up. When in doubt keep a line as text. For a new layout add a test with the text, or for a PDF with positioned items (`pdf-layout.test.ts`).
+
+### A new field or section of a CV touches
+
+1. `contracts/cv.contract.ts`, then `node scripts/export-schemas.mjs`
+2. `lib/workspace/complete-content.ts` (missing in old documents) and `lib/cv-entries.ts` (when an entry counts)
+3. Editor: `components/editor/` (`section-meta.tsx`, a form), `lib/new-entry.ts`, `lib/cv-history-reducer.ts`, `lib/entry-rows.ts`, `lib/inline-field-binding.ts` in `features/cv-workbench/`
+4. Pages: `lib/pdf-engine/` (`pdf-sections.tsx`, `shown-cv.ts`, `pdf-labels.ts`) and `lib/cv-pdf-labels.ts`
+5. `lib/resume-presets.ts` (order and headings), `cv-workbench/lib/export-document.ts` (Word, Markdown, text) and `lib/cv-import/`
+6. Messages in all six locales
+
+## 6. Words
+
+- Every text a person sees comes from `src/i18n/messages/<locale>/`: `common`, `editorial` (public pages), `workbench` (editors) or `workspace`. Add a key to all six locales in the same change. A route group loads only the files its `ScopedIntlProvider` names, plus `common`.
+- Vietnamese is the default. Write the way a helpful person speaks: short, plain, no jargon. A message about a problem says what happened to the person's work and what they can do now.
+- Dates and numbers follow the locale (`formatLocalizedDate`). Code, comments and commits are in English.
+- Comments say why, not what. A file with a role of its own starts with a short description of it.
+
+## 7. Tests
+
+- `npm test` runs `src/**/__tests__/*.test.ts` with Node's own test runner, without a DOM and without rendering components. So keep logic in plain `.ts` files. Write the failing test first.
+- Node does not know `@/` or paths without an extension. In a file that tests import directly, import values with a relative path and `.ts`; `import type` may use `@/`. For code that uses `@/`, call `resolveSourceImports()` from `lib/workspace/__tests__/stub-browser.ts` first and then `await import(…)`. `stubBrowser` and `stub-server.ts` play the browser and the server.
+- For a PDF import `lib/pdf-engine/__tests__/load-tsx.mjs` first; `pdf-contents.ts` reads what was drawn.
+- Look at a changed screen in the browser: light and dark, 1440px and 390px, with the keyboard, with a long text.
+- A development server sends its own requests, sign-in as a guest included, to `localhost:8080` unless `BACKEND_ORIGIN` names another backend; `BACKEND_REWRITE_ORIGIN` does the same for the requests of the browser. To try things without touching real data point both at an address where nothing listens, such as `http://127.0.0.1:9`: the app then works as for a guest without a connection.
+
+## 8. Mandatory Verification Before Completion
 
 ```bash
 cd frontend
 npm run lint
 npm run typecheck
 npm test
+npm run build   # after changes to routes, fonts, next.config.ts or proxy.ts
 ```
 If the app is running in Docker (`localhost:3000`), rebuild the container (`docker compose up --build -d frontend`) so changes take effect immediately.
