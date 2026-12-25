@@ -3,36 +3,62 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
 )
 
-// reconcileDays is how far back Reconcile looks for missed transfers.
-const reconcileDays = 3
+const (
+	// reconcileDays is how far back Reconcile looks for missed transfers.
+	reconcileDays = 3
+	// maxNamed is how many unreadable transfers an error names.
+	maxNamed = 10
+)
 
 // Reconcile asks the payment service for the transfers of the last three days
 // and takes in those no report came for, by the same rules. It says how many;
-// NotifyAttention sends the mails about them.
+// NotifyAttention sends the mails about them. One that fails or cannot be read
+// is part of the error and does not keep back the others.
 func (s *Service) Reconcile(ctx context.Context, now time.Time) (int, error) {
 	if s.TransferList == nil || s.settings.Payment.Number == "" {
 		return 0, nil
 	}
-	transfers, err := s.TransferList.Since(ctx, s.settings.Payment.Number, now.AddDate(0, 0, -reconcileDays))
-	if err != nil {
-		return 0, err
-	}
+	// With an error there may still be a part of the list.
+	transfers, err := s.TransferList.Since(ctx, now.AddDate(0, 0, -reconcileDays))
+	failures := []error{err}
 	recovered := 0
-	var failures []error
+	var unreadable []string
 	for _, t := range transfers {
-		_, isNew, err := s.receive(ctx, t)
-		if err != nil {
+		if t.Unreadable != "" {
+			// Not stored: the list is read again by every run, and says so again.
+			concerns, err := s.concernsUs(ctx, t)
 			failures = append(failures, err)
-		} else if isNew {
+			if concerns {
+				unreadable = append(unreadable, t.Unreadable)
+			}
+			continue
+		}
+		_, isNew, err := s.receive(ctx, t)
+		failures = append(failures, err)
+		if err == nil && isNew {
 			recovered++
 		}
 	}
+	if n := len(unreadable); n > 0 {
+		failures = append(failures, fmt.Errorf("%d listed transfers could not be read: %s", n, strings.Join(unreadable[:min(n, maxNamed)], "; ")))
+	}
 	return recovered, errors.Join(failures...)
+}
+
+// concernsUs is false for what receive would ignore.
+func (s *Service) concernsUs(ctx context.Context, t domain.Transfer) (bool, error) {
+	if !bringsMoney(t) || s.isOurs(t) {
+		return bringsMoney(t), nil
+	}
+	order, err := s.orderIn(ctx, cleanText(t.Content))
+	return order != nil, err
 }
 
 // AlertBudget mails the owner when this month's AI cost has reached 50, 80 or

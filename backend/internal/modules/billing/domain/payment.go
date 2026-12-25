@@ -1,13 +1,14 @@
 package domain
 
 import (
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 )
 
 // TransferSource is how a transfer became known. Within one source every
-// transfer has its own id; the same transfer may have another one in the other.
+// transfer has its own id. Ids of two sources say nothing about each other.
 type TransferSource string
 
 const (
@@ -18,10 +19,11 @@ const (
 // Transfer is one movement on the bank account, as the payment service reports it.
 type Transfer struct {
 	Provider string
-	// ID is the provider's own id of the transfer.
+	// ID is the provider's own id of the transfer, or a MadeUpID.
 	ID     string
 	Source TransferSource
-	// SubAccount is the virtual account it went to, if any.
+	// SubAccount is the virtual account it went to, if any. Account is empty
+	// when the report left open which account it was.
 	Account, SubAccount string
 	Incoming            bool
 	AmountVND           int64
@@ -29,7 +31,19 @@ type Transfer struct {
 	// Reference is the bank's own code; empty when the bank gives none.
 	Reference  string
 	OccurredAt time.Time
+	// Unreadable names what in the report could not be read, never its value;
+	// those fields are empty. A report in doubt counts as incoming.
+	Unreadable string
 }
+
+const madeUpID = "unread-"
+
+// MadeUpID stands in for an id that could not be read. key must be the same
+// each time the same report comes.
+func MadeUpID(key string) string { return madeUpID + key }
+
+// IsMadeUpID tells such an id from one the provider knows.
+func IsMadeUpID(id string) bool { return strings.HasPrefix(id, madeUpID) }
 
 // TransactionState says what the owner has to do with a transfer. What it gave
 // is CreditsGranted: an overpaid order is credited and still needs attention.
@@ -54,6 +68,14 @@ const (
 	AttentionNoOrder        AttentionReason = "no_order"
 	AttentionOldOrder       AttentionReason = "old_order"
 	AttentionAccountDeleted AttentionReason = "account_deleted"
+	// AttentionOtherAccount: the money for an order went to another account.
+	AttentionOtherAccount AttentionReason = "other_account"
+	// AttentionPossibleRepeat: it may be a transfer that is stored already.
+	AttentionPossibleRepeat AttentionReason = "possible_repeat"
+	// AttentionIDReused: the provider used its id before, for something else.
+	AttentionIDReused AttentionReason = "id_reused"
+	// AttentionUnreadable: a part of the report could not be read.
+	AttentionUnreadable AttentionReason = "unreadable"
 )
 
 // BankTransaction is a received transfer and what became of it.
@@ -97,13 +119,32 @@ func Assess(order *Order, amountVND int64, occurredAt time.Time) Verdict {
 	return Verdict{Credits: order.Credits}
 }
 
+// Judge decides about a transfer that is not known yet. Whatever is in doubt
+// gives no credits, and the owner looks at it. ours is false for a transfer to
+// another account.
+func Judge(order *Order, t Transfer, ours bool, match Match) Verdict {
+	switch {
+	case t.Unreadable != "":
+		return Verdict{Reason: AttentionUnreadable}
+	case !ours:
+		return Verdict{Reason: AttentionOtherAccount}
+	case match == MatchIDReused:
+		return Verdict{Reason: AttentionIDReused}
+	}
+	v := Assess(order, t.AmountVND, t.OccurredAt)
+	if match == MatchDoubtful && (v.Credits > 0 || v.Reason == AttentionShort) {
+		return Verdict{Reason: AttentionPossibleRepeat}
+	}
+	return v
+}
+
 // Attention is what the owner is told about a transfer. The content of the
 // transfer is left out: it can name people.
 type Attention struct {
 	TransactionID uuid.UUID
-	// ProviderID is the transfer's id at the payment service.
+	// ProviderID is the transfer's id at the payment service, or a MadeUpID.
 	ProviderID string
-	AmountVND  int64
+	AmountVND  int64 // 0 when it could not be read
 	Reason     AttentionReason
 	OrderCode  string // empty when there is no order
 	OccurredAt time.Time

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strings"
@@ -42,7 +43,7 @@ func (m memOrders) CountSince(_ context.Context, userID uuid.UUID, since time.Ti
 
 func (m *memStore) received(id uuid.UUID) (sum domain.Received) {
 	for _, t := range m.transfers {
-		if t.OrderID != nil && *t.OrderID == id {
+		if t.OrderID != nil && *t.OrderID == id && t.Reason != domain.AttentionPossibleRepeat {
 			sum.VND += t.AmountVND
 			sum.Credits += t.Credits
 		}
@@ -79,16 +80,27 @@ func (m memOrders) MarkPaid(_ context.Context, id uuid.UUID, at time.Time) error
 
 type memTransfers struct{ *memStore }
 
-func (m memTransfers) Add(_ context.Context, t domain.BankTransaction) (bool, error) {
-	for _, known := range m.transfers {
-		sameOrder := (known.OrderID == nil) == (t.OrderID == nil) && (t.OrderID == nil || *known.OrderID == *t.OrderID)
-		if known.Transfer.ID == t.Transfer.ID || (t.Reference != "" && known.Source != t.Source &&
-			known.Reference == t.Reference && known.AmountVND == t.AmountVND && known.Account == t.Account && sameOrder) {
-			return false, nil
-		}
+// Related gives everything: Compare has to pick.
+func (m memTransfers) Related(context.Context, domain.Transfer, *uuid.UUID) ([]domain.StoredTransfer, error) {
+	out := make([]domain.StoredTransfer, len(m.transfers))
+	for i, t := range m.transfers {
+		out[i] = domain.StoredTransfer{RowID: t.ID, OrderID: t.OrderID, OtherID: t.otherID, Transfer: t.Transfer}
+	}
+	return out, m.mustBeInTx()
+}
+
+func (m memTransfers) SetOtherID(_ context.Context, id uuid.UUID, otherID string) error {
+	m.transfers[m.index(id)].otherID = otherID
+	return m.mustBeInTx()
+}
+
+func (m memTransfers) Add(_ context.Context, t domain.BankTransaction) error {
+	time.Sleep(m.addTakes)
+	if m.failAdd != nil {
+		return m.failAdd
 	}
 	m.transfers = append(m.transfers, memTransfer{BankTransaction: t})
-	return true, m.mustBeInTx()
+	return m.mustBeInTx()
 }
 
 func (m memTransfers) Decide(_ context.Context, id uuid.UUID, v domain.Verdict) error {
@@ -121,8 +133,10 @@ func (m memTransfers) MarkNotified(_ context.Context, id uuid.UUID, at time.Time
 
 // memOwner is the owner's mailbox.
 type memOwner struct {
-	disabled  bool
-	err       error
+	disabled bool
+	err      error
+	// failing makes only the mails about one transfer fail, by ProviderID.
+	failing   string
 	attention []domain.Attention
 	budget    []domain.BudgetAlert
 	// onSend sees the context of each mail.
@@ -134,6 +148,9 @@ func (o *memOwner) Enabled() bool { return !o.disabled }
 func (o *memOwner) SendAttention(ctx context.Context, a domain.Attention) error {
 	if o.onSend != nil {
 		o.onSend(ctx)
+	}
+	if o.failing != "" && a.ProviderID == o.failing {
+		return errors.New("refused")
 	}
 	if o.err == nil {
 		o.attention = append(o.attention, a)
@@ -150,14 +167,13 @@ func (o *memOwner) SendBudgetAlert(_ context.Context, a domain.BudgetAlert) erro
 
 // memList is what the payment service would list.
 type memList struct {
-	transfers  []domain.Transfer
-	err        error
-	gotAccount string
-	gotFrom    time.Time
+	transfers []domain.Transfer
+	err       error
+	gotFrom   time.Time
 }
 
-func (l *memList) Since(_ context.Context, account string, from time.Time) ([]domain.Transfer, error) {
-	l.gotAccount, l.gotFrom = account, from
+func (l *memList) Since(_ context.Context, from time.Time) ([]domain.Transfer, error) {
+	l.gotFrom = from
 	return l.transfers, l.err
 }
 

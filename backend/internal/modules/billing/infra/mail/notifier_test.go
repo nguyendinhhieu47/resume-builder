@@ -51,6 +51,7 @@ func TestAttentionMail(t *testing.T) {
 	seen := map[string]bool{}
 	for _, reason := range []domain.AttentionReason{
 		domain.AttentionShort, domain.AttentionExcess, domain.AttentionNoOrder, domain.AttentionOldOrder, domain.AttentionAccountDeleted,
+		domain.AttentionOtherAccount, domain.AttentionPossibleRepeat, domain.AttentionIDReused, domain.AttentionUnreadable,
 	} {
 		transport := &captured{}
 		a := base
@@ -75,6 +76,14 @@ func TestAttentionMail(t *testing.T) {
 	}
 	if m := transport.sent[0]; strings.Contains(m.HTML, "<a ") || !strings.Contains(html.UnescapeString(m.HTML), odd.ProviderID) || strings.Contains(m.Text, "Mã đơn") {
 		t.Errorf("mail = %+v", m)
+	}
+	odd.Reason, odd.AmountVND, odd.ProviderID = domain.AttentionUnreadable, 0, domain.MadeUpID("abc")
+	if err := n.SendAttention(t.Context(), odd); err != nil {
+		t.Fatal(err)
+	}
+	contains(t, "unreadable", transport.sent[1], "Số tiền: ", "Mã giao dịch SePay: ", "không đọc được")
+	if m := transport.sent[1]; strings.Contains(m.Text, "abc") || strings.Contains(m.Text, "0đ") {
+		t.Errorf("mail = %s", m.Text)
 	}
 	transport.err = errors.New("boom")
 	if err := n.SendAttention(t.Context(), odd); !errors.Is(err, transport.err) {

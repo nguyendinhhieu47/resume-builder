@@ -83,7 +83,11 @@ CREATE INDEX IF NOT EXISTS idx_credit_orders_user_id
 CREATE TABLE IF NOT EXISTS bank_transactions (
     id                    UUID        PRIMARY KEY,
     provider              VARCHAR(20) NOT NULL,
+    -- Who reported it first: SePay's webhook, or its list of transactions (API).
+    source                VARCHAR(10) NOT NULL CHECK (source IN ('webhook', 'api')),
     provider_tx_id        TEXT        NOT NULL,
+    -- The id under which the other source reported it too, once it did.
+    other_tx_id           TEXT,
     account               TEXT        NOT NULL,
     amount_vnd            BIGINT      NOT NULL,
     content               TEXT        NOT NULL,
@@ -95,8 +99,16 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
     occurred_at           TIMESTAMPTZ NOT NULL,
     created_at            TIMESTAMPTZ NOT NULL,
     attention_notified_at TIMESTAMPTZ,
-    UNIQUE (provider, provider_tx_id)
+    -- Ids are only comparable within one source. An id that comes back with
+    -- other data is another transfer and gets a row for the owner to look at.
+    -- What else could be the same transfer is no matter for a unique key: some
+    -- banks reuse short references, and a real payment must never disappear.
+    UNIQUE (provider, source, provider_tx_id, amount_vnd, reference, account)
 );
+CREATE INDEX IF NOT EXISTS idx_bank_transactions_other_tx_id
+    ON bank_transactions (other_tx_id) WHERE other_tx_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS idx_bank_transactions_reference
+    ON bank_transactions (reference) WHERE reference <> '';
 CREATE INDEX IF NOT EXISTS idx_bank_transactions_order_id
     ON bank_transactions (order_id) WHERE order_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_bank_transactions_attention

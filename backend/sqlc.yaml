@@ -113,7 +113,6 @@ sql:
       - "migrations/0004_refresh_token_families.sql"
       - "migrations/0009_account_identity.sql"
       - "migrations/0010_ai_credits.sql"
-      - "migrations/0011_bank_transaction_source.sql"
     queries: "internal/modules/billing/infra/queries.sql"
     gen:
       go:

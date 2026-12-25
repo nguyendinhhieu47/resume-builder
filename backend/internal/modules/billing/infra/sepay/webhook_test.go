@@ -115,22 +115,65 @@ func TestWebhook_Signature(t *testing.T) {
 	}
 }
 
+// It is genuine, so everything readable is kept and the rest is named.
 func TestWebhook_SignedButUnreadable(t *testing.T) {
-	for name, body := range map[string]string{
-		"not JSON":        `id=1`,
-		"empty":           ``,
-		"no id":           strings.Replace(example, `"id": 92704,`, ``, 1),
-		"id not a number": strings.Replace(example, `92704`, `"abc"`, 1),
-		"no amount":       strings.Replace(example, `"transferAmount": 25000,`, ``, 1),
-		"part of a dong":  strings.Replace(example, `25000`, `25000.5`, 1),
-		"huge amount":     strings.Replace(example, `25000`, `99999999999999999999`, 1),
-		"no direction":    strings.Replace(example, `"in"`, `""`, 1),
-		"no account":      strings.Replace(example, `"1017588888"`, `""`, 1),
-		"no time":         strings.Replace(example, `2024-07-02 11:08:33`, `yesterday`, 1),
+	full, err := webhook().Read(signed(secret, now, example), []byte(example))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		old, new   string
+		unreadable string
+		change     func(*domain.Transfer)
+	}{
+		"no id":              {`"id": 92704,`, ``, "id", func(t *domain.Transfer) { t.ID = "" }},
+		"id not a number":    {`92704`, `"abc"`, "id", func(t *domain.Transfer) { t.ID = "" }},
+		"no amount":          {`"transferAmount": 25000,`, ``, "transferAmount", func(t *domain.Transfer) { t.AmountVND = 0 }},
+		"part of a dong":     {`25000`, `25000.5`, "transferAmount", func(t *domain.Transfer) { t.AmountVND = 0 }},
+		"huge amount":        {`25000`, `99999999999999999999`, "transferAmount", func(t *domain.Transfer) { t.AmountVND = 0 }},
+		"amount is a list":   {`25000`, `[1]`, "transferAmount", func(t *domain.Transfer) { t.AmountVND = 0 }},
+		"no direction":       {`"in"`, `""`, "transferType", func(*domain.Transfer) {}},
+		"unknown direction":  {`"in"`, `7`, "transferType", func(*domain.Transfer) {}},
+		"no account":         {`"1017588888"`, `""`, "accountNumber", func(t *domain.Transfer) { t.Account = "" }},
+		"account a number":   {`"1017588888"`, `1017588888`, "accountNumber", func(t *domain.Transfer) { t.Account = "" }},
+		"bad sub account":    {`"subAccount": null`, `"subAccount": 7`, "subAccount", func(t *domain.Transfer) { t.Account = "" }},
+		"bad content":        {`"EZCV7K2M9PQR chuyen tien"`, `{"a": "chuyen tien"}`, "content", func(t *domain.Transfer) { t.Account, t.Content = "", "" }},
+		"bad reference":      {`"FT24012345678"`, `7`, "referenceCode", func(t *domain.Transfer) { t.Reference = "" }},
+		"no time":            {`2024-07-02 11:08:33`, `yesterday`, "transactionDate", func(t *domain.Transfer) { t.OccurredAt = time.Time{} }},
+		"amount and no time": {`"transferAmount": 25000`, `"transactionDate": ""`, "transferAmount, transactionDate", func(t *domain.Transfer) { t.AmountVND, t.OccurredAt = 0, time.Time{} }},
 	} {
-		_, err := webhook().Read(signed(secret, now, body), []byte(body))
-		if !errs.IsKind(err, errs.KindValidation) || strings.Contains(err.Error(), "chuyen tien") {
-			t.Errorf("%s: %v", name, err)
+		body := strings.Replace(example, tc.old, tc.new, 1)
+		want := full
+		tc.change(&want)
+		want.Unreadable = tc.unreadable
+		var ids []string
+		for range 2 {
+			got, err := webhook().Read(signed(secret, now, body), []byte(body))
+			if err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			ids = append(ids, got.ID)
+			if want.ID == "" && domain.IsMadeUpID(got.ID) {
+				got.ID = ""
+			}
+			if got != want {
+				t.Errorf("%s: %+v, want %+v", name, got, want)
+			}
 		}
+		if ids[0] != ids[1] {
+			t.Errorf("%s: a repeated report has another id", name)
+		}
+	}
+	made := map[string]bool{}
+	for _, body := range []string{``, `id=1`, `null`, `[]`, `{}`} {
+		got, err := webhook().Read(signed(secret, now, body), []byte(body))
+		if err != nil || !got.Incoming || !domain.IsMadeUpID(got.ID) || got.Account != "" || got.Unreadable == "" || made[got.ID] {
+			t.Errorf("%q: %+v, %v", body, got, err)
+		}
+		made[got.ID] = true
+	}
+	out := strings.NewReplacer(`"in"`, `"out"`, `25000`, `"?"`).Replace(example)
+	if got, err := webhook().Read(signed(secret, now, out), []byte(out)); err != nil || got.Incoming {
+		t.Errorf("outgoing: %+v, %v", got, err)
 	}
 }

@@ -66,7 +66,9 @@ type AiRequest struct {
 type BankTransaction struct {
 	ID                  uuid.UUID
 	Provider            string
+	Source              string
 	ProviderTxID        string
+	OtherTxID           *string
 	Account             string
 	AmountVnd           int64
 	Content             string
@@ -78,7 +80,6 @@ type BankTransaction struct {
 	OccurredAt          time.Time
 	CreatedAt           time.Time
 	AttentionNotifiedAt *time.Time
-	Source              string
 }
 
 type CreditAccount struct {

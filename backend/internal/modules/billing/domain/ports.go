@@ -12,8 +12,8 @@ import (
 // Every transaction of this module takes its row locks in this order, and
 // leaves out what it does not need:
 //
-//  0. the advisory lock on a transfer's account, amount and reference
-//  1. bank_transactions (insert or FOR UPDATE)
+//  0. the advisory lock on received transfers: one is taken in at a time
+//  1. bank_transactions (insert, UPDATE or FOR UPDATE)
 //  2. users (FOR KEY SHARE), then credit_accounts (FOR UPDATE): LockAccount
 //  3. credit_orders (insert, or MarkPaid): find the user of an order with a
 //     plain read, since only step 2 may lock before it
@@ -105,11 +105,13 @@ type OrderRepository interface {
 
 // TransactionRepository keeps the received transfers.
 type TransactionRepository interface {
-	// Add stores a transfer as needing attention, until Decide. It is false,
-	// and nothing is stored, when the transfer is known already: by its id, or
-	// from the other source by its non-empty reference, amount, account and
-	// order. Of two transactions adding the same transfer one waits.
-	Add(ctx context.Context, t BankTransaction) (bool, error)
+	// Related lists the stored transfers that Compare needs for t. Until the
+	// transaction ends, no other one gets past this call.
+	Related(ctx context.Context, t Transfer, orderID *uuid.UUID) ([]StoredTransfer, error)
+	// SetOtherID records under which id the other source reported a transfer.
+	SetOtherID(ctx context.Context, id uuid.UUID, otherID string) error
+	// Add stores a transfer as needing attention, until Decide. Call Related first.
+	Add(ctx context.Context, t BankTransaction) error
 	Decide(ctx context.Context, id uuid.UUID, v Verdict) error
 	// Unnotified lists what needs attention and was not mailed, oldest first.
 	Unnotified(ctx context.Context, limit int) ([]Attention, error)
@@ -118,8 +120,10 @@ type TransactionRepository interface {
 
 // TransferList asks the payment service itself which transfers there were.
 type TransferList interface {
-	// Since lists the transfers on an account from a moment on, all or an error.
-	Since(ctx context.Context, account string, from time.Time) ([]Transfer, error)
+	// Since lists the transfers on all accounts from a moment on. One that could
+	// not be read is in the list and says so in Unreadable. With an error the
+	// list may hold a part of the transfers, which are good to use.
+	Since(ctx context.Context, from time.Time) ([]Transfer, error)
 }
 
 // OwnerNotifier sends mail to the owner's support address.

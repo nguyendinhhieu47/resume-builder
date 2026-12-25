@@ -30,6 +30,7 @@ type memState struct {
 type memTransfer struct {
 	domain.BankTransaction
 	notifiedAt *time.Time
+	otherID    string
 }
 
 func (s memState) clone() memState {
@@ -55,6 +56,10 @@ type memStore struct {
 	// beforeReserve runs just before the month is reserved, as another request would.
 	beforeReserve func()
 	afterRollback func()
+	onCommit      func()
+	// addTakes is how long storing a transfer takes, failAdd how it ends.
+	addTakes time.Duration
+	failAdd  error
 }
 
 var (
@@ -94,6 +99,9 @@ func (m *memStore) WithinTransaction(ctx context.Context, fn func(context.Contex
 			m.afterRollback()
 		}
 		return err
+	}
+	if m.onCommit != nil {
+		m.onCommit()
 	}
 	return nil
 }

@@ -4,8 +4,9 @@ package infra_test
 
 import (
 	"context"
-	"fmt"
+	"slices"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -38,7 +39,7 @@ func (o *owner) SendBudgetAlert(context.Context, domain.BudgetAlert) error {
 // listed is what the payment service's API would answer.
 type listed []domain.Transfer
 
-func (l *listed) Since(context.Context, string, time.Time) ([]domain.Transfer, error) { return *l, nil }
+func (l *listed) Since(context.Context, time.Time) ([]domain.Transfer, error) { return *l, nil }
 
 func (s stack) order(user uuid.UUID, pack string) app.OrderView {
 	s.t.Helper()
@@ -140,39 +141,104 @@ func TestTransfer_WebhookAndReconciliationInBothOrders(t *testing.T) {
 	s.booksAgree()
 }
 
-// Whoever loses a real payment loses a customer, so only what is surely the
-// same transfer is taken for one.
-func TestTransfer_DifferentOnesAreNeverMerged(t *testing.T) {
+// Whoever loses a real payment loses a customer, and whoever counts one twice
+// loses money. Each case: some reports, the credits they give together, and how
+// many wait for the owner.
+func TestTransfer_SameOrNot(t *testing.T) {
 	s := newStack(t, pgtest.New(t))
 	next := 0
-	for name, change := range map[string]func(first, second *domain.Transfer, otherCode string){
-		"another reference": func(_, second *domain.Transfer, _ string) { second.Reference = "FT-other" },
-		"no reference":      func(first, second *domain.Transfer, _ string) { first.Reference, second.Reference = "", "" },
-		"blank reference":   func(first, second *domain.Transfer, _ string) { first.Reference, second.Reference = " ", " " },
-		"another order, but the bank reuses the reference": func(_, second *domain.Transfer, code string) { second.Content = code },
-		"two reports of the webhook with one reference":    func(first, _ *domain.Transfer, _ string) { first.Source = domain.SourceWebhook },
-	} {
-		for _, atOnce := range []bool{false, true} {
-			id := s.user(0)
-			o, other := s.order(id, "small"), s.order(s.user(0), "small")
-			next += 2
-			reference := fmt.Sprintf("FT%d", next)
-			first := transferOf(domain.SourceAPI, strconv.Itoa(next), 25_000, o.Code, reference)
-			second := transferOf(domain.SourceWebhook, strconv.Itoa(next+1), 25_000, o.Code, reference)
-			change(&first, &second, other.Code)
-			before := s.number(`SELECT COALESCE(sum(paid_balance), 0) FROM credit_accounts`)
-			both := []domain.Transfer{first, second}
-			if atOnce {
-				noErrors(t, together(2, func(i int) error { return s.HandleTransfer(context.Background(), both[i]) }))
-			} else {
-				noErrors(t, []error{s.HandleTransfer(t.Context(), first), s.HandleTransfer(t.Context(), second)})
+	const web, api = domain.SourceWebhook, domain.SourceAPI
+	for name, tc := range map[string]struct {
+		// a and b are orders of two people; id makes an id of its own.
+		reports            func(id func(int) string, a, b string) []domain.Transfer
+		credits, attention int64
+	}{
+		"a short reference for two payments, all reported by both": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{
+				transferOf(web, id(1), 25_000, a, "01"), transferOf(web, id(2), 25_000, a, "01"),
+				transferOf(api, id(3), 25_000, a, "01"), transferOf(api, id(4), 25_000, a, "01"),
 			}
-			if n := s.number(`SELECT COALESCE(sum(paid_balance), 0) FROM credit_accounts`) - before; n != 60 {
-				t.Errorf("%s, at once %v: %d credits, want 60", name, atOnce, n)
+		}, 60, 0},
+		"a short reference for payments of two people": {func(id func(int) string, a, b string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "01"), transferOf(api, id(2), 25_000, b, "01")}
+		}, 60, 0},
+		"one row for two of the other source": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "01"), transferOf(api, id(2), 25_000, a, "01"), transferOf(api, id(3), 25_000, a, "01")}
+		}, 60, 0},
+		"one id for different transfers of the two sources": {func(id func(int) string, a, b string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(api, id(1), 25_000, b, "R2")}
+		}, 60, 0},
+		"one id for different transfers of one source": {func(id func(int) string, a, b string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(web, id(1), 25_000, b, "R2")}
+		}, 30, 1},
+		"a reference used again months later by a stranger": {func(id func(int) string, a, b string) []domain.Transfer {
+			old := transferOf(web, id(1), 25_000, "khong co ma", "01")
+			old.OccurredAt = old.OccurredAt.AddDate(0, -3, 0)
+			return []domain.Transfer{old, transferOf(api, id(2), 25_000, b, "01")}
+		}, 30, 1},
+		"the same reference and order at another time": {func(id func(int) string, a, _ string) []domain.Transfer {
+			later := transferOf(api, id(2), 25_000, a, "01")
+			later.OccurredAt = later.OccurredAt.Add(time.Hour)
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "01"), later}
+		}, 30, 1},
+		"no reference on both sides": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, ""), transferOf(api, id(1), 25_000, a, " ")}
+		}, 30, 1},
+		"no reference on one side": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(api, id(1), 25_000, a, "")}
+		}, 30, 1},
+		"no reference and two reports of the webhook": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, ""), transferOf(web, id(2), 25_000, a, "")}
+		}, 60, 0},
+	} {
+		for _, how := range []string{"in order", "the other way round", "at once"} {
+			for range map[bool]int{true: 10, false: 1}[how == "at once"] {
+				next += 10
+				a, b := s.order(s.user(0), "small"), s.order(s.user(0), "small")
+				reports := tc.reports(func(n int) string { return strconv.Itoa(next + n) }, a.Code, b.Code)
+				if how == "the other way round" {
+					slices.Reverse(reports)
+				}
+				const sumPaid, countWaiting = `SELECT COALESCE(sum(paid_balance), 0) FROM credit_accounts`, `SELECT count(*) FROM bank_transactions WHERE state = 'attention'`
+				creditsBefore, waitingBefore := s.number(sumPaid), s.number(countWaiting)
+				if how == "at once" {
+					noErrors(t, together(2*len(reports), func(i int) error { return s.HandleTransfer(context.Background(), reports[i%len(reports)]) }))
+				}
+				for range 2 {
+					for _, r := range reports {
+						noErrors(t, []error{s.HandleTransfer(t.Context(), r)})
+					}
+				}
+				gave, waits := s.number(sumPaid)-creditsBefore, s.number(countWaiting)-waitingBefore
+				if gave != tc.credits || waits != tc.attention {
+					t.Errorf("%s, %s: %d credits and %d waiting, want %d and %d", name, how, gave, waits, tc.credits, tc.attention)
+				}
 			}
 		}
 	}
 	s.booksAgree()
+}
+
+func TestTransfer_UnreadableIsStoredOnce(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	id := s.user(0)
+	o := s.order(id, "small")
+	broken := domain.Transfer{
+		Provider: "sepay", ID: domain.MadeUpID("abc"), Source: domain.SourceWebhook, Incoming: true, Content: o.Code,
+		Reference: strings.Repeat("é", 5_000), Unreadable: "id, transferAmount",
+	}
+	noErrors(t, together(6, func(int) error { return s.HandleTransfer(context.Background(), broken) }))
+	if n := s.number(`SELECT count(*) FROM bank_transactions WHERE attention_reason = 'unreadable' AND order_id = $1 AND amount_vnd = 0`, o.ID); n != 1 || s.mailbox.attention.Load() != 1 {
+		t.Fatalf("%d rows, %d mails", n, s.mailbox.attention.Load())
+	}
+	// The list may tell the same payment properly. The owner decides.
+	*s.api = listed{transferOf(domain.SourceAPI, "5", 25_000, o.Code, "R5")}
+	if n, err := s.Reconcile(t.Context(), time.Now()); err != nil || n != 1 {
+		t.Fatalf("Reconcile = %d, %v", n, err)
+	}
+	if n := s.number(`SELECT count(*) FROM bank_transactions WHERE state = 'attention'`); s.paid(id) != 30*(2-n) {
+		t.Fatalf("balance %d with %d waiting", s.paid(id), n)
+	}
 }
 
 func TestTransfer_WhatIsStored(t *testing.T) {

@@ -13,10 +13,9 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const addBankTransaction = `-- name: AddBankTransaction :execrows
+const addBankTransaction = `-- name: AddBankTransaction :exec
 INSERT INTO bank_transactions (id, provider, provider_tx_id, source, account, amount_vnd, content, reference, order_id, state, occurred_at, created_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'attention', $10, $11)
-ON CONFLICT (provider, provider_tx_id) DO NOTHING
 `
 
 type AddBankTransactionParams struct {
@@ -33,10 +32,8 @@ type AddBankTransactionParams struct {
 	CreatedAt    time.Time
 }
 
-// Needs LockTransfer and IsTransferKnownElsewhere first when there is a
-// reference. The same id waits for the other transaction, then inserts nothing.
-func (q *Queries) AddBankTransaction(ctx context.Context, arg AddBankTransactionParams) (int64, error) {
-	result, err := q.db.Exec(ctx, addBankTransaction,
+func (q *Queries) AddBankTransaction(ctx context.Context, arg AddBankTransactionParams) error {
+	_, err := q.db.Exec(ctx, addBankTransaction,
 		arg.ID,
 		arg.Provider,
 		arg.ProviderTxID,
@@ -49,10 +46,7 @@ func (q *Queries) AddBankTransaction(ctx context.Context, arg AddBankTransaction
 		arg.OccurredAt,
 		arg.CreatedAt,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	return err
 }
 
 const addCreditEntry = `-- name: AddCreditEntry :execrows
@@ -464,7 +458,8 @@ func (q *Queries) GetCreditAccountForUpdate(ctx context.Context, userID uuid.UUI
 
 const getCreditOrder = `-- name: GetCreditOrder :one
 SELECT o.id, o.user_id, o.code, o.pack, o.price_vnd, o.credits, o.created_at, o.paid_at,
-       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'), 0)::bigint AS received_vnd,
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'
+                 AND NOT (t.state = 'attention' AND t.attention_reason = 'possible_repeat')), 0)::bigint AS received_vnd,
        COALESCE((SELECT sum(t.credits_granted) FROM bank_transactions t WHERE t.order_id = o.id), 0)::bigint AS received_credits
 FROM credit_orders o
 WHERE o.id = $1::uuid
@@ -482,7 +477,8 @@ type GetCreditOrderRow struct {
 	ReceivedCredits int64
 }
 
-// With what all transfers for it brought. Money paid back does not count.
+// With what all transfers for it brought. Money paid back does not count, nor
+// what may be a second report of the same money.
 func (q *Queries) GetCreditOrder(ctx context.Context, arg GetCreditOrderParams) (GetCreditOrderRow, error) {
 	row := q.db.QueryRow(ctx, getCreditOrder, arg.ID, arg.UserID)
 	var i GetCreditOrderRow
@@ -499,42 +495,6 @@ func (q *Queries) GetCreditOrder(ctx context.Context, arg GetCreditOrderParams) 
 		&i.ReceivedCredits,
 	)
 	return i, err
-}
-
-const isTransferKnownElsewhere = `-- name: IsTransferKnownElsewhere :one
-SELECT EXISTS (
-    SELECT 1 FROM bank_transactions
-    WHERE provider = $1::text
-      AND source <> $2::text
-      AND reference = $3::text
-      AND reference <> ''
-      AND amount_vnd = $4::bigint
-      AND account = $5::text
-      AND order_id IS NOT DISTINCT FROM $6::uuid
-)::boolean
-`
-
-type IsTransferKnownElsewhereParams struct {
-	Provider  string
-	Source    string
-	Reference string
-	AmountVnd int64
-	Account   string
-	OrderID   *uuid.UUID
-}
-
-func (q *Queries) IsTransferKnownElsewhere(ctx context.Context, arg IsTransferKnownElsewhereParams) (bool, error) {
-	row := q.db.QueryRow(ctx, isTransferKnownElsewhere,
-		arg.Provider,
-		arg.Source,
-		arg.Reference,
-		arg.AmountVnd,
-		arg.Account,
-		arg.OrderID,
-	)
-	var column_1 bool
-	err := row.Scan(&column_1)
-	return column_1, err
 }
 
 const listCreditHistory = `-- name: ListCreditHistory :many
@@ -630,6 +590,78 @@ func (q *Queries) ListCreditOrdersByCode(ctx context.Context, codes []string) ([
 	return items, nil
 }
 
+const listRelatedTransactions = `-- name: ListRelatedTransactions :many
+SELECT id, source, provider_tx_id, other_tx_id, account, amount_vnd, reference, order_id, occurred_at,
+       (COALESCE(attention_reason, '') = 'unreadable')::boolean AS unreadable
+FROM bank_transactions
+WHERE provider = $1::text
+  AND ((source = $2::text AND provider_tx_id = $3::text)
+    OR (source <> $2::text AND (
+           other_tx_id = $3::text
+        OR (reference <> '' AND reference = $4::text)
+        OR order_id = $5::uuid)))
+`
+
+type ListRelatedTransactionsParams struct {
+	Provider  string
+	Source    string
+	TxID      string
+	Reference string
+	OrderID   *uuid.UUID
+}
+
+type ListRelatedTransactionsRow struct {
+	ID           uuid.UUID
+	Source       string
+	ProviderTxID string
+	OtherTxID    *string
+	Account      string
+	AmountVnd    int64
+	Reference    string
+	OrderID      *uuid.UUID
+	OccurredAt   time.Time
+	Unreadable   bool
+}
+
+// What Compare in billing's domain needs. Run LockTransfers first, as a
+// statement of its own: this one must see what the last holder committed.
+func (q *Queries) ListRelatedTransactions(ctx context.Context, arg ListRelatedTransactionsParams) ([]ListRelatedTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, listRelatedTransactions,
+		arg.Provider,
+		arg.Source,
+		arg.TxID,
+		arg.Reference,
+		arg.OrderID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListRelatedTransactionsRow{}
+	for rows.Next() {
+		var i ListRelatedTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Source,
+			&i.ProviderTxID,
+			&i.OtherTxID,
+			&i.Account,
+			&i.AmountVnd,
+			&i.Reference,
+			&i.OrderID,
+			&i.OccurredAt,
+			&i.Unreadable,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStaleAIRequests = `-- name: ListStaleAIRequests :many
 SELECT id FROM ai_requests
 WHERE state = 'held'
@@ -710,21 +742,14 @@ func (q *Queries) ListUnnotifiedTransactions(ctx context.Context, maxRows int32)
 	return items, nil
 }
 
-const lockTransfer = `-- name: LockTransfer :exec
-SELECT pg_advisory_xact_lock(hashtextextended(
-    'bank_transfer:' || $1::text || ':' || $2::bigint::text || ':' || $3::text, 0))
+const lockTransfers = `-- name: LockTransfers :exec
+SELECT pg_advisory_xact_lock(hashtextextended('bank_transfers', 0))
 `
 
-type LockTransferParams struct {
-	Account   string
-	AmountVnd int64
-	Reference string
-}
-
-// Held until the transaction ends. Whoever adds the same transfer meanwhile,
-// under whichever id, waits here and then sees the row.
-func (q *Queries) LockTransfer(ctx context.Context, arg LockTransferParams) error {
-	_, err := q.db.Exec(ctx, lockTransfer, arg.Account, arg.AmountVnd, arg.Reference)
+// Held until the transaction ends. Transfers are few and quick to store, and one
+// can be like another in many ways, so they are taken in one after the other.
+func (q *Queries) LockTransfers(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockTransfers)
 	return err
 }
 
@@ -814,5 +839,19 @@ type SetAlertedPercentParams struct {
 
 func (q *Queries) SetAlertedPercent(ctx context.Context, arg SetAlertedPercentParams) error {
 	_, err := q.db.Exec(ctx, setAlertedPercent, arg.Month, arg.Percent)
+	return err
+}
+
+const setOtherTransactionID = `-- name: SetOtherTransactionID :exec
+UPDATE bank_transactions SET other_tx_id = $2::text WHERE id = $1
+`
+
+type SetOtherTransactionIDParams struct {
+	ID        uuid.UUID
+	OtherTxID string
+}
+
+func (q *Queries) SetOtherTransactionID(ctx context.Context, arg SetOtherTransactionIDParams) error {
+	_, err := q.db.Exec(ctx, setOtherTransactionID, arg.ID, arg.OtherTxID)
 	return err
 }

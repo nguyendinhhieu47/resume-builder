@@ -64,6 +64,7 @@ func buyer(t *testing.T, c apiClient, pool *pgxpool.Pool, email string) string {
 
 func TestRouter_BuyCredits(t *testing.T) {
 	paymentEnv(t)
+	t.Setenv("PAYMENT_BANK", "VietinBank")
 	t.Setenv("RESEND_API_KEY", "")
 	t.Setenv("EMAIL_FROM", "")
 	pool := pgtest.New(t)
@@ -119,7 +120,18 @@ func TestRouter_BuyCredits(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM bank_transactions WHERE state = 'attention' AND attention_notified_at IS NOT NULL`).Scan(&notified); err != nil || notified != 1 {
 		t.Fatalf("%d mails, %v", notified, err)
 	}
+	// Signed but not readable: stored for the owner, so SePay need not repeat it.
+	body = strings.Replace(transferBody(9, 40_000, "chuyen tien mung cuoi"), "40000", `"?"`, 1)
+	for range 2 {
+		c.call(http.MethodPost, webhookPath, "", body, http.StatusOK, signature("whsec", body)...)
+	}
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM bank_transactions WHERE provider_tx_id = '9' AND attention_reason = 'unreadable' AND attention_notified_at IS NOT NULL`).Scan(&notified); err != nil || notified != 1 {
+		t.Fatalf("%d unreadable, %v", notified, err)
+	}
 	all := logs.String()
+	if !strings.Contains(all, "SEVQR") {
+		t.Error("no warning about VietinBank")
+	}
 	if !strings.Contains(all, "route="+webhookPath) || !strings.Contains(all, "40.000đ") {
 		t.Error("the request and the development mail should be logged")
 	}
@@ -201,10 +213,10 @@ func TestRouter_MaintenanceLooksAfterCredits(t *testing.T) {
 	if got := run(http.StatusOK); got["staleHoldsReturned"] != 0.0 || got["transfersRecovered"] != 0.0 || got["attentionMailsSent"] != 0.0 {
 		t.Fatalf("second report = %v", got)
 	}
-	// An answer in another shape credits nothing and is no silent success.
-	rows = append(rows, row("3", "59000.00", order["code"]), map[string]any{"id": "4"})
+	// A row that cannot be read is no silent success, and the others count.
+	rows = append(rows, map[string]any{"id": "4"}, row("3", "59000.00", order["code"]))
 	run(http.StatusInternalServerError)
-	if got := c.call(http.MethodGet, billingAPI+"/credits", token, "", http.StatusOK); got["paid"] != 80.0 {
+	if got := c.call(http.MethodGet, billingAPI+"/credits", token, "", http.StatusOK); got["paid"] != 160.0 {
 		t.Fatalf("credits = %v", got)
 	}
 }

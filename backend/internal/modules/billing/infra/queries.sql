@@ -137,9 +137,11 @@ WHERE user_id = sqlc.arg(user_id)::uuid
   AND created_at >= sqlc.arg(since)::timestamptz;
 
 -- name: GetCreditOrder :one
--- With what all transfers for it brought. Money paid back does not count.
+-- With what all transfers for it brought. Money paid back does not count, nor
+-- what may be a second report of the same money.
 SELECT sqlc.embed(o),
-       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'), 0)::bigint AS received_vnd,
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'
+                 AND NOT (t.state = 'attention' AND t.attention_reason = 'possible_repeat')), 0)::bigint AS received_vnd,
        COALESCE((SELECT sum(t.credits_granted) FROM bank_transactions t WHERE t.order_id = o.id), 0)::bigint AS received_credits
 FROM credit_orders o
 WHERE o.id = sqlc.arg(id)::uuid
@@ -153,30 +155,30 @@ UPDATE credit_orders
 SET paid_at = COALESCE(paid_at, sqlc.arg(at)::timestamptz)
 WHERE id = $1;
 
--- name: LockTransfer :exec
--- Held until the transaction ends. Whoever adds the same transfer meanwhile,
--- under whichever id, waits here and then sees the row.
-SELECT pg_advisory_xact_lock(hashtextextended(
-    'bank_transfer:' || sqlc.arg(account)::text || ':' || sqlc.arg(amount_vnd)::bigint::text || ':' || sqlc.arg(reference)::text, 0));
+-- name: LockTransfers :exec
+-- Held until the transaction ends. Transfers are few and quick to store, and one
+-- can be like another in many ways, so they are taken in one after the other.
+SELECT pg_advisory_xact_lock(hashtextextended('bank_transfers', 0));
 
--- name: IsTransferKnownElsewhere :one
-SELECT EXISTS (
-    SELECT 1 FROM bank_transactions
-    WHERE provider = sqlc.arg(provider)::text
-      AND source <> sqlc.arg(source)::text
-      AND reference = sqlc.arg(reference)::text
-      AND reference <> ''
-      AND amount_vnd = sqlc.arg(amount_vnd)::bigint
-      AND account = sqlc.arg(account)::text
-      AND order_id IS NOT DISTINCT FROM sqlc.narg(order_id)::uuid
-)::boolean;
+-- name: ListRelatedTransactions :many
+-- What Compare in billing's domain needs. Run LockTransfers first, as a
+-- statement of its own: this one must see what the last holder committed.
+SELECT id, source, provider_tx_id, other_tx_id, account, amount_vnd, reference, order_id, occurred_at,
+       (COALESCE(attention_reason, '') = 'unreadable')::boolean AS unreadable
+FROM bank_transactions
+WHERE provider = sqlc.arg(provider)::text
+  AND ((source = sqlc.arg(source)::text AND provider_tx_id = sqlc.arg(tx_id)::text)
+    OR (source <> sqlc.arg(source)::text AND (
+           other_tx_id = sqlc.arg(tx_id)::text
+        OR (reference <> '' AND reference = sqlc.arg(reference)::text)
+        OR order_id = sqlc.narg(order_id)::uuid)));
 
--- name: AddBankTransaction :execrows
--- Needs LockTransfer and IsTransferKnownElsewhere first when there is a
--- reference. The same id waits for the other transaction, then inserts nothing.
+-- name: SetOtherTransactionID :exec
+UPDATE bank_transactions SET other_tx_id = sqlc.arg(other_tx_id)::text WHERE id = $1;
+
+-- name: AddBankTransaction :exec
 INSERT INTO bank_transactions (id, provider, provider_tx_id, source, account, amount_vnd, content, reference, order_id, state, occurred_at, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'attention', $10, $11)
-ON CONFLICT (provider, provider_tx_id) DO NOTHING;
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'attention', $10, $11);
 
 -- name: DecideBankTransaction :exec
 UPDATE bank_transactions

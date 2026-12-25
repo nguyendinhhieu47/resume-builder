@@ -51,16 +51,41 @@ var reasons = map[domain.AttentionReason][2]string{
 		"Tài khoản đặt đơn này đã bị xóa nên không cộng lượt được.",
 		"Bạn xem có cần hoàn lại tiền không nhé.",
 	},
+	domain.AttentionOtherAccount: {
+		"Khách trả tiền cho đơn này vào một tài khoản khác của bạn, không phải tài khoản bán lượt. Chưa có lượt nào được cộng.",
+		"Nếu tiền đã về, bạn có thể cộng lượt cho khách, hoặc hoàn lại tiền.",
+	},
+	domain.AttentionPossibleRepeat: {
+		"Khoản này có thể là một giao dịch đã được ghi nhận trước đó, chỉ khác vài chi tiết, nên chưa được cộng lượt.",
+		"Bạn xem sao kê ngân hàng: nếu khách chuyển hai lần thì cộng thêm lượt hoặc hoàn lại tiền, nếu chỉ một lần thì không cần làm gì.",
+	},
+	domain.AttentionIDReused: {
+		"SePay báo giao dịch này bằng một mã đã dùng cho giao dịch khác nên chưa được cộng lượt.",
+		"Bạn so với sao kê ngân hàng: nếu đây là khoản tiền riêng thì cộng lượt cho khách, hoặc hoàn lại tiền.",
+	},
+	domain.AttentionUnreadable: {
+		"SePay báo có tiền vào nhưng EzCV không đọc được hết thông tin nên chưa được cộng lượt.",
+		"Bạn mở giao dịch này ở SePay hoặc ngân hàng, và xem đơn đã có lượt chưa trước khi cộng cho khách.",
+	},
 }
+
+const unknown = "không đọc được"
 
 func (n *Notifier) SendAttention(ctx context.Context, a domain.Attention) error {
 	text, ok := reasons[a.Reason]
 	if !ok {
 		return fmt.Errorf("mail: no text for reason %q", a.Reason)
 	}
+	amount, id := vnd(a.AmountVND), a.ProviderID
+	if a.AmountVND == 0 {
+		amount = unknown
+	}
+	if domain.IsMadeUpID(id) {
+		id = unknown
+	}
 	facts := []fact{
-		{"Số tiền", vnd(a.AmountVND)},
-		{"Mã giao dịch SePay", a.ProviderID},
+		{"Số tiền", amount},
+		{"Mã giao dịch SePay", id},
 		{"Thời gian", clock(a.OccurredAt)},
 	}
 	if a.OrderCode != "" {

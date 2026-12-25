@@ -1,10 +1,8 @@
 package httpdelivery
 
 import (
-	"bytes"
 	"context"
 	"errors"
-	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -31,9 +29,6 @@ func (f *fakeWebhook) HandleTransfer(_ context.Context, t domain.Transfer) error
 }
 
 func TestWebhook(t *testing.T) {
-	logs, before := &bytes.Buffer{}, slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(before) })
 	post := func(f *fakeWebhook, body string, want int) map[string]any {
 		t.Helper()
 		return ask(t, NewWebhookHandler(f, f), http.MethodPost, "/", body, uuid.Nil, want)
@@ -49,14 +44,8 @@ func TestWebhook(t *testing.T) {
 		t.Errorf("too large = %v", got)
 	}
 	f = &fakeWebhook{readErr: errs.Unauthorized("INVALID_SIGNATURE", "no")}
-	if got := post(f, `{}`, http.StatusUnauthorized); got["code"] != "INVALID_SIGNATURE" || len(f.handled) != 0 || logs.Len() != 0 {
-		t.Errorf("unsigned = %v, logs %s", got, logs)
-	}
-	// Signed, so it is real money nobody can read: the owner must learn of it.
-	f = &fakeWebhook{readErr: errs.Validation("INVALID_TRANSFER", "unreadable amount")}
-	post(f, `{"content":"secret words"}`, http.StatusBadRequest)
-	if got := logs.String(); len(f.handled) != 0 || !strings.Contains(got, "level=ERROR") || !strings.Contains(got, "unreadable amount") || strings.Contains(got, "secret") {
-		t.Errorf("unreadable: logs %s", got)
+	if got := post(f, `{}`, http.StatusUnauthorized); got["code"] != "INVALID_SIGNATURE" || len(f.handled) != 0 {
+		t.Errorf("unsigned = %v", got)
 	}
 	// Whatever kind of error it is, SePay has to try again.
 	for _, err := range []error{errors.New("commit"), errs.Internal("DB", "db", nil), errs.NotFound("GONE", "gone")} {

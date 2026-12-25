@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
@@ -16,7 +18,9 @@ import (
 const (
 	listURL     = "https://my.sepay.vn/userapi/transactions/list"
 	listTimeout = 10 * time.Second
-	// SePay lists 5,000 transactions at most, each well below 1 KB.
+	// maxListRows is the most SePay lists in one answer.
+	maxListRows = 5000
+	// Each row is well below 1 KB.
 	maxListBytes = 8 << 20
 )
 
@@ -41,36 +45,17 @@ func NewClient(token string) *Client {
 	}
 }
 
-type listBody struct {
-	Transactions *[]struct {
-		ID              json.Number `json:"id"`
-		AccountNumber   string      `json:"account_number"`
-		SubAccount      string      `json:"sub_account"`
-		TransactionDate string      `json:"transaction_date"`
-		AmountIn        json.Number `json:"amount_in"`
-		Content         string      `json:"transaction_content"`
-		ReferenceNumber string      `json:"reference_number"`
-	} `json:"transactions"`
+var listNames = fieldNames{
+	id: "id", account: "account_number", subAccount: "sub_account", amount: "amount_in",
+	time: "transaction_date", content: "transaction_content", reference: "reference_number",
 }
 
-// Since lists the transfers on an account. One that cannot be read makes the
-// whole list an error. SePay filters by the main account number, so a virtual
-// one finds nothing: then the transfers of all accounts come back, and the
-// caller picks its own.
-func (c *Client) Since(ctx context.Context, account string, from time.Time) ([]domain.Transfer, error) {
-	query := url.Values{
-		"account_number":       {account},
-		"transaction_date_min": {domain.InVietnam(from).Format(timeLayout)},
-	}
-	transfers, err := c.list(ctx, query)
-	if err != nil || len(transfers) > 0 {
-		return transfers, err
-	}
-	query.Del("account_number")
-	return c.list(ctx, query)
-}
-
-func (c *Client) list(ctx context.Context, query url.Values) ([]domain.Transfer, error) {
+// Since lists the transfers of all accounts: money for an order may have gone to
+// the wrong one, and SePay's filter does not know virtual account numbers. When
+// the list is as long as SePay makes it, some may be missing: then an error
+// comes with it.
+func (c *Client) Since(ctx context.Context, from time.Time) ([]domain.Transfer, error) {
+	query := url.Values{"transaction_date_min": {domain.InVietnam(from).Format(timeLayout)}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.url+"?"+query.Encode(), http.NoBody)
 	if err != nil {
 		return nil, errors.New("sepay: bad address")
@@ -88,20 +73,31 @@ func (c *Client) list(ctx context.Context, query url.Values) ([]domain.Transfer,
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("sepay: status %d", resp.StatusCode)
 	}
-	var body listBody
+	var body struct {
+		Transactions *[]json.RawMessage `json:"transactions"`
+	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxListBytes)).Decode(&body); err != nil || body.Transactions == nil {
 		return nil, errors.New("sepay: the answer is not a list of transactions")
 	}
 	transfers := make([]domain.Transfer, 0, len(*body.Transactions))
-	for i, r := range *body.Transactions {
-		t, err := transfer(r.ID, r.AccountNumber, r.AmountIn, r.TransactionDate)
-		if err != nil {
-			return nil, fmt.Errorf("sepay: transaction %d of the list: %w", i+1, err)
-		}
-		t.Source, t.SubAccount, t.Content, t.Reference = domain.SourceAPI, r.SubAccount, r.Content, r.ReferenceNumber
-		// An outgoing transfer brings nothing in.
-		t.Incoming = t.AmountVND > 0
-		transfers = append(transfers, t)
+	for i, row := range *body.Transactions {
+		transfers = append(transfers, listed(row, i+1))
+	}
+	if len(transfers) >= maxListRows {
+		return transfers, fmt.Errorf("sepay: the list has %d transactions, its maximum; some may be missing", len(transfers))
 	}
 	return transfers, nil
+}
+
+func listed(row []byte, position int) domain.Transfer {
+	f := newFields(row)
+	t := f.transfer(listNames)
+	t.Source = domain.SourceAPI
+	// An outgoing transfer brings nothing in, whatever else is wrong with it.
+	out, err := wholeVND(f.number("amount_out"))
+	t.Incoming = t.AmountVND > 0 || (slices.Contains(f.bad, listNames.amount) && (err != nil || out == 0))
+	if len(f.bad) > 0 {
+		t.Unreadable = fmt.Sprintf("transaction %d (%s)", position, strings.Join(f.bad, ", "))
+	}
+	return t
 }

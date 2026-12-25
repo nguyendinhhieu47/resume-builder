@@ -27,27 +27,46 @@ func (r *PostgresTransactionRepo) queries(ctx context.Context) *sqlcgen.Queries 
 	return sqlcgen.New(postgres.Executor(ctx, r.pool))
 }
 
-// Add must run in a transaction: its lock on the transfer ends with that.
-func (r *PostgresTransactionRepo) Add(ctx context.Context, t domain.BankTransaction) (bool, error) {
+// Related must run in a transaction: its lock on transfers ends with that.
+func (r *PostgresTransactionRepo) Related(ctx context.Context, t domain.Transfer, orderID *uuid.UUID) ([]domain.StoredTransfer, error) {
 	failed := func(err error) error {
-		return errs.Internal("DB_ADD_TRANSFER", "Failed to store the transfer", err)
+		return errs.Internal("DB_LIST_TRANSFERS", "Failed to read the transfers", err)
 	}
 	q := r.queries(ctx)
-	if t.Reference != "" {
-		if err := q.LockTransfer(ctx, sqlcgen.LockTransferParams{Account: t.Account, AmountVnd: t.AmountVND, Reference: t.Reference}); err != nil {
-			return false, failed(err)
+	if err := q.LockTransfers(ctx); err != nil {
+		return nil, failed(err)
+	}
+	rows, err := q.ListRelatedTransactions(ctx, sqlcgen.ListRelatedTransactionsParams{
+		Provider: t.Provider, Source: string(t.Source), TxID: t.ID, Reference: t.Reference, OrderID: orderID,
+	})
+	if err != nil {
+		return nil, failed(err)
+	}
+	list := make([]domain.StoredTransfer, len(rows))
+	for i, row := range rows {
+		list[i] = domain.StoredTransfer{RowID: row.ID, OrderID: row.OrderID, Transfer: domain.Transfer{
+			Provider: t.Provider, ID: row.ProviderTxID, Source: domain.TransferSource(row.Source), Account: row.Account,
+			Incoming: true, AmountVND: row.AmountVnd, Reference: row.Reference, OccurredAt: row.OccurredAt,
+		}}
+		if row.OtherTxID != nil {
+			list[i].OtherID = *row.OtherTxID
 		}
-		known, err := q.IsTransferKnownElsewhere(ctx, sqlcgen.IsTransferKnownElsewhereParams{
-			Provider: t.Provider, Source: string(t.Source), Reference: t.Reference, AmountVnd: t.AmountVND, Account: t.Account, OrderID: t.OrderID,
-		})
-		if err != nil {
-			return false, failed(err)
-		}
-		if known {
-			return false, nil
+		if row.Unreadable {
+			list[i].Unreadable = "a stored field"
 		}
 	}
-	n, err := q.AddBankTransaction(ctx, sqlcgen.AddBankTransactionParams{
+	return list, nil
+}
+
+func (r *PostgresTransactionRepo) SetOtherID(ctx context.Context, id uuid.UUID, otherID string) error {
+	if err := r.queries(ctx).SetOtherTransactionID(ctx, sqlcgen.SetOtherTransactionIDParams{ID: id, OtherTxID: otherID}); err != nil {
+		return errs.Internal("DB_CHANGE_TRANSFER", "Failed to change the transfer", err)
+	}
+	return nil
+}
+
+func (r *PostgresTransactionRepo) Add(ctx context.Context, t domain.BankTransaction) error {
+	err := r.queries(ctx).AddBankTransaction(ctx, sqlcgen.AddBankTransactionParams{
 		ID:           t.ID,
 		Provider:     t.Provider,
 		ProviderTxID: t.Transfer.ID,
@@ -61,9 +80,9 @@ func (r *PostgresTransactionRepo) Add(ctx context.Context, t domain.BankTransact
 		CreatedAt:    t.CreatedAt,
 	})
 	if err != nil {
-		return false, failed(err)
+		return errs.Internal("DB_ADD_TRANSFER", "Failed to store the transfer", err)
 	}
-	return n == 1, nil
+	return nil
 }
 
 func (r *PostgresTransactionRepo) Decide(ctx context.Context, id uuid.UUID, v domain.Verdict) error {

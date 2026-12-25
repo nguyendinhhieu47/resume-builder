@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"log/slog"
 	"net/http"
 
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
@@ -15,7 +14,8 @@ import (
 const maxWebhookBytes = 64 << 10
 
 // transferReader checks that the payment service sent the body, and reads it.
-// Unauthorized means that it did not.
+// Its only error means that it did not: what a genuine body lacks is said in
+// the transfer, for the service to deal with.
 type transferReader interface {
 	Read(header http.Header, body []byte) (domain.Transfer, error)
 }
@@ -43,10 +43,6 @@ func NewWebhookHandler(reader transferReader, service transferService) http.Hand
 		}
 		transfer, err := reader.Read(r.Header, body)
 		if err != nil {
-			if !errs.IsKind(err, errs.KindUnauthorized) {
-				// It is genuine, so it may be money that nobody will count.
-				slog.ErrorContext(r.Context(), "a signed bank transfer could not be read", "traceId", httpx.TraceID(r), "err", err)
-			}
 			httpx.WriteError(w, r, err)
 			return
 		}

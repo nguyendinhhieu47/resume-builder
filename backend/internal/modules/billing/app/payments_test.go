@@ -4,7 +4,10 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -203,11 +206,11 @@ func TestTransfer_AccountDeleted(t *testing.T) {
 	}
 }
 
-func TestTransfer_IgnoresWhatIsNotOurs(t *testing.T) {
+func TestTransfer_NotOurs(t *testing.T) {
 	b := newBench(t)
 	id := b.person(0, 0)
 	o := b.buy(id, "small")
-	out, elsewhere := b.transfer("1", 25_000, o.Code), b.transfer("2", 25_000, o.Code)
+	out, elsewhere := b.transfer("1", 25_000, o.Code), b.transfer("2", 25_000, "EZCVAAAABBBB")
 	out.Incoming = false
 	elsewhere.Account = "999"
 	for _, tr := range []domain.Transfer{out, elsewhere, b.transfer("3", 0, o.Code)} {
@@ -216,11 +219,81 @@ func TestTransfer_IgnoresWhatIsNotOurs(t *testing.T) {
 	if len(b.store.transfers) != 0 || b.paid(id) != 0 || len(b.owner.attention) != 0 {
 		t.Fatalf("stored %+v", b.store.transfers)
 	}
-	virtual := elsewhere
-	virtual.SubAccount = "0123456789"
+
+	// The buyer picked the wrong one of the owner's accounts.
+	elsewhere.Content = o.Code
+	for range 2 {
+		b.receive(elsewhere)
+		got := b.lastTransfer(1, domain.TransactionAttention, domain.Verdict{Reason: domain.AttentionOtherAccount})
+		if got.Account != "999" || got.OrderID == nil || *got.OrderID != o.ID {
+			t.Fatalf("transfer = %+v", got)
+		}
+	}
+	if len(b.owner.attention) != 1 || b.owner.attention[0].OrderCode != o.Code || b.paid(id) != 0 {
+		t.Fatalf("mails = %+v, balance %d", b.owner.attention, b.paid(id))
+	}
+
+	virtual := b.transfer("4", 25_000, o.Code)
+	virtual.Account, virtual.SubAccount = "999", "0123456789"
 	b.receive(virtual)
-	if got := b.lastTransfer(1, domain.TransactionCredited, domain.Verdict{Credits: 30}); got.Account != "0123456789" {
+	if got := b.lastTransfer(2, domain.TransactionCredited, domain.Verdict{Credits: 30}); got.Account != "0123456789" {
 		t.Fatalf("account = %q", got.Account)
+	}
+}
+
+func TestTransfer_Unreadable(t *testing.T) {
+	logs := captureLogs(t)
+	b := newBench(t)
+	id := b.person(0, 0)
+	o := b.buy(id, "small")
+	attention := domain.Verdict{Reason: domain.AttentionUnreadable}
+
+	noAmount := b.transfer("7", 0, o.Code)
+	noAmount.Unreadable, noAmount.OccurredAt = "transferAmount, transactionDate", time.Time{}
+	nothing := domain.Transfer{Provider: "sepay", ID: domain.MadeUpID("abc"), Source: domain.SourceWebhook, Incoming: true, Unreadable: "everything"}
+	for i, tr := range []domain.Transfer{noAmount, nothing} {
+		b.receive(tr)
+		b.receive(tr)
+		if got := b.lastTransfer(i+1, domain.TransactionAttention, attention); got.Account != "0123456789" || !got.OccurredAt.Equal(b.clock) {
+			t.Fatalf("transfer = %+v", got)
+		}
+	}
+	if b.paid(id) != 0 || len(b.owner.attention) != 2 || b.owner.attention[0].ProviderID != "7" || b.owner.attention[0].OrderCode != o.Code {
+		t.Fatalf("balance %d, mails %+v", b.paid(id), b.owner.attention)
+	}
+	if got := logs.String(); !containsAll(got, "level=ERROR", "transferAmount") || strings.Contains(got, o.Code) {
+		t.Fatalf("logs = %s", got)
+	}
+
+	// Another account and no order: nothing to look at. Outgoing: neither.
+	elsewhere, out := noAmount, noAmount
+	elsewhere.ID, elsewhere.Account, elsewhere.Content = "8", "999", "?"
+	out.ID, out.Incoming = "9", false
+	b.receive(elsewhere)
+	b.receive(out)
+	b.lastTransfer(2, domain.TransactionAttention, attention)
+
+	// Not stored is an error, so that it is sent again.
+	b.store.failAdd = errors.New("down")
+	noAmount.ID = "10"
+	if err := b.HandleTransfer(t.Context(), noAmount); err == nil {
+		t.Fatal("no error although nothing was stored")
+	}
+}
+
+// An order keeps the price and credits it was made with.
+func TestTransfer_PackChangedSinceTheOrder(t *testing.T) {
+	b := newBench(t)
+	id := b.person(0, 0)
+	o := b.store.orders[b.buy(id, "small").ID]
+	o.PriceVND, o.Credits = 19_000, 41
+	b.store.orders[o.ID] = o
+	b.receive(b.transfer("7", 19_000, o.Code))
+	b.lastTransfer(1, domain.TransactionCredited, domain.Verdict{Credits: 41})
+	b.receive(b.transfer("8", 25_000, o.Code))
+	b.lastTransfer(2, domain.TransactionAttention, domain.Verdict{Credits: 41, Reason: domain.AttentionExcess})
+	if b.paid(id) != 82 {
+		t.Fatalf("balance = %d", b.paid(id))
 	}
 }
 
@@ -286,6 +359,84 @@ func TestAttentionMail(t *testing.T) {
 	}
 }
 
+func TestAttentionMail_OneFailsTheOthersGo(t *testing.T) {
+	b := newBench(t)
+	o := b.buy(b.person(0, 0), "small")
+	b.owner.err = errors.New("down")
+	for _, id := range []string{"1", "2", "3"} {
+		b.receive(b.transfer(id, 1_000, o.Code))
+	}
+	b.owner.err, b.owner.failing = nil, "1"
+	if n, err := b.NotifyAttention(t.Context()); err == nil || n != 2 || len(b.owner.attention) != 2 {
+		t.Fatalf("NotifyAttention = %d, %v", n, err)
+	}
+	b.owner.failing = ""
+	if n, err := b.NotifyAttention(t.Context()); err != nil || n != 1 || b.owner.attention[2].ProviderID != "1" {
+		t.Fatalf("NotifyAttention = %d, %v", n, err)
+	}
+}
+
+// Every mail hangs. The run stops in time for the budget alert after it.
+func TestAttentionMail_RunHasATimeLimit(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newBench(t)
+		o := b.buy(b.person(0, 0), "small")
+		b.owner.disabled = true
+		for i := range 30 {
+			b.receive(b.transfer(strconv.Itoa(i+1), 1_000, o.Code))
+		}
+		b.owner.disabled, b.owner.err = false, errors.New("timeout")
+		b.owner.onSend = func(ctx context.Context) { <-ctx.Done() }
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		start := time.Now()
+		if n, err := b.NotifyAttention(ctx); err == nil || n != 0 {
+			t.Fatalf("NotifyAttention = %d, %v", n, err)
+		}
+		if took := time.Since(start); took > 20*time.Second || ctx.Err() != nil {
+			t.Fatalf("it took %v", took)
+		}
+	})
+}
+
+// The five seconds begin when the report comes in, not when it is stored.
+func TestAttentionMail_SlowStorageCounts(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		b := newBench(t)
+		o := b.buy(b.person(0, 0), "small")
+		b.owner.err = errors.New("timeout")
+		b.owner.onSend = func(ctx context.Context) { <-ctx.Done() }
+		for i, slow := range []time.Duration{0, 3 * time.Second, 7 * time.Second} {
+			b.store.addTakes = slow
+			start := time.Now()
+			b.receive(b.transfer(strconv.Itoa(i+1), 1_000, o.Code))
+			if took, most := time.Since(start), max(slow, 5*time.Second); took > most {
+				t.Errorf("storing took %v: the answer took %v", slow, took)
+			}
+		}
+	})
+}
+
+// The payment service hung up. The money is stored, so the mail goes out too.
+func TestAttentionMail_SurvivesACancelledRequest(t *testing.T) {
+	b := newBench(t)
+	o := b.buy(b.person(0, 0), "small")
+	ctx, cancel := context.WithCancel(t.Context())
+	b.store.onCommit = cancel
+	b.owner.onSend = func(mail context.Context) {
+		if ctx.Err() == nil || mail.Err() != nil {
+			t.Errorf("request: %v, mail: %v", ctx.Err(), mail.Err())
+		}
+	}
+	if err := b.HandleTransfer(ctx, b.transfer("7", 1_000, o.Code)); err != nil {
+		t.Fatal(err)
+	}
+	b.store.onCommit = nil
+	if len(b.owner.attention) != 1 || b.store.transfers[0].notifiedAt == nil {
+		t.Fatalf("mails = %+v", b.owner.attention)
+	}
+}
+
 func TestReconcile(t *testing.T) {
 	b := newBench(t)
 	id := b.person(0, 0)
@@ -306,8 +457,8 @@ func TestReconcile(t *testing.T) {
 	if err != nil || n != 2 || b.paid(id) != 90 || len(b.store.transfers) != 4 {
 		t.Fatalf("Reconcile = %d, %v; balance %d, %d transfers", n, err, b.paid(id), len(b.store.transfers))
 	}
-	if b.list.gotAccount != "0123456789" || !b.list.gotFrom.Equal(b.clock.AddDate(0, 0, -3)) {
-		t.Fatalf("asked for %s from %v", b.list.gotAccount, b.list.gotFrom)
+	if !b.list.gotFrom.Equal(b.clock.AddDate(0, 0, -3)) {
+		t.Fatalf("asked from %v", b.list.gotFrom)
 	}
 	// The mail is left to the next step of the job.
 	if len(b.owner.attention) != 0 {
@@ -317,9 +468,9 @@ func TestReconcile(t *testing.T) {
 		t.Fatalf("again = %d, %v", n, err)
 	}
 	// The webhook comes after all, with an id of its own.
-	b.receive(b.transfer("3", 25_000, o.Code))
 	late := b.transfer("77", 25_000, o.Code)
 	late.Reference = "FT3"
+	b.receive(late)
 	b.receive(late)
 	if b.paid(id) != 90 {
 		t.Fatalf("balance = %d", b.paid(id))
@@ -330,23 +481,95 @@ func TestReconcile(t *testing.T) {
 	if n, err := b.Reconcile(t.Context(), b.clock); err == nil || n != 0 {
 		t.Fatalf("Reconcile = %d, %v", n, err)
 	}
+	// What came of a list counts, and so does what is wrong with it.
+	bad, elsewhere, outgoing := api(b.transfer("", 0, o.Code), ""), api(b.transfer("91", 0, "?"), "91"), api(b.transfer("92", 0, o.Code), "92")
+	bad.Unreadable = "transaction 1 (id)"
+	elsewhere.Unreadable, elsewhere.Account = "transaction 2 (amount_in)", "999"
+	outgoing.Unreadable, outgoing.Incoming = "transaction 3 (id)", false
+	otherOrder := elsewhere
+	otherOrder.Unreadable, otherOrder.Content = "transaction 4 (amount_in)", o.Code
+	b.list.transfers = []domain.Transfer{bad, elsewhere, outgoing, otherOrder, api(b.transfer("90", 25_000, o.Code), "90")}
+	b.list.err = errors.New("the list is full")
+	n, err = b.Reconcile(t.Context(), b.clock)
+	if err == nil || n != 1 || b.paid(id) != 120 {
+		t.Fatalf("Reconcile = %d, %v; balance %d", n, err, b.paid(id))
+	}
+	if got := err.Error(); !containsAll(got, "the list is full", "2 listed transfers", "transaction 1 (id)", "transaction 4 (amount_in)") ||
+		strings.Contains(got, "transaction 2") || strings.Contains(got, "transaction 3") || strings.Contains(got, o.Code) {
+		t.Fatalf("error = %v", err)
+	}
 	b.TransferList = nil
 	if n, err := b.Reconcile(t.Context(), b.clock); err != nil || n != 0 {
 		t.Fatalf("without a token = %d, %v", n, err)
 	}
 }
 
-func TestTransfers_WithoutReferenceAreNeverMerged(t *testing.T) {
+// What the two sources say about one order, whichever comes first.
+func TestTransfer_FromBothSources(t *testing.T) {
+	for name, tc := range map[string]struct {
+		change         func(second *domain.Transfer)
+		credits, count int
+		reason         domain.AttentionReason
+	}{
+		"the same":             {func(*domain.Transfer) {}, 30, 1, ""},
+		"another id":           {func(tr *domain.Transfer) { tr.ID = "1007" }, 30, 1, ""},
+		"another reference":    {func(tr *domain.Transfer) { tr.Reference = "FT8" }, 60, 2, ""},
+		"another time":         {func(tr *domain.Transfer) { tr.OccurredAt = tr.OccurredAt.Add(time.Hour) }, 30, 2, domain.AttentionPossibleRepeat},
+		"no reference":         {func(tr *domain.Transfer) { tr.Reference = " " }, 30, 2, domain.AttentionPossibleRepeat},
+		"another amount":       {func(tr *domain.Transfer) { tr.AmountVND = 26_000 }, 60, 2, domain.AttentionExcess},
+		"nothing but the code": {func(tr *domain.Transfer) { tr.ID, tr.Reference = "8", "" }, 30, 2, domain.AttentionPossibleRepeat},
+	} {
+		for _, webhookFirst := range []bool{true, false} {
+			b := newBench(t)
+			id := b.person(0, 0)
+			o := b.buy(id, "small")
+			first, second := b.transfer("7", 25_000, o.Code), b.transfer("7", 25_000, o.Code)
+			tc.change(&second)
+			if webhookFirst {
+				second.Source = domain.SourceAPI
+			} else {
+				first.Source = domain.SourceAPI
+			}
+			for range 2 {
+				b.receive(first)
+				b.receive(second)
+			}
+			if b.paid(id) != tc.credits || len(b.store.transfers) != tc.count || b.store.transfers[tc.count-1].Reason != tc.reason {
+				t.Errorf("%s, webhook first %v: balance %d, transfers %+v", name, webhookFirst, b.paid(id), b.store.transfers)
+			}
+			want := first.AmountVND
+			if tc.credits == 60 {
+				want += second.AmountVND
+			}
+			if v := b.order(id, o.ID); v.ReceivedVND != want {
+				t.Errorf("%s: received %d, want %d", name, v.ReceivedVND, want)
+			}
+		}
+	}
+}
+
+func TestTransfer_IDUsedForAnother(t *testing.T) {
+	logs := captureLogs(t)
 	b := newBench(t)
 	id := b.person(0, 0)
 	o := b.buy(id, "small")
-	first, second := b.transfer("1", 25_000, o.Code), b.transfer("2", 25_000, o.Code)
-	first.Reference, second.Reference = "", " "
-	second.Source = domain.SourceAPI
-	b.receive(first)
-	b.receive(second)
-	if b.paid(id) != 60 {
-		t.Fatalf("balance = %d", b.paid(id))
+	b.receive(b.transfer("7", 25_000, o.Code))
+	for i, change := range []func(*domain.Transfer){
+		func(tr *domain.Transfer) { tr.AmountVND = 59_000 },
+		func(tr *domain.Transfer) { tr.Reference = "FT8" },
+	} {
+		other := b.transfer("7", 25_000, o.Code)
+		change(&other)
+		for range 3 {
+			b.receive(other)
+		}
+		b.lastTransfer(i+2, domain.TransactionAttention, domain.Verdict{Reason: domain.AttentionIDReused})
+	}
+	if b.paid(id) != 30 || len(b.owner.attention) != 2 {
+		t.Fatalf("balance %d, %d mails", b.paid(id), len(b.owner.attention))
+	}
+	if got := logs.String(); !containsAll(got, "level=ERROR", "one id for two transfers") || strings.Contains(got, o.Code) {
+		t.Fatalf("logs = %s", got)
 	}
 }
 

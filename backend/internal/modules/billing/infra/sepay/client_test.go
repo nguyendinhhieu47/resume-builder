@@ -68,7 +68,7 @@ func TestClient_ListsTransfers(t *testing.T) {
 		row(map[string]any{"id": 49683, "sub_account": "VA1", "reference_number": nil, "amount_in": "1000"}),
 		row(map[string]any{"id": "49684", "amount_in": "0.00", "amount_out": "5000.00"}),
 	))
-	got, err := c.Since(t.Context(), "0123456789", from)
+	got, err := c.Since(t.Context(), from)
 	if err != nil || len(got) != 3 {
 		t.Fatalf("Since = %+v, %v", got, err)
 	}
@@ -81,43 +81,74 @@ func TestClient_ListsTransfers(t *testing.T) {
 	if got[1].ID != "49683" || got[1].SubAccount != "VA1" || got[1].Reference != "" || got[1].AmountVND != 1000 || got[2].Incoming {
 		t.Errorf("others = %+v", got[1:])
 	}
-	if q := (*asked)[0]; q.Get("account_number") != "0123456789" || q.Get("transaction_date_min") != "2023-05-03 01:30:00" || len(q) != 2 {
+	if q := (*asked)[0]; q.Get("transaction_date_min") != "2023-05-03 01:30:00" || len(q) != 1 {
 		t.Errorf("query = %v", q)
 	}
 }
 
-// account_number is the main account. For a virtual one the list is empty, so
-// the client asks for all accounts and the service picks its own.
-func TestClient_VirtualAccount(t *testing.T) {
-	c, asked := api(t, http.StatusOK, list(), list(row(map[string]any{"sub_account": "VA1"})))
-	got, err := c.Since(t.Context(), "VA1", from)
-	if err != nil || len(got) != 1 || got[0].SubAccount != "VA1" {
-		t.Fatalf("Since = %+v, %v", got, err)
+// One bad row does not cost the others.
+func TestClient_BadRows(t *testing.T) {
+	good := row(nil)
+	for name, tc := range map[string]struct {
+		change     map[string]any
+		unreadable string
+	}{
+		"no id":           {map[string]any{"id": nil}, "id"},
+		"no amount":       {map[string]any{"amount_in": nil}, "amount_in"},
+		"bad amount":      {map[string]any{"amount_in": "25,000"}, "amount_in"},
+		"part of a dong":  {map[string]any{"amount_in": "25000.50"}, "amount_in"},
+		"negative":        {map[string]any{"amount_in": "-25000.00"}, "amount_in"},
+		"both amounts":    {map[string]any{"amount_in": "?", "amount_out": "?"}, "amount_in"},
+		"bad time":        {map[string]any{"transaction_date": "05/05/2023"}, "transaction_date"},
+		"no account":      {map[string]any{"account_number": ""}, "account_number"},
+		"content missing": {map[string]any{"transaction_content": []string{"chuyen tien"}}, "transaction_content"},
+	} {
+		c, _ := api(t, http.StatusOK, list(good, row(tc.change), good))
+		got, err := c.Since(t.Context(), from)
+		if err != nil || len(got) != 3 || got[0].Unreadable != "" || got[2] != got[0] {
+			t.Fatalf("%s: %+v, %v", name, got, err)
+		}
+		if want := "transaction 2 (" + tc.unreadable + ")"; got[1].Unreadable != want || !got[1].Incoming {
+			t.Errorf("%s: %+v, want %s", name, got[1], want)
+		}
 	}
-	if q := (*asked)[1]; q.Has("account_number") || !q.Has("transaction_date_min") {
-		t.Errorf("second query = %v", q)
+	c, _ := api(t, http.StatusOK, map[string]any{"transactions": []any{"a", good}})
+	if got, err := c.Since(t.Context(), from); err != nil || len(got) != 2 || got[0].Unreadable == "" || !got[0].Incoming || got[1].Unreadable != "" {
+		t.Errorf("a row that is no object: %+v, %v", got, err)
+	}
+	c, _ = api(t, http.StatusOK, list(row(map[string]any{"amount_in": "?", "amount_out": "5000.00"})))
+	if got, err := c.Since(t.Context(), from); err != nil || got[0].Incoming {
+		t.Errorf("outgoing: %+v, %v", got, err)
+	}
+}
+
+// SePay cuts its list off without a word.
+func TestClient_FullList(t *testing.T) {
+	rows := make([]map[string]any, 5000)
+	for i := range rows {
+		rows[i] = row(map[string]any{"id": i})
+	}
+	c, _ := api(t, http.StatusOK, list(rows...))
+	if got, err := c.Since(t.Context(), from); err == nil || len(got) != 5000 {
+		t.Errorf("5000 rows: %d, %v", len(got), err)
+	}
+	c, _ = api(t, http.StatusOK, list(rows[1:]...))
+	if got, err := c.Since(t.Context(), from); err != nil || len(got) != 4999 {
+		t.Errorf("4999 rows: %d, %v", len(got), err)
 	}
 }
 
 func TestClient_WrongAnswersAreErrors(t *testing.T) {
 	good := row(nil)
 	for name, answer := range map[string]any{
-		"not JSON":        "<html>maintenance</html>",
-		"empty":           "",
-		"no list":         map[string]any{"status": 200},
-		"list is null":    map[string]any{"status": 200, "transactions": nil},
-		"another shape":   map[string]any{"status": "success", "data": []any{}},
-		"list of strings": map[string]any{"status": 200, "transactions": []any{"a"}},
-		"no id":           list(good, row(map[string]any{"id": nil})),
-		"no amount":       list(good, row(map[string]any{"amount_in": nil})),
-		"bad amount":      list(good, row(map[string]any{"amount_in": "25,000"})),
-		"part of a dong":  list(good, row(map[string]any{"amount_in": "25000.50"})),
-		"negative":        list(good, row(map[string]any{"amount_in": "-25000.00"})),
-		"bad time":        list(good, row(map[string]any{"transaction_date": "05/05/2023"})),
-		"no account":      list(good, row(map[string]any{"account_number": ""})),
+		"not JSON":      "<html>maintenance</html>",
+		"empty":         "",
+		"no list":       map[string]any{"status": 200},
+		"list is null":  map[string]any{"status": 200, "transactions": nil},
+		"another shape": map[string]any{"status": "success", "data": []any{}},
 	} {
 		c, _ := api(t, http.StatusOK, answer)
-		got, err := c.Since(t.Context(), "0123456789", from)
+		got, err := c.Since(t.Context(), from)
 		if err == nil || len(got) != 0 {
 			t.Errorf("%s: %+v, %v", name, got, err)
 			continue
@@ -130,13 +161,13 @@ func TestClient_WrongAnswersAreErrors(t *testing.T) {
 	}
 	for _, status := range []int{http.StatusFound, http.StatusUnauthorized, http.StatusTooManyRequests, http.StatusInternalServerError} {
 		c, _ := api(t, status, list(good))
-		if got, err := c.Since(t.Context(), "0123456789", from); err == nil || len(got) != 0 {
+		if got, err := c.Since(t.Context(), from); err == nil || len(got) != 0 {
 			t.Errorf("status %d: %+v, %v", status, got, err)
 		}
 	}
 	c, _ := api(t, http.StatusOK)
 	c.url = "http://127.0.0.1:1/?account=0123456789"
-	if _, err := c.Since(t.Context(), "0123456789", from); err == nil || strings.Contains(err.Error(), "0123456789") {
+	if _, err := c.Since(t.Context(), from); err == nil || strings.Contains(err.Error(), "0123456789") {
 		t.Errorf("unreachable: %v", err)
 	}
 }
