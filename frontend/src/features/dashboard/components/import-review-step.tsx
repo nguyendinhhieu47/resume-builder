@@ -67,6 +67,7 @@ export function ImportReviewStep({
   const notes = [
     draft.review?.missingContact ? 'importMissingContact' : null,
     draft.warnings.includes('low_structure') ? 'importLowStructureHint' : null,
+    draft.warnings.includes('table') ? 'importTable' : null,
     unknownLevels.length > 0 ? 'importLanguageLevels' : null,
   ].filter((key) => key !== null);
 

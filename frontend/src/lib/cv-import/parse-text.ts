@@ -38,20 +38,18 @@ interface CvSections {
   unknown: string[];
   /** The lines under a known heading, for the review. The top is accounted for word by word. */
   text: string[];
-  /** The rows under the names of columns: which cell is what is a guess, so the person looks at them. */
-  tables: string[];
+  /** Names of columns stood above a section: which cell is what is a guess, so the person is told. */
+  hasTable: boolean;
 }
 
 function splitSections(lines: readonly string[]): CvSections {
-  const result: CvSections = { top: [], sections: new Map(), unknown: [], text: [], tables: [] };
+  const result: CvSections = { top: [], sections: new Map(), unknown: [], text: [], hasTable: false };
   let current: SectionKind | 'unknown' | null = null;
-  let isInTable = false;
   findHeadings(lines).forEach((role, index) => {
     const line = lines[index];
     if (role === 'title') return;
     if (role !== null) {
       current = role;
-      isInTable = false;
       if (role === 'unknown') result.unknown.push(plainText(line));
       else if (!result.sections.has(role)) result.sections.set(role, []);
       return;
@@ -65,10 +63,9 @@ function splitSections(lines: readonly string[]): CvSections {
       return;
     }
     if (isTableHeader(line)) {
-      isInTable = true;
+      result.hasTable = true;
       return;
     }
-    if (isInTable) result.tables.push(plainText(line));
     if (current !== 'contact') result.text.push(line);
     result.sections.get(current)?.push(line);
   });
@@ -99,7 +96,7 @@ export function parseResumeText(
     throw new CvImportError('EMPTY_TEXT', 'Resume text is empty');
   }
 
-  const { top, sections: sectionBuckets, unknown, text, tables } = splitSections(lines);
+  const { top, sections: sectionBuckets, unknown, text, hasTable } = splitSections(lines);
   const linesOf = (kind: SectionKind) => sectionBuckets.get(kind) ?? [];
 
   const header = parseHeaderLines(top, linesOf('contact'), options?.links);
@@ -115,6 +112,7 @@ export function parseResumeText(
     warnings.push('low_structure');
     summary = readText(lines);
   }
+  if (hasTable) warnings.push('table');
 
   const languages = parseLanguagesSection(linesOf('languages'));
   const content = sanitizeImportedCvContent({
@@ -146,7 +144,7 @@ export function parseResumeText(
     references: parseReferencesSection(linesOf('references')),
   });
 
-  const review = reviewImportedCv(content, [...text, ...(options?.margins ?? []).map(cleanText)], { unplaced: [...unplaced, ...unknown, ...tables] });
+  const review = reviewImportedCv(content, [...text, ...(options?.margins ?? []).map(cleanText)], { unplaced: [...unplaced, ...unknown] });
 
   const title =
     (content.personalInfo.fullName ? `${content.personalInfo.fullName} CV` : '') ||

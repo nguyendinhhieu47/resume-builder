@@ -14,38 +14,40 @@ describe('jobs in a table with a header row', () => {
     'Period  Company  Position', 'From\tTo\tEmployer\tJob title', '期間  会社名  役職', '时间  公司  职位', '기간  회사명  직책',
   ];
 
-  it('the names of the columns are no part of a job, and the rows are listed', () => {
+  it('the names of the columns are no part of a job, and the person is told of the table', () => {
     for (const header of HEADERS) {
-      const { content, review } = read('KINH NGHIỆM LÀM VIỆC', header, ...ROWS, 'HỌC VẤN', 'Đại học Duy Tân', '2010 - 2014');
+      const { content, review, warnings } = read('KINH NGHIỆM LÀM VIỆC', header, ...ROWS, 'HỌC VẤN', 'Đại học Duy Tân', '2010 - 2014');
       assert.deepEqual(content.experience.map(({ company, startDate, endDate }) => [company, startDate, endDate]), [['Công ty TNHH Sao Khuê', '06/2018', '02/2021'], ['Siêu thị Thu Bồn', '08/2016', '05/2018']], header);
-      assert.deepEqual(review?.notImported, ROWS, header);
+      assert.deepEqual(warnings, ['table'], header);
+      assert.deepEqual(review?.notImported, [], `${header}: what is in a job is not listed as well`);
       assert.equal(content.education[0].institution, 'Đại học Duy Tân', header);
     }
   });
 
   it('so are those of schools', () => {
-    const { content, review } = read('HỌC VẤN', 'Thời gian  Trường  Chuyên ngành', '2010 - 2014  Đại học Duy Tân  Quản trị Kinh doanh', 'KỸ NĂNG', 'Excel');
+    const { content, review, warnings } = read('HỌC VẤN', 'Thời gian  Trường  Chuyên ngành', '2010 - 2014  Đại học Duy Tân  Quản trị Kinh doanh', 'KỸ NĂNG', 'Excel');
     assert.equal(content.education.length, 1);
     assert.ok(!JSON.stringify(content).includes('Thời gian'));
-    assert.deepEqual(review?.notImported, ['2010 - 2014  Đại học Duy Tân  Quản trị Kinh doanh']);
+    assert.deepEqual([warnings, review?.notImported], [['table'], []]);
   });
 
   it('in a Word file each cell is a line, also those of the header', () => {
     const cells = ['Thời gian', 'Công ty', 'Vị trí', '06/2018 - 02/2021', 'Công ty TNHH Sao Khuê', 'Chuyên viên Kinh doanh'];
     const jobs = read('KINH NGHIỆM LÀM VIỆC', ...cells);
     assert.deepEqual(jobs.content.experience.map(({ company, position, startDate }) => [company, position, startDate]), [['Công ty TNHH Sao Khuê', 'Chuyên viên Kinh doanh', '06/2018']]);
-    assert.deepEqual(jobs.review?.notImported, cells.slice(3));
+    assert.deepEqual([jobs.warnings, jobs.review?.notImported], [['table'], []]);
     // "Bằng cấp" is a section as well as a column.
     for (const names of [['Bằng cấp', 'Thời gian', 'Trường', 'Chuyên ngành'], ['Học vấn', 'Thời gian', 'Trường', 'Bằng cấp']]) {
       const schools = read(...names, '2010 - 2014', 'Đại học Duy Tân', 'Cử nhân Quản trị Kinh doanh');
       assert.deepEqual(schools.content.education.map(({ institution, startDate }) => [institution, startDate]), [['Đại học Duy Tân', '2010']], names[0]);
-      assert.equal(schools.review?.notImported.length, 3, names[0]);
+      assert.deepEqual([schools.warnings, schools.review?.notImported], [['table'], []], names[0]);
     }
   });
 
   it('a line with other words, or with two names, is text', () => {
     for (const line of ['Company, location and position of each branch', 'Mô tả công việc:', 'Vị trí  Công ty']) {
-      assert.deepEqual(read('EXPERIENCE', 'Accountant', 'Harbor Light Foods', '2017 - 2020', `• ${line}`).review?.notImported, [], line);
+      const { review, warnings } = read('EXPERIENCE', 'Accountant', 'Harbor Light Foods', '2017 - 2020', `• ${line}`);
+      assert.deepEqual([review?.notImported, warnings], [[], []], line);
     }
   });
 

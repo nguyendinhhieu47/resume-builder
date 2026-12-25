@@ -17,7 +17,7 @@ const BY_HAND = [
   /^workspace\.coverLetter\.template(Greeting|SignOff)$/, // dashboard/lib/new-letter.ts
   /^workspace\.dashboard\.importCount(Exp|Edu|Skills|Projects|Languages|Certs|Awards)$/, // import-draft.ts
   /^workspace\.dashboard\.importError(TooLarge|Unsupported|InvalidJson|PdfEmpty|Docx|Empty|Unreadable)$/, // import-draft.ts
-  /^workspace\.dashboard\.import(LowStructureHint|MissingContact|LanguageLevels)$/, // import-review-step.tsx
+  /^workspace\.dashboard\.import(LowStructureHint|MissingContact|LanguageLevels|Table)$/, // import-review-step.tsx
   /^workspace\.dashboard\.sharePassword(Empty|Spaces|TooLong)$/, // share-dialog.tsx
 ];
 
