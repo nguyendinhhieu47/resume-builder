@@ -441,6 +441,11 @@ func TestLoadPaymentSettings(t *testing.T) {
 			t.Errorf("without %s: %v", name, err)
 		}
 	}
+	for bank, want := range map[string]bool{"VietinBank": true, "vietin bank": true, "ICB": true, "970415": true, "MBBank": false, "Vietcombank": false} {
+		if got := (Config{PaymentBank: bank}).PaymentNeedsSEVQR(); got != want {
+			t.Errorf("%s needs SEVQR: %v", bank, got)
+		}
+	}
 	// Mail about lost money goes to this address, so it has to be one.
 	for support, ok := range map[string]bool{"help@ezcv.test": true, "ask us": false, "EzCV <help@ezcv.test>": false} {
 		set("whsec", "MBBank", "0123", "A", support)

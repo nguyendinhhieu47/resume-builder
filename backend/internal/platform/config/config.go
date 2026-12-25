@@ -212,6 +212,16 @@ func (c Config) validateEzCVAI() error {
 	return nil
 }
 
+// PaymentNeedsSEVQR is true for VietinBank, which passes a transfer on to SePay
+// only when its text holds the word SEVQR.
+func (c Config) PaymentNeedsSEVQR() bool {
+	switch strings.ToLower(strings.ReplaceAll(c.PaymentBank, " ", "")) {
+	case "vietinbank", "icb", "ctg", "970415":
+		return true
+	}
+	return false
+}
+
 // normalizePayment refuses half a set of payment settings: people could pay
 // without getting anything.
 func (c *Config) normalizePayment() error {

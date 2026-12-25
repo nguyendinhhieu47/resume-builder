@@ -185,6 +185,9 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	if cfg.PaymentConfigured() && (!ezcvAI.Configured() || !ownerMail.Enabled()) {
 		logger.Warn("credits are not on sale although payments are set up: that also needs an AI key, email (RESEND_API_KEY, EMAIL_FROM) and SUPPORT_EMAIL")
 	}
+	if cfg.PaymentConfigured() && cfg.PaymentNeedsSEVQR() {
+		logger.Warn("PAYMENT_BANK is VietinBank: it reports a transfer to SePay only when the text holds SEVQR, which EzCV does not add, so payments would not be seen")
+	}
 	aiRequestRepo := billinginfra.NewPostgresRequestRepo(pool)
 	billingSvc := billingapp.NewService(billingapp.Deps{
 		UoW:       txManager,
