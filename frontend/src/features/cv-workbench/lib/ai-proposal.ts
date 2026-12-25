@@ -22,6 +22,8 @@ export { undoProposal, undoRecord } from './proposal-undo.ts';
 export interface ChatProposal extends AiProposedChange {
   /** It has gaps where the built-in rules made figures up; see example-figures.ts. */
   hasExamples?: boolean;
+  /** The built-in rules wrote something in it from a model: it may not be true for the person. */
+  isModelText?: boolean;
   /** One record for every time it was applied, the last one at the end. */
   undos?: ProposalUndo[];
 }

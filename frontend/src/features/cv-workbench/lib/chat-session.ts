@@ -187,6 +187,10 @@ export class ChatSession {
       const message = this.state.messages.find((m) => m.id === id);
       if (message && !message.insteadOf) this.patchMessage(id, (m) => ({ ...m, insteadOf: asked }));
     }
+    // The rules quote what they propose, line by line (example-figures.ts).
+    if (event.provider === 'builtin' && /^>/m.test(event.delta ?? '')) {
+      this.patchMessage(id, (m) => ({ ...m, isModelText: true }));
+    }
     if (event.type === 'tool_start' && event.toolName) {
       const { toolName } = event;
       this.patchMessage(id, (m) => ({ ...m, toolSteps: [...new Set([...(m.toolSteps ?? []), toolName])] }));

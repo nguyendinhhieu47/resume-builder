@@ -69,6 +69,19 @@ describe('an answer of the built-in rules', () => {
     ]);
     assert.deepEqual(got?.payload, letter);
     assert.equal(got?.hasExamples, undefined);
+    assert.equal(got?.isModelText, true);
+  });
+
+  it('says that every new text is a model, also one without a figure, but not the settings of the page', async () => {
+    const summary = 'Results-driven professional with a proven track record.';
+    const markOf = async (payload: Record<string, unknown>, kind?: ChatProposal['kind'], provider: AiChatEvent['provider'] = 'builtin') =>
+      (await answer([{ type: 'proposal', provider, proposal: proposal(payload, kind) }])).proposal?.isModelText;
+    assert.equal(await markOf({ personalInfo: { summary } }), true);
+    assert.equal(await markOf(payload), true);
+    assert.equal(await markOf({ company: 'Target Company', position: 'Kế toán' }, 'create_application'), true);
+    assert.equal(await markOf({ personalInfo: { summary: '9 years' }, experience: [job] }), undefined, 'nothing new');
+    assert.equal(await markOf({ templateId: 'compact-dense', designConfig: { fontSize: 9.5 } }, 'update_design'), undefined);
+    assert.equal(await markOf({ personalInfo: { summary } }, 'patch_content', 'openai'), undefined);
   });
 
   it('writes the gap in the language of the reader', async () => {

@@ -95,10 +95,10 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
         </p>
       ) : null}
 
-      {proposal.hasExamples && (state === 'pending' || state === 'applied') ? (
+      {(proposal.hasExamples || proposal.isModelText) && (state === 'pending' || state === 'applied') ? (
         <p className={styles.note}>
           <TriangleAlert aria-hidden="true" />
-          {t('hasExamples')}
+          {t(proposal.hasExamples ? 'hasExamples' : 'isModelText')}
         </p>
       ) : null}
 

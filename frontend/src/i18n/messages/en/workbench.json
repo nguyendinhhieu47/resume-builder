@@ -317,6 +317,7 @@
     "nothingToApply": "Your CV already says this, so there is nothing to apply.",
     "cannotApply": "This suggestion is broken and cannot be applied. Ask the AI again.",
     "hasExamples": "The built-in rules wrote this from a model sentence. Replace [number] with your real figures, and remove what is not true for you.",
+    "isModelText": "The built-in rules wrote this from a model. Change or remove what is not true for you.",
     "jobPostAttached": "The job post you added will be saved with it.",
     "undoPartly": "What was changed or removed since then stays as it is. The original is on the suggestion card.",
     "reworkedLeft": "The AI added this and you changed it, so it is still in your CV.",
