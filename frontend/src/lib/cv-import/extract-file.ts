@@ -6,6 +6,7 @@
  * geometry-aware external PDFs (`pdfjs-dist`), DOCX, JSON, Markdown, and TXT.
  */
 
+import { loadPdfJs } from '../load-pdfjs.ts';
 import { extractDocxText } from './extract-docx.ts';
 import { extractEmbeddedEzcvData } from './extract-embedded.ts';
 import { CvImportError, type ImportedCvDraft } from './normalize-cv.ts';
@@ -15,22 +16,11 @@ import { reconstructPdfPageLines, type PositionedPdfSpan } from './pdf-layout.ts
 
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // 10 MB
 
-let pdfjsPromise: Promise<typeof import('pdfjs-dist')> | null = null;
-function getPdfJs() {
-  if (!pdfjsPromise) {
-    pdfjsPromise = import('pdfjs-dist').then((pdfjs) => {
-      pdfjs.GlobalWorkerOptions.workerSrc = '/pdf.worker.min.mjs';
-      return pdfjs;
-    });
-  }
-  return pdfjsPromise;
-}
-
 export async function extractPdfDocument(buffer: ArrayBuffer): Promise<{
   text: string;
   links: string[];
 }> {
-  const pdfjs = await getPdfJs();
+  const pdfjs = await loadPdfJs();
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buffer) });
   const pdfDoc = await loadingTask.promise;
 

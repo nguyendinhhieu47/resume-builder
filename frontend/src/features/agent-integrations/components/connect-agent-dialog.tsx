@@ -32,7 +32,13 @@ export function ConnectAgentDialog(props: ConnectAgentDialogProps) {
   return props.open ? <PairingDialog {...props} /> : null;
 }
 
-function PairingDialog({ onClose, ensureDocumentId }: ConnectAgentDialogProps) {
+/** Signing up leads back to the open CV. */
+function registerHref(documentId: string | undefined): string {
+  if (!documentId) return '/register';
+  return `/register?redirectTo=${encodeURIComponent(`/cv-builder?id=${encodeURIComponent(documentId)}`)}`;
+}
+
+function PairingDialog({ onClose, documentId, ensureDocumentId }: ConnectAgentDialogProps) {
   const t = useTranslations('workspace.integrations');
   const user = useSessionUser();
   const isGuest = !user || Boolean(user.isAnonymous);
@@ -173,7 +179,7 @@ function PairingDialog({ onClose, ensureDocumentId }: ConnectAgentDialogProps) {
         {isGuest && !ended ? (
           <div className={styles.guest}>
             <p>{t('guestNotice')}</p>
-            <LinkButton href="/register" variant="text" size="s">
+            <LinkButton href={registerHref(documentId)} variant="text" size="s">
               {t('signInToLink')}
             </LinkButton>
           </div>

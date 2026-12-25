@@ -8,6 +8,11 @@ test('resolvePhotoInks picks dark ink on #f6dfe4 and white ink on #1e2f45', () =
   assert.deepEqual(resolvePhotoInks('#1e2f45'), { ink: '#ffffff', subInk: '#e5e7eb' });
 });
 
+test('resolvePhotoInks gives small text a stronger ink on a middle tone, and takes a chosen ink for all', () => {
+  assert.deepEqual(resolvePhotoInks('#7f9a7e'), { ink: '#ffffff', subInk: '#111827' });
+  assert.deepEqual(resolvePhotoInks('#e07a2f', '#291a10'), { ink: '#291a10', subInk: '#291a10' });
+});
+
 test('splitNameForTwoWeights makes the last word the bold part', () => {
   assert.deepEqual(splitNameForTwoWeights('Nguyễn Hoàng Bảo Ngọc'), { light: 'Nguyễn Hoàng Bảo', bold: 'Ngọc' });
   assert.deepEqual(splitNameForTwoWeights('  Lan  '), { light: '', bold: 'Lan' });

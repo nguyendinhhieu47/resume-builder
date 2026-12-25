@@ -59,4 +59,6 @@
 .canvasSheet {
   border-radius: 2px;
   display: block;
+  /* As high as its frame, or the white of the frame is a line under a dark sheet. */
+  height: 100%;
 }

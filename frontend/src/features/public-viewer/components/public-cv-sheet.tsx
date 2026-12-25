@@ -8,6 +8,7 @@ import { A4CanvasPreview } from '@/features/cv-workbench/components/canvas/a4-ca
 import { downloadTypstPdf } from '@/features/cv-workbench/lib/export-utils';
 import { SAMPLE_CV_DATA } from '@/features/cv-workbench/lib/sample-data';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
+import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
 import { toCvDetail, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { ViewerFrame, type SheetProps } from './viewer-frame';
@@ -17,7 +18,8 @@ export function PublicCvSheet({ doc, ...frame }: SheetProps & { doc: StoredDocum
   const [zoom, setZoom] = useState(0.95);
   const [hasFailed, setFailed] = useState(false);
   // The fallback is never used: a document without content does not reach this sheet.
-  const cv = useMemo(() => toCvDetail(doc, SAMPLE_CV_DATA), [doc]);
+  // As the builder shows it: with the old LinkedIn and GitHub fields among the profiles.
+  const cv = useMemo(() => normalizeLegacyPersonalLinks(toCvDetail(doc, SAMPLE_CV_DATA)), [doc]);
 
   return (
     <ViewerFrame

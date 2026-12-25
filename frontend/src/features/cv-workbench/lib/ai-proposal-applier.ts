@@ -1,10 +1,12 @@
 /**
  * @file ai-proposal-applier.ts
- * @description Pure functions for applying AI-proposed content and design patches onto CvDetail
- * and formatting readable Before/After diffs.
+ * @description Pure functions for applying AI-proposed content and design patches onto CvDetail.
  */
 
 import type { CvContent, CvDetail, DesignConfig } from '@/contracts/cv.contract';
+
+/** The design of a CV that has none of its own yet. */
+export const DESIGN_BASE = { paperSize: 'a4', fontSize: 10.5, lineHeight: 0.62, marginMm: 16 } as const;
 
 export function applyContentPatchToCv(
   prev: CvDetail,
@@ -55,11 +57,8 @@ export function applyDesignPatchToCv(
 
   const nextDesignConfig: DesignConfig | undefined = payload.designConfig
     ? {
-        paperSize: prev.designConfig?.paperSize ?? 'a4',
-        fontSize: prev.designConfig?.fontSize ?? 10.5,
-        lineHeight: prev.designConfig?.lineHeight ?? 0.62,
-        marginMm: prev.designConfig?.marginMm ?? 16,
-        ...(prev.designConfig ?? {}),
+        ...DESIGN_BASE,
+        ...prev.designConfig,
         ...payload.designConfig,
       }
     : prev.designConfig;
@@ -69,30 +68,5 @@ export function applyDesignPatchToCv(
     templateId: nextTemplateId,
     designConfig: nextDesignConfig,
     updatedAt: new Date().toISOString(),
-  };
-}
-
-function summarizeValue(val: unknown): string {
-  if (val === null || val === undefined) return '';
-  if (typeof val === 'string') return val.trim();
-  if (typeof val === 'number' || typeof val === 'boolean') return String(val);
-  try {
-    const pretty = JSON.stringify(val, null, 2);
-    if (pretty.length > 420) {
-      return `${pretty.slice(0, 420)}\n…`;
-    }
-    return pretty;
-  } catch {
-    return String(val);
-  }
-}
-
-export function formatDiffPreview(
-  before: unknown,
-  after: unknown
-): { beforeText: string; afterText: string } {
-  return {
-    beforeText: summarizeValue(before),
-    afterText: summarizeValue(after),
   };
 }

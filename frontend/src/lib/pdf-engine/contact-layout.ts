@@ -6,6 +6,14 @@
 
 export type ContactFontCategory = 'serif' | 'sans' | 'mono';
 
+/** Chinese, Japanese and Korean characters and full-width punctuation: about as wide as they are high. */
+const WIDE_CHAR = /[\u1100-\u11FF\u2E80-\u9FFF\uA960-\uA97F\uAC00-\uD7FF\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFFEF\u{20000}-\u{3FFFF}]/u;
+
+/** True when a text may hold long runs without a space that a line can still break anywhere. */
+export function hasWideText(text: string): boolean {
+  return WIDE_CHAR.test(text);
+}
+
 /**
  * Replaces spaces inside short or label-prefixed contact items with non-breaking spaces (`\u00A0`)
  * so `Label: @handle` or `+84 819 530 009` stays intact on a single line.
@@ -34,14 +42,14 @@ export function estimatePdfTextWidthPt(
   if (fontCategory === 'mono') {
     let units = 0;
     for (const ch of text) {
-      units += /[\u3000-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/.test(ch) ? 1.05 : 0.6;
+      units += WIDE_CHAR.test(ch) ? 1.05 : 0.6;
     }
     return units * fontSize;
   }
 
   let units = 0;
   for (const ch of text) {
-    if (/[\u3000-\u9FFF\uAC00-\uD7AF\uFF00-\uFFEF]/.test(ch)) {
+    if (WIDE_CHAR.test(ch)) {
       units += 1.02;
     } else if (ch === '•') {
       units += 0.45;
@@ -56,6 +64,20 @@ export function estimatePdfTextWidthPt(
     }
   }
   return units * fontSize;
+}
+
+/** Room for one line and the width a text takes, both in points. */
+export interface LineRoom {
+  maxWidthPt: number;
+  widthOf: (text: string) => number;
+}
+
+export function lineRoom(widthPt: number, fontSize: number, fontCategory: ContactFontCategory): LineRoom {
+  return {
+    // The estimate can be a little short for a word full of wide letters.
+    maxWidthPt: widthPt * 0.95,
+    widthOf: (text) => estimatePdfTextWidthPt(text, fontSize, fontCategory),
+  };
 }
 
 export interface PackContactLinesOptions {

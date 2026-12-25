@@ -1,0 +1,47 @@
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* Twice the class, so that card.module.css cannot win by load order. */
+.hero.hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 20px;
+}
+
+.shape {
+  flex: none;
+  background-color: var(--status-accent);
+}
+
+.text {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.prompts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@media (pointer: coarse) {
+  .prompts {
+    row-gap: 16px;
+  }
+}
