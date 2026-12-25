@@ -52,11 +52,11 @@
       "agents": "Kết nối AI Agents qua MCP"
     },
     "creditsTitle": "Lượt dùng AI của EzCV",
-    "creditsText": "AI của EzCV sửa câu chữ, viết thư xin việc và kiểm tra CV, không cần khóa API. Khi xác nhận email, bạn được tặng {count} lượt, một lần cho mỗi địa chỉ email.",
+    "creditsText": "AI của EzCV sửa câu chữ, viết thư xin việc và nhận xét CV, không cần khóa API. Khi xác nhận email, bạn được tặng {count} lượt, một lần cho mỗi địa chỉ email. Mỗi ngày có tối đa 3 người nhận được lượt tặng trên cùng một mạng, người đến sau nhận vào hôm khác.",
     "questionsTitle": "Câu hỏi thường gặp",
     "questions": {
       "credit": "Một lượt là gì?",
-      "creditAnswer": "Là một lần gửi yêu cầu cho AI của EzCV: một tin nhắn trong khung trò chuyện, một lần viết thư xin việc hoặc một lần kiểm tra CV. AI đề xuất nhiều hay ít chỗ sửa cũng tính một lượt.",
+      "creditAnswer": "Là một lần gửi yêu cầu cho AI của EzCV: một tin nhắn trong khung trò chuyện, một lần viết thư xin việc hoặc một lần nhờ AI nhận xét CV. AI đề xuất nhiều hay ít chỗ sửa cũng tính một lượt.",
       "expiry": "Lượt có hết hạn không?",
       "expiryAnswer": "Không. Cũng có lúc AI của EzCV tạm nghỉ vì đã dùng hết ngân sách của tháng. Khi đó lượt của bạn vẫn giữ nguyên.",
       "renewal": "Có tự động gia hạn không?",
@@ -146,7 +146,7 @@
     "orderCode": "Mã đơn {code}",
     "returned": "Được trả lại vì AI chưa trả lời",
     "useChat": "Trò chuyện",
-    "useReview": "Kiểm tra CV",
+    "useReview": "AI nhận xét CV",
     "useLetter": "Thư xin việc",
     "useOther": "Dùng AI của EzCV",
     "buy": "Mua {pack}",

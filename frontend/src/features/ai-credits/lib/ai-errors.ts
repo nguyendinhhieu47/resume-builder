@@ -17,6 +17,8 @@ export type CreditOutcome = 'spent' | 'returned' | 'none' | 'checking' | 'unknow
 export interface AiFailure {
   /** The server's code, or `OFFLINE` or `TIMEOUT` when it did not answer. */
   code: string;
+  /** The AI that was asked; another one may be chosen by now. */
+  provider: AiProvider;
   resumesAt: string | null;
   /** Undefined for every AI but EzCV's, which take no credit. */
   credit: CreditOutcome | undefined;
@@ -45,6 +47,7 @@ const KEYS: Record<string, string> = {
   UNSAFE_BASE_URL: 'unsafeAddress',
   OFFLINE: 'offline',
   TIMEOUT: 'timeout',
+  UNEXPECTED_ANSWER: 'unreadable',
 };
 
 /** The key in `credits.errors` for a code of the server. */
@@ -95,5 +98,5 @@ export function failureFrom(error: unknown, provider: AiProvider, seen: CreditsO
     if (told === 'spent' || told === 'returned') credit = told;
     else credit = isAnswered && TAKES_NONE.has(code) ? 'none' : 'checking';
   }
-  return { code, resumesAt: isDate(meta?.resumesAt) ? meta.resumesAt : null, credit, seen };
+  return { code, provider, resumesAt: isDate(meta?.resumesAt) ? meta.resumesAt : null, credit, seen };
 }

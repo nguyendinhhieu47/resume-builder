@@ -10,8 +10,9 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
 import { OrderView } from '@/features/ai-credits/components/order-view';
-import { loginPath, orderPath, returnPath } from '@/features/ai-credits/lib/shop-paths';
+import { orderPath, returnPath } from '@/features/ai-credits/lib/shop-paths';
 import { readSessionUser } from '@/lib/auth/session';
+import { loginPath } from '@/lib/redirect';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('billing.order');

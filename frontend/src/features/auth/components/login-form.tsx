@@ -12,6 +12,7 @@ import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
 import { LinkButton } from '@/components/link-button';
 import { TextField } from '@/components/text-field';
+import { forgotPasswordPath } from '@/lib/redirect';
 
 import { loginAction } from '../actions/auth.action';
 import { carryResetEmail } from '../hooks/use-reset-progress';
@@ -74,7 +75,7 @@ export function LoginForm({
         errorMessage={errors.password && tAuth(errors.password)}
       />
       <LinkButton
-        href="/forgot-password"
+        href={forgotPasswordPath(redirectTo)}
         variant="text"
         className={styles.forgot}
         onClick={() => carryResetEmail(field('email').value)}

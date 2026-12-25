@@ -14,7 +14,7 @@ export function CreditBadge({ overview, className }: { overview: CreditsOverview
   if (count === null) return null;
   return (
     <Badge status={count === 0 ? 'attention' : 'info'} className={className}>
-      {t('left', { count })}
+      {count === 0 && overview?.trialPending ? t('notYet') : t('left', { count })}
     </Badge>
   );
 }

@@ -52,7 +52,7 @@
       "agents": "透過 MCP 連接 AI 代理"
     },
     "creditsTitle": "EzCV AI 使用次數",
-    "creditsText": "EzCV AI 可以修改文字、撰寫求職信和點評履歷，不需 API 金鑰。驗證電子郵件後即可獲贈 {count} 次，每個電子郵件地址僅限一次。",
+    "creditsText": "EzCV AI 可以修改文字、撰寫求職信和點評履歷，不需 API 金鑰。驗證電子郵件後即可獲贈 {count} 次，每個電子郵件地址僅限一次。同一網路每天最多 3 人可以領取，之後的使用者可改天領取。",
     "questionsTitle": "常見問題",
     "questions": {
       "credit": "什麼算一次？",

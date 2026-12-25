@@ -9,6 +9,7 @@ import type { NextRequest } from 'next/server';
 
 import { getJwtSecretBytes } from '@/lib/auth/jwt-secret';
 import { isProtectedPath } from '@/lib/auth/protected-paths';
+import { pathWhenSignedIn } from '@/lib/redirect';
 import { buildCsp, securityHeaders } from '@/lib/security/csp';
 
 const AUTH_PREFIXES = ['/login', '/register'];
@@ -66,7 +67,9 @@ async function guard(request: NextRequest, next: () => NextResponse): Promise<Ne
   }
 
   if (isAuthRoute && session && !session.isAnonymous) {
-    return NextResponse.redirect(new URL('/dashboard', request.url));
+    const { searchParams } = request.nextUrl;
+    const target = pathWhenSignedIn(searchParams.get('redirectTo'), request.cookies.get('ezcv_user')?.value);
+    return NextResponse.redirect(new URL(target, request.url));
   }
 
   return next();

@@ -9,9 +9,9 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
 import { CreditsView } from '@/features/ai-credits/components/credits-view';
-import { CREDITS_PATH, loginPath, shopPath } from '@/features/ai-credits/lib/shop-paths';
+import { CREDITS_PATH, shopPath } from '@/features/ai-credits/lib/shop-paths';
 import { readSessionUser } from '@/lib/auth/session';
-import { registerPath } from '@/lib/redirect';
+import { loginPath, registerPath } from '@/lib/redirect';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('common.metadata');

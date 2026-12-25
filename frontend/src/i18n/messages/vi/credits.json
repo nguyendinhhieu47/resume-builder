@@ -1,5 +1,6 @@
 {
   "left": "{count, plural, =0 {Hết lượt} other {Còn # lượt}}",
+  "notYet": "Chưa có lượt",
   "nextFree": "Lần tới dùng lượt miễn phí",
   "nextPaid": "Lần tới dùng lượt đã mua",
   "noKeyNeeded": "Không cần khóa API",
@@ -21,6 +22,8 @@
     "pausedForNow": "AI của EzCV đang tạm nghỉ. Hãy thử lại sau hoặc chọn AI khác.",
     "budgetReached": "AI của EzCV đang tạm nghỉ và hoạt động lại lúc {time}. Trong lúc đó bạn có thể chọn AI khác.",
     "creditsExhausted": "Bạn đã hết lượt dùng AI của EzCV.",
+    "freeTomorrow": "Hôm nay mạng bạn đang dùng đã có đủ người nhận lượt miễn phí. Hãy quay lại vào ngày mai.",
+    "freeUsedBefore": "Bạn không còn lượt nào. Lượt miễn phí chỉ được tặng một lần cho mỗi địa chỉ email, và địa chỉ của bạn đã nhận trước đây.",
     "freePaused": "Lượt miễn phí đang tạm nghỉ và dùng lại được từ {time}.",
     "busy": "AI của EzCV đang bận. Hãy thử lại sau giây lát.",
     "keyRequired": "AI bạn chọn cần khóa API của bạn. Khóa không được lưu nên cần nhập lại mỗi khi tải lại trang.",
@@ -32,6 +35,7 @@
     "unsafeAddress": "Không dùng được địa chỉ máy chủ này. Hãy kiểm tra lại trong cài đặt AI.",
     "offline": "Không kết nối được. Hãy kiểm tra mạng rồi thử lại.",
     "timeout": "AI trả lời quá lâu nên EzCV đã ngừng chờ. Hãy thử lại.",
+    "unreadable": "AI đã trả lời nhưng EzCV không đọc được câu trả lời. Hãy thử lại.",
     "general": "Chưa gửi được. Hãy thử lại sau.",
     "canSendNow": "Bạn gửi lại được rồi."
   },

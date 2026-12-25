@@ -98,11 +98,10 @@ export function AiReviewCard({ builder, choice, entry, onRun }: AiReviewCardProp
           {t(isAiReview ? 'aiRerun' : 'aiRun')}
         </Button>
         {isEzcv ? <CreditBadge overview={credits.overview} /> : null}
-        {isWithoutAi ? (
-          <Button variant="text" onPress={() => builder.setViewMode('ai')}>
-            {t('aiSettings')}
-          </Button>
-        ) : null}
+        {/* The choice of another AI is there, and more than one note asks for it. */}
+        <Button variant="text" onPress={() => builder.setViewMode('ai')}>
+          {t('aiSettings')}
+        </Button>
       </div>
     </NoteCard>
   );

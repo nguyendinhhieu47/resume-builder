@@ -6,7 +6,7 @@ import { aiNote } from '../ai-note.ts';
 import { guest, NEXT_DAY, overview, refused, registered } from './samples.ts';
 
 const failure = (code: string, patch: Partial<AiFailure> = {}): AiFailure =>
-  ({ code, resumesAt: null, credit: 'none', seen: null, ...patch });
+  ({ code, provider: 'ezcv', resumesAt: null, credit: 'none', seen: null, ...patch });
 const ezcv = { provider: 'ezcv', hasKey: false, failure: null } as const;
 
 test('nothing is said while nothing stands in the way', () => {
@@ -83,6 +83,30 @@ test('after a lost connection a newer balance alone does not say what became of 
 });
 
 test('the failure of an own-key AI speaks of its settings', () => {
-  const note = aiNote({ provider: 'openai', hasKey: true, failure: failure('AI_FAILED', { credit: undefined }), credits: registered(overview()) });
-  assert.deepEqual([note?.key, note?.credit], ['ownAiFailed', undefined]);
+  const own = failure('AI_FAILED', { provider: 'openai', credit: undefined });
+  for (const provider of ['openai', 'ezcv'] as const) {
+    const note = aiNote({ provider, hasKey: true, failure: own, credits: registered(overview()) });
+    assert.deepEqual([note?.key, note?.credit], ['ownAiFailed', undefined]);
+  }
+});
+
+test('a failure of EzCV AI never points at a key of the person, also when another tab chose another AI', () => {
+  const note = aiNote({ provider: 'openai', hasKey: true, failure: failure('AI_FAILED', { credit: 'returned' }), credits: registered(overview()) });
+  assert.deepEqual([note?.key, note?.credit], ['failed', 'returned']);
+});
+
+test('free credits that come another day, or came before, are not "used up"', () => {
+  const zero = { free: 0, paid: 0 };
+  const cases = [
+    [{ ...zero, trialPending: true }, 'freeTomorrow'],
+    [{ ...zero, trialUsedBefore: true }, 'freeUsedBefore'],
+    [zero, 'creditsExhausted'],
+  ] as const;
+  for (const [patch, key] of cases) {
+    const credits = registered(refused('CREDITS_EXHAUSTED', patch));
+    for (const refusal of [null, failure('CREDITS_EXHAUSTED', { seen: credits.overview })]) {
+      const note = aiNote({ ...ezcv, failure: refusal, credits });
+      assert.deepEqual([note?.key, note?.action], [key, 'buy']);
+    }
+  }
 });

@@ -52,7 +52,7 @@
       "agents": "Connect AI agents through MCP"
     },
     "creditsTitle": "Credits for EzCV AI",
-    "creditsText": "EzCV AI improves your wording, writes cover letters and reviews your CV, with no API key needed. You get {count} credits when you confirm your email, once per email address.",
+    "creditsText": "EzCV AI improves your wording, writes cover letters and reviews your CV, with no API key needed. You get {count} credits when you confirm your email, once per email address. At most 3 people a day can receive them on the same network; anyone after that gets them on another day.",
     "questionsTitle": "Common questions",
     "questions": {
       "credit": "What is a credit?",

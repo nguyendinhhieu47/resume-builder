@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 
 import { LeaveAuthLink, RegisterForm } from '@/features/auth';
-import { sanitizeInternalRedirect } from '@/lib/redirect';
+import { loginPath, sanitizeInternalRedirect } from '@/lib/redirect';
 
 import styles from '../auth-layout.module.css';
 
@@ -37,7 +37,7 @@ export default async function RegisterPage({ searchParams }: RegisterPageProps) 
     <>
       <h1 className={styles.title}>{t('createAccount')}</h1>
       <p className={styles.lead}>
-        {t('hasAccount')} <Link href="/login">{t('signIn')}</Link>
+        {t('hasAccount')} <Link href={loginPath(target)}>{t('signIn')}</Link>
       </p>
       <RegisterForm redirectTo={target} />
       <LeaveAuthLink className={styles.back} />

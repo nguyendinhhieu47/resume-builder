@@ -3,6 +3,7 @@ import { apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { checkAuthor, type WorkOwner } from '@/lib/workspace/work-owner';
 
+import { isTemplate } from './ai-provider';
 import { creditsNow, recheckCredits, refreshCredits } from './credits';
 import { failureFrom, type AiFailure, type CreditOutcome } from './ai-errors';
 import { requestChoice } from './current-choice';
@@ -24,9 +25,6 @@ interface Answered {
   /** The text of a draft. */
   result?: unknown;
 }
-
-/** The templates give themselves more than one name, such as `builtin-ats-xyz`. */
-export const isTemplate = ({ provider }: { provider?: string }) => provider?.startsWith('builtin') ?? false;
 
 /**
  * One request to the chosen AI that is answered as a whole: a review or a draft. Asks for the
@@ -59,11 +57,11 @@ export async function askAi<T extends Answered>(
     }
     // The templates are for whoever chose them; from another AI they are a failure in disguise.
     if (provider !== 'builtin' && isTemplate(data)) {
-      return { ok: false, failure: { code: 'AI_FAILED', resumesAt: null, credit: data.credit, seen } };
+      return { ok: false, failure: { code: 'AI_FAILED', provider, resumesAt: null, credit: data.credit, seen } };
     }
     if (path === '/ai/assist' && !(typeof data.result === 'string' && data.result.trim())) {
       const credit = provider === 'ezcv' ? (data.credit ?? 'unknown') : undefined;
-      return { ok: false, failure: { code: 'UNEXPECTED_ANSWER', resumesAt: null, credit, seen } };
+      return { ok: false, failure: { code: 'UNEXPECTED_ANSWER', provider, resumesAt: null, credit, seen } };
     }
     return { ok: true, data };
   } catch (error) {

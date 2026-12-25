@@ -52,7 +52,7 @@
       "agents": "通过 MCP 连接 AI 智能体"
     },
     "creditsTitle": "EzCV AI 使用次数",
-    "creditsText": "EzCV AI 可以修改文字、撰写求职信和点评简历，无需 API 密钥。验证邮箱后即可获赠 {count} 次，每个邮箱地址仅限一次。",
+    "creditsText": "EzCV AI 可以修改文字、撰写求职信和点评简历，无需 API 密钥。验证邮箱后即可获赠 {count} 次，每个邮箱地址仅限一次。同一网络每天最多 3 人可以领取，之后的用户可改天领取。",
     "questionsTitle": "常见问题",
     "questions": {
       "credit": "什么算一次？",

@@ -75,11 +75,11 @@ test('a failure keeps the earlier review and says so', async () => {
 test('why it was refused is kept with the AI that refused, until the next press', async () => {
   const { send, calls } = deferredSend();
   const store = createReviewStore();
-  const failure = { code: 'CREDITS_EXHAUSTED', resumesAt: null, credit: 'none' as const, seen: null };
+  const failure = { code: 'CREDITS_EXHAUSTED', provider: 'ezcv' as const, resumesAt: null, credit: 'none' as const, seen: null };
   store.run('cv-1', ann, { ...input, provider: 'ezcv' }, send);
   calls[0].reject(new ReviewRefusal(failure));
   await settled();
-  assert.deepEqual(store.get('cv-1', ann)?.failure, { ...failure, provider: 'ezcv' });
+  assert.deepEqual(store.get('cv-1', ann)?.failure, failure);
   store.run('cv-1', ann, input, send);
   assert.equal(store.get('cv-1', ann)?.failure, undefined);
 });
@@ -87,7 +87,7 @@ test('why it was refused is kept with the AI that refused, until the next press'
 test('a credit that is being looked up is settled while nobody is looking, and only for that press', async () => {
   const { send, calls } = deferredSend();
   const store = createReviewStore();
-  const failure = { code: 'OFFLINE', resumesAt: null, credit: 'checking' as const, seen: null };
+  const failure = { code: 'OFFLINE', provider: 'ezcv' as const, resumesAt: null, credit: 'checking' as const, seen: null };
   const ezcv: ReviewInput = { ...input, provider: 'ezcv' };
   let found: (credit: 'returned') => void = () => {};
   const refused = () => new ReviewRefusal(failure, new Promise((resolve) => (found = resolve)));
@@ -97,7 +97,7 @@ test('a credit that is being looked up is settled while nobody is looking, and o
   assert.equal(store.get('cv-1', ann)?.failure?.credit, 'checking');
   found('returned');
   await settled();
-  assert.deepEqual(store.get('cv-1', ann), { isRunning: false, hasFailed: true, failure: { ...failure, provider: 'ezcv', credit: 'returned' } });
+  assert.deepEqual(store.get('cv-1', ann), { isRunning: false, hasFailed: true, failure: { ...failure, credit: 'returned' } });
 
   store.run('cv-1', ann, ezcv, send);
   calls[1].reject(refused());

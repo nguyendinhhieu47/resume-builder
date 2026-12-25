@@ -4,8 +4,8 @@
  * same pack. Pure, with the request and the navigation injected.
  */
 
-import { registerPath, verifyEmailPath } from '../../../lib/redirect.ts';
-import { CREDITS_PATH, loginPath, orderPath, shopPath, type ShopPage } from './shop-paths.ts';
+import { loginPath, registerPath, verifyEmailPath } from '../../../lib/redirect.ts';
+import { CREDITS_PATH, orderPath, shopPath, type ShopPage } from './shop-paths.ts';
 
 export type PurchaseProblemKey =
   | 'tooManyOrders'

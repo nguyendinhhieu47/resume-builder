@@ -16,6 +16,7 @@ import { PageHeader } from '@/components/page-header';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import type { Order } from '@/contracts/billing.contract';
 import { formatLocalizedDate } from '@/i18n/locales';
+import { loginPath } from '@/lib/redirect';
 import type { StatusRole } from '@/lib/status-role';
 
 import { useCredits } from '../hooks/use-credits';
@@ -25,7 +26,7 @@ import { knownPack } from '../lib/history-text';
 import { formatVnd } from '../lib/money';
 import type { OrderSnapshot } from '../lib/order-watch';
 import { clock, orderView, secondsLeft, type OrderKind } from '../lib/order-view';
-import { CREDITS_PATH, backLabel, loginPath, orderPath, shopPath } from '../lib/shop-paths';
+import { CREDITS_PATH, backLabel, orderPath, shopPath } from '../lib/shop-paths';
 import { Notice } from './notice';
 import styles from './order-view.module.css';
 import { PaymentDetails } from './payment-details';

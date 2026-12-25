@@ -1,5 +1,6 @@
 {
   "left": "{count, plural, =0 {No credits left} one {# credit left} other {# credits left}}",
+  "notYet": "No credits yet",
   "nextFree": "The next request uses a free credit",
   "nextPaid": "The next request uses a credit you bought",
   "noKeyNeeded": "No API key needed",
@@ -21,6 +22,8 @@
     "pausedForNow": "EzCV AI is paused. Try again later or choose another AI.",
     "budgetReached": "EzCV AI is paused and works again on {time}. You can choose another AI until then.",
     "creditsExhausted": "You have no credits left for EzCV AI.",
+    "freeTomorrow": "Enough people on your network have received free credits today. Come back tomorrow for yours.",
+    "freeUsedBefore": "You have no credits left. Free credits are given once per email address, and yours has received them before.",
     "freePaused": "Free credits are paused and work again from {time}.",
     "busy": "EzCV AI is busy. Try again in a moment.",
     "keyRequired": "The AI you chose needs your API key. The key is not saved, so it has to be entered again after each reload.",
@@ -32,6 +35,7 @@
     "unsafeAddress": "This server address cannot be used. Check it in the AI settings.",
     "offline": "Could not connect. Check your network and try again.",
     "timeout": "The AI took too long, so EzCV stopped waiting. Try again.",
+    "unreadable": "The AI answered, but EzCV could not read the answer. Try again.",
     "general": "Could not send it. Try again later.",
     "canSendNow": "You can send it again now."
   },

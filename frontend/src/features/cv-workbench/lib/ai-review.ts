@@ -58,7 +58,7 @@ function readReview(raw: unknown, provider: AiProvider): AiReview {
   } catch {
     const told = (raw as { credit?: CreditOutcome } | null)?.credit;
     const credit = provider === 'ezcv' ? (told ?? 'unknown') : undefined;
-    throw new ReviewRefusal({ code: 'UNEXPECTED_ANSWER', resumesAt: null, credit, seen: null });
+    throw new ReviewRefusal({ code: 'UNEXPECTED_ANSWER', provider, resumesAt: null, credit, seen: null });
   }
 }
 
@@ -66,8 +66,8 @@ export interface ReviewEntry {
   isRunning: boolean;
   /** The last try failed; `review` is then from an earlier one. */
   hasFailed: boolean;
-  /** Why, and which AI was asked: the reason says nothing about another one. */
-  failure?: AiFailure & { provider: AiProvider };
+  /** Why. It says nothing about another AI than the one that was asked. */
+  failure?: AiFailure;
   review?: AiReview;
   /** What `review` is about. */
   input?: ReviewInput;
@@ -115,7 +115,7 @@ export function createReviewStore() {
           (review) => settle({ isRunning: false, hasFailed: false, review, input }),
           (error: unknown) => {
             const refusal = error instanceof ReviewRefusal ? error : null;
-            const failure = refusal ? { ...refusal.failure, provider: input.provider } : undefined;
+            const failure = refusal?.failure;
             const entry = { ...before?.entry, isRunning: false, hasFailed: true };
             settle({ ...entry, failure });
             void refusal?.later?.then((credit) => settle({ ...entry, failure: failure && { ...failure, credit } }));

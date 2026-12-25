@@ -39,10 +39,6 @@ export function orderPath(id: string, from: string | null): string {
   return withQuery(`${ORDERS_PATH}/${encodeURIComponent(id)}`, { from });
 }
 
-export function loginPath(redirectTo: string): string {
-  return withQuery('/login', { redirectTo });
-}
-
 export type BackLabel = 'back' | 'backToCv' | 'backToLetter' | 'backToCredits';
 
 /** What the link back is called, by the page it leads to. */

@@ -13,6 +13,8 @@ const overview = (over: Partial<CreditsOverview> = {}): CreditsOverview => ({
   paid: 0,
   next: 'free',
   trialExhausted: false,
+  trialPending: false,
+  trialUsedBefore: false,
   resumesAt: null,
   ...over,
 });

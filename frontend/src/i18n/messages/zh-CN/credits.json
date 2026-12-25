@@ -1,5 +1,6 @@
 {
   "left": "{count, plural, =0 {次数已用完} other {剩余 # 次}}",
+  "notYet": "还没有次数",
   "nextFree": "下次使用免费次数",
   "nextPaid": "下次使用已购买的次数",
   "noKeyNeeded": "无需 API 密钥",
@@ -21,6 +22,8 @@
     "pausedForNow": "EzCV AI 暂停使用。请稍后再试，或选择其他 AI。",
     "budgetReached": "EzCV AI 暂停使用，将于 {time} 恢复。在此之前您可以选择其他 AI。",
     "creditsExhausted": "您的 EzCV AI 次数已用完。",
+    "freeTomorrow": "今天您所在网络领取免费次数的人数已满。请明天再来领取。",
+    "freeUsedBefore": "您没有剩余次数。每个邮箱地址只赠送一次免费次数，您的邮箱之前已经领取过。",
     "freePaused": "免费次数暂停使用，将于 {time} 恢复。",
     "busy": "EzCV AI 正忙。请稍等片刻再试。",
     "keyRequired": "您选择的 AI 需要您的 API 密钥。密钥不会保存，每次刷新页面后需要重新输入。",
@@ -32,6 +35,7 @@
     "unsafeAddress": "无法使用此服务器地址。请在 AI 设置中检查。",
     "offline": "无法连接。请检查网络后重试。",
     "timeout": "AI 回答时间过长，已停止等待。请重试。",
+    "unreadable": "AI 已回答，但 EzCV 无法读取该回答。请重试。",
     "general": "未能发送。请稍后再试。",
     "canSendNow": "现在可以重新发送了。"
   },

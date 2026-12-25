@@ -15,6 +15,7 @@ import { CodeField } from '@/components/code-field';
 import { TextField } from '@/components/text-field';
 import type { AccountErrorMessage } from '@/lib/auth/account-errors';
 import { broadcastAuthEvent } from '@/lib/auth/client-session';
+import { loginPath } from '@/lib/redirect';
 import { clearWorkspaceFor } from '@/lib/workspace-store';
 
 import { forgotPasswordAction, resetPasswordAction } from '../actions/account.action';
@@ -41,18 +42,30 @@ import { ResendCode } from './resend-code';
 
 import styles from './auth-form.module.css';
 
-const RESET_DONE_PATH = '/login?reset=1';
-
 const subscribeNothing = () => () => {};
 const bold = (chunks: ReactNode) => <b>{chunks}</b>;
 
-export function ForgotPasswordForm() {
+interface ForgotPasswordFormProps {
+  /** Where the person was heading, once signed in with the new password. */
+  redirectTo: string;
+}
+
+export function ForgotPasswordForm({ redirectTo }: ForgotPasswordFormProps) {
   const { email, sentAt } = useResetProgress();
   // Set by moving on, not by a reload, which must not pull focus (and a phone's keyboard) up.
   const [hasMoved, setHasMoved] = useState(false);
 
   if (sentAt !== null) {
-    return <ResetStep key={email} email={email} sentAt={sentAt} isNew={hasMoved} onLeave={() => setHasMoved(true)} />;
+    return (
+      <ResetStep
+        key={email}
+        email={email}
+        sentAt={sentAt}
+        isNew={hasMoved}
+        redirectTo={redirectTo}
+        onLeave={() => setHasMoved(true)}
+      />
+    );
   }
   // Keyed: the stored address is known only after hydration.
   return <EmailStep key={`email:${email}`} initialEmail={email} isBack={hasMoved} onSent={() => setHasMoved(true)} />;
@@ -140,10 +153,11 @@ interface ResetStepProps {
   sentAt: number;
   /** The person has just come from the first step. */
   isNew: boolean;
+  redirectTo: string;
   onLeave: () => void;
 }
 
-function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
+function ResetStep({ email, sentAt, isNew, redirectTo, onLeave }: ResetStepProps) {
   const t = useTranslations('workspace.auth');
   const router = useRouter();
   const { secondsLeft } = useResendTimer(new Date(sentAt + RESEND_WAIT_SECONDS * 1000).toISOString());
@@ -179,7 +193,7 @@ function ResetStep({ email, sentAt, isNew, onLeave }: ResetStepProps) {
       broadcastAuthEvent('logout');
     }
     // Whoever has gone elsewhere meanwhile stays there.
-    if (isOnPage()) router.replace(RESET_DONE_PATH);
+    if (isOnPage()) router.replace(loginPath(redirectTo, { isReset: true }));
   };
 
   const resend = async () => {

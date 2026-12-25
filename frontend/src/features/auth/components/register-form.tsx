@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
 import { TextField } from '@/components/text-field';
+import { forgotPasswordPath } from '@/lib/redirect';
 
 import { registerAction } from '../actions/auth.action';
 import { carryResetEmail } from '../hooks/use-reset-progress';
@@ -103,7 +104,7 @@ export function RegisterForm({ onSuccess, redirectTo = '/dashboard' }: RegisterF
         // Also the way back to an address that someone else registered first.
         action={
           formError === 'emailTaken' ? (
-            <Link href="/forgot-password" onClick={() => carryResetEmail(field('email').value)}>
+            <Link href={forgotPasswordPath(redirectTo)} onClick={() => carryResetEmail(field('email').value)}>
               {tAuth('forgotLink')}
             </Link>
           ) : null

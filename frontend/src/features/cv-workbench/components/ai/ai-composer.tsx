@@ -9,7 +9,7 @@ import { MenuButton } from '@/components/menu';
 import { snackbars } from '@/components/snackbar';
 import { Tooltip } from '@/components/tooltip';
 import type { AiChatAttachment, AiFocusContext } from '@/contracts/ai.contract';
-import { AiNotices, costsCredit, CreditBadge } from '@/features/ai-credits';
+import { AiNotices, costsCredit, CreditBadge, CreditCost } from '@/features/ai-credits';
 import { ProviderPicker } from '@/features/ai-provider-picker';
 
 import type { AiAssistant } from '../../hooks/use-ai-assistant';
@@ -43,6 +43,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
   const { chat, choice, setDraft } = assistant;
   const { draft: text, attachments, lostFiles, isRunning } = chat;
   const cost = costsCredit(choice) ? tCredits('usesOne') : null;
+  const costId = chat.messages.length > 0 ? `${uid}-cost` : 'chat-prompts-cost';
   const [caret, setCaret] = useState(0);
   const [isFocused, setFocused] = useState(false);
   const [isDismissed, setDismissed] = useState(false);
@@ -230,6 +231,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
           <IconButton
             variant="filled"
             aria-label={t(isRunning ? 'stopBtn' : 'sendBtn')}
+            aria-describedby={cost && !isRunning ? costId : undefined}
             className={styles.send}
             onPress={isRunning ? assistant.stopGenerating : send}
           >
@@ -240,6 +242,8 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
 
       <div className={styles.below}>
         {choice.settings.provider === 'ezcv' ? <CreditBadge overview={choice.credits.overview} /> : null}
+        {/* An empty chat says it beside its prompts. */}
+        {chat.messages.length > 0 ? <CreditCost choice={choice} id={costId} className={styles.price} /> : null}
         <p id={`${uid}-hint`} className={styles.hint}>
           {t('hintKeys')}
         </p>

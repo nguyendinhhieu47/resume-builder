@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import test from 'node:test';
 
 import type { CreditHistory, CreditHistoryItem } from '../../../../contracts/billing.contract.ts';
+import { SUPPORTED_LOCALES } from '../../../../i18n/locales.ts';
 import { createHistoryPager } from '../history-pager.ts';
 import { historyLine } from '../history-text.ts';
 
@@ -137,4 +139,16 @@ test('a page asked for before a newer reading is not mixed into it', async () =>
   await new Promise((resolve) => setTimeout(resolve, 0));
   assert.equal(ids(), '20,19');
   assert.deepEqual([pager.getSnapshot().hasMore, pager.getSnapshot().isLoadingMore], [true, false]);
+});
+
+test('a review that takes a credit is never called what the free check is called', () => {
+  const read = (locale: string, name: string) =>
+    JSON.parse(fs.readFileSync(new URL(`../../../../i18n/messages/${locale}/${name}.json`, import.meta.url), 'utf8'));
+  for (const locale of SUPPORTED_LOCALES) {
+    const check = read(locale, 'workbench').check.title.toLowerCase();
+    const { history, pricing } = read(locale, 'billing');
+    for (const text of [history.useReview, pricing.creditsText, pricing.questions.creditAnswer]) {
+      assert.ok(!text.toLowerCase().includes(check), `${locale}: ${text}`);
+    }
+  }
 });

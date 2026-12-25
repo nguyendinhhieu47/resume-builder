@@ -6,7 +6,7 @@
 
 import type { AiProvider } from '../../../contracts/ai.contract.ts';
 import { aiErrorMessage, type AiErrorMessage, type AiFailure, type CreditOutcome } from './ai-errors.ts';
-import { countsCredits, ezcvAccess, type CreditsView } from './ezcv-access.ts';
+import { countsCredits, ezcvAccess, missingTrial, type CreditsView } from './ezcv-access.ts';
 
 export type AiNoteAction = 'buy' | 'register' | 'confirm' | 'useEzcv';
 
@@ -42,6 +42,7 @@ const needsKey = (provider: AiProvider) => provider === 'openai' || provider ===
 
 function noteOfReason(code: string, resumesAt: string | null, credits: CreditsView): AiNote {
   const note: AiNote = { ...aiErrorMessage({ code, resumesAt }), action: ACTION_OF_CODE[code] };
+  if (note.key === 'creditsExhausted') note.key = missingTrial(credits.overview) ?? note.key;
   if (PAUSES.includes(code) && countsCredits(credits)) note.credit = 'kept';
   return note;
 }
@@ -58,7 +59,7 @@ function standingNote({ provider, hasKey, credits }: NoteFacts): AiNote | null {
 }
 
 export function aiNote(facts: NoteFacts): AiNote | null {
-  const { provider, hasKey, credits, failure } = facts;
+  const { hasKey, credits, failure } = facts;
   if (!failure || (failure.code === 'API_KEY_REQUIRED' && hasKey)) return standingNote(facts);
 
   const isNewer = credits.overview !== null && credits.overview !== failure.seen;
@@ -67,7 +68,7 @@ export function aiNote(facts: NoteFacts): AiNote | null {
     return standingNote(facts) ?? { key: 'canSendNow', time: null };
   }
   if (failure.code === 'API_KEY_REQUIRED') return standingNote(facts);
-  if (failure.code === 'AI_FAILED' && provider !== 'ezcv' && provider !== 'builtin') {
+  if (failure.code === 'AI_FAILED' && failure.provider !== 'ezcv' && failure.provider !== 'builtin') {
     return { key: 'ownAiFailed', time: null, credit: undefined };
   }
   const hasCredits = countsCredits(credits) && failure.code !== 'AI_NOT_CONFIGURED';

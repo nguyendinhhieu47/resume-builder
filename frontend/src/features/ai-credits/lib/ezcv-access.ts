@@ -58,3 +58,9 @@ export function creditsLeft(overview: CreditsOverview | null): number | null {
 export function restingFree(overview: CreditsOverview | null): number {
   return overview?.trialExhausted && creditsLeft(overview) !== null ? overview.free : 0;
 }
+
+/** Why this account has no free credits, as the key of the sentence that says so. */
+export function missingTrial(overview: CreditsOverview | null): 'freeTomorrow' | 'freeUsedBefore' | null {
+  if (overview?.trialPending) return 'freeTomorrow';
+  return overview?.trialUsedBefore ? 'freeUsedBefore' : null;
+}

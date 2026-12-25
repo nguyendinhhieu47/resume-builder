@@ -16,3 +16,6 @@ export function resolveProvider(saved: string | undefined, credits: CreditsView)
   if (access === 'off' || access === 'guest') return 'builtin';
   return credits.isRegistered || saved === 'ezcv' ? 'ezcv' : 'builtin';
 }
+
+/** The templates give themselves more than one name, such as `builtin-ats-xyz`. */
+export const isTemplate = ({ provider }: { provider?: string }): boolean => provider?.startsWith('builtin') ?? false;

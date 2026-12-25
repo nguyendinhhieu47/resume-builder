@@ -27,7 +27,7 @@ test('nothing is asked in the name of somebody else, or as a guest after the ses
   for (const [user, code] of [[BOB, 'SESSION_CHANGED'], [null, 'SESSION_ENDED']] as const) {
     browser.signIn(user);
     const answer = await askAi('/ai/review', {}, owner);
-    assert.deepEqual(answer, { ok: false, failure: { code, resumesAt: null, credit: undefined, seen: null } });
+    assert.deepEqual(answer, { ok: false, failure: { code, provider: 'builtin', resumesAt: null, credit: undefined, seen: null } });
   }
   assert.deepEqual(browser.requests, []);
 });
@@ -58,7 +58,8 @@ test('an answer of the templates from another AI is a failure', async (t) => {
     provider = name;
     const answer = await askAi(path, {}, owner);
     assert.ok(!answer.ok);
-    assert.deepEqual([answer.failure.code, answer.failure.credit], ['AI_FAILED', 'returned']);
+    const { code, credit, provider: asked } = answer.failure;
+    assert.deepEqual([code, credit, asked], ['AI_FAILED', 'returned', 'ezcv']);
   }
 
   updateAiSettings({ provider: 'builtin' });

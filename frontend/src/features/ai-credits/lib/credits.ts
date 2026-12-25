@@ -36,6 +36,8 @@ async function fetchOverview(isRegistered: boolean): Promise<CreditsOverview> {
     next: null,
     trialExhausted: false,
     resumesAt: null,
+    trialPending: false,
+    trialUsedBefore: false,
   };
 }
 

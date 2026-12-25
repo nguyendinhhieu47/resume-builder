@@ -69,6 +69,11 @@
   margin: 0;
 }
 
+/* Beside the credits that are left. */
+.price {
+  margin: 0 auto 0 0;
+}
+
 /* A touch keyboard has no Shift + Enter worth mentioning. */
 @media (pointer: coarse) {
   .hint {

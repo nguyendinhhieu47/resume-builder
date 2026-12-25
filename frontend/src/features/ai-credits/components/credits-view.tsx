@@ -14,12 +14,13 @@ import { PageHeader } from '@/components/page-header';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
 import { formatLocalizedDateTime } from '@/i18n/locales';
 import { useAccount } from '@/lib/auth/use-account';
+import { loginPath } from '@/lib/redirect';
 
 import { useCredits, type Credits } from '../hooks/use-credits';
 import { aiNote } from '../lib/ai-note';
 import { creditsLeft, restingFree } from '../lib/ezcv-access';
 import { FREE_CREDITS } from '../lib/free-credits';
-import { CREDITS_PATH, loginPath } from '../lib/shop-paths';
+import { CREDITS_PATH } from '../lib/shop-paths';
 import { CreditLink } from './ai-notices';
 import { CreditHistory } from './credit-history';
 import styles from './credits-view.module.css';
@@ -135,7 +136,8 @@ function Balance({ credits }: { credits: Credits }) {
   const count = creditsLeft(overview) ?? 0;
   // "None left" is said by the number, and why the free ones do not count by the line about them.
   const resting = restingFree(overview);
-  const note = access === 'empty' ? null : aiNote({ provider: 'ezcv', hasKey: false, credits, failure: null });
+  const reason = aiNote({ provider: 'ezcv', hasKey: false, credits, failure: null });
+  const note = reason?.key === 'creditsExhausted' ? null : reason;
 
   return (
     <Card className={styles.balance}>
@@ -152,6 +154,7 @@ function Balance({ credits }: { credits: Credits }) {
         ) : next ? (
           <p>{tCredits(next === 'free' ? 'nextFree' : 'nextPaid')}</p>
         ) : null}
+        {overview.trialPending && note?.key !== 'freeTomorrow' ? <p>{tCredits('errors.freeTomorrow')}</p> : null}
         {resting > 0 ? <p>{tCredits('freeResting', { count: resting })}</p> : null}
       </section>
     </Card>

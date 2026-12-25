@@ -21,6 +21,10 @@ export const CreditsOverviewSchema = z.object({
   resumesAt: z.string().nullable(),
   /** A self-hosted copy without credits. */
   unlimited: z.boolean(),
+  /** The free credits come on another day: enough accounts got theirs from this network today. */
+  trialPending: z.boolean().default(false),
+  /** This mailbox had its free credits with another account, so there are none for this one. */
+  trialUsedBefore: z.boolean().default(false),
 });
 
 /** What `GET /billing/packs` tells about EzCV AI, also to visitors without a session. */

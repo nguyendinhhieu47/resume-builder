@@ -6,7 +6,6 @@
 export { useCredits, type Credits } from './hooks/use-credits';
 export { creditsNow, recheckCredits, refreshCredits } from './lib/credits';
 export { useAiChoice, type AiChoice } from './hooks/use-ai-choice';
-export { useAiRequest, type AiRequest } from './hooks/use-ai-request';
 export { AiNotices, CreditLink, type AiNoticesProps } from './components/ai-notices';
 export { EzcvStatus } from './components/ezcv-status';
 export { CreditCost, costsCredit } from './components/credit-cost';
@@ -16,5 +15,7 @@ export { countsCredits, creditsLeft, type EzcvAccess } from './lib/ezcv-access';
 export { FREE_CREDITS } from './lib/free-credits';
 export { findChatCredit, findLostCredit } from './lib/find-credit';
 export { markDataNoticeSeen } from './lib/data-notice';
-export { askAi, isTemplate, type AiAnswer } from './lib/ask-ai';
+export { isTemplate } from './lib/ai-provider';
+export { askAi, type AiAnswer } from './lib/ask-ai';
 export { requestChoice } from './lib/current-choice';
+export { useAiRequest, type AiRequest } from './hooks/use-ai-request';

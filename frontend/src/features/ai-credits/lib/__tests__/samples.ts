@@ -11,6 +11,8 @@ export const overview = (patch: Partial<CreditsOverview> = {}): CreditsOverview 
   trialExhausted: false,
   resumesAt: null,
   unlimited: false,
+  trialPending: false,
+  trialUsedBefore: false,
   ...patch,
 });
 
