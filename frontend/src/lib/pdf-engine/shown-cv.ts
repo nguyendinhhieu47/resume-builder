@@ -45,7 +45,8 @@ function shownProfile({ network, username, url }: ProfileEntry, spec: TemplateSt
   return { network: isNetworkSaid ? network : '', url };
 }
 
-function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
+/** What the pages show, entry by entry. The exports to Word and Markdown have the same. */
+export function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
   const { personalInfo: info, ...content } = cv.content;
   const skillStyle = cv.designConfig?.skillStyle ?? spec.skillStyle;
   const showsLevels = skillStyle === 'bars' || skillStyle === 'dots' || skillStyle === 'stars';
