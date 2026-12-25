@@ -5,6 +5,7 @@
  */
 
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
+import { atsScoreStatus } from '../../../lib/status-role.ts';
 import { saysAction } from './action-verbs.ts';
 import { findFigure } from './figures.ts';
 import { extractDomainKeywordsFromJd } from './jd-extract.ts';
@@ -15,6 +16,13 @@ export { extractDomainKeywordsFromJd };
 
 /** What each part counts for in the score; the parts add up to 1. */
 export const SCORE_WEIGHTS = { parseability: 0.35, xyzFormula: 0.4, keywordMatch: 0.25 } as const;
+
+/** Skills, their keywords and languages: with this many the CV has all the points for them. */
+const ENOUGH_SKILLS = 15;
+const skillScore = (count: number) => Math.min(100, Math.round(Math.min(count, ENOUGH_SKILLS) * 6.6));
+
+/** Percent of the bullets with an action verb, and with a figure. */
+const bulletScore = (verbs: number, figures: number) => Math.round(verbs * 0.45 + figures * 0.55);
 
 export type BulletFeedbackCode =
   | 'empty'
@@ -69,6 +77,10 @@ export interface AtsEvaluationResult {
   bulletAudits: BulletAuditResult[];
   matchedKeywords: string[];
   missingKeywords: string[];
+  /** How many skills or languages more bring all the points for them. */
+  skillsLeft: number;
+  /** The points the score goes up when every bullet has it, or the skills are enough. */
+  pointsLeft: { actionVerbs: number; metrics: number; skills: number };
 }
 
 export function auditBulletPoint(bullet: string): BulletAuditResult {
@@ -162,14 +174,13 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   }
 
   // Both are 0 without any bullet.
-  const xyzScore = Math.round(actionVerbRatio * 0.45 + metricsRatio * 0.55);
+  const xyzScore = bulletScore(actionVerbRatio, metricsRatio);
 
   const activeSkills = shown(content.skills);
   const activeLangs = shown(content.languages).filter((l) => l.language?.trim());
   const totalSkillsCount =
     activeSkills.reduce((acc, s) => acc + 1 + (s.keywords ? s.keywords.length : 0), 0) +
     activeLangs.length;
-  let keywordsScore = Math.min(100, Math.round(Math.min(totalSkillsCount, 15) * 6.6));
 
   let readabilityScore = 85;
   if (summary && summary.length > 80) {
@@ -200,6 +211,7 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   const matchedKeywords: string[] = [];
   const missingKeywords: string[] = [];
 
+  let matchPct: number | null = null;
   if (targetJd && targetJd.trim().length > MIN_JD_CHARS) {
     const extractedTerms = extractDomainKeywordsFromJd(targetJd);
     const fullCvText = cvText(content);
@@ -221,22 +233,33 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     }
 
     if (matchedKeywords.length + missingKeywords.length > 0) {
-      const matchPct = Math.round(
+      matchPct = Math.round(
         (matchedKeywords.length / (matchedKeywords.length + missingKeywords.length)) * 100
       );
-      keywordsScore = Math.round(keywordsScore * 0.4 + matchPct * 0.6);
     }
   }
 
-  const finalScore = Math.round(
-    parseabilityScore * SCORE_WEIGHTS.parseability +
-      xyzScore * SCORE_WEIGHTS.xyzFormula +
-      keywordsScore * SCORE_WEIGHTS.keywordMatch
-  );
+  const keywordScore = (skillCount: number) =>
+    matchPct === null
+      ? skillScore(skillCount)
+      : Math.round(skillScore(skillCount) * 0.4 + matchPct * 0.6);
+  const keywordsScore = keywordScore(totalSkillsCount);
 
-  let status: 'OPTIMAL' | 'GOOD' | 'NEEDS_WORK' = 'NEEDS_WORK';
-  if (finalScore >= 85) status = 'OPTIMAL';
-  else if (finalScore >= 65) status = 'GOOD';
+  const total = (bullets: number, keywords: number) =>
+    Math.round(
+      parseabilityScore * SCORE_WEIGHTS.parseability +
+        bullets * SCORE_WEIGHTS.xyzFormula +
+        keywords * SCORE_WEIGHTS.keywordMatch
+    );
+  const finalScore = total(xyzScore, keywordsScore);
+  const pointsLeft = {
+    actionVerbs: totalBullets > 0 ? total(bulletScore(100, metricsRatio), keywordsScore) - finalScore : 0,
+    metrics: totalBullets > 0 ? total(bulletScore(actionVerbRatio, 100), keywordsScore) - finalScore : 0,
+    skills: total(xyzScore, keywordScore(Math.max(totalSkillsCount, ENOUGH_SKILLS))) - finalScore,
+  };
+
+  const level = atsScoreStatus(finalScore);
+  const status = level === 'success' ? 'OPTIMAL' : level === 'warning' ? 'GOOD' : 'NEEDS_WORK';
 
   return {
     score: finalScore,
@@ -265,5 +288,7 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     bulletAudits,
     matchedKeywords,
     missingKeywords,
+    skillsLeft: Math.max(0, ENOUGH_SKILLS - totalSkillsCount),
+    pointsLeft,
   };
 }

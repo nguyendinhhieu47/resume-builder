@@ -247,7 +247,7 @@ export const ARTICLES_VI: Article[] = [
 
       <div class="schematic-callout">
         <div class="schematic-callout__label">TRONG EZCV</div>
-        Dán tin tuyển dụng vào trình phân tích ATS để xem từ khóa nào đã có và còn thiếu. Dùng "Nhân bản" để tạo bản riêng cho từng vị trí, và gắn CV đã gửi vào đơn ứng tuyển trong Job Tracker.
+        Dán tin tuyển dụng vào mục "Đối chiếu JD" của phần "Kiểm tra" để xem từ khóa nào đã có và còn thiếu. Dùng "Nhân bản" để tạo bản riêng cho từng vị trí, và gắn CV đã gửi vào đơn ứng tuyển trong trang "Ứng tuyển".
       </div>
     `,
   },

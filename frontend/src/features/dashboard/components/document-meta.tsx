@@ -6,9 +6,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import { Badge } from '@/components/badge';
 import { formatLocalizedDateTime } from '@/i18n/locales';
 import { cx } from '@/lib/cx';
+import { relativeDate } from '@/lib/relative-date';
 import type { StoredDocumentRecord } from '@/lib/workspace-store';
 
-import { relativeDate } from '../lib/relative-date';
 import styles from './document-parts.module.css';
 
 interface DocumentMetaProps {

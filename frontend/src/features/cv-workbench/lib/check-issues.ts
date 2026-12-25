@@ -3,14 +3,35 @@
  * @description What the Check panel lists as worth fixing, from the evaluator's result.
  */
 
+import { atsScoreStatus } from '../../../lib/status-role.ts';
 import type { AtsEvaluationResult, AtsWarningCode } from './ats-evaluator.ts';
 
 export type CheckIssue =
   | { code: AtsWarningCode | 'noBullets' | 'lowSkills' | 'missingSummary' }
-  /** `bullets`: the ones without; `ratio`: how many percent have it. */
-  | { code: 'lowActionVerbs' | 'lowMetrics'; ratio: number; bullets: string[] }
+  /**
+   * `bullets`: the ones without; `ratio`: how many percent have it. `points`: that is enough for a
+   * CV, but the score goes up by so much when all of them have it.
+   */
+  | { code: 'lowActionVerbs' | 'lowMetrics'; ratio: number; bullets: string[]; points?: number }
+  | { code: 'moreSkills'; count: number; points: number }
   | { code: 'missingJdKeywords'; keywords: string[] };
 
+/** What still raises the score of a CV that has nothing wrong with it. */
+function raisesScore({ pointsLeft, ...result }: AtsEvaluationResult): CheckIssue[] {
+  const without = (has: 'hasActionVerb' | 'hasMetric') =>
+    result.bulletAudits.filter((audit) => !audit[has]).map((audit) => audit.text);
+  const all: (CheckIssue & { points: number })[] = [
+    { code: 'lowActionVerbs', ratio: result.actionVerbRatio, bullets: without('hasActionVerb'), points: pointsLeft.actionVerbs },
+    { code: 'lowMetrics', ratio: result.metricsRatio, bullets: without('hasMetric'), points: pointsLeft.metrics },
+    { code: 'moreSkills', count: result.skillsLeft, points: pointsLeft.skills },
+  ];
+  return all.filter(({ points }) => points > 0);
+}
+
+/**
+ * Below the score that counts as ready there is always something here: the documents page asks to
+ * go on, by the same `atsScoreStatus`, and leads to this list.
+ */
 export function checkIssues(result: AtsEvaluationResult): CheckIssue[] {
   const issues: CheckIssue[] = result.warningCodes.map((code) => ({ code }));
   // Without bullets both ratios are 0, which would be two notes about nothing.
@@ -34,6 +55,9 @@ export function checkIssues(result: AtsEvaluationResult): CheckIssue[] {
         issues.push({ code: suggestion.code });
     }
   }
+  // A summary is worth having, but it does not count for the score.
+  const costsPoints = issues.some(({ code }) => code !== 'missingSummary');
+  if (!costsPoints && atsScoreStatus(result.score) !== 'success') issues.push(...raisesScore(result));
   return issues;
 }
 

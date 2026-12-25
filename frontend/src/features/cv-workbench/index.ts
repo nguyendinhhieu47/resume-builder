@@ -24,6 +24,6 @@ export type {
 export { evaluateAtsCompliance, auditBulletPoint } from './lib/ats-evaluator';
 export type { AtsEvaluationResult, BulletAuditResult } from './lib/ats-evaluator';
 export { SAMPLE_CV_DATA } from './lib/sample-data';
-export { downloadTypstPdf } from './lib/export-utils';
+export { downloadCvPdf } from './lib/export-utils';
 export { RESUME_TEMPLATES, getTemplateById } from './lib/templates';
 export type { CvTemplate } from './lib/templates';
