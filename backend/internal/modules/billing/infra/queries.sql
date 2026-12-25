@@ -234,7 +234,7 @@ ORDER BY t.occurred_at, t.created_at;
 
 -- name: GetBankTransactionForUpdate :one
 -- Locks the transfer only; the order is a plain read.
-SELECT t.state, t.attention_reason, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
+SELECT t.state, t.attention_reason, t.owner_note, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
 FROM bank_transactions t
 LEFT JOIN credit_orders o ON o.id = t.order_id
 WHERE t.id = $1

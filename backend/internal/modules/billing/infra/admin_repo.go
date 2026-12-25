@@ -63,7 +63,7 @@ func (r *PostgresAdminRepo) Hold(ctx context.Context, id uuid.UUID) (domain.Held
 		return domain.HeldTransfer{}, booksUnread(err)
 	}
 	held := domain.HeldTransfer{
-		State: domain.TransactionState(row.State), AmountVND: row.AmountVnd, Credits: int(row.CreditsGranted),
+		State: domain.TransactionState(row.State), Note: row.OwnerNote, AmountVND: row.AmountVnd, Credits: int(row.CreditsGranted),
 		OccurredAt: row.OccurredAt, OrderID: row.OrderID, BuyerID: row.UserID,
 	}
 	if row.AttentionReason != nil {

@@ -341,7 +341,7 @@ Khi chạy thử ở máy bạn (`APP_ENV=development`, không đặt key), khô
 
 ### 6.12 Trước khi bán lượt AI (việc của chủ dự án)
 
-Làm lần lượt từ trên xuống. Trước bước 7 thì chưa ai mua được gì: trang `/pricing` hiện giá kèm "Sắp mở bán".
+Làm lần lượt từ trên xuống. Trước bước 7 thì chưa ai mua được gì: trang `/pricing` hiện giá kèm "Hiện chưa mua được lượt."
 
 1. **Vercel Pro.** Gói Hobby miễn phí chỉ dành cho mục đích phi thương mại, nên bán hàng thì phải lên Pro.
 2. **Domain và email.** Làm xong mục 6.11 (domain, Resend với SPF và DKIM, `RESEND_API_KEY`, `EMAIL_FROM`). Lần này **`SUPPORT_EMAIL` là bắt buộc**, và là một địa chỉ trần như `hotro@<domain-cua-ban>`: người mua thấy nó khi cần hỗ trợ, còn bạn nhận ở đó email về khoản tiền cần xem và ngân sách AI.
@@ -412,7 +412,7 @@ cd backend && DATABASE_DIRECT_URL='<Session pooler URI>' go run ./cmd/ezcv credi
 | Lý do trong email | Thường làm |
 | :--- | :--- |
 | Chuyển ít hơn giá gói | Hỏi khách. Cộng số lượt tương ứng, hoặc hoàn tiền. Khách chuyển **hai lần cho đủ một gói** thì chia số lượt cho cả hai khoản, ví dụ gói 80 lượt trả bằng 50.000đ và 9.000đ: `grant --credits 68` cho khoản đầu, `--credits 12` cho khoản sau. Đừng `dismiss` khoản sau, vì báo cáo sẽ không tính nó là tiền vào |
-| Chuyển nhiều hơn giá gói | Lượt của gói đã cộng. Dễ nhất là cộng thêm lượt cho phần thừa: `grant --credits 6 --yes`. Nếu bạn chuyển trả riêng phần thừa, hoặc khách không cần gì thêm, thì `dismiss` và ghi số tiền đã trả vào `--note` (báo cáo không trừ phần này). Nếu khách muốn hủy cả đơn thì `refund` |
+| Chuyển nhiều hơn giá gói | Lượt của gói đã cộng. Dễ nhất là cộng thêm lượt cho phần thừa: `grant --credits 6 --yes`. Nếu bạn chuyển trả riêng phần thừa, hoặc khách không cần gì thêm, thì `dismiss` và ghi số tiền đã trả vào `--note` (báo cáo không trừ phần này). Nếu khách muốn hủy cả đơn thì `refund`; đã trả riêng phần thừa trước đó thì chỉ chuyển **phần còn lại**: lệnh in ra ghi chú cũ để bạn trừ, và giữ nó cùng ghi chú mới |
 | Không có mã đơn | Mở SePay xem ai chuyển, tìm người mua, rồi `grant`; không tìm được thì chuyển trả lại và `refund`; tiền không phải của EzCV thì `dismiss` |
 | Đơn quá 30 ngày | `grant`, hoặc hoàn tiền rồi `refund` |
 | Tài khoản đã bị xóa | Chuyển trả lại rồi `refund`. Khách đã có tài khoản mới thì `grant` cho tài khoản đó |
@@ -454,9 +454,10 @@ Trang đơn đổi thành "Đã nhận 30 lượt" trong vài giây. Thử thêm
 - **Reverse proxy phía trước compose** (Caddy, nginx...; cần cho HTTPS). Người ngoài chỉ được vào qua proxy, và proxy trỏ tới `127.0.0.1:3000`. Cổng `8080` của backend chỉ mở cho chính máy đó; Next chuyển `/api/v1` và `/mcp` sang nó. Muốn hạn mức theo địa chỉ mạng (3 tài khoản mỗi ngày nhận lượt miễn phí, số lần đăng nhập...) tính riêng từng người, làm **đủ ba việc**:
   1. proxy **tự ghi đè** `X-Real-IP` bằng địa chỉ người gọi. nginx: `proxy_set_header X-Real-IP $remote_addr;`. Caddy: `header_up X-Real-IP {remote_host}`;
   2. proxy giữ nguyên `Host` (nginx: `proxy_set_header Host $host;`; Caddy tự làm);
-  3. cổng `3000` không vào được từ ngoài: sửa `ports` của `frontend` trong `compose.yml` thành `"127.0.0.1:3000:3000"` (Docker mở cổng vượt qua `ufw`), rồi đặt `TRUST_PROXY_HEADERS=true`.
+  3. cổng `3000` không vào được từ ngoài: mặc định đã vậy, chỉ cần đừng đặt `FRONTEND_BIND_ADDRESS`. Rồi đặt `TRUST_PROXY_HEADERS=true`.
 
   Next chuyển nguyên `X-Real-IP` và `X-Forwarded-For` mà nó nhận được. Vì vậy đặt `true` mà thiếu một trong ba việc thì ai cũng tự khai được địa chỉ. Không có proxy thì để `false`: khi đó mọi người dùng chung một địa chỉ (của container Next), và cả trang chung một hạn mức.
+- **Cổng `3000` của frontend** chỉ mở cho chính máy chạy compose (`http://localhost:3000`). Muốn máy khác vào thẳng, ví dụ thử bằng điện thoại trong mạng nhà, thì đặt `FRONTEND_BIND_ADDRESS=0.0.0.0` và **phải để `TRUST_PROXY_HEADERS=false`**, nếu không ai cũng tự khai được địa chỉ của mình. Docker mở cổng này vượt qua `ufw`.
 - `staging` và `production` bắt buộc `JWT_SECRET` >= 32 ký tự, `CRON_SECRET` >= 16 ký tự và `DATABASE_URL` không trỏ về host local, nếu không `ezcv api` từ chối khởi động. `COOKIE_SECURE=true` và `JWT_SECRET` tách biệt giữa các môi trường. Migration staging/production chạy qua CI (`AUTO_MIGRATE=false`).
 - Service `migrate` của compose chạy `ezcv migrate up`, lệnh này chỉ đọc `APP_ENV`, `DATABASE_URL`, `DATABASE_DIRECT_URL` (vẫn từ chối `DATABASE_URL` local ở staging/production) và không cần secret của API; `ezcv healthcheck` chỉ đọc `PORT`. Vì vậy `docker compose --env-file .env.production up` không còn dừng ở bước migrate khi kiểm tra `CRON_SECRET`; container `backend` vẫn cần đủ `JWT_SECRET` và `CRON_SECRET`.
 

@@ -518,7 +518,7 @@ func (q *Queries) GetAlertedPercent(ctx context.Context, arg GetAlertedPercentPa
 }
 
 const getBankTransactionForUpdate = `-- name: GetBankTransactionForUpdate :one
-SELECT t.state, t.attention_reason, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
+SELECT t.state, t.attention_reason, t.owner_note, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
 FROM bank_transactions t
 LEFT JOIN credit_orders o ON o.id = t.order_id
 WHERE t.id = $1
@@ -528,6 +528,7 @@ FOR UPDATE OF t
 type GetBankTransactionForUpdateRow struct {
 	State           string
 	AttentionReason *string
+	OwnerNote       string
 	AmountVnd       int64
 	CreditsGranted  int32
 	OccurredAt      time.Time
@@ -543,6 +544,7 @@ func (q *Queries) GetBankTransactionForUpdate(ctx context.Context, id uuid.UUID)
 	err := row.Scan(
 		&i.State,
 		&i.AttentionReason,
+		&i.OwnerNote,
 		&i.AmountVnd,
 		&i.CreditsGranted,
 		&i.OccurredAt,

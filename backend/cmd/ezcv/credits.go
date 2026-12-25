@@ -298,7 +298,14 @@ func refund(ctx context.Context, admin *billingapp.Admin, id uuid.UUID, note str
 	if done.AmountVND == 0 {
 		amount = "the money"
 	}
-	_, _ = fmt.Fprintf(stdout, "Now send %s back in your bank: EzCV sends no money.\n", amount)
+	if done.EarlierNote != "" {
+		_, _ = fmt.Fprintf(stdout, "Earlier note: %s\n", oneLine(done.EarlierNote))
+	}
+	if done.SurplusClosed {
+		_, _ = fmt.Fprintf(stdout, "Send %s back in your bank, less what you sent back for the surplus already: EzCV sends no money.\n", amount)
+	} else {
+		_, _ = fmt.Fprintf(stdout, "Now send %s back in your bank: EzCV sends no money.\n", amount)
+	}
 	_, _ = fmt.Fprintln(stdout, "A request that is running now may still return one credit.")
 	return nil
 }

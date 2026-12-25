@@ -115,8 +115,10 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       INTERNAL_RENDER_SECRET: ${INTERNAL_RENDER_SECRET:-}
       TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+    # Only for this computer, and a reverse proxy on it. With TRUST_PROXY_HEADERS=true whoever
+    # reaches this port directly can pretend to be any address (docs/05-dev-and-deploy.md section 7).
     ports:
-      - "3000:3000"
+      - "${FRONTEND_BIND_ADDRESS:-127.0.0.1}:3000:3000"
 
 volumes:
   ezcv_pgdata:

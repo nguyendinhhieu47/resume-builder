@@ -425,7 +425,11 @@ func TestCredits_DismissSurplus(t *testing.T) {
 	}
 	b.expect(b.ezcv("unmatched"), 0, "No transfer needs your attention")
 	b.expect(b.ezcv("dismiss", "--transaction", excess.String(), "--note", "n"), 2, "settled already")
-	b.expect(b.ezcv("refund", "--transaction", excess.String(), "--note", "n"), 0, "Took back 30 of the 30")
+	b.expect(b.ezcv("refund", "--transaction", excess.String(), "--note", "asked by mail"), 0, "Took back 30 of the 30",
+		"Earlier note: sent 35,000 back", "Send 60,000 VND back in your bank, less what you sent back for the surplus already")
+	if n := b.number(`SELECT count(*) FROM bank_transactions WHERE state = 'refunded' AND owner_note = 'sent 35,000 back; refund: asked by mail'`); n != 1 {
+		t.Errorf("%d refunded with both notes", n)
+	}
 	b.agree()
 }
 

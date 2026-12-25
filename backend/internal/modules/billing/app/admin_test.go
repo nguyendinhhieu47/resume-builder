@@ -70,7 +70,7 @@ func (m *memBooks) Hold(_ context.Context, id uuid.UUID) (domain.HeldTransfer, e
 			if closed := m.closed[id]; closed != "" {
 				state = closed
 			}
-			held := domain.HeldTransfer{State: state, Reason: t.Reason, AmountVND: t.AmountVND, Credits: t.Credits, OccurredAt: t.OccurredAt, OrderID: t.OrderID}
+			held := domain.HeldTransfer{State: state, Reason: t.Reason, Note: m.notes[id], AmountVND: t.AmountVND, Credits: t.Credits, OccurredAt: t.OccurredAt, OrderID: t.OrderID}
 			if t.OrderID != nil {
 				held.OrderCode, held.BuyerID = m.orders[*t.OrderID].Code, m.orders[*t.OrderID].UserID
 			}
@@ -521,8 +521,12 @@ func TestAdminDismiss_Surplus(t *testing.T) {
 	_, err = b.admin.Dismiss(t.Context(), excess, "n")
 	b.refusedAs(err, errs.KindConflict, before, "settled already")
 	// All of it can still be paid back.
-	if r, err := b.admin.Refund(t.Context(), excess, "n"); err != nil || r.Taken != 30 || b.paid(id) != 0 {
+	r, err := b.admin.Refund(t.Context(), excess, "asked by mail")
+	if err != nil || r.Taken != 30 || b.paid(id) != 0 || !r.SurplusClosed || r.EarlierNote != "sent 35,000 back" {
 		t.Fatalf("Refund = %+v, %v", r, err)
+	}
+	if note := b.books.notes[excess]; note != "sent 35,000 back; refund: asked by mail" {
+		t.Errorf("note = %q", note)
 	}
 }
 

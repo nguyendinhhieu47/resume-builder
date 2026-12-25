@@ -78,6 +78,11 @@ type Refunded struct {
 	OccurredAt     time.Time
 	// OrderCode and Email are of the order; empty when not known.
 	OrderCode, Email string
+	// EarlierNote is what the owner wrote when they closed the transfer before.
+	EarlierNote string
+	// SurplusClosed is true when it paid too much and that was dealt with
+	// before: a part of the money may be back with the buyer already.
+	SurplusClosed bool
 }
 
 // Unmatched lists the transfers that wait for the owner, newest last.
@@ -216,7 +221,10 @@ func (a *Admin) Refund(ctx context.Context, transactionID uuid.UUID, note string
 		if err != nil {
 			return err
 		}
-		refunded = Refunded{AmountVND: transfer.AmountVND, Granted: transfer.Credits, OccurredAt: transfer.OccurredAt, OrderCode: transfer.OrderCode}
+		refunded = Refunded{AmountVND: transfer.AmountVND, Granted: transfer.Credits, OccurredAt: transfer.OccurredAt, OrderCode: transfer.OrderCode,
+			EarlierNote:   transfer.Note,
+			SurplusClosed: transfer.State == domain.TransactionSettled && transfer.Reason == domain.AttentionExcess,
+		}
 		if transfer.BuyerID != nil {
 			buyer, err := a.Accounts.Status(txCtx, *transfer.BuyerID)
 			if err != nil {
@@ -248,7 +256,12 @@ func (a *Admin) Refund(ctx context.Context, transactionID uuid.UUID, note string
 			}
 			refunded.Taken += take
 		}
-		return a.Books.Close(txCtx, transactionID, domain.TransactionRefunded, 0, note)
+		kept := note
+		if transfer.Note != "" {
+			// It can say what was sent back already.
+			kept = transfer.Note + "; refund: " + note
+		}
+		return a.Books.Close(txCtx, transactionID, domain.TransactionRefunded, 0, kept)
 	})
 	if err != nil {
 		return Refunded{}, err
