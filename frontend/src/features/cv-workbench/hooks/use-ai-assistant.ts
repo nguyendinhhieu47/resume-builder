@@ -11,15 +11,15 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { snackbars } from '@/components/snackbar';
 import type { AiChatAttachment } from '@/contracts/ai.contract';
-
-import { contentForAi } from '../lib/ai-content';
-import { requestSettings } from '../lib/ai-settings';
 import {
+  chosenAi,
   defaultAiSettings,
   getAiSettings,
   subscribeAiSettings,
   updateAiSettings,
-} from '../lib/ai-settings-store';
+} from '@/lib/ai/ai-settings-store';
+
+import { contentForAi } from '../lib/ai-content';
 import { openChatReply } from '../lib/chat-request';
 import { chatSession, emptyChatState, followChatId, subscribeChats } from '../lib/chat-session';
 import { useAiProposals } from './use-ai-proposals';
@@ -90,7 +90,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
       if (!checkIsAuthorHere()) return Promise.resolve(false);
       const owner = getOwner();
       const { builder: open, locale: language } = latest.current;
-      const choice = requestSettings(getAiSettings());
+      const choice = chosenAi();
       const context = questionContext(open);
       return openChat().ask({
         text,

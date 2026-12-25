@@ -15,7 +15,7 @@ const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts'
 const { chatSession, followChatId } = await import('../chat-session.ts');
 const { loadChat } = await import('../chat-history-store.ts');
 const { openChatReply } = await import('../chat-request.ts');
-const { getAiSettings, updateAiSettings } = await import('../ai-settings-store.ts');
+const { getAiSettings, updateAiSettings } = await import('../../../../lib/ai/ai-settings-store.ts');
 
 const GUEST = { id: 'guest-0', isAnonymous: true };
 const ANN = { id: 'ann', rememberMe: true };
