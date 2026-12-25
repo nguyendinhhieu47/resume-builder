@@ -311,3 +311,13 @@ describe('dates on their own line in the other sections', () => {
     ]);
   });
 });
+
+it('a Vietnamese town is a place without its marks too', () => {
+  for (const town of ['Hue', 'Da Lat', 'Vung Tau', 'Binh Duong', 'Bac Ninh', 'Quang Ninh', 'Huế']) {
+    const { content } = parseResumeText(
+      `Rowan Pike\nrowan@example.com\nExperience\nJun 2018 – Dec 2020\nData Analyst\nFoxglove Inc., ${town}\n• Cleaned data`
+    );
+    const [{ company, location }] = content.experience;
+    assert.deepEqual([company, location], ['Foxglove Inc.', town]);
+  }
+});
