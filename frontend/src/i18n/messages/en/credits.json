@@ -3,7 +3,7 @@
   "nextFree": "The next request uses a free credit",
   "nextPaid": "The next request uses a credit you bought",
   "noKeyNeeded": "No API key needed",
-  "freeResting": "{count, plural, one {# free credit works} other {# free credits work}} again from {time}",
+  "freeResting": "{count, plural, one {# free credit is} other {# free credits are}} paused until next month",
   "invite": "Sign up to get {count} free credits",
   "inviteText": "Edits and reviews your CV and writes cover letters, no API key needed.",
   "register": "Sign up",

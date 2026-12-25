@@ -6,7 +6,7 @@ import { formatLocalizedDateTime } from '@/i18n/locales';
 
 import type { Credits } from '../hooks/use-credits';
 import { aiNote } from '../lib/ai-note';
-import { creditsLeft } from '../lib/ezcv-access';
+import { creditsLeft, restingFree } from '../lib/ezcv-access';
 
 /** One line about EzCV AI in a list of choices: what is left and what goes next, or what is missing. */
 export function EzcvStatus({ credits }: { credits: Credits }) {
@@ -19,11 +19,11 @@ export function EzcvStatus({ credits }: { credits: Credits }) {
 
   const count = creditsLeft(overview);
   if (!overview || !count) return t('noKeyNeeded');
-  const isResting = overview.trialExhausted && overview.free > 0 && overview.resumesAt;
+  const resting = restingFree(overview);
   return [
     t('left', { count }),
     overview.next && t(overview.next === 'free' ? 'nextFree' : 'nextPaid'),
-    isResting && t('freeResting', { count: overview.free, time: formatLocalizedDateTime(isResting, locale) }),
+    resting > 0 && t('freeResting', { count: resting }),
   ]
     .filter(Boolean)
     .join(' · ');

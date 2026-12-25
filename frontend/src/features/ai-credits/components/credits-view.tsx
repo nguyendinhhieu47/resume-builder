@@ -17,7 +17,7 @@ import { useAccount } from '@/lib/auth/use-account';
 
 import { useCredits, type Credits } from '../hooks/use-credits';
 import { aiNote } from '../lib/ai-note';
-import { creditsLeft } from '../lib/ezcv-access';
+import { creditsLeft, restingFree } from '../lib/ezcv-access';
 import { FREE_CREDITS } from '../lib/free-credits';
 import { CREDITS_PATH, loginPath } from '../lib/shop-paths';
 import { CreditLink } from './ai-notices';
@@ -114,7 +114,7 @@ function Balance({ credits }: { credits: Credits }) {
     );
   }
 
-  const { configured, free, paid, next, trialExhausted, resumesAt } = overview;
+  const { configured, free, paid, next } = overview;
   if (!configured) {
     return (
       <div className={styles.narrow}>
@@ -133,9 +133,9 @@ function Balance({ credits }: { credits: Credits }) {
   }
 
   const count = creditsLeft(overview) ?? 0;
-  // "None left" is said by the number.
-  const note = access === 'empty' && !trialExhausted ? null : aiNote({ provider: 'ezcv', hasKey: false, credits, failure: null });
-  const isResting = trialExhausted && free > 0 && count > 0 && resumesAt;
+  // "None left" is said by the number, and why the free ones do not count by the line about them.
+  const resting = restingFree(overview);
+  const note = access === 'empty' ? null : aiNote({ provider: 'ezcv', hasKey: false, credits, failure: null });
 
   return (
     <Card className={styles.balance}>
@@ -152,9 +152,7 @@ function Balance({ credits }: { credits: Credits }) {
         ) : next ? (
           <p>{tCredits(next === 'free' ? 'nextFree' : 'nextPaid')}</p>
         ) : null}
-        {isResting ? (
-          <p>{tCredits('freeResting', { count: free, time: formatLocalizedDateTime(isResting, locale) })}</p>
-        ) : null}
+        {resting > 0 ? <p>{tCredits('freeResting', { count: resting })}</p> : null}
       </section>
     </Card>
   );

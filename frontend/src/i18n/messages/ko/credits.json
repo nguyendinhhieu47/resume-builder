@@ -3,7 +3,7 @@
   "nextFree": "다음에는 무료 횟수를 사용합니다",
   "nextPaid": "다음에는 구매한 횟수를 사용합니다",
   "noKeyNeeded": "API 키가 필요 없음",
-  "freeResting": "무료 {count, plural, other {#회}}는 {time}부터 다시 사용할 수 있습니다",
+  "freeResting": "무료 {count, plural, other {#회}}는 일시 중지되었으며 다음 달부터 다시 사용할 수 있습니다",
   "invite": "가입하면 {count}회를 무료로 사용할 수 있습니다",
   "inviteText": "이력서 수정과 리뷰, 자기소개서 작성까지 API 키 없이 사용하세요.",
   "register": "가입하기",

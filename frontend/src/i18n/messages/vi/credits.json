@@ -3,7 +3,7 @@
   "nextFree": "Lần tới dùng lượt miễn phí",
   "nextPaid": "Lần tới dùng lượt đã mua",
   "noKeyNeeded": "Không cần khóa API",
-  "freeResting": "{count, plural, other {# lượt miễn phí}} dùng lại được từ {time}",
+  "freeResting": "{count, plural, other {# lượt miễn phí}} đang tạm nghỉ, dùng lại được từ tháng sau",
   "invite": "Đăng ký để nhận {count} lượt miễn phí",
   "inviteText": "Sửa CV, nhận xét và viết thư xin việc, không cần khóa API.",
   "register": "Đăng ký",

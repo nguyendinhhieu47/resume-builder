@@ -50,3 +50,11 @@ export function creditsLeft(overview: CreditsOverview | null): number | null {
   if (overview.reason === 'REGISTRATION_REQUIRED' || overview.reason === 'EMAIL_NOT_VERIFIED') return null;
   return overview.paid + (overview.trialExhausted ? 0 : overview.free);
 }
+
+/**
+ * How many free credits rest because the month's budget for them is used up. `resumesAt` does not
+ * belong to them: it is null while paid credits work, and names the end of another pause otherwise.
+ */
+export function restingFree(overview: CreditsOverview | null): number {
+  return overview?.trialExhausted && creditsLeft(overview) !== null ? overview.free : 0;
+}

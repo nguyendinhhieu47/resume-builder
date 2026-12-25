@@ -3,7 +3,7 @@
   "nextFree": "下次使用免費次數",
   "nextPaid": "下次使用已購買的次數",
   "noKeyNeeded": "不需 API 金鑰",
-  "freeResting": "{count, plural, other {# 次免費次數}}將於 {time} 恢復使用",
+  "freeResting": "{count, plural, other {# 次免費次數}}暫停使用，下個月恢復",
   "invite": "註冊即可獲得 {count} 次免費使用",
   "inviteText": "修改和點評履歷、撰寫求職信，不需 API 金鑰。",
   "register": "註冊",

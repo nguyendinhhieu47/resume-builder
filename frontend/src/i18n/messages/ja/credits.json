@@ -3,7 +3,7 @@
   "nextFree": "次は無料分を使います",
   "nextPaid": "次は購入分を使います",
   "noKeyNeeded": "API キーは不要",
-  "freeResting": "無料分 {count, plural, other {# 回}}は {time} から再び使えます",
+  "freeResting": "無料分 {count, plural, other {# 回}}は一時停止中で、来月から再び使えます",
   "invite": "登録すると {count} 回無料で使えます",
   "inviteText": "CV の修正やレビュー、カバーレターの作成に。API キーは不要です。",
   "register": "登録する",
