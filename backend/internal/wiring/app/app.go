@@ -176,6 +176,9 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	if ezcvErr != nil {
 		logger.Error("EzCV AI is off: its model is too expensive for the cost limit of a request", "err", ezcvErr)
 	}
+	if ezcvAI.Configured() && cfg.GeminiAPIKey == "" {
+		logger.Warn("EzCV AI runs on OpenAI, because only OPENAI_API_KEY is set, but the texts of the site tell people that their CV goes to Google Gemini: set GEMINI_API_KEY or change those texts")
+	}
 	ownerMail := billingmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)
 	// An interface, so that it is nil without a token.
 	var transferList billingdomain.TransferList
