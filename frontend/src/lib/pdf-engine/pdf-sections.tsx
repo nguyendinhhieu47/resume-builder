@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text } from '@formepdf/react';
 import type { CvContent, ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import { periodText, saidOf, shownEntries } from '../cv-entries';
 import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
 import { hasWideText } from './contact-layout';
@@ -326,26 +327,20 @@ export function buildResumePdfSections({
       ? activeHighlight.index
       : undefined;
 
-  const visibleExp = (content.experience || []).filter((e) => !e.hidden);
-  const visibleEdu = (content.education || []).filter((e) => !e.hidden);
-  const visibleSkills = (content.skills || [])
-    .map((skill, origIdx) => ({ skill, entryId: skill.id ?? `skill-${origIdx}` }))
-    .filter(({ skill }) => !skill.hidden && (skill.keywords?.length || skill.name));
-  const visibleProjects = (content.projects || []).filter((p) => !p.hidden);
-  const visibleLangs = (content.languages || []).filter(
-    (l) => !l.hidden && l.language?.trim()
-  );
-  const visibleCerts = (content.certifications || []).filter((c) => !c.hidden);
-  const visibleAwards = (content.awards || []).filter((a) => !a.hidden && a.title);
-  const visibleVolunteer = (content.volunteer || []).filter(
-    (v) => !v.hidden && (v.position || v.organization)
-  );
-  const visibleInterests = (content.interests || []).filter(
-    (i) => !i.hidden && (i.name || i.keywords?.length)
-  );
-  const visibleRefs = (content.references || []).filter(
-    (r) => !r.hidden && (r.name || r.company)
-  );
+  const entries = shownEntries(content);
+  const visibleExp = entries.experience;
+  const visibleEdu = entries.education;
+  const visibleSkills = entries.skills.map((skill) => ({
+    skill,
+    entryId: skill.id ?? `skill-${content.skills.indexOf(skill)}`,
+  }));
+  const visibleProjects = entries.projects;
+  const visibleLangs = entries.languages;
+  const visibleCerts = entries.certifications;
+  const visibleAwards = entries.awards;
+  const visibleVolunteer = entries.volunteer;
+  const visibleInterests = entries.interests;
+  const visibleRefs = entries.references;
 
   const wrapSection = (
     key: ResumeSectionOrderKey,
@@ -858,8 +853,7 @@ export function buildResumePdfSections({
                 popoverKind: 'dates',
               },
               <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: expTheme.bodyInk }}>
-                {exp.startDate} –{' '}
-                {exp.isCurrentRole ? presentLabel : exp.endDate || presentLabel}
+                {periodText(exp, presentLabel)}
               </Text>
             )}
           </View>
@@ -961,8 +955,7 @@ export function buildResumePdfSections({
                   flex: eduInSidebar ? undefined : 1,
                 }}
               >
-                {edu.degree}
-                {edu.field ? `, ${edu.field}` : ''}
+                {saidOf([edu.degree, edu.field]).join(', ')}
               </Text>
             )}
             {tagPdfField(
@@ -977,7 +970,7 @@ export function buildResumePdfSections({
                 popoverKind: 'dates',
               },
               <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: eduTheme.bodyInk }}>
-                {edu.startDate} – {edu.endDate || presentLabel}
+                {periodText(edu, presentLabel)}
               </Text>
             )}
           </View>
@@ -1059,13 +1052,7 @@ export function buildResumePdfSections({
     (effectiveSkillStyle === 'compact-grid' && !skillInSidebar) || isVisualSkillGrid;
 
   const skillNodes = visibleSkills.map(({ skill: sk, entryId }, idx) => {
-    const cleanKeywords = (sk.keywords || []).filter((k) => k && k.trim().length > 0);
-    const pillItems =
-      cleanKeywords.length > 0
-        ? cleanKeywords
-        : !sk.name
-          ? [sk.category || 'Competency']
-          : [];
+    const cleanKeywords = saidOf(sk.keywords);
 
     if (effectiveSkillStyle === 'bars' || effectiveSkillStyle === 'dots' || effectiveSkillStyle === 'stars') {
       const resolved = resolveSkillLevel(sk);
@@ -1152,9 +1139,9 @@ export function buildResumePdfSections({
                 {sk.name}
               </Text>
             ) : null}
-            {pillItems.length > 0
+            {cleanKeywords.length > 0
               ? renderSkillPills({
-                  items: pillItems,
+                  items: cleanKeywords,
                   subFs,
                   bg: skillTheme.pillBg,
                   ink: ensureContrast(skillTheme.pillInk, skillTheme.pillBg, 4.5),
@@ -1165,7 +1152,6 @@ export function buildResumePdfSections({
       );
     }
 
-    const inlineFallback = cleanKeywords.join(', ') || sk.category || 'Competency';
     return tagPdfNode(
       pdfNodeKeys.item('skills', entryId),
       <View
@@ -1199,7 +1185,7 @@ export function buildResumePdfSections({
                 ) : null}
               </>
             ) : (
-              <Text style={{ color: skillTheme.bodyInk }}>{inlineFallback}</Text>
+              <Text style={{ color: skillTheme.bodyInk }}>{cleanKeywords.join(', ')}</Text>
             )}
           </Text>
         )}
@@ -1623,7 +1609,7 @@ export function buildResumePdfSections({
                 popoverKind: 'dates',
               },
               <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: volTheme.bodyInk }}>
-                {v.startDate} – {v.isCurrentRole ? presentLabel : v.endDate || presentLabel}
+                {periodText(v, presentLabel)}
               </Text>
             )}
           </View>
@@ -1690,7 +1676,7 @@ export function buildResumePdfSections({
   const intTheme = resolveSectionTheme('interests', spec, palette, sidebarKeys);
   const interestItems = visibleInterests.map((it, idx) => {
     const intId = it.id || String(idx);
-    const hasKw = Boolean(it.keywords && it.keywords.length > 0);
+    const keywords = saidOf(it.keywords).join(', ');
     return tagPdfNode(
       pdfNodeKeys.item('interests', intId),
       <View
@@ -1711,10 +1697,10 @@ export function buildResumePdfSections({
           },
           <Text style={{ fontSize: subFs, lineHeight: lineH }}>
             <Text style={{ fontWeight: 'bold', color: intTheme.bodyInk }}>
-              {hasKw ? `${it.name}: ` : it.name}
+              {it.name && keywords ? `${it.name}: ` : it.name}
             </Text>
-            {hasKw ? (
-              <Text style={{ color: intTheme.bodyInk }}>{it.keywords!.join(', ')}</Text>
+            {keywords ? (
+              <Text style={{ color: intTheme.bodyInk }}>{keywords}</Text>
             ) : null}
           </Text>
         )}
@@ -1775,7 +1761,7 @@ export function buildResumePdfSections({
             popoverKind: 'ref-role',
           },
           <Text style={{ fontSize: subFs, fontStyle: 'italic', color: refTheme.subInk }}>
-            {[rf.position, rf.company].filter(Boolean).join(', ')}
+            {saidOf([rf.position, rf.company]).join(', ')}
           </Text>
         )}
         {(rf.email || rf.phone)

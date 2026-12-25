@@ -5,6 +5,7 @@
  */
 
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
+import { saidOf, shownEntries } from '../../../lib/cv-entries.ts';
 import { atsScoreStatus } from '../../../lib/status-role.ts';
 import { saysAction } from './action-verbs.ts';
 import { findFigure } from './figures.ts';
@@ -128,10 +129,6 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
   };
 }
 
-/** The entries the CV shows. Old and imported data may not have the list at all. */
-const shown = <T extends { hidden?: boolean }>(entries: T[] | null | undefined): T[] =>
-  (entries ?? []).filter((entry) => entry && !entry.hidden);
-
 export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvaluationResult {
   const suggestions: string[] = [];
   const warnings: string[] = [];
@@ -139,10 +136,10 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   const warningCodes: AtsWarningCode[] = [];
   const content = cv.content;
 
-  const activeBullets = [...shown(content.experience), ...shown(content.projects), ...shown(content.volunteer)].flatMap(
-    (entry) => entry.highlights ?? [],
-  );
-  const bulletAudits = activeBullets.filter((bullet) => bullet?.trim()).map(auditBulletPoint);
+  const { experience, projects, volunteer, skills, languages } = shownEntries(content);
+  const bulletAudits = [...experience, ...projects, ...volunteer]
+    .flatMap((entry) => saidOf(entry.highlights))
+    .map(auditBulletPoint);
   const totalBullets = bulletAudits.length;
 
   const bulletsWithVerbs = bulletAudits.filter((b) => b.hasActionVerb).length;
@@ -176,11 +173,8 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
   // Both are 0 without any bullet.
   const xyzScore = bulletScore(actionVerbRatio, metricsRatio);
 
-  const activeSkills = shown(content.skills);
-  const activeLangs = shown(content.languages).filter((l) => l.language?.trim());
   const totalSkillsCount =
-    activeSkills.reduce((acc, s) => acc + 1 + (s.keywords ? s.keywords.length : 0), 0) +
-    activeLangs.length;
+    skills.reduce((count, { name, keywords }) => count + saidOf([name, ...(keywords ?? [])]).length, 0) + languages.length;
 
   let readabilityScore = 85;
   if (summary && summary.length > 80) {
