@@ -46,7 +46,12 @@ interface IssueListProps {
 
 export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, onSeeKeywords }: IssueListProps) {
   const t = useTranslations('workbench.check');
-  const { askAiWithContext } = builder;
+  /** Hands a question to the AI panel, which sends it. */
+  const ask = (focus: Parameters<typeof builder.askAiWithContext>[0], prompt: string) => {
+    // `askAiWithContext` keeps the last focus when it gets none, and "fix all" is about the whole CV.
+    builder.setAiFocusContext(focus);
+    builder.askAiWithContext(focus, prompt, { autoSend: true });
+  };
 
   const titleOf = (issue: CheckIssue) => {
     if (issue.code === 'missingJdKeywords') return t('missingKeywords', { count: issue.keywords.length });
@@ -66,17 +71,15 @@ export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, 
   };
   const fix = (issue: AiFixable) => {
     const title = titleOf(issue);
-    askAiWithContext(
+    ask(
       { section: SECTION[issue.code], label: title, text: hintOf(issue) },
       [`${t('fixPrompt')} ${title}`, ...detailsOf(issue), t('fixRule')].join('\n'),
-      { autoSend: true },
     );
   };
   const fixAiIssue = (issue: AiReviewItem) =>
-    askAiWithContext(
+    ask(
       issue.section ? { section: issue.section, label: issue.title, text: issue.message } : null,
       issue.fixPrompt || issue.message || issue.title,
-      { autoSend: true },
     );
 
   const fixable = issues.filter(isAiFixable);
@@ -88,10 +91,9 @@ export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, 
       ),
       ...aiIssues.map((issue) => `${issue.title}: ${excerpt(issue.message, 160)}`),
     ];
-    askAiWithContext(
+    ask(
       null,
       [t('fixAllPrompt'), ...lines.map((line) => `- ${line}`), t('fixRule')].join('\n'),
-      { autoSend: true },
     );
   };
 
