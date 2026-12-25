@@ -53,6 +53,11 @@ export type CvHistoryAction =
   | ((prev: CvDetail) => CvDetail)
   | { __op: 'undo' }
   | { __op: 'redo' }
+  /**
+   * Takes one step back out and keeps later edits. `before` is the CV that step changed; `otherwise`
+   * reverts the step by itself, and returns the same CV when the step is undone already.
+   */
+  | { __op: 'undoStep'; before: CvDetail; otherwise: (prev: CvDetail) => CvDetail }
   | { __op: 'hydrate'; cv?: CvDetail; dirty?: boolean }
   | { __op: 'remoteSync'; cv: CvDetail }
   /** With `cv`, only when that snapshot is still the current one; a newer edit stays unsaved. */
@@ -130,6 +135,15 @@ export function cvHistoryReducer(state: CvHistoryState, action: CvHistoryAction)
           lastCoalesceKey: null,
           lastCoalesceAt: undefined,
         };
+      }
+      case 'undoStep': {
+        const reverted = action.otherwise(state.current);
+        // Undone already: `before` can be the last step again, but of an edit made after that.
+        if (reverted === state.current) return state;
+        return cvHistoryReducer(
+          state,
+          state.past[state.past.length - 1] === action.before ? { __op: 'undo' } : () => reverted,
+        );
       }
       case 'coalesce': {
         const now = action.now ?? Date.now();

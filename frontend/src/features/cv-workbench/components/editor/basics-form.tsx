@@ -14,7 +14,7 @@ import { getIndustryCopy } from '@/lib/resume-presets';
 import { AvatarUploadError, compressAvatarFile } from '../../lib/avatar-utils';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { ProfilesForm } from './profiles-form';
-import styles from './editor.module.css';
+import styles from './editor-forms.module.css';
 
 interface BasicsFormProps {
   builder: UseCvBuilderReturn;

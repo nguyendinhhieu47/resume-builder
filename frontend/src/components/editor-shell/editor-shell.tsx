@@ -90,7 +90,11 @@ export function EditorShell<Id extends string>({
             splitterLabel={splitterLabel}
             panelKey={activeMode}
           />
-          {mobileFab ? <div className={styles.fab}>{mobileFab}</div> : null}
+          {mobileFab ? (
+            <div className={styles.fab} data-floating-button="">
+              {mobileFab}
+            </div>
+          ) : null}
         </div>
         <NavigationBar
           className={styles.bottomBar}

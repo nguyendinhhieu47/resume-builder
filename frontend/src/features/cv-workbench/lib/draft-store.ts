@@ -8,6 +8,7 @@ import { readScopeCopies, writeScopeRaw, type ScopeCopy } from '@/lib/workspace/
 import { getLocalDocuments, saveLocalDocuments } from '@/lib/workspace/local-documents';
 import { draftAsEdit } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
+import { writeWithSpareRoom } from '@/lib/workspace/spare-room';
 import {
   getWorkspaceScope,
   registerWorkspaceCleanupHook,
@@ -117,7 +118,8 @@ export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetai
   };
   const scope = session.owner.scope();
   if (!keepOtherDraft(scope, draft.id)) return false;
-  if (!writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, JSON.stringify(draft))) return false;
+  const raw = JSON.stringify(draft);
+  if (!writeWithSpareRoom(scope, () => writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, raw))) return false;
   if (stranded.get(scope.prefix)?.draft.id === draft.id) stranded.delete(scope.prefix);
   return true;
 }

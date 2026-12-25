@@ -24,6 +24,7 @@ import type { AiProvider, AiReviewResponse } from '@/contracts/ai.contract';
 import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
 import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { checkAuthor } from '@/lib/workspace/work-owner';
 import { atsScoreStatus, statusAccentVar } from '@/lib/status-role';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { JdMatcherForm } from '../editor/jd-matcher-form';
@@ -49,7 +50,7 @@ function readAiConfig(): StoredAiSettings {
 }
 
 export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
-  const { atsResult, cv, targetJd, renderedPageCount, askAiWithContext, setViewMode } = builder;
+  const { atsResult, cv, getOwner, targetJd, renderedPageCount, askAiWithContext, setViewMode } = builder;
   const { score, status, breakdown, suggestions, warnings, suggestionCodes, warningCodes } = atsResult;
   const [activeTab, setActiveTab] = useState<'jd' | 'audit'>('jd');
   const [aiReview, setAiReview] = useState<AiReviewResponse | null>(null);
@@ -114,6 +115,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
 
     try {
       await ensureSession();
+      checkAuthor(getOwner());
       const res = await fetch('/api/v1/ai/review', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -138,7 +140,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
     } finally {
       setReviewLoading(false);
     }
-  }, [cv.content, locale, renderedPageCount, t, targetJd]);
+  }, [cv.content, getOwner, locale, renderedPageCount, t, targetJd]);
 
   // Auto-run AI review once when switching to Audit tab if external AI is configured
   useEffect(() => {

@@ -6,14 +6,15 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 import { Eye, EyeOff, Trash2, Plus, Sparkles, CheckCircle2, X } from 'lucide-react';
 import { getIndustryCopy } from '@/lib/resume-presets';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { auditBulletPoint } from '../../lib/ats-evaluator';
 import { SortableBulletList } from './sortable-bullet-list';
-import styles from './editor.module.css';
+import { usePendingKeywords } from './use-pending-keywords';
+import styles from './editor-forms.module.css';
 
 interface ProjectsFormProps {
   builder: UseCvBuilderReturn;
@@ -39,21 +40,11 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
   const industryCopy = getIndustryCopy(cv.designConfig?.industry, locale);
 
   const projects = cv.content.projects;
-  const [techInputs, setTechInputs] = useState<Record<string, string>>({});
 
-  const handleTechChange = (id: string, val: string) => {
-    setTechInputs((prev) => ({ ...prev, [id]: val }));
-  };
-
-  const handleAddTech = (id: string) => {
-    const text = (techInputs[id] || '').trim();
-    if (!text) return;
+  const { pending, setPending, addPending, addOnBlur } = usePendingKeywords((id, tech) => {
     const project = projects.find((p) => p.id === id);
-    if (!project) return;
-    const currentTech = project.technologies || [];
-    updateProject(id, { technologies: [...currentTech, text] });
-    setTechInputs((prev) => ({ ...prev, [id]: '' }));
-  };
+    if (project) updateProject(id, { technologies: [...(project.technologies || []), tech] });
+  });
 
   const handleRemoveTech = (id: string, tech: string) => {
     const project = projects.find((p) => p.id === id);
@@ -112,7 +103,7 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
       {projects.map((proj, idx) => {
         if (entryId && proj.id !== entryId) return null;
         const isHidden = Boolean(proj.hidden);
-        const currentTechInput = techInputs[proj.id] || '';
+        const currentTechInput = pending[proj.id] || '';
 
         return (
           <div
@@ -192,19 +183,20 @@ export function ProjectsForm({ builder, embedded = false, entryId }: ProjectsFor
                     className={styles.input}
                     value={currentTechInput}
                     placeholder={industryCopy.projectTagsPlaceholder}
-                    onChange={(e) => handleTechChange(proj.id, e.target.value)}
+                    onChange={(e) => setPending(proj.id, e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
-                        handleAddTech(proj.id);
+                        addPending(proj.id);
                       }
                     }}
+                    onBlur={(e) => addOnBlur(proj.id, e)}
                   />
                   <button
                     type="button"
                     className="btn btn--secondary"
                     style={{ whiteSpace: 'nowrap' }}
-                    onClick={() => handleAddTech(proj.id)}
+                    onClick={() => addPending(proj.id)}
                   >
                     <Plus size={14} /> {t('addTech')}
                   </button>

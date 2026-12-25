@@ -6,6 +6,7 @@
 import { FIRST_GUEST, guestPrefix } from './guest-identity';
 import { patchUnsentDraft, withUnsentEdit } from './local-edits';
 import { readScopeCopies, writeScopeRaw } from './scope-storage';
+import { writeWithSpareRoom } from './spare-room';
 import {
   getWorkspaceScope,
   isGuestOwnedDocument,
@@ -100,7 +101,8 @@ export function saveLocalDocuments(
   docs: StoredDocumentRecord[],
   scope: WorkspaceScope = getWorkspaceScope()
 ): boolean {
-  return writeScopeRaw(scope, WORKSPACE_KEYS.documents, JSON.stringify(docs));
+  const raw = JSON.stringify(docs);
+  return writeWithSpareRoom(scope, () => writeScopeRaw(scope, WORKSPACE_KEYS.documents, raw));
 }
 
 function putLocalDocument(doc: StoredDocumentRecord, scope?: WorkspaceScope): StoredDocumentRecord {

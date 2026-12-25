@@ -111,6 +111,32 @@
   --icon-button-outline-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
 }
 
+/* ── Loading ──────────────────────────────────────────────── */
+.iconButton[data-pending] {
+  cursor: progress;
+}
+
+.iconButton[data-pending] > :not(.progress) {
+  opacity: 0;
+}
+
+.progress {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.progress svg {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 /* ── Input and display modes ──────────────────────────────── */
 @media (pointer: coarse) {
   .iconButton::after {

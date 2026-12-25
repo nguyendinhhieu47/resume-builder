@@ -1,0 +1,16 @@
+/* What is drawn on the paper itself. The paper looks the same in both themes, so these do too:
+   the primary colour that shows on light paper, and its counterpart for dark paper. */
+.ink {
+  --canvas-ink: var(--md-sys-color-primary);
+  --canvas-ink-soft: color-mix(in srgb, var(--canvas-ink) 45%, transparent);
+  --canvas-ink-tint: color-mix(in srgb, var(--canvas-ink) 7%, transparent);
+}
+
+.onDark,
+[data-theme='dark'] .ink {
+  --canvas-ink: var(--md-sys-color-inverse-primary);
+}
+
+[data-theme='dark'] .ink.onDark {
+  --canvas-ink: var(--md-sys-color-primary);
+}

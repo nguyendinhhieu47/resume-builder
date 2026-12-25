@@ -5,11 +5,12 @@
 
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { useTranslations } from 'next-intl';
 import { Plus, Trash2, Eye, EyeOff, X } from 'lucide-react';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import styles from './editor.module.css';
+import { usePendingKeywords } from './use-pending-keywords';
+import styles from './editor-forms.module.css';
 
 interface InterestsFormProps {
   builder: UseCvBuilderReturn;
@@ -34,20 +35,12 @@ export function InterestsForm({ builder, embedded = false, entryId }: InterestsF
   const tSkills = useTranslations('workbench.skills');
 
   const interests = cv.content.interests || [];
-  const [newKeywordInputs, setNewKeywordInputs] = useState<Record<string, string>>({});
-
-  const handleAddKeyword = (interestId: string) => {
-    const val = (newKeywordInputs[interestId] || '').trim();
-    if (val) {
-      addInterestKeyword(interestId, val);
-      setNewKeywordInputs((prev) => ({ ...prev, [interestId]: '' }));
-    }
-  };
+  const { pending, setPending, addPending, addOnBlur } = usePendingKeywords(addInterestKeyword);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, interestId: string) => {
     if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault();
-      handleAddKeyword(interestId);
+      addPending(interestId);
     }
   };
 
@@ -138,17 +131,16 @@ export function InterestsForm({ builder, embedded = false, entryId }: InterestsF
                   <input
                     type="text"
                     className={styles.input}
-                    value={newKeywordInputs[item.id] || ''}
-                    onChange={(e) =>
-                      setNewKeywordInputs((prev) => ({ ...prev, [item.id]: e.target.value }))
-                    }
+                    value={pending[item.id] || ''}
+                    onChange={(e) => setPending(item.id, e.target.value)}
                     onKeyDown={(e) => handleKeyDown(e, item.id)}
+                    onBlur={(e) => addOnBlur(item.id, e)}
                     placeholder={t('keywordsPlaceholder')}
                   />
                   <button
                     type="button"
                     className="btn btn--secondary"
-                    onClick={() => handleAddKeyword(item.id)}
+                    onClick={() => addPending(item.id)}
                   >
                     {tSkills('add')}
                   </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { computeFitZoom, PdfLiveCanvas } from '@/components/pdf-live-canvas';
@@ -20,7 +20,8 @@ export function LetterPreview({ letter }: { letter: CoverLetterDetail }) {
   const root = useRef<HTMLDivElement>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [isRendering, setRendering] = useState(false);
-  const [hasFailed, setFailed] = useState(false);
+  const [failures, setFailures] = useState(0);
+  const [attempt, setAttempt] = useState(0);
   const [fitZoom, setFitZoom] = useState(1);
   const [chosenZoom, setChosenZoom] = useState<number | null>(null);
 
@@ -40,9 +41,12 @@ export function LetterPreview({ letter }: { letter: CoverLetterDetail }) {
           (next) => {
             if (isCancelled) return;
             setBlob(next);
-            setFailed(false);
+            setFailures(0);
           },
-          () => !isCancelled && setFailed(true),
+          (error) => {
+            console.error('[LetterPreview] The PDF could not be made:', error);
+            if (!isCancelled) setFailures((count) => count + 1);
+          },
         )
         .finally(() => !isCancelled && setRendering(false));
     }, RENDER_DELAY_MS);
@@ -50,7 +54,8 @@ export function LetterPreview({ letter }: { letter: CoverLetterDetail }) {
       isCancelled = true;
       window.clearTimeout(timer);
     };
-  }, [title, content, designConfig]);
+  }, [title, content, designConfig, attempt]);
+  const retry = useCallback(() => setAttempt((count) => count + 1), []);
 
   useEffect(() => {
     if (!root.current) return;
@@ -70,25 +75,25 @@ export function LetterPreview({ letter }: { letter: CoverLetterDetail }) {
 
   return (
     <div ref={root} className={styles.preview}>
-      {hasFailed ? (
-        <p role="alert" className={styles.failed}>
-          {t('previewError')}
-        </p>
-      ) : null}
       <div className={styles.canvas}>
         <PdfLiveCanvas
           blob={blob}
           rendering={isRendering}
+          failures={failures}
+          onRetry={retry}
           zoom={chosenZoom ?? fitZoom}
           // On a narrow screen the canvas asks for the fitting zoom itself; that is not a choice.
           onZoomChange={(next) => setChosenZoom(Math.abs(next - fitZoom) < 0.02 ? null : next)}
-          pageLabelFormatter={(_, total) => t('pageCount', { count: total })}
           labels={{
             zoomOut: tCanvas('zoomOut'),
             zoomIn: tCanvas('zoomIn'),
             resetZoom: tCanvas('resetZoom'),
             rendering: tCanvas('renderingStatus'),
             generatingPreview: tCanvas('generatingPreview'),
+            pageCount: (count) => t('pageCount', { count }),
+            pageAlt: (page) => tCanvas('pageAlt', { page }),
+            failed: t('previewError'),
+            retry: tCanvas('retry'),
           }}
         />
       </div>

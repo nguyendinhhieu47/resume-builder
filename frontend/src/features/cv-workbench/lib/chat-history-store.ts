@@ -2,29 +2,54 @@
  * @file chat-history-store.ts
  * @description The AI chat of each CV, kept in this browser. The id is looked up at every access:
  * a guest's first message starts the import that changes it, and the reply can arrive when the
- * panel that knew the new id is already closed.
+ * panel that knew the new id is already closed. `scope` is the part of the browser's data of
+ * whoever opened the CV.
  */
 
-import type { AiChatMessage } from '@/contracts/ai.contract';
+import type { AiChatMessage, AiProvider } from '@/contracts/ai.contract';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
 import { readScopeJson, writeScopeRaw } from '../../../lib/workspace/scope-storage.ts';
+import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
+import type { ChatProposal } from './ai-proposal.ts';
+import type { ChatNotice } from './chat-stream.ts';
 
 export const MAX_CHAT_MESSAGES = 40;
+/** What is left of that when the browser has no room for more. */
+const FEW_MESSAGES = 12;
 
-type ChatMap = Record<string, AiChatMessage[]>;
+export interface ChatMessage extends AiChatMessage {
+  proposals?: ChatProposal[];
+  notice?: ChatNotice;
+  /** The provider that was asked, when the built-in rules answered in its place. */
+  insteadOf?: AiProvider;
+}
+
+type ChatMap = Record<string, ChatMessage[]>;
 const readMap = (scope: WorkspaceScope) => readScopeJson<ChatMap>(scope, WORKSPACE_KEYS.aiChatHistory, {});
 
-/** `scope` is the part of the browser's data of whoever opened the CV. */
-export function loadChat(docKey: string, scope = getWorkspaceScope()): AiChatMessage[] {
+export function loadChat(docKey: string, scope = getWorkspaceScope()): ChatMessage[] {
   const chat = readMap(scope)[resolveMigratedDocumentId(docKey)];
   return Array.isArray(chat) ? chat : [];
 }
 
-export function saveChat(docKey: string, messages: AiChatMessage[], scope = getWorkspaceScope()): void {
-  const chats: ChatMap = {
-    ...readMap(scope),
-    [resolveMigratedDocumentId(docKey)]: messages.slice(-MAX_CHAT_MESSAGES),
-  };
-  writeScopeRaw(scope, WORKSPACE_KEYS.aiChatHistory, JSON.stringify(chats));
+/** The last messages, and of the older ones those that are still needed. */
+const kept = (messages: ChatMessage[], limit: number) =>
+  messages.filter((message, i) => i >= messages.length - limit || holdsOriginal(message));
+
+/**
+ * Returns false when the browser could not store it. `movedFrom` is the CV's key until now: what
+ * is stored there gives way in the same step, or stays when that fails.
+ */
+export function saveChat(
+  docKey: string,
+  messages: ChatMessage[],
+  scope = getWorkspaceScope(),
+  movedFrom?: string | null
+): boolean {
+  const key = resolveMigratedDocumentId(docKey);
+  const chats = readMap(scope);
+  if (movedFrom) delete chats[movedFrom];
+  return [MAX_CHAT_MESSAGES, FEW_MESSAGES].some((limit) =>
+    writeScopeRaw(scope, WORKSPACE_KEYS.aiChatHistory, JSON.stringify({ ...chats, [key]: kept(messages, limit) })));
 }

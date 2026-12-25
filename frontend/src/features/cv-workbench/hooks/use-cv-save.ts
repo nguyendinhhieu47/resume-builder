@@ -122,6 +122,9 @@ export function useCvSave(input: UseCvSaveInput) {
     return saverRef.current.ensurePersisted();
   }, []);
 
+  /** Who has the CV open: what is kept, made or asked for it is theirs. */
+  const getOwner = useCallback(() => sessionRef.current.owner, []);
+
   const retrySave = useCallback(() => queueRef.current?.retry(), []);
 
   useEffect(() => {
@@ -224,7 +227,7 @@ export function useCvSave(input: UseCvSaveInput) {
   }, [clearSaveTimer, flushMirrorForUnload, writeLog]);
 
   const tellHandover = useGuestHandover({
-    owner: () => sessionRef.current.owner,
+    owner: getOwner,
     /** Saving goes on when the author is back, for example after signing in in another tab. */
     onReturn: () => {
       if (!waitsForAuthor.current || sessionRef.current.owner.access() !== 'open') return;
@@ -309,5 +312,5 @@ export function useCvSave(input: UseCvSaveInput) {
     writeMirror,
   ]);
 
-  return { saveStatus, saveErrorKind, retrySave, ensurePersistedDocument, ...remoteUpdates };
+  return { saveStatus, saveErrorKind, retrySave, getOwner, ensurePersistedDocument, ...remoteUpdates };
 }

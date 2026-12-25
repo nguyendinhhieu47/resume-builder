@@ -40,6 +40,7 @@ import { useCvSave } from './use-cv-save';
 import { useCvVersions } from './use-cv-versions';
 import type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
 import { useTargetJd } from './use-target-jd';
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { useWorkbenchUrlSync } from './use-workbench-url-sync';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
 import {
@@ -91,6 +92,8 @@ export interface PendingAiPrompt {
 
 export interface UseCvBuilderReturn {
   documentId?: string;
+  /** Who has the CV open. */
+  getOwner: () => WorkOwner;
   ensurePersistedDocument: () => Promise<string>;
   remoteNotice: RemoteAgentNotice | null;
   clearRemoteNotice: () => void;
@@ -134,6 +137,8 @@ export interface UseCvBuilderReturn {
   canRedo: boolean;
   undo: () => void;
   redo: () => void;
+  /** Undoes the step that changed `before`; after further edits applies `otherwise`, which reverts only that step. */
+  undoStep: (before: CvDetail, otherwise: (prev: CvDetail) => CvDetail) => void;
   /** Saved versions of this CV, newest first. */
   versions: CvVersionSnapshot[];
   /** Versions from before they were kept per CV; which CV they belong to is unknown. */
@@ -305,6 +310,7 @@ export function useCvBuilder(
     saveStatus,
     saveErrorKind,
     retrySave,
+    getOwner,
     ensurePersistedDocument,
     remoteNotice,
     clearRemoteNotice,
@@ -330,6 +336,10 @@ export function useCvBuilder(
 
   const undo = useCallback(() => setCv({ __op: 'undo' }), []);
   const redo = useCallback(() => setCv({ __op: 'redo' }), []);
+  const undoStep = useCallback(
+    (before: CvDetail, otherwise: (prev: CvDetail) => CvDetail) => setCv({ __op: 'undoStep', before, otherwise }),
+    []
+  );
 
   const createVersionSnapshot = useCallback(
     (label?: string) => addVersion(cv, label),
@@ -1011,6 +1021,7 @@ export function useCvBuilder(
 
   return {
     documentId: activeDocumentId,
+    getOwner,
     ensurePersistedDocument,
     remoteNotice,
     clearRemoteNotice,
@@ -1046,6 +1057,7 @@ export function useCvBuilder(
     canRedo: future.length > 0,
     undo,
     redo,
+    undoStep,
     versions,
     legacyVersions,
     createVersionSnapshot,
