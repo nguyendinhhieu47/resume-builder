@@ -61,14 +61,19 @@ type OrderView struct {
 	State                   domain.OrderState
 	ReceivedVND, MissingVND int64
 	CreditsGranted          int
-	Bank                    domain.BankAccount
-	QRImageURL              string
-	SupportEmail            string
+	// RefundedVND is what was paid back, not part of ReceivedVND, and
+	// CreditsRefunded the part of CreditsGranted that this money had bought.
+	RefundedVND     int64
+	CreditsRefunded int
+	Bank            domain.BankAccount
+	QRImageURL      string
+	SupportEmail    string
 }
 
 func (s *Service) view(o domain.Order, received domain.Received, now time.Time) OrderView {
 	v := OrderView{
 		Order: o, ReceivedVND: received.VND, CreditsGranted: received.Credits,
+		RefundedVND: received.RefundedVND, CreditsRefunded: received.RefundedCredits,
 		Bank: s.settings.Payment, QRImageURL: s.settings.Payment.QRImageURL(o.PriceVND, o.Code),
 		SupportEmail: s.settings.SupportEmail,
 	}

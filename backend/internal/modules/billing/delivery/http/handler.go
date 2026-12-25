@@ -52,6 +52,7 @@ type HistoryItemDTO struct {
 	Delta     int       `json:"delta"`
 	CreatedAt time.Time `json:"createdAt"`
 	Pack      *string   `json:"pack"`
+	OrderCode *string   `json:"orderCode"`
 	Feature   *string   `json:"feature"`
 }
 
@@ -77,6 +78,7 @@ func toHistoryItemDTO(item domain.HistoryItem) HistoryItemDTO {
 		Delta:     item.Delta,
 		CreatedAt: item.At.UTC(),
 		Pack:      orNull(item.Pack),
+		OrderCode: orNull(item.OrderCode),
 		Feature:   orNull(item.Feature),
 	}
 }

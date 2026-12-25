@@ -346,6 +346,27 @@ func TestAdminRefund_OnlyWhatTheTransferGave(t *testing.T) {
 	}
 }
 
+// What the buyer's page needs: which money came back, and which credits went with it.
+func TestAdminRefund_OnTheOrder(t *testing.T) {
+	b := newAdminBench(t)
+	id := b.person(0, 0)
+	o, first := b.transferFor(id, 25_000)
+	if v := b.order(id, o.ID); v.State != domain.OrderPaid || v.CreditsGranted != 30 || v.RefundedVND != 0 || v.CreditsRefunded != 0 {
+		t.Fatalf("paid = %+v", v)
+	}
+	if _, err := b.admin.Refund(t.Context(), first, "n"); err != nil {
+		t.Fatal(err)
+	}
+	if v := b.order(id, o.ID); v.State != domain.OrderPaid || v.ReceivedVND != 0 || v.CreditsGranted != 30 || v.RefundedVND != 25_000 || v.CreditsRefunded != 30 {
+		t.Fatalf("refunded = %+v", v)
+	}
+	// Paid once more: these credits stay.
+	b.receive(b.transfer("8"+o.Code, 25_000, o.Code))
+	if v := b.order(id, o.ID); v.ReceivedVND != 25_000 || v.CreditsGranted != 60 || v.RefundedVND != 25_000 || v.CreditsRefunded != 30 {
+		t.Fatalf("paid again = %+v", v)
+	}
+}
+
 func TestAdminRefund_NothingToTake(t *testing.T) {
 	b := newAdminBench(t)
 	id := b.person(0, 4)

@@ -88,7 +88,10 @@ func (r *PostgresOrderRepo) Get(ctx context.Context, userID, id uuid.UUID) (doma
 	if err != nil {
 		return domain.Order{}, domain.Received{}, readOrderFailed(err)
 	}
-	return toDomainOrder(row.CreditOrder), domain.Received{VND: row.ReceivedVnd, Credits: int(row.ReceivedCredits)}, nil
+	return toDomainOrder(row.CreditOrder), domain.Received{
+		VND: row.ReceivedVnd, RefundedVND: row.RefundedVnd,
+		Credits: int(row.ReceivedCredits), RefundedCredits: int(row.RefundedCredits),
+	}, nil
 }
 
 func (r *PostgresOrderRepo) ByCodes(ctx context.Context, codes []string) ([]domain.Order, error) {

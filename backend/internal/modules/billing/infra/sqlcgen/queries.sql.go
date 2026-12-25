@@ -601,7 +601,10 @@ SELECT o.id, o.user_id, o.code, o.pack, o.price_vnd, o.credits, o.created_at, o.
        COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state NOT IN ('refunded', 'dismissed')
                  AND NOT (t.state = 'attention' AND t.attention_reason = 'possible_repeat')), 0)::bigint AS received_vnd,
        COALESCE((SELECT sum(e.delta) FROM credit_entries e JOIN bank_transactions t ON t.id = e.transaction_id
-                 WHERE t.order_id = o.id AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS received_credits
+                 WHERE t.order_id = o.id AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS received_credits,
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state = 'refunded'), 0)::bigint AS refunded_vnd,
+       COALESCE((SELECT sum(e.delta) FROM credit_entries e JOIN bank_transactions t ON t.id = e.transaction_id
+                 WHERE t.order_id = o.id AND t.state = 'refunded' AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS refunded_credits
 FROM credit_orders o
 WHERE o.id = $1::uuid
   AND o.user_id = $2::uuid
@@ -616,11 +619,14 @@ type GetCreditOrderRow struct {
 	CreditOrder     CreditOrder
 	ReceivedVnd     int64
 	ReceivedCredits int64
+	RefundedVnd     int64
+	RefundedCredits int64
 }
 
 // With what all transfers for it brought. Money paid back or dismissed does not
 // count, nor what may be a second report of the same money. The credits are
-// those its buyer got: the owner may have given some to somebody else.
+// those its buyer got: the owner may have given some to somebody else. What was
+// paid back, and the credits it had bought, is told apart.
 func (q *Queries) GetCreditOrder(ctx context.Context, arg GetCreditOrderParams) (GetCreditOrderRow, error) {
 	row := q.db.QueryRow(ctx, getCreditOrder, arg.ID, arg.UserID)
 	var i GetCreditOrderRow
@@ -635,6 +641,8 @@ func (q *Queries) GetCreditOrder(ctx context.Context, arg GetCreditOrderParams) 
 		&i.CreditOrder.PaidAt,
 		&i.ReceivedVnd,
 		&i.ReceivedCredits,
+		&i.RefundedVnd,
+		&i.RefundedCredits,
 	)
 	return i, err
 }
@@ -767,6 +775,7 @@ func (q *Queries) ListAttentionTransactions(ctx context.Context) ([]ListAttentio
 
 const listCreditHistory = `-- name: ListCreditHistory :many
 SELECT e.id, e.kind, e.delta, e.reason, e.created_at, o.pack, r.feature,
+       COALESCE(CASE WHEN o.user_id = e.user_id THEN o.code END, '')::text AS order_code,
        COALESCE(r.state = 'returned', FALSE)::boolean AS returned
 FROM credit_entries e
 LEFT JOIN credit_orders o ON o.id = e.order_id
@@ -792,10 +801,13 @@ type ListCreditHistoryRow struct {
 	CreatedAt time.Time
 	Pack      *string
 	Feature   *string
+	OrderCode string
 	Returned  bool
 }
 
 // The row of a returned credit is its hold.
+// A refund can also take credits that the owner gave to somebody else than the
+// buyer of the order: the code of the order is only for the buyer.
 func (q *Queries) ListCreditHistory(ctx context.Context, arg ListCreditHistoryParams) ([]ListCreditHistoryRow, error) {
 	rows, err := q.db.Query(ctx, listCreditHistory, arg.UserID, arg.Before, arg.MaxRows)
 	if err != nil {
@@ -813,6 +825,7 @@ func (q *Queries) ListCreditHistory(ctx context.Context, arg ListCreditHistoryPa
 			&i.CreatedAt,
 			&i.Pack,
 			&i.Feature,
+			&i.OrderCode,
 			&i.Returned,
 		); err != nil {
 			return nil, err

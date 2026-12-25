@@ -114,12 +114,13 @@ func (r *PostgresCreditRepo) History(ctx context.Context, userID uuid.UUID, befo
 	items := make([]domain.HistoryItem, len(rows))
 	for i, row := range rows {
 		items[i] = domain.HistoryItem{
-			ID:       row.ID,
-			Reason:   domain.EntryReason(row.Reason),
-			Kind:     domain.Kind(row.Kind),
-			Delta:    int(row.Delta),
-			At:       row.CreatedAt,
-			Returned: row.Returned,
+			ID:        row.ID,
+			Reason:    domain.EntryReason(row.Reason),
+			Kind:      domain.Kind(row.Kind),
+			Delta:     int(row.Delta),
+			At:        row.CreatedAt,
+			OrderCode: row.OrderCode,
+			Returned:  row.Returned,
 		}
 		if row.Pack != nil {
 			items[i].Pack = domain.PackID(*row.Pack)

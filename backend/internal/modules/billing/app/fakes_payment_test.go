@@ -54,9 +54,16 @@ func (m *memStore) received(id uuid.UUID) (sum domain.Received) {
 			(!open || t.Reason != domain.AttentionPossibleRepeat) {
 			sum.VND += t.AmountVND
 		}
+		refunded := m.closed[t.ID] == domain.TransactionRefunded
+		if refunded {
+			sum.RefundedVND += t.AmountVND
+		}
 		for _, e := range m.entries {
 			if e.TransactionID != nil && *e.TransactionID == t.ID && e.Delta > 0 && buyer != nil && e.UserID == *buyer {
 				sum.Credits += e.Delta
+				if refunded {
+					sum.RefundedCredits += e.Delta
+				}
 			}
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/app"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/infra"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres/pgtest"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
@@ -429,6 +430,69 @@ func TestTransfer_AccountDeletedInParallel(t *testing.T) {
 		t.Errorf("%d transfers in a wrong state", n)
 	}
 	s.booksAgree()
+}
+
+// The page of an order says which of its money was paid back, also when only one
+// of two transfers was.
+func TestOrder_Refunded(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	admin := app.NewAdmin(app.AdminDeps{
+		UoW: s.tx, Accounts: s.emails, Credits: s.credits,
+		Orders: infra.NewPostgresOrderRepo(s.pool), Books: infra.NewPostgresAdminRepo(s.pool),
+	})
+	id, friend := s.user(0), s.user(0)
+	o := s.order(id, "small")
+	pay := func(tx string, amount int64) uuid.UUID {
+		t.Helper()
+		if err := s.HandleTransfer(t.Context(), transferOf(domain.SourceWebhook, tx, amount, o.Code, "FT"+tx)); err != nil {
+			t.Fatal(err)
+		}
+		var row uuid.UUID
+		if err := s.pool.QueryRow(t.Context(), `SELECT id FROM bank_transactions WHERE provider_tx_id = $1`, tx).Scan(&row); err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	expect := func(when string, received, refunded int64, granted, taken int) {
+		t.Helper()
+		v, err := s.Order(t.Context(), id, o.ID)
+		if err != nil || v.State != domain.OrderPaid || v.ReceivedVND != received || v.RefundedVND != refunded ||
+			v.CreditsGranted != granted || v.CreditsRefunded != taken {
+			t.Fatalf("%s: %+v, %v", when, v, err)
+		}
+	}
+	refund := func(row uuid.UUID) {
+		t.Helper()
+		if _, err := admin.Refund(t.Context(), row, "n"); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	first, second := pay("1", 25_000), pay("2", 25_000)
+	expect("paid twice", 50_000, 0, 60, 0)
+	refund(second)
+	expect("one paid back", 25_000, 25_000, 60, 30)
+
+	// The friend got some of this transfer: that is not the buyer's.
+	if err := s.tx.WithinTransaction(t.Context(), func(ctx context.Context) error {
+		if _, err := s.credits.LockAccount(ctx, friend); err != nil {
+			return err
+		}
+		return s.credits.AddEntry(ctx, domain.Entry{UserID: friend, Kind: domain.KindPaid, Delta: 5, Reason: domain.ReasonGrant, TransactionID: &first, At: time.Now()})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	refund(first)
+	expect("both paid back", 0, 50_000, 60, 60)
+	s.booksAgree()
+
+	// The code of an order is its buyer's only.
+	for who, want := range map[uuid.UUID]string{id: o.Code, friend: ""} {
+		page, err := s.History(t.Context(), who, 0)
+		if err != nil || page.Items[0].Reason != domain.ReasonRefund || page.Items[0].OrderCode != want {
+			t.Fatalf("history = %+v, %v; want the code %q", page, err, want)
+		}
+	}
 }
 
 func TestOrders_AtOnce(t *testing.T) {

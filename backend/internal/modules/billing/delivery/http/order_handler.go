@@ -57,23 +57,29 @@ type OrderDTO struct {
 	MissingVND     int64     `json:"missingVnd"`
 	ExpiresAt      time.Time `json:"expiresAt"`
 	CreditsGranted int       `json:"creditsGranted"`
-	Bank           *BankDTO  `json:"bank"`
-	SupportEmail   *string   `json:"supportEmail"`
+	// The money that was paid back, not part of receivedVnd, and the credits in
+	// creditsGranted that it had bought.
+	RefundedVND     int64    `json:"refundedVnd"`
+	CreditsRefunded int      `json:"creditsRefunded"`
+	Bank            *BankDTO `json:"bank"`
+	SupportEmail    *string  `json:"supportEmail"`
 }
 
 func toOrderDTO(o app.OrderView) OrderDTO {
 	dto := OrderDTO{
-		ID:             o.ID.String(),
-		Code:           o.Code,
-		Pack:           string(o.Pack),
-		PriceVND:       o.PriceVND,
-		Credits:        o.Credits,
-		State:          string(o.State),
-		ReceivedVND:    o.ReceivedVND,
-		MissingVND:     o.MissingVND,
-		ExpiresAt:      o.ExpiresAt().UTC(),
-		CreditsGranted: o.CreditsGranted,
-		SupportEmail:   orNull(o.SupportEmail),
+		ID:              o.ID.String(),
+		Code:            o.Code,
+		Pack:            string(o.Pack),
+		PriceVND:        o.PriceVND,
+		Credits:         o.Credits,
+		State:           string(o.State),
+		ReceivedVND:     o.ReceivedVND,
+		MissingVND:      o.MissingVND,
+		ExpiresAt:       o.ExpiresAt().UTC(),
+		CreditsGranted:  o.CreditsGranted,
+		RefundedVND:     o.RefundedVND,
+		CreditsRefunded: o.CreditsRefunded,
+		SupportEmail:    orNull(o.SupportEmail),
 	}
 	if o.Bank.Number != "" {
 		dto.Bank = &BankDTO{Name: o.Bank.Bank, Account: o.Bank.Number, Holder: o.Bank.Holder, QRURL: o.QRImageURL}

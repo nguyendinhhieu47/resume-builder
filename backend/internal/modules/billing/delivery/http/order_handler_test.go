@@ -83,13 +83,14 @@ func TestOrders(t *testing.T) {
 	made := time.Date(2026, 12, 25, 10, 0, 0, 0, time.FixedZone("", 7*3600))
 	f := &fakeOrders{created: true, view: app.OrderView{
 		Order: domain.Order{ID: id, UserID: &user, Code: "EZCV7K2M9PQR", Pack: domain.PackSmall, PriceVND: 25_000, Credits: 30, CreatedAt: made},
-		State: domain.OrderShort, ReceivedVND: 10_000, MissingVND: 15_000,
+		State: domain.OrderShort, ReceivedVND: 10_000, MissingVND: 15_000, RefundedVND: 25_000, CreditsRefunded: 30,
 		Bank: domain.BankAccount{Bank: "MBBank", Number: "0123", Holder: "NGUYEN VAN A"}, QRImageURL: "https://vietqr.app/img?x", SupportEmail: "help@ezcv.test",
 	}}
 	h := NewHandler(f).Routes()
 	want := map[string]any{
 		"id": id.String(), "code": "EZCV7K2M9PQR", "pack": "small", "priceVnd": 25000.0, "credits": 30.0, "state": "short",
 		"receivedVnd": 10000.0, "missingVnd": 15000.0, "expiresAt": "2026-12-25T03:30:00Z", "creditsGranted": 0.0,
+		"refundedVnd": 25000.0, "creditsRefunded": 30.0,
 		"bank":         map[string]any{"name": "MBBank", "account": "0123", "holder": "NGUYEN VAN A", "qrUrl": "https://vietqr.app/img?x"},
 		"supportEmail": "help@ezcv.test",
 	}

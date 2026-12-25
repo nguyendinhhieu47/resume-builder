@@ -664,10 +664,10 @@ func TestHistory_NamesPackAndFeature(t *testing.T) {
 	if back.Reason != domain.ReasonReturn || back.Delta != 0 || back.Feature != domain.FeatureChat {
 		t.Errorf("returned = %+v", back)
 	}
-	if used.Reason != domain.ReasonHold || used.Delta != -1 || used.Feature != domain.FeatureChat || used.Pack != "" {
+	if used.Reason != domain.ReasonHold || used.Delta != -1 || used.Feature != domain.FeatureChat || used.Pack != "" || used.OrderCode != "" {
 		t.Errorf("used = %+v", used)
 	}
-	if bought.Reason != domain.ReasonPurchase || bought.Delta != 30 || bought.Pack != domain.PackSmall || bought.Feature != "" {
+	if bought.Reason != domain.ReasonPurchase || bought.Delta != 30 || bought.Pack != domain.PackSmall || bought.OrderCode != "EZCV7K2M9PQR" || bought.Feature != "" {
 		t.Errorf("bought = %+v", bought)
 	}
 	older, err := s.History(t.Context(), id, used.ID)

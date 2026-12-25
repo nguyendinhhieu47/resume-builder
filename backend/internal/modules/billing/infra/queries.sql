@@ -43,7 +43,10 @@ ON CONFLICT (address_hash) DO NOTHING;
 
 -- name: ListCreditHistory :many
 -- The row of a returned credit is its hold.
+-- A refund can also take credits that the owner gave to somebody else than the
+-- buyer of the order: the code of the order is only for the buyer.
 SELECT e.id, e.kind, e.delta, e.reason, e.created_at, o.pack, r.feature,
+       COALESCE(CASE WHEN o.user_id = e.user_id THEN o.code END, '')::text AS order_code,
        COALESCE(r.state = 'returned', FALSE)::boolean AS returned
 FROM credit_entries e
 LEFT JOIN credit_orders o ON o.id = e.order_id
@@ -139,12 +142,16 @@ WHERE user_id = sqlc.arg(user_id)::uuid
 -- name: GetCreditOrder :one
 -- With what all transfers for it brought. Money paid back or dismissed does not
 -- count, nor what may be a second report of the same money. The credits are
--- those its buyer got: the owner may have given some to somebody else.
+-- those its buyer got: the owner may have given some to somebody else. What was
+-- paid back, and the credits it had bought, is told apart.
 SELECT sqlc.embed(o),
        COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state NOT IN ('refunded', 'dismissed')
                  AND NOT (t.state = 'attention' AND t.attention_reason = 'possible_repeat')), 0)::bigint AS received_vnd,
        COALESCE((SELECT sum(e.delta) FROM credit_entries e JOIN bank_transactions t ON t.id = e.transaction_id
-                 WHERE t.order_id = o.id AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS received_credits
+                 WHERE t.order_id = o.id AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS received_credits,
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state = 'refunded'), 0)::bigint AS refunded_vnd,
+       COALESCE((SELECT sum(e.delta) FROM credit_entries e JOIN bank_transactions t ON t.id = e.transaction_id
+                 WHERE t.order_id = o.id AND t.state = 'refunded' AND e.user_id = o.user_id AND e.delta > 0), 0)::bigint AS refunded_credits
 FROM credit_orders o
 WHERE o.id = sqlc.arg(id)::uuid
   AND o.user_id = sqlc.arg(user_id)::uuid;

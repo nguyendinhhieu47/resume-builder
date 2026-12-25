@@ -93,11 +93,13 @@ const (
 	OrderExpired OrderState = "expired"
 )
 
-// Received is what all transfers for an order brought together. Money that was
-// paid back does not count.
+// Received is what all transfers for an order brought together.
 type Received struct {
-	VND     int64
-	Credits int
+	// VND is without the money that was paid back, which is RefundedVND.
+	VND, RefundedVND int64
+	// Credits is all that the buyer got; RefundedCredits the part of it that came
+	// from money that was paid back.
+	Credits, RefundedCredits int
 }
 
 func (o Order) ExpiresAt() time.Time { return o.CreatedAt.Add(OrderWait) }

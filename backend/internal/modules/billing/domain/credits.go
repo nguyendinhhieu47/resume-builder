@@ -121,6 +121,9 @@ type HistoryItem struct {
 	At      time.Time
 	Pack    PackID  // purchases and their refunds
 	Feature Feature // use
+	// OrderCode is of the person's own order, so empty when the credits came from
+	// somebody else's.
+	OrderCode string
 	// Returned is whether the credit this row took came back.
 	Returned bool
 }

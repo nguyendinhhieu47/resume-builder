@@ -78,14 +78,14 @@ func TestHistory(t *testing.T) {
 	at := time.Date(2026, 12, 25, 10, 0, 0, 0, time.FixedZone("", 7*3600))
 	f := &fakeCredits{page: app.HistoryPage{Next: 41, Items: []domain.HistoryItem{
 		{ID: 42, Reason: domain.ReasonHold, Kind: domain.KindFree, Delta: -1, At: at, Feature: domain.FeatureReview},
-		{ID: 41, Reason: domain.ReasonPurchase, Kind: domain.KindPaid, Delta: 30, At: at, Pack: domain.PackSmall},
+		{ID: 41, Reason: domain.ReasonPurchase, Kind: domain.KindPaid, Delta: 30, At: at, Pack: domain.PackSmall, OrderCode: "EZCV7K2M9PQR"},
 	}}}
 	got := get(t, f, "/history?cursor=43", uuid.New(), http.StatusOK)
 	if want := map[string]any{
 		"nextCursor": "41",
 		"items": []any{
-			map[string]any{"id": "42", "reason": "hold", "kind": "free", "delta": -1.0, "createdAt": "2026-12-25T03:00:00Z", "pack": nil, "feature": "review"},
-			map[string]any{"id": "41", "reason": "purchase", "kind": "paid", "delta": 30.0, "createdAt": "2026-12-25T03:00:00Z", "pack": "small", "feature": nil},
+			map[string]any{"id": "42", "reason": "hold", "kind": "free", "delta": -1.0, "createdAt": "2026-12-25T03:00:00Z", "pack": nil, "orderCode": nil, "feature": "review"},
+			map[string]any{"id": "41", "reason": "purchase", "kind": "paid", "delta": 30.0, "createdAt": "2026-12-25T03:00:00Z", "pack": "small", "orderCode": "EZCV7K2M9PQR", "feature": nil},
 		},
 	}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("body = %v, want %v", got, want)
