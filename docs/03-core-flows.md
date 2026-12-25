@@ -236,7 +236,7 @@ sequenceDiagram
 - Server chết giữa chừng thì lượt đang giữ quá 15 phút được trả lại khi người đó mở số dư, hoặc khi job maintenance chạy. Vì không biết AI đã tốn bao nhiêu, ngân sách vẫn tính đủ phần giữ chỗ.
 - Chỉ ghi token, chi phí và loại yêu cầu. Nội dung CV, câu hỏi và câu trả lời không được lưu ở đây và không vào log.
 - Nhiều tab: số lượt ở các tab khác tự cập nhật sau mỗi yêu cầu.
-- Rời trang khi AI đang trả lời: câu hỏi và phần đã nhận được giữ trong trình duyệt, mở lại sẽ thấy câu trả lời bị ngắt và lời nhắc xem lịch sử lượt. Bản nháp thư xong khi thư đã đóng thì chờ ở thư đó, người dùng bấm mới được chèn; tải lại trang thì mất.
+- Rời trang khi AI đang trả lời: câu hỏi và phần đã nhận được giữ trong trình duyệt, mở lại sẽ thấy câu trả lời bị ngắt và biết rằng chưa rõ lượt đó có được tính hay không. Bản nháp thư xong khi thư đã đóng thì chờ ở thư đó, người dùng bấm mới được chèn; tải lại trang thì mất.
 - Lượt miễn phí chỉ cấp cho 3 người mỗi ngày trên một mạng. Người thứ tư được báo quay lại vào ngày mai, không bị báo là đã hết lượt.
 
 ---
