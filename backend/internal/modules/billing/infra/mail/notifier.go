@@ -57,7 +57,7 @@ var reasons = map[domain.AttentionReason][2]string{
 	},
 	domain.AttentionPossibleRepeat: {
 		"Khoản này có thể là một giao dịch đã được ghi nhận trước đó, chỉ khác vài chi tiết, nên chưa được cộng lượt.",
-		"Bạn xem sao kê ngân hàng: nếu khách chuyển hai lần thì cộng thêm lượt hoặc hoàn lại tiền, nếu chỉ một lần thì không cần làm gì.",
+		"Bạn xem sao kê ngân hàng: nếu khách chuyển hai lần thì cộng thêm lượt hoặc hoàn lại tiền, nếu chỉ một lần thì đóng khoản này bằng lệnh ezcv credits dismiss.",
 	},
 	domain.AttentionIDReused: {
 		"SePay báo giao dịch này bằng một mã đã dùng cho giao dịch khác nên chưa được cộng lượt.",
