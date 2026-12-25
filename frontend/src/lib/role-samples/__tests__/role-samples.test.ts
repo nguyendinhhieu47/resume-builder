@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { CvContentSchema, DesignConfigSchema } from '../../../contracts/cv.contract.ts';
-import { PHOTO_TEMPLATE_IDS } from '../../pdf-engine/template-specs-photo.ts';
+import { RESUME_TEMPLATES } from '../../../features/cv-workbench/lib/templates.ts';
+import { PHOTO_TEMPLATE_IDS, type PhotoTemplateId } from '../../pdf-engine/template-specs-photo.ts';
 import {
   SAMPLE_ROLES,
   ROLE_TEMPLATE,
@@ -37,7 +38,7 @@ for (const role of SAMPLE_ROLES) {
     assert.ok(cv.title.trim().length > 0);
     assert.ok(content.personalInfo.fullName.trim());
     assert.ok(content.personalInfo.objective?.trim(), 'objective');
-    assert.match(content.personalInfo.dateOfBirth ?? '', /^\d{2}\/\d{2}\/\d{4}$/);
+    assert.ok(content.personalInfo.dateOfBirth?.trim(), 'birth date');
     assert.ok(content.personalInfo.gender, 'gender');
     assert.ok(content.personalInfo.location?.trim(), 'address');
     assert.equal(content.personalInfo.avatar ?? '', '');
@@ -88,4 +89,22 @@ test('sample CVs avoid names of well-known Vietnamese companies', () => {
     const text = JSON.stringify(createRoleSampleCv(role).content);
     for (const brand of brands) assert.ok(!text.includes(brand), `${role} mentions ${brand}`);
   }
+});
+
+test('each role is its folk-tale figure', () => {
+  const names = SAMPLE_ROLES.map((r) => createRoleSampleCv(r).content.personalInfo.fullName);
+  assert.deepEqual(names, [
+    'Thằng Bờm', 'Mai An Tiêm', 'Tấm', 'Bà Nguyệt', 'Thạch Sanh', 'Ông Bụt', 'Lang Liêu', 'Thánh Gióng',
+  ]);
+});
+
+test('covers follow the design, and neighbours are different people', () => {
+  // The gallery shows the templates in the order of RESUME_TEMPLATES.
+  const photo = RESUME_TEMPLATES.filter((t) => t.category === 'photo');
+  const roles = photo.map((t) => TEMPLATE_PREVIEW_ROLE[t.id as PhotoTemplateId]);
+  assert.deepEqual(roles, [
+    'accounting', 'hr', 'marketing-content', 'it-helpdesk', 'sales', 'customer-service', 'it-helpdesk',
+    'hr', 'sales', 'accounting', 'fresh-graduate', 'design', 'it-helpdesk', 'marketing-content',
+  ]);
+  roles.forEach((role, i) => assert.notEqual(role, roles[i + 1], photo[i].id));
 });

@@ -51,17 +51,17 @@ export const TEMPLATE_PREVIEW_ROLE: Record<PhotoTemplateId, SampleRoleId> = {
   'photo-sage': 'marketing-content',
   'photo-navy': 'it-helpdesk',
   'photo-teal': 'sales',
-  'photo-elegant': 'sales',
+  'photo-elegant': 'customer-service',
   'photo-band': 'it-helpdesk',
   'photo-single': 'accounting',
   'photo-blush': 'hr',
   'photo-sunrise': 'sales',
   'photo-burgundy': 'accounting',
-  'photo-timeline': 'marketing-content',
+  'photo-timeline': 'hr',
   'photo-graduate': 'fresh-graduate',
   'photo-lavender': 'design',
   'photo-minimal': 'it-helpdesk',
-  'photo-twotone': 'it-helpdesk',
+  'photo-twotone': 'marketing-content',
 };
 
 const ROLE_INDUSTRY: Record<SampleRoleId, IndustryPresetId> = {
@@ -105,7 +105,10 @@ function toContent(p: SampleProfile): CvContent {
   };
 }
 
-/** A complete Vietnamese sample CV for a role; the portrait is added separately (`avatar: ''`). */
+/**
+ * The CV of the folk-tale figure who stands for a role on the template pictures, in Vietnamese;
+ * the portrait is added separately (`avatar: ''`).
+ */
 export function createRoleSampleCv(role: SampleRoleId): {
   title: string;
   templateId: PhotoTemplateId;

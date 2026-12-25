@@ -1,18 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- EzCV original illustrated portrait (fictional person) -->
-  <rect width="256" height="256" fill="#dfeee2"/>
-  <path d="M72 114 C68 62 98 46 128 46 C160 46 188 62 184 114 L186 164 C172 172 162 166 158 154 L98 154 C94 166 84 172 70 164 Z" fill="#1c1816"/>
-  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#5b6470"/>
-  <path d="M104 182 L128 226 L152 182 Z" fill="#f4f1ea"/>
-  <path d="M100 182 L128 236 L112 256 L84 256 L92 190 Z" fill="#4b525c"/><path d="M156 182 L128 236 L144 256 L172 256 L164 190 Z" fill="#4b525c"/>
-  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#c8a17f"/>
-  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#c8a17f"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#c8a17f"/>
-  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#e9bb94"/>
+  <!-- EzCV original illustrated portrait: Tam, with a sparrow -->
+  <rect width="256" height="256" fill="#dfe9d8"/>
+  <path d="M78 104 C70 150 74 186 92 200 L164 200 C182 186 186 150 178 104 Z" fill="#1c1816"/>
+  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#7a4a2e"/>
+  <path d="M100 182 L128 206 L156 182 L166 256 L90 256 Z" fill="#d9697f"/>
+  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#cda37f"/>
+  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#cda37f"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#cda37f"/>
+  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#efc5a0"/>
   <circle cx="104" cy="134" r="7" fill="#e07a6a" opacity="0.18"/><circle cx="152" cy="134" r="7" fill="#e07a6a" opacity="0.18"/>
   <ellipse cx="112" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/><ellipse cx="144" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/>
   <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#1c1816" stroke-width="4" stroke-linecap="round" fill="none"/>
-  <path d="M128 124 Q123 136 130 138" stroke="#c8a17f" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M128 124 Q123 136 130 138" stroke="#cda37f" stroke-width="3" stroke-linecap="round" fill="none"/>
   <path d="M115 150 Q128 160 141 150" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-  <g stroke="#2f2f35" stroke-width="3" fill="none"><rect x="99" y="109" width="25" height="21" rx="7"/><rect x="132" y="109" width="25" height="21" rx="7"/><path d="M124 117 L132 117"/></g>
-  <path d="M82 112 C82 70 104 56 128 56 C154 56 176 70 174 112 C170 96 164 88 156 84 L100 84 C92 88 86 98 82 112 Z" fill="#1c1816"/>
+  <path d="M82 112 C82 74 104 58 128 58 C152 58 174 74 174 112 C166 92 146 82 128 74 C110 82 90 92 82 112 Z" fill="#1c1816"/>
+  <path d="M76 98 C78 60 102 42 128 42 C154 42 178 60 180 98 C166 74 148 64 128 64 C108 64 90 74 76 98 Z" fill="#4a2f45"/><path d="M84 78 C98 58 114 52 134 52 M96 62 C112 50 130 46 150 52" stroke="#6b4a64" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <g><path d="M210 200 L236 212 L214 212 Z" fill="#5d3f29"/><ellipse cx="194" cy="196" rx="24" ry="17" fill="#9a6b43"/><ellipse cx="188" cy="202" rx="16" ry="10" fill="#e9d8be"/>
+    <path d="M190 188 C206 184 218 194 220 206 C206 210 194 204 190 188 Z" fill="#6f4a2f"/><circle cx="176" cy="180" r="13" fill="#9a6b43"/><circle cx="173" cy="184" r="7" fill="#e9d8be"/><path d="M165 178 L153 182 L165 186 Z" fill="#e0a13a"/><circle cx="173" cy="177" r="2.6" fill="#1c1816"/></g>
 </svg>

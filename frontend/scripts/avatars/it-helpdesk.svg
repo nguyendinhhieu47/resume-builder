@@ -1,16 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- EzCV original illustrated portrait (fictional person) -->
-  <rect width="256" height="256" fill="#dde4ea"/>
-  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#2f5d50"/>
-  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#bd8c6b"/>
-  <path d="M106 180 L128 198 L118 210 L100 188 Z" fill="#2f5d50"/><path d="M150 180 L128 198 L138 210 L156 188 Z" fill="#2f5d50"/>
-  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#bd8c6b"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#bd8c6b"/>
-  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#dca37c"/>
+  <!-- EzCV original illustrated portrait: Thach Sanh, with an axe -->
+  <rect width="256" height="256" fill="#d5e3cf"/>
+  <path d="M150 256 L206 70" stroke="#8a5a34" stroke-width="11" stroke-linecap="round"/><path d="M190 72 L212 79 C228 78 240 88 244 104 C228 112 212 112 200 108 L182 101 Z" fill="#9aa5ad"/><path d="M244 104 C228 112 212 112 200 108 L202 102 C214 105 228 104 240 96 Z" fill="#dfe5e8"/>
+  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#c98d64"/>
+  <path d="M26 256 C28 214 56 192 96 183 L112 256 Z" fill="#5d4030"/><path d="M230 256 C228 214 200 192 160 183 L144 256 Z" fill="#5d4030"/>
+  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#b57d58"/>
+  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#b57d58"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#b57d58"/>
+  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#d69a70"/>
   <circle cx="104" cy="134" r="7" fill="#e07a6a" opacity="0.18"/><circle cx="152" cy="134" r="7" fill="#e07a6a" opacity="0.18"/>
   <ellipse cx="112" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/><ellipse cx="144" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/>
-  <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#231d19" stroke-width="4" stroke-linecap="round" fill="none"/>
-  <path d="M128 124 Q123 136 130 138" stroke="#bd8c6b" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#1d1714" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M128 124 Q123 136 130 138" stroke="#b57d58" stroke-width="3" stroke-linecap="round" fill="none"/>
   <path d="M115 150 Q128 160 141 150" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-  <g stroke="#2f2f35" stroke-width="3" fill="none"><rect x="99" y="109" width="25" height="21" rx="7"/><rect x="132" y="109" width="25" height="21" rx="7"/><path d="M124 117 L132 117"/></g>
-  <path d="M82 116 C74 66 104 46 132 48 C164 50 184 72 174 116 C172 96 166 84 156 76 C140 84 112 78 96 88 C88 96 84 104 82 116 Z" fill="#231d19"/>
+  <path d="M80 118 C70 66 100 44 130 46 C164 46 186 70 176 118 C172 98 164 88 152 82 C134 88 110 84 98 90 C88 98 84 106 80 118 Z" fill="#1d1714"/><path d="M82 96 C100 82 156 82 174 96" stroke="#b8322a" stroke-width="8" fill="none"/>
 </svg>
