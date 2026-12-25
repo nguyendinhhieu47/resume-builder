@@ -6,7 +6,7 @@ Tài liệu này tóm tắt cách dựng môi trường phát triển, các bi�
 
 ## 1. Yêu cầu công cụ
 
-- **Node.js**: 22 trở lên (CI đang chạy Node 22).
+- **Node.js**: 22 trở lên để chạy web, 24 trở lên để chạy `npm test` (test cần `navigator.locks`). CI chạy Node 26, giống Vercel.
 - **Go**: `backend/go.mod` khai báo `go 1.25.0` kèm dòng `toolchain go1.26.12`. CI dùng `go-version-file: backend/go.mod`. Dockerfile dùng `golang:1.25-alpine` và tự tải toolchain mới hơn lúc build (`GOTOOLCHAIN=auto`), nên **`docker build` cần truy cập mạng**.
 - **Docker & Docker Compose**: Dùng để chạy PostgreSQL 17 hoặc cả stack chỉ với một lệnh.
 
