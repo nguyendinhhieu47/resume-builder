@@ -138,14 +138,15 @@ test('each role is its folk-tale figure', () => {
   assert.deepEqual(names, ['Thằng Bờm', 'Mai An Tiêm', 'Tấm', 'Bà Nguyệt', 'Thạch Sanh', 'Ông Bụt', 'Lang Liêu', 'Thánh Gióng']);
 });
 test('covers follow the design, and neighbours are different people', () => {
-  assert.deepEqual(PHOTO_TEMPLATES.map((t) => TEMPLATE_PREVIEW_ROLE[t.id as PhotoTemplateId]), [
+  const photo = RESUME_TEMPLATES.filter((t) => t.category === 'photo');
+  assert.deepEqual(photo.map((t) => TEMPLATE_PREVIEW_ROLE[t.id as PhotoTemplateId]), [
     'accounting', 'hr', 'marketing-content', 'it-helpdesk', 'sales', 'customer-service', 'it-helpdesk',
     'hr', 'sales', 'accounting', 'fresh-graduate', 'design', 'it-helpdesk', 'marketing-content',
   ]);
 });
 ```
 
-  If `PHOTO_TEMPLATES` is not in the gallery's order (single, timeline, sage, navy, teal, elegant, band, blush, sunrise, burgundy, graduate, lavender, minimal, twotone), take the photo part of `RESUME_TEMPLATES`.
+  The gallery's order is that of `RESUME_TEMPLATES`, not `PHOTO_TEMPLATES`: single, timeline, sage, navy, teal, elegant, band, blush, sunrise, burgundy, graduate, lavender, minimal, twotone.
 
 - [ ] **Step 2: Run it, expect failure** on both new tests.
 - [ ] **Step 3: Rewrite the profiles and `TEMPLATE_PREVIEW_ROLE`.** Titles and main jokes follow the spec's folk-tale table; the rest comes from the same tale, in natural Vietnamese. Keep at least 2 jobs, 1 education entry and 5–7 skills with levels. Dates may be words ("Đời Hùng Vương thứ 6"). CV titles stay serious (`CV Nhân viên kế toán`).
