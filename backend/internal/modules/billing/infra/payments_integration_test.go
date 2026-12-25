@@ -554,6 +554,18 @@ func TestBudgetAlert_Stored(t *testing.T) {
 	}
 	s.exec(`UPDATE ai_budget_months SET total_micros = 50000000`)
 	alert(2)
+	raised := newStack(t, s.pool, func(set *app.Settings) { set.Budget.Total = 60_000_000 })
+	for range 2 {
+		if err := raised.AlertBudget(t.Context(), now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := raised.mailbox.budget.Load(); n != 1 {
+		t.Fatalf("%d mails after the limit was raised, want 1", n)
+	}
+	if n := s.number(`SELECT alerted_percent + alerted_limit_micros FROM ai_budget_months`); n != 60_000_080 {
+		t.Fatalf("alerted = %d", n)
+	}
 	if shop, err := s.Shop(t.Context()); err != nil || shop.Selling || shop.ResumesAt == nil {
 		t.Fatalf("Shop = %+v, %v", shop, err)
 	}

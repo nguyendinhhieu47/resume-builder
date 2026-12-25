@@ -94,6 +94,14 @@ func (r *PostgresCreditRepo) DecideTrial(ctx context.Context, userID uuid.UUID, 
 	return nil
 }
 
+func (r *PostgresCreditRepo) HadTrial(ctx context.Context, userID uuid.UUID) (bool, error) {
+	had, err := r.queries(ctx).HadTrial(ctx, userID)
+	if err != nil {
+		return false, errs.Internal("DB_GET_CREDITS", "Failed to read the credits", err)
+	}
+	return had, nil
+}
+
 func (r *PostgresCreditRepo) ClaimTrialAddress(ctx context.Context, addressHash string, at time.Time) (bool, error) {
 	n, err := r.queries(ctx).ClaimTrialAddress(ctx, sqlcgen.ClaimTrialAddressParams{AddressHash: addressHash, GrantedAt: at})
 	if err != nil {

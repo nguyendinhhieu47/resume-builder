@@ -42,10 +42,11 @@ type AgentToken struct {
 }
 
 type AiBudgetMonth struct {
-	Month          pgtype.Date
-	TrialMicros    int64
-	TotalMicros    int64
-	AlertedPercent int16
+	Month              pgtype.Date
+	TrialMicros        int64
+	TotalMicros        int64
+	AlertedPercent     int16
+	AlertedLimitMicros int64
 }
 
 type AiRequest struct {

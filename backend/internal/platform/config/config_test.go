@@ -414,6 +414,19 @@ func TestLoadEzCVAISettings_Refused(t *testing.T) {
 	}
 }
 
+func TestLoadSalesPaused(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "false": false, "true": true} {
+		t.Setenv("EZCV_SALES_PAUSED", value) // compose passes "${VAR:-}"
+		if cfg, err := Load(); err != nil || cfg.SalesPaused != want {
+			t.Errorf("%q = %v, %v", value, cfg.SalesPaused, err)
+		}
+	}
+	t.Setenv("EZCV_SALES_PAUSED", "maybe")
+	if _, err := Load(); err == nil {
+		t.Error("accepted a value that is neither")
+	}
+}
+
 func TestLoadPaymentSettings(t *testing.T) {
 	set := func(secret, bank, account, holder, support string) {
 		t.Setenv("SEPAY_WEBHOOK_SECRET", secret)

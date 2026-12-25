@@ -21,11 +21,17 @@ type memState struct {
 	months    map[time.Time]domain.Spend
 	addresses map[string]bool
 	grants    map[string]int
-	alerted   map[time.Time]int
+	alerted   map[time.Time]memAlert
 	orders    map[uuid.UUID]domain.Order
 	transfers []memTransfer
 	// closed is what the owner's commands left a transfer as.
 	closed map[uuid.UUID]domain.TransactionState
+}
+
+// memAlert is the budget mail that was sent for a month.
+type memAlert struct {
+	limit int64
+	step  int
 }
 
 // memTransfer is a row of bank_transactions.
@@ -82,7 +88,7 @@ func newMemStore() *memStore {
 			months:    map[time.Time]domain.Spend{},
 			addresses: map[string]bool{},
 			grants:    map[string]int{},
-			alerted:   map[time.Time]int{},
+			alerted:   map[time.Time]memAlert{},
 			orders:    map[uuid.UUID]domain.Order{},
 			closed:    map[uuid.UUID]domain.TransactionState{},
 		},
@@ -166,6 +172,10 @@ func (m *memStore) DecideTrial(_ context.Context, id uuid.UUID, at time.Time) er
 	return m.mustBeInTx()
 }
 
+func (m *memStore) HadTrial(_ context.Context, id uuid.UUID) (bool, error) {
+	return slices.ContainsFunc(m.entries, func(e domain.Entry) bool { return e.UserID == id && e.Reason == domain.ReasonTrial }), nil
+}
+
 func (m *memStore) ClaimTrialAddress(_ context.Context, hash string, _ time.Time) (bool, error) {
 	if m.addresses[hash] {
 		return false, nil
@@ -232,7 +242,7 @@ func (m memRequests) CountReturnedOrHeld(_ context.Context, userID uuid.UUID, si
 		if r.UserID == nil || *r.UserID != userID || r.Kind == domain.KindUnlimited {
 			continue
 		}
-		if r.State == domain.StateHeld || (r.State == domain.StateReturned && !r.SettledAt.Before(since)) {
+		if r.State == domain.StateHeld || (r.State == domain.StateReturned && r.Usage.CostMicros > 0 && !r.SettledAt.Before(since)) {
 			n++
 		}
 	}
@@ -268,13 +278,17 @@ func (m memBudget) Reserve(_ context.Context, month time.Time, add, limit domain
 	return m.months[month], true, m.mustBeInTx()
 }
 
-func (m memBudget) AlertedStep(_ context.Context, month time.Time) (int, error) {
-	return m.alerted[month], nil
+func (m memBudget) AlertedStep(_ context.Context, month time.Time, limit int64) (int, error) {
+	if m.alerted[month].limit != limit {
+		return 0, nil
+	}
+	return m.alerted[month].step, nil
 }
 
-func (m memBudget) SetAlertedStep(_ context.Context, month time.Time, step int) error {
-	m.alerted[month] = max(m.alerted[month], step)
-	return nil
+func (m memBudget) SetAlertedStep(ctx context.Context, month time.Time, limit int64, step int) error {
+	before, err := m.AlertedStep(ctx, month, limit)
+	m.alerted[month] = memAlert{limit, max(before, step)}
+	return err
 }
 
 func (m memBudget) Adjust(_ context.Context, month time.Time, by domain.Spend) error {

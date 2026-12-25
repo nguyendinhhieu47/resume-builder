@@ -181,7 +181,7 @@ const countReturnedOrHeldAIRequests = `-- name: CountReturnedOrHeldAIRequests :o
 SELECT count(*) FROM ai_requests
 WHERE user_id = $1::uuid
   AND kind <> 'unlimited'
-  AND (state = 'held' OR (state = 'returned' AND settled_at >= $2::timestamptz))
+  AND (state = 'held' OR (state = 'returned' AND cost_micros > 0 AND settled_at >= $2::timestamptz))
 `
 
 type CountReturnedOrHeldAIRequestsParams struct {
@@ -189,6 +189,7 @@ type CountReturnedOrHeldAIRequestsParams struct {
 	Since  time.Time
 }
 
+// A returned one that cost nothing does not count: see domain.MaxReturnsPerDay.
 func (q *Queries) CountReturnedOrHeldAIRequests(ctx context.Context, arg CountReturnedOrHeldAIRequestsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countReturnedOrHeldAIRequests, arg.UserID, arg.Since)
 	var count int64
@@ -499,18 +500,25 @@ func (q *Queries) GetAIRequestForUpdate(ctx context.Context, id uuid.UUID) (AiRe
 }
 
 const getAlertedPercent = `-- name: GetAlertedPercent :one
-SELECT alerted_percent FROM ai_budget_months WHERE month = $1
+SELECT alerted_percent FROM ai_budget_months
+WHERE month = $1 AND alerted_limit_micros = $2::bigint
 `
 
-func (q *Queries) GetAlertedPercent(ctx context.Context, month pgtype.Date) (int16, error) {
-	row := q.db.QueryRow(ctx, getAlertedPercent, month)
+type GetAlertedPercentParams struct {
+	Month       pgtype.Date
+	LimitMicros int64
+}
+
+// No row when the owner was told about another limit.
+func (q *Queries) GetAlertedPercent(ctx context.Context, arg GetAlertedPercentParams) (int16, error) {
+	row := q.db.QueryRow(ctx, getAlertedPercent, arg.Month, arg.LimitMicros)
 	var alerted_percent int16
 	err := row.Scan(&alerted_percent)
 	return alerted_percent, err
 }
 
 const getBankTransactionForUpdate = `-- name: GetBankTransactionForUpdate :one
-SELECT t.state, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
+SELECT t.state, t.attention_reason, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
 FROM bank_transactions t
 LEFT JOIN credit_orders o ON o.id = t.order_id
 WHERE t.id = $1
@@ -518,13 +526,14 @@ FOR UPDATE OF t
 `
 
 type GetBankTransactionForUpdateRow struct {
-	State          string
-	AmountVnd      int64
-	CreditsGranted int32
-	OccurredAt     time.Time
-	OrderID        *uuid.UUID
-	Code           *string
-	UserID         *uuid.UUID
+	State           string
+	AttentionReason *string
+	AmountVnd       int64
+	CreditsGranted  int32
+	OccurredAt      time.Time
+	OrderID         *uuid.UUID
+	Code            *string
+	UserID          *uuid.UUID
 }
 
 // Locks the transfer only; the order is a plain read.
@@ -533,6 +542,7 @@ func (q *Queries) GetBankTransactionForUpdate(ctx context.Context, id uuid.UUID)
 	var i GetBankTransactionForUpdateRow
 	err := row.Scan(
 		&i.State,
+		&i.AttentionReason,
 		&i.AmountVnd,
 		&i.CreditsGranted,
 		&i.OccurredAt,
@@ -718,6 +728,19 @@ func (q *Queries) GetMonthReport(ctx context.Context, arg GetMonthReportParams) 
 		&i.CreditCostMicros,
 	)
 	return i, err
+}
+
+const hadTrial = `-- name: HadTrial :one
+SELECT EXISTS (
+    SELECT 1 FROM credit_entries WHERE user_id = $1::uuid AND reason = 'trial'
+)::boolean
+`
+
+func (q *Queries) HadTrial(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hadTrial, userID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const listAttentionTransactions = `-- name: ListAttentionTransactions :many
@@ -1144,17 +1167,21 @@ func (q *Queries) ReserveBudget(ctx context.Context, arg ReserveBudgetParams) (R
 
 const setAlertedPercent = `-- name: SetAlertedPercent :exec
 UPDATE ai_budget_months
-SET alerted_percent = GREATEST(alerted_percent, $2::smallint)
+SET alerted_percent = CASE WHEN alerted_limit_micros = $2::bigint
+                           THEN GREATEST(alerted_percent, $3::smallint)
+                           ELSE $3::smallint END,
+    alerted_limit_micros = $2::bigint
 WHERE month = $1
 `
 
 type SetAlertedPercentParams struct {
-	Month   pgtype.Date
-	Percent int16
+	Month       pgtype.Date
+	LimitMicros int64
+	Percent     int16
 }
 
 func (q *Queries) SetAlertedPercent(ctx context.Context, arg SetAlertedPercentParams) error {
-	_, err := q.db.Exec(ctx, setAlertedPercent, arg.Month, arg.Percent)
+	_, err := q.db.Exec(ctx, setAlertedPercent, arg.Month, arg.LimitMicros, arg.Percent)
 	return err
 }
 

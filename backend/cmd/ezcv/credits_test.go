@@ -65,13 +65,14 @@ func TestRun_CreditsHelp(t *testing.T) {
 func TestRun_CreditsUnreachableDatabaseDoesNotLeakPassword(t *testing.T) {
 	const secret = "s3cr3t-password"
 	t.Setenv("APP_ENV", "development")
-	t.Setenv("DATABASE_URL", "postgres://user:"+secret+"@127.0.0.1:1/db?connect_timeout=1")
+	t.Setenv("DATABASE_URL", "postgres://postgres.projectref:"+secret+"@127.0.0.1:1/db?connect_timeout=1")
 	t.Setenv("DATABASE_DIRECT_URL", "")
 	var out, errb bytes.Buffer
 	if code := run(context.Background(), []string{"credits", "report"}, &out, &errb); code != 1 {
 		t.Fatalf("code = %d, want 1; %s", code, errb.String())
 	}
-	if !strings.Contains(errb.String(), "ezcv credits report:") || strings.Contains(errb.String(), secret) {
+	// A pooler host is shared by projects: only the user tells them apart.
+	if !strings.Contains(errb.String(), "ezcv credits report: environment development, host 127.0.0.1:1, user postgres.projectref\n") || strings.Contains(errb.String(), secret) {
 		t.Errorf("stderr = %q", errb.String())
 	}
 }

@@ -34,15 +34,17 @@ func NewHandler(service service) *Handler {
 }
 
 type CreditsDTO struct {
-	Configured     bool       `json:"configured"`
-	Available      bool       `json:"available"`
-	Reason         *string    `json:"reason"`
-	Free           int        `json:"free"`
-	Paid           int        `json:"paid"`
-	Next           *string    `json:"next"`
-	TrialExhausted bool       `json:"trialExhausted"`
-	ResumesAt      *time.Time `json:"resumesAt"`
-	Unlimited      bool       `json:"unlimited"`
+	Configured      bool       `json:"configured"`
+	Available       bool       `json:"available"`
+	Reason          *string    `json:"reason"`
+	Free            int        `json:"free"`
+	Paid            int        `json:"paid"`
+	Next            *string    `json:"next"`
+	TrialExhausted  bool       `json:"trialExhausted"`
+	TrialPending    bool       `json:"trialPending"`
+	TrialUsedBefore bool       `json:"trialUsedBefore"`
+	ResumesAt       *time.Time `json:"resumesAt"`
+	Unlimited       bool       `json:"unlimited"`
 }
 
 type HistoryItemDTO struct {
@@ -99,15 +101,17 @@ func (h *Handler) Credits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, CreditsDTO{
-		Configured:     o.Configured,
-		Available:      o.Available,
-		Reason:         orNull(o.Reason),
-		Free:           o.Free,
-		Paid:           o.Paid,
-		Next:           orNull(o.Next),
-		TrialExhausted: o.TrialExhausted,
-		ResumesAt:      o.ResumesAt,
-		Unlimited:      o.Unlimited,
+		Configured:      o.Configured,
+		Available:       o.Available,
+		Reason:          orNull(o.Reason),
+		Free:            o.Free,
+		Paid:            o.Paid,
+		Next:            orNull(o.Next),
+		TrialExhausted:  o.TrialExhausted,
+		TrialPending:    o.TrialPending,
+		TrialUsedBefore: o.TrialUsedBefore,
+		ResumesAt:       o.ResumesAt,
+		Unlimited:       o.Unlimited,
 	})
 }
 

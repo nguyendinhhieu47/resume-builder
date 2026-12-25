@@ -256,8 +256,10 @@ func (a *Admin) Refund(ctx context.Context, transactionID uuid.UUID, note string
 	return refunded, nil
 }
 
-// Dismiss closes a transfer that needs attention and gave nothing, without
-// credits: a false alarm, or money that was not for credits.
+// Dismiss closes a transfer that needs attention, without credits: a false
+// alarm, or money that was not for credits. One that paid for a pack and needs
+// attention only for its surplus counts as settled instead: the money for the
+// pack was received, and the credits stay.
 func (a *Admin) Dismiss(ctx context.Context, transactionID uuid.UUID, note string) (domain.HeldTransfer, error) {
 	note, err := cleanNote(note)
 	if err != nil {
@@ -269,11 +271,14 @@ func (a *Admin) Dismiss(ctx context.Context, transactionID uuid.UUID, note strin
 		if err != nil {
 			return err
 		}
-		if transfer.Credits > 0 {
+		state := domain.TransactionDismissed
+		if transfer.Reason == domain.AttentionExcess {
+			state = domain.TransactionSettled
+		} else if transfer.Credits > 0 {
 			return errs.Conflict(codeAlreadyCredited, fmt.Sprintf("This transfer gave %d credits; it can be refunded, not dismissed", transfer.Credits))
 		}
 		dismissed = transfer
-		return a.Books.Close(txCtx, transactionID, domain.TransactionDismissed, 0, note)
+		return a.Books.Close(txCtx, transactionID, state, 0, note)
 	})
 	if err != nil {
 		return domain.HeldTransfer{}, err

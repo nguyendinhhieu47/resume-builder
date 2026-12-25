@@ -36,6 +36,11 @@ UPDATE credit_accounts
 SET trial_decided_at = sqlc.arg(at)::timestamptz
 WHERE user_id = $1;
 
+-- name: HadTrial :one
+SELECT EXISTS (
+    SELECT 1 FROM credit_entries WHERE user_id = sqlc.arg(user_id)::uuid AND reason = 'trial'
+)::boolean;
+
 -- name: ClaimTrialAddress :execrows
 INSERT INTO trial_addresses (address_hash, granted_at)
 VALUES ($1, $2)
@@ -74,10 +79,11 @@ SET state = $2, input_tokens = $3, output_tokens = $4, cost_micros = $5,
 WHERE id = $1;
 
 -- name: CountReturnedOrHeldAIRequests :one
+-- A returned one that cost nothing does not count: see domain.MaxReturnsPerDay.
 SELECT count(*) FROM ai_requests
 WHERE user_id = sqlc.arg(user_id)::uuid
   AND kind <> 'unlimited'
-  AND (state = 'held' OR (state = 'returned' AND settled_at >= sqlc.arg(since)::timestamptz));
+  AND (state = 'held' OR (state = 'returned' AND cost_micros > 0 AND settled_at >= sqlc.arg(since)::timestamptz));
 
 -- name: ListStaleAIRequests :many
 SELECT id FROM ai_requests
@@ -113,11 +119,16 @@ SET trial_micros = GREATEST(trial_micros + sqlc.arg(by_trial)::bigint, 0),
 WHERE month = $1;
 
 -- name: GetAlertedPercent :one
-SELECT alerted_percent FROM ai_budget_months WHERE month = $1;
+-- No row when the owner was told about another limit.
+SELECT alerted_percent FROM ai_budget_months
+WHERE month = $1 AND alerted_limit_micros = sqlc.arg(limit_micros)::bigint;
 
 -- name: SetAlertedPercent :exec
 UPDATE ai_budget_months
-SET alerted_percent = GREATEST(alerted_percent, sqlc.arg(percent)::smallint)
+SET alerted_percent = CASE WHEN alerted_limit_micros = sqlc.arg(limit_micros)::bigint
+                           THEN GREATEST(alerted_percent, sqlc.arg(percent)::smallint)
+                           ELSE sqlc.arg(percent)::smallint END,
+    alerted_limit_micros = sqlc.arg(limit_micros)::bigint
 WHERE month = $1;
 
 -- name: CreateCreditOrder :exec
@@ -223,7 +234,7 @@ ORDER BY t.occurred_at, t.created_at;
 
 -- name: GetBankTransactionForUpdate :one
 -- Locks the transfer only; the order is a plain read.
-SELECT t.state, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
+SELECT t.state, t.attention_reason, t.amount_vnd, t.credits_granted, t.occurred_at, t.order_id, o.code, o.user_id
 FROM bank_transactions t
 LEFT JOIN credit_orders o ON o.id = t.order_id
 WHERE t.id = $1

@@ -9,6 +9,20 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
 )
 
+// startupLogs is what a server with these settings logs when it starts.
+func startupLogs(t *testing.T, change func(*config.Config)) string {
+	t.Helper()
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.GeminiAPIKey = "owner-key"
+	change(&cfg)
+	var logs bytes.Buffer
+	newRouter(cfg, slog.New(slog.NewTextHandler(&logs, nil)), nil)
+	return logs.String()
+}
+
 // The texts of the site say that the CV goes to Google's Gemini.
 func TestNewRouter_WarnsWhenEzCVAIDoesNotRunOnGemini(t *testing.T) {
 	for _, tc := range []struct {
@@ -33,6 +47,58 @@ func TestNewRouter_WarnsWhenEzCVAIDoesNotRunOnGemini(t *testing.T) {
 			}
 			if strings.Contains(logs.String(), "owner-key") {
 				t.Error("the log holds the key")
+			}
+		})
+	}
+}
+
+// Open to everyone is meant for a private copy.
+func TestNewRouter_WarnsAboutUnlimited(t *testing.T) {
+	selling := func(c *config.Config) {
+		c.SePayWebhookSecret, c.PaymentBank, c.PaymentAccount, c.PaymentHolder = "whsec", "MBBank", "0123", "A"
+	}
+	const open, unsold = "everyone can use EzCV AI on your key", "credits are not on sale although payments are set up"
+	for name, tc := range map[string]struct {
+		change       func(*config.Config)
+		open, unsold bool
+	}{
+		"a private copy":  {func(c *config.Config) { c.EzCVAIUnlimited = true }, false, false},
+		"in production":   {func(c *config.Config) { c.EzCVAIUnlimited, c.AppEnv = true, "production" }, true, false},
+		"with payments":   {func(c *config.Config) { c.EzCVAIUnlimited = true; selling(c) }, true, true},
+		"credits instead": {func(c *config.Config) { c.AppEnv = "production"; selling(c); c.SupportEmail = "" }, false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			logs := startupLogs(t, tc.change)
+			if got := strings.Count(logs, "EZCV_AI_UNLIMITED=true"); (got == 1) != tc.open || got > 1 || strings.Contains(logs, open) != tc.open {
+				t.Errorf("open to everyone: %v: %s", tc.open, logs)
+			}
+			if strings.Contains(logs, unsold) != tc.unsold {
+				t.Errorf("not on sale: %v: %s", tc.unsold, logs)
+			}
+		})
+	}
+}
+
+// No request fits into such a budget, which is easily set by mistake.
+func TestNewRouter_WarnsAboutBudgetsBelowOneRequest(t *testing.T) {
+	for name, tc := range map[string]struct {
+		trial, total             float64
+		key                      string
+		trialWarned, totalWarned bool
+	}{
+		"the defaults":         {5, 50, "k", false, false},
+		"exactly one request":  {0.02, 0.02, "k", false, false},
+		"cents for dollars":    {0.005, 0.019, "k", true, true},
+		"no free credits used": {0, 50, "k", true, false},
+		"EzCV AI off":          {5, 0, "k", false, true},
+		"no EzCV AI at all":    {0, 0, "", false, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			logs := startupLogs(t, func(c *config.Config) {
+				c.GeminiAPIKey, c.EzCVAITrialBudgetUSD, c.EzCVAITotalBudgetUSD = tc.key, tc.trial, tc.total
+			})
+			if strings.Contains(logs, "EZCV_AI_TRIAL_BUDGET_USD") != tc.trialWarned || strings.Contains(logs, "EZCV_AI_TOTAL_BUDGET_USD") != tc.totalWarned {
+				t.Errorf("want trial %v, total %v: %s", tc.trialWarned, tc.totalWarned, logs)
 			}
 		})
 	}

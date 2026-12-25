@@ -17,7 +17,9 @@ const (
 	MaxGrantsPerIP = 3
 	// MaxReturnsPerDay is how many credits come back to one account in a day
 	// before EzCV AI pauses for it: starting and stopping costs the owner money.
-	// Running requests count too, since each of them may still come back.
+	// A request that cost nothing does not count, so that an outage of the AI
+	// service locks nobody out. Running requests count, since each of them may
+	// still come back.
 	MaxReturnsPerDay = 10
 	// ReserveMicros is the most one request may cost, counted while it runs.
 	// Money the AI costs is in micro-USD: 1 USD is 1,000,000.
@@ -188,7 +190,8 @@ func (a Access) Refusal() *errs.Error {
 type Standing struct {
 	Access
 	Balance Balance
-	// ReturnedOrHeld is how many credits came back today or are held now.
+	// ReturnedOrHeld is how many credits came back today from requests that cost
+	// something, or are held now.
 	ReturnedOrHeld int
 	// Month is what this month's requests cost so far, running ones included.
 	Month Spend

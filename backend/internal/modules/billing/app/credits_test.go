@@ -191,6 +191,23 @@ func TestPausedAfterTenReturnsInADay(t *testing.T) {
 	b.hold(id)
 }
 
+// An outage of the AI service returns credits too, and costs the owner nothing.
+func TestNotPausedByReturnsThatCostNothing(t *testing.T) {
+	b := newBench(t)
+	id := b.person(0, 5)
+	for range domain.MaxReturnsPerDay + 5 {
+		b.settle(b.hold(id), false, 0)
+	}
+	if o := b.overview(id); !o.Available || o.Paid != 5 {
+		t.Fatalf("overview = %+v", o)
+	}
+	// Nobody knows what a lost one cost, so it counts.
+	for range domain.MaxReturnsPerDay {
+		b.settle(b.hold(id), false, domain.ReserveMicros)
+	}
+	_ = b.refused(id, "AI_PAUSED_TODAY")
+}
+
 // Requests that still run may all come back, so they count with the returned ones.
 func TestPausedWithTenRunning(t *testing.T) {
 	b := newBench(t)
@@ -200,7 +217,7 @@ func TestPausedWithTenRunning(t *testing.T) {
 		running = append(running, b.hold(id))
 	}
 	_ = b.refused(id, "AI_PAUSED_TODAY")
-	b.settle(running[0], false, 0) // returned instead of running: still ten
+	b.settle(running[0], false, 100) // returned instead of running: still ten
 	_ = b.refused(id, "AI_PAUSED_TODAY")
 	b.settle(running[1], true, 0)
 	b.hold(id)

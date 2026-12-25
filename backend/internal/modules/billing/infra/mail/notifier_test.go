@@ -121,13 +121,15 @@ func TestEnabled(t *testing.T) {
 }
 
 // Such a transfer stays in the list of open ones until the owner closes it.
-func TestNotifier_PossibleRepeatSaysHowToCloseIt(t *testing.T) {
-	transport := &captured{}
-	n := NewNotifier(transport, "EzCV <no-reply@ezcv.test>", "owner@ezcv.test")
-	if err := n.SendAttention(t.Context(), domain.Attention{Reason: domain.AttentionPossibleRepeat}); err != nil {
-		t.Fatal(err)
-	}
-	if text := transport.sent[0].Text; !strings.Contains(text, "ezcv credits dismiss") {
-		t.Errorf("the mail does not name the command that closes the transfer:\n%s", text)
+func TestNotifier_SaysHowToCloseIt(t *testing.T) {
+	for _, reason := range []domain.AttentionReason{domain.AttentionPossibleRepeat, domain.AttentionExcess} {
+		transport := &captured{}
+		n := NewNotifier(transport, "EzCV <no-reply@ezcv.test>", "owner@ezcv.test")
+		if err := n.SendAttention(t.Context(), domain.Attention{Reason: reason}); err != nil {
+			t.Fatal(err)
+		}
+		if text := transport.sent[0].Text; !strings.Contains(text, "ezcv credits dismiss") {
+			t.Errorf("%s: the mail does not name the command that closes the transfer:\n%s", reason, text)
+		}
 	}
 }

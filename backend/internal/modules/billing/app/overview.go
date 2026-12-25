@@ -30,6 +30,12 @@ type Overview struct {
 	Next domain.Kind
 	// TrialExhausted is true when free credits are left but stopped until next month.
 	TrialExhausted bool
+	// TrialPending is true when free credits are still to come: too many people
+	// on this network got theirs today, and a visit on another day decides.
+	TrialPending bool
+	// TrialUsedBefore is true when none will come: the mailbox had them with
+	// another account.
+	TrialUsedBefore bool
 	// ResumesAt is when Reason ends by itself; nil when it does not.
 	ResumesAt *time.Time
 	Unlimited bool
@@ -58,19 +64,31 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID, clientIP strin
 			return Overview{}, err
 		}
 	}
+	// Only a confirmed account can expect free credits.
+	expectsTrial := access.Account.Refusal() == nil && !access.Unlimited
+	var usedBefore bool
+	if expectsTrial && account.TrialDecidedAt != nil && account.Balance.Free == 0 {
+		had, err := s.Credits.HadTrial(ctx, userID)
+		if err != nil {
+			return Overview{}, err
+		}
+		usedBefore = !had
+	}
 	standing, err := s.standing(ctx, userID, access, account.Balance, now)
 	if err != nil {
 		return Overview{}, err
 	}
 	decision := standing.Decide(now, s.settings.Budget)
 	overview := Overview{
-		Configured:     access.Configured,
-		Available:      decision.Refusal == nil,
-		Free:           account.Balance.Free,
-		Paid:           account.Balance.Paid,
-		TrialExhausted: decision.TrialExhausted,
-		ResumesAt:      decision.ResumesAt,
-		Unlimited:      access.Unlimited,
+		Configured:      access.Configured,
+		Available:       decision.Refusal == nil,
+		Free:            account.Balance.Free,
+		Paid:            account.Balance.Paid,
+		TrialExhausted:  decision.TrialExhausted,
+		TrialPending:    expectsTrial && account.TrialDecidedAt == nil,
+		TrialUsedBefore: usedBefore,
+		ResumesAt:       decision.ResumesAt,
+		Unlimited:       access.Unlimited,
 	}
 	if decision.Refusal != nil {
 		overview.Reason = decision.Refusal.Code

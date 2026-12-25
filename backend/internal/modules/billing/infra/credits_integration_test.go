@@ -352,26 +352,29 @@ func TestDailyPause_CountsReturnedAndHeld(t *testing.T) {
 		n           int
 		state, kind string
 		settled     *time.Time
+		cost        int64
 	}
 	for name, tc := range map[string]struct {
 		rows   []rows
 		paused bool
 	}{
-		"ten returned today":          {[]rows{{10, "returned", "paid", &today}}, true},
-		"nine returned today":         {[]rows{{9, "returned", "paid", &today}}, false},
-		"ten returned yesterday":      {[]rows{{10, "returned", "paid", &yesterday}}, false},
-		"spent ones do not count":     {[]rows{{9, "returned", "free", &today}, {5, "spent", "paid", &today}}, false},
-		"unlimited ones do not count": {[]rows{{9, "returned", "paid", &today}, {5, "returned", "unlimited", &today}, {5, "held", "unlimited", nil}}, false},
-		"ten held":                    {[]rows{{10, "held", "paid", nil}}, true},
-		"a few held":                  {[]rows{{4, "held", "free", nil}}, false},
-		"returned and held together":  {[]rows{{6, "returned", "paid", &today}, {4, "held", "free", nil}}, true},
+		"ten returned today":          {[]rows{{10, "returned", "paid", &today, 100}}, true},
+		"nine returned today":         {[]rows{{9, "returned", "paid", &today, 100}}, false},
+		"ten returned yesterday":      {[]rows{{10, "returned", "paid", &yesterday, 100}}, false},
+		"spent ones do not count":     {[]rows{{9, "returned", "free", &today, 100}, {5, "spent", "paid", &today, 100}}, false},
+		"unlimited ones do not count": {[]rows{{9, "returned", "paid", &today, 100}, {5, "returned", "unlimited", &today, 100}, {5, "held", "unlimited", nil, 0}}, false},
+		"ten held":                    {[]rows{{10, "held", "paid", nil, 0}}, true},
+		"a few held":                  {[]rows{{4, "held", "free", nil, 0}}, false},
+		"returned and held together":  {[]rows{{6, "returned", "paid", &today, 100}, {4, "held", "free", nil, 0}}, true},
+		"ten that cost nothing":       {[]rows{{10, "returned", "paid", &today, 0}}, false},
+		"nine and some for nothing":   {[]rows{{9, "returned", "paid", &today, 1}, {5, "returned", "paid", &today, 0}}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			id := s.user(5)
 			for _, r := range tc.rows {
-				s.exec(`INSERT INTO ai_requests (id, user_id, feature, kind, state, month, model, created_at, settled_at)
-					SELECT gen_random_uuid(), $1, 'chat', $2, $3, $4::date, 'm', now(), $5::timestamptz FROM generate_series(1, $6::int)`,
-					id, r.kind, r.state, domain.MonthOf(time.Now()), r.settled, r.n)
+				s.exec(`INSERT INTO ai_requests (id, user_id, feature, kind, state, month, model, created_at, settled_at, cost_micros)
+					SELECT gen_random_uuid(), $1, 'chat', $2, $3, $4::date, 'm', now(), $5::timestamptz, $7::bigint FROM generate_series(1, $6::int)`,
+					id, r.kind, r.state, domain.MonthOf(time.Now()), r.settled, r.n, r.cost)
 			}
 			o, err := s.Overview(t.Context(), id, "203.0.113.7")
 			if err != nil || (o.Reason == domain.CodePausedToday) != tc.paused {
@@ -529,6 +532,21 @@ func TestTrial_AtOnce(t *testing.T) {
 		t.Fatalf("one mailbox: %d grants", n-1)
 	}
 
+	// What the first is told, and somebody whose mailbox had them, on every visit.
+	late := newcomer("a.n+2@gmail.com")
+	for id, usedBefore := range map[uuid.UUID]bool{one: false, late: true} {
+		for range 2 {
+			if o, err := s.Overview(t.Context(), id, "203.0.113.2"); err != nil || o.TrialUsedBefore != usedBefore || o.TrialPending {
+				t.Fatalf("overview = %+v, %v; used before %v", o, err, usedBefore)
+			}
+		}
+	}
+	// Also once they are used up.
+	s.add(one, domain.KindFree, -domain.FreeCredits)
+	if o, err := s.Overview(t.Context(), one, "203.0.113.1"); err != nil || o.Free != 0 || o.TrialUsedBefore {
+		t.Fatalf("overview = %+v, %v", o, err)
+	}
+
 	// Six accounts behind one address.
 	var crowd []uuid.UUID
 	for i := range 6 {
@@ -540,6 +558,19 @@ func TestTrial_AtOnce(t *testing.T) {
 	}
 	if n := s.number(`SELECT count(*) FROM credit_accounts WHERE user_id = ANY($1) AND trial_decided_at IS NULL`, crowd); n != 0 {
 		t.Fatalf("%d accounts were created by a refused grant", n)
+	}
+	pending := 0
+	for _, id := range crowd {
+		o, err := s.Overview(t.Context(), id, "203.0.113.3")
+		if err != nil || o.TrialPending != (o.Free == 0) || o.TrialUsedBefore {
+			t.Fatalf("overview = %+v, %v", o, err)
+		}
+		if o.TrialPending {
+			pending++
+		}
+	}
+	if pending != 3 {
+		t.Fatalf("%d are told to come back, want 3", pending)
 	}
 	overview(crowd, "203.0.113.4")
 	if n := given(); n != 2+6 {

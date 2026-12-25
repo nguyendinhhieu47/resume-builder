@@ -34,6 +34,7 @@ type Unmatched struct {
 // HeldTransfer is a stored transfer, locked so that the owner can close it.
 type HeldTransfer struct {
 	State      TransactionState
+	Reason     AttentionReason // why it needed attention; empty when it did not
 	AmountVND  int64
 	Credits    int
 	OccurredAt time.Time

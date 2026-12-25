@@ -61,10 +61,13 @@ CREATE INDEX IF NOT EXISTS idx_ai_requests_month
 
 -- One row for everybody, so it is locked last and briefly.
 CREATE TABLE IF NOT EXISTS ai_budget_months (
-    month           DATE     PRIMARY KEY,
-    trial_micros    BIGINT   NOT NULL DEFAULT 0 CHECK (trial_micros >= 0),
-    total_micros    BIGINT   NOT NULL DEFAULT 0 CHECK (total_micros >= 0),
-    alerted_percent SMALLINT NOT NULL DEFAULT 0
+    month                DATE     PRIMARY KEY,
+    trial_micros         BIGINT   NOT NULL DEFAULT 0 CHECK (trial_micros >= 0),
+    total_micros         BIGINT   NOT NULL DEFAULT 0 CHECK (total_micros >= 0),
+    -- The last step the owner was told about, and the total budget it was a step
+    -- of: with another one the steps start again.
+    alerted_percent      SMALLINT NOT NULL DEFAULT 0,
+    alerted_limit_micros BIGINT   NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS credit_orders (

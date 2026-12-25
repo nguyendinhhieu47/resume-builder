@@ -37,7 +37,7 @@ var reasons = map[domain.AttentionReason][2]string{
 	},
 	domain.AttentionExcess: {
 		"Khách chuyển nhiều hơn giá gói. Lượt của gói đã được cộng.",
-		"Bạn xem có cần hoàn lại phần dư không nhé.",
+		"Bạn xem có cần hoàn lại phần dư không nhé. Xong thì đóng khoản này bằng lệnh ezcv credits dismiss: khách vẫn giữ số lượt đã nhận.",
 	},
 	domain.AttentionNoOrder: {
 		"Nội dung chuyển khoản không có mã đơn nào của EzCV nên chưa cộng lượt cho ai.",

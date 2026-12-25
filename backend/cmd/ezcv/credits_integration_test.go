@@ -395,7 +395,6 @@ func TestCredits_Dismiss(t *testing.T) {
 	// What the order's other transfers gave leaves out refunded ones.
 	b.transfer(&order, 25_000, "refunded", "", 80, "x", "2026-12-25T05:00:00Z")
 	b.expect(b.ezcv("unmatched"), 0, "its other transfers gave 30 credits")
-	b.expect(b.ezcv("dismiss", "--transaction", excess.String(), "--note", "n"), 2, "gave 30 credits")
 	b.expect(b.ezcv("dismiss", "--transaction", short.String(), "--note", "my own money"), 0, short.String()+" is dismissed", "10,000 VND")
 	b.expect(b.ezcv("dismiss", "--transaction", short.String(), "--note", "n"), 2, "dismissed already")
 	b.expect(b.ezcv("refund", "--transaction", short.String(), "--note", "n"), 2, "dismissed already")
@@ -406,6 +405,28 @@ func TestCredits_Dismiss(t *testing.T) {
 	if n := b.number(`SELECT count(*) FROM bank_transactions WHERE state = 'dismissed' AND owner_note = 'my own money'`); n != 1 {
 		t.Fatal("not dismissed")
 	}
+}
+
+// Only the surplus was sent back: the books keep the money and the credits.
+func TestCredits_DismissSurplus(t *testing.T) {
+	b := newBooks(t)
+	user := b.user("a@example.com")
+	order := b.order(user, "EZCVFFFFFFFF")
+	excess := b.transfer(&order, 60_000, "attention", "excess", 30, "x", "2026-12-25T04:00:00Z")
+	b.bought(user, excess, 30)
+	report := b.expect(b.ezcv("report", "--month", "2026-12"), 0, "60,000 VND (1 transfer)", "credits sold:              30").out
+	b.expect(b.ezcv("dismiss", "--transaction", excess.String(), "--note", "sent 35,000 back"), 0,
+		excess.String()+" is settled", "60,000 VND", "30 credits it gave stay")
+	if after := b.ezcv("report", "--month", "2026-12").out; after != report {
+		t.Errorf("the report changed:\n%s\nbefore:\n%s", after, report)
+	}
+	if n := b.number(`SELECT count(*) FROM bank_transactions WHERE state = 'settled' AND credits_granted = 30 AND owner_note = 'sent 35,000 back'`); n != 1 || b.paid(user) != 30 {
+		t.Fatalf("%d settled, balance %d", n, b.paid(user))
+	}
+	b.expect(b.ezcv("unmatched"), 0, "No transfer needs your attention")
+	b.expect(b.ezcv("dismiss", "--transaction", excess.String(), "--note", "n"), 2, "settled already")
+	b.expect(b.ezcv("refund", "--transaction", excess.String(), "--note", "n"), 0, "Took back 30 of the 30")
+	b.agree()
 }
 
 // The month the commands work in, so the test makes everything now.
@@ -444,10 +465,10 @@ func TestCredits_ReportAfterCommands(t *testing.T) {
 
 func TestCredits_SaysWhichDatabase(t *testing.T) {
 	b := newBooks(t)
-	host := b.pool.Config().ConnConfig.Host
+	host, user := b.pool.Config().ConnConfig.Host, b.pool.Config().ConnConfig.User
 	for _, args := range [][]string{{"unmatched"}, {"report"}, {"grant", "--email", "x@example.com", "--credits", "1", "--note", "n"}} {
 		r := b.ezcv(args...)
-		if !strings.Contains(r.errOut, "environment development, host "+host+":") || strings.Contains(r.errOut, "postgres:postgres") || strings.Contains(r.errOut, "password") {
+		if !strings.Contains(r.errOut, "environment development, host "+host+":") || !strings.Contains(r.errOut, ", user "+user+"\n") || strings.Contains(r.errOut, "postgres:postgres") || strings.Contains(r.errOut, "password") {
 			t.Errorf("%v: %q", args, r.errOut)
 		}
 	}

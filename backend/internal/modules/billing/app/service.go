@@ -40,6 +40,9 @@ type Settings struct {
 	// Payment is the account that buyers send money to; empty when selling is
 	// not set up.
 	Payment domain.BankAccount
+	// SalesPaused stops new orders. Orders already made, and money that comes
+	// for them, go on as before.
+	SalesPaused bool
 	// SupportEmail is shown to buyers; without one nothing is sold.
 	SupportEmail string
 }

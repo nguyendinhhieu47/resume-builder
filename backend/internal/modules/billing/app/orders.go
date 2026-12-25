@@ -36,11 +36,11 @@ func (s *Service) Shop(ctx context.Context) (Shop, error) {
 	}, nil
 }
 
-// selling is false while something is missing that a buyer relies on: a way to
-// pay, the AI itself, or a way for the owner to learn about problems. It pauses
-// with EzCV AI when the month's budget is used up.
+// selling is false while the owner has stopped it, or something is missing that
+// a buyer relies on: a way to pay, the AI itself, or a way for the owner to
+// learn about problems. It pauses with EzCV AI when the month's budget is used up.
 func (s *Service) selling(ctx context.Context, now time.Time) (bool, *time.Time, error) {
-	if s.settings.Payment.Number == "" || !s.settings.Configured || s.settings.Unlimited ||
+	if s.settings.SalesPaused || s.settings.Payment.Number == "" || !s.settings.Configured || s.settings.Unlimited ||
 		s.settings.SupportEmail == "" || !s.Owner.Enabled() {
 		return false, nil, nil
 	}

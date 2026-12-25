@@ -78,6 +78,7 @@ func (s *Service) concernsUs(ctx context.Context, t domain.Transfer) (bool, erro
 
 // AlertBudget mails the owner when this month's AI cost has reached 50, 80 or
 // 100 percent of the budget, once per step. Steps passed together are one mail.
+// With another budget the steps start again.
 func (s *Service) AlertBudget(ctx context.Context, now time.Time) error {
 	if !s.Owner.Enabled() {
 		return nil
@@ -87,20 +88,21 @@ func (s *Service) AlertBudget(ctx context.Context, now time.Time) error {
 	if err != nil {
 		return err
 	}
+	limit := s.settings.Budget.Total
 	step := used.BudgetStep(s.settings.Budget)
 	if step == 0 {
 		return nil
 	}
-	alerted, err := s.Budget.AlertedStep(ctx, month)
+	alerted, err := s.Budget.AlertedStep(ctx, month, limit)
 	if err != nil || step <= alerted {
 		return err
 	}
 	sendCtx, cancel := context.WithTimeout(ctx, mailTimeout)
 	defer cancel()
 	if err := s.Owner.SendBudgetAlert(sendCtx, domain.BudgetAlert{
-		Step: step, Month: month, Used: used.Total, Limit: s.settings.Budget.Total, ResumesAt: domain.NextMonth(now),
+		Step: step, Month: month, Used: used.Total, Limit: limit, ResumesAt: domain.NextMonth(now),
 	}); err != nil {
 		return err
 	}
-	return s.Budget.SetAlertedStep(ctx, month, step)
+	return s.Budget.SetAlertedStep(ctx, month, limit, step)
 }

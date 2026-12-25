@@ -179,6 +179,18 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	if ezcvAI.Configured() && cfg.GeminiAPIKey == "" {
 		logger.Warn("EzCV AI runs on OpenAI, because only OPENAI_API_KEY is set, but the texts of the site tell people that their CV goes to Google Gemini: set GEMINI_API_KEY or change those texts")
 	}
+	if cfg.EzCVAIUnlimited && (cfg.PaymentConfigured() || strings.EqualFold(cfg.AppEnv, "production")) {
+		logger.Warn("EZCV_AI_UNLIMITED=true: everyone can use EzCV AI on your key without credits, guests included, and no credits are sold; it is meant for a private copy")
+	}
+	if ezcvAI.Configured() {
+		// Too small for one request, so that none is ever started.
+		if config.MicroUSD(cfg.EzCVAITotalBudgetUSD) < billingdomain.ReserveMicros {
+			logger.Warn("EZCV_AI_TOTAL_BUDGET_USD is below 0.02 USD, the most one request may cost: EzCV AI is off")
+		}
+		if config.MicroUSD(cfg.EzCVAITrialBudgetUSD) < billingdomain.ReserveMicros {
+			logger.Warn("EZCV_AI_TRIAL_BUDGET_USD is below 0.02 USD, the most one request may cost: free credits cannot be used")
+		}
+	}
 	ownerMail := billingmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)
 	// An interface, so that it is nil without a token.
 	var transferList billingdomain.TransferList
@@ -213,6 +225,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 			Trial: config.MicroUSD(cfg.EzCVAITrialBudgetUSD),
 			Total: config.MicroUSD(cfg.EzCVAITotalBudgetUSD),
 		},
+		SalesPaused:  cfg.SalesPaused,
 		Payment:      billingdomain.BankAccount{Bank: cfg.PaymentBank, Number: cfg.PaymentAccount, Holder: cfg.PaymentHolder},
 		SupportEmail: cfg.SupportEmail,
 	})

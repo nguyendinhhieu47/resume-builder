@@ -72,6 +72,9 @@ type Config struct {
 	// SePayAPIToken lets the maintenance job look for transfers no notification
 	// came for.
 	SePayAPIToken string `env:"SEPAY_API_TOKEN"`
+	// SalesPaused stops new orders, while money for orders already made is still
+	// taken in: removing the settings above would lose it.
+	SalesPaused bool `env:"EZCV_SALES_PAUSED" envDefault:"false"`
 }
 
 // PaymentConfigured is whether buyers can pay by bank transfer.

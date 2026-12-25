@@ -153,6 +153,24 @@ func TestSelling(t *testing.T) {
 		}
 	}
 
+	// Stopped by the owner: nothing new, and what was ordered goes on.
+	stopped := newBench(t)
+	buyer := stopped.person(0, 0)
+	ordered, unseen := stopped.buy(buyer, "small"), stopped.buy(buyer, "medium")
+	stopped.settings.SalesPaused = true
+	if s := shop(stopped); s.Selling || s.ResumesAt != nil || !s.Configured {
+		t.Fatalf("stopped: %+v", s)
+	}
+	_ = stopped.noOrder(buyer, "small", "SALES_CLOSED", errs.KindUnavailable)
+	if o := stopped.order(buyer, ordered.ID); o.State != domain.OrderWaiting || o.Bank.Number == "" {
+		t.Fatalf("order while stopped = %+v", o)
+	}
+	stopped.list.transfers = []domain.Transfer{stopped.transfer("2", 59_000, unseen.Code)}
+	stopped.receive(stopped.transfer("1", 25_000, ordered.Code))
+	if n, err := stopped.Reconcile(t.Context(), stopped.clock); err != nil || n != 1 || stopped.paid(buyer) != 110 {
+		t.Fatalf("Reconcile = %d, %v; %+v", n, err, stopped.store.accounts[buyer])
+	}
+
 	// The month's AI budget is used up: sales come back with it.
 	id := b.person(0, 0)
 	waiting := b.buy(id, "small")

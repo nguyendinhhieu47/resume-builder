@@ -44,11 +44,13 @@ commands:
       that is running meanwhile may still return one credit
   dismiss --transaction ID --note TEXT
       close a transfer that needs attention without giving credits: a false
-      alarm, or money that was not for credits
+      alarm, or money that was not for credits. For a transfer above the price
+      it closes the matter of the surplus: the credits stay, and the report
+      still counts the whole amount as received
   report [--month YYYY-MM]
       money, credits and AI cost of a month in Vietnam time; default: this one
 
-Every command says on stderr which database it works on.
+Every command says on stderr which database it works on, and as which user.
 `
 
 // creditsAction is a command whose arguments are in order.
@@ -81,14 +83,15 @@ func runCredits(ctx context.Context, args []string, stdout, stderr io.Writer) in
 		return 1
 	}
 	options := postgres.PoolOptions{MaxConns: 2}
-	// The host and nothing else of the address, which holds the password.
+	// Host and user, never the whole address, which holds the password. Projects
+	// can share a pooler's host; the user names the project there.
 	target, err := postgres.BuildPoolConfig(cfg.MigrationDatabaseURL(), options)
 	if err != nil {
 		writeError(stderr, command, err)
 		return 1
 	}
-	_, _ = fmt.Fprintf(stderr, "ezcv %s: environment %s, host %s\n", command, cfg.AppEnv,
-		net.JoinHostPort(target.ConnConfig.Host, strconv.Itoa(int(target.ConnConfig.Port))))
+	_, _ = fmt.Fprintf(stderr, "ezcv %s: environment %s, host %s, user %s\n", command, cfg.AppEnv,
+		net.JoinHostPort(target.ConnConfig.Host, strconv.Itoa(int(target.ConnConfig.Port))), oneLine(target.ConnConfig.User))
 	pool, err := postgres.ConnectWithRetry(ctx, cfg.MigrationDatabaseURL(), 0, options)
 	if err != nil {
 		writeError(stderr, command, err)
@@ -304,6 +307,11 @@ func dismiss(ctx context.Context, admin *billingapp.Admin, id uuid.UUID, note st
 	done, err := admin.Dismiss(ctx, id, note)
 	if err != nil {
 		return err
+	}
+	if done.Credits > 0 {
+		_, _ = fmt.Fprintf(stdout, "Transfer %s is settled: %s of %s (Vietnam time). The %d credits it gave stay.\n",
+			id, amountText(done.AmountVND), vietnamTime(done.OccurredAt), done.Credits)
+		return nil
 	}
 	_, _ = fmt.Fprintf(stdout, "Transfer %s is dismissed: %s of %s (Vietnam time). No credits were given.\n",
 		id, amountText(done.AmountVND), vietnamTime(done.OccurredAt))

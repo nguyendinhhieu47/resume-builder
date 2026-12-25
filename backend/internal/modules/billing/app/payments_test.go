@@ -637,6 +637,38 @@ func TestAlertBudget(t *testing.T) {
 	at(50_000_000, 50, 80, 100, 80)
 }
 
+// The steps are those of a limit: with another one they start again.
+func TestAlertBudget_AfterTheLimitIsRaised(t *testing.T) {
+	b := newBench(t)
+	month := domain.MonthOf(b.clock)
+	at := func(total int64, want ...domain.BudgetAlert) {
+		t.Helper()
+		b.owner.budget = nil
+		b.store.months[month] = domain.Spend{Total: total}
+		for range 2 {
+			if err := b.AlertBudget(t.Context(), b.clock); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if len(b.owner.budget) != len(want) {
+			t.Fatalf("at %d: mails %+v, want %+v", total, b.owner.budget, want)
+		}
+		for i, a := range b.owner.budget {
+			if a.Step != want[i].Step || a.Limit != want[i].Limit {
+				t.Fatalf("at %d: mail %+v, want %+v", total, a, want[i])
+			}
+		}
+	}
+	at(50_000_000, domain.BudgetAlert{Step: 100, Limit: 50_000_000})
+	b.settings.Budget.Total = 100_000_000
+	at(49_000_000)
+	at(50_000_000, domain.BudgetAlert{Step: 50, Limit: 100_000_000})
+	at(80_000_000, domain.BudgetAlert{Step: 80, Limit: 100_000_000})
+	at(79_000_000) // a settle gives money back
+	at(80_000_000)
+	at(100_000_000, domain.BudgetAlert{Step: 100, Limit: 100_000_000})
+}
+
 func TestHold_LogsTheMomentTheBudgetIsUsedUp(t *testing.T) {
 	logs := captureLogs(t)
 	b := newBench(t, func(s *Settings) { s.Budget = domain.Spend{Trial: 1, Total: 2*domain.ReserveMicros + 5} })

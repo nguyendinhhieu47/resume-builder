@@ -28,12 +28,12 @@ func TestTrial_GivenOnceAfterConfirming(t *testing.T) {
 	b := newBench(t)
 	id := uuid.New()
 	b.people[id] = domain.AccountStatus{Registered: true, Email: "an@example.com"}
-	if o := b.visit(id, "ip"); o.Free != 0 || b.store.accounts[id].TrialDecidedAt != nil {
+	if o := b.visit(id, "ip"); o.Free != 0 || o.TrialPending || o.TrialUsedBefore || b.store.accounts[id].TrialDecidedAt != nil {
 		t.Fatalf("before confirming: %+v", o)
 	}
 	b.people[id] = domain.AccountStatus{Registered: true, EmailConfirmed: true, Email: "an@example.com"}
 	for range 2 {
-		if o := b.visit(id, "ip"); o.Free != 3 || !o.Available || o.Next != domain.KindFree {
+		if o := b.visit(id, "ip"); o.Free != 3 || !o.Available || o.Next != domain.KindFree || o.TrialPending || o.TrialUsedBefore {
 			t.Fatalf("overview = %+v", o)
 		}
 	}
@@ -66,8 +66,10 @@ func TestTrial_SameMailboxOnce(t *testing.T) {
 	b := newBench(t)
 	b.visit(b.newcomer("an.nguyen@gmail.com"), "ip-1")
 	second := b.newcomer("AnNguyen+2@googlemail.com")
-	if o := b.visit(second, "ip-2"); o.Free != 0 || o.Reason != "CREDITS_EXHAUSTED" {
-		t.Fatalf("overview = %+v", o)
+	for range 2 { // also on every later visit
+		if o := b.visit(second, "ip-2"); o.Free != 0 || o.Reason != "CREDITS_EXHAUSTED" || !o.TrialUsedBefore || o.TrialPending {
+			t.Fatalf("overview = %+v", o)
+		}
 	}
 	if b.store.accounts[second].TrialDecidedAt == nil {
 		t.Fatal("a used address must be decided too")
@@ -94,7 +96,7 @@ func TestTrial_ThreeADayFromOneIP(t *testing.T) {
 	}
 	fourth := b.newcomer("d@example.com")
 	for range 2 {
-		if o := b.visit(fourth, "ip"); o.Free != 0 {
+		if o := b.visit(fourth, "ip"); o.Free != 0 || !o.TrialPending || o.TrialUsedBefore {
 			t.Fatalf("fourth = %+v", o)
 		}
 	}
@@ -105,7 +107,7 @@ func TestTrial_ThreeADayFromOneIP(t *testing.T) {
 		t.Fatalf("other address = %+v", o)
 	}
 	b.clock = b.clock.Add(24 * time.Hour)
-	if o := b.visit(fourth, "ip"); o.Free != 3 {
+	if o := b.visit(fourth, "ip"); o.Free != 3 || o.TrialPending || o.TrialUsedBefore {
 		t.Fatalf("the next day = %+v", o)
 	}
 }

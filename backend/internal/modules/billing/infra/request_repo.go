@@ -172,8 +172,8 @@ func (r *PostgresRequestRepo) Adjust(ctx context.Context, month time.Time, by do
 	return nil
 }
 
-func (r *PostgresRequestRepo) AlertedStep(ctx context.Context, month time.Time) (int, error) {
-	percent, err := r.queries(ctx).GetAlertedPercent(ctx, toDate(month))
+func (r *PostgresRequestRepo) AlertedStep(ctx context.Context, month time.Time, limit int64) (int, error) {
+	percent, err := r.queries(ctx).GetAlertedPercent(ctx, sqlcgen.GetAlertedPercentParams{Month: toDate(month), LimitMicros: limit})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return 0, nil
 	}
@@ -183,10 +183,11 @@ func (r *PostgresRequestRepo) AlertedStep(ctx context.Context, month time.Time) 
 	return int(percent), nil
 }
 
-func (r *PostgresRequestRepo) SetAlertedStep(ctx context.Context, month time.Time, step int) error {
+func (r *PostgresRequestRepo) SetAlertedStep(ctx context.Context, month time.Time, limit int64, step int) error {
 	err := r.queries(ctx).SetAlertedPercent(ctx, sqlcgen.SetAlertedPercentParams{
-		Month:   toDate(month),
-		Percent: int16(max(0, min(100, step))), //nolint:gosec // held within the range
+		Month:       toDate(month),
+		LimitMicros: limit,
+		Percent:     int16(max(0, min(100, step))), //nolint:gosec // held within the range
 	})
 	if err != nil {
 		return errs.Internal("DB_ALERT_BUDGET", "Failed to change the budget", err)

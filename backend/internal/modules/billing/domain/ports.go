@@ -52,6 +52,8 @@ type CreditRepository interface {
 	AddEntry(ctx context.Context, e Entry) error
 	// DecideTrial records that the free credits were given, or refused for good.
 	DecideTrial(ctx context.Context, userID uuid.UUID, at time.Time) error
+	// HadTrial is whether this account itself was given the free credits.
+	HadTrial(ctx context.Context, userID uuid.UUID) (bool, error)
 	// ClaimTrialAddress remembers an address; false when it was used before.
 	ClaimTrialAddress(ctx context.Context, addressHash string, at time.Time) (bool, error)
 	// History lists rows older than the row before, newest first; 0 means from
@@ -66,8 +68,8 @@ type RequestRepository interface {
 	Get(ctx context.Context, id uuid.UUID) (AIRequest, error)
 	Lock(ctx context.Context, id uuid.UUID) (AIRequest, error)
 	Finish(ctx context.Context, id uuid.UUID, state RequestState, usage Usage, at time.Time) error
-	// CountReturnedOrHeld counts a user's credits that were returned since a
-	// moment or are held now.
+	// CountReturnedOrHeld counts a user's requests whose credit was returned
+	// since a moment although they cost something, and those that run now.
 	CountReturnedOrHeld(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
 	// Stale lists held requests created before a moment, oldest first, of one
 	// user or, with nil, of everybody.
@@ -82,10 +84,11 @@ type BudgetRepository interface {
 	Reserve(ctx context.Context, month time.Time, add, limit Spend) (Spend, bool, error)
 	// Adjust changes what a month has cost. It stops at zero.
 	Adjust(ctx context.Context, month time.Time, by Spend) error
-	// AlertedStep is the highest BudgetStep the owner was told about; 0 for none.
-	AlertedStep(ctx context.Context, month time.Time) (int, error)
-	// SetAlertedStep never lowers it.
-	SetAlertedStep(ctx context.Context, month time.Time, step int) error
+	// AlertedStep is the highest BudgetStep of this total limit the owner was
+	// told about; 0 for none, and for a month told about with another limit.
+	AlertedStep(ctx context.Context, month time.Time, limit int64) (int, error)
+	// SetAlertedStep never lowers the step of the same limit.
+	SetAlertedStep(ctx context.Context, month time.Time, limit int64, step int) error
 }
 
 // OrderRepository keeps the orders.

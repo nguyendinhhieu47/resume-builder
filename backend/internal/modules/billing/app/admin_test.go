@@ -70,7 +70,7 @@ func (m *memBooks) Hold(_ context.Context, id uuid.UUID) (domain.HeldTransfer, e
 			if closed := m.closed[id]; closed != "" {
 				state = closed
 			}
-			held := domain.HeldTransfer{State: state, AmountVND: t.AmountVND, Credits: t.Credits, OccurredAt: t.OccurredAt, OrderID: t.OrderID}
+			held := domain.HeldTransfer{State: state, Reason: t.Reason, AmountVND: t.AmountVND, Credits: t.Credits, OccurredAt: t.OccurredAt, OrderID: t.OrderID}
 			if t.OrderID != nil {
 				held.OrderCode, held.BuyerID = m.orders[*t.OrderID].Code, m.orders[*t.OrderID].UserID
 			}
@@ -469,7 +469,6 @@ func TestAdminDismiss(t *testing.T) {
 	b := newAdminBench(t)
 	id := b.person(0, 0)
 	o, short := b.transferFor(id, 10_000)
-	_, excess := b.transferFor(id, 60_000)
 	_, credited := b.transferFor(id, 25_000)
 	for name, tc := range map[string]struct {
 		row  uuid.UUID
@@ -477,10 +476,9 @@ func TestAdminDismiss(t *testing.T) {
 		kind errs.Kind
 		text string
 	}{
-		"no note":      {short, " ", errs.KindValidation, "note"},
-		"unknown":      {uuid.New(), "n", errs.KindNotFound, "no transfer"},
-		"gave credits": {excess, "n", errs.KindConflict, "30 credits"},
-		"credited":     {credited, "n", errs.KindConflict, "credited already"},
+		"no note":  {short, " ", errs.KindValidation, "note"},
+		"unknown":  {uuid.New(), "n", errs.KindNotFound, "no transfer"},
+		"credited": {credited, "n", errs.KindConflict, "credited already"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			b.on(t)
@@ -504,6 +502,28 @@ func TestAdminDismiss(t *testing.T) {
 	b.refusedAs(err, errs.KindConflict, before, "dismissed already")
 	_, err = b.admin.Refund(t.Context(), short, "n")
 	b.refusedAs(err, errs.KindConflict, before, "dismissed already")
+}
+
+// The surplus was sent back: the pack stays sold and the money received.
+func TestAdminDismiss_Surplus(t *testing.T) {
+	b := newAdminBench(t)
+	id := b.person(0, 0)
+	o, excess := b.transferFor(id, 60_000)
+	order := b.order(id, o.ID)
+	got, err := b.admin.Dismiss(t.Context(), excess, "sent 35,000 back")
+	if err != nil || got.Credits != 30 || got.AmountVND != 60_000 || b.books.closed[excess] != domain.TransactionSettled || b.books.notes[excess] != "sent 35,000 back" {
+		t.Fatalf("Dismiss = %+v, %v; %s", got, err, b.books.closed[excess])
+	}
+	if after := b.order(id, o.ID); !reflect.DeepEqual(after, order) || b.paid(id) != 30 {
+		t.Fatalf("order = %+v, want %+v; %d credits", after, order, b.paid(id))
+	}
+	before := b.store.clone()
+	_, err = b.admin.Dismiss(t.Context(), excess, "n")
+	b.refusedAs(err, errs.KindConflict, before, "settled already")
+	// All of it can still be paid back.
+	if r, err := b.admin.Refund(t.Context(), excess, "n"); err != nil || r.Taken != 30 || b.paid(id) != 0 {
+		t.Fatalf("Refund = %+v, %v", r, err)
+	}
 }
 
 func TestAdminFind(t *testing.T) {
