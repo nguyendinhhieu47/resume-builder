@@ -27,8 +27,6 @@ export interface BulletAuditResult {
   text: string;
   hasActionVerb: boolean;
   hasMetric: boolean;
-  /** The word the line opens with; the experience form shows it. */
-  matchedVerb?: string;
   matchedMetric?: string;
   score: number;
   feedback?: string;
@@ -111,7 +109,6 @@ export function auditBulletPoint(bullet: string): BulletAuditResult {
     text: bullet,
     hasActionVerb,
     hasMetric,
-    matchedVerb: hasActionVerb ? trimmed.split(/\s/, 1)[0].slice(0, 20) : undefined,
     matchedMetric,
     score: Math.min(100, score),
     feedback,

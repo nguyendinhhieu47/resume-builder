@@ -10,7 +10,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 
 - **Riêng tư & nhanh**: File PDF được biên dịch trực tiếp trong trình duyệt bằng WASM thay vì gửi nội dung thô lên một server render nặng.
 - **Đa thị trường tuyển dụng**: Hỗ trợ 6 ngôn ngữ (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`) cho ứng viên Việt Nam ứng tuyển cả công ty trong nước lẫn doanh nghiệp Mỹ/Âu, Trung Quốc, Đài Loan, Nhật Bản và Hàn Quốc.
-- **Sẵn sàng làm việc cùng AI**: Ngoài AI Tailor tích hợp sẵn trong web, người dùng có thể kết nối các AI Agent bên ngoài (Claude Code, Codex, Antigravity, Cursor) qua giao thức MCP để Agent đọc và chỉnh sửa CV trực tiếp.
+- **Sẵn sàng làm việc cùng AI**: Ngoài Trợ lý AI tích hợp sẵn trong web, người dùng có thể kết nối các AI Agent bên ngoài (Claude Code, Codex, Antigravity, Cursor) qua giao thức MCP để Agent đọc và chỉnh sửa CV trực tiếp.
 
 ---
 
@@ -31,9 +31,9 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 | Nhóm màn hình | Đường dẫn URL | Mục đích nghiệp vụ |
 | :--- | :--- | :--- |
 | **Trang giới thiệu & Editorial** | `/` | Trang chủ tổng quan EzCV, minh họa cách hệ thống hoạt động |
-| | `/templates` | Thư viện công khai xem trước và lọc **32 mẫu CV** theo ngành/bố cục (1 cột, 2 cột) |
+| | `/templates` | Thư viện công khai xem trước và lọc **các mẫu CV** theo ngành/bố cục (1 cột, 2 cột) |
 | | `/blog`, `/blog/[slug]` | Các bài viết & hướng dẫn viết CV, kiến trúc hệ thống (`vi`/`en`; UI CJK hiển thị bản `en` kèm thông báo) |
-| **Xưởng soạn thảo (Workbench)** | `/cv-builder` | Trình soạn thảo CV chính: Form theo từng mục (hợp nhất Thông tin cá nhân + Mạng xã hội), chọn 32 mẫu, Thiết kế, AI Tailor, Chấm điểm ATS/JD, Preview PDF tương tác 2 chiều |
+| **Xưởng soạn thảo (Workbench)** | `/cv-builder` | Trình soạn thảo CV chính: Form theo từng mục (hợp nhất Thông tin cá nhân + Mạng xã hội), chọn mẫu, Thiết kế, Trợ lý AI, Kiểm tra (điểm ATS và so với JD), Preview PDF tương tác 2 chiều |
 | | `/cover-letter-builder` | Soạn thảo Thư xin việc, đồng bộ thông tin người gửi & thiết kế từ CV đang mở, AI gợi ý nội dung từ JD, xuất PDF/Word/Markdown/JSON |
 | **Không gian quản lý (Workspace)** | `/dashboard` | Quản lý danh sách CV, Cover Letter, **Nhập CV có sẵn** (`PDF`, `DOCX`, `JSON`, `TXT`, `MD`) để sửa tiếp trong `/cv-builder`, tìm kiếm, đổi tên, nhân bản, link chia sẻ công khai và **Thùng rác 30 ngày** |
 | | `/dashboard/templates` | Chọn mẫu CV trực tiếp trong Workspace để khởi tạo tài liệu mới |
@@ -53,7 +53,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - Xóa tài liệu trên Dashboard chỉ gắn `deleted_at` (soft delete), có thể bấm khôi phục từ tab Thùng rác trong vòng 30 ngày.
    - Người dùng có thể lưu snapshot thủ công trong CV Builder (`History`), và hệ thống tự động tạo snapshot mỗi khi AI Agent chỉnh sửa CV qua MCP để tránh mất dữ liệu.
 3. **Ảnh đại diện (Avatar) tùy chọn + cảnh báo ATS**:
-   - Người dùng có thể tải ảnh lên ở mục Thông tin cá nhân (tự nén & cắt vuông tối đa `256px` ngay trên trình duyệt) và bật/tắt hoặc chọn khung (`circle`, `rounded`, `square`) trong tab Thiết kế cho cả 32 mẫu.
+   - Người dùng có thể tải ảnh lên ở mục Thông tin cá nhân (tự nén & cắt vuông tối đa `256px` ngay trên trình duyệt) và bật/tắt hoặc chọn khung (`circle`, `rounded`, `square`) trong tab Thiết kế cho mọi mẫu.
    - Giao diện luôn hiển thị cảnh báo: không khuyến khích chèn ảnh khi nộp cổng ATS Âu/Mỹ; hữu ích cho CV Nhật, Hàn, Trung hoặc doanh nghiệp nội địa.
 4. **Pipeline theo dõi ứng tuyển (Job Tracker)**:
    - Gồm 5 giai đoạn cố định: `Saved` (Đã lưu) → `Applied` (Đã nộp) → `Interviewing` (Phỏng vấn) → `Offer` (Nhận Offer) / `Rejected` (Từ chối).

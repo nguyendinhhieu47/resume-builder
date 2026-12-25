@@ -1,0 +1,21 @@
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.tags > li {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* A chip is 32px tall and its touch target 48px. */
+@media (pointer: coarse) {
+  .tags {
+    row-gap: 16px;
+    margin-block: 16px 8px;
+  }
+}

@@ -100,15 +100,8 @@
     "coverLetterDesc": "Write clean cover letters paired with your resume and export them directly to PDF."
   },
   "general": {
-    "savedLocally": "Saved locally",
-    "saving": "Saving...",
-    "history": "History",
-    "exportPdf": "Export PDF",
     "cancel": "Cancel",
-    "confirm": "Confirm",
-    "back": "Back",
     "loading": "Loading...",
-    "atsScore": "ATS Score",
     "notFound": "We could not find this page.",
     "pageError": "Something went wrong on this page.",
     "builderError": "The CV editor ran into a problem.",

@@ -100,15 +100,8 @@
     "coverLetterDesc": "撰写与简历风格一致的专业求职信，并直接导出高清 PDF。"
   },
   "general": {
-    "savedLocally": "已保存本地",
-    "saving": "正在保存...",
-    "history": "历史版本",
-    "exportPdf": "导出 PDF",
     "cancel": "取消",
-    "confirm": "确认",
-    "back": "返回",
     "loading": "加载中...",
-    "atsScore": "ATS 评分",
     "notFound": "找不到这个页面。",
     "pageError": "这个页面出错了。",
     "builderError": "简历编辑器出错了。",

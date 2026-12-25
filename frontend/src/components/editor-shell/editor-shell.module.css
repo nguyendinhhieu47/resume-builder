@@ -72,8 +72,9 @@
   }
 
   /* While typing, the on-screen keyboard needs the room. Both stay in the tab order and are back
-     as soon as focus leaves the field, so Tab still reaches them. */
-  .shell:has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, [contenteditable='true']):focus) :is(.fab, .bottomBar.bottomBar) {
+     as soon as focus leaves the field, so Tab still reaches them; after a press, once it is over
+     (use-press-hold.ts has the same list of fields). */
+  .shell:is([data-press-hold], :has(:is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file']), textarea, [contenteditable='true']):focus)) :is(.fab, .bottomBar.bottomBar) {
     position: absolute;
     width: 1px;
     height: 1px;

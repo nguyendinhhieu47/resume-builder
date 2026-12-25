@@ -11,7 +11,7 @@ import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
 import { registerWorkspaceCleanupHook, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 import { isSamePerson, type WorkOwner } from '../../../lib/workspace/work-owner.ts';
 import type { ChatProposal } from './ai-proposal.ts';
-import { loadChat, saveChat, type ChatMessage } from './chat-history-store.ts';
+import { loadChat, saveChat, wasCleared, type ChatMessage } from './chat-history-store.ts';
 import { ChatFailure, type ChatNotice } from './chat-stream.ts';
 import { createChatTurns } from './chat-turns.ts';
 import { createDeltaBuffer, type DeltaBuffer } from './delta-buffer.ts';
@@ -98,7 +98,9 @@ export class ChatSession {
 
   private store(messages: ChatMessage[]): void {
     // Nothing to write, also not an empty chat: after signing out there is to be no trace of the CV.
-    if (messages.length === 0 && this.isStored && loadChat(this.key, this.owner.scope()).length === 0) return;
+    // But when there was a chat here, an empty one tells other tabs that it was cleared.
+    const wasEmpty = this.state.messages.length === 0 && loadChat(this.key, this.owner.scope()).length === 0;
+    if (messages.length === 0 && this.isStored && wasEmpty) return;
     // A page that is reloaded now has a reply that was cut off.
     const cut = (m: ChatMessage): ChatMessage => (m.id === this.runningId ? { ...m, notice: 'cut', stopped: true } : m);
     this.scope = this.owner.scope();
@@ -122,12 +124,16 @@ export class ChatSession {
     const scope = this.owner.scope();
     const { messages } = this.state;
     let stored = loadChat(this.key, scope);
-    // The guest's work was kept in an account, and what this tab has may not have got there.
-    const isElsewhere = scope.prefix !== this.scope.prefix || scope.storage !== this.scope.storage;
-    // Or the stored chat had to make room for a document.
-    if (isElsewhere || messages.some((m) => holdsOriginal(m) && !stored.some(({ id }) => id === m.id))) {
-      stored = [...stored.filter(({ id }) => !messages.some((m) => m.id === id)), ...messages];
+    const isOurs = ({ id }: ChatMessage) => messages.some((m) => m.id === id);
+    const missing = messages.filter(({ id }) => !stored.some((m) => m.id === id));
+    if (scope.prefix !== this.scope.prefix || scope.storage !== this.scope.storage) {
+      // The guest's work was kept in an account, and what this tab has may not have got there.
+      stored = [...stored.filter((m) => !isOurs(m)), ...messages];
       this.scope = scope;
+    } else if (missing.some(holdsOriginal) || (missing.length > 0 && !wasCleared(this.key, scope, messages))) {
+      // The browser had no room for all of it. On the page nothing goes without being asked.
+      const newer = new Map(stored.map((m) => [m.id, m]));
+      stored = [...messages.map((m) => newer.get(m.id) ?? m), ...stored.filter((m) => !isOurs(m))];
     }
     if (JSON.stringify(stored) !== JSON.stringify(messages)) this.update({ messages: stored });
   }

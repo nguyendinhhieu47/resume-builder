@@ -4,6 +4,7 @@
  * shortened or left out, except ids, which nobody sees.
  */
 
+import { entryForAi } from './ai-content.ts';
 import { isEqual, isObject, keysOf, type Obj } from './deep-equal.ts';
 import { isIncreasing, matchItems } from './match-items.ts';
 
@@ -89,6 +90,9 @@ export function changedRows(before: Obj, after: Obj): ChangeRow[] {
   });
 }
 
+/** An end date that the CV kept to itself comes into view when the job is no longer the current one. */
+const beforeOf = (old: Obj, entry: Obj): Obj => (entry.isCurrentRole ? old : entryForAi(old));
+
 function listGroups(section: string, before: unknown[], after: unknown[]): ChangeGroup[] {
   const matches = matchItems(before, after);
   const groups: ChangeGroup[] = [];
@@ -96,8 +100,8 @@ function listGroups(section: string, before: unknown[], after: unknown[]): Chang
     if (!matches.includes(i)) groups.push({ section, entry: entryName(entry), kind: 'removed', rows: [] });
   });
   after.forEach((entry, j) => {
-    const old = matches[j] < 0 ? {} : before[matches[j]];
-    const rows = changedRows(old as Obj, entry as Obj);
+    const old = (matches[j] < 0 ? {} : before[matches[j]]) as Obj;
+    const rows = changedRows(beforeOf(old, entry as Obj), entry as Obj);
     if (matches[j] < 0) groups.push({ section, entry: entryName(entry), kind: 'added', rows });
     else if (rows.length > 0) groups.push({ section, entry: entryName(entry) ?? entryName(old), kind: 'changed', rows });
   });

@@ -7,7 +7,6 @@
  * Components import all of them from `@/lib/workspace-store`.
  */
 
-import type { CvVersionSnapshot } from '@/contracts/cv.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { findDocumentMove, resolveMigratedDocumentId, waitForDocumentMove } from './document-moves';
@@ -323,12 +322,4 @@ export async function restoreDocumentVersionRemote(
     { method: 'POST' }
   );
   return refreshLocalDocument(restored);
-}
-
-export async function fetchDocumentVersionsRemote(docId: string): Promise<CvVersionSnapshot[]> {
-  const data = await apiClient<{ items: CvVersionSnapshot[] }>(
-    `/documents/${encodeURIComponent(docId)}/versions`,
-    { cache: 'no-store' }
-  );
-  return Array.isArray(data.items) ? data.items : [];
 }

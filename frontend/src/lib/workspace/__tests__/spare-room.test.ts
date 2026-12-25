@@ -34,6 +34,25 @@ test('chats give way to documents: plain messages first, originals last, nothing
   assert.deepEqual(left(5000), [false, chats]);
 });
 
+test('a chat that was cleared stays marked as such; one that made room leaves no mark', (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn({ id: 'ann', rememberMe: true });
+  const left = (size: number) => {
+    browser.local.clear();
+    browser.local.setItem(KEY, JSON.stringify({ ...chats, cleared: [] }));
+    const giveRoom = limitRoom(browser.local, 200);
+    const isStored = saveLocalDocuments(doc(size));
+    giveRoom();
+    const raw = browser.local.getItem(KEY);
+    return [isStored, raw === null ? null : JSON.parse(raw)];
+  };
+  assert.deepEqual(left(400), [true, { a: [original], cleared: [] }]);
+  assert.deepEqual(left(700), [true, { cleared: [] }]);
+  // A document is worth more than a mark.
+  const sizes = Array.from({ length: 80 }, (_, i) => 700 + i * 5);
+  assert.ok(sizes.some((size) => left(size)[0] && left(size)[1] === null));
+});
+
 test('chats do not give way to what the server has, nor to an edit that is stored already', (t) => {
   const browser = stubBrowser(t);
   browser.signIn({ id: 'ann', rememberMe: true });

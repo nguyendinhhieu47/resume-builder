@@ -1,390 +1,178 @@
-/**
- * @file basics-form.tsx
- * @description Unified Form editor for Personal Details, Primary Website/Portfolio, and Summary.
- * Social/professional networks (LinkedIn, Behance, Google Scholar, GitHub, etc.) live cleanly in `ProfilesForm`.
- */
-
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
+import { Check } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
-import { Plus, Upload, Trash2 } from 'lucide-react';
-import { InfoTooltip } from '@/components';
+
 import { getIndustryCopy } from '@/lib/resume-presets';
-import { AvatarUploadError, compressAvatarFile } from '../../lib/avatar-utils';
+import { matchesMediaQuery } from '@/lib/use-media-query';
+
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { countWords, isGoodLength } from '../../lib/word-count';
+import { FormField, FormSelect } from './form-field';
+import { FormGrid, wideField } from './form-grid';
+import { PhotoField } from './photo-field';
 import { ProfilesForm } from './profiles-form';
-import styles from './editor-forms.module.css';
+import styles from './basics-form.module.css';
 
 interface BasicsFormProps {
   builder: UseCvBuilderReturn;
-  embedded?: boolean;
+  /** Scrolls to the links, which the CV sheet selects by themselves. */
   focusProfiles?: boolean;
 }
 
-export function BasicsForm({
-  builder,
-  embedded = false,
-  focusProfiles = false,
-}: BasicsFormProps) {
+/** The CV does not say it. Not a value of the contract, which leaves the field out instead. */
+const UNSET = 'unset';
+
+const MemoPhotoField = memo(PhotoField);
+
+function WordCount({ text }: { text: string }) {
+  const t = useTranslations('workbench.basics');
+  const count = countWords(text);
+  if (!isGoodLength(count)) return t('wordCount', { count });
+  return (
+    <span className={styles.goodLength}>
+      <Check aria-hidden="true" />
+      {t('wordCountGood', { count })}
+    </span>
+  );
+}
+
+/** Who the CV is about: contact details, links, summary and objective. */
+export function BasicsForm({ builder, focusProfiles = false }: BasicsFormProps) {
   const { cv, updatePersonalInfo, updateSummary } = builder;
   const locale = useLocale();
   const t = useTranslations('workbench.basics');
-  const tSections = useTranslations('workbench.sections');
-
-  const industryCopy = getIndustryCopy(cv.designConfig?.industry, locale);
+  const copy = getIndustryCopy(cv.designConfig?.industry, locale);
   const info = cv.content.personalInfo;
   const summary = info.summary ?? '';
-  const wordCount = summary.trim() ? summary.trim().split(/\s+/).length : 0;
   const objective = info.objective ?? '';
-  const objectiveWordCount = objective.trim() ? objective.trim().split(/\s+/).length : 0;
-
-  const avatarInputRef = useRef<HTMLInputElement>(null);
-  const profilesSectionRef = useRef<HTMLDivElement>(null);
-  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const summaryCount = useMemo(() => <WordCount text={summary} />, [summary]);
+  const objectiveCount = useMemo(() => (objective.trim() ? <WordCount text={objective} /> : null), [objective]);
+  const genders = useMemo(
+    () => [
+      { id: UNSET, label: t('genderUnset') },
+      { id: 'male', label: t('genderMale') },
+      { id: 'female', label: t('genderFemale') },
+      { id: 'other', label: t('genderOther') },
+    ],
+    [t],
+  );
+  const changePhoto = useCallback((photo: string) => updatePersonalInfo('avatar', photo), [updatePersonalInfo]);
+  const linksRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!focusProfiles) return;
-    const id = window.requestAnimationFrame(() => {
-      profilesSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-    return () => window.cancelAnimationFrame(id);
+    const frame = requestAnimationFrame(() =>
+      linksRef.current?.scrollIntoView({
+        behavior: matchesMediaQuery('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth',
+        block: 'start',
+      }),
+    );
+    return () => cancelAnimationFrame(frame);
   }, [focusProfiles]);
 
-  const profileCount = (cv.content.profiles || []).length;
-
-  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setAvatarError(null);
-    try {
-      const dataUrl = await compressAvatarFile(file, 256);
-      updatePersonalInfo('avatar', dataUrl);
-    } catch (err) {
-      if (err instanceof AvatarUploadError) {
-        if (err.code === 'unsupportedType') setAvatarError(t('avatarErrorType'));
-        else if (err.code === 'tooLarge') setAvatarError(t('avatarErrorSize'));
-        else setAvatarError(t('avatarErrorDecode'));
-      } else {
-        setAvatarError(t('avatarErrorDecode'));
-      }
-    }
-  };
-
-  const content = (
-    <div className={styles.formGrid}>
-      <div className={`${styles.fieldGroup} ${styles.fullWidth}`}>
-        <label className={styles.label}>{t('avatarLabel')}</label>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            padding: '10px 12px',
-            borderRadius: '10px',
-            border: '1px solid var(--border-secondary)',
-            background: 'var(--bg-sunken)',
-          }}
-        >
-          <input
-            ref={avatarInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            style={{ display: 'none' }}
-            onChange={handleAvatarChange}
-          />
-          {info.avatar ? (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img
-              src={info.avatar}
-              alt={info.fullName || 'Avatar'}
-              width={48}
-              height={48}
-              style={{
-                width: 48,
-                height: 48,
-                objectFit: 'cover',
-                borderRadius:
-                  cv.designConfig?.avatarShape === 'square'
-                    ? '0px'
-                    : cv.designConfig?.avatarShape === 'rounded'
-                      ? '8px'
-                      : '9999px',
-                border: '1px solid var(--border-primary)',
-                flexShrink: 0,
-              }}
-            />
-          ) : (
-            <div
-              style={{
-                width: 48,
-                height: 48,
-                borderRadius: '9999px',
-                border: '1px dashed var(--border-primary)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--text-tertiary)',
-                flexShrink: 0,
-              }}
-            >
-              <Upload size={16} />
-            </div>
-          )}
-
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', flex: 1 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-              <button
-                type="button"
-                className="btn btn--secondary"
-                style={{ fontSize: '11.5px', padding: '5px 12px' }}
-                onClick={() => avatarInputRef.current?.click()}
-              >
-                <Upload size={12} />
-                <span>{info.avatar ? t('avatarChange') : t('avatarUpload')}</span>
-              </button>
-              {info.avatar ? (
-                <button
-                  type="button"
-                  className="btn btn--ghost"
-                  style={{ fontSize: '11.5px', padding: '5px 10px' }}
-                  onClick={() => updatePersonalInfo('avatar', '')}
-                >
-                  <Trash2 size={12} />
-                  <span>{t('avatarRemove')}</span>
-                </button>
-              ) : null}
-            </div>
-            <span style={{ fontSize: '11px', color: 'var(--text-tertiary)', lineHeight: 1.4 }}>
-              {t('avatarAtsNote')}
-            </span>
-            {avatarError ? (
-              <span style={{ fontSize: '11px', color: 'var(--md-sys-color-error)' }}>{avatarError}</span>
-            ) : null}
-          </div>
-        </div>
-      </div>
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('fullName')}</label>
-        <input
-          type="text"
-          className={styles.input}
-          value={info.fullName}
-          onChange={(e) => updatePersonalInfo('fullName', e.target.value)}
-          placeholder={t('fullNamePlaceholder')}
-        />
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('headline')}</label>
-        <input
-          type="text"
-          className={styles.input}
-          value={info.title}
-          onChange={(e) => updatePersonalInfo('title', e.target.value)}
-          placeholder={industryCopy.headlinePlaceholder}
-        />
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('email')}</label>
-        <input
-          type="email"
-          className={styles.input}
-          value={info.email}
-          onChange={(e) => updatePersonalInfo('email', e.target.value)}
-          placeholder={t('emailPlaceholder')}
-        />
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('phone')}</label>
-        <input
-          type="tel"
-          className={styles.input}
-          value={info.phone ?? ''}
-          onChange={(e) => updatePersonalInfo('phone', e.target.value)}
-          placeholder={t('phonePlaceholder')}
-        />
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('dateOfBirth')}</label>
-        <input
-          type="text"
-          className={styles.input}
-          value={info.dateOfBirth ?? ''}
-          onChange={(e) => updatePersonalInfo('dateOfBirth', e.target.value)}
-          placeholder={t('dateOfBirthPlaceholder')}
-        />
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('gender')}</label>
-        <select
-          className={styles.input}
-          value={info.gender ?? ''}
-          onChange={(e) => updatePersonalInfo('gender', e.target.value)}
-        >
-          <option value="">{t('genderUnset')}</option>
-          <option value="male">{t('genderMale')}</option>
-          <option value="female">{t('genderFemale')}</option>
-          <option value="other">{t('genderOther')}</option>
-        </select>
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('location')}</label>
-        <input
-          type="text"
-          className={styles.input}
-          value={info.location ?? ''}
-          onChange={(e) => updatePersonalInfo('location', e.target.value)}
-          placeholder={t('locationPlaceholder')}
-        />
-      </div>
-
-      <div className={styles.fieldGroup}>
-        <label className={styles.label}>{t('website')}</label>
-        <input
-          type="url"
-          className={styles.input}
-          value={info.website ?? ''}
-          onChange={(e) => updatePersonalInfo('website', e.target.value)}
-          placeholder={t('websitePlaceholder')}
-        />
-      </div>
-
-      {/* Unified Social & Profile Links (LinkedIn, GitHub, Portfolio...) */}
-      <div
-        ref={profilesSectionRef}
-        className={`${styles.fieldGroup} ${styles.fullWidth}`}
-        style={{
-          marginTop: 'var(--p-sp-6)',
-          paddingTop: 'var(--p-sp-6)',
-          borderTop: '1px solid var(--border-secondary)',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            gap: '8px',
-            marginBottom: '4px',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span className={styles.label}>{tSections('profiles')}</span>
-            {profileCount > 0 ? (
-              <span className="badge badge--neutral" style={{ fontSize: '10px' }}>
-                {profileCount}
-              </span>
-            ) : null}
-          </div>
-          <button
-            type="button"
-            className="btn btn--secondary"
-            style={{ fontSize: '11px', padding: '3px 10px', height: '26px' }}
-            onClick={() => builder.addProfile()}
-          >
-            <Plus size={12} />
-            <span>{tSections('addProfile')}</span>
-          </button>
-        </div>
-        <p style={{ margin: '0 0 10px', fontSize: '11.5px', color: 'var(--text-tertiary)' }}>
-          {tSections('profilesDesc')}
-        </p>
-        <ProfilesForm builder={builder} embedded />
-      </div>
-
-      {/* Professional Summary Field */}
-      <div className={`${styles.fieldGroup} ${styles.fullWidth}`} style={{ marginTop: 'var(--p-sp-8)' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '2px',
-          }}
-        >
-          <label className={styles.label}>{t('summary')}</label>
-          <span
-            style={{
-              fontFamily: 'var(--p-font-mono)',
-              fontSize: '11px',
-              color:
-                wordCount >= 30 && wordCount <= 75
-                  ? 'var(--p-status-nominal)'
-                  : 'var(--text-tertiary)',
-            }}
-          >
-            {t('wordCount', { count: wordCount })}
-          </span>
-        </div>
-        <textarea
-          className={styles.textarea}
-          rows={5}
-          value={summary}
-          onChange={(e) => updateSummary(e.target.value)}
-          placeholder={industryCopy.summaryPlaceholder}
-        />
-      </div>
-
-      {/* Career Objective Field */}
-      <div className={`${styles.fieldGroup} ${styles.fullWidth}`} style={{ marginTop: 'var(--p-sp-4)' }}>
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '2px',
-          }}
-        >
-          <label className={styles.label}>{t('objective')}</label>
-          {objectiveWordCount > 0 ? (
-            <span
-              style={{
-                fontFamily: 'var(--p-font-mono)',
-                fontSize: '11px',
-                color: 'var(--text-tertiary)',
-              }}
-            >
-              {t('wordCount', { count: objectiveWordCount })}
-            </span>
-          ) : null}
-        </div>
-        <textarea
-          className={styles.textarea}
-          rows={3}
-          value={objective}
-          onChange={(e) => updatePersonalInfo('objective', e.target.value)}
-          placeholder={t('objectivePlaceholder')}
-        />
-      </div>
-    </div>
-  );
-
-  if (embedded) {
-    return content;
-  }
-
   return (
-    <div className={styles.editorContainer}>
-      <div className={styles.sectionHeader}>
-        <div>
-          <h3 className={styles.sectionTitle}>{tSections('basics')}</h3>
-          <p className={styles.sectionDesc}>{tSections('basicsDesc')}</p>
-        </div>
-        <InfoTooltip
-          icon="lightbulb"
-          title={t('atsTipTitle')}
-          content={industryCopy.atsTipBody}
-          align="right"
+    <div className={styles.groups}>
+      <section className={styles.group}>
+        <FormGrid>
+          <FormField
+            className={wideField}
+            autoComplete="name"
+            label={t('fullName')}
+            placeholder={t('fullNamePlaceholder')}
+            value={info.fullName}
+            onChange={(value) => updatePersonalInfo('fullName', value)}
+          />
+          <FormField
+            className={wideField}
+            autoComplete="organization-title"
+            label={t('headline')}
+            placeholder={copy.headlinePlaceholder}
+            value={info.title}
+            onChange={(value) => updatePersonalInfo('title', value)}
+          />
+          <FormField
+            className={wideField}
+            type="email"
+            autoComplete="email"
+            label={t('email')}
+            placeholder={t('emailPlaceholder')}
+            value={info.email}
+            onChange={(value) => updatePersonalInfo('email', value)}
+          />
+          <FormField
+            type="tel"
+            autoComplete="tel"
+            label={t('phone')}
+            placeholder={t('phonePlaceholder')}
+            value={info.phone ?? ''}
+            onChange={(value) => updatePersonalInfo('phone', value)}
+          />
+          <FormField
+            label={t('location')}
+            placeholder={t('locationPlaceholder')}
+            value={info.location ?? ''}
+            onChange={(value) => updatePersonalInfo('location', value)}
+          />
+          <FormField
+            label={t('dateOfBirth')}
+            placeholder={t('dateOfBirthPlaceholder')}
+            value={info.dateOfBirth ?? ''}
+            onChange={(value) => updatePersonalInfo('dateOfBirth', value)}
+          />
+          <FormSelect
+            label={t('gender')}
+            placeholder={t('genderUnset')}
+            items={genders}
+            selectedKey={info.gender ?? UNSET}
+            onSelectionChange={(id) => updatePersonalInfo('gender', id === UNSET ? '' : id)}
+          />
+          <FormField
+            className={wideField}
+            type="url"
+            autoComplete="url"
+            label={t('website')}
+            placeholder={t('websitePlaceholder')}
+            value={info.website ?? ''}
+            onChange={(value) => updatePersonalInfo('website', value)}
+          />
+        </FormGrid>
+        <MemoPhotoField
+          photo={info.avatar ?? ''}
+          shape={cv.designConfig?.avatarShape}
+          onChange={changePhoto}
         />
-      </div>
-      {content}
+      </section>
+
+      <section ref={linksRef} className={styles.group}>
+        <ProfilesForm builder={builder} />
+      </section>
+
+      <section className={styles.group}>
+        <FormGrid>
+          <FormField
+            className={wideField}
+            multiline
+            rows={5}
+            label={t('summary')}
+            placeholder={copy.summaryPlaceholder}
+            supportingText={summaryCount}
+            value={summary}
+            onChange={updateSummary}
+          />
+          <FormField
+            className={wideField}
+            multiline
+            rows={3}
+            label={t('objective')}
+            placeholder={t('objectivePlaceholder')}
+            supportingText={objectiveCount}
+            value={objective}
+            onChange={(value) => updatePersonalInfo('objective', value)}
+          />
+        </FormGrid>
+      </section>
     </div>
   );
 }

@@ -5,11 +5,14 @@ import { recordDocumentMoves } from '../../../../lib/workspace/document-moves.ts
 import {
   clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
+  getWorkspaceScope,
   moveDocumentScopedData,
+  WORKSPACE_KEYS,
 } from '../../../../lib/workspace/storage.ts';
+import { readScopeJson } from '../../../../lib/workspace/scope-storage.ts';
 import { createWorkOwner } from '../../../../lib/workspace/work-owner.ts';
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
-import { loadChat, saveChat } from '../chat-history-store.ts';
+import { loadChat, saveChat, wasCleared } from '../chat-history-store.ts';
 import { chatSession as openChat, followChatId as followId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
 import { ChatFailure } from '../chat-stream.ts';
 
@@ -302,6 +305,56 @@ test('an idle chat picks up what another tab stored; one the browser could not s
     await turn;
     session.refresh();
     assert.deepEqual(shown('tabs'), ['tab kia', 'hỏi', 'đáp']);
+  });
+});
+
+test('the thread on screen does not shrink when the browser keeps less of it', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = chatSession('short');
+    const line = (id: string) => ({ id, role: 'user' as const, text: id });
+    const lines = Array.from({ length: 20 }, (_, i) => line(`m${i}`));
+    const write = localStorage.setItem;
+    localStorage.setItem = function (key: string, value: string) {
+      if (value.length > 700) throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    };
+    session.edit(() => lines);
+    assert.equal(texts('short').length, 12);
+    session.refresh();
+    assert.deepEqual(shown('short'), lines.map((m) => m.text));
+
+    // Another tab, opened later, knows the last twelve and goes on from there.
+    saveChat('short', [...loadChat('short').slice(0, -1), { ...line('m19'), text: 'sửa' }, line('mới')].slice(-4));
+    session.refresh();
+    assert.deepEqual(shown('short'), [...lines.slice(0, 19).map((m) => m.text), 'sửa', 'mới']);
+
+    // All of it had to make room for a document.
+    localStorage.clear();
+    session.refresh();
+    assert.equal(shown('short').length, 21);
+
+    // Cleared in the other tab.
+    saveChat('short', []);
+    session.refresh();
+    assert.deepEqual(shown('short'), []);
+  });
+});
+
+test('a chat cleared after it had made room does not come back in another tab', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = chatSession('gone');
+    const lines = ['một', 'hai'].map((text) => ({ id: text, role: 'user' as const, text }));
+    session.edit(() => lines);
+    localStorage.clear();
+    session.clear();
+    assert.deepEqual(shown('gone'), []);
+    // What a tab that still shows it goes by.
+    assert.equal(wasCleared('gone', getWorkspaceScope(), lines), true);
+
+    // A chat that was empty all along leaves no trace of the CV.
+    chatSession('never').clear();
+    const chats = readScopeJson(getWorkspaceScope(), WORKSPACE_KEYS.aiChatHistory, {});
+    assert.deepEqual(chats, { gone: [] });
   });
 });
 
