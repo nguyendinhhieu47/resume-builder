@@ -150,6 +150,7 @@
     "importLeftoversTitle": "有 {count} 行未能自动归入栏目",
     "importKeepLeftovers": "将这些行保留在个人简介中以便稍后整理",
     "importMissingContact": "未识别到姓名或联系方式 — 您可以在编辑器中补充。",
+    "importLanguageLevels": "无法确定以下语言的水平：{languages} — 简历中暂时写为“商务工作水平”，请在编辑器中修改。",
     "importConfirmBtn": "导入并打开编辑器",
     "importImportingBtn": "正在导入...",
     "importErrorTooLarge": "文件大小超过 10MB 限制。",

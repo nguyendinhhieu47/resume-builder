@@ -150,6 +150,7 @@
     "importLeftoversTitle": "섹션에 자동으로 분류되지 않은 줄 {count}개",
     "importKeepLeftovers": "나중에 정리할 수 있도록 이 줄들을 요약란에 유지하기",
     "importMissingContact": "이름과 연락처 정보를 감지하지 못했습니다 — 에디터에서 직접 추가할 수 있습니다.",
+    "importLanguageLevels": "다음 언어의 수준을 확인하지 못했습니다: {languages} — 이력서에는 우선 “비즈니스 회화”로 표시되니 에디터에서 다시 선택해 주세요.",
     "importConfirmBtn": "가져오기 및 에디터 열기",
     "importImportingBtn": "가져오는 중...",
     "importErrorTooLarge": "파일 크기가 10MB 제한을 초과했습니다.",

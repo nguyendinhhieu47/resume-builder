@@ -150,6 +150,7 @@
     "importLeftoversTitle": "{count} dòng chưa tự phân loại vào mục",
     "importKeepLeftovers": "Giữ các dòng này trong phần Tóm tắt để sắp xếp lại sau",
     "importMissingContact": "Chưa nhận diện được họ tên hoặc thông tin liên hệ — bạn có thể bổ sung trong trình soạn thảo.",
+    "importLanguageLevels": "Chưa rõ trình độ của: {languages} — CV tạm ghi “Giao tiếp công việc”, bạn hãy chọn lại trong trình soạn thảo.",
     "importConfirmBtn": "Nhập & Mở trình soạn thảo",
     "importImportingBtn": "Đang nhập...",
     "importErrorTooLarge": "Tệp vượt quá giới hạn 10MB.",

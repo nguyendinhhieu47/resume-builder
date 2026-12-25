@@ -15,7 +15,7 @@ import {
 } from './normalize-cv.ts';
 import { parseEducationSection, parseExperienceSection, parseVolunteerSection } from './parse-entries.ts';
 import { parseHeaderLines } from './parse-header.ts';
-import { parseLanguagesSection } from './parse-languages.ts';
+import { parseLanguagesSection, withoutKnownLevel } from './parse-languages.ts';
 import {
   parseAwardsSection,
   parseCertificationsSection,
@@ -106,6 +106,7 @@ export function parseResumeText(
     summary = readText(lines);
   }
 
+  const languages = parseLanguagesSection(linesOf('languages'));
   const content = sanitizeImportedCvContent({
     personalInfo: {
       fullName: header.fullName,
@@ -124,7 +125,7 @@ export function parseResumeText(
     education: parseEducationSection(linesOf('education')),
     skills: parseSkillsSection(linesOf('skills')),
     projects: parseProjectsSection(linesOf('projects')),
-    languages: parseLanguagesSection(linesOf('languages')),
+    languages,
     certifications: parseCertificationsSection(linesOf('certifications')),
     awards: parseAwardsSection(linesOf('awards')),
     volunteer: parseVolunteerSection(linesOf('volunteer')),
@@ -157,5 +158,6 @@ export function parseResumeText(
     detectedLanguage,
     warnings,
     review,
+    languagesWithoutLevel: withoutKnownLevel(languages),
   };
 }
