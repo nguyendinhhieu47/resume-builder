@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { CvDetail } from '@/contracts/cv.contract';
+import { atsScoreStatus } from '../../../../lib/status-role.ts';
 
 import { evaluateAtsCompliance } from '../ats-evaluator.ts';
 import { checkIssues, excerpt } from '../check-issues.ts';
@@ -59,4 +60,60 @@ test('whatever takes a point off the contact part is listed, so "nothing left to
     const found = codes(cv).filter((issue) => issue !== 'lowSkills');
     assert.deepEqual(found, [code]);
   }
+});
+
+/** Ten bullets, `verbs` with an action verb and `figures` with a figure, and `skills` skills. */
+const gridCv = (verbs: number, figures: number, skills: number): CvDetail => {
+  const cv = cvWith(
+    Array.from({ length: 10 }, (_, i) => `${i < verbs ? 'Quản lý' : 'Công việc'} ${i < figures ? '30% ngân sách' : 'ngân sách'}`),
+  );
+  cv.content.personalInfo = { ...cv.content.personalInfo, phone: '1', location: 'X' };
+  cv.content.skills = Array.from({ length: skills }, (_, i) => ({ id: `s${i}`, name: `S${i}`, category: '', keywords: [], hidden: false }));
+  return cv;
+};
+
+test('where the documents page asks for more, the check says what to do', () => {
+  let below = 0;
+  for (let verbs = 0; verbs <= 10; verbs++) {
+    for (let figures = 0; figures <= 10; figures++) {
+      for (let skills = 7; skills <= 15; skills++) {
+        const result = evaluateAtsCompliance(gridCv(verbs, figures, skills));
+        // The rule of the documents page (dashboard/lib/document-status.ts).
+        if (atsScoreStatus(result.score) === 'success') continue;
+        below += 1;
+        assert.notDeepEqual(checkIssues(result), [], `${verbs}/${figures}/${skills}: ${result.score}`);
+      }
+    }
+  }
+  assert.ok(below > 100);
+});
+
+test('what still raises the score comes with the points it really brings', () => {
+  const result = evaluateAtsCompliance(gridCv(8, 6, 9));
+  const issues = checkIssues(result);
+  assert.deepEqual(issues.map(({ code }) => code), ['lowActionVerbs', 'lowMetrics', 'moreSkills']);
+  const after = { lowActionVerbs: gridCv(10, 6, 9), lowMetrics: gridCv(8, 10, 9), moreSkills: gridCv(8, 6, 15) };
+  for (const issue of issues) {
+    const better = evaluateAtsCompliance(after[issue.code as keyof typeof after]);
+    assert.equal('points' in issue && issue.points, better.score - result.score, issue.code);
+  }
+  assert.equal(issues[2].code === 'moreSkills' && issues[2].count, 6);
+});
+
+test('the points are right with a job description as well', () => {
+  const jd = `Quản lý ngân sách, S1. ${'Yêu cầu công việc rõ ràng. '.repeat(4)}`;
+  const result = evaluateAtsCompliance(gridCv(8, 6, 9), jd);
+  const skills = checkIssues({ ...result, score: 80, suggestionCodes: [] }).find(({ code }) => code === 'moreSkills');
+  assert.ok(skills && 'points' in skills);
+  assert.equal(skills.points, evaluateAtsCompliance(gridCv(8, 6, 15), jd).score - result.score);
+});
+
+test('a missing summary costs no points, so what does is listed with it', () => {
+  const cv = gridCv(8, 6, 9);
+  cv.content.personalInfo.summary = '';
+  assert.deepEqual(codes(cv), ['missingSummary', 'lowActionVerbs', 'lowMetrics', 'moreSkills']);
+});
+
+test('a good score with nothing listed stays that way', () => {
+  assert.deepEqual(codes(gridCv(10, 9, 14)), []);
 });

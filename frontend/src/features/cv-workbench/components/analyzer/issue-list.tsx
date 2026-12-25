@@ -22,6 +22,7 @@ const SECTION = {
   lowActionVerbs: 'experience',
   lowMetrics: 'experience',
   lowSkills: 'skills',
+  moreSkills: 'skills',
   missingJdKeywords: 'skills',
   missingSummary: 'personalInfo',
 } as const;
@@ -56,11 +57,17 @@ export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, 
   const titleOf = (issue: CheckIssue) => {
     if (issue.code === 'missingJdKeywords') return t('missingKeywords', { count: issue.keywords.length });
     if ('bullets' in issue) return t(issue.code, { count: issue.bullets.length });
+    if (issue.code === 'moreSkills') return t(issue.code, { count: issue.count });
     return t(issue.code);
   };
   const hintOf = (issue: CheckIssue) => {
     if (issue.code === 'missingJdKeywords') return t('missingKeywordsHint', { group: groupName });
-    if ('bullets' in issue) return t(`${issue.code}Hint`, { ratio: issue.ratio });
+    if (issue.code === 'moreSkills') return t('moreSkillsHint', { points: issue.points });
+    if ('bullets' in issue) {
+      return issue.points === undefined
+        ? t(`${issue.code}Hint`, { ratio: issue.ratio })
+        : t(`${issue.code}Points`, { ratio: issue.ratio, points: issue.points });
+    }
     return t(`${issue.code}Hint`);
   };
 
