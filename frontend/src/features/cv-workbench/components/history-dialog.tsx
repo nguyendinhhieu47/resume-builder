@@ -75,6 +75,7 @@ export function HistoryDialog({ builder, isOpen, onOpenChange }: HistoryDialogPr
         setFailed(false);
         onOpenChange(open);
       }}
+      closesOnBack
       fullScreenOnMobile
     >
       <form className={styles.form} onSubmit={save}>
