@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { CvContent } from '../../../contracts/cv.contract.ts';
-import { getIndustryPreset } from '../../resume-presets.ts';
+import { ALL_TEMPLATE_SPEC_IDS, TEMPLATE_SPECS } from '../../pdf-engine/template-specs.ts';
+import { getIndustryPreset, INDUSTRY_PRESET_IDS } from '../../resume-presets.ts';
 import { resumeDraftFromChoice } from '../create-resume-draft.ts';
 
 const ctx = { uiLocale: 'vi', blankTitle: 'CV mới', resumeCount: 2 };
@@ -37,4 +38,26 @@ test('auto writes in the language of the page, another choice in its own', () =>
     resumeDraftFromChoice({ mode: 'blank', industry: 'general', docLang }, ctx).designConfig?.documentLanguage;
   assert.equal(language('auto'), 'vi');
   assert.equal(language('ja'), 'ja');
+});
+
+test('every template gives its own text size and margin, so a new CV looks like its picture', () => {
+  for (const mode of ['blank', 'sample'] as const) {
+    for (const id of ALL_TEMPLATE_SPEC_IDS) {
+      const { designConfig } = resumeDraftFromChoice({ mode, industry: 'business', docLang: 'auto', templateId: id }, ctx);
+      const spec = TEMPLATE_SPECS[id];
+      assert.deepEqual(
+        [designConfig.fontSize, designConfig.marginMm],
+        [spec.defaultBaseFontSize, spec.defaultMarginMm],
+        `${mode} ${id}`,
+      );
+    }
+  }
+});
+
+test("without a chosen template the size and margin are those of the industry's template", () => {
+  for (const industry of INDUSTRY_PRESET_IDS) {
+    const { templateId, designConfig } = resumeDraftFromChoice({ mode: 'sample', industry, docLang: 'auto' }, ctx);
+    const spec = TEMPLATE_SPECS[templateId];
+    assert.deepEqual([designConfig.fontSize, designConfig.marginMm], [spec.defaultBaseFontSize, spec.defaultMarginMm]);
+  }
 });

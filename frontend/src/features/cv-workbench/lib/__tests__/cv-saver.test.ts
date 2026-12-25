@@ -14,6 +14,8 @@ const { isOnlyOnPage, writeDraft } = await import('../draft-store.ts');
 const { createSaveSession } = await import('../save-session.ts');
 const { createCvSaver } = await import('../cv-saver.ts');
 const { loadBuilderDocument } = await import('../load-document.ts');
+const { getLocalDocuments, refreshLocalDocument } = await import('../../../../lib/workspace/local-documents.ts');
+const { draftAsEdit } = await import('../../../../lib/workspace/local-edits.ts');
 
 const ANN = { id: 'ann', rememberMe: true };
 const BOB = { id: 'bob', rememberMe: true };
@@ -569,4 +571,31 @@ test('a stored score is left alone, and one that went with an edit is not sent a
   tab.session.dirty = false;
   await tab.saveScore();
   assert.deepEqual(patches.map((patch) => patch.atsScore), [72]);
+});
+
+test('a CV that has no design again, after undo or an old version, is sent without the last one', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const design = { paperSize: 'a4', fontSize: 9, lineHeight: 0.62, marginMm: 12 } as const;
+  let stored: Record<string, unknown> = { ...cvOf('cũ', { designConfig: { ...design } }) };
+  // Like the server, which leaves alone what a change does not name. The body went through JSON.
+  browser.respond = (_method, _path, body) => ({ status: 200, body: (stored = { ...stored, ...body, updatedAt: T1 }) });
+  const { session, saver, writeLog } = builder('doc-1');
+  session.cv = cvOf('cũ', { designConfig: undefined });
+  assert.equal((await saver.send(session.cv, { keepalive: false })).status, 'saved');
+  assert.deepEqual(stored.designConfig, {});
+  // What came back is what was sent, not somebody else's change.
+  assert.equal(writeLog.isConfirmed(documentFingerprint(stored as unknown as CvDetail)), true);
+
+  // Offline, this browser's own copy loses it too.
+  stored = { ...stored, designConfig: design };
+  refreshLocalDocument(stored as never);
+  browser.respond = () => ({ status: 503 });
+  await saver.send(session.cv, { keepalive: true });
+  assert.deepEqual(getLocalDocuments().find((doc) => doc.id === 'doc-1')?.designConfig, {});
+});
+
+test('another CV’s draft without a design does not get the old one back in its record', () => {
+  const record = cvOf('cũ', { designConfig: { paperSize: 'a4', fontSize: 9, lineHeight: 0.62, marginMm: 12 } });
+  assert.deepEqual(draftAsEdit('doc-1', record as never, cvOf('mới') as never).designConfig, {});
 });

@@ -6,7 +6,7 @@
  */
 
 import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from './storage.ts';
-import { makeSlug, type StoredDocumentRecord, type WorkspaceDocumentPatch } from './types.ts';
+import { makeSlug, NO_DESIGN, type StoredDocumentRecord, type WorkspaceDocumentPatch } from './types.ts';
 
 /** Never the version of a real document, so the server refuses the save and the user is asked. */
 export const UNKNOWN_SERVER_VERSION = '1970-01-01T00:00:00.000Z';
@@ -123,7 +123,8 @@ type DraftText = Pick<StoredDocumentRecord, 'title' | 'templateId' | 'designConf
 
 /** The record of a CV with the text of its unsent draft. */
 export function draftAsEdit(id: string, existing: StoredDocumentRecord | undefined, draft: DraftText): StoredDocumentRecord {
-  const { title, templateId, designConfig, content, serverUpdatedAt, pendingWrites } = draft;
+  // The draft is the whole CV, so one without a design has none.
+  const { title, templateId, designConfig = NO_DESIGN, content, serverUpdatedAt, pendingWrites } = draft;
   const patch = { title, templateId, designConfig, content, expectedUpdatedAt: serverUpdatedAt };
   // There is always one: the draft has a content.
   const next = applyUnsentPatch(id, existing, patch)!;
