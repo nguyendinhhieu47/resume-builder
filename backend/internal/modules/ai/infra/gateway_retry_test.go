@@ -105,7 +105,7 @@ func TestCompleteStructuredJSON_GivesUpAfterRetriesAndReportsStatus(t *testing.T
 	}))
 	defer srv.Close()
 
-	_, err := newTestGateway().CompleteStructuredJSON(context.Background(), domain.StructuredJSONRequest{BaseURL: srv.URL, Model: "m"})
+	_, _, err := newTestGateway().CompleteStructuredJSON(context.Background(), domain.StructuredJSONRequest{BaseURL: srv.URL, Model: "m"})
 	if err == nil || !strings.Contains(err.Error(), "503") || !strings.Contains(err.Error(), "high demand") {
 		t.Fatalf("err = %v, want 503 with upstream message", err)
 	}
@@ -122,7 +122,7 @@ func TestCompleteOpenAICompatible_DoesNotRetryClientErrors(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	if _, err := newTestGateway().CompleteOpenAICompatible(context.Background(), srv.URL, "k", "m", "p", false); err == nil {
+	if _, _, err := newTestGateway().CompleteOpenAICompatible(context.Background(), domain.PromptRequest{BaseURL: srv.URL, APIKey: "k", Model: "m", Prompt: "p"}); err == nil {
 		t.Fatal("expected error")
 	}
 	if calls != 1 {
@@ -139,7 +139,7 @@ func TestCompleteGemini_JoinsTextPartsAndSkipsThoughts(t *testing.T) {
 
 	g := newTestGateway()
 	g.geminiBaseURL = srv.URL
-	out, err := g.CompleteGemini(context.Background(), "k", "m", "p")
+	out, _, err := g.CompleteGemini(context.Background(), domain.PromptRequest{APIKey: "k", Model: "m", Prompt: "p"})
 	if err != nil || out != "Hello, world" {
 		t.Fatalf("out=%q err=%v", out, err)
 	}

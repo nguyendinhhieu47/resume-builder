@@ -15,14 +15,20 @@ import (
 type scriptedGateway struct {
 	toolStepFn   func(step int, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error)
 	structuredFn func(req domain.StructuredJSONRequest) (json.RawMessage, error)
-	calls        int
+	promptFn     func(req domain.PromptRequest) (string, domain.TokenUsage, error)
+	// usage is what structuredFn's answers report.
+	usage domain.TokenUsage
+	calls int
 }
 
-func (g *scriptedGateway) CompleteOpenAICompatible(context.Context, string, string, string, string, bool) (string, error) {
-	return "", nil
+func (g *scriptedGateway) CompleteOpenAICompatible(_ context.Context, req domain.PromptRequest) (string, domain.TokenUsage, error) {
+	if g.promptFn != nil {
+		return g.promptFn(req)
+	}
+	return "", domain.TokenUsage{}, nil
 }
-func (g *scriptedGateway) CompleteGemini(context.Context, string, string, string) (string, error) {
-	return "", nil
+func (g *scriptedGateway) CompleteGemini(context.Context, domain.PromptRequest) (string, domain.TokenUsage, error) {
+	return "", domain.TokenUsage{}, nil
 }
 func (g *scriptedGateway) CompleteWithTools(_ context.Context, req domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
 	g.calls++
@@ -31,11 +37,12 @@ func (g *scriptedGateway) CompleteWithTools(_ context.Context, req domain.ToolCo
 	}
 	return domain.ToolCompletionResponse{Content: "done"}, nil
 }
-func (g *scriptedGateway) CompleteStructuredJSON(_ context.Context, req domain.StructuredJSONRequest) (json.RawMessage, error) {
+func (g *scriptedGateway) CompleteStructuredJSON(_ context.Context, req domain.StructuredJSONRequest) (json.RawMessage, domain.TokenUsage, error) {
 	if g.structuredFn != nil {
-		return g.structuredFn(req)
+		raw, err := g.structuredFn(req)
+		return raw, g.usage, err
 	}
-	return json.RawMessage(`{}`), nil
+	return json.RawMessage(`{}`), domain.TokenUsage{}, nil
 }
 
 func sampleResumeJSON() json.RawMessage {
@@ -97,16 +104,18 @@ func TestAgentChatReActLoopProposesValidatedPatch(t *testing.T) {
 		},
 	}
 
-	svc := NewService(gw, ProviderDefaults{OpenAIAPIKey: "sk-test"})
+	svc := NewService(gw, ProviderDefaults{})
 	var events []domain.ChatEvent
 	res, err := svc.Chat(context.Background(), ChatCommand{
 		Locale:   "en",
 		Provider: "openai",
+		APIKey:   "sk-test",
 		Content:  sampleResumeJSON(),
 		TargetJD: "Looking for Senior Go and PostgreSQL Engineer",
 		Messages: []domain.ChatMessage{{Role: "user", Content: "Tailor my summary"}},
-	}, func(ev domain.ChatEvent) {
+	}, func(ev domain.ChatEvent) error {
 		events = append(events, ev)
+		return nil
 	})
 
 	if err != nil {
@@ -167,10 +176,11 @@ func TestAgentChatSelfCorrectsInvalidSchemaPatch(t *testing.T) {
 		},
 	}
 
-	svc := NewService(gw, ProviderDefaults{GeminiAPIKey: "gem-test"})
+	svc := NewService(gw, ProviderDefaults{})
 	res, err := svc.Chat(context.Background(), ChatCommand{
 		Locale:   "en",
 		Provider: "gemini",
+		APIKey:   "gem-test",
 		Content:  sampleResumeJSON(),
 		Messages: []domain.ChatMessage{{Role: "user", Content: "Update email"}},
 	}, nil)
@@ -196,10 +206,11 @@ func TestAgentChatDuplicateGuardAndMaxSteps(t *testing.T) {
 		},
 	}
 
-	svc := NewService(gw, ProviderDefaults{OpenAIAPIKey: "sk-test"})
+	svc := NewService(gw, ProviderDefaults{})
 	res, err := svc.Chat(context.Background(), ChatCommand{
 		Locale:   "en",
 		Provider: "openai",
+		APIKey:   "sk-test",
 		Content:  sampleResumeJSON(),
 		Messages: []domain.ChatMessage{{Role: "user", Content: "List templates"}},
 	}, nil)
@@ -239,10 +250,11 @@ func TestReviewHybridAndFallbackToATSOnly(t *testing.T) {
 		},
 	}
 
-	svc := NewService(gw, ProviderDefaults{OpenAIAPIKey: "sk-test"})
+	svc := NewService(gw, ProviderDefaults{})
 	hybrid, err := svc.Review(context.Background(), ReviewCommand{
 		Locale:   "en",
 		Provider: "openai",
+		APIKey:   "sk-test",
 		Content:  sampleResumeJSON(),
 		TargetJD: "Go PostgreSQL Engineer",
 	})
@@ -260,6 +272,7 @@ func TestReviewHybridAndFallbackToATSOnly(t *testing.T) {
 	fallback, err := svc.Review(context.Background(), ReviewCommand{
 		Locale:   "en",
 		Provider: "openai",
+		APIKey:   "sk-test",
 		Content:  sampleResumeJSON(),
 	})
 	if err != nil {
@@ -272,6 +285,7 @@ func TestReviewHybridAndFallbackToATSOnly(t *testing.T) {
 	// SSRF protection on custom baseUrl
 	_, ssrfErr := svc.Review(context.Background(), ReviewCommand{
 		Provider: "openai",
+		APIKey:   "sk-test",
 		BaseURL:  "http://127.0.0.1:8080",
 		Content:  sampleResumeJSON(),
 	})

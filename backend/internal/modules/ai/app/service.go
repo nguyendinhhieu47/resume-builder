@@ -2,18 +2,22 @@ package app
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/netguard"
 )
 
 type AssistCommand struct {
+	// UserID is whose credit the provider "ezcv" takes.
+	UserID   uuid.UUID
 	Spec     domain.AssistSpec
 	Provider string
 	APIKey   string
@@ -22,13 +26,13 @@ type AssistCommand struct {
 }
 
 type ProviderDefaults struct {
-	OpenAIAPIKey  string
-	GeminiAPIKey  string
+	EzCV          EzCVAI
 	OllamaBaseURL string
 }
 
 type Service struct {
 	gateway  domain.CompletionGateway
+	credits  domain.CreditGuard
 	defaults ProviderDefaults
 	logger   *slog.Logger
 }
@@ -39,6 +43,12 @@ func NewService(gateway domain.CompletionGateway, defaults ProviderDefaults) *Se
 		defaults: defaults,
 		logger:   slog.Default(),
 	}
+}
+
+// WithCredits turns on the provider "ezcv", which never runs without a credit.
+func (s *Service) WithCredits(credits domain.CreditGuard) *Service {
+	s.credits = credits
+	return s
 }
 
 func (s *Service) SetLogger(logger *slog.Logger) {
@@ -52,17 +62,20 @@ func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggest
 	if err != nil {
 		return domain.Suggestion{}, err
 	}
-
-	prompt := domain.BuildPrompt(cmd.Spec)
+	if prov.Name == providerEzCV {
+		return s.assistOnCredit(ctx, cmd, prov)
+	}
 
 	if prov.Enabled {
-		var out string
-		var callErr error
-		if prov.Name == "gemini" {
-			out, callErr = s.gateway.CompleteGemini(ctx, prov.APIKey, prov.Model, prompt)
-		} else {
-			out, callErr = s.gateway.CompleteOpenAICompatible(ctx, prov.BaseURL, prov.APIKey, prov.Model, prompt, prov.ClientSupplied)
+		req := domain.PromptRequest{
+			BaseURL: prov.BaseURL, ClientSupplied: prov.ClientSupplied, APIKey: prov.APIKey, Model: prov.Model,
+			Prompt: domain.BuildPrompt(cmd.Spec),
 		}
+		complete := s.gateway.CompleteOpenAICompatible
+		if prov.Name == "gemini" {
+			complete = s.gateway.CompleteGemini
+		}
+		out, _, callErr := complete(ctx, req)
 		if callErr == nil && strings.TrimSpace(out) != "" {
 			return domain.Suggestion{Result: strings.TrimSpace(out), Provider: prov.Name}, nil
 		}
@@ -71,7 +84,52 @@ func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggest
 	return domain.SynthesizeHeuristic(cmd.Spec), nil
 }
 
-const baseURLLookupTimeout = 5 * time.Second
+// assistOnCredit answers with what EzCV AI wrote or with an error, never with a
+// template.
+func (s *Service) assistOnCredit(ctx context.Context, cmd AssistCommand, prov resolvedProvider) (domain.Suggestion, error) {
+	spec := cmd.Spec
+	messages := func() []domain.ChatMessage {
+		return []domain.ChatMessage{
+			{Role: "system", Content: domain.AssistSystemPrompt},
+			{Role: "user", Content: domain.BuildPrompt(spec)},
+		}
+	}
+	if err := fitFirstCall(func() int { return domain.CallSize(prov.Model, messages(), nil) }, &spec.JobDescription); err != nil {
+		return domain.Suggestion{}, err
+	}
+	held, err := s.takeCredit(ctx, prov, cmd.UserID, domain.FeatureAssist)
+	if err != nil {
+		return domain.Suggestion{}, err
+	}
+	defer held.settle(ctx)
+
+	callCtx, cancel := context.WithTimeout(ctx, assistTimeout)
+	defer cancel()
+	var out string
+	err = held.call(callCtx, messages(), nil, func(limits domain.CallLimits) (domain.TokenUsage, error) {
+		var usage domain.TokenUsage
+		var callErr error
+		out, usage, callErr = s.gateway.CompleteOpenAICompatible(callCtx, domain.PromptRequest{
+			BaseURL: prov.BaseURL, APIKey: prov.APIKey, Model: prov.Model, Prompt: domain.BuildPrompt(spec), Limits: limits,
+		})
+		return usage, callErr
+	})
+	if out = strings.TrimSpace(out); err == nil && out == "" {
+		err = errEmptyAnswer
+	}
+	if err != nil {
+		return domain.Suggestion{}, held.failed(ctx, domain.FeatureAssist, err)
+	}
+	held.deliver(ctx)
+	return domain.Suggestion{Result: out, Provider: prov.Name, Credit: held.settle(ctx)}, nil
+}
+
+const (
+	baseURLLookupTimeout = 5 * time.Second
+	assistTimeout        = 55 * time.Second
+)
+
+var errEmptyAnswer = errors.New("the answer holds nothing usable")
 
 // resolveSafeBaseURL prevents SSRF against internal Docker services, loopback, and cloud metadata IPs.
 func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string, error) {

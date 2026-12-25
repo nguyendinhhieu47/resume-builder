@@ -209,17 +209,17 @@ func (r *stubAuditRepo) ListByUserSince(context.Context, uuid.UUID, time.Time, i
 
 type stubAIGateway struct{}
 
-func (stubAIGateway) CompleteOpenAICompatible(context.Context, string, string, string, string, bool) (string, error) {
-	return "", nil
+func (stubAIGateway) CompleteOpenAICompatible(context.Context, aidomain.PromptRequest) (string, aidomain.TokenUsage, error) {
+	return "", aidomain.TokenUsage{}, nil
 }
-func (stubAIGateway) CompleteGemini(context.Context, string, string, string) (string, error) {
-	return "", nil
+func (stubAIGateway) CompleteGemini(context.Context, aidomain.PromptRequest) (string, aidomain.TokenUsage, error) {
+	return "", aidomain.TokenUsage{}, nil
 }
 func (stubAIGateway) CompleteWithTools(context.Context, aidomain.ToolCompletionRequest) (aidomain.ToolCompletionResponse, error) {
 	return aidomain.ToolCompletionResponse{}, nil
 }
-func (stubAIGateway) CompleteStructuredJSON(context.Context, aidomain.StructuredJSONRequest) (json.RawMessage, error) {
-	return json.RawMessage(`{}`), nil
+func (stubAIGateway) CompleteStructuredJSON(context.Context, aidomain.StructuredJSONRequest) (json.RawMessage, aidomain.TokenUsage, error) {
+	return json.RawMessage(`{}`), aidomain.TokenUsage{}, nil
 }
 
 type bearerRoundTripper struct {

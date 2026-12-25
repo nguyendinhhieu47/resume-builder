@@ -5,11 +5,14 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 )
 
@@ -19,6 +22,8 @@ const (
 )
 
 type ChatCommand struct {
+	// UserID is whose credit the provider "ezcv" takes.
+	UserID       uuid.UUID
 	DocumentID   string
 	Locale       string
 	Messages     []domain.ChatMessage
@@ -42,24 +47,24 @@ type ChatResult struct {
 	Steps     int
 }
 
-func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.ChatEvent)) (ChatResult, error) {
+// Chat answers through emit, which gives an error once the person is gone. An
+// error before the first event is the caller's to report; later ones were sent
+// as an event.
+func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.ChatEvent) error) (ChatResult, error) {
 	started := time.Now()
-	safeEmit := func(ev domain.ChatEvent) {
-		if emit != nil {
-			emit(ev)
-		}
-	}
 
 	prov, err := resolveProvider(s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
 	if err != nil {
-		safeEmit(domain.ChatEvent{Type: "error", Error: err.Error()})
 		return ChatResult{}, err
 	}
 
 	state := newAgentSessionState(cmd.Content, cmd.DesignConfig, cmd.TemplateID, cmd.TargetJD)
+	loopCtx, cancel := context.WithTimeout(ctx, agentTimeout)
+	defer cancel()
+	out := &chatOutput{ctx: ctx, emit: emit, stop: cancel}
 
 	if !prov.Enabled {
-		res := s.runBuiltinChatFallback(cmd, state, safeEmit)
+		res := s.runBuiltinChatFallback(cmd, state, out.send)
 		s.logger.InfoContext(ctx, "ai chat completed",
 			slog.String("provider", res.Provider),
 			slog.Int("steps", res.Steps),
@@ -69,63 +74,58 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 		return res, nil
 	}
 
-	loopCtx, cancel := context.WithTimeout(ctx, agentTimeout)
-	defer cancel()
-
-	systemPrompt := buildAgentSystemPrompt(cmd, state)
-	messages := make([]domain.ChatMessage, 0, len(cmd.Messages)+1)
-	messages = append(messages, domain.ChatMessage{Role: "system", Content: systemPrompt})
-
-	// Keep recent conversation window bounded to protect context window & token budget.
-	startIdx := 0
-	if len(cmd.Messages) > 12 {
-		startIdx = len(cmd.Messages) - 12
-	}
-	for _, m := range cmd.Messages[startIdx:] {
-		role := strings.ToLower(strings.TrimSpace(m.Role))
-		if role != "user" && role != "assistant" {
-			continue
-		}
-		messages = append(messages, domain.ChatMessage{
-			Role:    role,
-			Content: m.Content,
-		})
-	}
-
-	if len(cmd.Attachments) > 0 {
-		var b strings.Builder
-		b.WriteString("\n\n<attachments>\n")
-		for _, att := range cmd.Attachments {
-			snippet := strings.TrimSpace(att.Content)
-			if len(snippet) > 4000 {
-				snippet = snippet[:4000] + "\n...[truncated]"
-			}
-			fmt.Fprintf(&b, "- %s (%d bytes):\n%s\n", att.Name, att.Size, snippet)
-		}
-		b.WriteString("</attachments>")
-		if len(messages) > 1 && messages[len(messages)-1].Role == "user" {
-			messages[len(messages)-1].Content += b.String()
-		}
-	}
-
 	tools := AssistantToolDefinitions()
+	input := newChatInput(cmd, state)
+	if prov.Name == providerEzCV {
+		input.wholeCV = true
+		if err := input.fit(prov.Model, tools); err != nil {
+			return ChatResult{}, err
+		}
+	}
+	messages := input.messages()
+	held, err := s.takeCredit(ctx, prov, cmd.UserID, domain.FeatureChat)
+	if err != nil {
+		return ChatResult{}, err
+	}
+	defer held.settle(ctx)
+	out.held = held
+
+	complete := func(tools []domain.ToolDefinition) (domain.ToolCompletionResponse, error) {
+		var resp domain.ToolCompletionResponse
+		err := held.call(loopCtx, messages, tools, func(limits domain.CallLimits) (domain.TokenUsage, error) {
+			var callErr error
+			resp, callErr = s.gateway.CompleteWithTools(loopCtx, domain.ToolCompletionRequest{
+				BaseURL:        prov.BaseURL,
+				ClientSupplied: prov.ClientSupplied,
+				APIKey:         prov.APIKey,
+				Model:          prov.Model,
+				Messages:       messages,
+				Tools:          tools,
+				Limits:         limits,
+			})
+			return resp.Usage, callErr
+		})
+		return resp, err
+	}
+
 	toolsCalled := make([]string, 0)
 	var lastCallSig string
 	var finalReply string
 	steps := 0
 
-	safeEmit(domain.ChatEvent{Type: "status", Message: "Analyzing CV & context...", Provider: prov.Name})
+	out.send(domain.ChatEvent{Type: "status", Message: "Analyzing CV & context...", Provider: prov.Name})
 
 	for step := 1; step <= maxAgentSteps; step++ {
 		steps = step
-		resp, callErr := s.gateway.CompleteWithTools(loopCtx, domain.ToolCompletionRequest{
-			BaseURL:        prov.BaseURL,
-			ClientSupplied: prov.ClientSupplied,
-			APIKey:         prov.APIKey,
-			Model:          prov.Model,
-			Messages:       messages,
-			Tools:          tools,
-		})
+		resp, callErr := complete(tools)
+		if errors.Is(callErr, errCostLimit) && len(state.proposals) > 0 {
+			break
+		}
+		if callErr != nil && held != nil {
+			held.logFailure(ctx, domain.FeatureChat, callErr)
+			out.fail()
+			return ChatResult{}, callErr
+		}
 		if callErr != nil {
 			s.logger.ErrorContext(ctx, "ai tool completion failed",
 				slog.String("provider", prov.Name),
@@ -135,10 +135,10 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 			)
 			if step == 1 && len(state.proposals) == 0 {
 				// Graceful fallback to builtin heuristic if external provider fails on first step
-				res := s.runBuiltinChatFallback(cmd, state, safeEmit)
+				res := s.runBuiltinChatFallback(cmd, state, out.send)
 				return res, nil
 			}
-			safeEmit(domain.ChatEvent{Type: "error", Error: "AI provider request failed"})
+			out.fail()
 			return ChatResult{}, callErr
 		}
 
@@ -168,12 +168,12 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 			lastCallSig = sig
 			toolsCalled = append(toolsCalled, tc.Name)
 
-			safeEmit(domain.ChatEvent{Type: "tool_start", ToolName: tc.Name, Provider: prov.Name})
+			out.send(domain.ChatEvent{Type: "tool_start", ToolName: tc.Name, Provider: prov.Name})
 			resultJSON, prop := state.executeTool(tc)
-			safeEmit(domain.ChatEvent{Type: "tool_done", ToolName: tc.Name, Provider: prov.Name})
+			out.send(domain.ChatEvent{Type: "tool_done", ToolName: tc.Name, Provider: prov.Name})
 
 			if prop != nil {
-				safeEmit(domain.ChatEvent{Type: "proposal", Proposal: prop, Provider: prov.Name})
+				out.deliver(domain.ChatEvent{Type: "proposal", Proposal: prop, Provider: prov.Name})
 			}
 
 			messages = append(messages, domain.ChatMessage{
@@ -185,14 +185,7 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 
 		if dupDetected || step == maxAgentSteps {
 			// Ask once for a clean final summary without tools if loop hit cap
-			summaryResp, sumErr := s.gateway.CompleteWithTools(loopCtx, domain.ToolCompletionRequest{
-				BaseURL:        prov.BaseURL,
-				ClientSupplied: prov.ClientSupplied,
-				APIKey:         prov.APIKey,
-				Model:          prov.Model,
-				Messages:       messages,
-				Tools:          nil,
-			})
+			summaryResp, sumErr := complete(nil)
 			if sumErr == nil && strings.TrimSpace(summaryResp.Content) != "" {
 				finalReply = strings.TrimSpace(summaryResp.Content)
 			}
@@ -200,6 +193,11 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 		}
 	}
 
+	if finalReply == "" && len(state.proposals) == 0 && held != nil {
+		held.logFailure(ctx, domain.FeatureChat, errEmptyAnswer)
+		out.fail()
+		return ChatResult{}, errEmptyAnswer
+	}
 	if finalReply == "" {
 		if len(state.proposals) > 0 {
 			finalReply = fmt.Sprintf("Prepared %d change proposal(s). Review each diff card below and click Apply to update your CV.", len(state.proposals))
@@ -208,8 +206,8 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 		}
 	}
 
-	streamTextChunks(finalReply, prov.Name, safeEmit)
-	safeEmit(domain.ChatEvent{Type: "done", Provider: prov.Name})
+	streamTextChunks(finalReply, prov.Name, out.deliver)
+	out.end(domain.ChatEvent{Type: "done", Provider: prov.Name})
 
 	s.logger.InfoContext(ctx, "ai chat completed",
 		slog.String("provider", prov.Name),
@@ -228,7 +226,79 @@ func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.Ch
 	}, nil
 }
 
-func buildAgentSystemPrompt(cmd ChatCommand, st *agentSessionState) string {
+// chatInput is what the first call sends. Of these texts, history, attachments
+// and targetJD can be shortened.
+type chatInput struct {
+	cmd         ChatCommand
+	state       *agentSessionState
+	history     []domain.ChatMessage
+	attachments string
+	targetJD    string
+	// wholeCV sends the CV as it is. Otherwise a long one is cut.
+	wholeCV bool
+}
+
+func newChatInput(cmd ChatCommand, state *agentSessionState) *chatInput {
+	in := &chatInput{cmd: cmd, state: state, targetJD: capText(strings.TrimSpace(cmd.TargetJD), 5000)}
+
+	// Keep recent conversation window bounded to protect context window & token budget.
+	recent := cmd.Messages
+	if len(recent) > 12 {
+		recent = recent[len(recent)-12:]
+	}
+	for _, m := range recent {
+		role := strings.ToLower(strings.TrimSpace(m.Role))
+		if role == "user" || role == "assistant" {
+			in.history = append(in.history, domain.ChatMessage{Role: role, Content: m.Content})
+		}
+	}
+
+	var b strings.Builder
+	for _, att := range cmd.Attachments {
+		fmt.Fprintf(&b, "- %s (%d bytes):\n%s\n", att.Name, att.Size, capText(strings.TrimSpace(att.Content), 4000))
+	}
+	in.attachments = b.String()
+	return in
+}
+
+func (in *chatInput) messages() []domain.ChatMessage {
+	messages := []domain.ChatMessage{{Role: "system", Content: buildAgentSystemPrompt(in)}}
+	messages = append(messages, in.history...)
+	if last := &messages[len(messages)-1]; in.attachments != "" && last.Role == "user" {
+		last.Content += "\n\n<attachments>\n" + in.attachments + "</attachments>"
+	}
+	return messages
+}
+
+// fit shortens the oldest messages first, then the attachments, the job
+// description and, last, the message to answer. The CV is never cut: a change
+// to a list replaces the whole list, so what is missing here would be lost.
+func (in *chatInput) fit(model string, tools []domain.ToolDefinition) error {
+	texts := make([]*string, 0, len(in.history)+2)
+	for i := range in.history {
+		texts = append(texts, &in.history[i].Content)
+	}
+	question := texts[max(0, len(texts)-1):]
+	texts = append(slices.Clone(texts[:len(texts)-len(question)]), &in.attachments, &in.targetJD)
+	texts = append(texts, question...)
+
+	asked := len(question) > 0 && *question[0] != ""
+	if err := fitFirstCall(func() int { return domain.CallSize(model, in.messages(), tools) }, texts...); err != nil {
+		return err
+	}
+	if asked && *question[0] == "" {
+		return errInputTooLarge()
+	}
+	// What is left empty goes, except the last message: it carries the attachments.
+	if last := len(in.history) - 1; last > 0 {
+		older := slices.DeleteFunc(in.history[:last:last], func(m domain.ChatMessage) bool { return m.Content == "" })
+		in.history = append(older, in.history[last])
+	}
+	return nil
+}
+
+func buildAgentSystemPrompt(in *chatInput) string {
+	cmd, st := in.cmd, in.state
 	locale := strings.TrimSpace(cmd.Locale)
 	if locale == "" {
 		locale = "en"
@@ -251,16 +321,12 @@ func buildAgentSystemPrompt(cmd ChatCommand, st *agentSessionState) string {
 		fmt.Fprintf(&b, "<focused_block section=%q itemId=%q label=%q>\n%s\n</focused_block>\n",
 			cmd.Focus.Section, cmd.Focus.ItemID, cmd.Focus.Label, cmd.Focus.Text)
 	}
-	if strings.TrimSpace(cmd.TargetJD) != "" {
-		jd := strings.TrimSpace(cmd.TargetJD)
-		if len(jd) > 5000 {
-			jd = jd[:5000] + "\n...[truncated]"
-		}
-		fmt.Fprintf(&b, "<target_jd>\n%s\n</target_jd>\n", jd)
+	if in.targetJD != "" {
+		fmt.Fprintf(&b, "<target_jd>\n%s\n</target_jd>\n", in.targetJD)
 	}
 	cvRaw := string(st.workingContent)
-	if len(cvRaw) > 16000 {
-		cvRaw = cvRaw[:16000]
+	if !in.wholeCV {
+		cvRaw = cutText(cvRaw, 16000)
 	}
 	fmt.Fprintf(&b, "<cv_json>\n%s\n</cv_json>\n", cvRaw)
 	fmt.Fprintf(&b, "<design_config>\n%s\n</design_config>\n", string(st.workingDesign))

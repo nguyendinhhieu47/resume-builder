@@ -24,6 +24,7 @@ import (
 
 	aiapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/app"
 	aihttp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/delivery/http"
+	aidomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 	aiinfra "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/infra"
 
 	billingapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/app"
@@ -165,12 +166,14 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		WithEmailConfirmation(identitySvc)
 	trackerSvc := trackerapp.NewService(txManager, appRepo, docOwnerCheck)
 	agentSvc := agentapp.NewService(txManager, agentTokenRepo, agentAuditRepo, docOwnerCheck)
-	aiSvc := aiapp.NewService(aiGateway, aiapp.ProviderDefaults{
-		OpenAIAPIKey:  cfg.OpenAIAPIKey,
-		GeminiAPIKey:  cfg.GeminiAPIKey,
-		OllamaBaseURL: cfg.OllamaBaseURL,
+	// Decided once: ai calls this model, and billing writes it down.
+	ezcvAI, ezcvErr := aiapp.NewEzCVAI(cfg.GeminiAPIKey, cfg.OpenAIAPIKey, cfg.EzCVAIModel, aidomain.Price{
+		Input:  config.MicroUSD(cfg.EzCVAIInputUSDPerMTok),
+		Output: config.MicroUSD(cfg.EzCVAIOutputUSDPerMTok),
 	})
-	aiSvc.SetLogger(logger)
+	if ezcvErr != nil {
+		logger.Error("EzCV AI is off: its model is too expensive for the cost limit of a request", "err", ezcvErr)
+	}
 	aiRequestRepo := billinginfra.NewPostgresRequestRepo(pool)
 	billingSvc := billingapp.NewService(billingapp.Deps{
 		UoW:       txManager,
@@ -181,14 +184,17 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		Addresses: billinginfra.NewAddressHasher(cfg.JWTSecret),
 		Grants:    billinginfra.NewGrantCounter(rateStore),
 	}, billingapp.Settings{
-		Configured: cfg.GeminiAPIKey != "" || cfg.OpenAIAPIKey != "",
+		Configured: ezcvAI.Configured(),
 		Unlimited:  cfg.EzCVAIUnlimited,
-		Model:      cfg.EzCVAIModel,
+		Model:      ezcvAI.Model,
 		Budget: billingdomain.Spend{
 			Trial: config.MicroUSD(cfg.EzCVAITrialBudgetUSD),
 			Total: config.MicroUSD(cfg.EzCVAITotalBudgetUSD),
 		},
 	})
+	aiSvc := aiapp.NewService(aiGateway, aiapp.ProviderDefaults{EzCV: ezcvAI, OllamaBaseURL: cfg.OllamaBaseURL}).
+		WithCredits(creditGuardAdapter{billing: billingSvc})
+	aiSvc.SetLogger(logger)
 
 	// ── HTTP & MCP Transport Handlers ────────────────────────────────────────
 	aiLimiters := aihttp.Limiters{

@@ -12,21 +12,21 @@ import (
 
 type noopGateway struct{}
 
-func (noopGateway) CompleteOpenAICompatible(context.Context, string, string, string, string, bool) (string, error) {
-	return "mocked completion", nil
+func (noopGateway) CompleteOpenAICompatible(context.Context, domain.PromptRequest) (string, domain.TokenUsage, error) {
+	return "mocked completion", domain.TokenUsage{}, nil
 }
-func (noopGateway) CompleteGemini(context.Context, string, string, string) (string, error) {
-	return "mocked gemini", nil
+func (noopGateway) CompleteGemini(context.Context, domain.PromptRequest) (string, domain.TokenUsage, error) {
+	return "mocked gemini", domain.TokenUsage{}, nil
 }
 func (noopGateway) CompleteWithTools(context.Context, domain.ToolCompletionRequest) (domain.ToolCompletionResponse, error) {
 	return domain.ToolCompletionResponse{Content: "mocked tool completion"}, nil
 }
-func (noopGateway) CompleteStructuredJSON(context.Context, domain.StructuredJSONRequest) (json.RawMessage, error) {
-	return json.RawMessage(`{"aiScore":85,"summary":"Solid CV","strengths":["Clear metrics"],"issues":[]}`), nil
+func (noopGateway) CompleteStructuredJSON(context.Context, domain.StructuredJSONRequest) (json.RawMessage, domain.TokenUsage, error) {
+	return json.RawMessage(`{"aiScore":85,"summary":"Solid CV","strengths":["Clear metrics"],"issues":[]}`), domain.TokenUsage{}, nil
 }
 
 func TestSSRFGuardBlocksPrivateAndInternalBaseURLs(t *testing.T) {
-	svc := NewService(noopGateway{}, ProviderDefaults{OpenAIAPIKey: "sk-test"})
+	svc := NewService(noopGateway{}, ProviderDefaults{})
 
 	unsafeURLs := []string{
 		"http://postgres:5432",
@@ -39,6 +39,7 @@ func TestSSRFGuardBlocksPrivateAndInternalBaseURLs(t *testing.T) {
 	for _, bad := range unsafeURLs {
 		_, err := svc.Assist(context.Background(), AssistCommand{
 			Provider: "openai",
+			APIKey:   "sk-test",
 			BaseURL:  bad,
 			Spec:     domain.AssistSpec{Action: "improve_bullet", Text: "wrote APIs"},
 		})

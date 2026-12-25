@@ -20,14 +20,21 @@ type Suggestion struct {
 	Result   string
 	Variants []string
 	Provider string
+	Credit   CreditOutcome
 }
 
+// AssistSystemPrompt goes with every prompt of BuildPrompt.
+const AssistSystemPrompt = "You are an expert technical recruiter and Harvard ATS resume editor."
+
 // CompletionGateway abstracts external LLM completion APIs (OpenAI, Ollama, Gemini).
+// The token use is given whenever the service reported it, also next to an
+// error. An error that cost nothing is ErrNotCharged.
 type CompletionGateway interface {
-	CompleteOpenAICompatible(ctx context.Context, baseURL, apiKey, model, prompt string, clientSupplied bool) (string, error)
-	CompleteGemini(ctx context.Context, apiKey, model, prompt string) (string, error)
+	CompleteOpenAICompatible(ctx context.Context, req PromptRequest) (string, TokenUsage, error)
+	// CompleteGemini ignores BaseURL: it only ever calls Google.
+	CompleteGemini(ctx context.Context, req PromptRequest) (string, TokenUsage, error)
 	CompleteWithTools(ctx context.Context, req ToolCompletionRequest) (ToolCompletionResponse, error)
-	CompleteStructuredJSON(ctx context.Context, req StructuredJSONRequest) (json.RawMessage, error)
+	CompleteStructuredJSON(ctx context.Context, req StructuredJSONRequest) (json.RawMessage, TokenUsage, error)
 }
 
 func BuildPrompt(spec AssistSpec) string {

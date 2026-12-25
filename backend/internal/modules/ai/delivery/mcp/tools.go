@@ -52,7 +52,9 @@ func Register(s *mcp.Server, aiSvc *aiapp.Service) {
 		Description: "Rewrite a resume bullet using Google's XYZ formula (Accomplished X as measured by Y by doing Z).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in rewriteIn) (*mcp.CallToolResult, rewriteOut, error) {
+		// Always the templates: agents bring their own AI and use no credits.
 		sugg, err := aiSvc.Assist(ctx, aiapp.AssistCommand{
+			Provider: "builtin",
 			Spec: domain.AssistSpec{
 				Action:         "rewrite_bullet",
 				Text:           in.Bullet,

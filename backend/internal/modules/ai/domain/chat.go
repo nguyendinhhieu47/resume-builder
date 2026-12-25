@@ -57,13 +57,17 @@ type ProposedChange struct {
 }
 
 type ChatEvent struct {
-	Type     string          `json:"type"` // status | tool_start | tool_done | delta | proposal | done | error
+	Type     string          `json:"type"` // status | tool_start | tool_done | delta | proposal | credit | done | error
 	Message  string          `json:"message,omitempty"`
 	ToolName string          `json:"toolName,omitempty"`
 	Delta    string          `json:"delta,omitempty"`
 	Proposal *ProposedChange `json:"proposal,omitempty"`
 	Provider string          `json:"provider,omitempty"`
 	Error    string          `json:"error,omitempty"`
+	// Code says which error it is.
+	Code string `json:"code,omitempty"`
+	// Outcome is what became of the credit, for the event "credit".
+	Outcome CreditOutcome `json:"outcome,omitempty"`
 }
 
 type ReviewIssue struct {
@@ -86,6 +90,17 @@ type ReviewResult struct {
 	Strengths     []string      `json:"strengths"`
 	Issues        []ReviewIssue `json:"issues"`
 	ATS           ATSResult     `json:"ats"`
+	Credit        CreditOutcome `json:"credit,omitempty"`
+}
+
+type PromptRequest struct {
+	BaseURL string
+	// ClientSupplied marks a client-chosen BaseURL; such requests go through the SSRF-safe client.
+	ClientSupplied bool
+	APIKey         string
+	Model          string
+	Prompt         string
+	Limits         CallLimits
 }
 
 type ToolCompletionRequest struct {
@@ -96,6 +111,7 @@ type ToolCompletionRequest struct {
 	Model          string
 	Messages       []ChatMessage
 	Tools          []ToolDefinition
+	Limits         CallLimits
 }
 
 type ToolCompletionResponse struct {
@@ -104,10 +120,17 @@ type ToolCompletionResponse struct {
 	Usage     TokenUsage
 }
 
+// TokenUsage is what the AI service reported for a call. CompletionTokens is
+// everything generated, thinking included.
 type TokenUsage struct {
 	PromptTokens     int `json:"promptTokens,omitempty"`
 	CompletionTokens int `json:"completionTokens,omitempty"`
 	TotalTokens      int `json:"totalTokens,omitempty"`
+}
+
+// Reported is false when the service gave no numbers a cost follows from.
+func (u TokenUsage) Reported() bool {
+	return u.PromptTokens > 0 && (u.CompletionTokens > 0 || u.TotalTokens > 0)
 }
 
 type StructuredJSONRequest struct {
@@ -117,4 +140,5 @@ type StructuredJSONRequest struct {
 	Model          string
 	SystemPrompt   string
 	UserPrompt     string
+	Limits         CallLimits
 }

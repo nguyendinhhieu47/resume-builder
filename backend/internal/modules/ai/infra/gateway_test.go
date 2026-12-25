@@ -6,6 +6,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 )
 
 func TestCompleteGemini_KeyInHeaderNotURL(t *testing.T) {
@@ -21,7 +23,7 @@ func TestCompleteGemini_KeyInHeaderNotURL(t *testing.T) {
 	g := NewHTTPCompletionGateway(http.DefaultClient, http.DefaultClient)
 	g.geminiBaseURL = srv.URL
 
-	out, err := g.CompleteGemini(context.Background(), "k", "gemini-3.5-flash-lite", "prompt")
+	out, _, err := g.CompleteGemini(context.Background(), domain.PromptRequest{APIKey: "k", Model: "gemini-3.5-flash-lite", Prompt: "prompt"})
 	if err != nil || out != "hi" {
 		t.Fatalf("out=%q err=%v", out, err)
 	}
