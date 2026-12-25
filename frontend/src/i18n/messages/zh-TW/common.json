@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · ATS 履歷編輯器",
-    "signupLabel": "訂閱 ATS 履歷寫作技巧與產品更新",
-    "placeholder": "電子郵件地址",
-    "subscribeAria": "訂閱",
-    "subscribedMessage": "訂閱成功 — 感謝您的支持！",
-    "invalidEmailMessage": "請輸入有效的電子郵件地址。",
-    "failedMessage": "發生錯誤 — 請稍後再試。",
     "socialAria": "網站導覽",
     "github": "GitHub"
   },
@@ -112,72 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "苔綠",
-      "subtitle": "苔綠側欄，附照片與標籤式標題",
       "bestFor": "行銷、內容、傳播"
     },
     "photo-navy": {
       "name": "藏青",
-      "subtitle": "藏青側欄，技能進度條",
       "bestFor": "IT支援、營運、行政"
     },
     "photo-teal": {
       "name": "青綠",
-      "subtitle": "青綠側欄，大照片與星級評分",
       "bestFor": "銷售、業務拓展、客戶管理"
     },
     "photo-elegant": {
       "name": "雅緻",
-      "subtitle": "白底兩欄，細分隔線",
       "bestFor": "銷售、客戶關係、辦公室職位"
     },
     "photo-band": {
       "name": "色帶",
-      "subtitle": "頁首色帶，照片壓邊",
       "bestFor": "IT、技術支援、營運"
     },
     "photo-single": {
       "name": "單欄附照片",
-      "subtitle": "單欄、照片、一行聯絡方式",
       "bestFor": "會計、財務、行政"
     },
     "photo-blush": {
       "name": "粉紅",
-      "subtitle": "淺粉側欄，技能標籤",
       "bestFor": "人力資源、招募、行政"
     },
     "photo-sunrise": {
       "name": "活力橙",
-      "subtitle": "醒目橙色頁首附照片",
       "bestFor": "客戶服務、銷售、零售"
     },
     "photo-burgundy": {
       "name": "酒紅",
-      "subtitle": "襯線字體，右側酒紅側欄",
       "bestFor": "會計、審計、法務、銀行"
     },
     "photo-timeline": {
       "name": "時間軸",
-      "subtitle": "單欄，經歷時間軸",
       "bestFor": "行銷、專案協調、活動"
     },
     "photo-graduate": {
       "name": "應屆畢業生",
-      "subtitle": "明亮側欄，教育優先",
       "bestFor": "學生、應屆畢業生、實習生"
     },
     "photo-lavender": {
       "name": "薰衣草紫",
-      "subtitle": "雙字重姓名，淺紫側欄",
       "bestFor": "平面設計、UI/UX、創意職位"
     },
     "photo-minimal": {
       "name": "極簡",
-      "subtitle": "灰黑配色，置中小照片",
       "bestFor": "IT、工程、各類正式求職"
     },
     "photo-twotone": {
       "name": "雙色",
-      "subtitle": "斜切雙色頁首",
       "bestFor": "IT、產品、專案管理"
     },
     "features": {

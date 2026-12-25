@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · ATS CV Builder",
-    "signupLabel": "Get ATS resume tips & product updates",
-    "placeholder": "Email address",
-    "subscribeAria": "Subscribe",
-    "subscribedMessage": "Subscribed — thank you!",
-    "invalidEmailMessage": "Please enter a valid email address.",
-    "failedMessage": "Something went wrong — please try again.",
     "socialAria": "Navigation",
     "github": "GitHub"
   },
@@ -112,72 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "Sage",
-      "subtitle": "Moss-green sidebar with photo and pill headings",
       "bestFor": "Marketing, content, communications"
     },
     "photo-navy": {
       "name": "Navy",
-      "subtitle": "Dark navy sidebar with skill bars",
       "bestFor": "IT support, operations, administration"
     },
     "photo-teal": {
       "name": "Teal",
-      "subtitle": "Teal sidebar, large photo and star ratings",
       "bestFor": "Sales, business development, account management"
     },
     "photo-elegant": {
       "name": "Elegant",
-      "subtitle": "White, airy two columns with a fine divider",
       "bestFor": "Sales, customer relations, office roles"
     },
     "photo-band": {
       "name": "Colour band",
-      "subtitle": "Colour band header with overlapping photo",
       "bestFor": "IT, technical support, operations"
     },
     "photo-single": {
       "name": "Single column with photo",
-      "subtitle": "One column, photo and a single contact line",
       "bestFor": "Accounting, finance, administration"
     },
     "photo-blush": {
       "name": "Blush",
-      "subtitle": "Soft pink sidebar with skill chips",
       "bestFor": "Human resources, recruitment, administration"
     },
     "photo-sunrise": {
       "name": "Vibrant orange",
-      "subtitle": "Bold orange header with photo",
       "bestFor": "Customer service, sales, retail"
     },
     "photo-burgundy": {
       "name": "Burgundy",
-      "subtitle": "Serif type with a right-hand burgundy sidebar",
       "bestFor": "Accounting, auditing, legal, banking"
     },
     "photo-timeline": {
       "name": "Timeline",
-      "subtitle": "One column with an experience timeline",
       "bestFor": "Marketing, project coordination, events"
     },
     "photo-graduate": {
       "name": "Fresh graduate",
-      "subtitle": "Bright sidebar, education first",
       "bestFor": "Students, fresh graduates, interns"
     },
     "photo-lavender": {
       "name": "Lavender",
-      "subtitle": "Two-weight name and a soft lavender sidebar",
       "bestFor": "Graphic design, UI/UX, creative roles"
     },
     "photo-minimal": {
       "name": "Minimal",
-      "subtitle": "Grey and black, small centred photo",
       "bestFor": "IT, engineering, any formal application"
     },
     "photo-twotone": {
       "name": "Two-tone",
-      "subtitle": "Diagonal two-colour header",
       "bestFor": "IT, product, project management"
     },
     "features": {

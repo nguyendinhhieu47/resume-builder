@@ -1,8 +1,8 @@
 /**
  * @file template-specs.ts
  * @description Data-driven layout, header, sidebar, heading, and palette specifications
- * for all 32 EzCV templates: 8 classic EzCV layouts, 18 Reactive Resume ports,
- * and 6 original creative designs.
+ * for all EzCV templates: the classic EzCV layouts, the Reactive Resume ports, the original
+ * creative designs, and the photo templates of template-specs-photo.ts.
  *
  * Pure TypeScript module (zero React/DOM/`@/` runtime imports) so both Next.js and Node tests
  * can import it directly.

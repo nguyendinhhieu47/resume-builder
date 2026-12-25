@@ -50,7 +50,7 @@ test('every locale names every photo template and says whom it suits', () => {
     const photo = common(locale).photoTemplates as Record<string, Record<string, string>>;
     assert.ok(photo, `${locale}: missing photoTemplates`);
     for (const id of PHOTO_TEMPLATE_IDS) {
-      for (const field of ['name', 'subtitle', 'bestFor']) {
+      for (const field of ['name', 'bestFor']) {
         const value = photo[id]?.[field];
         assert.ok(typeof value === 'string' && value.trim().length > 0, `${locale}: ${id}.${field}`);
       }

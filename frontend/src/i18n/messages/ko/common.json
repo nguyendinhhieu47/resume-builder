@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · ATS 이력서 빌더",
-    "signupLabel": "ATS 이력서 작성 팁과 제품 소식 받기",
-    "placeholder": "이메일 주소",
-    "subscribeAria": "구독하기",
-    "subscribedMessage": "구독되었습니다 — 감사합니다!",
-    "invalidEmailMessage": "올바른 이메일 주소를 입력해 주세요.",
-    "failedMessage": "오류가 발생했습니다 — 다시 시도해 주세요.",
     "socialAria": "탐색",
     "github": "GitHub"
   },
@@ -112,72 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "세이지",
-      "subtitle": "사진이 있는 모스그린 사이드바",
       "bestFor": "마케팅, 콘텐츠, 커뮤니케이션"
     },
     "photo-navy": {
       "name": "네이비",
-      "subtitle": "스킬 바가 있는 네이비 사이드바",
       "bestFor": "IT 지원, 운영, 행정"
     },
     "photo-teal": {
       "name": "틸",
-      "subtitle": "큰 사진과 별점이 있는 틸 사이드바",
       "bestFor": "영업, 사업 개발, 고객 관리"
     },
     "photo-elegant": {
       "name": "엘레강트",
-      "subtitle": "가는 구분선이 있는 깔끔한 2단",
       "bestFor": "영업, 고객 관계, 사무직"
     },
     "photo-band": {
       "name": "컬러 밴드",
-      "subtitle": "사진이 겹치는 컬러 밴드 헤더",
       "bestFor": "IT, 기술 지원, 운영"
     },
     "photo-single": {
       "name": "사진이 있는 1단",
-      "subtitle": "1단, 사진, 한 줄 연락처",
       "bestFor": "회계, 재무, 행정"
     },
     "photo-blush": {
       "name": "블러시",
-      "subtitle": "스킬 칩이 있는 연분홍 사이드바",
       "bestFor": "인사, 채용, 행정"
     },
     "photo-sunrise": {
       "name": "비비드 오렌지",
-      "subtitle": "사진이 있는 강렬한 오렌지 헤더",
       "bestFor": "고객 서비스, 판매, 리테일"
     },
     "photo-burgundy": {
       "name": "버건디",
-      "subtitle": "세리프 서체와 오른쪽 버건디 사이드바",
       "bestFor": "회계, 감사, 법무, 은행"
     },
     "photo-timeline": {
       "name": "타임라인",
-      "subtitle": "경력 타임라인이 있는 1단",
       "bestFor": "마케팅, 프로젝트 조율, 이벤트"
     },
     "photo-graduate": {
       "name": "신입 졸업생",
-      "subtitle": "밝은 사이드바, 학력 우선",
       "bestFor": "학생, 신입 졸업생, 인턴"
     },
     "photo-lavender": {
       "name": "라벤더",
-      "subtitle": "두 가지 굵기의 이름과 연보라 사이드바",
       "bestFor": "그래픽 디자인, UI/UX, 크리에이티브 직무"
     },
     "photo-minimal": {
       "name": "미니멀",
-      "subtitle": "회색과 검정, 가운데 작은 사진",
       "bestFor": "IT, 엔지니어링, 모든 공식 지원"
     },
     "photo-twotone": {
       "name": "투톤",
-      "subtitle": "대각선 투톤 헤더",
       "bestFor": "IT, 제품, 프로젝트 관리"
     },
     "features": {

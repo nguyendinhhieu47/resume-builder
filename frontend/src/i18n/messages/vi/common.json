@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · Trình tạo CV chuẩn ATS",
-    "signupLabel": "Nhận mẹo viết CV chuẩn ATS & cập nhật mới",
-    "placeholder": "Địa chỉ email",
-    "subscribeAria": "Đăng ký nhận tin",
-    "subscribedMessage": "Đã đăng ký — cảm ơn bạn!",
-    "invalidEmailMessage": "Vui lòng nhập địa chỉ email hợp lệ.",
-    "failedMessage": "Có lỗi xảy ra — vui lòng thử lại.",
     "socialAria": "Điều hướng",
     "github": "GitHub"
   },
@@ -112,72 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "Xanh rêu",
-      "subtitle": "Sidebar xanh rêu, có ảnh và tiêu đề dạng nhãn",
       "bestFor": "Marketing, nội dung, truyền thông"
     },
     "photo-navy": {
       "name": "Xanh than",
-      "subtitle": "Sidebar xanh than với thanh kỹ năng",
       "bestFor": "IT hỗ trợ, vận hành, hành chính"
     },
     "photo-teal": {
       "name": "Xanh ngọc",
-      "subtitle": "Sidebar xanh ngọc, ảnh lớn và đánh giá sao",
       "bestFor": "Kinh doanh, phát triển thị trường, quản lý khách hàng"
     },
     "photo-elegant": {
       "name": "Thanh lịch",
-      "subtitle": "Nền trắng thoáng, hai cột với đường kẻ mảnh",
       "bestFor": "Kinh doanh, chăm sóc khách hàng, văn phòng"
     },
     "photo-band": {
       "name": "Dải màu",
-      "subtitle": "Dải màu đầu trang với ảnh nằm đè mép",
       "bestFor": "IT, hỗ trợ kỹ thuật, vận hành"
     },
     "photo-single": {
       "name": "Một cột có ảnh",
-      "subtitle": "Một cột, có ảnh và một dòng liên hệ",
       "bestFor": "Kế toán, tài chính, hành chính"
     },
     "photo-blush": {
       "name": "Hồng phấn",
-      "subtitle": "Sidebar hồng nhạt với kỹ năng dạng thẻ",
       "bestFor": "Nhân sự, tuyển dụng, hành chính"
     },
     "photo-sunrise": {
       "name": "Cam năng động",
-      "subtitle": "Đầu trang cam nổi bật có ảnh",
       "bestFor": "Chăm sóc khách hàng, bán hàng, bán lẻ"
     },
     "photo-burgundy": {
       "name": "Đỏ đô",
-      "subtitle": "Chữ có chân, sidebar đỏ đô bên phải",
       "bestFor": "Kế toán, kiểm toán, pháp lý, ngân hàng"
     },
     "photo-timeline": {
       "name": "Dòng thời gian",
-      "subtitle": "Một cột với kinh nghiệm theo dòng thời gian",
       "bestFor": "Marketing, điều phối dự án, sự kiện"
     },
     "photo-graduate": {
       "name": "Sinh viên mới ra trường",
-      "subtitle": "Sidebar tươi sáng, học vấn lên đầu",
       "bestFor": "Sinh viên, mới tốt nghiệp, thực tập sinh"
     },
     "photo-lavender": {
       "name": "Tím oải hương",
-      "subtitle": "Tên hai độ đậm, sidebar tím nhạt",
       "bestFor": "Thiết kế đồ họa, UI/UX, sáng tạo"
     },
     "photo-minimal": {
       "name": "Tối giản",
-      "subtitle": "Xám đen, ảnh nhỏ ở giữa",
       "bestFor": "IT, kỹ thuật, mọi hồ sơ trang trọng"
     },
     "photo-twotone": {
       "name": "Hai tông",
-      "subtitle": "Đầu trang hai màu cắt chéo",
       "bestFor": "IT, sản phẩm, quản lý dự án"
     },
     "features": {

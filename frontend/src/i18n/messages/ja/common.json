@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · ATS 履歴書ビルダー",
-    "signupLabel": "ATS 履歴書の書き方とアップデートを受け取る",
-    "placeholder": "メールアドレス",
-    "subscribeAria": "登録する",
-    "subscribedMessage": "登録が完了しました。ありがとうございます！",
-    "invalidEmailMessage": "有効なメールアドレスを入力してください。",
-    "failedMessage": "エラーが発生しました。もう一度お試しください。",
     "socialAria": "ナビゲーション",
     "github": "GitHub"
   },
@@ -112,72 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "セージ",
-      "subtitle": "写真付きモスグリーンのサイドバー",
       "bestFor": "マーケティング、コンテンツ、広報"
     },
     "photo-navy": {
       "name": "ネイビー",
-      "subtitle": "スキルバー付きネイビーのサイドバー",
       "bestFor": "ITサポート、運用、総務"
     },
     "photo-teal": {
       "name": "ティール",
-      "subtitle": "大きな写真と星評価のティールのサイドバー",
       "bestFor": "営業、事業開発、アカウント管理"
     },
     "photo-elegant": {
       "name": "エレガント",
-      "subtitle": "細い区切り線の白い2カラム",
       "bestFor": "営業、顧客対応、事務職"
     },
     "photo-band": {
       "name": "カラーバンド",
-      "subtitle": "写真が重なるカラーバンドのヘッダー",
       "bestFor": "IT、テクニカルサポート、運用"
     },
     "photo-single": {
       "name": "写真付き1カラム",
-      "subtitle": "1カラム、写真、1行の連絡先",
       "bestFor": "経理、財務、総務"
     },
     "photo-blush": {
       "name": "ブラッシュ",
-      "subtitle": "スキルチップ付き淡いピンクのサイドバー",
       "bestFor": "人事、採用、総務"
     },
     "photo-sunrise": {
       "name": "ビビッドオレンジ",
-      "subtitle": "写真付きの鮮やかなオレンジのヘッダー",
       "bestFor": "カスタマーサービス、販売、小売"
     },
     "photo-burgundy": {
       "name": "バーガンディ",
-      "subtitle": "セリフ書体と右側のバーガンディのサイドバー",
       "bestFor": "経理、監査、法務、銀行"
     },
     "photo-timeline": {
       "name": "タイムライン",
-      "subtitle": "職歴タイムライン付きの1カラム",
       "bestFor": "マーケティング、プロジェクト調整、イベント"
     },
     "photo-graduate": {
       "name": "新卒向け",
-      "subtitle": "明るいサイドバー、学歴を先頭に",
       "bestFor": "学生、新卒、インターン"
     },
     "photo-lavender": {
       "name": "ラベンダー",
-      "subtitle": "2種の太さの氏名と淡いラベンダーのサイドバー",
       "bestFor": "グラフィックデザイン、UI/UX、クリエイティブ職"
     },
     "photo-minimal": {
       "name": "ミニマル",
-      "subtitle": "グレーと黒、中央の小さな写真",
       "bestFor": "IT、エンジニアリング、あらゆる正式な応募"
     },
     "photo-twotone": {
       "name": "ツートーン",
-      "subtitle": "斜めに分かれた2色のヘッダー",
       "bestFor": "IT、プロダクト、プロジェクト管理"
     },
     "features": {

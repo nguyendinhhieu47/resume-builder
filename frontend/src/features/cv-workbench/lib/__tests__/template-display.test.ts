@@ -9,7 +9,6 @@ const fakeT = (key: string) => `T(${key})`;
 test('resolveTemplateDisplay localises photo templates through common.photoTemplates', () => {
   const d = resolveTemplateDisplay(getTemplateById('photo-teal'), fakeT);
   assert.equal(d.name, 'T(photoTemplates.photo-teal.name)');
-  assert.equal(d.subtitle, 'T(photoTemplates.photo-teal.subtitle)');
   assert.equal(d.bestFor, 'T(photoTemplates.photo-teal.bestFor)');
   assert.deepEqual(d.features?.slice(0, 2), ['T(photoTemplates.features.fullSidebar)', 'T(photoTemplates.features.photo)']);
 });
