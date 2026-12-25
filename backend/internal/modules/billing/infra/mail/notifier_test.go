@@ -45,7 +45,7 @@ func contains(t *testing.T, name string, m platformmail.Message, parts ...string
 
 func TestAttentionMail(t *testing.T) {
 	base := domain.Attention{
-		TransactionID: uuid.New(), ProviderID: "92704", AmountVND: 1_025_000, OrderCode: "EZCV7K2M9PQR",
+		TransactionID: uuid.MustParse("11111111-2222-4333-8444-555555555555"), ProviderID: "92704", AmountVND: 1_025_000, OrderCode: "EZCV7K2M9PQR",
 		OccurredAt: time.Date(2026, 12, 31, 18, 5, 0, 0, time.UTC),
 	}
 	seen := map[string]bool{}
@@ -60,7 +60,7 @@ func TestAttentionMail(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := transport.sent[0]
-		contains(t, string(reason), m, "1.025.000đ", "92704", "EZCV7K2M9PQR", "01:05 ngày 01/01/2027")
+		contains(t, string(reason), m, "1.025.000đ", "Mã giao dịch EzCV: ", a.TransactionID.String(), "Mã giao dịch SePay: ", "92704", "EZCV7K2M9PQR", "01:05 ngày 01/01/2027")
 		if seen[m.Text] {
 			t.Errorf("%s has the text of another reason", reason)
 		}

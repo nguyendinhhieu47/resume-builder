@@ -49,21 +49,25 @@ func TestCompare(t *testing.T) {
 		"no reference, months later": {func(s *StoredTransfer, r *report) {
 			s.Reference, r.Reference, r.OccurredAt = "", "", at.AddDate(0, 0, 29)
 		}, MatchDoubtful},
-		"another reference":                {func(_ *StoredTransfer, r *report) { r.Reference = "78" }, MatchDoubtful},
-		"another id and reference":         {func(_ *StoredTransfer, r *report) { r.ID, r.Reference = "900", "78" }, MatchNone},
-		"another reference, another time":  {func(_ *StoredTransfer, r *report) { r.Reference, r.OccurredAt = "78", at.Add(time.Hour) }, MatchNone},
-		"another reference, another order": {func(_ *StoredTransfer, r *report) { r.Reference, r.order = "78", &other }, MatchNone},
-		"another reference, no order":      {func(s *StoredTransfer, r *report) { r.Reference, s.OrderID, r.order = "78", nil, nil }, MatchDoubtful},
-		"no reference, no order":           {func(s *StoredTransfer, r *report) { r.Reference, s.OrderID, r.order = "", nil, nil }, MatchCounterpart},
-		"absorbed without a reference":     {func(s *StoredTransfer, r *report) { s.OtherID, r.Reference = "1", "" }, MatchRepeat},
-		"absorbed, now another reference":  {func(s *StoredTransfer, r *report) { s.OtherID, r.Reference = "1", "78" }, MatchIDReused},
-		"another amount":                   {func(_ *StoredTransfer, r *report) { r.AmountVND = 26_000 }, MatchNone},
-		"another order":                    {func(_ *StoredTransfer, r *report) { r.order = &other }, MatchNone},
-		"code lost in the row":             {func(s *StoredTransfer, _ *report) { s.OrderID = nil }, MatchDoubtful},
-		"an old row without an order":      {func(s *StoredTransfer, r *report) { s.OrderID, r.OccurredAt = nil, at.AddDate(0, 3, 0) }, MatchNone},
-		"the row could not be read":        {func(s *StoredTransfer, _ *report) { s.Unreadable = "time" }, MatchDoubtful},
-		"the report could not be read":     {func(_ *StoredTransfer, r *report) { r.Unreadable = "time" }, MatchNone},
-		"unreadable and reported again":    {func(_ *StoredTransfer, r *report) { r.Unreadable, r.Source = "time", SourceWebhook }, MatchRepeat},
+		"another reference":        {func(_ *StoredTransfer, r *report) { r.Reference = "78" }, MatchDoubtful},
+		"another id and reference": {func(_ *StoredTransfer, r *report) { r.ID, r.Reference = "900", "78" }, MatchDoubtful},
+		"another id and reference, another time": {func(_ *StoredTransfer, r *report) {
+			r.ID, r.Reference, r.OccurredAt = "900", "78", at.Add(5*time.Minute+time.Second)
+		}, MatchNone},
+		"another id, reference and account": {func(_ *StoredTransfer, r *report) { r.ID, r.Reference, r.Account = "900", "78", "9" }, MatchNone},
+		"another reference, another time":   {func(_ *StoredTransfer, r *report) { r.Reference, r.OccurredAt = "78", at.Add(time.Hour) }, MatchNone},
+		"another reference, another order":  {func(_ *StoredTransfer, r *report) { r.Reference, r.order = "78", &other }, MatchNone},
+		"another reference, no order":       {func(s *StoredTransfer, r *report) { r.Reference, s.OrderID, r.order = "78", nil, nil }, MatchDoubtful},
+		"no reference, no order":            {func(s *StoredTransfer, r *report) { r.Reference, s.OrderID, r.order = "", nil, nil }, MatchCounterpart},
+		"absorbed without a reference":      {func(s *StoredTransfer, r *report) { s.OtherID, r.Reference = "1", "" }, MatchRepeat},
+		"absorbed, now another reference":   {func(s *StoredTransfer, r *report) { s.OtherID, r.Reference = "1", "78" }, MatchIDReused},
+		"another amount":                    {func(_ *StoredTransfer, r *report) { r.AmountVND = 26_000 }, MatchNone},
+		"another order":                     {func(_ *StoredTransfer, r *report) { r.order = &other }, MatchNone},
+		"code lost in the row":              {func(s *StoredTransfer, _ *report) { s.OrderID = nil }, MatchDoubtful},
+		"an old row without an order":       {func(s *StoredTransfer, r *report) { s.OrderID, r.OccurredAt = nil, at.AddDate(0, 3, 0) }, MatchNone},
+		"the row could not be read":         {func(s *StoredTransfer, _ *report) { s.Unreadable = "time" }, MatchDoubtful},
+		"the report could not be read":      {func(_ *StoredTransfer, r *report) { r.Unreadable = "time" }, MatchNone},
+		"unreadable and reported again":     {func(_ *StoredTransfer, r *report) { r.Unreadable, r.Source = "time", SourceWebhook }, MatchRepeat},
 	} {
 		stored, r := base, report{Transfer: base.Transfer, order: &order}
 		r.Source = SourceAPI

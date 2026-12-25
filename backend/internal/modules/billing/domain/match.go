@@ -114,7 +114,10 @@ func (s *StoredTransfer) mayBe(t Transfer, orderID *uuid.UUID) bool {
 	sameReference := s.Reference != "" && s.Reference == t.Reference
 	switch {
 	case s.OrderID != nil && orderID != nil:
-		return *s.OrderID == *orderID && (sameReference || s.Reference == "" || t.Reference == "")
+		// With nothing but order, account, amount and time in common it is
+		// still doubtful. Two reports of one source never get here.
+		together := s.Account == t.Account && apart(s.OccurredAt, t.OccurredAt) <= clockSkew
+		return *s.OrderID == *orderID && (sameReference || s.Reference == "" || t.Reference == "" || together)
 	case s.OrderID == nil && orderID == nil:
 		return false // Nothing is credited without an order, so nothing twice.
 	}

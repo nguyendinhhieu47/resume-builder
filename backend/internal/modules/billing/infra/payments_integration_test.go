@@ -205,6 +205,12 @@ func TestTransfer_SameOrNot(t *testing.T) {
 		"two ids, no reference on one side": {func(id func(int) string, a, _ string) []domain.Transfer {
 			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(api, id(2), 25_000, a, "")}
 		}, 30, 1},
+		"nothing but order, amount and time in common": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(api, id(2), 25_000, a, "R2")}
+		}, 30, 1},
+		"two references and two reports of the webhook": {func(id func(int) string, a, _ string) []domain.Transfer {
+			return []domain.Transfer{transferOf(web, id(1), 25_000, a, "R1"), transferOf(web, id(2), 25_000, a, "R2")}
+		}, 60, 0},
 		"no reference and two reports of the webhook": {func(id func(int) string, a, _ string) []domain.Transfer {
 			return []domain.Transfer{transferOf(web, id(1), 25_000, a, ""), transferOf(web, id(2), 25_000, a, "")}
 		}, 60, 0},

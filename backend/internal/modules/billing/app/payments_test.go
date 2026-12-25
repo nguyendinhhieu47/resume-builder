@@ -437,6 +437,24 @@ func TestAttentionMail_SurvivesACancelledRequest(t *testing.T) {
 	}
 }
 
+// The older payment takes its own report first; the newer one, which only the
+// list knows, is then another payment.
+func TestReconcile_OldestFirst(t *testing.T) {
+	b := newBench(t)
+	id := b.person(0, 0)
+	o := b.buy(id, "small")
+	older := b.transfer("1", 25_000, o.Code)
+	b.receive(older)
+	older.ID, older.Source = "1001", domain.SourceAPI
+	newer := b.transfer("2", 25_000, o.Code)
+	newer.ID, newer.Source, newer.OccurredAt = "1002", domain.SourceAPI, b.clock.Add(time.Minute)
+	b.list.transfers = []domain.Transfer{newer, older}
+	if n, err := b.Reconcile(t.Context(), b.clock); err != nil || n != 1 || b.paid(id) != 60 || len(b.owner.attention) != 0 {
+		t.Fatalf("Reconcile = %d, %v; balance %d", n, err, b.paid(id))
+	}
+	b.lastTransfer(2, domain.TransactionCredited, domain.Verdict{Credits: 30})
+}
+
 func TestReconcile(t *testing.T) {
 	b := newBench(t)
 	id := b.person(0, 0)
@@ -514,7 +532,7 @@ func TestTransfer_FromBothSources(t *testing.T) {
 		"the same":             {func(*domain.Transfer) {}, 30, 1, ""},
 		"another id":           {func(tr *domain.Transfer) { tr.ID = "1007" }, 30, 1, ""},
 		"another reference":    {func(tr *domain.Transfer) { tr.Reference = "FT8" }, 30, 2, domain.AttentionPossibleRepeat},
-		"both are different":   {func(tr *domain.Transfer) { tr.ID, tr.Reference = "8", "FT8" }, 60, 2, ""},
+		"both are different":   {func(tr *domain.Transfer) { tr.ID, tr.Reference = "8", "FT8" }, 30, 2, domain.AttentionPossibleRepeat},
 		"another time":         {func(tr *domain.Transfer) { tr.OccurredAt = tr.OccurredAt.Add(time.Hour) }, 30, 2, domain.AttentionPossibleRepeat},
 		"no reference":         {func(tr *domain.Transfer) { tr.Reference = " " }, 30, 1, ""},
 		"another amount":       {func(tr *domain.Transfer) { tr.AmountVND = 26_000 }, 60, 2, domain.AttentionExcess},

@@ -85,6 +85,8 @@ func (n *Notifier) SendAttention(ctx context.Context, a domain.Attention) error 
 	}
 	facts := []fact{
 		{"Số tiền", amount},
+		// Ours is what `ezcv credits` takes; SePay's is for looking it up there.
+		{"Mã giao dịch EzCV", a.TransactionID.String()},
 		{"Mã giao dịch SePay", id},
 		{"Thời gian", clock(a.OccurredAt)},
 	}

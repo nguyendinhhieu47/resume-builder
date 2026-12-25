@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,9 @@ func (s *Service) Reconcile(ctx context.Context, now time.Time) (int, error) {
 	// With an error there may still be a part of the list.
 	transfers, err := s.TransferList.Since(ctx, now.AddDate(0, 0, -reconcileDays))
 	failures := []error{err}
+	// Oldest first: what another source reported takes its own report before a
+	// later payment is compared with it.
+	slices.SortStableFunc(transfers, byBankTime)
 	recovered := 0
 	var unreadable []string
 	for _, t := range transfers {
@@ -50,6 +54,17 @@ func (s *Service) Reconcile(ctx context.Context, now time.Time) (int, error) {
 		failures = append(failures, fmt.Errorf("%d listed transfers could not be read: %s", n, strings.Join(unreadable[:min(n, maxNamed)], "; ")))
 	}
 	return recovered, errors.Join(failures...)
+}
+
+// byBankTime puts a transfer without a time last: it is stored as of now.
+func byBankTime(a, b domain.Transfer) int {
+	if a.OccurredAt.IsZero() != b.OccurredAt.IsZero() {
+		if a.OccurredAt.IsZero() {
+			return 1
+		}
+		return -1
+	}
+	return a.OccurredAt.Compare(b.OccurredAt)
 }
 
 // concernsUs is false for what receive would ignore.
