@@ -4,6 +4,8 @@
  * finds the headings, gives each section to its parser and reviews what was left over.
  */
 
+import { getDocumentPdfLabels } from '../pdf-engine/pdf-labels.ts';
+import { joinBrokenPeriods } from './date-range.ts';
 import {
   cleanText,
   CvImportError,
@@ -18,10 +20,10 @@ import {
   parseCertificationsSection,
   parseInterestsSection,
   parseLanguagesSection,
-  parseProjectsSection,
   parseReferencesSection,
   parseSkillsSection,
 } from './parse-lists.ts';
+import { parseProjectsSection } from './parse-projects.ts';
 import { reviewImportedCv } from './review-import.ts';
 import type { SectionKind } from './section-aliases.ts';
 import { detectHeading } from './section-headings.ts';
@@ -40,7 +42,7 @@ export function parseResumeText(
     fallbackTitle: rawOptions.fallbackTitle && cleanText(rawOptions.fallbackTitle),
     links: rawOptions.links?.map(cleanText),
   };
-  const lines = normalizeInputLines(cleanText(rawText));
+  const lines = joinBrokenPeriods(normalizeInputLines(cleanText(rawText)));
   const nonEmptyCount = lines.filter((l) => l.trim().length > 0).length;
   if (nonEmptyCount === 0) {
     throw new CvImportError('EMPTY_TEXT', 'Resume text is empty');
@@ -117,7 +119,10 @@ export function parseResumeText(
     certifications: parseCertificationsSection(sectionBuckets.get('certifications') || []),
     awards: parseAwardsSection(sectionBuckets.get('awards') || []),
     volunteer: parseVolunteerSection(sectionBuckets.get('volunteer') || []),
-    interests: parseInterestsSection(sectionBuckets.get('interests') || []),
+    interests: parseInterestsSection(
+      sectionBuckets.get('interests') || [],
+      getDocumentPdfLabels(detectedLanguage).interests ?? ''
+    ),
     references: parseReferencesSection(sectionBuckets.get('references') || []),
   });
 

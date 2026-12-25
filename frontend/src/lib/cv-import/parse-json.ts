@@ -192,7 +192,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
         const rec = asRecord(s);
         return {
           id: crypto.randomUUID(),
-          name: asString(rec.name) || 'Skills',
+          name: asString(rec.name),
           category: asString(rec.level) || 'General',
           keywords: asStringArray(rec.keywords),
           hidden: false,
@@ -273,7 +273,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
         return {
           id: crypto.randomUUID(),
           name: asString(rec.name),
-          position: asString(rec.position) || 'Reference',
+          position: asString(rec.position),
           company: asString(rec.company),
           description: asString(rec.reference),
           hidden: false,

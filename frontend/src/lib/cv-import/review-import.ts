@@ -6,6 +6,7 @@
  */
 
 import type { CvContent } from '../../contracts/cv.contract.ts';
+import { isDuration, readDates } from './date-range.ts';
 import { isPageChromeLine } from './pdf-layout.ts';
 
 export interface ImportReview {
@@ -65,6 +66,13 @@ function buildContentGroups(content: CvContent): Array<{ text: string; words: Se
     .map((text) => ({ text, words: new Set(text.split(' ')) }));
 }
 
+/** A period without its joint: "Hiện tại" and "đến" are not text of the CV but the end of a job that goes on. */
+function withPlainDates(line: string): string {
+  const dates = readDates(line);
+  if (!dates?.isRange) return line;
+  return [isDuration(dates.withoutDate) ? '' : dates.withoutDate, dates.startDate, dates.endDate].filter(Boolean).join(' ');
+}
+
 export function reviewImportedCv(
   content: CvContent,
   sourceLines?: readonly string[],
@@ -89,7 +97,7 @@ export function reviewImportedCv(
     const trimmed = rawLine.trim();
     if (!trimmed || isPageChromeLine(trimmed) || options?.isHeading?.(trimmed)) continue;
 
-    const normalized = normalizeForMatch(trimmed);
+    const normalized = normalizeForMatch(withPlainDates(trimmed));
     if (!normalized || seen.has(normalized)) continue;
     if (allText.includes(normalized)) continue;
 

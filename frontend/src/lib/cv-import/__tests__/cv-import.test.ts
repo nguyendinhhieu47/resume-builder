@@ -293,6 +293,27 @@ test('extractDocxText reads word/document.xml for both stored and deflate-raw ZI
   );
 });
 
+test('extractDocxText keeps the bullets of a Word list, so a job after it is not taken for one', async () => {
+  const item = (text: string, properties = '') => `<w:p><w:pPr>${properties}</w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+  const list = '<w:pStyle w:val="ListParagraph"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="3"/></w:numPr>';
+  const xml = `<w:document><w:body>${[
+    item('Lê Minh Khuê', '<w:pStyle w:val="Title"/>'),
+    item('Kinh nghiệm làm việc', '<w:pStyle w:val="Heading1"/><w:numPr><w:numId w:val="1"/></w:numPr>'),
+    item('Trưởng nhóm Tuyển dụng'), item('Công ty Sao Mai'), item('03/2019 - Hiện tại'),
+    item('Tuyển 320 công nhân', list), item('Lập báo cáo', '<w:pStyle w:val="ListBullet"/>'),
+    item('Nhân viên Hành chính'), item('Công ty Gió Biển'), item('06/2016 - 02/2019'),
+    item('Quản lý hồ sơ', list), item('Không phải mục danh sách', '<w:numPr><w:numId w:val="0"/></w:numPr>'),
+  ].join('')}</w:body></w:document>`;
+  const text = await extractDocxText(buildMinimalZip([{ name: 'word/document.xml', data: new TextEncoder().encode(xml) }]));
+  assert.match(text, /^Lê Minh Khuê\nKinh nghiệm làm việc\nTrưởng nhóm/);
+  assert.match(text, /\n• Tuyển 320 công nhân\n• Lập báo cáo\nNhân viên/);
+  assert.match(text, /\nKhông phải mục danh sách$/);
+  const { experience } = parseResumeText(text, { sourceFormat: 'docx' }).content;
+  assert.deepEqual(experience.map(({ position, company }) => [position, company]), [
+    ['Trưởng nhóm Tuyển dụng', 'Công ty Sao Mai'], ['Nhân viên Hành chính', 'Công ty Gió Biển'],
+  ]);
+});
+
 test('extractEmbeddedEzcvData extracts FlateDecode forme-data.json from Forme PDF bytes', async () => {
   const payload = {
     format: 'ezcv-resume',

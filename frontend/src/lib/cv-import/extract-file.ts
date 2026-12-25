@@ -65,7 +65,8 @@ export async function extractPdfDocument(buffer: ArrayBuffer): Promise<{
       }
     }
 
-    const joined = pages.join('\n\n').trim();
+    // A new page is no empty line: a sentence or an entry may go on there.
+    const joined = pages.join('\n').trim();
     if (joined.replace(/\s+/g, '').length < 20) {
       throw new CvImportError(
         'PDF_EMPTY_TEXT',

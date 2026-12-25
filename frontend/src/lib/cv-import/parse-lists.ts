@@ -1,6 +1,6 @@
 /**
  * @file parse-lists.ts
- * @description Sections without periods: skills, projects, languages, certificates, awards, interests, references.
+ * @description Sections without periods: skills, languages, certificates, awards, interests, references.
  */
 
 import type {
@@ -8,22 +8,13 @@ import type {
   CertificationEntry,
   InterestEntry,
   LanguageEntry,
-  ProjectEntry,
   ReferenceEntry,
   Skill,
 } from '../../contracts/cv.contract.ts';
-import { collectBulletLines, splitRoleAndOrg } from './entry-lines.ts';
+import { isDateLine, readDates } from './date-range.ts';
+import { splitRoleAndOrg } from './entry-names.ts';
 import { mapFluency } from './normalize-cv.ts';
-import { OWN_LABELS } from './section-headings.ts';
-import { BULLET_PREFIX_RE, EMAIL_SEARCH_RE, splitColumns, stripMarkdownFormatting, URL_SEARCH_RE } from './text-lines.ts';
-
-const OWN_TECH_LABELS = [...new Set(OWN_LABELS.map(({ technologies }) => technologies.replace(/[:：]$/, '')))]
-  .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  .join('|');
-const TECH_LABEL_RE = new RegExp(
-  `^(?:${OWN_TECH_LABELS}|Tech Stack|Technologies|Tech|Stack|Tools|Công nghệ|Công cụ[^:：]*)\\s*[:：]\\s*(.+)$`,
-  'i'
-);
+import { BULLET_PREFIX_RE, EMAIL_SEARCH_RE, plainText, splitColumns, stripMarkdownFormatting, URL_SEARCH_RE } from './text-lines.ts';
 
 export function parseSkillsSection(lines: string[]): Skill[] {
   const skills: Skill[] = [];
@@ -63,7 +54,8 @@ export function parseSkillsSection(lines: string[]): Skill[] {
   if (uncategorized.length > 0) {
     skills.push({
       id: crypto.randomUUID(),
-      name: 'Core Skills',
+      // What has no group in the CV has none here.
+      name: '',
       category: 'General',
       keywords: [...new Set(uncategorized)],
       hidden: false,
@@ -71,73 +63,6 @@ export function parseSkillsSection(lines: string[]): Skill[] {
   }
 
   return skills;
-}
-
-export function parseProjectsSection(lines: string[]): ProjectEntry[] {
-  const entries: ProjectEntry[] = [];
-  let i = 0;
-
-  while (i < lines.length) {
-    const raw = lines[i].trim();
-    if (!raw) {
-      i++;
-      continue;
-    }
-
-    const cleanTitle = stripMarkdownFormatting(
-      raw.replace(/^###\s+/, '').replace(BULLET_PREFIX_RE, '')
-    );
-    URL_SEARCH_RE.lastIndex = 0;
-    const urlMatch = cleanTitle.match(URL_SEARCH_RE);
-    const url = urlMatch ? urlMatch[0].replace(/[.,;)]+$/, '') : undefined;
-    let name = url
-      ? cleanTitle
-          .replace(url, '')
-          .replace(/[()|\-–—\s]+$/, '')
-          .trim()
-      : cleanTitle;
-
-    let technologies: string[] = [];
-    const parenTech = name.match(/\(([^)]{2,80})\)$/);
-    if (parenTech && parenTech[1].includes(',')) {
-      technologies = parenTech[1]
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean);
-      name = name.slice(0, parenTech.index).trim();
-    }
-
-    const { highlights, descriptionLines, nextIndex } = collectBulletLines(lines, i + 1, {
-      stopOnProjectUrl: true,
-    });
-    const filteredDesc: string[] = [];
-    for (const d of descriptionLines) {
-      const techLine = d.match(TECH_LABEL_RE);
-      if (techLine) {
-        technologies.push(
-          ...techLine[1]
-            .split(/[,;|•]/)
-            .map((t) => t.trim())
-            .filter(Boolean)
-        );
-      } else {
-        filteredDesc.push(d);
-      }
-    }
-
-    entries.push({
-      id: crypto.randomUUID(),
-      name: name || 'Project',
-      description: filteredDesc.join(' '),
-      ...(url ? { url } : {}),
-      technologies: [...new Set(technologies)],
-      highlights,
-      hidden: false,
-    });
-    i = nextIndex;
-  }
-
-  return entries;
 }
 
 export function parseLanguagesSection(lines: string[]): LanguageEntry[] {
@@ -199,71 +124,61 @@ export function parseLanguagesSection(lines: string[]): LanguageEntry[] {
   return entries;
 }
 
+const TITLE_SEPARATORS = [' — ', ' – ', ' | ', ' @ '];
+
+/** Title and issuer, only where a sign stands between them that is not part of a name. */
+function splitIssuer(text: string): [title: string, issuer: string] {
+  const columns = splitColumns(text);
+  if (columns.length >= 2) return [columns[0], columns.slice(1).join(' · ')];
+  const separator = TITLE_SEPARATORS.find((candidate) => text.indexOf(candidate) > 0);
+  if (!separator) return [text, ''];
+  const at = text.indexOf(separator);
+  return [text.slice(0, at).trim(), text.slice(at + separator.length).trim()];
+}
+
 export function parseCertificationsSection(lines: string[]): CertificationEntry[] {
   const entries: CertificationEntry[] = [];
-  const certDateRe =
-    /\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4}|\d{1,2}\/\d{4}|\d{4}-\d{2}(?:-\d{2})?|\d{4})\b/i;
+  const texts = lines.map(plainText);
+  const dateOf = (text: string) => {
+    const dates = readDates(text);
+    return dates ? (dates.isRange ? dates.raw : dates.startDate) : '';
+  };
+  /** A date above its certificate, when the section starts with one. */
+  let dateAbove = '';
+  const areDatesAbove = isDateLine(texts.find(Boolean) ?? '');
 
-  for (let i = 0; i < lines.length; i++) {
-    const clean = stripMarkdownFormatting(lines[i].replace(BULLET_PREFIX_RE, '')).trim();
-    if (!clean) continue;
-
-    URL_SEARCH_RE.lastIndex = 0;
-    const urlMatch = clean.match(URL_SEARCH_RE);
-    const dateMatch = clean.match(certDateRe);
-
-    let body = clean;
-    if (urlMatch) body = body.replace(urlMatch[0], '').trim();
-    if (dateMatch) {
-      body = body
-        .replace(dateMatch[0], '')
-        .replace(/[()[\]]+\s*$/, '')
-        .trim();
+  for (let i = 0; i < texts.length; i++) {
+    const text = texts[i];
+    if (!text) continue;
+    if (isDateLine(text)) {
+      const last = entries.at(-1);
+      if (!areDatesAbove && last && !last.date) last.date = dateOf(text);
+      else if (!areDatesAbove && last) last.description = [last.description, text].filter(Boolean).join(' ');
+      else dateAbove = [dateAbove, dateOf(text)].filter(Boolean).join(', ');
+      continue;
     }
 
-    // Check if next line is companion `Issuer  Description` row (no date)
-    let issuer = '';
-    let description = '';
-    if (i + 1 < lines.length) {
-      const nextClean = stripMarkdownFormatting(lines[i + 1].replace(BULLET_PREFIX_RE, '')).trim();
-      if (nextClean && !certDateRe.test(nextClean) && !/^###\s+/.test(nextClean)) {
-        const cols = splitColumns(nextClean);
-        if (cols.length >= 2) {
-          issuer = cols[0];
-          description = cols.slice(1).join(' ');
-        } else {
-          issuer = nextClean;
-        }
-        i++;
-      }
-    }
+    const url = text.match(URL_SEARCH_RE)?.[0];
+    const withoutUrl = url ? text.replace(url, '').trim() : text;
+    let date = dateOf(withoutUrl);
+    const body = date ? (readDates(withoutUrl)?.withoutDate ?? withoutUrl) : withoutUrl;
+    if (!date && !areDatesAbove && isDateLine(texts[i + 1] ?? '')) date = dateOf(texts[++i]);
+    if (!date) [date, dateAbove] = [dateAbove, ''];
 
-    let title = body;
-    if (!issuer) {
-      // Split title vs issuer only on unambiguous delimiters (`  `, ` — `, ` | `, ` @ `)
-      const cols = splitColumns(body);
-      if (cols.length >= 2) {
-        title = cols[0];
-        issuer = cols.slice(1).join(' · ');
-      } else {
-        for (const sep of [' — ', ' – ', ' | ', ' @ ']) {
-          const idx = body.indexOf(sep);
-          if (idx > 0) {
-            title = body.slice(0, idx).trim();
-            issuer = body.slice(idx + sep.length).trim();
-            break;
-          }
-        }
-      }
-    }
+    // The line below, when it has no date, says who gave it and perhaps for what.
+    const below = texts[i + 1] ?? '';
+    const hasIssuerBelow = Boolean(below) && !readDates(below) && !/^###\s+/.test(lines[i + 1] ?? '');
+    const [issuerBelow, ...about] = hasIssuerBelow ? splitColumns(below) : [];
+    if (hasIssuerBelow) i++;
+    const [title, issuer] = hasIssuerBelow ? [body, issuerBelow] : splitIssuer(body);
 
     entries.push({
       id: crypto.randomUUID(),
-      title: title || clean,
+      title: title || text,
       issuer,
-      date: dateMatch ? dateMatch[1] : '',
-      ...(urlMatch ? { url: urlMatch[0] } : {}),
-      ...(description ? { description } : {}),
+      date,
+      ...(url ? { url } : {}),
+      ...(about.length > 0 ? { description: about.join(' ') } : {}),
       hidden: false,
     });
   }
@@ -282,7 +197,8 @@ export function parseAwardsSection(lines: string[]): AwardEntry[] {
   }));
 }
 
-export function parseInterestsSection(lines: string[]): InterestEntry[] {
+/** `name`: the word for them in the language of the CV. The pages put it before the list. */
+export function parseInterestsSection(lines: string[], name: string): InterestEntry[] {
   const keywords = lines
     .map((l) => stripMarkdownFormatting(l.replace(BULLET_PREFIX_RE, '')).trim())
     .filter(Boolean)
@@ -294,7 +210,7 @@ export function parseInterestsSection(lines: string[]): InterestEntry[] {
   return [
     {
       id: crypto.randomUUID(),
-      name: 'Interests',
+      name,
       keywords: [...new Set(keywords)],
       hidden: false,
     },
@@ -313,7 +229,7 @@ export function parseReferencesSection(lines: string[]): ReferenceEntry[] {
     entries.push({
       id: crypto.randomUUID(),
       name: primary,
-      position: secondary || 'Reference',
+      position: secondary,
       company: '',
       ...(emailMatch ? { email: emailMatch[0] } : {}),
       hidden: false,
