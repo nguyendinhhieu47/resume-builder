@@ -77,7 +77,7 @@ export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps
     : initialCv;
 
   return (
-    <main className={styles.workspace}>
+    <div className={styles.workspace}>
       {/* The key gives every CV its own editor state: nothing of one shows in, or saves to, another. */}
       <WorkbenchShell
         key={params.id}
@@ -90,6 +90,6 @@ export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps
           entry: params?.entry,
         }}
       />
-    </main>
+    </div>
   );
 }
