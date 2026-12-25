@@ -65,11 +65,35 @@ test('Japanese, Korean and Chinese: the verb may end the line', () => {
     [],
   );
   const weak = [
-    '営業部所属', 'コミュニケーション能力あり', 'チームリーダーでした',
+    '英語が話せます', '営業部所属', 'コミュニケーション能力あり', 'チームリーダーでした',
     '영업팀 소속', '성실한 태도와 책임감', '팀장이었습니다', '운전면허 있습니다',
     '良好的沟通能力', '熟悉办公软件', '財務部職員', '三年工作经验',
   ];
   assert.deepEqual(weakOf(weak), weak);
+});
+
+test('a skill, a quality or a post is no action because a verb is in its name', () => {
+  const weak = [
+    'Kỹ năng thuyết trình', 'Kỹ năng giải quyết vấn đề', 'Khả năng phân tích tốt', 'Kinh nghiệm quản lý', 'Kỹ năng quản lý thời gian',
+    'Kiến thức kiểm thử phần mềm', 'Có kinh nghiệm bán hàng và chăm sóc khách hàng', 'Nhân viên chăm sóc khách hàng', 'Trưởng phòng phát triển kinh doanh',
+    'Kinh nghiệm quản lý 1,200 nhân viên', 'Thành thạo Word, Excel', 'Nhân viên thiết kế, 2019-2021', 'Chăm chỉ, chịu khó', 'Cẩn thận, tỉ mỉ', 'Có trách nhiệm trong công việc',
+    '具备项目管理经验', '具有良好的管理能力', '熟悉管理软件，Excel', '三年项目管理经验', '具備專案管理經驗',
+    '管理経験あり', 'システム開発の経験があります', 'マネジメント能力', '관리 능력 우수', '운영 경험 보유', '서비스 기획 및 운영 경험',
+  ];
+  assert.deepEqual(weakOf(weak), weak);
+});
+
+test('after such an opening, what follows the first comma or colon is judged', () => {
+  assert.deepEqual(
+    weakOf([
+      'Nhân viên lễ tân: đón khách, trả lời điện thoại', 'Trưởng phòng nhân sự, tuyển 40 người', 'Nhân viên kho: nhập hàng, xuất hàng',
+      'Trưởng nhóm kinh doanh, ký hợp đồng với chuỗi siêu thị', 'Kinh nghiệm: quản lý 5 người', 'Nhân viên thu ngân, thu chi 30 ca',
+      'Nhân viên bán hàng phụ trách khu A', 'Thực tập sinh marketing – viết bài', 'Chịu trách nhiệm tuyển dụng và đào tạo', 'Nhiệt tình hỗ trợ khách hàng', 'Cẩn thận kiểm tra hàng hóa',
+      '具有5年护理经验，负责重症病房', '精通Java，开发了3个系统', '熟悉业务后独立带队,修订了操作手册', '管理12名职员', '团队合作完成 3 个项目', '英语教学 30 名学生',
+      '英語教育の企画', '英語を使った接客', 'チームを管理した経験', '新規事業の企画、店舗管理の経験', '開発担当でした', '매장을 운영한 경험', '매출 20% 향상, 매장 운영 경험',
+    ]),
+    [],
+  );
 });
 
 test('ordinary lines of many trades, most with a verb no list here has', () => {

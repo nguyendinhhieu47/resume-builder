@@ -88,6 +88,25 @@ const NUMBER_WORDS = [
   /(?<![가-힣])(?:(?:두|세|네|열|다섯|여섯|일곱|여덟|아홉|스무)\s(?!번째)[가-힣]|(?:두|세|네)(?:개|명|곳|달|배)(?![가-힣]{2})|수?[십백천만억]\s?(?:여\s?)?(?:명|건|원|개|대|배|곳)|절반)/u,
 ];
 
+const VI_NUMBER = 'một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười';
+/** Multiples and fractions: "gấp đôi", "by a third", "三分之一", "倍に", "절반". */
+const PROPORTIONS = [
+  new RegExp(
+    `(?<!${LETTER})(?:gấp\\s+(?:đôi|rưỡi|bội|${VI_NUMBER})|nhân\\s+(?:đôi|ba)|rưỡi|(?:${VI_NUMBER})\\s+phần\\s+(?:${VI_NUMBER}|trăm)|` +
+      `nửa(?!\\s+(?:đầu|cuối|sau|trước|đêm|vời|chừng)))(?!${LETTER})`,
+    'iu',
+  ),
+  new RegExp(
+    `(?<!${LETTER})(?:(?:by|in|to|than|over|about|almost|nearly|one)\\s+(?:a\\s+)?half|(?<!(?:first|second|other)\\s)half\\s+(?:of|the|a)|` +
+      `(?:(?:by|to|than|over|about|almost|nearly)\\s+an?|one)[\\s-](?:third|quarter|fifth|sixth|eighth|tenth)|an?\\s+(?:third|quarter|fifth|tenth)\\s+of|` +
+      `(?:${words('two three four five six seven eight nine ten twenty hundred thousand multi several')})-?fold|twice|thrice|` +
+      `(?:double|triple|quadruple|halve)s?\\s+(?:the|our|its|their|my|sales|revenue|output|profits?|traffic))(?!${LETTER}|\\s+part|-part)`,
+    'iu',
+  ),
+  /[一二三四五六七八九十百两兩]\s?分(?:之|の)\s?[一二三四五六七八九十百]+|(?:一|[数數几幾])倍|倍(?:に|の|以上)|翻[一二三两兩]番|一半|半[数數分]|(?<![上下前后後])半(?:年|个月|個月|月|天|日|小时|小時)/u,
+  /[이삼사오육칠팔구십]\s?분의\s?[일이삼사오육칠팔구]|(?<![가-힣])(?:(?:두|세|네|다섯|열|몇)\s?배|배로\s?(?:늘|증가|성장|향상|확대|키|뛰)|반(?:으로|\s?이상)|반년|과반)|[갑곱]절/u,
+];
+
 const URL = /\S*(?:\/\/|www\.|@)\S*/gi;
 /** Neither a unit nor a name can be around these. */
 const CERTAIN = /[$€£¥₩₫]\s?\d[\d.,]*(?:\s?[a-z]{1,2}\b)?|\d[\d.,]*\s?%/iu;
@@ -105,6 +124,6 @@ export function findFigure(text: string): string | undefined {
   if (certain) return certain[0];
 
   const amounts = NOT_AMOUNTS.reduce((rest, pattern) => rest.replace(pattern, ' '), line).replace(NAME_WITH_DIGIT, ' ');
-  const found = ANY_DIGIT.exec(withoutYears(amounts)) ?? NUMBER_WORDS.map((pattern) => pattern.exec(line)).find(Boolean);
+  const found = ANY_DIGIT.exec(withoutYears(amounts)) ?? [...NUMBER_WORDS, ...PROPORTIONS].map((pattern) => pattern.exec(line)).find(Boolean);
   return found?.[0].trim();
 }

@@ -46,6 +46,29 @@ test('a number written as a word is a figure where the language does that', () =
   );
 });
 
+test('a multiple or a fraction in words is a figure', () => {
+  assert.deepEqual(
+    without([
+      'Doanh thu tăng gấp ba', 'Tăng doanh số gấp đôi', 'Tăng lượng khách lên gấp rưỡi', 'Nhân đôi số khách quen', 'Giảm một nửa thời gian xử lý',
+      'Giảm một phần ba chi phí', 'Cắt hai phần ba giấy tờ', 'Giúp nửa lớp đạt điểm giỏi', 'Hơn nửa khách quay lại', 'Xong sau một tháng rưỡi',
+      'Cut costs by half', 'Cut the wait in half', 'Beat target by a third', 'Cut errors by a quarter', 'Reduced churn by one third',
+      'Raised output twofold', 'Grew threefold', 'Achieved a ten-fold increase', 'Cut a third of the costs', 'Doubles sales', 'Sold twice the target', 'Won half of the bids',
+      '成本降低一半', '成本降低三分之一', '客户增长两倍', '销量增长一倍', '错误减少百分之三十', '超过半数客户续约', '半年内完成', '客户数量翻两番', '業績成長兩倍', '縮短一半時間',
+      '売上を半分に', 'コストを3分の1に削減', 'コストを三分の一に削減', '売上が2倍', '売上が倍に', '半年で黒字化', '過半数が継続',
+      '비용을 절반으로 줄임', '비용을 3분의 1로 줄임', '비용을 삼분의 일로 줄임', '매출이 두배로 늘었다', '매출 세 배 이상 성장', '처리 시간을 반으로 단축', '매출이 배로 늘었다', '매출을 갑절로 키움', '반년 만에 완료',
+    ]),
+    [],
+  );
+  assert.deepEqual(
+    wrong([
+      'Xử lý việc gấp cho khách', 'Nửa cuối năm làm trưởng nhóm', 'Trực nửa đêm', 'Làm một phần của dự án', 'Hỗ trợ thêm nữa', 'Đôi khi hỗ trợ kho',
+      'Audited by a third party', 'Built scaffolding', 'Double-checked invoices', 'In the second half joined sales', 'Reported each quarter', 'Halfway house support',
+      '下半年加入公司', '上半年负责采购', '加倍努力', '下半期を担当', '倍率を調べた', '十分に説明した', '상반기 채용 담당', '배로 화물 운송', '반장으로 활동', '수배 업무',
+    ]),
+    [],
+  );
+});
+
 test('years, dates, versions, names, phone numbers and list numbers are not figures', () => {
   assert.deepEqual(
     wrong([
@@ -77,5 +100,6 @@ test('the audit uses it, and shows the figure it found', () => {
   assert.equal(audit.hasMetric, true);
   assert.equal(audit.matchedMetric, '25');
   assert.equal(auditBulletPoint('Wrote scripts in Python 3').hasMetric, false);
+  assert.equal(findFigure('错误减少百分之三十'), '百分之三十');
   assert.equal(auditBulletPoint('Raised $450M').matchedMetric, '$450M');
 });

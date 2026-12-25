@@ -93,28 +93,37 @@ const OTHER_LETTER = /(?![a-z])\p{L}/iu;
 
 /* Vietnamese, Chinese, Japanese and Korean ---------------------------------------------------- */
 
-const WEAK = [
-  // Vietnamese: opens with a quality, a skill or a post
+/** Opens with a skill, a knowledge or a post. A verb in its name says nothing: "Kỹ năng thuyết trình". */
+const NAMING_OPENINGS = [
   new RegExp(
     '^(?:(?:có|rất|luôn)\\s+)?(?:kỹ năng|kĩ năng|kinh nghiệm|khả năng|năng lực|kiến thức|hiểu biết|am hiểu|thành thạo|thông thạo|' +
-      'nhân viên|thực tập sinh|cộng tác viên|thành viên|trưởng nhóm|trưởng phòng|phó phòng|chịu trách nhiệm|trách nhiệm|' +
-      'tinh thần|chăm chỉ|cẩn thận|trung thực|nhiệt tình|năng động|hòa đồng|hoà đồng|ham học hỏi|chịu khó|chịu được áp lực|' +
-      'tiếng (?:anh|nhật|hàn|trung|pháp|đức)|môi trường|công việc|nhiệm vụ|vị trí|đam mê|yêu thích)(?!\\p{L})',
+      'nhân viên|thực tập sinh|cộng tác viên|thành viên|trưởng nhóm|trưởng phòng|phó phòng|tinh thần|' +
+      'tiếng (?:anh|nhật|hàn|trung|pháp|đức)|môi trường|vị trí|đam mê|yêu thích)(?!\\p{L})',
     'u',
   ),
-  // Chinese
-  /^(?:良好|较强|較強|很强|很強|极强|極強|优秀的|優秀的|出色的|丰富的|豐富的|具备|具備|具有|拥有|擁有|熟悉|精通|熟练|熟練|性格|热爱|熱愛|(?:英语|英語|日语|日語)(?!で)|责任心|責任心|团队合作|團隊合作|团队精神|團隊精神|工作认真|工作認真)/u,
-  /^[\d一二三四五六七八九十]+\s*年.*(?:经验|經驗)[。.]?$/u,
-  /^[^，,、\s]{1,8}(?:职员|職員)$/u,
-  // Japanese
+  /^(?:良好|较强|較強|很强|很強|极强|極強|优秀的|優秀的|出色的|丰富的|豐富的|具备|具備|具有|拥有|擁有|熟悉|精通|熟练|熟練|性格|热爱|熱愛|责任心|責任心|团队精神|團隊精神|工作认真|工作認真)/u,
+  /^(?:(?:英语|英語|日语|日語)(?=[\s\p{P}\d]|$|流利|良好|精通|熟|が話せ|ができ|能力|水平|口语|口語|[四六]级|[四六]級)|(?:团队合作|團隊合作)(?=\p{P}|$|精神|能力|意识|意識))/u,
+  /^[\d一二三四五六七八九十]+\s*年[^，,]*(?:经验|經驗)[。.]?$/u,
+];
+/** Opens with a duty or a manner, which a verb may follow: "Chịu trách nhiệm tuyển dụng". */
+const DUTY_OPENING = new RegExp(
+  '^(?:(?:có|rất|luôn)\\s+)?(?:(?:chịu trách nhiệm|trách nhiệm|công việc|nhiệm vụ|chăm chỉ|cẩn thận|trung thực|nhiệt tình|năng động|' +
+    'hòa đồng|hoà đồng|ham học hỏi|chịu khó|chịu được áp lực)(?!\\p{L})|(?:tỉ mỉ|tỷ mỉ|nhanh nhẹn|vui vẻ|thật thà|kiên nhẫn)(?=\\s*(?:\\p{P}|$)))',
+  'u',
+);
+/** Ends with a skill or a quality: "管理経験あり". */
+const NAMING_ENDINGS = [
   /(?:能力|経験|スキル|知識)(?:あり|有り|がある|があります|が豊富)?[。.]?$/u,
+  /(?:경험|능력|역량|태도|책임감|성격|보유)(?:이|가)?\s*(?:있음|풍부|뛰어남|강함|우수|보유)?[.]?$/u,
+];
+/** Ends with what somebody was or belonged to, which may be told of a duty: "開発担当でした". */
+const STATE_ENDINGS = [
+  /^[^，,、\s]{1,8}(?:职员|職員)$/u,
   /(?:です|でした|だった|であった|所属|在籍|が得意|感がある)[。.]?$/u,
-  // Korean
-  /(?:경험|능력|역량|소속|태도|책임감|성격|보유)(?:이|가)?\s*(?:있음|풍부|뛰어남|강함)?[.]?$/u,
-  /(?:입니다|있습니다|이었습니다|(?<![하줄늘높보붙모기들끼])였습니다)[.]?$/u,
+  /(?:소속(?:이|가)?|입니다|있습니다|이었습니다|(?<![하줄늘높보붙모기들끼])였습니다)[.]?$/u,
 ];
 
-/** Verbs that make up for such an opening or ending: "Nhân viên bán hàng, phụ trách khu A". */
+/** Verbs that make up for a duty or a state. */
 const VI_VERBS = `
   xây dựng, thiết kế, phát triển, triển khai, tối ưu, lãnh đạo, dẫn dắt, quản lý, điều phối, cải thiện,
   tăng trưởng, giảm thiểu, tiết kiệm, tự động hóa, tự động hoá, chuyển đổi, tạo ra, đạt được, vận hành,
@@ -134,17 +143,31 @@ const CJK_VERBS = words(`
   扩大 擴大 部署 整合 迁移 遷移 谈判 談判 签订 簽訂 获得 獲得 荣获 榮獲 达成 達成 担任 擔任 发表 發表 讲授 講授 辅导 輔導 跟进 跟進 审核 審核 编制 編制 編製 主持 牵头 牽頭 交付 发布
   發布 设立 設立 开拓 開拓 筹办 籌辦 完善 推出 打造 落地 落实 落實 推广 推廣 担当 開発 構築 推進 最適化 運用 統括 立ち上げ 自動化 削減 向上 実現 刷新 リード マネジメント 企画 提案 折衝
   育成 주도 설계 개발 구축 개선 최적화 운영 관리 총괄 리드 기획 달성 절감 향상 자동화 도입 확장 협업 이끌 구현 배포 분석 런칭`);
-const RESCUE = new RegExp(
-  // What を or 을/를 marks is the object of a verb.
-  `を|[가-힣][을를]\\s|(?<!\\p{L})(?:${VI_VERBS.join('|')})(?!\\p{L})|${CJK_VERBS.join('|')}`,
-  'u',
-);
+const VERB = new RegExp(`(?<!\\p{L})(?:${VI_VERBS.join('|')})(?!\\p{L})|${CJK_VERBS.join('|')}`, 'u');
+/** What を or 을/를 marks is the object of a verb. */
+const OBJECT = /を|[가-힣][을를]\s/u;
+
+/** Where the name of a skill or a post ends. The comma of "1,200" is no break. */
+const BREAK = /[:：，、;；]|,(?!\d)|\s[-–—]\s|\s(?=(?:phụ trách|đảm nhiệm|đảm nhận)(?!\p{L}))/iu;
+
+/** `line` keeps its capitals: in what follows a break, "Word, Excel" are names. */
+function saysActionInOther(line: string): boolean {
+  const lower = line.toLowerCase();
+  if (OBJECT.test(lower)) return true;
+  if (NAMING_OPENINGS.some((weak) => weak.test(lower))) {
+    const at = BREAK.exec(line);
+    const rest = at ? line.slice(at.index + at[0].length).replace(/^[^\p{L}\p{N}]+/u, '') : '';
+    return OTHER_LETTER.test(rest) ? saysActionInOther(rest) : /(?<!\p{L})\p{Ll}/u.test(rest);
+  }
+  if (NAMING_ENDINGS.some((weak) => weak.test(lower))) return VERB.test(lower.slice(0, Math.max(0, lower.search(/[,，、][^,，、]*$/))));
+  return ![DUTY_OPENING, ...STATE_ENDINGS].some((weak) => weak.test(lower)) || VERB.test(lower);
+}
 
 /** Whether the line says what the person did, as far as the words tell. */
 export function saysAction(text: string): boolean {
   // Without a bullet sign or a quotation mark in front
-  const line = text.normalize('NFC').trim().toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '');
-  if (OTHER_LETTER.test(line)) return !WEAK.some((weak) => weak.test(line)) || RESCUE.test(line);
+  const line = text.normalize('NFC').trim().replace(/^[^\p{L}\p{N}]+/u, '');
+  if (OTHER_LETTER.test(line)) return saysActionInOther(line);
   // The line itself, then what follows "In 2023," or "Frontend:"
   return [line, ...[OPENS_CLAUSE, LABEL].map((open) => line.replace(open, ''))].some(opensWithVerb);
 }
