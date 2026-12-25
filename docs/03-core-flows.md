@@ -54,7 +54,7 @@ flowchart LR
 
 - **Đồng bộ URL**: Chuyển công cụ (Mẫu CV, Thiết kế, Trợ lý AI, Kiểm tra) và mở từng mục trong Editor đều đồng bộ qua URL query (`?tab=...&section=...&entry=...`) bằng cơ chế Hub & Spoke để bấm Back trên trình duyệt hoạt động tự nhiên.
 - **Sửa trên PDF**: `page-map.ts` gắn tag ngữ nghĩa cho từng section/item/field trước khi serialize sang WASM. Sau khi render xong, Engine trả lại tọa độ chính xác tính bằng point để `PdfPageOverlay` đặt nút thao tác và ô sửa trực tiếp khớp từng milimet trên ảnh trang A4.
-- **Chống lẻ dòng contact & nhúng schema PDF**: `contact-layout.ts` ước lượng bề rộng khả dụng theo từng mẫu header và gói từng dòng contact trước khi nối `•` / `|` để tránh dấu chấm bị rơi lẻ ở cuối dòng; khi xuất PDF, `@formepdf/core` (`embedData`) nhúng bản JSON đầy đủ (`forme-data.json`) vào PDF để có thể import lại không mất dữ liệu, và không bao giờ lưu mật khẩu chia sẻ dạng plaintext ở client storage.
+- **Chống lẻ dòng contact & nhúng schema PDF**: `contact-layout.ts` ước lượng bề rộng khả dụng theo từng mẫu header và gói từng dòng contact trước khi nối `•` / `|` để tránh dấu chấm bị rơi lẻ ở cuối dòng; khi xuất PDF, `@formepdf/core` (`embedData`) nhúng JSON (`forme-data.json`) vào PDF để có thể import lại; JSON này do `shown-cv.ts` ghi từng trường và chỉ gồm những gì có trên trang (không có mục ẩn, ảnh đã tắt, `id` hay tên CV trong EzCV), và không bao giờ lưu mật khẩu chia sẻ dạng plaintext ở client storage.
 
 ---
 
@@ -130,7 +130,7 @@ flowchart TD
     PdfGeo --> Parser["parse-text.ts: Nhận diện mục, ngày tháng, bullets đa ngôn ngữ"]
     Docx --> Parser
     Raw --> Parser
-    Embedded -->|"Khớp 100% schema"| Review["normalize-cv.ts + review-import.ts: Chuẩn hóa & rà soát cảnh báo"]
+    Embedded -->|"Đủ nội dung trên PDF"| Review["normalize-cv.ts + review-import.ts: Chuẩn hóa & rà soát cảnh báo"]
     Parser --> Review
     Review -->|"Người dùng xác nhận Lưu"| Save["POST /api/v1/documents → PostgreSQL"]
     Save --> Builder["Chuyển thẳng sang /cv-builder?id=… để sửa tiếp & auto-save"]

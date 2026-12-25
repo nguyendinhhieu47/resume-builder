@@ -15,6 +15,8 @@ import { ChatThread } from './chat-thread';
 
 interface AiAssistantPanelProps {
   builder: UseCvBuilderReturn;
+  /** Shows where the job description goes. */
+  onAttachJd: () => void;
 }
 
 function PanelHeader({ builder, assistant }: { builder: UseCvBuilderReturn; assistant: AiAssistant }) {
@@ -49,7 +51,7 @@ function PanelHeader({ builder, assistant }: { builder: UseCvBuilderReturn; assi
 }
 
 /** What the AI takes into account besides the CV: the job post and the number of pages. */
-function ContextChips({ builder, assistant }: { builder: UseCvBuilderReturn; assistant: AiAssistant }) {
+function ContextChips({ builder, assistant, onAttachJd }: AiAssistantPanelProps & { assistant: AiAssistant }) {
   const t = useTranslations('workbench.ai');
   const hasJobPost = builder.targetJd.trim().length > 0;
   const pages = builder.renderedPageCount;
@@ -59,7 +61,7 @@ function ContextChips({ builder, assistant }: { builder: UseCvBuilderReturn; ass
       <Chip
         icon={hasJobPost ? <BriefcaseBusiness /> : <Plus />}
         status={hasJobPost ? 'success' : undefined}
-        onPress={() => builder.setViewMode('ats')}
+        onPress={onAttachJd}
       >
         {t(hasJobPost ? 'jdAttached' : 'attachJdPrompt')}
       </Chip>
@@ -78,13 +80,13 @@ function ContextChips({ builder, assistant }: { builder: UseCvBuilderReturn; ass
 }
 
 /** Chat with an AI that sees the open CV and proposes changes to it. */
-export function AiAssistantPanel({ builder }: AiAssistantPanelProps) {
+export function AiAssistantPanel({ builder, onAttachJd }: AiAssistantPanelProps) {
   const assistant = useAiAssistant(builder);
 
   return (
     <div className={styles.panel}>
       <PanelHeader builder={builder} assistant={assistant} />
-      <ContextChips builder={builder} assistant={assistant} />
+      <ContextChips builder={builder} assistant={assistant} onAttachJd={onAttachJd} />
       <ChatThread assistant={assistant} cv={builder.cv} hasJobPost={builder.targetJd.trim().length > 0} />
       <AiComposer
         assistant={assistant}

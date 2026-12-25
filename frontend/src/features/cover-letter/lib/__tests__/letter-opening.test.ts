@@ -17,6 +17,7 @@ const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.t
 const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
 const { isOnlyOnPage, isTextKept } = await import('../letter-session.ts');
 const repo = await import('../../../../lib/workspace-store.ts');
+const { watchTabOnlyWork } = await import('../../../../lib/workspace/tab-only.ts');
 
 type Session = ReturnType<typeof startLetter>;
 
@@ -29,11 +30,11 @@ beforeEach(() => {
   clearAllWorkspaceClientData();
 });
 
-async function setUp(t: TestContext) {
+async function setUp(t: TestContext, user = ANN) {
   skipRetryPauses(t);
   const browser = stubBrowser(t);
   const server = stubServer(browser);
-  server.signIn(ANN);
+  server.signIn(user);
   t.after(() => open.splice(0).forEach((session) => session.saver.stop()));
 
   /** One tab's editor, as the hook wires it. */
@@ -41,6 +42,7 @@ async function setUp(t: TestContext) {
     const page = {
       states: [] as string[],
       problems: [] as string[],
+      isTrashed: false,
       unsent: found.options.unsent ?? null,
       session: null as unknown as Session,
       text: () => page.session.letter.content.greeting,
@@ -62,12 +64,14 @@ async function setUp(t: TestContext) {
     };
     const start = (letter: typeof found.letter, options: typeof found.options) => {
       page.unsent = options.unsent ?? null;
+      page.isTrashed = Boolean(options.isTrashed);
       page.session = startLetter(
         letter,
         options,
         {
           showState: (state) => page.states.push(state),
           showSavedAs: () => {},
+          showTrashed: (isTrashed) => (page.isTrashed = isTrashed),
           reopen: (next, nextOptions) => {
             page.session.isOpen = false;
             start(next, nextOptions);
@@ -270,19 +274,38 @@ test('two new letters in two tabs keep their own text', async (t) => {
   assert.deepEqual(texts(), ['thư hai']);
 });
 
-test('a CV\'s id does not suggest signing in', async (t) => {
-  const { server } = await setUp(t);
+test('a CV\'s id leads to the CV editor, and is never opened as a letter', async (t) => {
+  const { browser, server } = await setUp(t);
   server.signIn({ id: 'guest-0', isAnonymous: true });
   const cv = await repo.createWorkspaceDocument({
     docType: 'resume',
     title: 'CV',
     content: { personalInfo: { fullName: 'An' } } as never,
   });
-  const found = await findLetter(cv.id, () => true);
-  assert.equal(found?.phase === 'missing' && found.signInHref, undefined);
-  assert.equal(found?.phase, 'missing');
+  assert.deepEqual(await findLetter(cv.id, () => true), { phase: 'cv' });
+  // Out of reach, this browser's copy says the same.
+  browser.respond = () => offline();
+  assert.deepEqual(await findLetter(cv.id, () => true), { phase: 'cv' });
 });
 
+test('a letter opens whatever its content is, and opening it sends nothing', async (t) => {
+  const { server, browser, id, page, openDoc } = await setUp(t);
+  page.leave();
+  await wait();
+  const doc = server.docs.get(id)!;
+  for (const content of [{}, { sender: null, paragraphs: null }, { sender: { email: 'an@' }, paragraphs: ['a', 5], greeting: null }]) {
+    server.docs.set(id, { ...doc, content: content as never });
+    const before = browser.requests.length;
+    const again = await openDoc(id);
+    const { sender, recipient, paragraphs } = again.session.letter.content;
+    assert.deepEqual([sender.fullName, recipient.company, Array.isArray(paragraphs)], ['', '', true]);
+    assert.equal(sender.email, (content.sender as { email?: string } | null)?.email ?? '');
+    assert.notEqual(sender.fullName, 'Nguyễn Văn A');
+    again.leave();
+    await wait();
+    assert.deepEqual(browser.requests.slice(before).filter((request) => !request.startsWith('GET ')), []);
+  }
+});
 
 test('after a reload with the session over, a letter still waits for its author', async (t) => {
   const { browser, server, page, id, openDoc, openNew, greeting } = await setUp(t);
@@ -456,5 +479,104 @@ test('an offered text that the browser could not store anywhere is only on the p
     assert.equal(isOnlyOnPage(page.session), false, 'there was room again');
     page.leave();
     clearAllWorkspaceClientData();
+  }
+});
+
+test('a letter in the trash is not opened, and can be once it is restored', async (t) => {
+  const { browser, server, page, id, openDoc } = await setUp(t);
+  page.leave();
+  await wait();
+  await repo.softDeleteWorkspaceDocument(id);
+  const before = browser.requests.length;
+  const found = await findLetter(id, () => true);
+  assert.ok(found?.phase === 'trashed');
+  assert.equal(found.documentId, id);
+  assert.deepEqual(browser.requests.slice(before), [`GET /api/v1/documents/${id}`]);
+  await repo.restoreWorkspaceDocument(id, found.owner);
+  assert.equal((await openDoc(id)).text(), 'đầu tiên');
+  assert.equal(server.docs.get(id)?.deletedAt, null);
+});
+
+test('an open letter that goes to the trash says so when it is saved, until it is restored', async (t) => {
+  const { page, id, greeting, changeElsewhere } = await setUp(t);
+  assert.equal(page.isTrashed, false);
+  await repo.softDeleteWorkspaceDocument(id);
+  page.type('hai');
+  await wait();
+  assert.deepEqual([greeting(), page.isTrashed, page.states.at(-1)], ['hai', true, 'saved']);
+  await repo.restoreWorkspaceDocument(id);
+  page.type('ba');
+  await wait();
+  assert.deepEqual([greeting(), page.isTrashed], ['ba', false]);
+  // Changed and trashed elsewhere: the server's letter comes up, and says where it is.
+  changeElsewhere('điện thoại');
+  await repo.softDeleteWorkspaceDocument(id);
+  page.type('bốn');
+  await wait();
+  assert.deepEqual([page.text(), page.isTrashed], ['điện thoại', true]);
+});
+
+test('without "remember me", closing the tab asks once a save has not gone through', async (t) => {
+  for (const [rememberMe, isLost] of [[false, true], [true, false]] as const) {
+    const { server, page: again } = await setUp(t, { id: 'ann', rememberMe });
+    again.type('đang gõ');
+    assert.equal(isOnlyOnPage(again.session), false, 'the moment before a save');
+    await wait();
+    assert.equal(isOnlyOnPage(again.session), false);
+    for (const failure of [() => ({ status: 503, body: {} }), () => ({ status: 400, body: { code: 'NO' } })]) {
+      server.before = (method: string) => (method === 'PATCH' ? failure() : undefined);
+      again.type(`chưa gửi được ${failure().status}`);
+      await wait();
+      assert.equal(isOnlyOnPage(again.session), isLost, `${failure().status}`);
+    }
+    server.before = null;
+    again.session.saver.retry();
+    await wait();
+    assert.equal(isOnlyOnPage(again.session), false, 'sent');
+    again.leave();
+    clearAllWorkspaceClientData();
+  }
+});
+
+test('a tab that is shown again takes the newer letter, unless it has something unsent', async (t) => {
+  const { server, page, changeElsewhere } = await setUp(t);
+  await page.session.refresh();
+  const before = page.session;
+  changeElsewhere('thẻ khác');
+  await page.session.refresh();
+  assert.equal(page.text(), 'thẻ khác');
+  assert.notEqual(page.session, before);
+  assert.equal(page.unsent, null);
+
+  page.type('gõ tiếp');
+  await wait();
+  assert.equal(page.unsent, null, 'the edit starts from the newer one');
+
+  server.before = (method: string) => (method === 'PATCH' ? { status: 503, body: {} } : undefined);
+  page.type('chưa gửi được');
+  await wait();
+  changeElsewhere('mới nữa');
+  await page.session.refresh();
+  assert.equal(page.text(), 'chưa gửi được');
+});
+
+test('a new letter that the server refused is asked about after it was left', async (t) => {
+  for (const [rememberMe, isLost] of [[false, true], [true, false]] as const) {
+    const { server, openNew, page } = await setUp(t, { id: 'ann', rememberMe });
+    page.leave();
+    watchTabOnlyWork();
+    const isAsked = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    assert.equal(isAsked(), false);
+    server.before = (method: string) => (method === 'POST' ? { status: 400, body: { code: 'NO' } } : undefined);
+    const letter = await openNew();
+    letter.type('bị từ chối');
+    assert.equal(isAsked(), false, 'the moment before a save');
+    await wait();
+    letter.leave();
+    await wait();
+    assert.equal(isAsked(), isLost);
+    letter.session.saver.stop();
+    clearAllWorkspaceClientData();
+    assert.equal(isAsked(), false, 'cleared');
   }
 });

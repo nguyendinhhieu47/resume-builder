@@ -2,22 +2,21 @@
 
 /** The changes to a letter that can be undone: paragraphs, the CV's details and the AI draft. */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
-import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { CvDetail } from '@/contracts/cv.contract';
-import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
+import { chosenAi } from '@/lib/ai/ai-settings-store';
 import { apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
-import { getWorkspaceScope, readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
+import { getWorkspaceScope, WORKSPACE_KEYS } from '@/lib/workspace-store';
 import { readScopeJson } from '@/lib/workspace/work-owner';
 
+import { draftRequest, paragraphsFromAi } from '../lib/letter-ai';
 import {
   insertParagraph,
   removeParagraph,
   senderFromCv,
-  splitParagraphs,
   undoChange,
   withContent,
 } from '../lib/letter-content';
@@ -30,36 +29,22 @@ export function readActiveCv(scope = getWorkspaceScope()): CvDetail | null {
   return readScopeJson<CvDetail | null>(scope, WORKSPACE_KEYS.activeDraft, null);
 }
 
-async function requestDraft(letter: CoverLetterDetail, jobDescription: string): Promise<string[]> {
-  const stored = readScopedJson<{ provider?: string; apiKey?: string }>(WORKSPACE_KEYS.aiSettings, {});
-  const { settings, migrated } = migrateLegacyApiKey(stored);
-  if (migrated) writeScopedJson(WORKSPACE_KEYS.aiSettings, settings);
-  const provider = stored.provider || 'builtin';
-
-  await ensureSession();
-  const { sender, recipient, subject, paragraphs } = letter.content;
-  const { result } = await apiClient<{ result?: unknown }>('/ai/assist', {
-    method: 'POST',
-    timeoutMs: AI_TIMEOUT_MS,
-    body: {
-      action: 'draft_cover_letter',
-      candidateName: sender.fullName,
-      roleTitle: subject || sender.title,
-      company: recipient.company,
-      jobDescription,
-      text: paragraphs.join(' '),
-      provider,
-      apiKey: getByokKey(provider),
-    },
-  });
-  return typeof result === 'string' ? splitParagraphs(result) : [];
-}
+const AI_LABELS = {
+  builtin: 'providerBuiltin',
+  openai: 'providerOpenai',
+  gemini: 'providerGemini',
+  ollama: 'providerOllama',
+} as const;
 
 export function useLetterActions({ change, current, notify, requireAuthor }: CoverLetterEditor) {
   const t = useTranslations('workspace.coverLetter');
+  const tAi = useTranslations('workbench.ai');
   const [isDrafting, setDrafting] = useState(false);
   /** The paragraphs that the last draft replaced. */
   const [replaced, setReplaced] = useState<string[] | null>(null);
+
+  /** What drafts and the template put in the letter: nothing the person wrote. */
+  const written = useRef<string[]>([]);
 
   // Going back swaps the two texts, so neither is ever lost.
   const replaceParagraphs = (paragraphs: string[], message: string) => {
@@ -70,29 +55,40 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     notify(message, { label: t('undo'), onAction: () => replaceParagraphs(before, t('textRestored')) });
   };
 
-  const fillTemplate = () => {
+  const fillIn = (paragraphs: string[], message: string) => {
+    written.current.push(...paragraphs);
+    replaceParagraphs(paragraphs, message);
+  };
+
+  const fillTemplate = (message = t('templateDone')) => {
     const content = current()?.letter.content;
     if (!content) return;
     const values = {
       role: content.sender.title || t('templateRole'),
       company: content.recipient.company || t('templateCompany'),
     };
-    replaceParagraphs(
-      [t('template1', values), t('template2', values), t('template3', values)],
-      t('templateDone'),
-    );
+    fillIn([t('template1', values), t('template2', values), t('template3', values)], message);
   };
 
   const draftWithAi = async (jobDescription: string) => {
     const session = current();
     // The request would start a guest session in place of the author's.
     if (!session || isDrafting || !requireAuthor()) return;
+    const ai = chosenAi();
+    // The server would answer with one fixed text; the template says it is one.
+    if (ai.provider === 'builtin') return fillTemplate(t('templateNoAi'));
     setDrafting(true);
-    const paragraphs = await requestDraft(session.letter, jobDescription).catch(() => []);
+    const body = { ...draftRequest(session.letter, jobDescription, written.current), ...ai };
+    const ask = async () => {
+      await ensureSession();
+      return paragraphsFromAi(await apiClient('/ai/assist', { method: 'POST', timeoutMs: AI_TIMEOUT_MS, body }));
+    };
+    const paragraphs = await ask().catch(() => []);
     if (!session.isOpen) return;
     setDrafting(false);
-    if (paragraphs.length > 0) replaceParagraphs(paragraphs, t('draftDone'));
-    else if (requireAuthor()) notify(t('draftFailed'), { label: t('useTemplate'), onAction: fillTemplate });
+    if (paragraphs === null) fillTemplate(t('templateInstead', { provider: tAi(AI_LABELS[ai.provider]) }));
+    else if (paragraphs.length > 0) fillIn(paragraphs, t('draftDone'));
+    else if (requireAuthor()) notify(t('draftFailed'), { label: t('useTemplate'), onAction: () => fillTemplate() });
   };
 
   const addParagraph = () =>

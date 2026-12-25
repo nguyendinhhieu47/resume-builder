@@ -1,9 +1,23 @@
-import type { CvContent, CvDetail } from '@/contracts/cv.contract';
+import type { CvDetail } from '@/contracts/cv.contract';
 import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { JobApplication } from '@/contracts/job-tracker.contract';
+import { completeCvContent, completeDesign, completeLetterContent } from './complete-content.ts';
 import type { StoredDocumentRecord } from './types';
 
-export function toCvDetail(doc: StoredDocumentRecord, fallback: CvDetail): CvDetail {
+/** Old records do not say what they are. */
+export function documentTypeOf(doc: Pick<StoredDocumentRecord, 'docType' | 'content'>): StoredDocumentRecord['docType'] {
+  const { docType, content } = doc;
+  return docType ?? (content && typeof content === 'object' && 'sender' in content ? 'cover_letter' : 'resume');
+}
+
+/** For whoever shows a document without opening it: its content is whole, whatever was stored. */
+export function withWholeContent(doc: StoredDocumentRecord): StoredDocumentRecord {
+  const complete = documentTypeOf(doc) === 'cover_letter' ? completeLetterContent : completeCvContent;
+  return { ...doc, designConfig: completeDesign(doc.designConfig), content: complete(doc.content) };
+}
+
+/** Every stored CV opens. What it lacks is empty here, and never filled with somebody else's. */
+export function toCvDetail(doc: StoredDocumentRecord): CvDetail {
   return {
     id: doc.id,
     docType: 'resume',
@@ -17,11 +31,8 @@ export function toCvDetail(doc: StoredDocumentRecord, fallback: CvDetail): CvDet
     hasSharePassword: doc.hasSharePassword ?? false,
     viewCount: doc.viewCount ?? 0,
     downloadCount: doc.downloadCount ?? 0,
-    designConfig: doc.designConfig,
-    content:
-      doc.content && 'personalInfo' in doc.content
-        ? (doc.content as CvContent)
-        : fallback.content,
+    designConfig: completeDesign(doc.designConfig),
+    content: completeCvContent(doc.content),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
@@ -61,10 +72,6 @@ export function createDefaultCoverLetterContent(seedCv?: CvDetail): CoverLetterC
 }
 
 export function toCoverLetterDetail(doc: StoredDocumentRecord): CoverLetterDetail {
-  const content =
-    doc.content && 'sender' in doc.content
-      ? (doc.content as CoverLetterContent)
-      : createDefaultCoverLetterContent();
   return {
     id: doc.id,
     docType: 'cover_letter',
@@ -72,8 +79,8 @@ export function toCoverLetterDetail(doc: StoredDocumentRecord): CoverLetterDetai
     title: doc.title,
     slug: doc.slug,
     templateId: doc.templateId || 'harvard-ats-clean',
-    designConfig: doc.designConfig,
-    content,
+    designConfig: completeDesign(doc.designConfig),
+    content: completeLetterContent(doc.content),
     isPublic: doc.isPublic ?? false,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,

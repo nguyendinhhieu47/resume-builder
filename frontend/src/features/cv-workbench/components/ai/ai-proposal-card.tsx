@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
-import { Check, ChevronDown, CircleSlash, FileText, Info, KanbanSquare, Mail, Palette, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, CircleSlash, FileText, Info, KanbanSquare, Mail, Palette, TriangleAlert, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Badge } from '@/components/badge';
@@ -92,6 +92,13 @@ export function AiProposalCard({ proposal, view, isApplying, hasJobPost, onApply
         <p className={styles.note}>
           <Info aria-hidden="true" />
           {t(state === 'nothing' ? 'nothingToApply' : 'cannotApply')}
+        </p>
+      ) : null}
+
+      {proposal.hasExamples && (state === 'pending' || state === 'applied') ? (
+        <p className={styles.note}>
+          <TriangleAlert aria-hidden="true" />
+          {t('hasExamples')}
         </p>
       ) : null}
 

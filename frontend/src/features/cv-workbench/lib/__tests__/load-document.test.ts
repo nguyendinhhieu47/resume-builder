@@ -39,7 +39,7 @@ function record(id: string, name: string, over: Partial<StoredDocumentRecord> = 
   };
 }
 const page = (id: string, name: string, updatedAt = T0) =>
-  ({ ...record(id, name), updatedAt }) as unknown as CvDetail;
+  record(id, name, { updatedAt });
 const nameOf = (r: { cv?: CvDetail }) => r.cv?.content.personalInfo.fullName;
 
 async function scenario(server: StoredDocumentRecord | null, fn: (calls: string[]) => Promise<void>) {
@@ -193,5 +193,89 @@ test('without the server the later of this browser\'s two copies is opened', asy
     });
     const later = await loadBuilderDocument({ docId: 'l12' });
     assert.deepEqual([nameOf(later), later.baseUpdatedAt], ['Draft', T1]);
+  });
+});
+
+test('a CV opens whatever its content is, as it was stored and with nothing to save', async () => {
+  const personalInfo = { fullName: 'An', title: '', email: 'an@gmail' };
+  const contents = {
+    'unfinished email': { personalInfo, experience: [], education: [], skills: [], projects: [] },
+    'only the person': { personalInfo },
+    'entries without ids': { personalInfo, experience: [{ company: 'A' }, { company: 'B' }] },
+  };
+  for (const [name, content] of Object.entries(contents)) {
+    const server = record('odd', 'An', { content: content as never, designConfig: { fontSize: 7.5 } as never });
+    await scenario(server, async (calls) => {
+      for (const initialDocument of [server, undefined]) {
+        const out = await loadBuilderDocument({ docId: 'odd', initialDocument });
+        assert.equal(out.cv?.content.personalInfo.email, 'an@gmail', name);
+        assert.equal(out.cv?.designConfig?.fontSize, 7.5);
+        assert.deepEqual([out.unsaved, out.missing, out.baseUpdatedAt], [false, false, T0], name);
+        assert.deepEqual(out.cv?.content.skills, []);
+      }
+      assert.equal(calls.length, 1, 'one read, no write');
+      assert.deepEqual(repo.getLocalDocuments()[0].content, content, 'kept as the server has it');
+    });
+  }
+});
+
+test('a content without a person is an empty CV, not the sample', async () => {
+  await scenario(record('empty', '', { content: {} as never }), async () => {
+    const out = await loadBuilderDocument({ docId: 'empty' });
+    assert.deepEqual([nameOf(out), out.cv?.content.experience, out.missing], ['', [], false]);
+  });
+});
+
+test('a letter is never opened as a CV, whoever says so', async () => {
+  const letter = (over = {}) => record('letter', '', { docType: 'cover_letter', content: { sender: {}, paragraphs: [] } as never, ...over });
+  const isLetter = async (initialDocument?: StoredDocumentRecord) => {
+    const out = await loadBuilderDocument({ docId: 'letter', initialDocument });
+    assert.deepEqual([out.isLetter, out.cv, out.unsaved], [true, undefined, false]);
+  };
+  await scenario(letter(), async () => {
+    await isLetter();
+    await isLetter(letter());
+  });
+  await scenario(null, async () => {
+    repo.saveLocalDocuments([letter({ docType: undefined, localEdit: { serverUpdatedAt: null } })]);
+    await isLetter();
+  });
+});
+
+test('a server that answers 429 or 500 does not keep the copy of this browser from opening', async () => {
+  for (const status of [429, 500, 503]) {
+    await scenario(null, async () => {
+      globalThis.fetch = (async () => new Response('{}', { status })) as typeof fetch;
+      repo.saveLocalDocuments([record('l13', 'Unsent', { updatedAt: T1, localEdit: { serverUpdatedAt: T0 } })]);
+      const out = await loadBuilderDocument({ docId: 'l13' });
+      assert.deepEqual([nameOf(out), out.unsaved, out.missing], ['Unsent', true, false]);
+    });
+  }
+});
+
+test('a CV in the trash is not opened for editing, wherever it was found', async () => {
+  const trashed = record('bin', 'An', { deletedAt: T1 });
+  const isTrashed = async (initialDocument?: StoredDocumentRecord) => {
+    const out = await loadBuilderDocument({ docId: 'bin', initialDocument });
+    assert.deepEqual([out.isTrashed, out.cv, out.missing], [true, undefined, false]);
+  };
+  await scenario(trashed, async () => {
+    await isTrashed();
+    await isTrashed(trashed);
+  });
+  await scenario(null, async () => {
+    repo.saveLocalDocuments([trashed]);
+    await isTrashed();
+    repo.saveLocalDocuments([{ ...trashed, localEdit: { serverUpdatedAt: null } }]);
+    await isTrashed();
+  });
+});
+
+test('after it was restored, the edits this browser holds of it are still there', async () => {
+  const unsent = record('back', 'Edited here', { updatedAt: T1, deletedAt: T1, localEdit: { serverUpdatedAt: T0 } });
+  await scenario(record('back', 'Server', { deletedAt: null }), async () => {
+    repo.saveLocalDocuments([unsent]);
+    const out = await loadBuilderDocument({ docId: 'back' });
+    assert.deepEqual([out.isTrashed, nameOf(out), out.unsaved], [undefined, 'Edited here', true]);
   });
 });

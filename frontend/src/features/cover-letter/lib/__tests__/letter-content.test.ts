@@ -4,7 +4,6 @@ import test from 'node:test';
 import type { CoverLetterContent } from '@/contracts/cover-letter.contract';
 
 import {
-  completeContent,
   escapeHtml,
   insertParagraph,
   removeParagraph,
@@ -22,16 +21,6 @@ const sender: CoverLetterContent['sender'] = {
   location: 'Hanoi',
   website: 'old.dev',
 };
-
-test('completeContent fills in what a letter leaves out', () => {
-  const full = completeContent({ sender: { fullName: 'A' }, paragraphs: ['x'] });
-  assert.equal(full.sender.fullName, 'A');
-  assert.equal(full.sender.website, '');
-  assert.deepEqual(full.recipient, { name: '', title: '', company: '', address: '' });
-  assert.deepEqual(full.paragraphs, ['x']);
-  assert.deepEqual(completeContent({}).paragraphs, []);
-  assert.deepEqual(completeContent(full), full);
-});
 
 test('withDesign changes what was asked and keeps the rest', () => {
   const next = withDesign({ paperSize: 'a4', fontSize: 12, lineHeight: 1, marginMm: 10 }, { paperSize: 'letter' });

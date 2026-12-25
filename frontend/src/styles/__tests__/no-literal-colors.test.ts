@@ -67,7 +67,7 @@ const ALLOWED: Record<string, Allowance> = {
     reason: 'CV template data: the colours of the document',
     only: /themeColor: '#[0-9a-f]{6}'/g,
   },
-  'features/cv-workbench/lib/export-utils.ts': {
+  'features/cv-workbench/lib/export-word.ts': {
     reason: 'style sheet of the exported Word document',
     only: /color:#111;|solid #333;/g,
   },

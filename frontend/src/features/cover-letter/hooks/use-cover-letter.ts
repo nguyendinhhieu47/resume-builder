@@ -11,6 +11,8 @@ import { snackbars } from '@/components/snackbar';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
 import { clearWorkspaceFor } from '@/lib/workspace-store';
+import { watchTabOnlyWork } from '@/lib/workspace/tab-only';
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 
 import { letterOf, withTextOf } from '../lib/letter-draft';
 import { releaseLetter } from '../lib/letter-lock';
@@ -38,7 +40,8 @@ export type { LetterSaveState } from '../lib/letter-session';
 type View =
   | { phase: 'loading' }
   | ({ phase: 'missing' } & MissingLetter)
-  | { phase: 'ready'; key: number; letter: CoverLetterDetail; unsent: UnsentLetter | null };
+  | { phase: 'trashed'; documentId: string; owner: WorkOwner }
+  | { phase: 'ready'; key: number; letter: CoverLetterDetail; unsent: UnsentLetter | null; isTrashed: boolean };
 
 /** Shallow, so that nothing remounts, the caret stays, and it works offline. */
 function replaceUrlId(id: string) {
@@ -88,6 +91,12 @@ export function useCoverLetter() {
     return closing;
   }, []);
 
+  const showTrashed = useCallback(
+    (isTrashed: boolean) =>
+      setView((now) => (now.phase === 'ready' && now.isTrashed !== isTrashed ? { ...now, isTrashed } : now)),
+    [],
+  );
+
   const open = useCallback(
     (first: CoverLetterDetail, firstOptions: OpenOptions) => {
       const screen: LetterScreen = {
@@ -96,6 +105,7 @@ export function useCoverLetter() {
           setView((now) => (now.phase === 'ready' ? { ...now, letter: saved } : now));
           replaceUrlId(saved.id);
         },
+        showTrashed,
         reopen: (letter, options) => {
           detach();
           if (options.documentId) replaceUrlId(options.documentId);
@@ -109,11 +119,11 @@ export function useCoverLetter() {
         const opened = startLetter(letter, options, screen);
         session.current = opened;
         setOpenLetter(opened);
-        setView({ phase: 'ready', key: ++openCount.current, letter, unsent: options.unsent ?? null });
+        setView({ phase: 'ready', key: ++openCount.current, letter, unsent: options.unsent ?? null, isTrashed: Boolean(options.isTrashed) });
       };
       show(first, firstOptions);
     },
-    [problems, detach],
+    [problems, detach, showTrashed],
   );
 
   /**
@@ -148,13 +158,14 @@ export function useCoverLetter() {
       setView({ phase: 'loading' });
       const found = await findLetter(urlId, isCurrent);
       if (!found) return;
-      if (found.phase === 'missing') return setView(found);
+      if (found.phase === 'cv') return router.replace(`/cv-builder?id=${encodeURIComponent(urlId)}`);
+      if (found.phase !== 'found') return setView(found);
       const { letter, options, isRecovered } = found;
       if (options.documentId && options.documentId !== urlId) replaceUrlId(options.documentId);
       open(letter, options);
       if (isRecovered) notify(t('recovered'));
     })();
-  }, [urlId, attempt, close, open, notify, t]);
+  }, [urlId, attempt, close, open, notify, router, t]);
 
   /** Saving goes on when the author is back, for example after signing in in another tab. */
   const recheckAuthor = useCallback(() => {
@@ -167,6 +178,8 @@ export function useCoverLetter() {
     const flush = () => session.current?.saver.flush({ keepalive: true });
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flush();
+      // Another tab may have saved the letter while this one was in the background.
+      else void session.current?.refresh();
     };
     const onOnline = () => session.current?.saver.saveAgain();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -177,6 +190,7 @@ export function useCoverLetter() {
     window.addEventListener('pagehide', flush);
     window.addEventListener('online', onOnline);
     window.addEventListener('beforeunload', onBeforeUnload);
+    watchTabOnlyWork();
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', flush);
@@ -297,6 +311,7 @@ export function useCoverLetter() {
     reload,
     openDraft,
     openUnsent,
+    showTrashed,
   };
 }
 

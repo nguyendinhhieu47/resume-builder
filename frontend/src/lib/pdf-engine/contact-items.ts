@@ -1,4 +1,4 @@
-import type { CvContent } from '@/contracts/cv.contract';
+import type { CvContent, ProfileEntry } from '@/contracts/cv.contract';
 import { hasWideText, type LineRoom } from './contact-layout.ts';
 import type { ResumePdfLabels } from './pdf-theme.ts';
 
@@ -43,6 +43,37 @@ function genderValue(gender: string | undefined, labels: ResumePdfLabels): strin
   return '';
 }
 
+/** The links the header prints after the other contacts: none that is hidden, and no address twice. */
+export function printedLinks(content: CvContent): {
+  legacy: { kind: 'linkedin' | 'github'; value: string }[];
+  profiles: ProfileEntry[];
+} {
+  const { phone, email, location, website, linkedin, github } = content.personalInfo;
+  const seen = new Set(
+    [phone, email, location, website].flatMap((raw) => {
+      const value = raw?.trim();
+      return value && (value.includes('.') || value.startsWith('http')) ? [normalizeUrlKey(value)] : [];
+    })
+  );
+  const isNew = (address: string) => {
+    const key = normalizeUrlKey(address);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
+  const legacy = (
+    [
+      ['linkedin', linkedin],
+      ['github', github],
+    ] as const
+  ).flatMap(([kind, raw]) => {
+    const value = raw?.trim();
+    return value && isNew(value) ? [{ kind, value }] : [];
+  });
+  const profiles = (content.profiles || []).filter(({ hidden, url }) => !hidden && (!url || isNew(url)));
+  return { legacy, profiles };
+}
+
 /**
  * Typed header contacts.
  * - `photo`: phone, email, date of birth, gender, address, website, profiles.
@@ -55,12 +86,9 @@ export function buildContactItems(
   order: 'photo' | 'legacy' = 'legacy'
 ): ContactItem[] {
   const pi = content.personalInfo;
-  const seenUrlKeys = new Set<string>();
   const basic = (kind: ContactKind, raw: string | undefined, label: string): ContactItem | null => {
     const value = raw?.trim();
-    if (!value) return null;
-    if (value.includes('.') || value.startsWith('http')) seenUrlKeys.add(normalizeUrlKey(value));
-    return { kind, value, label };
+    return value ? { kind, value, label } : null;
   };
 
   const phone = () => basic('phone', pi.phone, labels.phoneLabel ?? 'Phone');
@@ -77,23 +105,13 @@ export function buildContactItems(
   };
 
   const links = (): ContactItem[] => {
-    const out: ContactItem[] = [];
-    const legacy: [ContactKind, string | undefined][] = [
-      ['linkedin', pi.linkedin],
-      ['github', pi.github],
-    ];
-    for (const [kind, raw] of legacy) {
-      const value = raw?.trim();
-      if (value && !seenUrlKeys.has(normalizeUrlKey(value))) {
-        seenUrlKeys.add(normalizeUrlKey(value));
-        out.push({ kind, value, label: kind === 'linkedin' ? 'LinkedIn' : 'GitHub' });
-      }
-    }
-    for (const p of content.profiles || []) {
-      if (p.hidden) continue;
-      const urlKey = p.url ? normalizeUrlKey(p.url) : '';
-      if (urlKey && seenUrlKeys.has(urlKey)) continue;
-      if (urlKey) seenUrlKeys.add(urlKey);
+    const { legacy, profiles } = printedLinks(content);
+    const out: ContactItem[] = legacy.map(({ kind, value }) => ({
+      kind,
+      value,
+      label: kind === 'linkedin' ? 'LinkedIn' : 'GitHub',
+    }));
+    for (const p of profiles) {
       const formatted =
         p.username && p.network ? `${p.network}: @${p.username.replace(/^@/, '')}` : p.url || p.network;
       if (formatted?.trim()) {

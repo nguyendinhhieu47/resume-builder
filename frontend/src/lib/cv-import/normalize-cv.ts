@@ -66,6 +66,11 @@ const UUID_PATTERN =
 const EMAIL_PATTERN =
   /^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$/;
 
+/** Without what the database refuses: NUL, and halves of a character, which some PDFs and tools leave. */
+export function cleanText(raw: string): string {
+  return raw.replace(/\0/g, '').replace(/\p{Surrogate}/gu, '');
+}
+
 export function ensureUuid(raw?: unknown): string {
   if (typeof raw === 'string' && UUID_PATTERN.test(raw.trim())) {
     return raw.trim();

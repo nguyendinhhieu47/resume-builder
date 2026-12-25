@@ -6,14 +6,14 @@
     "saveStatus": {
       "saving": "저장 중",
       "saved": "저장됨",
-      "local": "이 기기에만 저장됨",
+      "local": "{place, select, tab {이 탭에만 저장됨} other {이 기기에만 저장됨}}",
       "error": "저장되지 않음",
       "session": "세션 종료, 저장되지 않음"
     },
     "moreExportFormats": "다른 형식",
     "exportWord": "Word 다운로드 (.doc)",
     "exportMarkdown": "Markdown 다운로드 (.md)",
-    "exportJson": "JSON 다운로드",
+    "exportJson": "JSON 다운로드 (숨긴 항목 포함)",
     "printPdf": "이력서 인쇄",
     "backTitle": "문서로 돌아가기",
     "connectAgent": "AI Agent 연결",
@@ -49,6 +49,12 @@
     "untitled": "제목 없는 이력서",
     "loading": "이력서를 여는 중",
     "loadingPanel": "여는 중"
+  },
+  "missing": {
+    "title": "이 이력서를 열 수 없습니다",
+    "text": "삭제되었거나 연결에 문제가 있을 수 있습니다. 몇 분 뒤에 다시 시도해 주세요.",
+    "textSignedOut": "내 계정에 있는 이력서라면 로그인해서 열어 주세요. 삭제되었거나 연결에 문제가 있을 수도 있습니다.",
+    "signIn": "로그인"
   },
   "agent": {
     "updatedToast": "{client}에서 이력서를 업데이트했습니다.",
@@ -310,6 +316,7 @@
     "changeRemoved": "삭제",
     "nothingToApply": "이력서에 이미 있는 내용이라 적용할 것이 없습니다.",
     "cannotApply": "제안에 문제가 있어 적용할 수 없습니다. AI에게 다시 물어보세요.",
+    "hasExamples": "이 문장은 기본 규칙이 예문을 바탕으로 쓴 것입니다. [수치]를 실제 수치로 바꾸고, 사실과 다른 내용은 지워 주세요.",
     "jobPostAttached": "추가한 채용 공고도 함께 저장됩니다.",
     "undoPartly": "그 뒤에 고치거나 지운 부분은 그대로 둡니다. 원래 내용은 제안 카드에 있습니다.",
     "reworkedLeft": "AI가 추가하고 직접 고친 부분이라 이력서에 그대로 남아 있습니다.",
@@ -630,10 +637,14 @@
     "openExperience": "경력 열기",
     "lowActionVerbs": "행동 동사를 찾지 못한 항목 {count, plural, other {#}}개",
     "lowActionVerbsHint": "“개발”, “개선”, “주도”처럼 한 일을 나타내는 말을 넣으세요. 현재 {ratio}%의 항목에서 찾았습니다. 한 일이 이미 분명한 항목은 그대로 두세요.",
+    "lowActionVerbsPoints": "항목의 {ratio}%에서 찾았으니 이미 충분합니다. 모든 항목을 한 일로 시작하면 점수가 {points}점 오릅니다.",
     "lowMetrics": "수치를 찾지 못한 항목 {count, plural, other {#}}개",
     "lowMetricsHint": "비율, 매출, 인원, 시간 등 실제 수치를 넣으세요. 현재 {ratio}%의 항목에서 찾았습니다.",
+    "lowMetricsPoints": "항목의 {ratio}%에서 찾았으니 이미 충분합니다. 모든 항목에 실제 수치가 있으면 점수가 {points}점 오릅니다.",
     "lowSkills": "기술 항목이 적습니다",
     "lowSkillsHint": "다룰 수 있는 도구, 전문 기술, 언어를 추가하세요.",
+    "moreSkills": "기술이나 언어를 {count, plural, other {#}}개 더 넣을 수 있음",
+    "moreSkillsHint": "실제로 다룰 수 있는 것만 넣으세요. 모두 채우면 점수가 {points}점 오릅니다.",
     "missingSummary": "자기소개 요약이 없습니다",
     "missingSummaryHint": "경험과 원하는 일을 2~3문장으로 적으세요.",
     "missingKeywords": "채용 공고의 키워드 {count, plural, other {#}}개가 없습니다",

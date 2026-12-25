@@ -21,6 +21,7 @@ const read = (scope: WorkspaceScope, key: string) => readScopeJson<LetterDraft |
 
 interface DraftInfo extends Pick<LetterDraft, 'basedOn' | 'cameFrom' | 'pendingWrites' | 'chosenUnsentId'> {
   pending: boolean;
+  unreached?: boolean;
   savedAt?: string;
 }
 

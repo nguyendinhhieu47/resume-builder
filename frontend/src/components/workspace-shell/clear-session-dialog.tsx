@@ -42,6 +42,7 @@ export function ClearSessionDialog({ isOpen, onOpenChange, onConfirm }: ClearSes
       isOpen={isOpen}
       onOpenChange={changeOpen}
       closeLabel={t('close')}
+      isCloseDisabled={isClearing}
       actions={
         <>
           <Button variant="text" isDisabled={isClearing} onPress={() => onOpenChange(false)}>

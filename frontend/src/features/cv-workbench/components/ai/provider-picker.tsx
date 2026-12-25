@@ -9,7 +9,7 @@ import { Radio, RadioGroup } from '@/components/radio-group';
 import { TextField } from '@/components/text-field';
 import type { AiProvider } from '@/contracts/ai.contract';
 
-import { PROVIDER_FIELDS, type AiSettings, type AiSettingsChange } from '../../lib/ai-settings';
+import { PROVIDER_FIELDS, type AiSettings, type AiSettingsChange } from '@/lib/ai/ai-settings';
 import styles from './provider-picker.module.css';
 
 const PROVIDERS = [

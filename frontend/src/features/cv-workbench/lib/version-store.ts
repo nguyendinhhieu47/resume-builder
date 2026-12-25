@@ -4,6 +4,7 @@
  */
 
 import type { CvVersionSnapshot } from '@/contracts/cv.contract';
+import { completeCvContent } from '../../../lib/workspace/complete-content.ts';
 import {
   MAX_VERSION_SNAPSHOTS,
   WORKSPACE_KEYS,
@@ -29,7 +30,9 @@ function isVersionSnapshot(value: unknown): value is CvVersionSnapshot {
 
 function readList(baseKey: string, scope: WorkspaceScope): CvVersionSnapshot[] {
   const parsed = readScopeJson<unknown>(scope, baseKey, null);
-  return Array.isArray(parsed) ? parsed.filter(isVersionSnapshot) : [];
+  const versions = Array.isArray(parsed) ? parsed.filter(isVersionSnapshot) : [];
+  // One can be brought back, so it has to be whole like a CV that is opened.
+  return versions.map((version) => ({ ...version, content: completeCvContent(version.content) }));
 }
 
 const versionsKey = (docId: string) => documentScopedKey(WORKSPACE_KEYS.documentVersions, docId);

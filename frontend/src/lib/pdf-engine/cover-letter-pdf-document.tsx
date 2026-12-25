@@ -59,7 +59,8 @@ export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: Cov
 
   return (
     <Document
-      title={letter.title || 'Cover Letter'}
+      // Not the name the letter has in EzCV: whoever gets the file can read this.
+      title={c.subject || c.sender.fullName || 'Cover Letter'}
       author={c.sender.fullName || 'Candidate'}
       creator="EzCV by Kassa"
       tagged

@@ -11,7 +11,7 @@ import { snackbars } from '@/components/snackbar';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 
-import { downloadTypstPdf, exportCvJson, exportCvMarkdown, exportCvWordDoc } from '../lib/export-utils';
+import { downloadCvPdf, exportCvJson, exportCvMarkdown, exportCvWordDoc } from '../lib/export-utils';
 import styles from './export-menu.module.css';
 
 export interface CvExports {
@@ -25,12 +25,13 @@ export interface CvExports {
 export function useCvExports(cv: CvDetail): CvExports {
   const t = useTranslations('workbench.toolbar');
   const locale = useLocale();
+  const labels = cvPdfLabels(cv, locale);
   const [isPdfLoading, setPdfLoading] = useState(false);
 
   const downloadPdf = async () => {
     setPdfLoading(true);
     try {
-      await downloadTypstPdf(cv, cvPdfLabels(cv, locale));
+      await downloadCvPdf(cv, labels);
     } catch (error) {
       console.error('[CvExports] The PDF could not be made:', error);
       snackbars.add({ text: t('pdfFallbackToast'), closeLabel: t('close') });
@@ -44,8 +45,8 @@ export function useCvExports(cv: CvDetail): CvExports {
     isPdfLoading,
     downloadPdf,
     formats: [
-      { id: 'word', label: t('exportWord'), icon: <FileText />, onAction: () => exportCvWordDoc(cv) },
-      { id: 'markdown', label: t('exportMarkdown'), icon: <FileType2 />, onAction: () => exportCvMarkdown(cv) },
+      { id: 'word', label: t('exportWord'), icon: <FileText />, onAction: () => exportCvWordDoc(cv, labels) },
+      { id: 'markdown', label: t('exportMarkdown'), icon: <FileType2 />, onAction: () => exportCvMarkdown(cv, labels) },
       { id: 'json', label: t('exportJson'), icon: <FileCode2 />, onAction: () => exportCvJson(cv) },
       { id: 'print', label: t('printPdf'), icon: <Printer />, onAction: () => window.print() },
     ],

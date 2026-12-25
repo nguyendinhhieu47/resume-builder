@@ -6,6 +6,7 @@
 import type { DesignConfig } from '../../contracts/cv.contract.ts';
 import type { AppLocale } from '../../i18n/locales.ts';
 import {
+  cleanText,
   CvImportError,
   detectCvLanguage,
   mapFluency,
@@ -39,7 +40,8 @@ function resolveDocLangFromDesign(
   return detectCvLanguage(rawText);
 }
 
-export function parseJsonResume(rawText: string, fallbackTitle?: string): ImportedCvDraft {
+export function parseJsonResume(rawText: string, rawFallbackTitle?: string): ImportedCvDraft {
+  const fallbackTitle = rawFallbackTitle && cleanText(rawFallbackTitle);
   const trimmed = rawText.trim();
   if (!trimmed) {
     throw new CvImportError('EMPTY_TEXT', 'JSON input is empty');
@@ -47,7 +49,7 @@ export function parseJsonResume(rawText: string, fallbackTitle?: string): Import
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(trimmed);
+    parsed = JSON.parse(trimmed, (_key, value: unknown) => (typeof value === 'string' ? cleanText(value) : value));
   } catch {
     throw new CvImportError('INVALID_JSON', 'Invalid JSON syntax');
   }

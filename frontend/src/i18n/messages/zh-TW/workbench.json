@@ -6,14 +6,14 @@
     "saveStatus": {
       "saving": "儲存中",
       "saved": "已儲存",
-      "local": "僅儲存在此裝置",
+      "local": "{place, select, tab {僅儲存在此分頁} other {僅儲存在此裝置}}",
       "error": "未儲存",
       "session": "工作階段已結束，未儲存"
     },
     "moreExportFormats": "其他格式",
     "exportWord": "下載 Word (.doc)",
     "exportMarkdown": "下載 Markdown (.md)",
-    "exportJson": "下載 JSON",
+    "exportJson": "下載 JSON（含已隱藏的內容）",
     "printPdf": "列印履歷",
     "backTitle": "返回文件",
     "connectAgent": "連接 AI Agent",
@@ -49,6 +49,12 @@
     "untitled": "未命名的履歷",
     "loading": "正在開啟履歷",
     "loadingPanel": "正在開啟"
+  },
+  "missing": {
+    "title": "無法開啟這份履歷",
+    "text": "它可能已被刪除，或是網路連線有問題。請過幾分鐘再試。",
+    "textSignedOut": "如果這份履歷在您的帳號中，請登入後開啟。它也可能已被刪除，或是網路連線有問題。",
+    "signIn": "登入"
   },
   "agent": {
     "updatedToast": "{client} 更新了您的履歷。",
@@ -310,6 +316,7 @@
     "changeRemoved": "刪除",
     "nothingToApply": "履歷中已有這些內容，不需套用。",
     "cannotApply": "此建議有誤，無法套用。請重新詢問 AI。",
+    "hasExamples": "這句話由內建規則依範例寫成。請把 [數字] 換成您的真實數據，並刪去與您不符的內容。",
     "jobPostAttached": "您加入的徵才資訊會一併儲存。",
     "undoPartly": "之後修改或刪除的部分維持不變。原文保留在建議卡片上。",
     "reworkedLeft": "這部分由 AI 新增並經您修改，因此仍保留在履歷中。",
@@ -630,10 +637,14 @@
     "openExperience": "開啟工作經歷",
     "lowActionVerbs": "{count, plural, other {#}} 條說明中未辨識到行動動詞",
     "lowActionVerbsHint": "以「主導」「開發」「優化」等動詞說明你做了什麼。目前在 {ratio}% 的說明中辨識到。已經寫清楚的說明可以保留。",
+    "lowActionVerbsPoints": "{ratio}% 的說明已辨識出行動動詞，已經不錯。如果每條都以你做過的事開頭，分數會再增加 {points}。",
     "lowMetrics": "{count, plural, other {#}} 條說明中未辨識到數據",
     "lowMetricsHint": "加入真實數字，如百分比、營收、人數、時間。目前在 {ratio}% 的說明中辨識到。",
+    "lowMetricsPoints": "{ratio}% 的說明已辨識出數據，已經不錯。如果每條都有真實數據，分數會再增加 {points}。",
     "lowSkills": "技能較少",
     "lowSkillsHint": "補充你熟悉的工具、專業技能和語言。",
+    "moreSkills": "還可以補充 {count, plural, other {#}} 項技能或語言",
+    "moreSkillsHint": "只填寫你真正會用的。補足後分數會增加 {points}。",
     "missingSummary": "還沒有個人簡介",
     "missingSummaryHint": "用 2–3 句話介紹你的經驗和求職方向。",
     "missingKeywords": "缺少職缺內容中的 {count, plural, other {#}} 個關鍵字",

@@ -1,10 +1,10 @@
 /**
  * @file ai-settings.ts
- * @description Which AI answers. The key itself lives in memory only (`lib/ai/byok-key-store`).
+ * @description Which AI answers. The key itself lives in memory only (`byok-key-store`).
  */
 
-import type { AiProvider } from '../../../contracts/ai.contract.ts';
-import { stripPersistedApiKey } from '../../../lib/ai/byok-key-store.ts';
+import type { AiProvider } from '../../contracts/ai.contract.ts';
+import { stripPersistedApiKey } from './byok-key-store.ts';
 
 interface ProviderChoice {
   model: string;
@@ -47,7 +47,7 @@ export function changeAiSettings(
 /** What may be stored in the browser: everything but the key. */
 export const storedAiSettings = (settings: AiSettings) => stripPersistedApiKey(settings);
 
-/** What a question carries: only what the picker shows for this provider. */
+/** What a request carries: only what the picker shows for this provider. */
 export function requestSettings({ provider, apiKey, model, baseUrl }: AiSettings) {
   const fields = PROVIDER_FIELDS[provider];
   return {

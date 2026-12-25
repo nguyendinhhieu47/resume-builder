@@ -13,9 +13,10 @@ import { fetchServerDocument, saveDocumentScore, saveWorkspaceDocument } from '@
 import { refreshLocalDocument } from '@/lib/workspace/local-documents';
 import { serverUpdatedAtOf } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
+import { isTabOnly } from '@/lib/workspace/tab-only';
 import { hasActiveClientSession, NO_DESIGN, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { checkAuthor } from '@/lib/workspace/work-owner';
-import { documentFingerprint, type WriteLog } from './document-sync';
+import { documentFingerprint, isNewerTimestamp, type WriteLog } from './document-sync';
 import { hasPlaceForDrafts, settleStoredDraft } from './draft-store';
 import { resolveSaveOutcome, type SaveOutcome } from './save-outcome';
 import type { SaveSession } from './save-session';
@@ -30,13 +31,12 @@ export interface CvSaverDeps {
   noteServerVersion: (updatedAt: string | null) => void;
   followDocumentMove: () => void;
   adoptDocumentId: (id: string, serverUpdatedAt: string | null) => void;
-  markLoaded: () => void;
-  /** Shows the CV as it was found on the server. */
-  hydrate: (cv: CvDetail) => void;
   /** An edit was made that no save has sent. */
   markUnsaved: () => void;
   /** Somebody else changed the CV: the person chooses. */
   askAboutVersion: (latest: StoredDocumentRecord) => void;
+  /** Whether the CV was in the trash when the server or this browser last said. */
+  noteTrash: (isTrashed: boolean) => void;
 }
 
 /** Only `status` matters of an error; without one no answer came. */
@@ -69,8 +69,9 @@ export function createCvSaver(deps: CvSaverDeps) {
     }
     const conflict = refused(409, stored);
     if (!conflict.conflict) return conflict;
+    deps.noteTrash(Boolean(latest.deletedAt));
     const current = session.cv;
-    const fingerprint = documentFingerprint(toCvDetail(latest, current));
+    const fingerprint = documentFingerprint(toCvDetail(latest));
     if (writeLog.has(fingerprint) || fingerprint === documentFingerprint(current)) {
       noteServerVersion(latest.updatedAt);
       return { ...conflict, conflict: false, autoRetry: true, resend: true };
@@ -83,41 +84,39 @@ export function createCvSaver(deps: CvSaverDeps) {
   const takeServerVersion = (record: StoredDocumentRecord): CvDetail => {
     refreshLocalDocument(record);
     noteServerVersion(record.updatedAt);
-    const stored = toCvDetail(record, session.cv);
+    session.isUnreached = false;
+    const stored = toCvDetail(record);
     writeLog.opened(documentFingerprint(stored));
     return normalizeLegacyPersonalLinks(stored);
   };
 
-  /** The document never loaded: get it first, and let the user choose if they typed meanwhile. */
-  const loadMissingDocument = async (docId: string): Promise<SaveOutcome> => {
-    let latest: StoredDocumentRecord;
-    try {
-      latest = await fetchServerDocument(docId);
-    } catch (err) {
-      return refused(statusOf(err), false);
-    }
-    if (!isAuthorHere()) return refused(401, false);
-    if (session.dirty) {
-      // Still marked as not loaded: until the user chooses, nothing may replace the stored CV.
-      deps.askAboutVersion(latest);
-      return refused(409, false);
-    }
-    deps.markLoaded();
-    deps.hydrate(takeServerVersion(latest));
-    return resolveSaveOutcome({ savedOnServer: true, hasSession: true, httpStatus: null, stored: false });
+  /**
+   * For a tab that is shown again: the version another one saved meanwhile, when nothing here is
+   * unsent. Null when there is nothing else to show.
+   */
+  const newerVersion = async (): Promise<CvDetail | null> => {
+    const { documentId } = session;
+    const isIdle = () =>
+      session.hydrated && !session.dirty && session.cv !== session.clearedCv && session.documentId === documentId && isAuthorHere();
+    if (!documentId || !isIdle() || !hasActiveClientSession()) return null;
+    const record = await fetchServerDocument(documentId).catch(() => null);
+    if (!record || !isIdle() || !isNewerTimestamp(record.updatedAt, session.serverUpdatedAt)) return null;
+    deps.noteTrash(Boolean(record.deletedAt));
+    const isSame = documentFingerprint(toCvDetail(record)) === documentFingerprint(session.cv);
+    const next = takeServerVersion(record);
+    return isSame ? null : next;
   };
 
   /** The document that got a score from here, with an edit or alone. */
   let scoredDocumentId: string | null = null;
 
-  const send = async (snapshot: CvDetail, opts: { keepalive: boolean }): Promise<SaveOutcome> => {
+  const sendNow = async (snapshot: CvDetail, opts: { keepalive: boolean }): Promise<SaveOutcome> => {
     const { documentId: docId, owner: author } = session;
     if (!isAuthorHere()) return refused(401, writeMirror(snapshot));
     if (!docId) {
       const stored = writeMirror(snapshot);
       return resolveSaveOutcome({ savedOnServer: false, hasSession: false, httpStatus: null, stored });
     }
-    if (session.loadFailed) return loadMissingDocument(docId);
 
     const fingerprint = documentFingerprint(snapshot);
     writeLog.sent(fingerprint);
@@ -143,6 +142,7 @@ export function createCvSaver(deps: CvSaverDeps) {
         keepalive: opts.keepalive && buildUnloadPatch(patch) !== null,
       });
       if (result.documentId !== docId) deps.followDocumentMove();
+      if (result.document) deps.noteTrash(Boolean(result.document.deletedAt));
       if (result.source === 'server') {
         const updatedAt = result.document?.updatedAt ?? null;
         writeLog.confirmed(fingerprint);
@@ -157,7 +157,9 @@ export function createCvSaver(deps: CvSaverDeps) {
       else writeLog.refused(fingerprint);
       const stored = keepCopy() || result.stored;
       if (!isAuthorHere()) return refused(401, stored);
-      return resolveSaveOutcome({ ...result, savedOnServer: false, stored });
+      // Without a session the browser is where the CV lives, unless that is only this tab.
+      const hasSession = result.hasSession || isTabOnly(author.scope());
+      return resolveSaveOutcome({ ...result, savedOnServer: false, hasSession, stored });
     } catch (err) {
       const httpStatus = statusOf(err);
       if (httpStatus === null) writeLog.lost(fingerprint);
@@ -170,6 +172,17 @@ export function createCvSaver(deps: CvSaverDeps) {
       }
       return refused(httpStatus, stored);
     }
+  };
+
+  const send: typeof sendNow = async (snapshot, opts) => {
+    session.sendingSince ??= Date.now();
+    const outcome = await sendNow(snapshot, opts);
+    session.sendingSince = null;
+    const wasUnreached = session.isUnreached;
+    session.isUnreached = outcome.status !== 'saved';
+    // The draft says so too: it is all that is left of the edit when the editor is gone.
+    if (session.isUnreached && !wasUnreached && isTabOnly(session.owner.scope())) writeMirror(session.cv);
+    return outcome;
   };
 
   /** The id of the open CV as a document, which is created when it is not one yet. */
@@ -189,7 +202,7 @@ export function createCvSaver(deps: CvSaverDeps) {
       designConfig: created.designConfig,
       content: created.content,
     });
-    if (!record.localEdit) writeLog.opened(documentFingerprint(toCvDetail(record, created)));
+    if (!record.localEdit) writeLog.opened(documentFingerprint(toCvDetail(record)));
     deps.adoptDocumentId(record.id, serverUpdatedAtOf(record));
     // An edit made meanwhile was only kept as a draft: there was no document to save it to.
     if (session.cv !== created) deps.markUnsaved();
@@ -202,7 +215,7 @@ export function createCvSaver(deps: CvSaverDeps) {
    */
   const saveScore = async (stored: number | null): Promise<void> => {
     const { documentId, serverUpdatedAt, atsScore } = session;
-    const isSettled = session.hydrated && !session.loadFailed && !session.dirty && session.atsScoredCv === session.cv;
+    const isSettled = session.hydrated && !session.dirty && session.atsScoredCv === session.cv;
     if (!documentId || !serverUpdatedAt || !isSettled || stored !== null || scoredDocumentId === documentId) return;
     if (!isAuthorHere() || !hasActiveClientSession()) return;
     const updatedAt = await saveDocumentScore(documentId, atsScore, serverUpdatedAt).catch(() => null);
@@ -211,7 +224,7 @@ export function createCvSaver(deps: CvSaverDeps) {
     if (session.documentId === documentId) noteServerVersion(updatedAt);
   };
 
-  return { send, ensurePersisted, saveScore, takeServerVersion };
+  return { send, ensurePersisted, saveScore, takeServerVersion, newerVersion };
 }
 
 export type CvSaver = ReturnType<typeof createCvSaver>;

@@ -474,3 +474,27 @@ Product manager with 4 years in fintech.`);
   assert.equal(review.missingContact, false);
   assert.deepEqual(review.notImported, ['Published 3 whitepapers on Open Banking in 2024.']);
 });
+
+test('an import has no characters that the database refuses', () => {
+  const nul = String.fromCharCode(0);
+  const bad = (text: string) => text.includes(nul) || !text.isWellFormed();
+  const fromText = parseResumeText(
+    `Nguyễn Văn A\nKế toán\na@b.co\n\nSUMMARY\nBuilt e${nul}cient systems \ud83d for ten years in the bank sector 😀.\n\nEXPERIENCE\nAcme — Engineer\n01/2020 - 05/2022\n- Wrote so${nul}ware for the team`,
+    { sourceFormat: 'pdf', fallbackTitle: `CV${nul}` },
+  );
+  const fromJson = parseJsonResume(
+    JSON.stringify({ basics: { name: `A${nul}n`, summary: 'x\ud83d 😀' }, work: [{ name: 'Acme', highlights: [`a${nul}b`] }] }),
+    `Tệp${nul}`,
+  );
+  const native = parseJsonResume(
+    JSON.stringify({ title: `CV${nul}`, designConfig: { sectionTitles: { skills: `K${nul}n` } }, content: { personalInfo: { fullName: `B${nul}` } } }),
+  );
+  for (const draft of [fromText, fromJson, native]) {
+    const texts: string[] = [];
+    JSON.stringify(draft, (_key, value) => (typeof value === 'string' ? (texts.push(value), value) : value));
+    assert.deepEqual(texts.filter(bad), []);
+  }
+  assert.equal(fromJson.content.personalInfo.fullName, 'An');
+  assert.equal(fromJson.content.personalInfo.summary?.includes('😀'), true, 'a whole emoji stays');
+  assert.ok(JSON.stringify(fromText.content).includes('ecient systems'));
+});

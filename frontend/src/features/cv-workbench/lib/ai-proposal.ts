@@ -20,6 +20,8 @@ import { RESUME_TEMPLATES } from './templates.ts';
 export { undoProposal, undoRecord } from './proposal-undo.ts';
 
 export interface ChatProposal extends AiProposedChange {
+  /** It has gaps where the built-in rules made figures up; see example-figures.ts. */
+  hasExamples?: boolean;
   /** One record for every time it was applied, the last one at the end. */
   undos?: ProposalUndo[];
 }

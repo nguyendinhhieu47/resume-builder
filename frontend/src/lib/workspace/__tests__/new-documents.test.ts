@@ -8,6 +8,7 @@ import { offline, stubServer } from './stub-server.ts';
 resolveSourceImports();
 const repo = await import('../../workspace-store.ts');
 const storage = await import('../storage.ts');
+const { takeRefusedDocuments } = await import('../new-documents.ts');
 const { noteGuestChoice, settleGuestWork } = await import('../guest-handover.ts');
 const { continueAsGuest } = await import('../../auth/ended-session.ts');
 const { ensureSession } = await import('../../auth/ensure-session.ts');
@@ -346,4 +347,52 @@ test('a save is not done while the server has another text than the one saved', 
   const saved = await saving;
   assert.deepEqual([saved.source, nameOf(saved.document)], ['server', 'Sửa rồi']);
   assert.deepEqual(server.active(GUEST.id).map(nameOf), ['Sửa rồi']);
+});
+
+/** Three CVs made without a connection; the server's answer for the second is not a yes. */
+async function threeWaiting(t: TestContext) {
+  const { browser, server } = setUp(t);
+  server.signIn(ANN);
+  server.before = offline;
+  for (const title of ['một', 'hai', 'ba']) await make(title);
+  const posted: string[] = [];
+  const respond = browser.respond;
+  const refuseSecond = (answer: () => { status: number; body?: unknown }) => {
+    server.before = null;
+    posted.length = 0;
+    browser.respond = (method, path, body, key) => {
+      const { title } = body as { title?: string };
+      if (method === 'POST' && title) posted.push(title);
+      return method === 'POST' && title === 'hai' ? answer() : respond(method, path, body, key);
+    };
+  };
+  return { server, posted, refuseSecond, sent: () => titles(server.active('ann')) };
+}
+
+test('one document the server fails at does not hold up the others, and is told about once', async (t) => {
+  const { posted, refuseSecond, sent } = await threeWaiting(t);
+  takeRefusedDocuments();
+  refuseSecond(() => ({ status: 500 }));
+  assert.deepEqual(titles(await repo.fetchWorkspaceDocuments()), ['ba', 'hai', 'một']);
+  assert.deepEqual(sent(), ['ba', 'một']);
+  assert.ok(posted.includes('hai'));
+  assert.deepEqual(titles(takeRefusedDocuments()), ['hai']);
+  await repo.fetchWorkspaceDocuments();
+  assert.deepEqual(takeRefusedDocuments(), [], 'the next list does not say it again');
+  // It goes through after all: nothing is left to tell.
+  refuseSecond(() => ({ status: 422 }));
+  await repo.fetchWorkspaceDocuments();
+  assert.deepEqual(takeRefusedDocuments(), []);
+});
+
+test('no document is tried after the server is out of reach, or does not know the person', async (t) => {
+  for (const answer of [offline, () => ({ status: 429 }), () => ({ status: 502 }), () => ({ status: 503 }), () => ({ status: 504 })]) {
+    const { posted, refuseSecond, sent } = await threeWaiting(t);
+    refuseSecond(answer);
+    await repo.fetchWorkspaceDocuments();
+    assert.equal(new Set(posted).size < 3, true, 'it stopped there');
+    assert.equal(sent().length < 2, true);
+    assert.deepEqual(takeRefusedDocuments(), []);
+    storage.clearAllWorkspaceClientData();
+  }
 });

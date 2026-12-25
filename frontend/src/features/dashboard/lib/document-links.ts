@@ -3,8 +3,8 @@ import type { StoredDocumentRecord } from '@/lib/workspace/types';
 type Doc = Pick<StoredDocumentRecord, 'id' | 'docType'>;
 
 /**
- * `checkScore` opens the résumé on its ATS check. That shows a score but does not store it: the
- * document stays unscored here until the builder saves one.
+ * `checkScore` opens the résumé on its check. The builder stores the score it shows there, so the
+ * document has one here from then on.
  */
 export function editorHref({ id, docType }: Doc, { checkScore = false } = {}): string {
   const query = `id=${encodeURIComponent(id)}`;

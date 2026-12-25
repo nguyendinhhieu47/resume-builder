@@ -247,7 +247,7 @@ export const ARTICLES_EN: Article[] = [
 
       <div class="schematic-callout">
         <div class="schematic-callout__label">IN EZCV</div>
-        Paste the job posting into the ATS analyzer to see which keywords you already cover and which are missing. Use "Duplicate" to make a version for each role, and attach the resume you sent to the application in the Job Tracker.
+        Paste the job posting under "Compare with JD" in the "Check" panel to see which keywords you already cover and which are missing. Use "Duplicate" to make a version for each role, and attach the resume you sent to the application on the "Applications" page.
       </div>
     `,
   },

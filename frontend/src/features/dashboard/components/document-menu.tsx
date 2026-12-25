@@ -18,7 +18,7 @@ import { IconButton } from '@/components/icon-button';
 import { MenuButton, type MenuEntry } from '@/components/menu';
 import { snackbars } from '@/components/snackbar';
 import { downloadStoredDocumentPdf } from '@/lib/pdf-engine/pdf-thumbnail';
-import type { StoredDocumentRecord } from '@/lib/workspace-store';
+import { withWholeContent, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { useNotify } from '../hooks/use-notify';
 import { editorHref, publicPath } from '../lib/document-links';
@@ -53,7 +53,7 @@ export function DocumentMenu({ doc, isBusy, actions }: DocumentMenuProps) {
     setDownloading(true);
     const pending = notify(t('pdfPending'));
     try {
-      await downloadStoredDocumentPdf(doc, locale);
+      await downloadStoredDocumentPdf(withWholeContent(doc), locale);
     } catch {
       notify(t('pdfFailed'));
     } finally {

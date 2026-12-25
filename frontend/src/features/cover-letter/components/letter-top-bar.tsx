@@ -7,6 +7,8 @@ import { Button } from '@/components/button';
 import { EditorTopBar, SaveStatus, type EditorBack } from '@/components/editor-shell';
 import { IconButton } from '@/components/icon-button';
 import { MenuButton, type MenuEntry } from '@/components/menu';
+import { workPlace } from '@/lib/workspace/tab-only';
+import { TITLE_MAX } from '@/lib/workspace/types';
 
 import type { LetterSaveState } from '../hooks/use-cover-letter';
 import type { LetterExports } from '../hooks/use-letter-exports';
@@ -72,6 +74,7 @@ export function LetterTopBar({
             title={title}
             aria-label={t('titleAria')}
             autoComplete="off"
+            maxLength={TITLE_MAX}
             onChange={(event) => onTitleChange(event.target.value)}
             onBlur={() => {
               if (!title.trim()) onTitleChange(t('defaultTitle'));
@@ -85,7 +88,7 @@ export function LetterTopBar({
         ) : (
           <SaveStatus
             state={isProblem ? 'error' : saveState}
-            label={t(isProblem ? (saveState === 'signed-out' ? 'saveSignedOut' : 'saveError') : saveState)}
+            label={t(isProblem ? (saveState === 'signed-out' ? 'saveSignedOut' : 'saveError') : saveState, { place: workPlace() })}
             retryLabel={t(isProblem ? SOLUTION_KEYS[saveState] : 'retry')}
             onRetry={onSolveSave}
           />
