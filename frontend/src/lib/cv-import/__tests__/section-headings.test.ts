@@ -185,3 +185,9 @@ Bơi lội`;
   assert.deepEqual(content.experience.map(({ position, company }) => [position, company]),
     [['Kế toán trưởng', 'Công ty Cổ phần Sao Mai'], ['Kế toán viên', 'Công ty Cổ phần Sao Mai'], ['Phụ kho', 'Cửa hàng Lá Xanh']]);
 });
+
+it('the words for a summary that English CVs use', () => {
+  for (const line of ['Professional Profile', 'CAREER PROFILE', 'Profile Summary', 'Career Overview', 'Professional Overview', 'About Myself']) {
+    assert.equal(detectHeading(line), 'summary', line);
+  }
+});

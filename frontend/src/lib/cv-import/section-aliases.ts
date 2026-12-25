@@ -28,7 +28,7 @@ const ALIASES: Record<SectionKind, readonly string[]> = {
     '연락처|인적사항|개인정보|기본정보',
   ],
   summary: [
-    'summary|professional summary|executive summary|profile|about|about me|personal profile|personal details & summary|career summary|summary of qualifications|personal statement|personal summary|who i am',
+    'summary|professional summary|executive summary|profile|about|about me|personal profile|personal details & summary|career summary|summary of qualifications|personal statement|personal summary|who i am|professional profile|career profile|profile summary|career overview|professional overview|about myself',
     'tóm tắt|tóm tắt bản thân|giới thiệu|giới thiệu bản thân|tóm tắt nghề nghiệp|tổng quan|giới thiệu về bản thân|giới thiệu chung|sơ lược bản thân|sơ lược|đôi nét về bản thân|đôi nét về tôi|về tôi|về bản thân|tóm lược|tóm tắt chuyên môn|tóm tắt hồ sơ',
     '个人简介|个人总结|自我评价|簡介|個人簡介|自我介紹|自己pr|職務要約|自我介绍|个人概述|个人优势|關於我|個人優勢|自傳|自己紹介|職務概要',
     'プロフィール',
