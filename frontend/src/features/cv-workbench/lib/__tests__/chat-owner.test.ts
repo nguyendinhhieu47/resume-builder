@@ -164,6 +164,18 @@ test('moving a chat needs no room for two copies', async (t) => {
   assert.deepEqual([loadChat('mẫu').length, loadChat('id mới').length], [0, 2]);
 });
 
+test('originals that had to make room in the browser stay in the open chat', async (t) => {
+  setUp(t, ANN);
+  const session = chatSession('cv', createWorkOwner());
+  await ask(session, 'hỏi');
+  const undo = { before: {}, after: {}, order: 1 };
+  const applied = { id: 'p', kind: 'patch_content' as const, toolName: 'x', summary: '', payload: {}, status: 'applied' as const, undos: [undo] };
+  session.edit((messages) => messages.map((m) => (m.role === 'assistant' ? { ...m, proposals: [applied] } : m)));
+  storage.removeScopedKey(storage.WORKSPACE_KEYS.aiChatHistory);
+  session.refresh();
+  assert.deepEqual(session.getState().messages[1].proposals, [applied]);
+});
+
 const read = async (body: object, owner: ReturnType<typeof createWorkOwner>) => {
   const events: AiChatEvent[] = [];
   for await (const event of openChatReply(body, new AbortController().signal, owner)) events.push(event);

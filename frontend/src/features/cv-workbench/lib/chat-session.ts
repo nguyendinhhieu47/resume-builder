@@ -7,6 +7,7 @@
 
 import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
+import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
 import { registerWorkspaceCleanupHook, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 import type { WorkOwner } from '../../../lib/workspace/work-owner.ts';
 import type { ChatProposal } from './ai-proposal.ts';
@@ -128,8 +129,10 @@ export class ChatSession {
     const scope = this.owner.scope();
     const { messages } = this.state;
     let stored = loadChat(this.key, scope);
-    if (scope.prefix !== this.scope.prefix || scope.storage !== this.scope.storage) {
-      // The guest's work was kept in an account: what this tab has may not have got there.
+    // The guest's work was kept in an account, and what this tab has may not have got there.
+    const isElsewhere = scope.prefix !== this.scope.prefix || scope.storage !== this.scope.storage;
+    // Or the stored chat had to make room for a document.
+    if (isElsewhere || messages.some((m) => holdsOriginal(m) && !stored.some(({ id }) => id === m.id))) {
       stored = [...stored.filter(({ id }) => !messages.some((m) => m.id === id)), ...messages];
       this.scope = scope;
     }
