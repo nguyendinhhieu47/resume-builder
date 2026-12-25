@@ -33,7 +33,7 @@ export function exportCoverLetterMarkdown(letter: CoverLetterDetail): void {
     '',
     c.date,
     '',
-    `**${c.recipient.name}**`,
+    c.recipient.name && `**${c.recipient.name}**`,
     c.recipient.title,
     c.recipient.company,
     c.recipient.address,
@@ -64,7 +64,7 @@ export function exportCoverLetterWord(letter: CoverLetterDetail): void {
     <h1>${escapeHtml(c.sender.fullName)}</h1>
     <div class="sub">${[c.sender.title, c.sender.email, c.sender.phone, c.sender.location].filter(Boolean).map(escapeHtml).join(' | ')}</div>
     <p>${escapeHtml(c.date)}</p>
-    <p><strong>${escapeHtml(c.recipient.name)}</strong><br/>${escapeHtml(c.recipient.title)}<br/>${escapeHtml(c.recipient.company)}<br/>${escapeHtml(c.recipient.address)}</p>
+    <p>${[c.recipient.name && `<strong>${escapeHtml(c.recipient.name)}</strong>`, ...[c.recipient.title, c.recipient.company, c.recipient.address].map(escapeHtml)].filter(Boolean).join('<br/>')}</p>
     ${c.subject ? `<p><strong>RE: ${escapeHtml(c.subject)}</strong></p>` : ''}
     <p>${escapeHtml(c.greeting)}</p>
     ${c.paragraphs.map((p) => `<p>${escapeHtml(p)}</p>`).join('')}

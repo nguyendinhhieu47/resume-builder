@@ -9,7 +9,6 @@ import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import {
   clearWorkspaceFor,
-  createDefaultCoverLetterContent,
   createWorkspaceDocument,
   fetchWorkspaceDocuments,
   type StoredDocumentRecord,
@@ -23,6 +22,7 @@ import { createDocumentChanger, type ChangeResult } from '../lib/document-change
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
 import { readServerDocument, sendChange } from '../lib/send-change';
+import { newLetterContent } from '../lib/new-letter';
 import { mirrorServerDocument } from '../lib/server-document';
 import { withServerDocument, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
@@ -67,6 +67,7 @@ const isElsewhere = (owner: WorkOwner | null) => {
 export function useDashboardDocuments(onOwnerChange: () => void) {
   const t = useTranslations('workspace.dashboard');
   const tWorkspace = useTranslations('common.workspace');
+  const tLetter = useTranslations('workspace.coverLetter');
   const locale = useLocale();
   const router = useRouter();
   const notify = useNotify();
@@ -287,6 +288,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
 
   const createLetter = async (): Promise<void> => {
     const resume = active.find((doc) => doc.docType === 'resume');
+    const person = resume?.content && 'personalInfo' in resume.content ? resume.content.personalInfo : undefined;
     const make = async (owner: WorkOwner) => {
       // Before the link to the résumé, whose id this can change.
       await ensureSession();
@@ -297,7 +299,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
           templateId: resume?.templateId || 'harvard-ats-clean',
           linkedResumeId: resume ? resolveMigratedDocumentId(resume.id) : null,
           designConfig: resume?.designConfig,
-          content: createDefaultCoverLetterContent(),
+          content: newLetterContent(person, tLetter, locale),
         },
         owner,
       );

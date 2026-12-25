@@ -27,36 +27,23 @@ export function toCvDetail(doc: StoredDocumentRecord, fallback: CvDetail): CvDet
   };
 }
 
-export function createDefaultCoverLetterContent(seedCv?: CvDetail): CoverLetterContent {
-  const pi = seedCv?.content?.personalInfo;
+/** An empty letter, from `person` when there is one. Nothing in it is made up: it is stored as the person's own. */
+export function createDefaultCoverLetterContent(person: Partial<CvContent['personalInfo']> = {}): CoverLetterContent {
   return {
     sender: {
-      fullName: pi?.fullName || 'Alex Mercer',
-      title: pi?.title || 'Senior Software Engineer',
-      email: pi?.email || 'alex.mercer@example.com',
-      phone: pi?.phone || '+1 (555) 019-2834',
-      location: pi?.location || 'San Francisco, CA',
-      website: pi?.website || pi?.linkedin || '',
+      fullName: person.fullName || '',
+      title: person.title || '',
+      email: person.email || '',
+      phone: person.phone || '',
+      location: person.location || '',
+      website: person.website || person.linkedin || '',
     },
-    recipient: {
-      name: 'Hiring Manager',
-      title: 'Engineering Leadership',
-      company: 'Acme Technologies',
-      address: 'San Francisco, CA',
-    },
-    date: new Date().toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    }),
-    subject: 'Application for Senior Software Engineer',
-    greeting: 'Dear Hiring Manager,',
-    paragraphs: [
-      'I am writing to express my strong interest in joining Acme Technologies as a Senior Software Engineer. Over the past several years, I have architected and scaled distributed backend services, high-throughput APIs, and modern web applications with strict reliability targets.',
-      'In my recent role, I spearheaded core platform optimizations that reduced P95 API latency by 42% while mentoring cross-functional engineers and enforcing automated CI/CD quality gates. My hands-on experience with Go, TypeScript, Next.js, and PostgreSQL aligns closely with your technical stack.',
-      'I would welcome the opportunity to discuss how my background in scalable systems design and product-focused execution can contribute to your upcoming engineering initiatives. Thank you for your time and consideration.',
-    ],
-    signOff: 'Sincerely,',
+    recipient: { name: '', title: '', company: '', address: '' },
+    date: '',
+    subject: '',
+    greeting: '',
+    paragraphs: [''],
+    signOff: '',
   };
 }
 
