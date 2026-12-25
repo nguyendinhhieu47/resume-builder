@@ -4,8 +4,10 @@
  * from top to bottom.
  */
 
-import { detectHeading } from './section-headings.ts';
+import { isDateLine } from './date-range.ts';
+import { isPlace } from './line-kind.ts';
 import { textOfRow, toRows, type PositionedPdfSpan, type Row } from './pdf-rows.ts';
+import { detectHeading } from './section-headings.ts';
 
 const MIN_GAP = 12;
 const MIN_ROWS = 4;
@@ -26,10 +28,20 @@ function emptyStrips(spans: readonly PositionedPdfSpan[], pageWidth: number): nu
   return strips;
 }
 
+/** Dates and places at the side of the jobs, each at the height of its job: they are no column. */
+function areDatesBeside(rows: readonly Row[], others: readonly Row[]): boolean {
+  const beside = rows.filter((row) => {
+    const text = textOfRow(row);
+    return (isDateLine(text) || isPlace(text)) && others.some((other) => Math.abs(other[0].y - row[0].y) <= 3);
+  });
+  return beside.length > rows.length / 2;
+}
+
 function areColumns(left: readonly PositionedPdfSpan[], right: readonly PositionedPdfSpan[]): boolean {
   const total = left.length + right.length;
   if (total < 10 || Math.min(left.length, right.length) < total * 0.2) return false;
-  return toRows(left).length >= MIN_ROWS && toRows(right).length >= MIN_ROWS;
+  const [a, b] = [toRows(left), toRows(right)];
+  return a.length >= MIN_ROWS && b.length >= MIN_ROWS && !areDatesBeside(a, b) && !areDatesBeside(b, a);
 }
 
 /** The lines of a column before its first heading: the name of the person, or what goes on from the page before. */

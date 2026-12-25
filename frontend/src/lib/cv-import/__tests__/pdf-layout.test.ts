@@ -53,10 +53,10 @@ const jobs = (bullets: readonly string[]): Item[] => [
   { text: 'Content Writer', gap: 4 }, 'Blue Finch', 'Jun 2016 - Feb 2019', `• ${bullets[1]}`,
   head('EDUCATION'), 'University of Oregon', 'BA in Journalism', '2012 - 2016',
 ];
-const datesRight = (bullets: readonly string[]): Item[] => [
+const datesRight = (bullets: readonly string[], hasPlaces: boolean): Item[] => [
   ...NAME, 'maya@example.com | +1 415 555 0133', head('EXPERIENCE'),
-  { text: 'Marketing Manager', right: 'Mar 2019 – Present' }, { text: 'Northwind Traders' }, `• ${bullets[0]}`,
-  { text: 'Content Writer', right: 'Jun 2016 – Feb 2019' }, { text: 'Blue Finch' }, `• ${bullets[1]}`,
+  { text: 'Marketing Manager', right: 'Mar 2019 – Present' }, { text: 'Northwind Traders', right: hasPlaces ? 'Portland, OR' : undefined }, `• ${bullets[0]}`,
+  { text: 'Content Writer', right: 'Jun 2016 – Feb 2019' }, { text: 'Blue Finch', right: hasPlaces ? 'Seattle, WA' : undefined }, `• ${bullets[1]}`,
   head('EDUCATION'), { text: 'University of Oregon', right: '2012 – 2016' }, 'BA in Journalism',
   head('SKILLS'), 'Copywriting, Figma, Excel',
 ];
@@ -71,7 +71,8 @@ const page = (name: string, ...columns: PositionedPdfSpan[][]) => {
 };
 for (const [length, bullets] of [['long', LONG], ['short', SHORT]] as const) {
   page(`one column, ${length} bullets`, set([...NAME, 'maya@example.com | +1 415 555 0133', ...jobs(bullets), head('SKILLS'), 'Copywriting, Figma, Excel']));
-  page(`dates at the right, ${length} bullets`, set(datesRight(bullets)));
+  page(`dates at the right, ${length} bullets`, set(datesRight(bullets, false)));
+  page(`dates and places at the right, ${length} bullets`, set(datesRight(bullets, true)));
   page(`side column left from the top, ${length} bullets`, set([...NAME, ...SIDE], LEFT), set(jobs(bullets), RIGHT));
   page(`side column left from the top, the name over the jobs, ${length} bullets`, set(SIDE, LEFT), set([...NAME, ...jobs(bullets)], RIGHT));
   page(`side column right from the top, ${length} bullets`, set([...NAME, ...SIDE], SIDE_RIGHT), set(jobs(bullets), WIDE_LEFT));
@@ -119,4 +120,26 @@ describe('a page with positions', () => {
       });
     });
   }
+});
+
+describe('dates in a column of their own', () => {
+  it('at the left they stay beside their job', () => {
+    const rows: [string, string][] = [
+      ['', 'EXPERIENCE'], ['03/2019 - nay', 'Marketing Manager'], ['', 'Northwind Traders'], ['', 'Led a team of five'], ['06/2016 - 02/2019', 'Content Writer'], ['', 'Blue Finch'],
+      ['', 'EDUCATION'], ['2012 - 2016', 'University of Oregon'], ['', 'BA in Journalism'], ['2009 - 2012', 'Lakeside High School'],
+    ];
+    const spans = rows.flatMap(([dates, text], index) => {
+      const y = 780 - index * 16;
+      return [...(dates ? [{ x: 50, y, width: dates.length * 5, height: 10, text: dates }] : []), { x: 200, y, width: text.length * 5, height: 10, text }];
+    });
+    const lines = reconstructPdfPageLines(spans, WIDTH, 842);
+    assert.deepEqual(lines, rows.map(([dates, text]) => [dates, text].filter(Boolean).join('  ')));
+  });
+});
+
+it('a real side column with a few dates stays a column', () => {
+  const side = set([...NAME, head('CONTACT'), 'maya@example.com', head('EDUCATION'), 'University of Oregon', '2012 - 2016', 'Lakeside High School', '2009 - 2012', head('SKILLS'), 'Figma'], LEFT);
+  const main = set(jobs(LONG).slice(0, 9), RIGHT);
+  const lines = reconstructPdfPageLines([...side, ...main], WIDTH, 842);
+  assert.deepEqual(lines.slice(2, 10), ['CONTACT', 'maya@example.com', 'EDUCATION', 'University of Oregon', '2012 - 2016', 'Lakeside High School', '2009 - 2012', 'SKILLS']);
 });
