@@ -52,7 +52,7 @@ flowchart LR
     Inline -->|"applyInlinePatch (coalesced Undo)"| Hook
 ```
 
-- **Đồng bộ URL**: Chuyển tab (`Templates`, `Design`, `AI Tailor`, `Check`) và mở từng mục trong Editor đều đồng bộ qua URL query (`?tab=...&section=...&entry=...`) bằng cơ chế Hub & Spoke để bấm Back trên trình duyệt hoạt động tự nhiên.
+- **Đồng bộ URL**: Chuyển công cụ (Mẫu CV, Thiết kế, Trợ lý AI, Kiểm tra) và mở từng mục trong Editor đều đồng bộ qua URL query (`?tab=...&section=...&entry=...`) bằng cơ chế Hub & Spoke để bấm Back trên trình duyệt hoạt động tự nhiên.
 - **Sửa trên PDF**: `page-map.ts` gắn tag ngữ nghĩa cho từng section/item/field trước khi serialize sang WASM. Sau khi render xong, Engine trả lại tọa độ chính xác tính bằng point để `PdfPageOverlay` đặt nút thao tác và ô sửa trực tiếp khớp từng milimet trên ảnh trang A4.
 - **Chống lẻ dòng contact & nhúng schema PDF**: `contact-layout.ts` ước lượng bề rộng khả dụng theo từng mẫu header và gói từng dòng contact trước khi nối `•` / `|` để tránh dấu chấm bị rơi lẻ ở cuối dòng; khi xuất PDF, `@formepdf/core` (`embedData`) nhúng bản JSON đầy đủ (`forme-data.json`) vào PDF để có thể import lại không mất dữ liệu, và không bao giờ lưu mật khẩu chia sẻ dạng plaintext ở client storage.
 
@@ -77,15 +77,14 @@ flowchart TD
 
 ---
 
-## 4. Chấm điểm ATS & AI Tailor
+## 4. Chấm điểm ATS & Trợ lý AI
 
 1. **Chấm điểm ATS tức thời ở Client (`ats-evaluator.ts`)**:
    - Tính điểm tổng và 3 chỉ số thành phần (`parseability`, `xyzFormula`, `keywordMatch`) ngay khi người dùng gõ.
    - Bộ kiểm tra XYZ nhận diện động từ hành động mạnh và con số/đơn vị đo lường ở cả **tiếng Anh, tiếng Việt, tiếng Trung (giản/phồn), tiếng Nhật và tiếng Hàn**.
    - So khớp với Job Description (kể cả JD tiếng Nhật/Trung/Hàn) để liệt kê từ khóa đã có / còn thiếu và gợi ý thêm nhanh vào CV.
-   - Chế độ **X-Ray (`Alt+X`)** hiển thị thứ tự đọc từ trên xuống dưới mà máy quét ATS đọc được từ PDF.
-2. **AI Tailor & viết lại câu**:
-   - Người dùng chọn engine trong panel `AI Tailor` hoặc Cover Letter Builder: **Built-in XYZ** (mặc định, tức thời không cần key), **OpenAI**, **Gemini**, hoặc **Ollama Local**.
+2. **Trợ lý AI & viết lại câu**:
+   - Người dùng chọn engine trong bảng **Trợ lý AI** hoặc Cover Letter Builder: **Built-in XYZ** (mặc định, tức thời không cần key), **OpenAI**, **Gemini**, hoặc **Ollama Local**.
    - Yêu cầu đi qua `/api/v1/ai/assist` (cùng origin, tới thẳng Go; yêu cầu đăng nhập, kể cả phiên Guest; giới hạn theo rate limit lưu trong Postgres; nếu backend offline sẽ tự fallback sang gợi ý cục bộ ở client).
 
 ---
@@ -134,7 +133,7 @@ flowchart TD
     Embedded -->|"Khớp 100% schema"| Review["normalize-cv.ts + review-import.ts: Chuẩn hóa & rà soát cảnh báo"]
     Parser --> Review
     Review -->|"Người dùng xác nhận Lưu"| Save["POST /api/v1/documents → PostgreSQL"]
-    Save --> Builder["Chuyển thẳng sang /cv-builder?doc=id để sửa tiếp & auto-save"]
+    Save --> Builder["Chuyển thẳng sang /cv-builder?id=… để sửa tiếp & auto-save"]
 ```
 
 - **Điểm cần biết**:
