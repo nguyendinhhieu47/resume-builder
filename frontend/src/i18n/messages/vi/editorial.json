@@ -99,7 +99,7 @@
       "framedSections": "Mỗi mục nằm trong một khung",
       "ruledCells": "Nội dung chia ô có kẻ viền",
       "numberedHeadings": "Tiêu đề mục có đánh số",
-      "highlightedSummary": "Phần giới thiệu được làm nổi bật",
+      "highlightedSummary": "Phần tóm tắt được làm nổi bật",
       "skillChips": "Kỹ năng dạng thẻ",
       "skillBars": "Kỹ năng có thanh mức độ",
       "skillDots": "Kỹ năng có chấm mức độ",
@@ -129,7 +129,7 @@
       "searchAria": "Tìm kiếm bài viết",
       "showingSummary": "Hiển thị {visible} / {total} bài viết",
       "empty": "Không có bài viết nào khớp với tìm kiếm.",
-      "clear": "Xoá tìm kiếm"
+      "clear": "Xóa tìm kiếm"
     },
     "card": {
       "readMinutes": "{minutes} phút đọc"

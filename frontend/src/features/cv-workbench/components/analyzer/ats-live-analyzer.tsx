@@ -25,7 +25,7 @@ import { useKeywordAdd } from './use-keyword-add';
 type View = 'issues' | 'jd';
 
 /** The Check panel: the CV's score, what to fix, and how it compares with a job description. */
-export function AtsLiveAnalyzer({ builder }: { builder: UseCvBuilderReturn }) {
+export function AtsLiveAnalyzer({ builder, startsWithJd }: { builder: UseCvBuilderReturn; startsWithJd: boolean }) {
   const t = useTranslations('workbench.check');
   const { targetJd } = builder;
   // The evaluator compares in lower case; people read `PostgreSQL`.
@@ -39,7 +39,7 @@ export function AtsLiveAnalyzer({ builder }: { builder: UseCvBuilderReturn }) {
     };
   }, [builder.atsResult, targetJd]);
   const panelRef = useRef<HTMLElement>(null);
-  const [view, setView] = useState<View>('issues');
+  const [view, setView] = useState<View>(startsWithJd ? 'jd' : 'issues');
   const keywordAdd = useKeywordAdd(builder, atsResult.missingKeywords, panelRef);
   const { entry, run } = useAiReview(builder);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import type { ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import dynamic from 'next/dynamic';
 
 import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
@@ -26,16 +26,30 @@ const AtsLiveAnalyzer = dynamic(() => import('./analyzer/ats-live-analyzer').the
   loading,
 });
 
-const PANELS: Record<ToolMode, ComponentType<PanelProps>> = {
+const PANELS: Record<Exclude<ToolMode, 'ai' | 'ats'>, ComponentType<PanelProps>> = {
   split: EditorPanel,
   templates: TemplatePickerPanel,
   design: DesignPanel,
-  ai: AiAssistantPanel,
-  ats: AtsLiveAnalyzer,
 };
 
 /** The builder's work panel for a mode. */
 export function WorkPanel({ mode, builder }: { mode: ToolMode; builder: UseCvBuilderReturn }) {
+  // The Check panel opens on the job description, not on the list of problems.
+  const [startsWithJd, setStartsWithJd] = useState(false);
+  const [lastMode, setLastMode] = useState(mode);
+  if (mode !== lastMode) {
+    setLastMode(mode);
+    // Once: from the bar the Check panel opens on its problems again.
+    if (mode !== 'ats') setStartsWithJd(false);
+  }
+
+  const attachJd = () => {
+    setStartsWithJd(true);
+    builder.setViewMode('ats');
+  };
+
+  if (mode === 'ai') return <AiAssistantPanel builder={builder} onAttachJd={attachJd} />;
+  if (mode === 'ats') return <AtsLiveAnalyzer builder={builder} startsWithJd={startsWithJd} />;
   const Panel = PANELS[mode];
   return <Panel key={mode} builder={builder} />;
 }
