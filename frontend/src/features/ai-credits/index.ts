@@ -10,7 +10,7 @@ export { AiNotices, CreditLink, type AiNoticesProps } from './components/ai-noti
 export { EzcvStatus } from './components/ezcv-status';
 export { CreditBadge } from './components/credit-badge';
 export { failureFrom, type AiFailure, type CreditOutcome } from './lib/ai-errors';
-export { creditsLeft, type EzcvAccess } from './lib/ezcv-access';
+export { countsCredits, creditsLeft, type EzcvAccess } from './lib/ezcv-access';
 export { findChatCredit } from './lib/find-credit';
 export { markDataNoticeSeen } from './lib/data-notice';
 export { requestChoice } from './lib/current-choice';

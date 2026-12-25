@@ -356,6 +356,14 @@ test('a question refused before it starts goes back to the composer with its fil
     assert.equal(session.getState().draft, 'viết lại giúp mình\nvà ngắn hơn');
     session.clear();
     assert.equal(session.getState().refusal, null);
+
+    // Being part of another word is not being there.
+    session.update({ draft: 'look' });
+    const short = stubReply();
+    const third = session.ask({ text: 'ok', attachments: [], openReply: short.open });
+    short.end(new ChatRefusal(refusal('AI_BUSY')));
+    await third;
+    assert.equal(session.getState().draft, 'ok\nlook');
   });
 });
 

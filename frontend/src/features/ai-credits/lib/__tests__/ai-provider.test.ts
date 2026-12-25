@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { resolveProvider } from '../ai-provider.ts';
-import { creditsLeft, ezcvAccess } from '../ezcv-access.ts';
+import { countsCredits, creditsLeft, ezcvAccess } from '../ezcv-access.ts';
 import { guest, NEXT_DAY, overview, refused, registered } from './samples.ts';
 
 test('a saved choice always wins', () => {
@@ -57,6 +57,13 @@ test('a copy without credits is open to guests, who still start with the templat
   assert.equal(resolveProvider(undefined, open), 'builtin');
   assert.equal(resolveProvider('ezcv', open), 'ezcv');
   assert.equal(resolveProvider('ezcv', guest(refused('REGISTRATION_REQUIRED'))), 'builtin');
+});
+
+test('credits are mentioned only where they count', () => {
+  assert.equal(countsCredits(registered(overview())), true);
+  assert.equal(countsCredits(registered(null)), true);
+  assert.equal(countsCredits(registered(overview({ unlimited: true }))), false);
+  assert.equal(countsCredits(registered(refused('AI_NOT_CONFIGURED', { configured: false }))), false);
 });
 
 test('the number left is what can be used now, and there is none without credits or a balance', () => {

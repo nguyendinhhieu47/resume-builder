@@ -61,9 +61,10 @@ const emit = () => listeners.forEach((listener) => listener());
 let sequence = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(sequence += 1)}`;
 
-/** Files are named in the chat; their text went with the question and would fill the storage. */
+/** What a credit is spent on. */
 const hasContent = ({ text, proposals }: ChatMessage) => text !== '' || Boolean(proposals?.length);
 
+/** Files are named in the chat; their text went with the question and would fill the storage. */
 const nameOnly = ({ id, name, size }: AiChatAttachment): AiChatAttachment => ({ id, name, size });
 
 export class ChatSession {
@@ -181,12 +182,13 @@ export class ChatSession {
     this.question = null;
     this.setMessages(this.state.messages.filter((m) => !ids.includes(m.id)));
     const { draft, attachments: added } = this.state;
+    // Asked again as it stands there already, from a suggestion for one.
+    const isThere = draft === text || draft.startsWith(`${text}\n`);
     this.update({
       isRunning: false,
       tool: null,
       refusal,
-      // Asked again as it stands there already, from a suggestion for one.
-      draft: draft.includes(text) ? draft : [text, draft].filter((words) => words.trim()).join('\n'),
+      draft: isThere ? draft : [text, draft].filter((words) => words.trim()).join('\n'),
       attachments: [...attachments, ...added],
     });
   }

@@ -135,7 +135,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
 
   return (
     <div className={styles.composer}>
-      <AiNotices choice={choice} failure={chat.refusal} />
+      <AiNotices choice={choice} failure={chat.refusal} isRunning={isRunning} />
       <div className={styles.box}>
         {active ? (
           <MentionMenu id={listId} options={options} active={active} onActivate={setActiveHandle} onPick={pick} />

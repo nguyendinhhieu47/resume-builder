@@ -60,7 +60,7 @@ export function ProviderPicker({ choice }: { choice: AiChoice }) {
             <p className={styles.name}>{t('providerEzcv')}</p>
             <p className={styles.lead}>{tCredits('invite', { count: FREE_CREDITS })}</p>
             <p className={styles.description}>{tCredits('inviteText')}</p>
-            <CreditLink action="register" variant="filled" />
+            <CreditLink action="register" />
           </section>
         ) : null}
         <RadioGroup
@@ -77,7 +77,7 @@ export function ProviderPicker({ choice }: { choice: AiChoice }) {
             </Radio>
           ))}
         </RadioGroup>
-        {missing ? <CreditLink action={missing} /> : null}
+        {missing ? <CreditLink action={missing} variant="tonal" /> : null}
         {fields.key ? (
           <TextField
             // A new field for each provider, so that a browser does not offer one's key to another.

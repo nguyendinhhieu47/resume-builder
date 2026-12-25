@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
 import { LoadingIndicator } from '@/components/progress';
 import type { CvDetail } from '@/contracts/cv.contract';
+import { countsCredits } from '@/features/ai-credits';
 
 import type { AiAssistant } from '../../hooks/use-ai-assistant';
 import { proposalView } from '../../lib/ai-proposal';
@@ -142,7 +143,7 @@ export function ChatMessage({ message, isRunning, cv, hasJobPost, assistant }: C
           {notice === 'stopped' ? <OctagonPause aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}
           <span>
             {t(`notice.${notice}`)}
-            {credit ? ` ${tCredits(`outcome.${credit}`)}` : null}
+            {credit && countsCredits(assistant.choice.credits) ? ` ${tCredits(`outcome.${credit}`)}` : null}
           </span>
         </p>
       ) : null}

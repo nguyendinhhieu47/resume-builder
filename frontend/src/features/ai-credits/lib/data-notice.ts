@@ -1,15 +1,15 @@
 /**
  * @file data-notice.ts
- * @description Who has seen, in this browser, that EzCV AI sends the CV to Google. Kept beside
- * the account's data and not in it, so that signing out does not bring the notice back.
+ * @description Who has seen, in this browser, that EzCV AI sends the CV to Google. Kept outside
+ * the account's own data, so that neither signing out nor a sign-in for this session only brings
+ * the notice back. It holds the account's random id and nothing else.
  */
 
 import { readClientUserCookie } from '@/lib/workspace/types';
-import { getWorkspaceScope } from '@/lib/workspace/storage';
 
 import { createSeenNotices } from './seen-notices';
 
-const notices = createSeenNotices(() => getWorkspaceScope().storage);
+const notices = createSeenNotices(() => window.localStorage);
 const readerId = () => readClientUserCookie()?.id ?? 'guest';
 
 export const subscribeDataNotice = notices.subscribe;

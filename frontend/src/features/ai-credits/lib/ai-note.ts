@@ -6,7 +6,7 @@
 
 import type { AiProvider } from '../../../contracts/ai.contract.ts';
 import { aiErrorMessage, type AiErrorMessage, type AiFailure, type CreditOutcome } from './ai-errors.ts';
-import { ezcvAccess, type CreditsView } from './ezcv-access.ts';
+import { countsCredits, ezcvAccess, type CreditsView } from './ezcv-access.ts';
 
 export type AiNoteAction = 'buy' | 'register' | 'confirm' | 'useEzcv';
 
@@ -42,7 +42,7 @@ const needsKey = (provider: AiProvider) => provider === 'openai' || provider ===
 
 function noteOfReason(code: string, resumesAt: string | null, credits: CreditsView): AiNote {
   const note: AiNote = { ...aiErrorMessage({ code, resumesAt }), action: ACTION_OF_CODE[code] };
-  if (PAUSES.includes(code) && !credits.overview?.unlimited) note.credit = 'kept';
+  if (PAUSES.includes(code) && countsCredits(credits)) note.credit = 'kept';
   return note;
 }
 
@@ -71,6 +71,6 @@ export function aiNote(facts: NoteFacts): AiNote | null {
     return { key: 'ownAiFailed', time: null, credit: undefined };
   }
   const credit = failure.credit === 'checking' && isNewer ? 'updated' : failure.credit;
-  const hasCredits = !credits.overview?.unlimited && ezcvAccess(credits) !== 'off' && failure.code !== 'AI_NOT_CONFIGURED';
+  const hasCredits = countsCredits(credits) && failure.code !== 'AI_NOT_CONFIGURED';
   return { ...aiErrorMessage(failure), credit: hasCredits ? credit : undefined };
 }

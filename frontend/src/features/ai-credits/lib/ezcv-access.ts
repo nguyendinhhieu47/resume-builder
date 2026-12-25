@@ -37,6 +37,9 @@ export function ezcvAccess({ isRegistered, overview }: CreditsView): EzcvAccess 
   return ACCESS_OF_REASON[overview.reason ?? ''] ?? 'unknown';
 }
 
+/** Whether credits mean anything here: not on a server without EzCV AI, or with it for free. */
+export const countsCredits = (view: CreditsView): boolean => ezcvAccess(view) !== 'off' && !view.overview?.unlimited;
+
 /** How many credits can be used now, or null where a number would say nothing. */
 export function creditsLeft(overview: CreditsOverview | null): number | null {
   if (!overview || overview.unlimited || !overview.configured) return null;

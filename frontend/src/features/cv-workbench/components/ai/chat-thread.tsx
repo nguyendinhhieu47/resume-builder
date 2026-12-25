@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 import type { CvDetail } from '@/contracts/cv.contract';
+import { countsCredits } from '@/features/ai-credits';
 
 import type { AiAssistant } from '../../hooks/use-ai-assistant';
 import { isNearEnd, parseMessage } from '../../lib/chat-text';
@@ -21,7 +22,7 @@ export interface ChatThreadProps {
 }
 
 /** Tells screen readers about a reply once it is complete, not at every piece of it. */
-function Announcer({ chat }: { chat: AiAssistant['chat'] }) {
+function Announcer({ chat, choice }: Pick<AiAssistant, 'chat' | 'choice'>) {
   const t = useTranslations('workbench.ai');
   const tCredits = useTranslations('credits');
   const reply = chat.settledId ? chat.messages.find((m) => m.id === chat.settledId) : undefined;
@@ -34,7 +35,7 @@ function Announcer({ chat }: { chat: AiAssistant['chat'] }) {
       {chat.isRunning ? t('statusThinking') : null}
       {reply ? `${t('fromAi')} ${words}` : null}
       {reply?.notice ? ` ${t(`notice.${reply.notice}`)}` : null}
-      {reply?.notice && reply.credit ? ` ${tCredits(`outcome.${reply.credit}`)}` : null}
+      {reply?.notice && reply.credit && countsCredits(choice.credits) ? ` ${tCredits(`outcome.${reply.credit}`)}` : null}
       {reply?.notices?.map((code) => ` ${tCredits(code === 'ANSWER_CUT' ? 'notices.answerCut' : 'notices.inputShortened')}`)}
       {count > 0 ? ` ${t('announceProposals', { count })}` : null}
     </div>
@@ -126,7 +127,7 @@ export function ChatThread({ assistant, cv, hasJobPost }: ChatThreadProps) {
           {t('toLatest')}
         </Button>
       ) : null}
-      <Announcer chat={chat} />
+      <Announcer chat={chat} choice={assistant.choice} />
     </div>
   );
 }

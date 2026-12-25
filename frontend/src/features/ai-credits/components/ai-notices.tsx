@@ -23,7 +23,7 @@ const LINKS = {
 } as const satisfies Record<Exclude<AiNoteAction, 'useEzcv'>, { path: (here: string) => string; label: string }>;
 
 /** The way out of what stands between the person and EzCV AI; each leads back here. */
-export function CreditLink({ action, variant = 'tonal' }: { action: keyof typeof LINKS; variant?: 'tonal' | 'filled' }) {
+export function CreditLink({ action, variant = 'filled' }: { action: keyof typeof LINKS; variant?: 'tonal' | 'filled' }) {
   const t = useTranslations('credits');
   const here = useHere();
   const { path, label } = LINKS[action];
@@ -38,6 +38,8 @@ export interface AiNoticesProps {
   choice: AiChoice;
   /** Why the last request came to nothing. */
   failure: AiFailure | null;
+  /** While a request runs its own credit is set aside; "none left" would read like a refusal of it. */
+  isRunning: boolean;
 }
 
 /**
@@ -45,14 +47,15 @@ export interface AiNoticesProps {
  * way, or, once per account, where EzCV AI sends the CV. The status line is there before there is
  * anything to say, so that screen readers hear it.
  */
-export function AiNotices({ choice, failure }: AiNoticesProps) {
+export function AiNotices({ choice, failure, isRunning }: AiNoticesProps) {
   const t = useTranslations('credits');
   const locale = useLocale();
   const box = useRef<HTMLDivElement>(null);
   const { settings, hasKey, credits, change, isUndecided } = choice;
   const isSeen = useSyncExternalStore(subscribeDataNotice, isDataNoticeSeen, () => true);
 
-  const note = aiNote({ provider: settings.provider, hasKey, credits, failure });
+  const note = isRunning ? null : aiNote({ provider: settings.provider, hasKey, credits, failure });
+  const isProblem = failure !== null && note?.key !== 'canSendNow';
   const canUse = credits.access === 'ready' || credits.access === 'unknown';
   const showsData = !note && !isSeen && !isUndecided && settings.provider === 'ezcv' && canUse;
 
@@ -62,15 +65,15 @@ export function AiNotices({ choice, failure }: AiNoticesProps) {
   return (
     <div ref={box} role="status" tabIndex={-1} className={styles.region}>
       {note ? (
-        <div className={styles.note} data-status={failure && note.key !== 'canSendNow' ? 'warning' : 'info'}>
-          {failure ? <CircleAlert aria-hidden="true" /> : <Info aria-hidden="true" />}
+        <div className={styles.note} data-status={isProblem ? 'warning' : 'info'}>
+          {isProblem ? <CircleAlert aria-hidden="true" /> : <Info aria-hidden="true" />}
           <p className={styles.text}>
             {t(`errors.${note.key}` as never, { time: formatLocalizedDateTime(note.time ?? '', locale) } as never)}
             {note.credit ? ` ${t(`outcome.${note.credit}`)}` : null}
           </p>
           {note.action === 'useEzcv' ? (
             <NativeButton
-              variant="tonal"
+              variant="filled"
               size="s"
               onClick={() => {
                 keepFocus();

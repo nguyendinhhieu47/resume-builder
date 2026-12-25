@@ -47,7 +47,7 @@ export function LetterAiPanel({ jobDescription, onJobDescriptionChange, actions 
         <ProviderPicker choice={choice} />
         {isEzcv ? <CreditBadge overview={overview} /> : null}
       </div>
-      <AiNotices choice={choice} failure={failure} />
+      <AiNotices choice={choice} failure={failure} isRunning={actions.isDrafting} />
       <Button
         icon={<Sparkles />}
         isLoading={actions.isDrafting}

@@ -277,7 +277,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
           </div>
 
           <div className={styles.reviewNotices}>
-            <AiNotices choice={choice} failure={failure} />
+            <AiNotices choice={choice} failure={failure} isRunning={reviewLoading} />
             {aiReview?.notices?.includes('INPUT_SHORTENED') ? (
               <p className={styles.reviewNote}>{tCredits('notices.inputShortened')}</p>
             ) : null}
