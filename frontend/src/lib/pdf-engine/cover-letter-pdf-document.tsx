@@ -15,6 +15,7 @@ import {
   type PdfFontCategory,
 } from './forme-client';
 import { packContactLines } from './contact-layout';
+import { readableShade } from './template-colors';
 
 export interface CoverLetterTreeProps {
   letter: CoverLetterDetail;
@@ -35,6 +36,8 @@ export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: Cov
     design?.primaryColor && /^#[0-9a-fA-F]{6}$/.test(design.primaryColor)
       ? design.primaryColor
       : '#1e293b';
+  // The line keeps the colour as picked; small text takes its nearest readable shade.
+  const accentInk = readableShade(accent, '#ffffff', 4.5);
 
   const senderContacts = [
     c.sender.email,
@@ -84,7 +87,7 @@ export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: Cov
             {c.sender.fullName || 'YOUR NAME'}
           </Text>
           {c.sender.title ? (
-            <Text style={{ fontSize: 11, fontWeight: 'bold', color: accent, marginTop: 2 }}>
+            <Text style={{ fontSize: 11, fontWeight: 'bold', color: accentInk, marginTop: 2 }}>
               {c.sender.title}
             </Text>
           ) : null}
@@ -117,7 +120,7 @@ export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: Cov
         {(c.subject || c.greeting || (glueFirstParagraph && firstParagraph)) ? (
           <View wrap={false}>
             {c.subject ? (
-              <Text style={{ fontWeight: 'bold', color: accent, marginBottom: 12 }}>
+              <Text style={{ fontWeight: 'bold', color: accentInk, marginBottom: 12 }}>
                 RE: {c.subject}
               </Text>
             ) : null}

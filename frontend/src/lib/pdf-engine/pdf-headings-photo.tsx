@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { View } from '@formepdf/react';
-import { isLightHex } from './template-specs';
+import { headingInkOn } from './template-colors';
 import { readableTracking } from './photo-shapes';
 
 export type PhotoHeadingStyle = 'pill-rule' | 'dot-badge' | 'trailing-rule' | 'underline-short';
@@ -19,6 +19,8 @@ export interface PhotoHeadingInput {
   secFs: number;
   secRule: string;
   secTitleInk: string;
+  /** Colour of pills, dots and short rules. */
+  headingFill: string;
   bgColor: string;
   topMargin: number;
   secondAccent?: string;
@@ -30,17 +32,17 @@ export interface PhotoHeadingInput {
 }
 
 export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement {
-  const { style, secFs, secRule, secTitleInk, bgColor, topMargin, renderTitle } = input;
+  const { style, secFs, secRule, secTitleInk, headingFill, bgColor, topMargin, renderTitle } = input;
   // Wide tracking would make extracted text read letter by letter (see readableTracking).
   const title: PhotoHeadingInput['renderTitle'] = (textStyle, fieldBg) =>
     renderTitle({ ...textStyle, letterSpacing: readableTracking(textStyle.fontSize, textStyle.letterSpacing) }, fieldBg);
 
   if (style === 'pill-rule') {
-    const pillInk = isLightHex(secTitleInk) ? '#111827' : '#ffffff';
+    const pillInk = headingInkOn(headingFill, '#111827');
     return (
       <View wrap={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: topMargin, marginBottom: 6 }}>
-        <View style={{ backgroundColor: secTitleInk, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 2.5 }}>
-          {title({ fontSize: secFs - 0.8, fontWeight: 'bold', color: pillInk, letterSpacing: 0.8 }, secTitleInk)}
+        <View style={{ backgroundColor: headingFill, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 2.5 }}>
+          {title({ fontSize: secFs - 0.8, fontWeight: 'bold', color: pillInk, letterSpacing: 0.8 }, headingFill)}
         </View>
         <View style={{ flex: 1, height: 0.8, backgroundColor: secRule }} />
       </View>
@@ -63,7 +65,7 @@ export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement
           borderColor: secRule,
         }}
       >
-        <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: secTitleInk }} />
+        <View style={{ width: dot, height: dot, borderRadius: dot / 2, backgroundColor: headingFill }} />
         {title({ fontSize: secFs, fontWeight: 'bold', color: secTitleInk, letterSpacing: 0.7 }, bgColor)}
       </View>
     );
@@ -81,7 +83,7 @@ export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement
   return (
     <View wrap={false} style={{ marginTop: topMargin, marginBottom: 6 }}>
       {title({ fontSize: secFs, fontWeight: 'bold', color: secTitleInk, letterSpacing: 1 }, bgColor)}
-      <View style={{ width: 30, height: 2.4, marginTop: 2.5, backgroundColor: input.secondAccent || secTitleInk }} />
+      <View style={{ width: 30, height: 2.4, marginTop: 2.5, backgroundColor: input.secondAccent || headingFill }} />
     </View>
   );
 }
