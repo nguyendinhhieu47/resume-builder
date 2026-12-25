@@ -24,6 +24,7 @@ import {
 import { getDocumentPdfLabels } from './pdf-labels';
 import { type PageMap } from './page-map';
 import { buildContactItems } from './contact-items';
+import { hasWideText } from './contact-layout';
 import { buildResumeHeader } from './pdf-headers';
 import { buildPhotoResumeHeader } from './pdf-headers-photo';
 import { buildResumePdfSections, type ActivePdfHighlight } from './pdf-sections';
@@ -103,11 +104,24 @@ export function buildResumeFormeDocument({
   const effectiveLabels: ResumePdfLabels = { ...docLabels, ...labels };
   const contacts = buildUniqueHeaderContacts(cv.content, effectiveLabels);
 
+  const sidebarBleed = Boolean(spec.sidebarBleed && isTwoCol);
+  const hasSidebarBox =
+    !sidebarBleed &&
+    (spec.sidebarStyle === 'tinted' ||
+      spec.sidebarStyle === 'solid-primary' ||
+      spec.sidebarStyle === 'solid-dark');
+  const sidebarInnerWidthPt =
+    sideOuterWidthPt -
+    (hasSidebarBox ? 22 : 0) -
+    (spec.sidebarStyle === 'bordered' ? 12 : 0);
+
   const sections = buildResumePdfSections({
     content: cv.content,
     spec,
     skillStyleOverride: design?.skillStyle,
     isTwoCol,
+    mainWidthPt: isTwoCol ? mainWidthPt : fullContentWidthPt,
+    sidebarInnerWidthPt,
     sidebarKeys,
     sectionIndexMap,
     baseFs,
@@ -129,19 +143,17 @@ export function buildResumeFormeDocument({
     .filter((k) => sidebarKeys.has(k))
     .map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>);
 
+  // A run of Chinese, Japanese or Korean counts as one word when the engine sizes a row, and would
+  // push the main column off the paper. Fixed columns make it break the lines instead. Other CVs
+  // keep the widths they have always had: there a slightly long e-mail address just widens its column.
+  const hasFixedColumns = isTwoCol && hasWideText(JSON.stringify([cv.content, design?.sectionTitles]));
+  const columnWidth = (widthPt: number, widthPct: number) =>
+    hasFixedColumns ? { flex: widthPt, maxWidth: widthPt } : { width: `${widthPct}%` };
+
   const renderMainHeader = spec.headerPlacement === 'main-only' && isTwoCol;
   const renderSidebarHeader = spec.headerPlacement === 'sidebar-only' && isTwoCol;
   const renderFullWidthHeader = !isTwoCol || spec.headerPlacement === 'full-width';
 
-  const sideWidthPct = `${spec.sidebarWidthPct}%`;
-  const mainWidthPct = `${100 - spec.sidebarWidthPct}%`;
-
-  const sidebarBleed = Boolean(spec.sidebarBleed && isTwoCol);
-  const hasSidebarBox =
-    !sidebarBleed &&
-    (spec.sidebarStyle === 'tinted' ||
-      spec.sidebarStyle === 'solid-primary' ||
-      spec.sidebarStyle === 'solid-dark');
   // Only an image reaches the paper: the engine draws nothing for the `backgroundColor` of a page.
   const pageBackgroundImage = sidebarBleed
     ? encodeStripePng({
@@ -166,11 +178,6 @@ export function buildResumeFormeDocument({
         ? { borderLeftWidth: 1, borderColor: palette.secRule, paddingLeft: 12 }
         : { borderRightWidth: 1, borderColor: palette.secRule, paddingRight: 12 }
       : {};
-
-  const sidebarInnerWidthPt =
-    sideOuterWidthPt -
-    (hasSidebarBox ? 22 : 0) -
-    (spec.sidebarStyle === 'bordered' ? 12 : 0);
 
   const isPhotoHeader = isPhotoHeaderStyle(spec.headerStyle);
   const topMarginPt = spec.pageTopBarWidth ? Math.max(marginPt, 32) : marginPt;
@@ -214,7 +221,7 @@ export function buildResumeFormeDocument({
       : null;
 
   const mainColumn = (
-    <View style={{ width: mainWidthPct }}>
+    <View style={columnWidth(mainWidthPt, 100 - spec.sidebarWidthPct)}>
       {isPhotoHeader ? photoMainHeader : null}
       {!isPhotoHeader && renderMainHeader
         ? buildResumeHeader({
@@ -235,7 +242,7 @@ export function buildResumeFormeDocument({
   const sideColumn = (
     <View
       style={{
-        width: sideWidthPct,
+        ...columnWidth(sideOuterWidthPt, spec.sidebarWidthPct),
         ...(hasSidebarBox
           ? {
               backgroundColor: palette.sidebarBg,
@@ -256,6 +263,7 @@ export function buildResumeFormeDocument({
             baseFs,
             fontCategory,
             isSidebar: true,
+            breakLongContacts: hasFixedColumns,
             availableWidthPt: sidebarInnerWidthPt,
           })
         : null}

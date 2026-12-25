@@ -159,7 +159,7 @@ export const PHOTO_TEMPLATES: CvTemplate[] = [
     fontFamily: 'sans',
     columns: 2,
     atsSafe: false,
-    themeColor: '#b55d1a',
+    themeColor: '#e07a2f',
     featureKeys: ['photo', 'iconContacts', 'objective', 'colorChange'],
     tags: ['Photo', '2-Column', 'Header band'],
   }),

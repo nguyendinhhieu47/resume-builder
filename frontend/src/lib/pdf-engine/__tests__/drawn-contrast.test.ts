@@ -7,6 +7,7 @@ import * as forme from '@formepdf/react';
 
 import type { CvDetail } from '@/contracts/cv.contract';
 import { NODE_FIELD_PREFIX, collectFormeSourceAndFieldMap } from '../page-map.ts';
+import { templateSidebarKeys } from '../photo-layout.ts';
 import { contrastRatio } from '../template-colors.ts';
 import { TEMPLATE_SPECS } from '../template-specs.ts';
 
@@ -14,13 +15,13 @@ const { buildResumeFormeDocument } = await import('../resume-pdf-document.tsx');
 const MOCK_CV: CvDetail = JSON.parse(readFileSync(new URL('../../../mocks/cv.mock.json', import.meta.url), 'utf8'));
 
 /** The sample CV with every section and field filled in, so that every ink is used. */
-function fullCv(templateId: string): CvDetail {
+function fullCv(templateId: string, primaryColor?: string): CvDetail {
   const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
   const { content } = MOCK_CV;
   return {
     ...MOCK_CV,
     templateId,
-    designConfig: undefined,
+    designConfig: primaryColor ? { paperSize: 'a4', fontSize: 10, lineHeight: 0.62, marginMm: 15, primaryColor } : undefined,
     content: {
       ...content,
       certifications: [{ id: id(1), title: 'CKA', issuer: 'CNCF', date: '2023', description: 'Score 96', hidden: false }],
@@ -52,9 +53,9 @@ interface Surroundings {
 const PRIMITIVES = new Set<unknown>(Object.values(forme));
 
 /** Every text of a CV with the colour it is really drawn on. */
-function drawnTexts(templateId: string): DrawnText[] {
+function drawnTexts(templateId: string, primaryColor?: string): DrawnText[] {
   const root: ReactElement = buildResumeFormeDocument({
-    cv: fullCv(templateId),
+    cv: fullCv(templateId, primaryColor),
     docLang: 'en',
     fontCategory: 'sans',
     fontFamily: 'Any',
@@ -64,6 +65,26 @@ function drawnTexts(templateId: string): DrawnText[] {
   const { sourceMap } = collectFormeSourceAndFieldMap(root);
   const texts: DrawnText[] = [];
   const spec = TEMPLATE_SPECS[templateId];
+
+  const tagOf = (node: ReactElement): string | undefined => {
+    const file = sourceMap.get(node)?.file;
+    return file?.startsWith(NODE_FIELD_PREFIX) ? file.slice(NODE_FIELD_PREFIX.length).split('|')[0] : undefined;
+  };
+  /** Sections whose heading is drawn somewhere inside `node`. */
+  const sectionsIn = (node: ReactNode): string[] => {
+    if (Array.isArray(node)) return node.flatMap(sectionsIn);
+    if (!isValidElement(node)) return [];
+    const heading = tagOf(node)?.match(/^field\/sectionTitle\/(.+)$/)?.[1];
+    return heading ? [heading] : sectionsIn((node.props as { children?: ReactNode }).children);
+  };
+  const sideKeys = new Set<string>(spec.columns === 2 ? templateSidebarKeys(spec) : []);
+  /** The side column holds every section of the side list and no other. */
+  const sideCount = sectionsIn(root).filter((key) => sideKeys.has(key)).length;
+  const isSideColumn = (node: ReactElement): boolean => {
+    const inside = sectionsIn(node);
+    return sideCount > 0 && inside.length === sideCount && inside.every((key) => sideKeys.has(key));
+  };
+  let sideColumns = 0;
 
   const walk = (node: ReactNode, around: Surroundings): void => {
     if (Array.isArray(node)) return node.forEach((child) => walk(child, around));
@@ -81,35 +102,26 @@ function drawnTexts(templateId: string): DrawnText[] {
     if (node.type === forme.Fixed) next.field = 'page number';
     // The engine paints a page only from an image; the `backgroundColor` of `Page` draws nothing.
     if (node.type === forme.Page && props.backgroundImage) next.page = spec.colors.pageBg;
-    if (spec.sidebarBleed && spec.colors.sidebarBg && props.style?.width === `${spec.sidebarWidthPct}%`) next.page = spec.colors.sidebarBg;
+    if (spec.sidebarBleed && spec.colors.sidebarBg && next.page !== spec.colors.sidebarBg && isSideColumn(node)) {
+      next.page = spec.colors.sidebarBg;
+      sideColumns += 1;
+    }
     if (typeof props.style?.color === 'string') next.ink = props.style.color;
     if (node.type !== forme.Page && typeof props.style?.backgroundColor === 'string') next.box = props.style.backgroundColor;
-    const file = sourceMap.get(node)?.file;
-    if (file?.startsWith(NODE_FIELD_PREFIX)) {
-      const key = file.slice(NODE_FIELD_PREFIX.length).split('|')[0];
+    const key = tagOf(node);
+    if (key) {
       next.field = key.replace(/^field\//, '').replace(/^(item|highlight)\/([^/]+)\/[^/]+\//, '$1/$2/');
     }
     walk(props.children, next);
   };
   walk(root, { ink: '#000000', page: '#ffffff', field: 'untagged' });
+  assert.equal(sideColumns, spec.sidebarBleed && spec.colors.sidebarBg ? 1 : 0, 'full-height side columns found');
   return texts;
 }
 
-/**
- * Texts that are still too pale: more than a shade would have to change, and with it the look of CVs
- * people already have. The numbers are where they stand; they must not get worse.
- */
-const KNOWN: Record<string, Record<string, number>> = {
-  'photo-band': { 'header/title': 2.4, sectionTitle: 2.7, 'page number': 4.3 },
-  'photo-elegant': { sectionTitle: 2.9 },
-  'photo-graduate': { 'header/title': 2.9, 'item/skills/visual': 3.2 },
-  'photo-sunrise': { 'header/title': 3.7 },
-};
-
 /** The name and the section headings are large or bold display text. */
-function minimumFor(templateId: string, field: string): number {
-  const kind = field.startsWith('sectionTitle/') ? 'sectionTitle' : field;
-  return KNOWN[templateId]?.[kind] ?? (kind === 'header/fullName' || kind === 'sectionTitle' ? 3 : 4.5);
+function minimumFor(field: string): number {
+  return field === 'header/fullName' || field.startsWith('sectionTitle/') ? 3 : 4.5;
 }
 
 for (const templateId of Object.keys(TEMPLATE_SPECS)) {
@@ -118,8 +130,25 @@ for (const templateId of Object.keys(TEMPLATE_SPECS)) {
     assert.ok(texts.length > 60, `only ${texts.length} texts found`);
     const pale = texts
       .map((text) => ({ ...text, ratio: contrastRatio(text.ink, text.paper) }))
-      .filter(({ field, ratio }) => ratio < minimumFor(templateId, field))
+      .filter(({ field, ratio }) => ratio < minimumFor(field))
       .map(({ field, ink, paper, ratio }) => `${field}: ${ink} on ${paper} is ${ratio.toFixed(2)}`);
     assert.deepEqual([...new Set(pale)], []);
+  });
+}
+
+/** Templates with the name, the job title or the contacts on a band in the accent colour. */
+const BAND_TEMPLATES = Object.values(TEMPLATE_SPECS)
+  .filter(({ headerStyle }) => ['solid-band', 'photo-band-overlap', 'photo-band-photo-left', 'photo-diagonal'].includes(headerStyle))
+  .map(({ id }) => id);
+
+for (const templateId of BAND_TEMPLATES) {
+  test(`${templateId}: the band can be read in any accent colour a person picks`, () => {
+    for (const pick of ['#d97706', '#e07a2f', '#ef4444', '#10b981', '#3b82f6', '#7f9a7e', '#1e2f45', '#f6dfe4', '#facc15']) {
+      const pale = drawnTexts(templateId, pick)
+        .filter(({ field, paper }) => field.startsWith('header/') && paper === pick)
+        .filter(({ ink, paper }) => contrastRatio(ink, paper) < 4.5)
+        .map(({ field, ink }) => `${field}: ${ink} on ${pick}`);
+      assert.deepEqual([...new Set(pale)], []);
+    }
   });
 }

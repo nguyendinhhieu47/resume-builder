@@ -65,6 +65,16 @@ export function ensureContrast(fg: string, bg: string, minRatio = 3): string {
   return target;
 }
 
+/** White or near-black, whichever contrasts more with `bg`. */
+export function bestInk(bg: string): string {
+  return contrastRatio('#ffffff', bg) >= contrastRatio('#09090b', bg) ? '#ffffff' : '#09090b';
+}
+
+/** The first of `inks` that small text can use on `bg` (4.5:1), otherwise white or near-black. */
+export function readableInk(bg: string, ...inks: string[]): string {
+  return inks.find((ink) => contrastRatio(ink, bg) >= 4.5) ?? bestInk(bg);
+}
+
 const LIGHT_PAPER_BASE = {
   pageBg: '#ffffff',
   bodyInk: '#111827',

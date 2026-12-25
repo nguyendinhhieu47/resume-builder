@@ -132,6 +132,8 @@ export interface TemplateColors {
   rule: string;
   headerBg?: string;
   headerInk?: string;
+  /** Ink of the section headings where the accent itself is too pale for them. */
+  headingInk?: string;
   sidebarBg?: string;
   sidebarInk?: string;
   sidebarSubInk?: string;
@@ -678,11 +680,11 @@ export const TEMPLATE_SPECS: Record<string, TemplateStyleSpec> = {
     defaultLineHeight: 1.36,
     defaultMarginMm: 15,
     defaultBaseFontSize: 10,
-    colors: lightColors('#b06005', {
-      nameInk: '#ffffff',
+    colors: lightColors('#d97706', {
+      nameInk: '#28190a',
       rule: '#fde68a',
-      headerBg: '#b06005',
-      headerInk: '#ffffff',
+      headerBg: '#d97706',
+      headerInk: '#28190a',
     }),
   },
   porygon: {

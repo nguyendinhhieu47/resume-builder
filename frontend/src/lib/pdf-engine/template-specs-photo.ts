@@ -148,7 +148,7 @@ export const PHOTO_TEMPLATE_SPECS: Record<PhotoTemplateId, TemplateStyleSpec> = 
     defaultAvatarShape: 'circle',
     avatarSizePt: 76,
     defaultMarginMm: 15,
-    colors: lightColors('#6d9cc0', { nameInk: '#1f2937' }),
+    colors: lightColors('#6d9cc0', { nameInk: '#1f2937', headingInk: '#6a99bd' }),
   }),
   'photo-band': photoSpec('photo-band', {
     columns: 2,
@@ -166,6 +166,8 @@ export const PHOTO_TEMPLATE_SPECS: Record<PhotoTemplateId, TemplateStyleSpec> = 
     colors: lightColors('#7f9a7e', {
       pageBg: '#f3f3f1',
       nameInk: '#ffffff',
+      headingInk: '#769175',
+      chromeInk: '#676e7c',
       sidebarBg: '#2d3540',
       sidebarInk: '#f3f4f6',
       sidebarSubInk: '#b5c9b4',
@@ -210,7 +212,7 @@ export const PHOTO_TEMPLATE_SPECS: Record<PhotoTemplateId, TemplateStyleSpec> = 
     contactStyle: 'icon-inline',
     defaultAvatarShape: 'circle',
     avatarSizePt: 70,
-    colors: lightColors('#b55d1a'),
+    colors: lightColors('#e07a2f', { headerInk: '#291a10' }),
   }),
   'photo-burgundy': photoSpec('photo-burgundy', {
     columns: 2,

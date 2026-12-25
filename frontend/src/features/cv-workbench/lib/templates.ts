@@ -527,7 +527,7 @@ export const RESUME_TEMPLATES: CvTemplate[] = atsFirst<CvTemplate>([
     recommended: false,
     badge: 'RR · Bold Banner',
     tags: ['Reactive Resume', '2-Column', 'Amber Banner', 'Startup'],
-    themeColor: '#b06005',
+    themeColor: '#d97706',
     imageUrl: '/templates/previews/pikachu.webp',
   },
   {

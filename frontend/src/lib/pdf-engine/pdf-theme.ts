@@ -7,7 +7,7 @@
 import type { AppLocale } from '../../i18n/locales.ts';
 import type { PdfFontCategory } from './forme-client';
 import { getTemplateSpec, isLightHex, mixHex } from './template-specs.ts';
-import { channelDistance, ensureContrast } from './template-colors.ts';
+import { bestInk, channelDistance, contrastRatio, ensureContrast } from './template-colors.ts';
 import { isPhotoTemplate } from './template-specs-photo.ts';
 
 export interface ResumePdfLabels {
@@ -77,6 +77,9 @@ export function visiblePillBg(pillBg: string, columnBg: string): string {
   return channelDistance(pillBg, columnBg) < 12 ? '#ffffff' : pillBg;
 }
 
+/** Photo headers with texts straight on the accent colour. */
+const PHOTO_BAND_STYLES = new Set<string>(['photo-band-overlap', 'photo-band-photo-left', 'photo-diagonal']);
+
 export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette {
   const spec = getTemplateSpec(tpl);
   const base = spec.colors;
@@ -94,7 +97,11 @@ export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette
   if (hasCustom && customColor) {
     if (spec.headerStyle === 'solid-band') {
       headerBg = customColor;
-      headerInk = isLightHex(customColor) ? '#09090b' : '#ffffff';
+      headerInk = bestInk(customColor);
+    } else if (PHOTO_BAND_STYLES.has(spec.headerStyle)) {
+      // Undefined keeps the usual pair of inks, which reads on every clearly light or dark colour.
+      const isMidTone = !isLightHex(customColor) && contrastRatio('#ffffff', customColor) < 4.5;
+      headerInk = isMidTone ? bestInk(customColor) : undefined;
     } else if (spec.headerStyle === 'tinted-band') {
       headerBg = mixHex(customColor, '#ffffff', 0.14);
       headerInk = mixHex(customColor, '#09090b', 0.7);
@@ -136,7 +143,7 @@ export function resolvePdfPalette(tpl: string, customColor?: string): PdfPalette
       : hasCustom && customColor
         ? ensureContrast(customColor, headerBg || base.pageBg)
         : base.nameInk;
-  const secTitleInk = hasCustom ? ensureContrast(accent, base.pageBg) : accent;
+  const secTitleInk = hasCustom ? ensureContrast(accent, base.pageBg) : (base.headingInk ?? accent);
 
   return {
     pageBg: base.pageBg,
