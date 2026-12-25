@@ -20,6 +20,7 @@ import {
   type AppLocale,
 } from '@/i18n/locales';
 import { sanitizeImportedCvContent } from '@/lib/cv-import/normalize-cv';
+import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 import { loadCjkFontBuffer } from './cjk-font-loader.server';
 import { CoverLetterTree } from './cover-letter-pdf-document';
 import {
@@ -249,7 +250,7 @@ export async function renderDocumentPdfOnServer(
     fontCategory: fontCat,
     fontFamily,
     fonts,
-    labels: { docLang },
+    labels: cvPdfLabels(cv, uiLocale),
     activeHighlight: null,
   });
 
