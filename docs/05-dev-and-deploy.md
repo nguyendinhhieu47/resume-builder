@@ -36,18 +36,18 @@ Phù hợp nhất khi phát triển giao diện Next.js (hot reload nhanh):
 
 ```bash
 # Terminal 1: Khởi động PostgreSQL 17 + Go Backend
-docker compose -f compose.dev.yml up --build
-# Muốn bật AI (GEMINI_API_KEY, OPENAI_API_KEY trong .env.local) thì thêm --env-file:
-#   docker compose -f compose.dev.yml --env-file .env.local up --build
+docker compose -f compose.dev.yml --profile local-db up --build
 
 # Terminal 2: Khởi động Next.js dev server
 cd frontend
-cp .env.example .env.local
-# Thêm vào frontend/.env.local để /api/v1 và /mcp được chuyển tiếp sang backend:
+# Tạo frontend/.env.local với hai dòng (JWT_SECRET phải giống backend; đây là mặc định của compose.dev.yml):
 #   BACKEND_REWRITE_ORIGIN=http://localhost:8080
+#   JWT_SECRET=dev-jwt-secret-32-bytes-minimum-key
 npm install
 npm run dev
 ```
+
+Muốn bật AI, email hay thanh toán: đặt các biến đó trong một file riêng và thêm `--env-file <file>` vào lệnh `docker compose`. Đừng dùng lại nguyên `.env.local` của Cách 1 mà quên đổi `JWT_SECRET` trong `frontend/.env.local` cho khớp.
 
 `BACKEND_REWRITE_ORIGIN` được đọc lúc Next nạp `next.config.ts`; đổi giá trị thì phải khởi động lại `npm run dev`. Nếu không đặt, `/api/v1/*` trên `localhost:3000` sẽ trả 404. Phía server (Server Action đăng nhập/đăng ký) dùng `BACKEND_ORIGIN`, mặc định `http://localhost:8080`.
 
@@ -66,7 +66,7 @@ cd frontend
 npm run dev
 ```
 
-Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `healthcheck`, `version`. Đặt `AUTO_MIGRATE=true` nếu muốn `ezcv api` tự áp migration lúc khởi động (chỉ nên dùng ở local).
+Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credits` (mục 6.13), `healthcheck`, `version`. Đặt `AUTO_MIGRATE=true` nếu muốn `ezcv api` tự áp migration lúc khởi động (chỉ nên dùng ở local).
 
 *(Nếu chỉ muốn sửa UI/PDF mà không bật Postgres + Go, có thể đặt `NEXT_PUBLIC_USE_MOCK=true` trong `frontend/.env.local` ở môi trường development).*
 
@@ -93,10 +93,20 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `healt
 | `FRONTEND_INTERNAL_URL` | = `FRONTEND_ORIGIN` | Origin công khai mà backend gọi để render PDF (`/api/internal/render-pdf`). Service Go native không đọc được binding nên dùng URL công khai. |
 | `INTERNAL_RENDER_SECRET` | *(trống)* | Secret chung giữa backend và frontend cho route render PDF (so sánh constant-time). Đặt cùng giá trị ở cả hai. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | *(trống)* | Biến hệ thống Vercel tự cấp khi bật *Protection Bypass for Automation*. Nếu có, backend gửi nó trong header `x-vercel-protection-bypass` khi gọi `FRONTEND_INTERNAL_URL`, để render PDF chạy được trên deployment có Deployment Protection (mục 6.9). Không tự đặt tay. |
-| `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | *(trống)* | Key/URL mặc định phía server cho AI. |
+| `GEMINI_API_KEY`, `OPENAI_API_KEY` | *(trống)* | Khóa của chủ dự án, **chỉ** dùng cho AI của EzCV: Gemini nếu có, không thì OpenAI (xem bước 3 mục 6.12). Trống cả hai thì không có AI của EzCV; người dùng vẫn dùng được khóa của họ và gợi ý theo mẫu. |
+| `OLLAMA_BASE_URL` | *(trống)* | Máy chủ Ollama của bạn, dùng khi người dùng chọn Ollama. |
+| `EZCV_AI_MODEL` | `gemini-3.5-flash-lite` | Model Gemini của AI của EzCV. Đổi model thì đổi cả hai giá dưới đây; nếu một yêu cầu có thể tốn quá 0,02 USD thì app không khởi động. Khi chạy bằng OpenAI, ba biến này không có tác dụng (luôn là `gpt-4o-mini`). |
+| `EZCV_AI_INPUT_USD_PER_MTOK`, `EZCV_AI_OUTPUT_USD_PER_MTOK` | `0.30`, `2.50` | Giá USD mỗi một triệu token vào và ra, để tính ngân sách. |
+| `EZCV_AI_TRIAL_BUDGET_USD`, `EZCV_AI_TOTAL_BUDGET_USD` | `5`, `50` | Chi phí tối đa mỗi tháng (giờ Việt Nam) cho lượt miễn phí, và cho tất cả. |
+| `EZCV_AI_UNLIMITED` | `false` | `true`: mọi phiên, kể cả khách, dùng AI của EzCV không tính lượt, và không bán gì. Chỉ cho bản chạy riêng; ngân sách tổng vẫn có hiệu lực. |
+| `SEPAY_WEBHOOK_SECRET` | *(trống)* | Khóa ký webhook của SePay. Đặt **cùng** ba biến `PAYMENT_*`, thiếu một cái thì app không khởi động. |
+| `PAYMENT_BANK` | *(trống)* | Tên ngân hàng theo [danh sách của vietqr.app](https://vietqr.app/banks.json), ví dụ `MBBank`. |
+| `PAYMENT_ACCOUNT` | *(trống)* | Số tài khoản nhận tiền, hoặc số tài khoản ảo nếu ngân hàng cần. |
+| `PAYMENT_HOLDER` | *(trống)* | Tên chủ tài khoản, viết hoa không dấu. |
+| `SEPAY_API_TOKEN` | *(trống)* | Tuỳ chọn: cho job maintenance tìm giao dịch bị mất thông báo. Đọc bước 10 mục 6.12 trước khi đặt. |
 | `RESEND_API_KEY` | *(trống)* | API key của Resend để gửi email tài khoản. Phải đặt **cùng** `EMAIL_FROM` (đặt một trong hai thì app không khởi động). Trống ở `development`: email, kèm mã, được **in ra log backend**. Trống ở `staging`/`production`: app vẫn chạy, ghi một cảnh báo, tắt yêu cầu xác nhận email, quên mật khẩu và đổi email. |
 | `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Domain phải đã được Resend xác minh. Sai định dạng địa chỉ thì app không khởi động. |
-| `SUPPORT_EMAIL` | *(trống)* | Tuỳ chọn. Địa chỉ hỗ trợ ghi trong các email báo. |
+| `SUPPORT_EMAIL` | *(trống)* | Địa chỉ hỗ trợ ghi trong các email báo và trang mua lượt, và là nơi chủ dự án nhận email về tiền và ngân sách. Tuỳ chọn, nhưng **bắt buộc để bán lượt**. |
 | `EMAIL_DAILY_CODE_LIMIT` | `80` | Số email chứa mã gửi mỗi ngày (tính theo giờ UTC) cho **cả hệ thống**: đăng ký, xác nhận và đổi email. Mã đặt lại mật khẩu và email báo không tính. Số nguyên từ 1; giá trị khác thì app không khởi động. Dùng gói Resend trả phí thì tăng số này. |
 
 ### Frontend Next.js
@@ -140,7 +150,7 @@ go build ./cmd/ezcv
 
 - **Migration & `sqlc`**: Migration dùng goose, nằm ở `backend/migrations/*.sql` và áp bằng `ezcv migrate up` (workflow `migrate.yml` chạy tay **trước khi merge** PR có migration, xem mục 6.5; service `migrate` trong compose). `ezcv migrate` chỉ đọc `APP_ENV`, `DATABASE_URL`, `DATABASE_DIRECT_URL`, không cần `JWT_SECRET`/`CRON_SECRET`. Khi sửa schema hoặc `queries.sql`, chạy lại `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate` trong `backend/`.
 - **Tải font CJK lần đầu (`/api/fonts/[pack]`)**: Lần đầu mở/xuất CV tiếng Trung/Nhật/Hàn, Next.js server tải font từ **jsDelivr** (fallback **GitHub raw**), sau đó cache RAM server và `CacheStorage` của trình duyệt.
-- **Dọn dữ liệu định kỳ**: Không còn goroutine chạy nền. Việc dọn Guest không hoạt động, refresh token hết hạn, khoá idempotency, mã email hết hạn và bộ đếm rate limit nằm ở `POST /api/v1/internal/jobs/maintenance`, được Vercel Schedules gọi mỗi 6 giờ (mục 6.8).
+- **Dọn dữ liệu định kỳ**: Không còn goroutine chạy nền. Việc dọn Guest không hoạt động, refresh token hết hạn, khoá idempotency, mã email hết hạn, bộ đếm rate limit, trả lại lượt AI bị treo, tìm giao dịch sót và gửi lại email cho chủ dự án nằm ở `POST /api/v1/internal/jobs/maintenance`, được Vercel Schedules gọi mỗi 6 giờ (mục 6.8).
 - **Thông báo từ AI Agent**: Luồng SSE `/events` đã bị thay bằng polling `GET /api/v1/agent/activity?since=` ở client.
 - **Health**: `GET /api/v1/health` (alias của `/readyz`), `/api/v1/healthz` (liveness), `/api/v1/readyz` (ping DB trong 2 giây). Body chỉ là `{"status":"ok"}` (HTTP 200) hoặc `{"status":"unavailable"}` (HTTP 503); trường `"db": true` cũ đã bị bỏ.
 
@@ -187,7 +197,8 @@ Trong Cloudflare, tạo bản ghi cho domain theo đúng giá trị Vercel hiể
 | `TRUST_PROXY_HEADERS` | `true`, **cho cả hai service** (backend đọc IP thật; frontend chuyển `X-Real-IP` sang backend) |
 | `COOKIE_SECURE` | `true` |
 | `NEXT_PUBLIC_USE_MOCK` | `false` |
-| `OPENAI_API_KEY`, `GEMINI_API_KEY`, `OLLAMA_BASE_URL` | Tuỳ chọn |
+| `GEMINI_API_KEY`, `EZCV_AI_*`, `SEPAY_*`, `PAYMENT_*` | AI của EzCV và bán lượt, xem mục 6.12. Chỉ service backend dùng |
+| `OPENAI_API_KEY`, `OLLAMA_BASE_URL` | Tuỳ chọn |
 | `RESEND_API_KEY`, `EMAIL_FROM`, `SUPPORT_EMAIL`, `EMAIL_DAILY_CODE_LIMIT` | Gửi email tài khoản, xem mục 6.11. Chỉ service backend dùng |
 
 Không đặt `AUTO_MIGRATE` (mặc định `false`), `PORT`, `BACKEND_REWRITE_ORIGIN` hay `BACKEND_ORIGIN` (binding tự cấp) trên Vercel. Xác nhận trong dashboard rằng biến cấp project được cả hai service nhìn thấy: frontend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, `COOKIE_SECURE`, `NEXT_PUBLIC_USE_MOCK` và **`TRUST_PROXY_HEADERS`**; backend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, **`TRUST_PROXY_HEADERS`** và phần còn lại. Thiếu `TRUST_PROXY_HEADERS` ở frontend thì đăng nhập, đăng ký, tạo guest và refresh token đều bị rate limit theo IP của server Next.js (chung cho mọi người dùng): chỉ khoảng 5 phiên guest mỗi giờ cho cả site và 30 lần refresh mỗi 15 phút. Kiểm tra bằng bước 3 của mục 6.9.
@@ -231,9 +242,12 @@ Nếu role của chuỗi kết nối không phải `postgres`, dùng `SELECT pg_
 
 `deploy/vercel/firewall-rules.sh` chỉ tạo rule ở dạng **draft** và đặt rate limit ở chế độ **log**; script không bao giờ publish. Quy trình do chủ dự án làm: chạy script sau `vercel link`, xem log vài ngày, chỉnh ngưỡng, rồi chuyển sang enforce và **tự publish** (`vercel firewall publish`). Rule bảo vệ `/api/internal/render-pdf` (Task 13) cũng nằm trong script này. Đăng nhập/đăng ký từ trình duyệt là Server Action (POST tới `/login`, `/register` kèm header `next-action`), nên script tạo rule riêng cho hai path đó bên cạnh rule cho `/api/v1/auth/*` của API client. Với tài khoản có thêm 4 rule `ezcv-rl-auth-email-send`, `-code`, `-account` (các endpoint `/api/v1/auth/*` mới) và `-account-action` (Server Action của `/forgot-password`, `/verify-email`, `/settings/account`). Lớp bảo vệ thật là giới hạn của backend (mục 2.B trong `docs/04`: theo tài khoản, địa chỉ email, IP, tính theo giờ và ngày); Firewall chỉ thêm một việc: chặn request dồn dập theo IP ngay ở cửa, trước khi nó chạy hàm và ghi vào database. Không có Firewall, các giới hạn kia vẫn đúng.
 
-**Lưu ý gói Hobby:** Vercel chỉ cho **1 rule rate limit** (trong tổng 3 custom rule) mỗi project trên Hobby, Pro được 40 ([tài liệu Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)). Script này tạo nhiều hơn thế nên trên Hobby nó sẽ dừng với lỗi khi tạo rule rate limit **thứ hai**. Khi đó:
+Rule `ezcv-bypass-sepay-webhook` cho thông báo của SePay (`POST /api/v1/billing/webhooks/sepay`) **đi qua** mọi custom rule và managed ruleset: SePay là một server, không vượt được bước kiểm tra dành cho trình duyệt, mà bị chặn thì khách trả tiền không có lượt. Backend tự kiểm chữ ký nên việc này an toàn. Rule chạy từ trên xuống, nên nó phải đứng **đầu tiên**: project mới thì script đã tạo nó trước; project đã có rule từ trước thì chuyển nó lên đầu bằng lệnh script in ra. Nó **không** vượt được Attack Mode.
+
+**Lưu ý gói Hobby** (bán lượt thì cần Pro, xem mục 6.12)**:** Vercel chỉ cho **1 rule rate limit** (trong tổng 3 custom rule) mỗi project trên Hobby, Pro được 40 ([tài liệu Vercel](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting)). Script này tạo nhiều hơn thế nên trên Hobby nó sẽ dừng với lỗi khi tạo rule rate limit **thứ hai**. Khi đó:
 
 - Bản nháp `ezcv-rl-auth-login` đã chiếm suất rate limit duy nhất. Nếu bạn lo đường dẫn khác hơn, **xoá nó trước** (trong dashboard, hoặc `vercel firewall rules remove "ezcv-rl-auth-login"`), rồi mới tạo rule của bạn. Không tạo thêm gì cũng được: giới hạn của backend vẫn bảo vệ.
+- Rule cho SePay đã được tạo, vì nó đứng trước chỗ dừng.
 - Rule `ezcv-internal-render-token` (bảo vệ `/api/internal/`, không phải rate limit) nằm **sau** chỗ dừng nên **chưa hề được tạo**. Hãy tự thêm:
 
   ```bash
@@ -323,6 +337,102 @@ Làm theo đúng thứ tự. `<domain-cua-ban>` là domain thật của bạn. G
 Tài khoản đã có từ trước sẽ ở trạng thái chưa xác nhận: họ thấy dòng nhắc, link công khai đang bật vẫn chạy. Gói miễn phí của Resend có hạn mức theo ngày và tháng; xem trang giá của Resend trước khi quảng bá rộng. App tự dừng ở 80 email chứa mã mỗi ngày để còn chỗ cho mã đặt lại mật khẩu và email báo; log backend ghi một cảnh báo `daily limit of code emails reached`. Lên gói trả phí thì tăng `EMAIL_DAILY_CODE_LIMIT` rồi **Redeploy**, nếu không app vẫn dừng ở 80. Đổi `JWT_SECRET` sẽ làm mọi mã đang chờ mất hiệu lực (cùng với việc đăng xuất mọi người).
 
 Khi chạy thử ở máy bạn (`APP_ENV=development`, không đặt key), không có email nào được gửi; lấy mã bằng `docker compose --env-file .env.local logs backend` và tìm dòng `email not sent`.
+
+### 6.12 Trước khi bán lượt AI (việc của chủ dự án)
+
+Làm lần lượt từ trên xuống. Trước bước 7 thì chưa ai mua được gì: trang `/pricing` hiện giá kèm "Sắp mở bán".
+
+1. **Vercel Pro.** Gói Hobby miễn phí chỉ dành cho mục đích phi thương mại, nên bán hàng thì phải lên Pro.
+2. **Domain và email.** Làm xong mục 6.11 (domain, Resend với SPF và DKIM, `RESEND_API_KEY`, `EMAIL_FROM`). Lần này **`SUPPORT_EMAIL` là bắt buộc**, và là một địa chỉ trần như `hotro@<domain-cua-ban>`: người mua thấy nó khi cần hỗ trợ, còn bạn nhận ở đó email về khoản tiền cần xem và ngân sách AI.
+3. **Khóa Gemini có trả phí.** Trong Google AI Studio, bật thanh toán cho project của khóa rồi đặt `GEMINI_API_KEY`. Không dùng khóa miễn phí khi có khách thật: Google có thể dùng nội dung gửi qua gói miễn phí, ở đây là CV của khách, để cải thiện sản phẩm của họ.
+   - Chỉ đặt `OPENAI_API_KEY` mà không có khóa Gemini thì AI của EzCV vẫn chạy, bằng OpenAI. Nhưng chữ trên trang nói với khách là CV được gửi tới **Gemini của Google**, tức là nói sai. Log lúc khởi động có cảnh báo `EzCV AI runs on OpenAI`. Hãy đặt khóa Gemini, hoặc sửa các câu đó trước.
+4. **Ngân sách AI.** Mặc định mỗi tháng tối đa 5 USD cho lượt miễn phí và 50 USD tổng cộng. Muốn khác thì đặt `EZCV_AI_TRIAL_BUDGET_USD`, `EZCV_AI_TOTAL_BUDGET_USD`. Hết ngân sách tổng thì cả AI của EzCV lẫn việc bán lượt dừng tới đầu tháng sau, khách đã mua cũng phải chờ, nên đừng đặt quá sát. Đổi `EZCV_AI_MODEL` thì đổi luôn hai biến giá token.
+5. **Tài khoản ngân hàng và SePay.**
+   - Dùng một tài khoản **chỉ để nhận tiền của EzCV**. Mọi khoản tiền vào không có mã đơn đều thành một email bắt bạn xem.
+   - Ngân hàng: SePay làm việc với tài khoản cá nhân ở khoảng mười ngân hàng (ACB, BIDV, MB, TPBank, VPBank...). **Không dùng Vietcombank**: SePay không báo được tiền vào ở đó. **Tránh VietinBank**: tài khoản cá nhân ở đó cần chữ `SEVQR` trong nội dung chuyển khoản, mà mã QR của EzCV không thêm chữ này (log lúc khởi động có cảnh báo). BIDV cá nhân, OCB, MSB và KienLongBank cần **số tài khoản ảo**: lấy số đó trong SePay và đặt vào `PAYMENT_ACCOUNT`.
+   - Tạo tài khoản SePay, liên kết ngân hàng. SePay miễn phí tới 50 giao dịch mỗi tháng.
+   - **Mã thanh toán** trong SePay: tiền tố `EZCV`, theo sau là **8 ký tự gồm chữ và số**.
+   - **Tạo webhook** với địa chỉ `https://<domain-cua-ban>/api/v1/billing/webhooks/sepay`:
+     - xác thực bằng **chữ ký HMAC-SHA256**; tự tạo khóa bằng `openssl rand -base64 32` hoặc dùng khóa SePay đưa, và giữ lại cho bước 6;
+     - báo **mọi giao dịch tiền vào**, không chỉ giao dịch có mã thanh toán, để bạn còn biết khi khách gõ sai mã;
+     - **bật "Tự động gửi lại khi server trả lỗi"**. Thiếu nó, một lần server lỗi là mất một thông báo.
+6. **Đặt biến trong Vercel**, scope Production: `SEPAY_WEBHOOK_SECRET`, `PAYMENT_BANK`, `PAYMENT_ACCOUNT`, `PAYMENT_HOLDER` (ý nghĩa ở mục 3). Đặt đủ bốn hoặc không đặt cái nào; thiếu một cái thì backend không khởi động. **Để trống `SEPAY_API_TOKEN`** cho tới bước 10. Không đặt `EZCV_AI_UNLIMITED`.
+7. **Migration `0009` và `0010`, rồi mới deploy** (cách làm ở mục 6.5; lưu ý về giờ sao lưu và `lock timeout` ở bước 7 mục 6.11 cũng đúng với `0010`). Bước *Migration status* phải có cả hai dòng `applied 0009_account_identity.sql` và `applied 0010_ai_credits.sql`. Deploy backend và frontend cùng lúc (một project Vercel là như vậy); nếu tách riêng thì **backend trước**.
+8. **Firewall:** chạy lại `deploy/vercel/firewall-rules.sh` theo mục 6.7 để có rule cho thông báo của SePay đi qua. Không bật Attack Mode khi đang bán, vì nó chặn cả SePay.
+9. **Thử thật một lần AI.** Đăng ký một tài khoản, xác nhận email, thấy 3 lượt, gửi một tin trong Trợ lý AI. Phần này mới chỉ được thử với một Gemini giả, nên hãy xem:
+   - có câu trả lời, lượt giảm từ 3 xuống 2. Nếu báo lỗi, tìm `ezcv ai request failed` trong log Vercel: status 400 nhiều khả năng là Gemini không nhận `max_tokens` hoặc `reasoning_effort`;
+   - trong Supabase SQL editor, `input_tokens` và `output_tokens` phải lớn hơn 0 và `cost_micros` phải nhỏ hơn 20000 nhiều (20000 là mức tính khi không biết chi phí):
+
+     ```sql
+     SELECT state, model, input_tokens, output_tokens, cost_micros FROM ai_requests ORDER BY created_at DESC LIMIT 5;
+     ```
+   - nhờ AI viết một thứ thật dài. Nếu bị cắt ở giới hạn, câu trả lời phải kèm dòng "Câu trả lời dài quá giới hạn" (Gemini báo `finish_reason` là `length`).
+10. **Mua thật gói nhỏ nhất**, 25.000đ, bằng điện thoại của bạn. Trong khoảng một phút trang phải đổi thành "Đã nhận 30 lượt".
+    - Không thấy gì: xem lịch sử webhook trong SePay. 401 là sai khóa, 404 là backend chưa có bốn biến ở bước 6, 403 hoặc một trang HTML là Firewall chặn.
+    - **Trước khi đặt `SEPAY_API_TOKEN`**, so cùng giao dịch đó ở hai nơi: `id`, `referenceCode` và `transactionDate` mà webhook gửi (xem trong lịch sử webhook của SePay), với `id`, `reference_number` và `transaction_date` mà API của SePay trả về (`GET https://my.sepay.vn/userapi/transactions/list` với header `Authorization: Bearer <token>`). **Giống nhau** thì đặt token rồi Redeploy: job maintenance sẽ tìm được những khoản mà thông báo bị mất. **Khác nhau** thì để trống: hệ thống có thể coi mỗi khoản là hai, và gửi bạn email về "giao dịch có thể đã được ghi nhận".
+    - Trả lại tiền cho mình, rồi thử `ezcv credits refund` (mục 6.13).
+11. **Thuế và đăng ký kinh doanh** khi bán hàng trên mạng: bạn tự kiểm tra với cơ quan thuế hoặc người làm kế toán. Tài liệu này không trả lời thay.
+
+**Muốn ngừng bán:** xóa cả bốn biến ở bước 6 rồi Redeploy. Lượt đã bán vẫn dùng được, nhưng webhook thành 404 nên tiền đến sau đó không được ghi. Hãy ngừng bán ít nhất nửa giờ sau đơn cuối, và xem sao kê.
+
+**Khôi phục backup cũ** cũng đưa số dư lượt về thời điểm đó: lượt mua sau bản sao lưu sẽ mất. So danh sách giao dịch trong SePay với `ezcv credits report` rồi cộng lại bằng `grant`.
+
+### 6.13 Khi có email "một khoản tiền cần bạn xem", và các lệnh `ezcv credits`
+
+Email cho biết số tiền, lý do và mã giao dịch EzCV (dùng cho `--transaction`). Gửi email lỗi thì job maintenance gửi lại ở lần chạy sau. Email về ngân sách AI (50%, 80%, 100%) cũng do job này gửi, nên có thể muộn tới 6 giờ.
+
+Các lệnh chạy từ máy bạn, trong thư mục `backend/` của repo, với chuỗi **Session pooler `:5432`** (mục 6.4). Lệnh nào cũng in ra nó đang làm việc với database nào: đọc dòng đó trước khi tin kết quả. Đừng đặt `APP_ENV`.
+
+```powershell
+# PowerShell
+cd backend
+$env:DATABASE_DIRECT_URL = '<Session pooler URI>'
+go run ./cmd/ezcv credits unmatched
+```
+
+```bash
+# Git Bash, Linux, macOS
+cd backend && DATABASE_DIRECT_URL='<Session pooler URI>' go run ./cmd/ezcv credits unmatched
+```
+
+| Lệnh (sau `go run ./cmd/ezcv`) | Làm gì |
+| :--- | :--- |
+| `credits unmatched` | Các khoản đang chờ bạn xem |
+| `credits find --order EZCVR75CDKNU` hoặc `credits find --email lan@example.com` | Mọi khoản tiền của một đơn hay một người, ở mọi trạng thái |
+| `credits grant --email lan@example.com --credits 80 --transaction <mã> --note "ly do"` | Cộng lượt và đóng khoản tiền đó. Bỏ `--transaction` thì là tặng lượt |
+| `credits refund --transaction <mã> --note "ly do"` | Đánh dấu đã hoàn **cả khoản** và thu lại số lượt chưa dùng của nó. **Không chuyển tiền**: bạn tự chuyển trong ngân hàng |
+| `credits dismiss --transaction <mã> --note "ly do"` | Đóng một khoản không liên quan hoặc báo nhầm. Khoản đã cộng lượt thì không dùng được lệnh này |
+| `credits report --month 2026-12` | Tiền vào, lượt bán, lượt dùng, chi phí AI của tháng (bỏ `--month` là tháng này) |
+
+`--note` là bắt buộc, chỉ mình bạn đọc. Lệnh từ chối thì không đổi gì và nói cần thêm gì: `--yes` (hơn 1000 lượt, hoặc khoản tiền đã cộng lượt rồi), `--again` (vừa tặng y hệt trong 10 phút), `--other-account` (cộng cho người khác người đặt đơn).
+
+| Lý do trong email | Thường làm |
+| :--- | :--- |
+| Chuyển ít hơn giá gói | Hỏi khách. Cộng số lượt tương ứng, hoặc hoàn tiền. Khách chuyển **hai lần cho đủ một gói** thì chia số lượt cho cả hai khoản, ví dụ gói 80 lượt trả bằng 50.000đ và 9.000đ: `grant --credits 68` cho khoản đầu, `--credits 12` cho khoản sau. Đừng `dismiss` khoản sau, vì báo cáo sẽ không tính nó là tiền vào |
+| Chuyển nhiều hơn giá gói | Lượt của gói đã cộng. Dễ nhất là cộng thêm lượt cho phần thừa: `grant --credits 6 --yes`. Nếu khách muốn hủy cả đơn thì `refund`. Chưa có lệnh cho việc chỉ trả lại phần thừa |
+| Không có mã đơn | Mở SePay xem ai chuyển, tìm người mua, rồi `grant`; không tìm được thì chuyển trả lại và `refund`; tiền không phải của EzCV thì `dismiss` |
+| Đơn quá 30 ngày | `grant`, hoặc hoàn tiền rồi `refund` |
+| Tài khoản đã bị xóa | Chuyển trả lại rồi `refund`. Khách đã có tài khoản mới thì `grant` cho tài khoản đó |
+| Vào tài khoản ngân hàng khác của bạn | Tiền đã về thì `grant` |
+| Có thể là khoản đã ghi | Xem sao kê: khách chuyển hai lần thì `grant`; chỉ một lần thì `dismiss` |
+| Không đọc được | Mở giao dịch trong SePay rồi xử lý như trên |
+
+### 6.14 Thử mua lượt ở máy bạn, không có tiền thật
+
+`backend/scripts/sepay-notify` đóng vai SePay: nó gửi cho backend **trên chính máy bạn** một thông báo có chữ ký đúng. Nó từ chối mọi địa chỉ khác `localhost`, `127.0.0.1` và `::1`.
+
+1. Trong `.env.local`, đặt giá trị tự nghĩ ra cho `SEPAY_WEBHOOK_SECRET`, `PAYMENT_BANK=MBBank`, `PAYMENT_ACCOUNT=0123456789`, `PAYMENT_HOLDER=NGUYEN VAN A`, `SUPPORT_EMAIL`, và `CRON_SECRET` nếu muốn chạy maintenance.
+2. Việc bán chỉ mở khi có cả khóa AI, `RESEND_API_KEY` và `EMAIL_FROM`. Khóa AI giả là đủ để mua (gọi AI thì sẽ lỗi, và lượt được trả lại). Nhưng khi đã đặt `RESEND_API_KEY` thì email, kể cả mã xác nhận, đi qua Resend thật chứ không in ra log nữa: hãy **xác nhận email của tài khoản thử trước**, rồi mới đặt hai biến này.
+3. Khởi động lại, bấm mua một gói, chép mã đơn trên trang, rồi:
+
+```powershell
+# PowerShell; trên Bash dùng: SEPAY_WEBHOOK_SECRET='...' PAYMENT_ACCOUNT='...' go run ...
+cd backend
+$env:SEPAY_WEBHOOK_SECRET = '<như trong .env.local>'; $env:PAYMENT_ACCOUNT = '0123456789'
+go run ./scripts/sepay-notify --amount 25000 --content "EZCV7K2M9PQR chuyen tien"
+```
+
+Trang đơn đổi thành "Đã nhận 30 lượt" trong vài giây. Thử thêm: `--amount 20000` (thiếu), `30000` (thừa), `--content "tien an trua"` (không có mã), `--account 999` (tài khoản khác), hoặc gửi lại đúng thông báo cũ với `--id` và `--reference` của lần trước (không cộng nữa).
 
 ---
 

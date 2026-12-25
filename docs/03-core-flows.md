@@ -1,6 +1,6 @@
 # 03. Các Luồng chạy Cốt lõi
 
-Tài liệu này minh họa **9 luồng hoạt động quan trọng nhất** của EzCV để bạn nắm nhanh đường đi của dữ liệu từ giao diện đến database hoặc AI Agent.
+Tài liệu này minh họa **11 luồng hoạt động quan trọng nhất** của EzCV để bạn nắm nhanh đường đi của dữ liệu từ giao diện đến database hoặc AI Agent.
 
 ---
 
@@ -84,8 +84,10 @@ flowchart TD
    - Bộ kiểm tra XYZ nhận diện động từ hành động mạnh và con số/đơn vị đo lường ở cả **tiếng Anh, tiếng Việt, tiếng Trung (giản/phồn), tiếng Nhật và tiếng Hàn**.
    - So khớp với Job Description (kể cả JD tiếng Nhật/Trung/Hàn) để liệt kê từ khóa đã có / còn thiếu và gợi ý thêm nhanh vào CV.
 2. **Trợ lý AI & viết lại câu**:
-   - Người dùng chọn engine trong bảng **Trợ lý AI** hoặc Cover Letter Builder: **Built-in XYZ** (mặc định, tức thời không cần key), **OpenAI**, **Gemini**, hoặc **Ollama Local**.
-   - Yêu cầu đi qua `/api/v1/ai/assist` (cùng origin, tới thẳng Go; yêu cầu đăng nhập, kể cả phiên Guest; giới hạn theo rate limit lưu trong Postgres; nếu backend offline sẽ tự fallback sang gợi ý cục bộ ở client).
+   - Người dùng chọn AI ở khung **Trợ lý AI**, **Kiểm tra** hoặc trang thư xin việc: **AI của EzCV** (mặc định của người đã đăng ký, mỗi yêu cầu một lượt, xem mục 10), **Gợi ý theo mẫu (không phải AI)** (mặc định của khách), hoặc **OpenAI**, **Gemini**, **Ollama** bằng khóa hay máy chủ của họ.
+   - Khóa của chủ dự án **chỉ** dùng cho AI của EzCV. Chọn OpenAI hay Gemini mà không có khóa thì server trả `API_KEY_REQUIRED`, không lặng lẽ dùng khóa của chủ dự án.
+   - AI của EzCV lỗi thì báo lỗi và trả lại lượt, không bao giờ thay bằng câu mẫu. Nhận xét CV chỉ chạy khi người dùng bấm nút.
+   - Yêu cầu đi qua `/api/v1/ai/{chat,assist,review}` (cùng origin, tới thẳng Go), cần phiên đăng nhập, kể cả phiên Guest.
 
 ---
 
@@ -203,3 +205,63 @@ flowchart TD
 - Access token hết hạn khi trang đang mở: trình duyệt tự làm mới phiên rồi làm lại thao tác, không đăng xuất.
 - Trang `/settings/account` không bị `proxy.ts` chặn: trang tự kiểm tra cookie, để người quay lại sau 30 phút (ví dụ đi đọc mã trong hộp thư) không bị đẩy ra màn đăng nhập. Người chưa đăng nhập được chuyển tới `/login`, khách tới `/register`.
 - Trang `/r/<tên cũ>/...` vẫn trả HTTP 200 rồi mới chuyển bằng JavaScript, nên công cụ tìm kiếm không chạy JavaScript có thể giữ địa chỉ cũ một thời gian.
+
+---
+
+## 10. Dùng một lượt AI của EzCV
+
+```mermaid
+sequenceDiagram
+    participant U as Trình duyệt
+    participant AI as Go: module ai
+    participant B as Go: module billing
+    participant DB as PostgreSQL
+    participant G as Gemini
+
+    U->>AI: POST /ai/chat (provider = ezcv)
+    AI->>B: Giữ một lượt
+    B->>DB: Một transaction: kiểm tra quyền, số dư, ngân sách; trừ 1 lượt, giữ chỗ 0,02 USD
+    B-->>AI: Được, hoặc mã lỗi (hết lượt, tạm nghỉ...)
+    AI->>G: Gọi AI (ngoài transaction)
+    G-->>AI: Câu trả lời
+    AI-->>U: Chữ đầu tiên hoặc đề xuất đầu tiên
+    AI->>B: Chốt: đã dùng, hoặc trả lại
+    B->>DB: Ghi chi phí thật; trả lại thì cộng lại 1 lượt
+    AI-->>U: Báo lượt đã tính hay đã trả lại
+```
+
+- Lượt bị trừ **trước** khi gọi AI, nên bấm nhiều nơi cùng lúc với một lượt còn lại chỉ dùng được đúng một lần.
+- Server chết giữa chừng thì lượt đang giữ quá 15 phút được trả lại khi người đó mở số dư, hoặc khi job maintenance chạy. Vì không biết AI đã tốn bao nhiêu, ngân sách vẫn tính đủ phần giữ chỗ.
+- Chỉ ghi token, chi phí và loại yêu cầu. Nội dung CV, câu hỏi và câu trả lời không được lưu ở đây và không vào log.
+- Nhiều tab: số lượt ở các tab khác tự cập nhật sau mỗi yêu cầu.
+
+---
+
+## 11. Mua lượt bằng chuyển khoản
+
+```mermaid
+sequenceDiagram
+    participant U as Người mua
+    participant W as Trang đơn
+    participant API as Go: module billing
+    participant S as SePay
+    participant O as Chủ dự án
+
+    U->>W: Bấm Mua ở /pricing hoặc /settings/credits
+    W->>API: POST /billing/orders
+    API-->>W: Mã đơn EZCV + 8 ký tự, thông tin chuyển khoản, QR
+    U->>S: Chuyển khoản trong app ngân hàng (SePay thấy tiền vào tài khoản)
+    S->>API: POST /billing/webhooks/sepay (có chữ ký HMAC)
+    API->>API: Kiểm chữ ký, lưu giao dịch, tìm mã đơn, cộng lượt trong một transaction
+    API-->>S: 200
+    W->>API: Trang hỏi lại đơn đều đặn
+    API-->>W: Đã nhận 30 lượt
+    API-->>O: Email, nếu khoản tiền cần người xem
+```
+
+- Bấm Mua lại cùng gói khi đơn cũ chưa trả và chưa quá 30 phút thì mở lại đúng đơn đó.
+- Trang chờ 30 phút. Tiền đến muộn hơn vẫn cộng; quá **30 ngày** thì cần chủ dự án xem.
+- Cùng một giao dịch dù được báo bao nhiêu lần cũng chỉ tính một lần.
+- SePay không gọi được server thì tự thử lại trong khoảng 33 phút. Nếu có `SEPAY_API_TOKEN`, job maintenance còn đọc danh sách giao dịch 3 ngày gần nhất để bắt những khoản bị sót.
+- Những khoản không tự cộng được: chuyển thiếu, không có mã đơn, đơn quá 30 ngày, tài khoản đã xóa, vào tài khoản ngân hàng khác, có thể là khoản đã ghi, hoặc không đọc được. Chuyển thừa thì gói vẫn được cộng, phần thừa cần người xem. Cách xử lý: `docs/05`, mục 6.13.
+- Xóa tài khoản thì số dư và lịch sử lượt mất theo; đơn, giao dịch và số liệu chi phí AI ở lại cho sổ sách, không còn gắn với người đó.

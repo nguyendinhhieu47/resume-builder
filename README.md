@@ -34,13 +34,15 @@
 ```bash
 git clone https://github.com/nguyendinhhieu47/resume-builder.git
 cd resume-builder
-cp .env.example .env
-docker compose up --build -d
+cp .env.local.example .env.local
+docker compose --env-file .env.local --profile local-db up --build -d
 ```
 
 - **Web App (EzCV)**: http://localhost:3000
 - **Backend Health Check**: http://localhost:8080/api/v1/health
-- **PostgreSQL**: `localhost:5432`
+- **PostgreSQL**: `127.0.0.1:5433` (chỉ có khi bật `--profile local-db`)
+
+Không cần khóa nào để chạy thử: mã xác nhận email được in ra log backend (`docker compose --env-file .env.local logs backend`), AI của EzCV chỉ có khi bạn đặt `GEMINI_API_KEY`, và việc bán lượt tắt sẵn.
 
 ---
 
@@ -50,11 +52,11 @@ Bộ tài liệu này được viết ở mức **tổng quan nghiệp vụ & k�
 
 | Tài liệu | Nội dung chính |
 | :--- | :--- |
-| [01. Tổng quan sản phẩm & nghiệp vụ](docs/01-product-overview.md) | Đối tượng dùng, bản đồ màn hình, quy tắc Guest/User, Trash 30 ngày, đa ngôn ngữ, Avatar, Job Tracker |
+| [01. Tổng quan sản phẩm & nghiệp vụ](docs/01-product-overview.md) | Đối tượng dùng, bản đồ màn hình, quy tắc Guest/User, Trash 30 ngày, đa ngôn ngữ, Avatar, Job Tracker, lượt AI |
 | [02. Kiến trúc tổng thể & cấu trúc thư mục](docs/02-architecture.md) | Sơ đồ hệ thống, ranh giới Frontend Feature-Sliced + BFF và Backend 4-layer DDD + Unit of Work |
-| [03. Các luồng chạy cốt lõi](docs/03-core-flows.md) | Auth & nâng cấp Guest, xác nhận email, quên mật khẩu, tài khoản, Preview PDF 2 chiều, tải font CJK, chấm điểm ATS/AI, đồng bộ MCP & activity polling |
-| [04. Mô hình dữ liệu & bản đồ API](docs/04-data-and-api.md) | Sơ đồ 11 bảng PostgreSQL (7 nghiệp vụ + 4 hệ thống), nhóm endpoint `/api/v1/*`, Next.js BFF `/api/*` và danh sách MCP Tools |
-| [05. Hướng dẫn chạy Local, Biến môi trường & Triển khai](docs/05-dev-and-deploy.md) | 3 cách chạy dev, bảng biến môi trường, kiểm tra CI, **hướng dẫn triển khai Vercel (`vercel.json`)** và lưu ý vận hành |
+| [03. Các luồng chạy cốt lõi](docs/03-core-flows.md) | Auth & nâng cấp Guest, xác nhận email, quên mật khẩu, tài khoản, Preview PDF 2 chiều, tải font CJK, chấm điểm ATS/AI, dùng và mua lượt AI, đồng bộ MCP & activity polling |
+| [04. Mô hình dữ liệu & bản đồ API](docs/04-data-and-api.md) | 18 bảng PostgreSQL (7 nghiệp vụ + 7 lượt AI + 4 hệ thống), nhóm endpoint `/api/v1/*`, Next.js BFF `/api/*` và danh sách MCP Tools |
+| [05. Hướng dẫn chạy Local, Biến môi trường & Triển khai](docs/05-dev-and-deploy.md) | 3 cách chạy dev, bảng biến môi trường, kiểm tra CI, **hướng dẫn triển khai Vercel (`vercel.json`)**, **trước khi bán lượt AI** và lưu ý vận hành |
 
 ## Triển khai
 

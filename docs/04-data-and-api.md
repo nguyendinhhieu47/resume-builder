@@ -1,12 +1,12 @@
 # 04. Mô hình Dữ liệu & Bản đồ API
 
-Tài liệu này tóm tắt **11 bảng dữ liệu** trong PostgreSQL (7 bảng nghiệp vụ trong sơ đồ dưới đây và 4 bảng hệ thống `rate_limit_counters`, `idempotency_keys`, `email_challenges`, `former_usernames`) và **bản đồ các nhóm API / MCP tools** hiện có của hệ thống.
+Tài liệu này tóm tắt **18 bảng dữ liệu** trong PostgreSQL (7 bảng nghiệp vụ trong sơ đồ dưới đây, 7 bảng về lượt AI ở mục 1.B, và 4 bảng hệ thống `rate_limit_counters`, `idempotency_keys`, `email_challenges`, `former_usernames`) và **bản đồ các nhóm API / MCP tools** hiện có của hệ thống.
 
 ---
 
 ## 1. Mô hình dữ liệu tổng quan (PostgreSQL)
 
-Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0009_account_identity.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
+Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0010_ai_credits.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
 
 ```mermaid
 erDiagram
@@ -88,7 +88,21 @@ erDiagram
 - **`rate_limit_counters` & `idempotency_keys`** (bảng hệ thống, không có trong sơ đồ): bộ đếm rate limit theo cửa sổ thời gian và khoá `Idempotency-Key` của các request tạo mới. Cả hai được dọn bởi job maintenance; role `ezcv_user_scope` không có quyền trên chúng.
 - **`email_challenges`** (hệ thống, migration `0009`): mã 6 số đang chờ, tối đa một dòng cho mỗi người và mỗi mục đích (`verify_email`, `change_email`, `reset_password`): địa chỉ nhận, mã đã băm HMAC-SHA256 (khóa suy ra từ `JWT_SECRET`), số lần thử, giờ gửi, giờ hết hạn, giờ đã dùng. Job maintenance xóa dòng hết hạn.
 - **`former_usernames`** (hệ thống, migration `0009`): tên người dùng đã bỏ và chủ của nó, để link cũ chuyển đúng chỗ và người khác không lấy được tên.
-- Hai bảng mới bật RLS, không có policy và không cấp quyền cho `ezcv_user_scope`. Xóa tài khoản thì dòng của cả hai bảng xóa theo.
+- `email_challenges` và `former_usernames` bật RLS, không có policy và không cấp quyền cho `ezcv_user_scope`. Xóa tài khoản thì dòng của cả hai bảng xóa theo.
+
+### 1.B. Lượt AI và thanh toán (migration `0010`)
+
+| Bảng | Giữ gì | Khi xóa tài khoản |
+| :--- | :--- | :--- |
+| `credit_accounts` | Số dư miễn phí và đã mua của mỗi người, không bao giờ âm; đã xét tặng lượt lúc nào | Xóa |
+| `credit_entries` | Lịch sử, chỉ thêm: `kind` (`free`, `paid`), `delta`, `reason` (`trial`, `purchase`, `hold`, `return`, `grant`, `refund`), ghi chú. Tổng `delta` luôn bằng số dư | Xóa |
+| `ai_requests` | Mỗi yêu cầu AI của EzCV: loại, trạng thái (`held`, `spent`, `returned`), model, số token, chi phí tính bằng phần triệu USD. **Không có nội dung CV, câu hỏi hay câu trả lời** | Ở lại, bỏ người dùng |
+| `ai_budget_months` | Chi phí đã dùng của từng tháng (giờ Việt Nam), và đã báo chủ dự án tới mức nào (50, 80, 100%) | |
+| `credit_orders` | Đơn mua: mã, gói, giá, số lượt, lúc trả tiền | Ở lại, bỏ người dùng |
+| `bank_transactions` | Mỗi khoản tiền vào: mã giao dịch của SePay, số tiền, nội dung, trạng thái, lý do cần xem, số lượt đã cộng, ghi chú của chủ dự án | Ở lại |
+| `trial_addresses` | Hộp thư đã được tặng lượt, chỉ lưu dạng băm có khóa | Ở lại |
+
+Trạng thái của `bank_transactions`: `credited` (tự cộng), `attention` (chờ chủ dự án), `settled` (đã xử lý bằng `grant`), `refunded`, `dismissed`. Cả bảy bảng bật RLS, không có policy và không cấp quyền cho `ezcv_user_scope`.
 
 ---
 
@@ -100,7 +114,6 @@ erDiagram
 | :--- | :--- | :--- | :--- |
 | **Hệ thống & Công khai** | `GET /health` | Readiness: ping DB, trả `{"status":"ok"}` (hoặc 503 `{"status":"unavailable"}`); cũng có `/healthz`, `/readyz` | Công khai |
 | | `GET /public/{username}/{slug}` | Đọc CV chia sẻ công khai (mật khẩu chỉ gửi qua header `X-Share-Password`; limit `60/phút/IP` đọc & `10/15 phút/(IP+username+slug)` thử mật khẩu) | Công khai (Rate limit) |
-| | `POST /ai/assist` | Gợi ý viết lại bullet XYZ, tailor summary, viết cover letter (`30 req/phút/IP`) | Công khai (Rate limit) |
 | **Xác thực (`identity`)** | `POST /auth/guest` | Khởi tạo phiên Guest ẩn danh | Công khai (`5 req/giờ/IP`) |
 | | `POST /auth/register`, `POST /auth/login` | Đăng ký (`5/15m/IP`, pass <= 72B) / Đăng nhập (`10/15m/IP`, `8/15m/email`, timing-safe, hỗ trợ gộp Guest) | Công khai / Guest |
 | | `POST /auth/refresh` | Cấp lại access token ngắn hạn (`30 phút`) & xoay vòng refresh token (`30 req/15m/IP`) | Refresh token |
@@ -112,6 +125,8 @@ erDiagram
 | | `POST /documents/{id}/restore`, `/duplicate` | Khôi phục từ Trash hoặc nhân bản tài liệu | JWT + DB User Check |
 | | `GET`, `POST /documents/{id}/versions`, `.../restore` | Xem danh sách, tạo mới và khôi phục snapshot lịch sử | JWT + DB User Check |
 | **Job Tracker (`tracker`)** | `GET`, `POST /applications`, `PATCH`, `DELETE /applications/{id}` | CRUD hồ sơ ứng tuyển theo 5 giai đoạn Kanban (kiểm tra sở hữu `resumeId` / `coverLetterId`) | JWT + DB User Check |
+| **AI (`ai`)** | `POST /ai/assist`, `/ai/chat`, `/ai/review` | Viết lại câu và thư xin việc (`30/phút/người`); trò chuyện (`15/phút/người`) và nhận xét CV (`15/phút/người`, đếm chung với trò chuyện), xem mục 2.C | JWT + DB User Check |
+| **Lượt AI (`billing`)** | xem mục 2.C | Số dư, lịch sử, đơn mua, webhook của SePay | tùy endpoint |
 | **AI Agent & Realtime** | `POST`, `GET`, `DELETE /agent/pairings` | Tạo/xem/ngắt kết nối Pairing Token (kiểm tra sở hữu `documentId`) trong CV Builder | JWT + DB User Check |
 | | `POST`, `GET`, `DELETE /me/tokens` | Tạo/xem/thu hồi Personal Access Token (PAT) | JWT + DB User Check |
 | | `GET /agent/activity?since=` | Client polling (thay luồng SSE `/events` cũ) để biết Agent vừa sửa CV; trả `nextSince` làm cursor | JWT + DB User Check |
@@ -177,6 +192,42 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | Kiểm tra mật khẩu hiện tại | 10 lần / 15 phút / tài khoản (chung cho đổi email, đổi mật khẩu, xóa) |
 
 **Email được gửi:** mã xác nhận email, mã xác nhận địa chỉ mới, mã đặt lại mật khẩu, và 3 email báo (đã đổi mật khẩu, đã đổi email, đã xóa tài khoản), theo ngôn ngữ giao diện lúc thao tác.
+
+### C. Lượt AI, mua lượt và webhook (`/api/v1/billing/*`)
+
+| Endpoint | Gửi lên | Trả về | Xác thực |
+| :--- | :--- | :--- | :--- |
+| `GET /billing/packs` | | `configured` (có AI của EzCV), `unlimited`, `selling`, `resumesAt`, `supportEmail`, `packs[]` (`id`, `priceVnd`, `credits`) | Công khai |
+| `GET /billing/credits` | | `available`, `reason` (mã lỗi, nếu chưa dùng được), `free`, `paid`, `next`, `trialExhausted`, `resumesAt`. Lần đọc đầu sau khi xác nhận email cũng là lúc tặng lượt | Đăng nhập |
+| `GET /billing/history?cursor=` | | 30 dòng mỗi trang, mới nhất trước | Đăng nhập |
+| `POST /billing/orders` | `pack` (`small`, `medium`, `large`) | `201` đơn mới, `200` đơn đang mở của cùng gói | Đăng nhập, đã xác nhận email |
+| `GET /billing/orders/{id}` | | `state` (`waiting`, `expired`, `short`, `paid`), `receivedVnd`, `missingVnd`, `creditsGranted`, `refundedVnd`, `creditsRefunded`, `bank` | Chủ đơn (người khác nhận 404) |
+| `POST /billing/webhooks/sepay` | JSON của SePay, tối đa 64 KB | `200 {"success":true}` | Chữ ký |
+
+**Chữ ký của webhook:** header `X-SePay-Timestamp` và `X-SePay-Signature: sha256=<hex>`, là HMAC-SHA256 của chuỗi `<timestamp>.<body nguyên gốc>` với khóa `SEPAY_WEBHOOK_SECRET`. Nhận chữ ký cũ tới 24 giờ và sớm hơn giờ server tối đa 5 phút. Lưu không được thì trả 500 để SePay gửi lại. Chưa cấu hình thanh toán thì địa chỉ này là 404.
+
+**Ba endpoint AI** nhận `provider`: `ezcv`, `builtin` (gợi ý theo mẫu), `openai`, `gemini` hoặc `ollama`. `/ai/chat` trả SSE với các event `status`, `tool_start`, `tool_done`, `proposal`, `delta`, `notice` (`INPUT_SHORTENED`, `ANSWER_CUT`), `credit` (`spent` hoặc `returned`), `error`, `done`.
+
+**Mã lỗi của AI và mua lượt** (mã có dấu * kèm `resumesAt`, là lúc dùng lại được):
+
+| Mã | HTTP | Khi nào |
+| :--- | :--- | :--- |
+| `REGISTRATION_REQUIRED`, `EMAIL_NOT_VERIFIED` | 403 | Khách; tài khoản chưa xác nhận email |
+| `CREDITS_EXHAUSTED` | 402 | Hết lượt. Kèm `resumesAt` khi còn lượt miễn phí nhưng ngân sách cho lượt miễn phí của tháng đã hết |
+| `AI_PAUSED_TODAY`* | 429 | 10 lượt đã trả lại hoặc đang chạy trong ngày |
+| `AI_BUDGET_REACHED`* | 503 | Hết ngân sách tổng của tháng |
+| `AI_NOT_CONFIGURED` | 503 | Server không có khóa Gemini hay OpenAI |
+| `AI_BUSY` | 503 | Đang có quá nhiều việc cùng lúc, thử lại sau |
+| `AI_FAILED` | 502 | AI lỗi hoặc không trả lời được; lượt được trả lại |
+| `AI_INPUT_TOO_LARGE` | 422 | Nội dung quá dài dù đã rút gọn; chưa trừ lượt |
+| `API_KEY_REQUIRED` | 422 | Chọn OpenAI hay Gemini mà không gửi khóa |
+| `SALES_CLOSED`* | 503 | Chưa mở bán (không có `resumesAt`), hoặc tạm dừng vì hết ngân sách |
+| `PACK_UNKNOWN` | 422 | Không có gói đó |
+| `TOO_MANY_ORDERS`* | 429 | Quá 20 đơn mới trong ngày |
+| `ORDER_NOT_FOUND`, `INVALID_CURSOR` | 404, 400 | |
+| `INVALID_SIGNATURE` | 401 | Webhook sai chữ ký hoặc quá cũ |
+| `INVALID_BODY`, `PAYLOAD_TOO_LARGE` | 400 | Webhook không phải JSON, hoặc quá 64 KB |
+| `TRANSFER_NOT_STORED` | 500 | Chưa lưu được giao dịch; SePay sẽ gửi lại |
 
 ---
 

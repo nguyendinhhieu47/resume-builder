@@ -27,13 +27,14 @@ backend/
 │   ├── wiring/                          # Cross-module assembly outside cmd/ (app, mcpserver, maintenance)
 │   │   └── app/                         # Composition Root: app.New(ctx, cfg, logger) -> pool, repos, services, router
 │   ├── archtest/                        # go test enforcing the dependency rules below
-│   └── modules/<context>/               # Bounded Contexts (identity, document, tracker, agentaccess, ai)
+│   └── modules/<context>/               # Bounded Contexts (identity, document, tracker, agentaccess, ai, billing)
 │       ├── contract/                    # The ONLY package other modules may import (aliases/forwarders over domain)
 │       ├── domain/                      # Aggregates, Value Objects, Invariants, Repository/Gateway interfaces
 │       ├── app/                         # Application Services (Use Cases) orchestrating domain + uow.UnitOfWork
 │       ├── infra/                       # Postgres repos (queries.sql + sqlcgen/ + postgres_repo.go) & external gateways
 │       └── delivery/                    # Request/Response DTOs + Chi HTTP handlers & MCP tools
-└── migrations/                          # goose SQL migrations (embedded), applied with `ezcv migrate up`
+├── migrations/                          # goose SQL migrations (embedded), applied with `ezcv migrate up`
+└── scripts/                             # Developer tools run with `go run`, not in the binary (sepay-notify: plays SePay on localhost)
 ```
 
 ### Dependency Rules (enforced by `internal/archtest`, part of `go test ./...`)
@@ -59,7 +60,7 @@ backend/
 
 - **Atomic Writes**: Any use case performing multiple writes or a Read-Modify-Write cycle MUST execute inside `s.uow.WithinTransaction(ctx, func(txCtx context.Context) error { ... })`.
 - **User Scope (Row-Level Security)**: Every user-facing use case of a user-owned module (document, tracker, agentaccess), reads included, runs inside `s.uow.WithinUserTransaction(ctx, userID, fn)` (or the `uow.InUserTransaction` helper for single-value results). `TxManager` then runs `SET LOCAL ROLE ezcv_user_scope` and `set_config('app.user_id', ..., true)`, so the Postgres policies from migration `0007` hide and protect every other user's rows on `users`, `documents`, `document_versions`, `job_applications`, `agent_tokens`, `agent_audit_logs`. Both settings are transaction-local, which keeps them safe on the Supabase transaction pooler. Nested calls reuse the transaction via `SAVEPOINT` and must carry the same user (a different user, or a user scope inside an unscoped transaction, is an error); `WithinTransaction` nested inside a user scope stays scoped. The user-keyed repository queries keep their `user_id` filters: RLS is defence in depth, not a replacement.
-- **System Paths Stay Unscoped**: identity (login, refresh tokens, guest merge/`TransferOwnership`), the public share read, agent token authentication (`AuthenticateToken`, `RecordClientName`), rate limits, idempotency keys and the maintenance job use `WithinTransaction` or the pool directly and run as the table owner, which bypasses RLS (no `FORCE ROW LEVEL SECURITY`). Never grant `ezcv_user_scope` on their tables (`refresh_tokens`, `rate_limit_counters`, `idempotency_keys`, `email_challenges`, `former_usernames`); a new user-owned table needs its own grant and policy in a migration.
+- **System Paths Stay Unscoped**: identity (login, refresh tokens, guest merge/`TransferOwnership`), the public share read, agent token authentication (`AuthenticateToken`, `RecordClientName`), rate limits, idempotency keys, everything in billing and the maintenance job use `WithinTransaction` or the pool directly and run as the table owner, which bypasses RLS (no `FORCE ROW LEVEL SECURITY`). Never grant `ezcv_user_scope` on their tables (`refresh_tokens`, `rate_limit_counters`, `idempotency_keys`, `email_challenges`, `former_usernames`, and billing's `credit_accounts`, `credit_entries`, `ai_requests`, `ai_budget_months`, `credit_orders`, `bank_transactions`, `trial_addresses`); a new user-owned table needs its own grant and policy in a migration.
 - **Context Propagation**: Inside `WithinTransaction` / `WithinUserTransaction`, ALWAYS pass `txCtx` (never the outer `ctx`) to every repository method.
 - **Repository Executor**: Every Postgres repository query MUST obtain its queries via `sqlcgen.New(postgres.Executor(ctx, r.pool))` instead of passing `r.pool` directly so active transactions and nested `SAVEPOINT`s enlist automatically.
 - **Row-Level Locking**: Partial updates (`PATCH`) on mutable aggregates MUST call `GetByIDForUpdate` (`SELECT ... FOR UPDATE`) inside `WithinTransaction` to prevent Lost Update race conditions.

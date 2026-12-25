@@ -10,7 +10,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 
 - **Riêng tư & nhanh**: File PDF được biên dịch trực tiếp trong trình duyệt bằng WASM thay vì gửi nội dung thô lên một server render nặng.
 - **Đa thị trường tuyển dụng**: Hỗ trợ 6 ngôn ngữ (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`) cho ứng viên Việt Nam ứng tuyển cả công ty trong nước lẫn doanh nghiệp Mỹ/Âu, Trung Quốc, Đài Loan, Nhật Bản và Hàn Quốc.
-- **Sẵn sàng làm việc cùng AI**: Ngoài Trợ lý AI tích hợp sẵn trong web, người dùng có thể kết nối các AI Agent bên ngoài (Claude Code, Codex, Antigravity, Cursor) qua giao thức MCP để Agent đọc và chỉnh sửa CV trực tiếp.
+- **Sẵn sàng làm việc cùng AI**: Trong web có **AI của EzCV** (trả theo lượt, không cần khóa API), AI khác bằng khóa hay máy chủ của người dùng, và gợi ý theo mẫu (không phải AI). Ngoài ra người dùng có thể kết nối các AI Agent bên ngoài (Claude Code, Codex, Antigravity, Cursor) qua giao thức MCP để Agent đọc và chỉnh sửa CV trực tiếp.
 
 ---
 
@@ -32,6 +32,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 | :--- | :--- | :--- |
 | **Trang giới thiệu & Editorial** | `/` | Trang chủ tổng quan EzCV, minh họa cách hệ thống hoạt động |
 | | `/templates` | Thư viện công khai xem trước và lọc **các mẫu CV** theo ngành/bố cục (1 cột, 2 cột) |
+| | `/pricing` | Bảng giá: những gì miễn phí, ba gói lượt AI, câu hỏi thường gặp |
 | | `/blog`, `/blog/[slug]` | Các bài viết & hướng dẫn viết CV, kiến trúc hệ thống (`vi`/`en`; UI CJK hiển thị bản `en` kèm thông báo) |
 | **Xưởng soạn thảo (Workbench)** | `/cv-builder` | Trình soạn thảo CV chính: Form theo từng mục (hợp nhất Thông tin cá nhân + Mạng xã hội), chọn mẫu, Thiết kế, Trợ lý AI, Kiểm tra (điểm ATS và so với JD), Preview PDF tương tác 2 chiều |
 | | `/cover-letter-builder` | Soạn thảo Thư xin việc, đồng bộ thông tin người gửi & thiết kế từ CV đang mở, AI gợi ý nội dung từ JD, xuất PDF/Word/Markdown/JSON |
@@ -43,6 +44,8 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 | | `/verify-email` | Nhập mã 6 số để xác nhận email (mở ngay sau khi đăng ký; có nút **Để sau**) |
 | | `/forgot-password` | Quên mật khẩu: nhập email, rồi nhập mã 6 số và mật khẩu mới |
 | **Tài khoản** | `/settings/account` | Đổi họ tên, tên người dùng, email, mật khẩu; đăng xuất thiết bị khác; xóa tài khoản (mở từ menu avatar) |
+| | `/settings/credits` | **Lượt AI**: số lượt còn lại, mua thêm, lịch sử mua và dùng (mở từ menu avatar) |
+| | `/settings/credits/orders/[id]` | Một đơn mua: mã QR, thông tin chuyển khoản, tự báo khi tiền đến |
 | **Chia sẻ công khai** | `/r/[username]/[slug]` | Trang xem CV công khai dạng chỉ đọc (read-only), hỗ trợ đặt mật khẩu, xem PDF trực tiếp, tải PDF và thống kê lượt xem / tải |
 
 ---
@@ -68,7 +71,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - Với file **PDF được xuất từ chính EzCV**, `@formepdf/core` đã nhúng kèm dữ liệu có cấu trúc (`forme-data.json`), nên hệ thống khôi phục đủ **mọi nội dung có trên trang PDF** cùng mẫu và thiết kế. Mục đang ẩn, ảnh đã tắt và tên CV trong EzCV không nằm trong file, vì người nhận PDF cũng đọc được phần dữ liệu này. Muốn giữ tất cả, hãy tải JSON.
    - Với PDF/DOCX từ bên ngoài, bộ phân tích theo tọa độ trang (`pdfjs-dist` + dựng lại dòng/cột) và parser đa ngôn ngữ trích xuất về schema chuẩn, hiển thị màn hình rà soát/cảnh báo trước khi lưu thẳng vào PostgreSQL qua `POST /api/v1/documents` và mở ngay `/cv-builder`.
 7. **Xác nhận email bằng mã 6 số**:
-   - Đăng ký xong là dùng được ngay; email chứa mã được gửi kèm. Không xác nhận vẫn dùng bình thường, chỉ **chưa bật được link công khai** cho CV đang để riêng tư. CV đã công khai từ trước vẫn công khai và vẫn sửa được mật khẩu, đường dẫn.
+   - Đăng ký xong là dùng được ngay; email chứa mã được gửi kèm. Không xác nhận vẫn soạn CV bình thường, nhưng **chưa bật được link công khai** cho CV đang để riêng tư, và **chưa dùng được AI của EzCV hay mua lượt**. CV đã công khai từ trước vẫn công khai và vẫn sửa được mật khẩu, đường dẫn.
    - Trang trong workspace (không phải trình soạn thảo) hiện một dòng nhắc, đóng được trong tab đang dùng (tab mới sẽ hiện lại).
    - Tài khoản tạo trước khi có tính năng này được coi là **chưa xác nhận**; không gửi email hàng loạt.
    - Mã dùng được **30 phút**, sai **5 lần** thì phải xin mã mới, hai email cùng loại cách nhau **60 giây**. Trong email chỉ có mã, không có nút hay link xác nhận.
@@ -79,5 +82,14 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - **Tên người dùng**: 3 đến 40 ký tự (chữ thường, số, gạch nối đơn), tối đa 3 lần đổi trong 30 ngày. Tên cũ được giữ riêng cho bạn: link `/r/<tên cũ>/...` tự chuyển sang địa chỉ mới, người khác không lấy được, còn bạn lấy lại được (cũng tính là một lần đổi).
    - **Email**: cần mật khẩu hiện tại; mã gửi tới địa chỉ **mới**; địa chỉ cũ vẫn dùng cho tới khi xác nhận xong.
    - **Mật khẩu**: 8 ký tự trở lên, tối đa 72 byte. Đổi xong, thiết bị khác bị đăng xuất, token AI Agent vẫn giữ.
-10. **Xóa tài khoản**: cần mật khẩu; xóa ngay CV, thư, lịch sử phiên bản, đơn ứng tuyển, link công khai và token, **không có thùng rác 30 ngày**. Bản sao lưu database còn giữ dữ liệu một thời gian (xem `docs/05`, mục 8).
+10. **Xóa tài khoản**: cần mật khẩu; xóa ngay CV, thư, lịch sử phiên bản, đơn ứng tuyển, link công khai, token và **lượt AI còn lại** (hộp thoại nói rõ mất bao nhiêu lượt đã mua), **không có thùng rác 30 ngày**. Bản sao lưu database còn giữ dữ liệu một thời gian (xem `docs/05`, mục 8).
 11. **Máy chủ chưa cấu hình email** (staging/production thiếu `RESEND_API_KEY`): không đòi xác nhận, không hiện dòng nhắc; màn quên mật khẩu và đổi email báo là máy chủ chưa bật email.
+12. **Lượt dùng AI của EzCV**: EzCV miễn phí; thứ duy nhất thu tiền là lượt dùng AI của EzCV.
+   - **Một lượt = một yêu cầu**: một tin nhắn trong khung trò chuyện, một thư xin việc, hoặc một lần nhận xét CV. AI đề xuất nhiều hay ít chỗ sửa cũng là một lượt.
+   - **Miễn phí 3 lượt**, một lần cho mỗi hộp thư, có sau khi xác nhận email. Lượt miễn phí được dùng trước lượt đã mua. Mỗi địa chỉ mạng chỉ có 3 tài khoản mỗi ngày nhận được. Xóa tài khoản rồi đăng ký lại cùng hộp thư thì không được tặng nữa.
+   - **Ba gói**: Nhỏ 25.000đ / 30 lượt, Vừa 59.000đ / 80 lượt, Lớn 99.000đ / 150 lượt. Lượt không hết hạn, không tự gia hạn.
+   - **Trả lại lượt** khi AI lỗi, hoặc người dùng bấm Dừng khi chưa có câu trả lời nào. Khi AI đã bắt đầu trả lời thì lượt được tính.
+   - Một tài khoản có **10 lượt được trả lại trong ngày** thì AI của EzCV nghỉ với tài khoản đó tới 0 giờ hôm sau. Số lượt vẫn giữ nguyên.
+   - **Ngân sách tháng của chủ dự án** (giờ Việt Nam): hết phần cho lượt miễn phí thì chỉ lượt miễn phí nghỉ; hết ngân sách tổng thì AI của EzCV và việc bán lượt cùng nghỉ tới đầu tháng sau.
+   - **Khách (Guest)** không dùng AI của EzCV; mặc định của họ là gợi ý theo mẫu.
+13. **Tiền chuyển khoản**: đủ tiền là cộng lượt, kể cả tiền đến sau 30 phút chờ của trang. Chuyển hai lần cùng một mã thì cộng hai lần. Chuyển **thiếu** thì chưa cộng, và các lần chuyển thiếu không tự cộng lại với nhau. Khoản nào hệ thống không tự xử lý được thì chủ dự án nhận email (`docs/05`, mục 6.13).
