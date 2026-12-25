@@ -8,6 +8,7 @@ import { formatLocalizedDateTime } from '@/i18n/locales';
 import { cx } from '@/lib/cx';
 import { relativeDate } from '@/lib/relative-date';
 import type { StoredDocumentRecord } from '@/lib/workspace-store';
+import { workPlace } from '@/lib/workspace/tab-only';
 
 import styles from './document-parts.module.css';
 
@@ -37,7 +38,7 @@ export function DocumentMeta({ doc, now, isOnlyHere }: DocumentMetaProps) {
       {isOnlyHere ? (
         <Badge status="warning" className={cx(styles.badge, styles.onlyHere)}>
           <HardDrive aria-hidden="true" />
-          {t('onlyHere')}
+          {t('onlyHere', { place: workPlace() })}
         </Badge>
       ) : null}
     </p>

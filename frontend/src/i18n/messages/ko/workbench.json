@@ -6,7 +6,7 @@
     "saveStatus": {
       "saving": "저장 중",
       "saved": "저장됨",
-      "local": "이 기기에만 저장됨",
+      "local": "{place, select, tab {이 탭에만 저장됨} other {이 기기에만 저장됨}}",
       "error": "저장되지 않음",
       "session": "세션 종료, 저장되지 않음"
     },
@@ -49,6 +49,12 @@
     "untitled": "제목 없는 이력서",
     "loading": "이력서를 여는 중",
     "loadingPanel": "여는 중"
+  },
+  "missing": {
+    "title": "이 이력서를 열 수 없습니다",
+    "text": "삭제되었거나 연결에 문제가 있을 수 있습니다. 몇 분 뒤에 다시 시도해 주세요.",
+    "textSignedOut": "내 계정에 있는 이력서라면 로그인해서 열어 주세요. 삭제되었거나 연결에 문제가 있을 수도 있습니다.",
+    "signIn": "로그인"
   },
   "agent": {
     "updatedToast": "{client}에서 이력서를 업데이트했습니다.",

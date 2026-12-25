@@ -5,6 +5,7 @@
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { payloadFingerprint } from '@/lib/payload-fingerprint';
+import { completeLetterContent } from '@/lib/workspace/complete-content';
 
 type Text = Pick<CoverLetterDetail, 'title' | 'designConfig' | 'content'>;
 
@@ -18,9 +19,9 @@ const stable = (_key: string, value: unknown) =>
       )
     : value;
 
-/** A blank title is not sent, so the server keeps its own. */
+/** Of the whole content, as the editor has it. A blank title is not sent, so the server keeps its own. */
 const fingerprint = ({ title, designConfig, content }: Text, withTitle = true) =>
-  payloadFingerprint(JSON.stringify([withTitle ? title.trim() : '', designConfig ?? {}, content], stable));
+  payloadFingerprint(JSON.stringify([withTitle ? title.trim() : '', designConfig ?? {}, completeLetterContent(content)], stable));
 
 const MAX_WRITES = 20;
 

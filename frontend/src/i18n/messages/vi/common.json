@@ -44,6 +44,16 @@
     "guestWorkKept": "Tài khoản đã đăng nhập ở một thẻ khác và giữ lại dữ liệu khách. Nội dung đang mở giờ được lưu vào tài khoản đó.",
     "guestWorkDeleted": "Dữ liệu khách đã bị xóa khỏi trình duyệt này ở một thẻ khác, nên nội dung đang mở không lưu được nữa. Hãy tải về nếu bạn còn cần."
   },
+  "trashed": {
+    "titleCv": "CV này đang ở trong thùng rác",
+    "titleLetter": "Thư này đang ở trong thùng rác",
+    "text": "Hãy khôi phục để mở và sửa tiếp.",
+    "bannerCv": "CV này đã được chuyển vào thùng rác. Thay đổi của bạn vẫn được lưu vào đó.",
+    "bannerLetter": "Thư này đã được chuyển vào thùng rác. Thay đổi của bạn vẫn được lưu vào đó.",
+    "restore": "Khôi phục",
+    "restoreFailed": "Không khôi phục được. Vui lòng thử lại.",
+    "guestFull": "Chế độ khách đã hết chỗ lưu. Hãy xóa bớt một tài liệu hoặc tạo tài khoản, rồi khôi phục lại."
+  },
   "snackbar": {
     "regionLabel": "Thông báo"
   },

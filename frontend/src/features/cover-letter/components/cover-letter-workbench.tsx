@@ -2,6 +2,8 @@
 
 import { useTranslations } from 'next-intl';
 
+import { TrashedNotice } from '@/components/trashed-document';
+
 import { useCoverLetter } from '../hooks/use-cover-letter';
 import { LetterEditor } from './letter-editor';
 import { LetterLoading } from './letter-loading';
@@ -26,11 +28,24 @@ export function CoverLetterWorkbench() {
       />
     );
   }
+  if (view.phase === 'trashed') {
+    return (
+      <TrashedNotice
+        kind="letter"
+        documentId={view.documentId}
+        getOwner={() => view.owner}
+        onRestored={editor.reload}
+        isOpening={false}
+        back={{ href: BACK_HREF, label: t('backDashboard') }}
+      />
+    );
+  }
   return (
     <LetterEditor
       key={view.key}
       letter={view.letter}
       unsent={view.unsent}
+      isTrashed={view.isTrashed}
       editor={editor}
       backHref={BACK_HREF}
     />

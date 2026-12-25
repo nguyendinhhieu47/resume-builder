@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Download, EllipsisVertical, Eye, LayoutTemplate, Palette, PenLine, ShieldCheck, Sparkles, Undo2 } from 'lucide-react';
 
 import { Button } from '@/components/button';
+import { EditorBanner, EditorNotice } from '@/components/editor-notice';
 import { EditorShell, EditorTopBar, SaveStatus, type EditorMode } from '@/components/editor-shell';
 import { Fab } from '@/components/fab';
 import { IconButton } from '@/components/icon-button';
@@ -147,6 +148,15 @@ export function EditorShellSection() {
   return (
     <CatalogSection id="editor-shell" title="Editor shell">
       <EditorDemo />
+      <div lang="vi">
+        <EditorBanner text="CV này đã được thay đổi ở nơi khác.">
+          <Button variant="tonal">Dùng bản kia</Button>
+        </EditorBanner>
+        <EditorNotice title="Không mở được CV này" text="Kết nối đang gặp lỗi. Hãy thử lại sau ít phút.">
+          <Button>Thử lại</Button>
+          <Button variant="text">Về Tài liệu</Button>
+        </EditorNotice>
+      </div>
     </CatalogSection>
   );
 }

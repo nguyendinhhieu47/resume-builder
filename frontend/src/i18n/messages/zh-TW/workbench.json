@@ -6,7 +6,7 @@
     "saveStatus": {
       "saving": "儲存中",
       "saved": "已儲存",
-      "local": "僅儲存在此裝置",
+      "local": "{place, select, tab {僅儲存在此分頁} other {僅儲存在此裝置}}",
       "error": "未儲存",
       "session": "工作階段已結束，未儲存"
     },
@@ -49,6 +49,12 @@
     "untitled": "未命名的履歷",
     "loading": "正在開啟履歷",
     "loadingPanel": "正在開啟"
+  },
+  "missing": {
+    "title": "無法開啟這份履歷",
+    "text": "它可能已被刪除，或是網路連線有問題。請過幾分鐘再試。",
+    "textSignedOut": "如果這份履歷在您的帳號中，請登入後開啟。它也可能已被刪除，或是網路連線有問題。",
+    "signIn": "登入"
   },
   "agent": {
     "updatedToast": "{client} 更新了您的履歷。",

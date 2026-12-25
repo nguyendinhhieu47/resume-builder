@@ -364,6 +364,50 @@ describe('a delete that can still be undone when the page is hidden', () => {
     assert.equal(calls.length, 1);
   });
 
+  it('cannot be taken back when a third tab has written it down after the delete', async () => {
+    const other = await nextPage('three-tabs');
+    for (const id of ['s1', 'l1']) {
+      await other.deleteJobApplicationItem(id);
+      repo.holdApplicationDelete(id);
+      assert.equal(repo.releaseApplicationDelete(id), false);
+      assert.deepEqual(JSON.parse(storage.get(HELD) ?? '[]'), [], 'and the note is gone');
+    }
+    // Also while the delete is still running.
+    answer = () => new Promise(() => {});
+    void other.deleteJobApplicationItem('s2').catch(() => {});
+    repo.holdApplicationDelete('s2');
+    assert.equal(repo.releaseApplicationDelete('s2'), false);
+  });
+
+  it('is not taken for deleted when the session ended and took the server’s items off the list', async () => {
+    const ACCOUNT = 'ezcv_user:ann:applications_v1';
+    const signInAnn = () => {
+      document.cookie = `ezcv_user=${encodeURIComponent(JSON.stringify({ id: 'ann', name: 'Ann', email: '', rememberMe: true }))}`;
+    };
+    signInAnn();
+    const { createWorkOwner } = await import('../work-owner.ts');
+    const ann = createWorkOwner();
+    storage.set(ACCOUNT, JSON.stringify([fromServer('s1', { userId: 'ann' }), stored('l1')]));
+    assert.equal(repo.isApplicationStored('s1', ann), true);
+    document.cookie = '';
+    // What `clearWorkspaceFor('expired')` leaves: only what the server does not have.
+    storage.set(ACCOUNT, JSON.stringify([stored('l1')]));
+    assert.equal(repo.releaseApplicationDelete('s1', ann), true);
+  });
+
+  it('that ends after the list was cleared does not write an empty one in its place', async () => {
+    const other = await nextPage('late-answer');
+    let finish = () => {};
+    answer = () => new Promise((resolve) => (finish = () => resolve(json({ success: true }))));
+    const deleting = other.deleteJobApplicationItem('s1');
+    await settle();
+    storage.delete(KEY);
+    finish();
+    await deleting;
+    assert.equal(storage.get(KEY), undefined);
+    assert.equal(repo.releaseApplicationDelete('s2'), true);
+  });
+
   it('can be taken back when this browser never had room for the item', () => {
     // On the server and on the screen, but the list could not be stored.
     assert.equal(repo.isApplicationStored('s9'), false);

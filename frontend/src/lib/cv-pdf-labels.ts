@@ -4,11 +4,11 @@
  * number. The preview, the downloads and the documents page take them from here, so all show the same.
  */
 
-import type { CvDetail } from '@/contracts/cv.contract';
-import { resolveDocumentLanguage } from '../i18n/locales.ts';
+import type { CvDetail, DesignConfig } from '@/contracts/cv.contract';
+import { resolveDocumentLanguage, SUPPORTED_LOCALES } from '../i18n/locales.ts';
 import { getDocumentPdfLabels } from './pdf-engine/pdf-labels.ts';
 import type { ResumePdfLabels } from './pdf-engine/pdf-theme.ts';
-import { getIndustryCopy, resolveSectionHeading } from './resume-presets.ts';
+import { getIndustryCopy, INDUSTRY_PRESET_IDS, resolveSectionHeading } from './resume-presets.ts';
 
 const FULL_WIDTH_COLON = new Set<string>(['zh-CN', 'zh-TW', 'ja']);
 
@@ -40,3 +40,11 @@ export function cvPdfLabels({ designConfig: design }: Pick<CvDetail, 'designConf
     fluency: base.fluency,
   } satisfies ResumePdfLabels;
 }
+
+/** The words of every language and trade, or of no trade, for the import, which has to know what EzCV writes. */
+export const allCvPdfLabels = () =>
+  SUPPORTED_LOCALES.flatMap((documentLanguage) =>
+    [undefined, ...INDUSTRY_PRESET_IDS].map((industry) =>
+      cvPdfLabels({ designConfig: { documentLanguage, industry } as DesignConfig }, documentLanguage)
+    )
+  );

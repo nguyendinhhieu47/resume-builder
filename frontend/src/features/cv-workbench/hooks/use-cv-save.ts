@@ -7,7 +7,9 @@ import {
   registerWorkspaceCleanupHook,
   resolveMigratedDocumentId,
   UNSAVED_DOCUMENT_KEY,
+  type StoredDocumentRecord,
 } from '@/lib/workspace-store';
+import { watchTabOnlyWork } from '@/lib/workspace/tab-only';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import type { CvHistoryAction } from '../lib/cv-history-reducer';
 import { createCvSaver, type CvSaver } from '../lib/cv-saver';
@@ -22,21 +24,24 @@ import { useDraftMirror } from './use-draft-mirror';
 import { useRemoteUpdates } from './use-remote-updates';
 import { useScoreSave } from './use-score-save';
 
-const LOAD_FAILED_OUTCOME: SaveOutcome = {
-  status: 'error',
-  errorKind: 'other',
-  autoRetry: false,
-  conflict: false,
-};
-
 /** Who made a change found through a 409 is not known. */
 const UNKNOWN_EDITOR = { clientName: null, toolName: 'update' };
+
+/** Why there is no CV to edit. */
+export type OpenProblem = { kind: 'letter' } | { kind: 'trashed' } | { kind: 'missing'; canSignIn: boolean };
+
+function openProblemOf(loaded: LoadedDocument, owner: WorkOwner): OpenProblem | null {
+  if (loaded.isLetter) return { kind: 'letter' };
+  if (loaded.isTrashed) return { kind: 'trashed' };
+  if (!loaded.missing) return null;
+  return { kind: 'missing', canSignIn: owner.isGuest || owner.access() !== 'open' };
+}
 
 interface UseCvSaveInput {
   /** The document the page was opened with, and what the page fetched for it. */
   documentId?: string;
   initialCv?: CvDetail;
-  initialDocument?: CvDetail;
+  initialDocument?: StoredDocumentRecord;
   cv: CvDetail;
   dirty: boolean;
   hydrated: boolean;
@@ -59,11 +64,14 @@ export function useCvSave(input: UseCvSaveInput) {
 
   const [saveBusy, setSaveBusy] = useState(false);
   const [settledSave, setSettledSave] = useState<{ cv: CvDetail; outcome: SaveOutcome } | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const settledOutcome =
-    settledSave?.cv === cv ? settledSave.outcome : loadFailed ? LOAD_FAILED_OUTCOME : null;
+  const [openProblem, setOpenProblem] = useState<OpenProblem | null>(null);
+  /** The open CV went to the trash meanwhile. */
+  const [isTrashed, noteTrash] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [isReopening, setReopening] = useState(false);
+  const settledOutcome = settledSave?.cv === cv ? settledSave.outcome : null;
   const saveStatus = deriveSaveStatus({
-    dirty: dirty || loadFailed,
+    dirty,
     busy: saveBusy,
     settled: settledOutcome,
   });
@@ -98,11 +106,6 @@ export function useCvSave(input: UseCvSaveInput) {
     renameTargetJd,
   });
 
-  const markLoaded = useCallback(() => {
-    sessionRef.current.loadFailed = false;
-    setLoadFailed(false);
-  }, []);
-
   const saverRef = useRef<CvSaver | null>(null);
   const { showRemoteVersion, ...remoteUpdates } = useRemoteUpdates({
     sessionRef,
@@ -112,8 +115,8 @@ export function useCvSave(input: UseCvSaveInput) {
     writeLog,
     setCv,
     noteServerVersion,
-    markLoaded,
     writeMirror,
+    noteTrash,
   });
 
   const checkScore = useScoreSave({ saverRef, cv, dirty, hydrated, atsScoredCv });
@@ -126,6 +129,12 @@ export function useCvSave(input: UseCvSaveInput) {
   const getOwner = useCallback(() => sessionRef.current.owner, []);
 
   const retrySave = useCallback(() => queueRef.current?.retry(), []);
+
+  /** Looks for the CV again after a problem. */
+  const reopen = useCallback(() => {
+    setReopening(true);
+    setAttempt((count) => count + 1);
+  }, []);
 
   useEffect(() => {
     let superseded = false;
@@ -145,7 +154,13 @@ export function useCvSave(input: UseCvSaveInput) {
 
         // Malformed local data must not keep the builder from opening.
         const load = () =>
-          loadBuilderDocument({ docId, initialCv, initialDocument, owner: session.owner }).catch(
+          loadBuilderDocument({
+            docId,
+            initialCv,
+            // What the page fetched is from before the problem.
+            initialDocument: attempt === 0 ? initialDocument : undefined,
+            owner: session.owner,
+          }).catch(
             (): LoadedDocument => ({
               baseUpdatedAt: null,
               unsaved: false,
@@ -160,12 +175,17 @@ export function useCvSave(input: UseCvSaveInput) {
         }
         // The user may have started typing while the document was on its way.
         if (keepScreen()) return;
+        const problem = openProblemOf(loaded, session.owner);
+        setOpenProblem(problem);
+        setReopening(false);
+        // Without the CV there is nothing to edit, so nothing can be saved in its place.
+        if (problem) return;
         writeLog.restore(loaded.pendingWrites ?? []);
         if (loaded.baseFingerprint) writeLog.opened(loaded.baseFingerprint);
         if (loaded.storedScore !== undefined) checkScore(loaded.storedScore);
         session.serverUpdatedAt = loaded.baseUpdatedAt;
-        session.loadFailed = loaded.missing;
-        setLoadFailed(loaded.missing);
+        // The last visit could not send it.
+        session.isUnreached = loaded.unsaved;
         session.hydrated = true;
         session.hydratedDocumentId = docId ?? null;
         setCv({ __op: 'hydrate', cv: loaded.cv, dirty: loaded.unsaved });
@@ -176,6 +196,7 @@ export function useCvSave(input: UseCvSaveInput) {
       cancelAnimationFrame(raf);
     };
   }, [
+    attempt,
     checkScore,
     documentId,
     followDocumentMove,
@@ -219,6 +240,7 @@ export function useCvSave(input: UseCvSaveInput) {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', flushNow);
     window.addEventListener('beforeunload', warnBeforeUnload);
+    watchTabOnlyWork();
     return () => {
       window.removeEventListener('beforeunload', warnBeforeUnload);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
@@ -252,18 +274,15 @@ export function useCvSave(input: UseCvSaveInput) {
       noteServerVersion,
       followDocumentMove,
       adoptDocumentId,
-      markLoaded,
-      hydrate: (loaded) => setCv({ __op: 'hydrate', cv: loaded }),
       markUnsaved: () => setCv({ __op: 'markUnsaved' }),
+      noteTrash,
       askAboutVersion: (latest) => showRemoteVersion(latest, UNKNOWN_EDITOR),
     });
     saverRef.current = saver;
     const queue = createSaveQueue<CvDetail>({
       read: () => session.cv,
       hasUnsaved: () =>
-        session.hydrated &&
-        (session.dirty || session.loadFailed) &&
-        session.cv !== session.clearedCv,
+        session.hydrated && session.dirty && session.cv !== session.clearedCv,
       canOverlap: () => session.serverUpdatedAt !== null,
       send: saver.send,
       onStart: (background) => {
@@ -302,7 +321,6 @@ export function useCvSave(input: UseCvSaveInput) {
     dropMirror,
     flushMirrorForUnload,
     followDocumentMove,
-    markLoaded,
     noteServerVersion,
     scheduleMirror,
     setCv,
@@ -312,5 +330,17 @@ export function useCvSave(input: UseCvSaveInput) {
     writeMirror,
   ]);
 
-  return { saveStatus, saveErrorKind, retrySave, getOwner, ensurePersistedDocument, ...remoteUpdates };
+  return {
+    openProblem,
+    isReopening,
+    reopen,
+    isTrashed,
+    noteTrash,
+    saveStatus,
+    saveErrorKind,
+    retrySave,
+    getOwner,
+    ensurePersistedDocument,
+    ...remoteUpdates,
+  };
 }

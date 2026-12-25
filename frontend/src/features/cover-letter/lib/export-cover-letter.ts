@@ -4,24 +4,14 @@
  */
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
+import { downloadFile } from '@/lib/download-file';
 import { generateCoverLetterPdfBlob } from '@/lib/pdf-engine/cover-letter-pdf-document';
 
 import { escapeHtml } from './letter-content';
 
-function triggerDownload(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
 export async function downloadCoverLetterPdf(letter: CoverLetterDetail): Promise<void> {
   const blob = await generateCoverLetterPdfBlob(letter);
-  triggerDownload(blob, `${letter.slug || 'cover-letter'}.pdf`);
+  downloadFile(blob, `${letter.slug || 'cover-letter'}.pdf`);
 }
 
 export function exportCoverLetterMarkdown(letter: CoverLetterDetail): void {
@@ -47,7 +37,7 @@ export function exportCoverLetterMarkdown(letter: CoverLetterDetail): void {
     c.sender.fullName,
   ].filter((l) => l !== undefined);
 
-  triggerDownload(
+  downloadFile(
     new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' }),
     `${letter.slug || 'cover-letter'}.md`
   );
@@ -71,14 +61,14 @@ export function exportCoverLetterWord(letter: CoverLetterDetail): void {
     <p>${escapeHtml(c.signOff)}<br/><br/><strong>${escapeHtml(c.sender.fullName)}</strong></p>
   </body></html>`;
 
-  triggerDownload(
+  downloadFile(
     new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' }),
     `${letter.slug || 'cover-letter'}.doc`
   );
 }
 
 export function exportCoverLetterJson(letter: CoverLetterDetail): void {
-  triggerDownload(
+  downloadFile(
     new Blob([JSON.stringify(letter, null, 2)], { type: 'application/json' }),
     `${letter.slug || 'cover-letter'}.json`
   );

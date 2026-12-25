@@ -126,3 +126,27 @@ test('refused by the server, it is sent as it is now the next time', async (t) =
   await load();
   assert.deepEqual(server.applications.map(({ company }) => company), ['Hoa Sen Đỏ']);
 });
+
+test('the server writes the same time in another way: it is the same application', async (t) => {
+  const { browser, server, load } = await setUp(t);
+  server.applications.length = 0;
+  server.forgetKeys();
+  const [appliedAt, followUpAt] = ['2026-12-25T10:00:00.120Z', '2026-12-26T09:00:00.000Z'];
+  const item = { id: 'a2', company: 'Shopee', position: 'Dev', status: 'applied', contacts: [], appliedAt, followUpAt, createdAt: 't', updatedAt: 't' };
+  storage.writeScopedJson(KEY, [item]);
+  // Go drops the zeros at the end.
+  const respond = browser.respond;
+  browser.respond = (...request) => {
+    const answer = respond(...request);
+    for (const app of server.applications) Object.assign(app, { appliedAt: '2026-12-25T10:00:00.12Z', followUpAt: '2026-12-26T09:00:00Z' });
+    return answer;
+  };
+  server.loseAnswer = (method) => method === 'POST';
+  await load();
+  server.loseAnswer = null;
+  server.forgetKeys();
+  const before = browser.requests.length;
+  assert.equal((await load()).length, 1);
+  assert.equal(server.applications.length, 1);
+  assert.deepEqual(browser.requests.slice(before).filter((request) => !request.startsWith('GET')), [], 'nor is there an edit to send');
+});
