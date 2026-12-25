@@ -5,6 +5,8 @@
 
 import type { CvDetail, Skill } from '@/contracts/cv.contract';
 
+import { hasContent } from '../../../lib/cv-entries.ts';
+
 export interface AddedKeyword {
   keyword: string;
   groupId?: string;
@@ -19,7 +21,7 @@ const skillsOf = (cv: CvDetail): Skill[] => cv.content.skills ?? [];
 
 /** Where a keyword goes: the first group the CV shows. */
 export function keywordGroup(cv: CvDetail): Skill | undefined {
-  return skillsOf(cv).find((group) => !group.hidden);
+  return skillsOf(cv).find((group) => !group.hidden && hasContent(group));
 }
 
 const withSkills = (cv: CvDetail, skills: Skill[]): CvDetail => ({ ...cv, content: { ...cv.content, skills } });

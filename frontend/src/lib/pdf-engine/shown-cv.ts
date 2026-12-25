@@ -7,15 +7,10 @@
 
 import type { CvDetail, DesignConfig, ProfileEntry, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import type { AppLocale } from '../../i18n/locales.ts';
+import { saidOf, shownEntries } from '../cv-entries.ts';
 import { getIndustryCopy, resolveEffectiveSectionOrder, resolveSectionHeading } from '../resume-presets.ts';
 import { normalizeUrlKey, printedLinks } from './contact-items.ts';
 import { getTemplateSpec, resolveSkillLevel, type TemplateStyleSpec } from './template-specs.ts';
-
-/** The entries that are not hidden. Old and imported data may not have the list at all. */
-export const visible = <T extends { hidden?: boolean }>(entries: T[] | null | undefined): T[] =>
-  (entries ?? []).filter((entry) => entry && !entry.hidden);
-
-const filled = (texts: string[] | null | undefined): string[] => (texts ?? []).filter((text) => text?.trim());
 
 /** Every header draws the photo but the boxed grid, which has no room for it. */
 export function drawsPhoto({ content, designConfig }: CvDetail, spec: TemplateStyleSpec): boolean {
@@ -47,7 +42,8 @@ function shownProfile({ network, username, url }: ProfileEntry, spec: TemplateSt
 
 /** What the pages show, entry by entry. The exports to Word and Markdown have the same. */
 export function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
-  const { personalInfo: info, ...content } = cv.content;
+  const { personalInfo: info } = cv.content;
+  const entries = shownEntries(cv.content);
   const skillStyle = cv.designConfig?.skillStyle ?? spec.skillStyle;
   const showsLevels = skillStyle === 'bars' || skillStyle === 'dots' || skillStyle === 'stars';
 
@@ -68,7 +64,7 @@ export function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
       avatar: drawsPhoto(cv, spec) ? info.avatar : undefined,
     },
     profiles: printedLinks(cv.content).profiles.map((profile) => shownProfile(profile, spec)),
-    experience: visible(content.experience).map((job) => ({
+    experience: entries.experience.map((job) => ({
       company: job.company,
       position: job.position,
       location: job.location,
@@ -76,78 +72,66 @@ export function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
       // "Present" is printed in its place.
       endDate: job.isCurrentRole ? null : job.endDate,
       isCurrentRole: job.isCurrentRole,
-      highlights: filled(job.highlights),
+      highlights: saidOf(job.highlights),
     })),
-    education: visible(content.education).map((school) => ({
+    education: entries.education.map((school) => ({
       institution: school.institution,
       degree: school.degree,
       field: school.field,
       startDate: school.startDate,
       endDate: school.endDate,
       gpa: school.gpa,
-      highlights: filled(school.highlights),
+      highlights: saidOf(school.highlights),
     })),
-    skills: visible(content.skills)
-      .filter((skill) => skill.name || skill.keywords?.length)
-      .map((skill) => ({
-        name: skill.name,
-        keywords: filled(skill.keywords),
-        level: showsLevels ? resolveSkillLevel(skill).level : undefined,
-      })),
-    projects: visible(content.projects).map((project) => ({
+    skills: entries.skills.map((skill) => ({
+      name: skill.name,
+      keywords: saidOf(skill.keywords),
+      level: showsLevels ? resolveSkillLevel(skill).level : undefined,
+    })),
+    projects: entries.projects.map((project) => ({
       name: project.name,
       description: project.description,
       url: project.url,
       technologies: project.technologies,
-      highlights: filled(project.highlights),
+      highlights: saidOf(project.highlights),
     })),
-    languages: visible(content.languages)
-      .filter((entry) => entry.language?.trim())
-      .map((entry) => ({
-        language: entry.language,
-        fluency: entry.fluency,
-        certification: entry.certification,
-      })),
+    languages: entries.languages.map((entry) => ({
+      language: entry.language,
+      fluency: entry.fluency,
+      certification: entry.certification,
+    })),
     // The address of a certificate and of a charity is not printed.
-    certifications: visible(content.certifications).map((entry) => ({
+    certifications: entries.certifications.map((entry) => ({
       title: entry.title,
       issuer: entry.issuer,
       date: entry.date,
       description: entry.description,
     })),
-    awards: visible(content.awards)
-      .filter((entry) => entry.title)
-      .map((entry) => ({
-        title: entry.title,
-        awarder: entry.awarder,
-        date: entry.date,
-        url: entry.url,
-        description: entry.description,
-      })),
-    volunteer: visible(content.volunteer)
-      .filter((entry) => entry.position || entry.organization)
-      .map((entry) => ({
-        organization: entry.organization,
-        position: entry.position,
-        location: entry.location,
-        startDate: entry.startDate,
-        endDate: entry.isCurrentRole ? null : entry.endDate,
-        isCurrentRole: entry.isCurrentRole,
-        highlights: filled(entry.highlights),
-      })),
-    interests: visible(content.interests)
-      .filter((entry) => entry.name || entry.keywords?.length)
-      .map((entry) => ({ name: entry.name, keywords: filled(entry.keywords) })),
-    references: visible(content.references)
-      .filter((entry) => entry.name || entry.company)
-      .map((entry) => ({
-        name: entry.name,
-        position: entry.position,
-        company: entry.company,
-        email: entry.email,
-        phone: entry.phone,
-        description: entry.description,
-      })),
+    awards: entries.awards.map((entry) => ({
+      title: entry.title,
+      awarder: entry.awarder,
+      date: entry.date,
+      url: entry.url,
+      description: entry.description,
+    })),
+    volunteer: entries.volunteer.map((entry) => ({
+      organization: entry.organization,
+      position: entry.position,
+      location: entry.location,
+      startDate: entry.startDate,
+      endDate: entry.isCurrentRole ? null : entry.endDate,
+      isCurrentRole: entry.isCurrentRole,
+      highlights: saidOf(entry.highlights),
+    })),
+    interests: entries.interests.map((entry) => ({ name: entry.name, keywords: saidOf(entry.keywords) })),
+    references: entries.references.map((entry) => ({
+      name: entry.name,
+      position: entry.position,
+      company: entry.company,
+      email: entry.email,
+      phone: entry.phone,
+      description: entry.description,
+    })),
   };
 }
 

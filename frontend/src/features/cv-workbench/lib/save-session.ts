@@ -19,6 +19,8 @@ export interface SaveSession {
   owner: WorkOwner;
   /** The last save did not reach the server. */
   isUnreached: boolean;
+  /** When the save that is under way began. */
+  sendingSince: number | null;
   /** Only a timestamp the server gave; a local one would make it refuse the next save. */
   serverUpdatedAt: string | null;
   mounted: boolean;
@@ -35,6 +37,7 @@ export function createSaveSession(
   return {
     ...current,
     isUnreached: false,
+    sendingSince: null,
     serverUpdatedAt: null,
     mounted: false,
     hydrated: false,

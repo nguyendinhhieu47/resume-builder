@@ -17,6 +17,7 @@ const { createCvSaver } = await import('../cv-saver.ts');
 const { loadBuilderDocument } = await import('../load-document.ts');
 const { getLocalDocuments, refreshLocalDocument } = await import('../../../../lib/workspace/local-documents.ts');
 const { draftAsEdit } = await import('../../../../lib/workspace/local-edits.ts');
+const { watchTabOnlyWork } = await import('../../../../lib/workspace/tab-only.ts');
 
 const ANN = { id: 'ann', rememberMe: true };
 const BOB = { id: 'bob', rememberMe: true };
@@ -653,4 +654,44 @@ test('a tab that is shown again takes the newer version, unless it has something
   const answer = saver.newerVersion();
   session.dirty = true;
   assert.equal(await answer, null, 'typed while the answer was on its way');
+});
+
+test('without "remember me", a save that hangs counts as one that did not arrive', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn({ id: 'ann', rememberMe: false });
+  const { session, writeLog, edit } = builder('doc-1');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const send = globalThis.fetch;
+  let answer = () => {};
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+  globalThis.fetch = (...args) => isAnswered.then(() => send(...args));
+  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+  const saving = edit('treo');
+  t.mock.timers.setTime(Date.now() + 1000);
+  assert.equal(isOnlyOnPage(session, writeLog), false);
+  t.mock.timers.setTime(Date.now() + 1500);
+  assert.equal(isOnlyOnPage(session, writeLog), true);
+  answer();
+  assert.equal((await saving).status, 'saved');
+  assert.equal(isOnlyOnPage(session, writeLog), false);
+});
+
+test('without "remember me", closing asks also after the editor was left', async (t) => {
+  const browser = stubBrowser(t);
+  watchTabOnlyWork();
+  const isAsked = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  browser.signIn({ id: 'ann', rememberMe: false });
+  const { edit, session, writeMirror } = builder('doc-1');
+  Object.assign(session, { cv: cvOf('đang gõ'), dirty: true });
+  writeMirror(session.cv);
+  assert.equal(isAsked(), false, 'the moment before a save');
+  browser.signIn(null);
+  assert.equal((await edit('sau khi hết phiên')).errorKind, 'session');
+  assert.equal(isAsked(), true);
+
+  // The save had arrived, and only its answer was lost.
+  browser.signIn({ id: 'ann', rememberMe: false });
+  browser.respond = () => ({ status: 200, body: { ...cvOf('sau khi hết phiên'), updatedAt: T1 } });
+  await loadBuilderDocument({ docId: 'doc-1' });
+  assert.equal(isAsked(), false);
 });

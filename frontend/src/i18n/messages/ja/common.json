@@ -105,6 +105,10 @@
   },
   "general": {
     "cancel": "キャンセル",
+    "discardTitle": "入力した内容を破棄しますか？",
+    "discardBody": "この内容はまだ保存されていません。",
+    "discardConfirm": "破棄",
+    "discardKeep": "入力を続ける",
     "loading": "読み込み中...",
     "notFound": "ページが見つかりません。",
     "pageError": "このページでエラーが発生しました。",

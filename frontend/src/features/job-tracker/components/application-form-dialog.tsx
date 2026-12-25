@@ -4,7 +4,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
-import { Dialog } from '@/components/dialog';
+import { Dialog, DiscardDialog } from '@/components/dialog';
 import { Select, type SelectItem } from '@/components/select';
 import { TextField } from '@/components/text-field';
 import type { JobApplication } from '@/contracts/job-tracker.contract';
@@ -33,7 +33,9 @@ export function ApplicationFormDialog({ application, documents, isOpen, onClose,
   const t = useTranslations('workspace.applications');
   const stageLabels = useStageLabels();
   const formId = useId();
-  const [values, setValues] = useState(() => toFormValues(application));
+  const [initial] = useState(() => toFormValues(application));
+  const [values, setValues] = useState(initial);
+  const [isAsking, setAsking] = useState(false);
   const [wasSubmitted, setSubmitted] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<SaveError>(null);
@@ -62,105 +64,113 @@ export function ApplicationFormDialog({ application, documents, isOpen, onClose,
     else onClose();
   };
 
+  const isChanged = JSON.stringify(values) !== JSON.stringify(initial);
+
   return (
-    <Dialog
-      title={application ? t('modalEditTitle') : t('modalNewTitle')}
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        if (!open && !isBusy.current) onClose();
-      }}
-      // A slip outside the dialog must not throw away what was typed.
-      isDismissable={false}
-      fullScreenOnMobile
-      size="l"
-      closeLabel={t('close')}
-      actions={
-        <>
-          <Button variant="text" onPress={onClose} isDisabled={isSaving}>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" form={formId} isLoading={isSaving}>
-            {application ? t('saveChanges') : t('addBtn')}
-          </Button>
-        </>
-      }
-    >
-      <form id={formId} className={styles.form} onSubmit={submit} noValidate>
-        <TextField
-          inputRef={(node) => {
-            company.current = node as HTMLInputElement | null;
-          }}
-          label={t('fieldCompany')}
-          placeholder={t('placeholderCompany')}
-          value={values.company}
-          onChange={set('company')}
-          maxLength={MAX_NAME}
-          isRequired
-          autoFocus
-          errorMessage={wasSubmitted && !values.company.trim() ? t('companyRequired') : undefined}
-        />
-        <TextField
-          inputRef={(node) => {
-            position.current = node as HTMLInputElement | null;
-          }}
-          label={t('fieldPosition')}
-          placeholder={t('placeholderPosition')}
-          value={values.position}
-          onChange={set('position')}
-          maxLength={MAX_NAME}
-          isRequired
-          errorMessage={wasSubmitted && !values.position.trim() ? t('positionRequired') : undefined}
-        />
-        <Select
-          label={t('fieldStage')}
-          placeholder={t('fieldStage')}
-          items={JOB_STAGES.map((stage) => ({ id: stage, label: stageLabels[stage] }))}
-          selectedKey={values.status}
-          onSelectionChange={set('status')}
-        />
-        <TextField
-          label={t('fieldSalary')}
-          placeholder={t('placeholderSalary')}
-          value={values.salaryRange}
-          onChange={set('salaryRange')}
-          maxLength={MAX_SALARY}
-        />
-        <TextField
-          className={styles.wide}
-          type="url"
-          label={t('fieldJobUrl')}
-          placeholder="https://…"
-          value={values.jobUrl}
-          onChange={set('jobUrl')}
-        />
-        <DocumentSelect
-          label={t('fieldResume')}
-          docType="resume"
-          documents={documents}
-          value={values.resumeId}
-          onChange={set('resumeId')}
-        />
-        <DocumentSelect
-          label={t('fieldCoverLetter')}
-          docType="cover_letter"
-          documents={documents}
-          value={values.coverLetterId}
-          onChange={set('coverLetterId')}
-        />
-        <TextField
-          className={styles.wide}
-          multiline
-          rows={4}
-          label={t('fieldNotes')}
-          placeholder={t('placeholderNotes')}
-          value={values.notes}
-          onChange={set('notes')}
-        />
-        <p role="alert" className={styles.error}>
-          {error}
-        </p>
-      </form>
-    </Dialog>
+    <>
+      <Dialog
+        title={application ? t('modalEditTitle') : t('modalNewTitle')}
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (open || isBusy.current) return;
+          if (isChanged) setAsking(true);
+          else onClose();
+        }}
+        // A slip outside the dialog must not throw away what was typed.
+        isDismissable={false}
+        closesOnBack
+        fullScreenOnMobile
+        size="l"
+        closeLabel={t('close')}
+        actions={
+          <>
+            <Button variant="text" onPress={onClose} isDisabled={isSaving}>
+              {t('cancel')}
+            </Button>
+            <Button type="submit" form={formId} isLoading={isSaving}>
+              {application ? t('saveChanges') : t('addBtn')}
+            </Button>
+          </>
+        }
+      >
+        <form id={formId} className={styles.form} onSubmit={submit} noValidate>
+          <TextField
+            inputRef={(node) => {
+              company.current = node as HTMLInputElement | null;
+            }}
+            label={t('fieldCompany')}
+            placeholder={t('placeholderCompany')}
+            value={values.company}
+            onChange={set('company')}
+            maxLength={MAX_NAME}
+            isRequired
+            autoFocus
+            errorMessage={wasSubmitted && !values.company.trim() ? t('companyRequired') : undefined}
+          />
+          <TextField
+            inputRef={(node) => {
+              position.current = node as HTMLInputElement | null;
+            }}
+            label={t('fieldPosition')}
+            placeholder={t('placeholderPosition')}
+            value={values.position}
+            onChange={set('position')}
+            maxLength={MAX_NAME}
+            isRequired
+            errorMessage={wasSubmitted && !values.position.trim() ? t('positionRequired') : undefined}
+          />
+          <Select
+            label={t('fieldStage')}
+            placeholder={t('fieldStage')}
+            items={JOB_STAGES.map((stage) => ({ id: stage, label: stageLabels[stage] }))}
+            selectedKey={values.status}
+            onSelectionChange={set('status')}
+          />
+          <TextField
+            label={t('fieldSalary')}
+            placeholder={t('placeholderSalary')}
+            value={values.salaryRange}
+            onChange={set('salaryRange')}
+            maxLength={MAX_SALARY}
+          />
+          <TextField
+            className={styles.wide}
+            type="url"
+            label={t('fieldJobUrl')}
+            placeholder="https://…"
+            value={values.jobUrl}
+            onChange={set('jobUrl')}
+          />
+          <DocumentSelect
+            label={t('fieldResume')}
+            docType="resume"
+            documents={documents}
+            value={values.resumeId}
+            onChange={set('resumeId')}
+          />
+          <DocumentSelect
+            label={t('fieldCoverLetter')}
+            docType="cover_letter"
+            documents={documents}
+            value={values.coverLetterId}
+            onChange={set('coverLetterId')}
+          />
+          <TextField
+            className={styles.wide}
+            multiline
+            rows={4}
+            label={t('fieldNotes')}
+            placeholder={t('placeholderNotes')}
+            value={values.notes}
+            onChange={set('notes')}
+          />
+          <p role="alert" className={styles.error}>
+            {error}
+          </p>
+        </form>
+      </Dialog>
+      <DiscardDialog isOpen={isOpen && isAsking} onKeep={() => setAsking(false)} onDiscard={onClose} />
+    </>
   );
 }
 

@@ -73,7 +73,7 @@ export function buildResumeHeader({
   availableWidthPt,
 }: BuildResumeHeaderInput): React.ReactElement {
   const { personalInfo } = cv.content;
-  const rawName = personalInfo.fullName || 'YOUR FULL NAME';
+  const rawName = personalInfo.fullName;
   const style = spec.headerStyle;
   const baseAvailableWidthPt = availableWidthPt ?? (isSidebar ? 160 : 495);
 

@@ -25,6 +25,13 @@
   }
 }
 
+/* The widths at which such a dialog fills the screen: above its buttons. */
+@media (max-width: 599px) {
+  :root:has([data-full-screen-dialog]) .region {
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 .snackbar {
   display: flex;
   flex-wrap: wrap;

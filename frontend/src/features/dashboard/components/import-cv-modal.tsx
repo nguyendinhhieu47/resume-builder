@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
-import { Dialog } from '@/components/dialog';
+import { Dialog, DiscardDialog } from '@/components/dialog';
 import { importCvFromFile, type ImportedCvDraft } from '@/lib/cv-import';
 
 import { clipTitle, importErrorKey, isImportTooLarge, prepareImportedDraft, readPastedCv } from '../lib/import-draft';
@@ -46,6 +46,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
   const [isSubmitting, setSubmitting] = useState(false);
   const [isReturning, setReturning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [isAsking, setAsking] = useState(false);
   /** Only the last file or text picked is shown, however long the earlier ones take. */
   const lastRead = useRef(0);
   useNoStrayDrop();
@@ -101,37 +102,41 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
   };
 
   return (
-    <Dialog
-      isOpen
-      onOpenChange={(isOpen) => {
-        if (!isOpen && !isSubmitting) onClose();
-      }}
-      isDismissable={!hasContent}
-      isKeyboardDismissDisabled={hasContent}
-      isCloseDisabled={isSubmitting}
-      fullScreenOnMobile
-      title={t('modalImportTitle')}
-      closeLabel={t('close')}
-      actions={
-        <>
-          <Button variant="text" isDisabled={isSubmitting} onPress={onClose}>
-            {t('cancel')}
-          </Button>
-          {draft ? (
-            <Button type="submit" form={formId} isLoading={isSubmitting} isDisabled={!title.trim() || isTooLarge}>
-              {t(isSubmitting ? 'importImportingBtn' : 'importConfirmBtn')}
+    <>
+      <Dialog
+        isOpen
+        onOpenChange={(isOpen) => {
+          if (isOpen || isSubmitting) return;
+          if (hasContent) setAsking(true);
+          else onClose();
+        }}
+        isDismissable={!hasContent}
+        isKeyboardDismissDisabled={hasContent}
+        isCloseDisabled={isSubmitting}
+        closesOnBack
+        fullScreenOnMobile
+        title={t('modalImportTitle')}
+        closeLabel={t('close')}
+        actions={
+          <>
+            <Button variant="text" isDisabled={isSubmitting} onPress={onClose}>
+              {t('cancel')}
             </Button>
-          ) : mode === 'paste' ? (
-            <Button
-              isLoading={isParsing}
-              onPress={() => {
-                if (!pastedText.trim()) setError(t('importErrorEmpty'));
-                else void read('paste', () => readPastedCv(pastedText));
-              }}
-            >
-              {t('importParseBtn')}
-            </Button>
-          ) : null}
+            {draft ? (
+              <Button type="submit" form={formId} isLoading={isSubmitting} isDisabled={!title.trim() || isTooLarge}>
+                {t(isSubmitting ? 'importImportingBtn' : 'importConfirmBtn')}
+              </Button>
+            ) : mode === 'paste' ? (
+              <Button
+                isLoading={isParsing}
+                onPress={() => {
+                  if (!pastedText.trim()) setError(t('importErrorEmpty'));
+                  else void read('paste', () => readPastedCv(pastedText));
+                }}
+              >
+                {t('importParseBtn')}
+              </Button>
+            ) : null}
         </>
       }
     >
@@ -165,5 +170,7 @@ export function ImportCvModal({ onClose, onConfirmImport }: ImportCvModalProps) 
         />
       )}
     </Dialog>
+    <DiscardDialog isOpen={isAsking && !isSubmitting} onKeep={() => setAsking(false)} onDiscard={onClose} />
+    </>
   );
 }

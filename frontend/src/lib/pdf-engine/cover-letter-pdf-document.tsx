@@ -84,9 +84,9 @@ export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: Cov
             marginBottom: 16,
           }}
         >
-          <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#111827' }}>
-            {c.sender.fullName || 'YOUR NAME'}
-          </Text>
+          {c.sender.fullName ? (
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#111827' }}>{c.sender.fullName}</Text>
+          ) : null}
           {c.sender.title ? (
             <Text style={{ fontSize: 11, fontWeight: 'bold', color: accentInk, marginTop: 2 }}>
               {c.sender.title}
@@ -147,7 +147,7 @@ export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: Cov
         ))}
 
         <View wrap={false} style={{ marginTop: 10 }}>
-          <Text>{c.signOff || 'Sincerely,'}</Text>
+          {c.signOff ? <Text>{c.signOff}</Text> : null}
           <Text style={{ fontWeight: 'bold', marginTop: 18 }}>{c.sender.fullName}</Text>
         </View>
       </Page>

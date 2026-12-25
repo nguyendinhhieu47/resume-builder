@@ -105,6 +105,10 @@
   },
   "general": {
     "cancel": "Cancel",
+    "discardTitle": "Discard what you entered?",
+    "discardBody": "It has not been saved.",
+    "discardConfirm": "Discard",
+    "discardKeep": "Keep editing",
     "loading": "Loading...",
     "notFound": "We could not find this page.",
     "pageError": "Something went wrong on this page.",

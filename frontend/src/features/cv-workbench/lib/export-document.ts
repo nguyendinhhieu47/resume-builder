@@ -5,6 +5,7 @@
  */
 
 import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
+import { periodText } from '../../../lib/cv-entries.ts';
 import { buildContactItems } from '../../../lib/pdf-engine/contact-items.ts';
 import { getDocumentPdfLabels } from '../../../lib/pdf-engine/pdf-labels.ts';
 import type { ResumePdfLabels } from '../../../lib/pdf-engine/pdf-theme.ts';
@@ -40,9 +41,6 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
   const content = shownContent(cv, getTemplateSpec(cv.templateId));
   const heading = (key: ResumeSectionOrderKey | 'objective') => words[key] ?? key;
 
-  const period = ({ startDate, endDate, isCurrentRole }: { startDate?: string; endDate?: string | null; isCurrentRole?: boolean }) =>
-    startDate || endDate || isCurrentRole ? filled([startDate, endDate || words.present]).join(' – ') : '';
-
   const entriesOf: Record<ResumeSectionOrderKey, () => ExportSection[]> = {
     summary: () =>
       (['summary', 'objective'] as const).flatMap((key) =>
@@ -52,14 +50,14 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
       title: job.position,
       org: job.company,
       extras: filled([job.location]),
-      dates: period(job),
+      dates: periodText(job, words.present),
       bullets: job.highlights,
     }))),
     education: () => entries('education', content.education.map((school) => ({
       title: school.institution,
       org: filled([school.degree, school.field]).join(', '),
       extras: school.gpa ? [`GPA: ${school.gpa}`] : [],
-      dates: period(school),
+      dates: periodText(school, words.present),
       bullets: school.highlights,
     }))),
     projects: () => entries('projects', content.projects.map((project) => ({
@@ -93,7 +91,7 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
       title: entry.position,
       org: entry.organization,
       extras: filled([entry.location]),
-      dates: period(entry),
+      dates: periodText(entry, words.present),
       bullets: entry.highlights,
     }))),
     interests: () => pairs('interests', content.interests.map(({ name, keywords }) => ({ label: name, value: keywords.join(', ') }))),

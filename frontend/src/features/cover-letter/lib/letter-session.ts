@@ -69,7 +69,11 @@ export function storeDraft(of: LetterSession, state: { pending: boolean; savedAt
     Object.assign(of.unkept, kept, { isOnlyOnPage: false });
     of.unkept = undefined;
   }
-  of.isDraftKept = writeLetterDraft(of.owner.scope(), of.letter, of.documentId, { ...draftInfo(of), ...state });
+  of.isDraftKept = writeLetterDraft(of.owner.scope(), of.letter, of.documentId, {
+    ...draftInfo(of),
+    unreached: of.saver.isUnreached(),
+    ...state,
+  });
 }
 
 /** Keeps the unsaved text in this browser. */

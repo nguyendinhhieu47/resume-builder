@@ -17,6 +17,7 @@ const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.t
 const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
 const { isOnlyOnPage, isTextKept } = await import('../letter-session.ts');
 const repo = await import('../../../../lib/workspace-store.ts');
+const { watchTabOnlyWork } = await import('../../../../lib/workspace/tab-only.ts');
 
 type Session = ReturnType<typeof startLetter>;
 
@@ -557,4 +558,25 @@ test('a tab that is shown again takes the newer letter, unless it has something 
   changeElsewhere('mới nữa');
   await page.session.refresh();
   assert.equal(page.text(), 'chưa gửi được');
+});
+
+test('a new letter that the server refused is asked about after it was left', async (t) => {
+  for (const [rememberMe, isLost] of [[false, true], [true, false]] as const) {
+    const { server, openNew, page } = await setUp(t, { id: 'ann', rememberMe });
+    page.leave();
+    watchTabOnlyWork();
+    const isAsked = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+    assert.equal(isAsked(), false);
+    server.before = (method: string) => (method === 'POST' ? { status: 400, body: { code: 'NO' } } : undefined);
+    const letter = await openNew();
+    letter.type('bị từ chối');
+    assert.equal(isAsked(), false, 'the moment before a save');
+    await wait();
+    letter.leave();
+    await wait();
+    assert.equal(isAsked(), isLost);
+    letter.session.saver.stop();
+    clearAllWorkspaceClientData();
+    assert.equal(isAsked(), false, 'cleared');
+  }
 });

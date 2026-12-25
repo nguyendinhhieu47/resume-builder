@@ -19,7 +19,7 @@ import {
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import { documentFingerprint, isNewerTimestamp, lastSeenServerVersion } from './document-sync';
 import { pickNewerDraft, pickNewestDraft } from './draft-recovery';
-import { readDraft } from './draft-store';
+import { readDraft, settleStoredDraft } from './draft-store';
 import { SAMPLE_CV_DATA } from './sample-data';
 
 export interface LoadedDocument {
@@ -85,6 +85,8 @@ export async function loadBuilderDocument(input: {
     if (refusal) return refusal;
     const stored = toCvDetail(record);
     const mine = unsent && toCvDetail(unsent);
+    // It had arrived, and only the answer was lost.
+    if (owner.access() === 'open') settleStoredDraft(docId, documentFingerprint(stored), stored.updatedAt, { scope: owner.scope() });
     if (mine && owner.access() === 'open' && documentFingerprint(mine) === documentFingerprint(stored)) {
       settleLocalEdit(docId, stored.updatedAt);
     }

@@ -17,6 +17,8 @@ export type DraftRecord = CvDetail & {
   serverUpdatedAt?: string | null;
   /** Whether the server lacks these edits. Undefined in drafts from before this was recorded. */
   unsent?: boolean;
+  /** A save of these edits, or of earlier ones, did not reach the server. */
+  unreached?: boolean;
 };
 
 export interface PickedDraft {

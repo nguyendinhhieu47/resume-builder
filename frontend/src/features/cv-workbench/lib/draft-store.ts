@@ -10,6 +10,7 @@ import { getLocalDocuments, saveLocalDocuments } from '@/lib/workspace/local-doc
 import { draftAsEdit } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
 import { writeWithSpareRoom } from '@/lib/workspace/spare-room';
+import { isTakingLong } from '@/lib/workspace/slow-save';
 import { goesWithTab } from '@/lib/workspace/tab-only';
 import {
   getWorkspaceScope,
@@ -118,6 +119,7 @@ export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetai
     pendingWrites: writeLog.pending(),
     serverUpdatedAt: session.serverUpdatedAt,
     unsent: !writeLog.isConfirmed(documentFingerprint(cv)),
+    unreached: session.isUnreached,
   };
   const scope = session.owner.scope();
   if (!keepOtherDraft(scope, draft.id)) return false;
@@ -141,7 +143,7 @@ export function isOnlyOnPage(session: SaveSession, writeLog: WriteLog): boolean 
   if (owner.access() === 'discarded') return true;
   if (!dirty) return false;
   const isKept = writeDraft(session, writeLog, cv) || isInRecord(owner.scope(), session, cv);
-  return !isKept || goesWithTab(owner, session.isUnreached);
+  return !isKept || goesWithTab(owner, session.isUnreached || isTakingLong(session.sendingSince));
 }
 
 /**

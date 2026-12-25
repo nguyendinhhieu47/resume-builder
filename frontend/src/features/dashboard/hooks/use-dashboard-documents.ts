@@ -4,19 +4,19 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 
+import { isBackEntry } from '@/lib/back-stack';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import type { ImportedCvDraft } from '@/lib/cv-import';
 import {
   clearWorkspaceFor,
-  createDefaultCoverLetterContent,
   createWorkspaceDocument,
   fetchWorkspaceDocuments,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
 import { isOnlyHere, takeRefusedDocuments } from '@/lib/workspace/new-documents';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
-import { watchTabOnlyWork, workPlace } from '@/lib/workspace/tab-only';
+import { workPlace } from '@/lib/workspace/tab-only';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { failureReason, isSignedOut, type StoredChange } from '../lib/action-result';
@@ -24,6 +24,7 @@ import { createDocumentChanger, type ChangeResult } from '../lib/document-change
 import { countDocuments } from '../lib/document-filter';
 import { editorHref } from '../lib/document-links';
 import { readServerDocument, sendChange } from '../lib/send-change';
+import { newLetterContent } from '../lib/new-letter';
 import { mirrorServerDocument } from '../lib/server-document';
 import { withServerDocument, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
@@ -68,6 +69,7 @@ const isElsewhere = (owner: WorkOwner | null) => {
 export function useDashboardDocuments(onOwnerChange: () => void) {
   const t = useTranslations('workspace.dashboard');
   const tWorkspace = useTranslations('common.workspace');
+  const tLetter = useTranslations('workspace.coverLetter');
   const locale = useLocale();
   const router = useRouter();
   const notify = useNotify();
@@ -153,7 +155,6 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => void loadOrSay());
-    watchTabOnlyWork();
     // What was made without a connection is sent with the list.
     const onOnline = () => void loadOrSay();
     window.addEventListener('online', onOnline);
@@ -259,7 +260,9 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
     try {
       const doc = await make(ownerOf());
       notify(done);
-      router.push(editorHref(doc));
+      // Back from the editor leads to the page, not to the dialog that was open on it.
+      if (isBackEntry(window.history.state)) router.replace(editorHref(doc));
+      else router.push(editorHref(doc));
     } catch (error) {
       isCreatingNow.current = false;
       setCreating(null);
@@ -292,6 +295,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
 
   const createLetter = async (): Promise<void> => {
     const resume = active.find((doc) => doc.docType === 'resume');
+    const person = resume?.content && 'personalInfo' in resume.content ? resume.content.personalInfo : undefined;
     const make = async (owner: WorkOwner) => {
       // Before the link to the résumé, whose id this can change.
       await ensureSession();
@@ -302,7 +306,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
           templateId: resume?.templateId || 'harvard-ats-clean',
           linkedResumeId: resume ? resolveMigratedDocumentId(resume.id) : null,
           designConfig: resume?.designConfig,
-          content: createDefaultCoverLetterContent(),
+          content: newLetterContent(person, tLetter, locale),
         },
         owner,
       );

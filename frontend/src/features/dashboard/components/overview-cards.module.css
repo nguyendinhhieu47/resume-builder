@@ -79,7 +79,6 @@
   line-height: var(--md-sys-typescale-headline-small-line-height);
   overflow-wrap: break-word;
   text-wrap: balance;
-  word-break: keep-all;
 }
 
 .applicationsText {
@@ -87,7 +86,17 @@
   font-weight: var(--md-sys-typescale-title-large-weight);
   line-height: var(--md-sys-typescale-title-large-line-height);
   overflow-wrap: break-word;
+}
+
+/* Between words, which only Korean separates with spaces. */
+.headline:lang(ko),
+.applicationsText:lang(ko) {
   word-break: keep-all;
+}
+
+.headline:lang(ja),
+.applicationsText:lang(ja) {
+  word-break: auto-phrase;
 }
 
 .action {

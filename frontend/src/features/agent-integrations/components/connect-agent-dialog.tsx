@@ -98,6 +98,7 @@ function PairingDialog({ onClose, documentId, ensureDocumentId }: ConnectAgentDi
         else onClose();
       }}
       isDismissable={!creating && !shown}
+      closesOnBack
       fullScreenOnMobile
       title={t('dialogTitle')}
       icon={<Plug />}

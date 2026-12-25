@@ -175,8 +175,13 @@ export function createCvSaver(deps: CvSaverDeps) {
   };
 
   const send: typeof sendNow = async (snapshot, opts) => {
+    session.sendingSince ??= Date.now();
     const outcome = await sendNow(snapshot, opts);
+    session.sendingSince = null;
+    const wasUnreached = session.isUnreached;
     session.isUnreached = outcome.status !== 'saved';
+    // The draft says so too: it is all that is left of the edit when the editor is gone.
+    if (session.isUnreached && !wasUnreached && isTabOnly(session.owner.scope())) writeMirror(session.cv);
     return outcome;
   };
 
