@@ -9,7 +9,8 @@ import React from 'react';
 import { Image, View, Text } from '@formepdf/react';
 import type { CvDetail } from '@/contracts/cv.contract';
 import type { PdfFontCategory } from './forme-client';
-import { packContactLines } from './contact-layout';
+import { splitBreakableChunks } from './contact-items';
+import { lineRoom, packContactLines } from './contact-layout';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
 import type { PdfPalette } from './pdf-theme';
 import type { TemplateStyleSpec } from './template-specs';
@@ -22,6 +23,8 @@ export interface BuildResumeHeaderInput {
   baseFs: number;
   fontCategory: PdfFontCategory;
   isSidebar?: boolean;
+  /** Where the column cannot widen: a long address breaks after a mark in it, not anywhere. */
+  breakLongContacts?: boolean;
   availableWidthPt?: number;
 }
 
@@ -66,6 +69,7 @@ export function buildResumeHeader({
   baseFs,
   fontCategory,
   isSidebar = false,
+  breakLongContacts = false,
   availableWidthPt,
 }: BuildResumeHeaderInput): React.ReactElement {
   const { personalInfo } = cv.content;
@@ -107,19 +111,30 @@ export function buildResumeHeader({
           popoverKind: 'contacts',
         },
         <View style={{ marginTop }}>
-          {contactLines.map((lineItems, idx) => (
-            <Text
-              key={idx}
-              style={{
-                fontSize,
-                color,
-                textAlign,
-                lineHeight: 1.35,
-              }}
-            >
-              {lineItems.join(separator)}
-            </Text>
-          ))}
+          {contactLines.map((lineItems, idx) => {
+            const line = lineItems.join(separator);
+            const pieces = breakLongContacts
+              ? splitBreakableChunks(line, lineRoom(maxWidthPt, fontSize, fontCategory))
+              : [line];
+            const textStyle = { fontSize, color, textAlign, lineHeight: 1.35 };
+            if (pieces.length === 1) {
+              return (
+                <Text key={idx} style={textStyle}>
+                  {line}
+                </Text>
+              );
+            }
+            const justifyContent = textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start';
+            return (
+              <View key={idx} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent }}>
+                {pieces.map((piece, pieceIdx) => (
+                  <Text key={pieceIdx} style={textStyle}>
+                    {piece}
+                  </Text>
+                ))}
+              </View>
+            );
+          })}
         </View>
       )
     );
@@ -456,7 +471,8 @@ export function buildResumeHeader({
                 bgColor: bg,
                 editorKind: 'inline',
               },
-              <Text style={{ fontSize: baseFs + 0.5, fontWeight: 'bold', color: palette.hdrRule }}>
+              // Takes what the contacts leave, so that these keep the width their lines are packed for.
+              <Text style={{ flex: 1, fontSize: baseFs + 0.5, fontWeight: 'bold', color: palette.hdrRule }}>
                 {personalInfo.title}
               </Text>
             )

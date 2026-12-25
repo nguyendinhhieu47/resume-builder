@@ -3,6 +3,8 @@ import { View, Text } from '@formepdf/react';
 import type { CvContent, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
+import { hasWideText } from './contact-layout';
+import { buildDetailLine } from './pdf-detail-line';
 import {
   BulletRows,
   SectionHeading,
@@ -11,7 +13,7 @@ import {
   renderSkillPills,
   renderTimelineEntry,
 } from './pdf-primitives';
-import { readableSidebarInk, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
+import { readableSidebarInk, visiblePillBg, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
 import {
   isLightHex,
   mixHex,
@@ -19,6 +21,7 @@ import {
   type TemplateSkillStyle,
   type TemplateStyleSpec,
 } from './template-specs';
+import { ensureContrast, readableInk } from './template-colors';
 
 export interface ActivePdfHighlight {
   sectionId: string;
@@ -31,6 +34,9 @@ export interface BuildPdfSectionsInput {
   spec: TemplateStyleSpec;
   skillStyleOverride?: TemplateSkillStyle;
   isTwoCol: boolean;
+  /** Room for text in the main or only column, and in the side column. */
+  mainWidthPt: number;
+  sidebarInnerWidthPt: number;
   sidebarKeys: Set<ResumeSectionOrderKey>;
   sectionIndexMap: Map<ResumeSectionOrderKey, number>;
   baseFs: number;
@@ -99,13 +105,14 @@ function resolveSectionTheme(
 
   if (spec.sidebarStyle === 'solid-primary') {
     const lightBg = isLightHex(sBg);
+    const pillBg = lightBg ? mixHex(sBg, '#09090b', 0.86) : mixHex(sBg, '#ffffff', 0.78);
     return {
       bodyInk: sInk,
       subInk: sSub,
       secTitleInk: sInk,
       secRule: sSub,
-      pillBg: lightBg ? mixHex(sBg, '#09090b', 0.86) : mixHex(sBg, '#ffffff', 0.78),
-      pillInk: sInk,
+      pillBg,
+      pillInk: readableInk(pillBg, sInk, '#111827'),
       barFill: sInk,
       barTrack: lightBg ? mixHex(sBg, '#09090b', 0.82) : mixHex(sBg, '#ffffff', 0.72),
       bgColor: sBg,
@@ -114,17 +121,23 @@ function resolveSectionTheme(
 
   const darkSidebar = spec.sidebarStyle === 'solid-dark' || spec.isDarkPaper;
   const titleInk = readableSidebarInk(spec.id, palette.secTitleInk, sBg);
+  const pillBg = isSolid ? palette.accentSoft : visiblePillBg(palette.pillBg, sBg);
   return {
     bodyInk: sInk,
     subInk: sSub,
     secTitleInk: titleInk,
     secRule: palette.secRule,
-    pillBg: isSolid ? palette.accentSoft : palette.pillBg,
-    pillInk: isSolid ? sInk : palette.pillInk,
+    pillBg,
+    pillInk: isSolid ? readableInk(pillBg, sInk, '#111827') : palette.pillInk,
     barFill: titleInk,
     barTrack: darkSidebar ? mixHex(sBg, '#ffffff', 0.82) : mixHex(sBg, '#09090b', 0.88),
     bgColor: sBg,
   };
+}
+
+/** The first text of a row in Chinese, Japanese or Korean wraps only when it gets the free room. */
+function rowShare(value: string | undefined): { flex?: number } {
+  return value && hasWideText(value) ? { flex: 1 } : {};
 }
 
 interface SectionFlow {
@@ -226,22 +239,35 @@ function buildEntryFragments({
     </View>
   );
 
+  const tailRows = (indexedItems: typeof indexedHighlights) =>
+    BulletRows({
+      indexedItems,
+      subFs,
+      lineH,
+      bodyInk,
+      marginTop: 2,
+      sectionKey,
+      itemId: resolvedItemId,
+      fontCategory,
+      bgColor,
+    });
+  // The engine loses its place when a row breaks over two pages and prints what follows on top of
+  // it. On a timeline every bullet therefore has a row of its own; the pieces of the line meet.
   const tailCard = (
-    <View
-      key={`${keySuffix}-tail`}
-      style={{ marginBottom: useTimeline ? 0 : marginBottom }}
-    >
-      {BulletRows({
-        indexedItems: indexedHighlights.slice(2),
-        subFs,
-        lineH,
-        bodyInk,
-        marginTop: 2,
-        sectionKey,
-        itemId: resolvedItemId,
-        fontCategory,
-        bgColor,
-      })}
+    <View key={`${keySuffix}-tail`} style={{ marginBottom }}>
+      {useTimeline
+        ? indexedHighlights.slice(2).map((item) => (
+            <React.Fragment key={item.origIndex}>
+              {renderTimelineEntry({
+                children: <View>{tailRows([item])}</View>,
+                accent: timelineAccent,
+                marginBottom: 0,
+                wrap: false,
+                continuation: true,
+              })}
+            </React.Fragment>
+          ))
+        : tailRows(indexedHighlights.slice(2))}
     </View>
   );
 
@@ -257,17 +283,7 @@ function buildEntryFragments({
           })
         : leadCard
     ),
-    tagPdfNode(
-      itemKey,
-      useTimeline
-        ? renderTimelineEntry({
-            children: tailCard,
-            accent: timelineAccent,
-            marginBottom,
-            continuation: true,
-          })
-        : tailCard
-    ),
+    tagPdfNode(itemKey, tailCard),
   ];
 }
 
@@ -276,6 +292,8 @@ export function buildResumePdfSections({
   spec,
   skillStyleOverride,
   isTwoCol,
+  mainWidthPt,
+  sidebarInnerWidthPt,
   sidebarKeys,
   sectionIndexMap,
   baseFs,
@@ -341,6 +359,10 @@ export function buildResumePdfSections({
         paddingTop: 6,
         marginTop: 7,
       };
+      // Exact widths: the engine measures a heading that wraps in the width given here, and in a
+      // column that has to shrink for the gap it would reserve a line too few.
+      const labelWidthPt = (mainWidthPt - rowStyle.gap) * 0.25;
+      const contentWidthPt = (mainWidthPt - rowStyle.gap) * 0.75;
       const labelFs = Math.max(8, secFs - 1.5);
       const rawLabel = (
         <Text
@@ -355,7 +377,7 @@ export function buildResumePdfSections({
         </Text>
       );
       const labelCol = (
-        <View style={{ width: '25%' }}>
+        <View style={{ width: labelWidthPt }}>
           {titleFieldKey
             ? tagPdfField(
                 titleFieldKey,
@@ -379,7 +401,7 @@ export function buildResumePdfSections({
         return (
           <View wrap={false} style={rowStyle}>
             {labelCol}
-            <View style={{ width: '75%' }}>{flow.lead}</View>
+            <View style={{ width: contentWidthPt }}>{flow.lead}</View>
           </View>
         );
       }
@@ -388,12 +410,11 @@ export function buildResumePdfSections({
         <View>
           <View wrap={false} style={rowStyle}>
             {labelCol}
-            <View style={{ width: '75%' }}>{flow.lead}</View>
+            <View style={{ width: contentWidthPt }}>{flow.lead}</View>
           </View>
-          <View style={{ flexDirection: 'row', gap: 12 }}>
-            <View style={{ width: '25%' }} />
-            <View style={{ width: '75%' }}>{restNodes}</View>
-          </View>
+          {/* Indented to the second column of the row above, but not a row: a row that breaks over
+              two pages prints what follows on top of it. */}
+          <View style={{ paddingLeft: labelWidthPt + rowStyle.gap }}>{restNodes}</View>
         </View>
       );
     }
@@ -846,7 +867,7 @@ export function buildResumePdfSections({
                   bgColor: expTheme.bgColor,
                   editorKind: 'inline',
                 },
-                <Text style={{ fontSize: subFs, fontStyle: 'italic', color: expTheme.subInk }}>
+                <Text style={{ ...rowShare(exp.company), fontSize: subFs, fontStyle: 'italic', color: expTheme.subInk }}>
                   {exp.company}
                 </Text>
               )}
@@ -967,7 +988,7 @@ export function buildResumePdfSections({
                 bgColor: eduTheme.bgColor,
                 editorKind: 'inline',
               },
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: eduTheme.subInk }}>
+              <Text style={{ ...(eduInSidebar ? {} : rowShare(edu.institution)), fontSize: subFs, fontStyle: 'italic', color: eduTheme.subInk }}>
                 {edu.institution}
               </Text>
             )}
@@ -1126,7 +1147,7 @@ export function buildResumePdfSections({
                   items: pillItems,
                   subFs,
                   bg: skillTheme.pillBg,
-                  ink: skillTheme.pillInk,
+                  ink: ensureContrast(skillTheme.pillInk, skillTheme.pillBg, 4.5),
                 })
               : null}
           </View>
@@ -1431,41 +1452,18 @@ export function buildResumePdfSections({
               )
             : null}
         </View>
-        {(c.issuer || c.description) && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}>
-            {tagPdfField(
-              pdfFieldKeys.itemField('certifications', certId, 'issuer'),
-              {
-                fontCategory,
-                fontSizePt: subFs,
-                fontStyle: 'italic',
-                color: certTheme.subInk,
-                bgColor: certTheme.bgColor,
-                editorKind: 'inline',
-              },
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: certTheme.subInk }}>
-                {c.issuer}
-              </Text>
-            )}
-            {c.description
-              ? tagPdfField(
-                  pdfFieldKeys.itemField('certifications', certId, 'description'),
-                  {
-                    fontCategory,
-                    fontSizePt: subFs,
-                    fontStyle: 'italic',
-                    color: certTheme.subInk,
-                    bgColor: certTheme.bgColor,
-                    textAlign: 'right',
-                    editorKind: 'inline',
-                  },
-                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: certTheme.subInk }}>
-                    {c.description}
-                  </Text>
-                )
-              : null}
-          </View>
-        )}
+        {buildDetailLine({
+          sectionKey: 'certifications',
+          itemId: certId,
+          first: { field: 'issuer', value: c.issuer },
+          second: { field: 'description', value: c.description },
+          widthPt: isTwoCol && sidebarKeys.has('certifications') ? sidebarInnerWidthPt : mainWidthPt,
+          isNarrow: isTwoCol && sidebarKeys.has('certifications'),
+          fontSize: subFs,
+          ink: certTheme.subInk,
+          bgColor: certTheme.bgColor,
+          fontCategory,
+        })}
       </View>
     );
   });
@@ -1530,41 +1528,18 @@ export function buildResumePdfSections({
               )
             : null}
         </View>
-        {(a.awarder || a.url) && (
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}>
-            {tagPdfField(
-              pdfFieldKeys.itemField('awards', awardId, 'awarder'),
-              {
-                fontCategory,
-                fontSizePt: subFs,
-                fontStyle: 'italic',
-                color: awardTheme.subInk,
-                bgColor: awardTheme.bgColor,
-                editorKind: 'inline',
-              },
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: awardTheme.subInk }}>
-                {a.awarder}
-              </Text>
-            )}
-            {a.url
-              ? tagPdfField(
-                  pdfFieldKeys.itemField('awards', awardId, 'url'),
-                  {
-                    fontCategory,
-                    fontSizePt: subFs,
-                    fontStyle: 'italic',
-                    color: awardTheme.subInk,
-                    bgColor: awardTheme.bgColor,
-                    textAlign: 'right',
-                    editorKind: 'inline',
-                  },
-                  <Text style={{ fontSize: subFs, fontStyle: 'italic', color: awardTheme.subInk }}>
-                    {a.url}
-                  </Text>
-                )
-              : null}
-          </View>
-        )}
+        {buildDetailLine({
+          sectionKey: 'awards',
+          itemId: awardId,
+          first: { field: 'awarder', value: a.awarder },
+          second: { field: 'url', value: a.url },
+          widthPt: isTwoCol && sidebarKeys.has('awards') ? sidebarInnerWidthPt : mainWidthPt,
+          isNarrow: isTwoCol && sidebarKeys.has('awards'),
+          fontSize: subFs,
+          ink: awardTheme.subInk,
+          bgColor: awardTheme.bgColor,
+          fontCategory,
+        })}
         {a.description
           ? tagPdfField(
               pdfFieldKeys.itemField('awards', awardId, 'description'),
@@ -1655,7 +1630,7 @@ export function buildResumePdfSections({
                 bgColor: volTheme.bgColor,
                 editorKind: 'inline',
               },
-              <Text style={{ fontSize: subFs, fontStyle: 'italic', color: volTheme.subInk }}>
+              <Text style={{ ...rowShare(v.organization), fontSize: subFs, fontStyle: 'italic', color: volTheme.subInk }}>
                 {v.organization}
               </Text>
             )}

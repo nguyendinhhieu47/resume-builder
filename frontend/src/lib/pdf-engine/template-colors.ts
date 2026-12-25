@@ -34,6 +34,12 @@ export function isLightHex(hex: string): boolean {
   return lum > 0.62;
 }
 
+/** Largest difference between two colours in one of red, green and blue (0 to 255). */
+export function channelDistance(hexA: string, hexB: string): number {
+  const b = parseHexRgb(hexB);
+  return Math.max(...parseHexRgb(hexA).map((channel, index) => Math.abs(channel - b[index])));
+}
+
 function relativeLuminance(hex: string): number {
   const [r, g, b] = parseHexRgb(hex).map((c) => {
     const v = c / 255;
@@ -57,6 +63,16 @@ export function ensureContrast(fg: string, bg: string, minRatio = 3): string {
     if (contrastRatio(mixed, bg) >= minRatio) return mixed;
   }
   return target;
+}
+
+/** White or near-black, whichever contrasts more with `bg`. */
+export function bestInk(bg: string): string {
+  return contrastRatio('#ffffff', bg) >= contrastRatio('#09090b', bg) ? '#ffffff' : '#09090b';
+}
+
+/** The first of `inks` that small text can use on `bg` (4.5:1), otherwise white or near-black. */
+export function readableInk(bg: string, ...inks: string[]): string {
+  return inks.find((ink) => contrastRatio(ink, bg) >= 4.5) ?? bestInk(bg);
 }
 
 const LIGHT_PAPER_BASE = {

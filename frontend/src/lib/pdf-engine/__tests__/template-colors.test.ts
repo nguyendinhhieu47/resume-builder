@@ -53,3 +53,20 @@ test('readable picks and the default palette are left exactly as chosen', () => 
   const plain = resolvePdfPalette('harvard-ats-clean');
   assert.equal(plain.secTitleInk, resolvePdfPalette('harvard-ats-clean', undefined).secTitleInk);
 });
+
+test('an own accent colour gets the ink that contrasts more on every colour band', async () => {
+  const { resolvePhotoInks } = await import('../photo-shapes.ts');
+  for (const pick of ['#d97706', '#e07a2f', '#ef4444', '#10b981', '#3b82f6', '#7f9a7e', '#1e2f45', '#f6dfe4', '#facc15', '#777777']) {
+    for (const tpl of ['pikachu', 'ditto', 'gengar', 'ribbon-creative']) {
+      const { headerInk, headerBg } = resolvePdfPalette(tpl, pick);
+      const other = headerInk === '#ffffff' ? '#09090b' : '#ffffff';
+      assert.ok(contrastRatio(headerInk!, headerBg!) >= contrastRatio(other, headerBg!), `${tpl} ${headerInk} on ${headerBg}`);
+    }
+    for (const tpl of ['photo-sunrise', 'photo-band', 'photo-twotone']) {
+      const { hdrRule, headerInk } = resolvePdfPalette(tpl, pick);
+      const { ink, subInk } = resolvePhotoInks(hdrRule, headerInk);
+      // On a middle grey neither white nor near-black gets further than about 4.4.
+      for (const drawn of [ink, subInk]) assert.ok(contrastRatio(drawn, hdrRule) >= 4.4, `${tpl} ${drawn} on ${hdrRule}`);
+    }
+  }
+});

@@ -8,6 +8,7 @@
 import React from 'react';
 import { Svg, View, Text } from '@formepdf/react';
 import type { PdfFontCategory } from './forme-client';
+import { hasWideText } from './contact-layout';
 import { pdfFieldKeys, tagPdfField, type PdfFieldStyleMeta } from './page-map';
 import { isPhotoHeadingStyle, renderPhotoHeading } from './pdf-headings-photo';
 import { isLightHex, type TemplateHeadingStyle } from './template-specs';
@@ -374,6 +375,13 @@ export function SectionHeading({
   );
 }
 
+/**
+ * Characters up to which a bullet moves to the next page as a whole. The engine loses its place when
+ * a row breaks over two pages and prints what follows on top of it. A bullet of this length still
+ * takes less than half a page in the narrowest main column at the largest font size.
+ */
+const MAX_WHOLE_BULLET = 1000;
+
 export interface BulletRowsProps {
   items?: string[];
   indexedItems?: Array<{ text: string; origIndex: number }>;
@@ -431,7 +439,7 @@ export function BulletRows({
         return (
           <View
             key={origIndex}
-            wrap={displayText.length <= 260 ? false : undefined}
+            wrap={displayText.length <= (hasWideText(displayText) ? MAX_WHOLE_BULLET / 2 : MAX_WHOLE_BULLET) ? false : undefined}
             style={{ flexDirection: 'row', gap: 5, paddingLeft: 4 }}
           >
             <Text style={{ fontSize: subFs, color: bodyInk }}>•</Text>
