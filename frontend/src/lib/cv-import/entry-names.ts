@@ -33,7 +33,7 @@ const SEPARATORS = [' — ', ' – ', ' | ', ' @ ', ' - ', ' · ', ' • ', ' t�
 
 /** Splits a place off the end: "Sao Mai, Đà Nẵng", "Sao Mai | Austin, TX". */
 export function splitPlace(text: string): { text: string; place: string } {
-  const cuts = [...text.matchAll(/\s{2,}|\s+[|·•—–-]\s+|\s*[,，]\s*/g)];
+  const cuts = [...text.matchAll(/\s{2,}|\u3000|\s+[|·•—–-]\s+|\s*[,，]\s*/g)];
   for (const cut of cuts) {
     const place = text.slice(cut.index + cut[0].length).trim();
     if (cut.index > 0 && isPlace(place)) return { text: text.slice(0, cut.index).trim(), place };
@@ -41,10 +41,22 @@ export function splitPlace(text: string): { text: string; place: string } {
   return { text, place: '' };
 }
 
+/** "株式会社みどり商事　営業部 主任": the space is as wide as a letter. Inside "営業部　主任" it parts nothing. */
+function splitAtWideSpace<Kind extends string>(line: string, kindOf: (text: string) => Kind | null): string[] {
+  const cuts = [...line.matchAll(/\u3000+/g)].map(({ index, 0: space }) => [line.slice(0, index).trim(), line.slice(index + space.length).trim()]);
+  const isOrganization = (kind: Kind | null) => kind === 'company' || kind === 'school';
+  return cuts.find((parts) => {
+    const [a, b] = parts.map(kindOf);
+    return a !== b && (isOrganization(a) || isOrganization(b));
+  }) ?? [line];
+}
+
 /** One line that may hold both names, as "Kế toán — Sao Mai" or "Sao Mai, Kế toán". */
 function splitNames<Kind extends string>(line: string, { kindOf, kindWithComma }: NameReader<Kind>): string[] {
   const columns = splitColumns(line);
   if (columns.length >= 2) return columns;
+  const halves = splitAtWideSpace(line, kindOf);
+  if (halves.length === 2) return halves;
   const pipes = line.split(/\s+\|\s+/).filter(Boolean);
   const separator = SEPARATORS.find((candidate) => line.indexOf(candidate) > 0);
   if (separator === ' | ' && pipes.length > 2) return pipes;

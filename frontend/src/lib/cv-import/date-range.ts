@@ -68,8 +68,8 @@ const DURATION_RE =
 const LABEL_RE = /^(?:năm|year|thời gian(?: làm việc| học| công tác)?|niên khóa|giai đoạn|time|period|dates?|duration|期間|在籍期間|时间|時間|기간|근무기간)$/iu;
 
 /** What stands between the dates and the text next to them. */
-const APART_BEFORE = /(?:^|\s{2,}|\t|[|,;:：·•(\[（/]|[-–—])\s*$/u;
-const APART_AFTER = /^\s*(?:$|\s{2,}|\t|[|,;:：·•)\]）/]|[-–—])/u;
+const APART_BEFORE = /(?:^|\s{2,}|[\t\u3000]|[|,;:：·•(\[（/]|[-–—])\s*$/u;
+const APART_AFTER = /^\s*(?:$|\s{2,}|[\t\u3000]|[|,;:：·•)\]）/]|[-–—])/u;
 
 function withoutMatch(text: string, before: string, after: string): string {
   const opens = /[(\[（]\s*$/.test(before) && /^\s*[)\]）]/.test(after);
