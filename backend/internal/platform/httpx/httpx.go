@@ -99,6 +99,8 @@ func WriteError(w http.ResponseWriter, r *http.Request, err error) {
 		status = http.StatusServiceUnavailable
 	case errs.KindPaymentRequired:
 		status = http.StatusPaymentRequired
+	case errs.KindBadGateway:
+		status = http.StatusBadGateway
 	case errs.KindInternal:
 		status = http.StatusInternalServerError
 		slog.ErrorContext(r.Context(), "application internal error",

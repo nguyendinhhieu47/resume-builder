@@ -28,7 +28,7 @@ func TestWriteError_UnprocessableMapsTo422(t *testing.T) {
 	}
 }
 
-func TestWriteError_MethodNotAllowedUnavailableAndPaymentRequired(t *testing.T) {
+func TestWriteError_OtherKinds(t *testing.T) {
 	cases := []struct {
 		err  error
 		want int
@@ -36,6 +36,7 @@ func TestWriteError_MethodNotAllowedUnavailableAndPaymentRequired(t *testing.T) 
 		{errs.MethodNotAllowed("METHOD_NOT_ALLOWED", "no"), http.StatusMethodNotAllowed},
 		{errs.Unavailable("MAINTENANCE_DISABLED", "off"), http.StatusServiceUnavailable},
 		{errs.PaymentRequired("CREDITS_EXHAUSTED", "none left"), http.StatusPaymentRequired},
+		{errs.BadGateway("AI_FAILED", "no answer"), http.StatusBadGateway},
 	}
 	for _, tc := range cases {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, "/x", nil)

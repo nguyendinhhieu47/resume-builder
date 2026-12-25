@@ -20,6 +20,7 @@ const (
 	KindMethodNotAllowed
 	KindUnavailable
 	KindPaymentRequired
+	KindBadGateway
 )
 
 // Error is a structured domain/application error with a machine-readable Code and optional metadata.
@@ -84,6 +85,11 @@ func Unavailable(code, message string) *Error {
 // PaymentRequired reports a use that needs a balance the caller does not have.
 func PaymentRequired(code, message string) *Error {
 	return &Error{Kind: KindPaymentRequired, Code: code, Message: message}
+}
+
+// BadGateway reports that a service this one depends on failed.
+func BadGateway(code, message string) *Error {
+	return &Error{Kind: KindBadGateway, Code: code, Message: message}
 }
 
 func Internal(code, message string, cause error) *Error {
