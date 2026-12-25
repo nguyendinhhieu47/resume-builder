@@ -50,6 +50,16 @@
     "guestWorkKept": "另一个标签页已登录账号并保留了访客数据。此处打开的内容现在会保存到该账号。",
     "guestWorkDeleted": "访客数据已在另一个标签页中从此浏览器删除，因此此处打开的内容无法再保存。如仍需要，请先下载。"
   },
+  "trashed": {
+    "titleCv": "这份简历在回收站中",
+    "titleLetter": "这封求职信在回收站中",
+    "text": "恢复后即可打开并继续编辑。",
+    "bannerCv": "这份简历已被移入回收站。您的修改仍会保存在其中。",
+    "bannerLetter": "这封求职信已被移入回收站。您的修改仍会保存在其中。",
+    "restore": "恢复",
+    "restoreFailed": "无法恢复，请重试。",
+    "guestFull": "访客模式的存储空间已满。请删除其他文档或注册账号，然后再恢复。"
+  },
   "snackbar": {
     "regionLabel": "通知"
   },
@@ -107,6 +117,10 @@
   },
   "general": {
     "cancel": "取消",
+    "discardTitle": "放弃已输入的内容？",
+    "discardBody": "这些内容尚未保存。",
+    "discardConfirm": "放弃",
+    "discardKeep": "继续填写",
     "loading": "加载中...",
     "notFound": "找不到这个页面。",
     "pageError": "这个页面出错了。",

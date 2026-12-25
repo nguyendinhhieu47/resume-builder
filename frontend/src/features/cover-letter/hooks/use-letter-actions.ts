@@ -2,16 +2,15 @@
 
 /** The changes to a letter that can be undone: paragraphs, the CV's details and the AI draft. */
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
-import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { CvDetail } from '@/contracts/cv.contract';
-import { useAiRequest } from '@/features/ai-credits';
+import { isTemplate, useAiRequest } from '@/features/ai-credits';
 import { getWorkspaceScope, WORKSPACE_KEYS } from '@/lib/workspace-store';
 import { readScopeJson } from '@/lib/workspace/work-owner';
 
-import { readDraft, type LetterAnswer } from '../lib/letter-answer';
+import { draftRequest, readDraft, type LetterAnswer } from '../lib/letter-ai';
 import {
   insertParagraph,
   removeParagraph,
@@ -26,18 +25,6 @@ export function readActiveCv(scope = getWorkspaceScope()): CvDetail | null {
   return readScopeJson<CvDetail | null>(scope, WORKSPACE_KEYS.activeDraft, null);
 }
 
-function draftRequest({ content }: CoverLetterDetail, jobDescription: string) {
-  const { sender, recipient, subject, paragraphs } = content;
-  return {
-    action: 'draft_cover_letter',
-    candidateName: sender.fullName,
-    roleTitle: subject || sender.title,
-    company: recipient.company,
-    jobDescription,
-    text: paragraphs.join(' '),
-  };
-}
-
 export function useLetterActions({ change, current, notify, requireAuthor }: CoverLetterEditor) {
   const t = useTranslations('workspace.coverLetter');
   const { choice, isRunning: isDrafting, failure, ask } = useAiRequest();
@@ -45,6 +32,9 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
   const [replaced, setReplaced] = useState<string[] | null>(null);
   /** The last draft is from a part of the job post. */
   const [isShortened, setShortened] = useState(false);
+
+  /** What drafts and the template put in the letter: nothing the person wrote. */
+  const written = useRef<string[]>([]);
 
   // Going back swaps the two texts, so neither is ever lost.
   const replaceParagraphs = (paragraphs: string[], message: string) => {
@@ -55,35 +45,41 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     notify(message, { label: t('undo'), onAction: () => replaceParagraphs(before, t('textRestored')) });
   };
 
-  const fillTemplate = () => {
+  const fillIn = (paragraphs: string[], message: string) => {
+    written.current.push(...paragraphs);
+    replaceParagraphs(paragraphs, message);
+  };
+
+  const fillTemplate = (message = t('templateDone')) => {
     const content = current()?.letter.content;
     if (!content) return;
     const values = {
       role: content.sender.title || t('templateRole'),
       company: content.recipient.company || t('templateCompany'),
     };
-    replaceParagraphs(
-      [t('template1', values), t('template2', values), t('template3', values)],
-      t('templateDone'),
-    );
+    fillIn([t('template1', values), t('template2', values), t('template3', values)], message);
   };
 
   const draftWithAi = async (jobDescription: string) => {
     const session = current();
     // The request would start a guest session in place of the author's.
     if (!session || isDrafting || !requireAuthor()) return;
-    const request = draftRequest(session.letter, jobDescription);
     setShortened(false);
-    const draft = readDraft(await ask<LetterAnswer>('/ai/assist', request, session.owner));
+    // The server would answer with one fixed text; the template says it is one.
+    const fillInstead = () => fillTemplate(t('templateNoAi'));
+    if (choice.settings.provider === 'builtin' && !choice.isUndecided) return fillInstead();
+    const request = draftRequest(session.letter, jobDescription, written.current);
+    const answer = await ask<LetterAnswer>('/ai/assist', request, session.owner);
     if (!session.isOpen) return;
+    // It turned out only now that no AI answers for this person.
+    if (answer.ok && isTemplate(answer.data)) return fillInstead();
+    const draft = readDraft(answer);
     if (draft) {
       setShortened(draft.isShortened);
-      return replaceParagraphs(draft.paragraphs, t('draftDone'));
+      return fillIn(draft.paragraphs, t('draftDone'));
     }
-    if (!requireAuthor()) return;
-    // The sample is for whoever works without an AI; for the others the panel says what went wrong.
-    const offer = choice.settings.provider === 'builtin' ? { label: t('useTemplate'), onAction: fillTemplate } : undefined;
-    notify(t('draftFailed'), offer);
+    // The panel says what went wrong; the letter stays as it is unless the person wants the template.
+    if (requireAuthor()) notify(t('draftFailed'), { label: t('useTemplate'), onAction: () => fillTemplate() });
   };
 
   const addParagraph = () =>

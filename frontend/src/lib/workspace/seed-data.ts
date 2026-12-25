@@ -1,9 +1,23 @@
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { JobApplication } from '@/contracts/job-tracker.contract';
+import { completeCvContent, completeDesign, completeLetterContent } from './complete-content.ts';
 import type { StoredDocumentRecord } from './types';
 
-export function toCvDetail(doc: StoredDocumentRecord, fallback: CvDetail): CvDetail {
+/** Old records do not say what they are. */
+export function documentTypeOf(doc: Pick<StoredDocumentRecord, 'docType' | 'content'>): StoredDocumentRecord['docType'] {
+  const { docType, content } = doc;
+  return docType ?? (content && typeof content === 'object' && 'sender' in content ? 'cover_letter' : 'resume');
+}
+
+/** For whoever shows a document without opening it: its content is whole, whatever was stored. */
+export function withWholeContent(doc: StoredDocumentRecord): StoredDocumentRecord {
+  const complete = documentTypeOf(doc) === 'cover_letter' ? completeLetterContent : completeCvContent;
+  return { ...doc, designConfig: completeDesign(doc.designConfig), content: complete(doc.content) };
+}
+
+/** Every stored CV opens. What it lacks is empty here, and never filled with somebody else's. */
+export function toCvDetail(doc: StoredDocumentRecord): CvDetail {
   return {
     id: doc.id,
     docType: 'resume',
@@ -17,54 +31,34 @@ export function toCvDetail(doc: StoredDocumentRecord, fallback: CvDetail): CvDet
     hasSharePassword: doc.hasSharePassword ?? false,
     viewCount: doc.viewCount ?? 0,
     downloadCount: doc.downloadCount ?? 0,
-    designConfig: doc.designConfig,
-    content:
-      doc.content && 'personalInfo' in doc.content
-        ? (doc.content as CvContent)
-        : fallback.content,
+    designConfig: completeDesign(doc.designConfig),
+    content: completeCvContent(doc.content),
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
 }
 
-export function createDefaultCoverLetterContent(seedCv?: CvDetail): CoverLetterContent {
-  const pi = seedCv?.content?.personalInfo;
+/** An empty letter, from `person` when there is one. Nothing in it is made up: it is stored as the person's own. */
+export function createDefaultCoverLetterContent(person: Partial<CvContent['personalInfo']> = {}): CoverLetterContent {
   return {
     sender: {
-      fullName: pi?.fullName || 'Alex Mercer',
-      title: pi?.title || 'Senior Software Engineer',
-      email: pi?.email || 'alex.mercer@example.com',
-      phone: pi?.phone || '+1 (555) 019-2834',
-      location: pi?.location || 'San Francisco, CA',
-      website: pi?.website || pi?.linkedin || '',
+      fullName: person.fullName || '',
+      title: person.title || '',
+      email: person.email || '',
+      phone: person.phone || '',
+      location: person.location || '',
+      website: person.website || person.linkedin || '',
     },
-    recipient: {
-      name: 'Hiring Manager',
-      title: 'Engineering Leadership',
-      company: 'Acme Technologies',
-      address: 'San Francisco, CA',
-    },
-    date: new Date().toLocaleDateString('en-US', {
-      month: 'long',
-      day: 'numeric',
-      year: 'numeric',
-    }),
-    subject: 'Application for Senior Software Engineer',
-    greeting: 'Dear Hiring Manager,',
-    paragraphs: [
-      'I am writing to express my strong interest in joining Acme Technologies as a Senior Software Engineer. Over the past several years, I have architected and scaled distributed backend services, high-throughput APIs, and modern web applications with strict reliability targets.',
-      'In my recent role, I spearheaded core platform optimizations that reduced P95 API latency by 42% while mentoring cross-functional engineers and enforcing automated CI/CD quality gates. My hands-on experience with Go, TypeScript, Next.js, and PostgreSQL aligns closely with your technical stack.',
-      'I would welcome the opportunity to discuss how my background in scalable systems design and product-focused execution can contribute to your upcoming engineering initiatives. Thank you for your time and consideration.',
-    ],
-    signOff: 'Sincerely,',
+    recipient: { name: '', title: '', company: '', address: '' },
+    date: '',
+    subject: '',
+    greeting: '',
+    paragraphs: [''],
+    signOff: '',
   };
 }
 
 export function toCoverLetterDetail(doc: StoredDocumentRecord): CoverLetterDetail {
-  const content =
-    doc.content && 'sender' in doc.content
-      ? (doc.content as CoverLetterContent)
-      : createDefaultCoverLetterContent();
   return {
     id: doc.id,
     docType: 'cover_letter',
@@ -72,14 +66,15 @@ export function toCoverLetterDetail(doc: StoredDocumentRecord): CoverLetterDetai
     title: doc.title,
     slug: doc.slug,
     templateId: doc.templateId || 'harvard-ats-clean',
-    designConfig: doc.designConfig,
-    content,
+    designConfig: completeDesign(doc.designConfig),
+    content: completeLetterContent(doc.content),
     isPublic: doc.isPublic ?? false,
     createdAt: doc.createdAt,
     updatedAt: doc.updatedAt,
   };
 }
 
+/** Not stored any more; see `isSampleApplication`. */
 export const SEED_APPLICATIONS: JobApplication[] = [
   {
     id: '11111111-1111-4111-8111-111111111101',
@@ -132,8 +127,8 @@ export const SEED_APPLICATIONS: JobApplication[] = [
 const age = ({ createdAt, updatedAt }: JobApplication) => Date.parse(updatedAt) - Date.parse(createdAt);
 
 /**
- * The job tracker starts a guest off with examples; they are nobody's applications until they are
- * moved or edited. That moves `updatedAt`, while the time between an example's two dates is always
+ * The job tracker used to start a guest off with examples, and browsers still have them; they are
+ * nobody's applications until they are moved or edited. That moves `updatedAt`, while the time between an example's two dates is always
  * the same but for the milliseconds of making it.
  */
 export function isSampleApplication(item: JobApplication): boolean {

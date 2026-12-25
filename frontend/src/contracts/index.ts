@@ -13,5 +13,4 @@ export * from './cover-letter.contract';
 export * from './job-tracker.contract';
 export * from './ai.contract';
 export * from './billing.contract';
-export * from './ats-report.contract';
 export * from './telemetry.contract';

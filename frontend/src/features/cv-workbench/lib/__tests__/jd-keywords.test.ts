@@ -35,6 +35,13 @@ test('a Vietnamese post gives whole words, not the start of one', () => {
   assert.deepEqual(extractDomainKeywordsFromJd(jd).sort(), ['backend', 'docker', 'mysql']);
 });
 
+test('a part of a longer skill is not a skill of its own', () => {
+  assert.deepEqual(extractDomainKeywordsFromJd('Excel, Power BI, Google Ads. Power BI dashboards.').sort(), ['excel', 'google ads', 'power bi']);
+  assert.deepEqual(extractDomainKeywordsFromJd('Biết power bi. Báo cáo bằng power bi.').sort(), ['power bi']);
+  // Unless it also stands alone.
+  assert.ok(extractDomainKeywordsFromJd('Google Ads. Partner of Google.').includes('google'));
+});
+
 test('words such as "You" and "The" are not keywords', () => {
   const found = extractDomainKeywordsFromJd('The role. You will join our team. Our stack: Java. And Kotlin.');
   assert.deepEqual(found.sort(), ['java', 'kotlin']);

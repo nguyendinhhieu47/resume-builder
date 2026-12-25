@@ -4,24 +4,20 @@ import { beforeSessionEnds } from '@/lib/auth/end-session';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from './document-moves';
 import { sendNewApplications, withEmptyTexts, type NewApplication } from './new-applications';
-import { isSampleApplication, SEED_APPLICATIONS } from './seed-data';
+import { isSampleApplication } from './seed-data';
 import { readScopeJson, readScopeRaw, writeScopeRaw } from './scope-storage';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from './storage';
 import { hasActiveClientSession, isGuestSession } from './types';
 import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
-/** Not getLocalApplications(), which would add the samples. */
 function readStored(scope: WorkspaceScope): NewApplication[] {
   const stored = readScopeJson<unknown>(scope, WORKSPACE_KEYS.applications, []);
   return Array.isArray(stored) ? (stored as NewApplication[]) : [];
 }
 
-/** Without a `scope`, those of whoever is here now. A guest who has none gets the samples. */
+/** Without a `scope`, those of whoever is here now. */
 export function getLocalApplications(scope: WorkspaceScope = getWorkspaceScope()): JobApplication[] {
-  if (typeof window === 'undefined') return [];
-  if (scope.kind === 'user' || readScopeRaw(scope, WORKSPACE_KEYS.applications)) return readStored(scope);
-  saveLocalApplications(SEED_APPLICATIONS, scope);
-  return SEED_APPLICATIONS;
+  return typeof window === 'undefined' ? [] : readStored(scope);
 }
 
 export function saveLocalApplications(items: JobApplication[], scope: WorkspaceScope = getWorkspaceScope()): void {
@@ -34,7 +30,7 @@ export type NewJobApplication = Omit<JobApplication, 'id' | 'createdAt' | 'updat
 };
 
 /**
- * Made without a server (or one of the samples), so the server does not know its id. The server's
+ * Made without a server (or one of the old samples), so the server does not know its id. The server's
  * own records carry the owner's `userId`.
  */
 function isOnlyHere(item: JobApplication): boolean {
@@ -45,12 +41,14 @@ function findLocal(id: string, scope: WorkspaceScope): NewApplication | undefine
   return getLocalApplications(scope).find((item) => item.id === id);
 }
 
-function removeLocal(id: string, scope: WorkspaceScope): void {
-  saveLocalApplications(
-    getLocalApplications(scope).filter((item) => item.id !== id),
-    scope,
-  );
+/** Not when the list was cleared meanwhile: an empty one would say that all the others are gone. */
+function changeLocal(scope: WorkspaceScope, change: (items: JobApplication[]) => JobApplication[]): void {
+  if (readScopeRaw(scope, WORKSPACE_KEYS.applications) === null) return;
+  saveLocalApplications(change(readStored(scope)), scope);
 }
+
+const removeLocal = (id: string, scope: WorkspaceScope): void =>
+  changeLocal(scope, (items) => items.filter((item) => item.id !== id));
 
 /* ── Deletes that have not been confirmed ─────────────────────
    Written down before the request leaves: when the page closes and the request then fails (an
@@ -125,8 +123,9 @@ export function isApplicationStored(id: string, owner: WorkOwner = createWorkOwn
 
 /**
  * False when another page is deleting it or has done so; it can no longer be undone then. Two tabs
- * that delete the same item share the note, so a missing note alone says nothing: the item is gone
- * when it `wasStored` before and the list has lost it. A sign-out takes the whole list away.
+ * that delete the same item share the note, so the note says nothing about that: the item is gone
+ * when it `wasStored` before and the list has lost it. The end of the session takes the list away,
+ * or what of it the server has.
  */
 export function releaseApplicationDelete(
   id: string,
@@ -134,13 +133,12 @@ export function releaseApplicationDelete(
   wasStored = true
 ): boolean {
   const scope = owner.scope();
-  if (!readIds(WORKSPACE_KEYS.applicationsDeleteHeld, scope).includes(id)) {
-    const isDeleting = readIds(WORKSPACE_KEYS.applicationsDeleting, scope).includes(id);
-    const hasList = readScopeRaw(scope, WORKSPACE_KEYS.applications) !== null;
-    return !isDeleting && !(wasStored && hasList && !isApplicationStored(id, owner));
+  if (readIds(WORKSPACE_KEYS.applicationsDeleteHeld, scope).includes(id)) {
+    setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false, scope);
   }
-  setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false, scope);
-  return true;
+  if (readIds(WORKSPACE_KEYS.applicationsDeleting, scope).includes(id)) return false;
+  const hasList = owner.access() === 'open' && readScopeRaw(scope, WORKSPACE_KEYS.applications) !== null;
+  return !(wasStored && hasList && !isApplicationStored(id, owner));
 }
 
 function takeOverHeldDeletes(scope: WorkspaceScope): void {
@@ -276,11 +274,7 @@ export async function updateJobApplicationItem(
   owner: WorkOwner = createWorkOwner()
 ): Promise<JobApplication | null> {
   const store = (updated: JobApplication) => {
-    const scope = owner.scope();
-    saveLocalApplications(
-      getLocalApplications(scope).map((a) => (a.id === id ? updated : a)),
-      scope,
-    );
+    changeLocal(owner.scope(), (items) => items.map((item) => (item.id === id ? updated : item)));
     return updated;
   };
 

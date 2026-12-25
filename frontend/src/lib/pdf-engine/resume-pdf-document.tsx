@@ -22,9 +22,10 @@ import {
   type PdfFontCategory,
 } from './forme-client';
 import { getDocumentPdfLabels } from './pdf-labels';
+import { shownEntries } from '../cv-entries';
 import { type PageMap } from './page-map';
 import { buildContactItems } from './contact-items';
-import { hasWideText } from './contact-layout';
+import { hasLongRun, hasWideText } from './contact-layout';
 import { buildResumeHeader } from './pdf-headers';
 import { buildPhotoResumeHeader } from './pdf-headers-photo';
 import { buildResumePdfSections, type ActivePdfHighlight } from './pdf-sections';
@@ -33,6 +34,7 @@ import {
   resolvePdfPalette,
   type ResumePdfLabels,
 } from './pdf-theme';
+import { pdfAttachment } from './shown-cv';
 import { computeSidebarStripe, encodePlainPng, encodeStripePng } from './sidebar-stripe';
 import { getTemplateSpec } from './template-specs';
 import { isPhotoHeaderStyle, resolveTwoColGapPt, templateSidebarKeys } from './photo-layout';
@@ -50,6 +52,8 @@ export interface ResumeFormeTreeProps {
   fonts: FontRegistration[];
   labels: ResumePdfLabels;
   activeHighlight?: ActivePdfHighlight | null;
+  /** For the person who is writing the CV: says where the name goes. Never for a file that is sent. */
+  showsPlaceholders?: boolean;
 }
 
 /**
@@ -64,6 +68,7 @@ export function buildResumeFormeDocument({
   fonts,
   labels,
   activeHighlight,
+  showsPlaceholders = false,
 }: ResumeFormeTreeProps): React.ReactElement {
   const tpl = cv.templateId || 'harvard-ats-clean';
   const design = cv.designConfig;
@@ -146,7 +151,15 @@ export function buildResumeFormeDocument({
   // A run of Chinese, Japanese or Korean counts as one word when the engine sizes a row, and would
   // push the main column off the paper. Fixed columns make it break the lines instead. Other CVs
   // keep the widths they have always had: there a slightly long e-mail address just widens its column.
-  const hasFixedColumns = isTwoCol && hasWideText(JSON.stringify([cv.content, design?.sectionTitles]));
+  const { experience, education, volunteer, projects } = shownEntries(cv.content);
+  const names = [
+    ...experience.flatMap(({ position, company }) => [position, company]),
+    ...education.flatMap(({ degree, institution }) => [degree, institution]),
+    ...volunteer.flatMap(({ position, organization }) => [position, organization]),
+    ...projects.map(({ name }) => name),
+  ];
+  const hasFixedColumns =
+    isTwoCol && (hasWideText(JSON.stringify([cv.content, design?.sectionTitles])) || names.some(hasLongRun));
   const columnWidth = (widthPt: number, widthPct: number) =>
     hasFixedColumns ? { flex: widthPt, maxWidth: widthPt } : { width: `${widthPct}%` };
 
@@ -181,8 +194,12 @@ export function buildResumeFormeDocument({
 
   const isPhotoHeader = isPhotoHeaderStyle(spec.headerStyle);
   const topMarginPt = spec.pageTopBarWidth ? Math.max(marginPt, 32) : marginPt;
+  const headerCv =
+    showsPlaceholders && !personalInfo.fullName.trim()
+      ? { ...cv, content: { ...cv.content, personalInfo: { ...personalInfo, fullName: docLabels.namePlaceholder } } }
+      : cv;
   const photoHeaderBase = {
-    cv,
+    cv: headerCv,
     spec,
     palette,
     contactItems: isPhotoHeader ? buildContactItems(cv.content, effectiveLabels, 'photo') : [],
@@ -225,7 +242,7 @@ export function buildResumeFormeDocument({
       {isPhotoHeader ? photoMainHeader : null}
       {!isPhotoHeader && renderMainHeader
         ? buildResumeHeader({
-            cv,
+            cv: headerCv,
             spec,
             palette,
             contacts,
@@ -256,7 +273,7 @@ export function buildResumeFormeDocument({
       {isPhotoHeader ? photoSideHeader : null}
       {!isPhotoHeader && renderSidebarHeader
         ? buildResumeHeader({
-            cv,
+            cv: headerCv,
             spec,
             palette,
             contacts,
@@ -274,7 +291,7 @@ export function buildResumeFormeDocument({
   return (
     <Document
       lang={docLang}
-      title={personalInfo.fullName || cv.title || 'Resume'}
+      title={personalInfo.fullName || 'Resume'}
       author={personalInfo.fullName || effectiveLabels.candidateFallback || 'Candidate'}
       creator="EzCV by Kassa"
       tagged
@@ -316,7 +333,7 @@ export function buildResumeFormeDocument({
         {isPhotoHeader ? photoTopHeader : null}
         {!isPhotoHeader && renderFullWidthHeader
           ? buildResumeHeader({
-              cv,
+              cv: headerCv,
               spec,
               palette,
               contacts,
@@ -377,15 +394,16 @@ let lastCachedResult: { blob: Blob; pageMap: PageMap } | null = null;
 export async function generateResumePdfWithPageMap(
   cv: CvDetail,
   labels: ResumePdfLabels = {},
-  options?: { activeHighlight?: ActivePdfHighlight | null }
+  options?: { activeHighlight?: ActivePdfHighlight | null; showsPlaceholders?: boolean }
 ): Promise<{ blob: Blob; pageMap: PageMap }> {
-  const activeHighlight = options?.activeHighlight ?? null;
+  const { activeHighlight = null, showsPlaceholders = false } = options ?? {};
   const key = JSON.stringify({
     templateId: cv.templateId,
     designConfig: cv.designConfig,
     content: cv.content,
     labels,
     activeHighlight,
+    showsPlaceholders,
   });
   if (key === lastCacheKey && lastCachedResult) {
     return lastCachedResult;
@@ -409,16 +427,10 @@ export async function generateResumePdfWithPageMap(
       fonts,
       labels,
       activeHighlight,
+      showsPlaceholders,
     }),
     {
-      embedData: {
-        format: 'ezcv-resume',
-        version: 1,
-        title: cv.title,
-        templateId: cv.templateId,
-        designConfig: cv.designConfig,
-        content: cv.content,
-      },
+      embedData: pdfAttachment(cv, docLang),
     }
   );
   lastCacheKey = key;

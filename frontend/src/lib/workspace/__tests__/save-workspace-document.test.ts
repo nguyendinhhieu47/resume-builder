@@ -435,3 +435,18 @@ test('an import outside a save tells the open editor once everything is in place
     assert.equal((await repo.fetchWorkspaceDocumentById('local-3'))?.id, 'srv-1');
   });
 });
+
+test('a document that is only here and in the trash keeps an edit, and is not sent from there', async () => {
+  const server = () => json(201, record({ id: 'srv' }));
+  await scenario(registered, server, async (_env, calls) => {
+    repo.saveLocalDocuments([
+      record({ deletedAt: T1, localEdit: { serverUpdatedAt: null, create: { key: 'k' } } }),
+    ]);
+    const content = { personalInfo: { fullName: 'B' } } as never;
+    const result = await repo.saveWorkspaceDocument('doc-1', { content });
+    assert.deepEqual([result.source, result.stored, result.documentId], ['local', true, 'doc-1']);
+    assert.equal(result.document?.deletedAt, T1);
+    assert.deepEqual(calls, []);
+    assert.deepEqual(repo.getLocalDocuments()[0].content, content);
+  });
+});

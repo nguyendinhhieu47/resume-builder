@@ -1,12 +1,11 @@
 'use client';
 
-import { TriangleAlert } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
+import { EditorBanner } from '@/components/editor-notice';
 
 import { knownEditor } from './builder-frame';
-import styles from './conflict-banner.module.css';
 
 interface ConflictBannerProps {
   /** Who made the other version, as far as the save knows. */
@@ -21,17 +20,17 @@ export function ConflictBanner({ clientName, onUseOther, onKeepMine }: ConflictB
   const client = knownEditor(clientName);
 
   return (
-    <div className={styles.banner} data-status="warning" role="alert">
-      <TriangleAlert className={styles.icon} aria-hidden="true" />
-      <p className={styles.text}>
-        {client ? t('conflictMessage', { client }) : t('conflictUnknown')} {t('conflictChoice')}
-      </p>
-      <div className={styles.actions}>
-        <Button variant="tonal" onPress={onUseOther}>
-          {t('useOther')}
-        </Button>
-        <Button variant="tonal" onPress={onKeepMine}>{t('keepMine')}</Button>
-      </div>
-    </div>
+    <EditorBanner
+      text={
+        <>
+          {client ? t('conflictMessage', { client }) : t('conflictUnknown')} {t('conflictChoice')}
+        </>
+      }
+    >
+      <Button variant="tonal" onPress={onUseOther}>
+        {t('useOther')}
+      </Button>
+      <Button variant="tonal" onPress={onKeepMine}>{t('keepMine')}</Button>
+    </EditorBanner>
   );
 }

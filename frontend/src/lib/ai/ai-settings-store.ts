@@ -1,15 +1,9 @@
 /**
  * @file ai-settings-store.ts
- * @description The chosen AI, kept in this browser without its key. A question reads it here when
- * it is sent, so it also counts for one that is sent the moment the panel opens.
+ * @description The chosen AI, kept in this browser without its key. A request reads it here when
+ * it is sent, so it also counts for one that is sent the moment a panel opens.
  */
 
-import {
-  clearByokKeys,
-  getByokKey,
-  migrateLegacyApiKey,
-  setByokKey,
-} from '@/lib/ai/byok-key-store';
 import {
   readScopedJson,
   registerWorkspaceCleanupHook,
@@ -25,6 +19,7 @@ import {
   type AiSettingsChange,
   type SavedAiSettings,
 } from './ai-settings';
+import { clearByokKeys, getByokKey, migrateLegacyApiKey, setByokKey } from './byok-key-store';
 
 let cached: SavedAiSettings | null = null;
 const listeners = new Set<() => void>();
@@ -47,6 +42,12 @@ export function getAiSettings(): SavedAiSettings {
   return cached;
 }
 
+/** For a request that is sent now: another tab may have stored another choice. */
+export function readAiSettings(): SavedAiSettings {
+  cached = null;
+  return getAiSettings();
+}
+
 export function updateAiSettings(change: AiSettingsChange): void {
   cached = changeAiSettings(getAiSettings(), change, getByokKey);
   if ('apiKey' in change && cached.provider) setByokKey(cached.provider, cached.apiKey);
@@ -54,11 +55,20 @@ export function updateAiSettings(change: AiSettingsChange): void {
   listeners.forEach((listener) => listener());
 }
 
+/** Another tab has chosen: what the page says about the AI and its cost must be about that one. */
+function onStorage({ key }: StorageEvent): void {
+  if (key !== null && !key.endsWith(WORKSPACE_KEYS.aiSettings)) return;
+  cached = null;
+  listeners.forEach((listener) => listener());
+}
+
 export function subscribeAiSettings(listener: () => void): () => void {
   cached = null; // Another tab, or somebody else signed in, may have stored another choice.
+  if (listeners.size === 0) window.addEventListener('storage', onStorage);
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
+    if (listeners.size === 0) window.removeEventListener('storage', onStorage);
   };
 }
 

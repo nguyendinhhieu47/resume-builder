@@ -28,6 +28,8 @@ export interface ChatMessage extends AiChatMessage {
   credit?: CreditOutcome;
   /** What the server had to leave out. */
   notices?: AnswerNotice[];
+  /** It quotes a sentence that the built-in rules wrote from a model. */
+  isModelText?: boolean;
 }
 
 export type AnswerNotice = 'ANSWER_CUT' | 'INPUT_SHORTENED';

@@ -25,6 +25,9 @@ interface Answered {
   result?: unknown;
 }
 
+/** The templates give themselves more than one name, such as `builtin-ats-xyz`. */
+export const isTemplate = ({ provider }: { provider?: string }) => provider?.startsWith('builtin') ?? false;
+
 /**
  * One request to the chosen AI that is answered as a whole: a review or a draft. Asks for the
  * `owner` of the document or not at all. Never throws.
@@ -37,8 +40,9 @@ export async function askAi<T extends Answered>(
   let choice;
   try {
     await ensureSession();
+    checkAuthor(owner);
     choice = await requestChoice();
-    // Both take time, in which somebody else can sign in.
+    // The balance takes time, in which somebody else can sign in.
     checkAuthor(owner);
   } catch (error) {
     // Nothing was sent, so there is no credit to speak of.
@@ -54,7 +58,7 @@ export async function askAi<T extends Answered>(
       markDataNoticeSeen();
     }
     // The templates are for whoever chose them; from another AI they are a failure in disguise.
-    if (provider !== 'builtin' && data.provider === 'builtin') {
+    if (provider !== 'builtin' && isTemplate(data)) {
       return { ok: false, failure: { code: 'AI_FAILED', resumesAt: null, credit: data.credit, seen } };
     }
     if (path === '/ai/assist' && !(typeof data.result === 'string' && data.result.trim())) {

@@ -164,6 +164,7 @@ export function ShareDialog({ doc, username, isBusy, onClose, onSave, read, onSi
         if (!isOpen) onClose();
       }}
       isDismissable={!password}
+      closesOnBack
       title={t('modalShareTitle')}
       closeLabel={t('close')}
       actions={

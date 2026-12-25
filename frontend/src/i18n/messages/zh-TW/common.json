@@ -50,6 +50,16 @@
     "guestWorkKept": "另一個分頁已登入帳號並保留了訪客資料。這裡開啟的內容現在會儲存到該帳號。",
     "guestWorkDeleted": "訪客資料已在另一個分頁中從此瀏覽器刪除，因此這裡開啟的內容無法再儲存。如仍需要，請先下載。"
   },
+  "trashed": {
+    "titleCv": "這份履歷在垃圾桶中",
+    "titleLetter": "這封求職信在垃圾桶中",
+    "text": "還原後即可開啟並繼續編輯。",
+    "bannerCv": "這份履歷已被移至垃圾桶。您的修改仍會儲存在其中。",
+    "bannerLetter": "這封求職信已被移至垃圾桶。您的修改仍會儲存在其中。",
+    "restore": "還原",
+    "restoreFailed": "無法還原，請再試一次。",
+    "guestFull": "訪客模式的儲存空間已滿。請刪除其他文件或註冊帳號，然後再還原。"
+  },
   "snackbar": {
     "regionLabel": "通知"
   },
@@ -107,6 +117,10 @@
   },
   "general": {
     "cancel": "取消",
+    "discardTitle": "捨棄已輸入的內容？",
+    "discardBody": "這些內容尚未儲存。",
+    "discardConfirm": "捨棄",
+    "discardKeep": "繼續填寫",
     "loading": "載入中...",
     "notFound": "找不到這個頁面。",
     "pageError": "這個頁面發生錯誤。",

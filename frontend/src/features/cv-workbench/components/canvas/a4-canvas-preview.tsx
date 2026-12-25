@@ -13,7 +13,7 @@ import { PdfLiveCanvas } from '@/components/pdf-live-canvas';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 import type { PageMap } from '@/lib/pdf-engine/page-map';
 import { isDarkPaperTemplate } from '@/lib/pdf-engine/pdf-theme';
-import { useIsCompactLayout, useMediaQuery } from '@/lib/use-media-query';
+import { matchesMediaQuery, useIsCompactLayout, useMediaQuery } from '@/lib/use-media-query';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { getEntrySummaries } from '../../lib/editor-selection';
@@ -86,7 +86,13 @@ export function A4CanvasPreview({ builder, onFailedChange }: A4CanvasPreviewProp
     },
     [setRenderedPageCount]
   );
-  const pdf = useCvPdf({ cv, labels: pdfLabels, activeHighlight: editing.activeHighlight, onDrawn: handleDrawn });
+  const pdf = useCvPdf({
+    cv,
+    labels: pdfLabels,
+    activeHighlight: editing.activeHighlight,
+    showsPlaceholders: Boolean(setSelection),
+    onDrawn: handleDrawn,
+  });
 
   const hasFailed = pdf.failures > 0;
   useEffect(() => {
@@ -104,7 +110,10 @@ export function A4CanvasPreview({ builder, onFailedChange }: A4CanvasPreviewProp
       const view = viewport.getBoundingClientRect();
       const block = target.getBoundingClientRect();
       if (block.bottom < view.top + 60 || block.top > view.bottom - 30) {
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        target.scrollIntoView({
+          behavior: matchesMediaQuery('(prefers-reduced-motion: reduce)') ? 'auto' : 'smooth',
+          block: 'center',
+        });
       }
     });
     return () => window.cancelAnimationFrame(frame);

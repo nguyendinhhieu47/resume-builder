@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
 import { CvContentSchema, type CvDetail } from '../../../../contracts/cv.contract.ts';
+import type { StoredDocumentRecord } from '../../../../lib/workspace/types.ts';
 import { limitRoom, resolveSourceImports, stubBrowser, type StubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
 
 resolveSourceImports();
@@ -16,6 +17,7 @@ const { createCvSaver } = await import('../cv-saver.ts');
 const { loadBuilderDocument } = await import('../load-document.ts');
 const { getLocalDocuments, refreshLocalDocument } = await import('../../../../lib/workspace/local-documents.ts');
 const { draftAsEdit } = await import('../../../../lib/workspace/local-edits.ts');
+const { watchTabOnlyWork } = await import('../../../../lib/workspace/tab-only.ts');
 
 const ANN = { id: 'ann', rememberMe: true };
 const BOB = { id: 'bob', rememberMe: true };
@@ -40,6 +42,7 @@ function builder(documentId: string | undefined) {
   const writeLog = createWriteLog();
   const writeMirror = (next: CvDetail) => writeDraft(session, writeLog, next);
   const asked: string[] = [];
+  const trash: boolean[] = [];
   const saver = createCvSaver({
     session,
     writeLog,
@@ -51,17 +54,16 @@ function builder(documentId: string | undefined) {
       if (move) Object.assign(session, { documentId: move.to, serverUpdatedAt: move.updatedAt });
     },
     adoptDocumentId: (id) => (session.documentId = id),
-    markLoaded: () => {},
-    hydrate: () => {},
     markUnsaved: () => {},
     askAboutVersion: (latest) => asked.push(latest.id),
+    noteTrash: (isTrashed) => trash.push(isTrashed),
   });
   const edit = (name: string, keepalive = false) => {
     session.cv = cvOf(name);
     session.dirty = true;
     return saver.send(session.cv, { keepalive });
   };
-  return { session, writeLog, writeMirror, saver, edit, asked };
+  return { session, writeLog, writeMirror, saver, edit, asked, trash };
 }
 
 /** The server ends the session: the refused refresh takes the cookies with it. */
@@ -112,8 +114,8 @@ test('typed after a reload with the session over, the text waits for its author'
   // The page is loaded again: nothing of it is in memory.
   const loaded = await loadBuilderDocument({ docId: 'doc-1' });
   assert.equal(loaded.cv?.content.personalInfo.fullName, 'gõ trước');
-  const { edit, session } = builder('doc-1');
-  session.loadFailed = loaded.missing;
+  assert.equal(loaded.missing, false);
+  const { edit } = builder('doc-1');
   const outcome = await edit('gõ sau');
   assert.deepEqual([outcome.status, outcome.errorKind], ['error', 'session']);
   assert.equal(nameOf(browser.local.getItem('ezcv_user:ann:active_draft_v1')), 'gõ sau');
@@ -391,7 +393,7 @@ async function openInTabs(t: Parameters<typeof stubBrowser>[0], storedScore: num
     change(body);
     return { status: 200, body: doc };
   };
-  const openTab = async (score = 72, initialDocument?: CvDetail) => {
+  const openTab = async (score = 72, initialDocument?: StoredDocumentRecord) => {
     const loaded = await loadBuilderDocument({ docId: 'doc-1', initialDocument });
     const tab = builder('doc-1');
     tab.writeLog.restore(loaded.pendingWrites ?? []);
@@ -495,7 +497,7 @@ test('the CV the page opened is the same one as the record of the server', async
   });
   const record = stored() as unknown as CvDetail;
   // The page gives it to the builder as the contract reads it.
-  const second = await openTab(72, { ...record, content: CvContentSchema.parse(record.content) });
+  const second = await openTab(72, { ...record, content: CvContentSchema.parse(record.content) } as StoredDocumentRecord);
   await (await openTab()).saveScore();
   const outcome = await second.edit('sửa');
   assert.deepEqual([outcome.conflict, outcome.resend, second.asked], [false, true, []]);
@@ -529,20 +531,13 @@ test('after an agent changed the CV, the version before that is somebody else’
   assert.deepEqual(tab.asked, ['doc-1']);
 });
 
-test('another tab’s score is no conflict after an agent update, a late load, or creating the CV here', async (t) => {
+test('another tab’s score is no conflict after an agent update or creating the CV here', async (t) => {
   const scored = async ({ tab, change }: Pick<Awaited<ReturnType<typeof afterAgent>>, 'tab' | 'change'>) => {
     change({ atsScore: 90 });
     const outcome = await tab.edit('sửa');
     assert.deepEqual([outcome.conflict, outcome.resend, tab.asked], [false, true, []]);
   };
   await scored(await afterAgent(t));
-
-  const late = await openInTabs(t, 72);
-  const lateTab = builder('doc-1');
-  Object.assign(lateTab.session, { loadFailed: true, serverUpdatedAt: null });
-  assert.equal((await lateTab.saver.send(lateTab.session.cv, { keepalive: false })).status, 'saved');
-  lateTab.session.loadFailed = false;
-  await scored({ tab: lateTab as never, change: late.change });
 
   const made = await openInTabs(t, 72);
   const newTab = builder(undefined);
@@ -598,4 +593,105 @@ test('a CV that has no design again, after undo or an old version, is sent witho
 test('another CV’s draft without a design does not get the old one back in its record', () => {
   const record = cvOf('cũ', { designConfig: { paperSize: 'a4', fontSize: 9, lineHeight: 0.62, marginMm: 12 } });
   assert.deepEqual(draftAsEdit('doc-1', record as never, cvOf('mới') as never).designConfig, {});
+});
+
+test('a save says when the CV has gone to the trash meanwhile, and when it is back', async (t) => {
+  const { openTab, change } = await openInTabs(t, 72);
+  const tab = await openTab();
+  assert.equal((await tab.edit('một')).status, 'saved');
+  assert.deepEqual(tab.trash, [false]);
+  change({ deletedAt: T1 });
+  // The first answer is a 409: moving it to the trash made a new version.
+  assert.equal((await tab.edit('hai')).resend, true);
+  assert.equal(tab.trash.at(-1), true);
+  assert.equal((await tab.edit('hai')).status, 'saved');
+  assert.equal(tab.trash.at(-1), true);
+  change({ deletedAt: null });
+  assert.equal((await tab.edit('ba')).resend, true);
+  assert.equal(tab.trash.at(-1), false);
+});
+
+test('without "remember me", closing the tab asks once a save has not gone through', async (t) => {
+  for (const [rememberMe, status, isLost] of [[false, 503, true], [false, 409, true], [false, 400, true], [true, 503, false]] as const) {
+    const browser = stubBrowser(t);
+    browser.signIn({ id: 'ann', rememberMe });
+    const { session, writeLog, edit } = builder('doc-1');
+    Object.assign(session, { cv: cvOf('đang gõ'), dirty: true });
+    assert.equal(isOnlyOnPage(session, writeLog), false, 'the moment before a save');
+    browser.respond = (method) =>
+      method === 'PATCH' ? { status, body: { code: 'NO' } } : { status: 200, body: { ...cvOf('ở nơi khác'), updatedAt: T1 } };
+    await edit('chưa gửi được');
+    assert.equal(isOnlyOnPage(session, writeLog), isLost, `${status}`);
+    session.cv = cvOf('gõ tiếp');
+    assert.equal(isOnlyOnPage(session, writeLog), isLost, 'still');
+    browser.respond = (_method, path, body) => ({ status: 200, body: { id: path.split('/').at(-1), ...body, updatedAt: T1 } });
+    assert.equal((await edit('gửi được')).status, 'saved');
+    session.cv = cvOf('gõ nữa');
+    assert.equal(isOnlyOnPage(session, writeLog), false, 'the server had the last one');
+  }
+});
+
+test('a tab that is shown again takes the newer version, unless it has something unsent', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const { session, saver, edit } = builder('doc-1');
+  let server = { ...cvOf('cũ'), updatedAt: T0 };
+  browser.respond = (method) => (method === 'GET' ? { status: 200, body: server } : { status: 503, body: {} });
+  const names = async () => (await saver.newerVersion())?.content.personalInfo.fullName ?? null;
+  assert.equal(await names(), null, 'the same version');
+  server = { ...cvOf('cũ'), updatedAt: '2026-12-25T00:30:00.000Z' };
+  assert.equal(await names(), null, 'the same text: only its score was stored');
+  assert.equal(session.serverUpdatedAt, server.updatedAt, 'but edits start from it');
+  server = { ...cvOf('thẻ khác'), updatedAt: T1 };
+  assert.equal(await names(), 'thẻ khác');
+  assert.equal(session.serverUpdatedAt, T1);
+
+  server = { ...cvOf('mới nữa'), updatedAt: '2026-12-25T02:00:00.000Z' };
+  await edit('chưa gửi được');
+  assert.equal(await names(), null);
+  assert.equal(session.serverUpdatedAt, T1, 'so the save is refused and the person is asked');
+  session.dirty = false;
+  const answer = saver.newerVersion();
+  session.dirty = true;
+  assert.equal(await answer, null, 'typed while the answer was on its way');
+});
+
+test('without "remember me", a save that hangs counts as one that did not arrive', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn({ id: 'ann', rememberMe: false });
+  const { session, writeLog, edit } = builder('doc-1');
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const send = globalThis.fetch;
+  let answer = () => {};
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+  globalThis.fetch = (...args) => isAnswered.then(() => send(...args));
+  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+  const saving = edit('treo');
+  t.mock.timers.setTime(Date.now() + 1000);
+  assert.equal(isOnlyOnPage(session, writeLog), false);
+  t.mock.timers.setTime(Date.now() + 1500);
+  assert.equal(isOnlyOnPage(session, writeLog), true);
+  answer();
+  assert.equal((await saving).status, 'saved');
+  assert.equal(isOnlyOnPage(session, writeLog), false);
+});
+
+test('without "remember me", closing asks also after the editor was left', async (t) => {
+  const browser = stubBrowser(t);
+  watchTabOnlyWork();
+  const isAsked = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  browser.signIn({ id: 'ann', rememberMe: false });
+  const { edit, session, writeMirror } = builder('doc-1');
+  Object.assign(session, { cv: cvOf('đang gõ'), dirty: true });
+  writeMirror(session.cv);
+  assert.equal(isAsked(), false, 'the moment before a save');
+  browser.signIn(null);
+  assert.equal((await edit('sau khi hết phiên')).errorKind, 'session');
+  assert.equal(isAsked(), true);
+
+  // The save had arrived, and only its answer was lost.
+  browser.signIn({ id: 'ann', rememberMe: false });
+  browser.respond = () => ({ status: 200, body: { ...cvOf('sau khi hết phiên'), updatedAt: T1 } });
+  await loadBuilderDocument({ docId: 'doc-1' });
+  assert.equal(isAsked(), false);
 });

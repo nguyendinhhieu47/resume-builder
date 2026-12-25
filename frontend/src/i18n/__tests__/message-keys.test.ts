@@ -19,6 +19,7 @@ const BY_HAND = [
   /^workbench\.ai\.(tools|sections|fields|values)\./, // components/ai: names the backend and the CV use
   /^workbench\.sections\.add(Role|Degree|Group|Project|Language|Certification|Award|Volunteer|Interest|Reference)$/, // section-meta.tsx
   /^workspace\.coverLetter\.(sender|recipient)[A-Z]\w+$/, // letter-form.tsx
+  /^workspace\.coverLetter\.template(Greeting|SignOff)$/, // dashboard/lib/new-letter.ts
   /^workspace\.dashboard\.importCount(Exp|Edu|Skills|Projects|Languages|Certs|Awards)$/, // import-draft.ts
   /^workspace\.dashboard\.importError(TooLarge|Unsupported|InvalidJson|PdfEmpty|Docx|Empty|Unreadable)$/, // import-draft.ts
   /^workspace\.dashboard\.import(LowStructureHint|MissingContact)$/, // import-review-step.tsx

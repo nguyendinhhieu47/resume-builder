@@ -3,6 +3,7 @@
  * @description Which screen the public viewer shows after a load.
  */
 
+import { withWholeContent } from '../../../lib/workspace/seed-data.ts';
 import type { StoredDocumentRecord } from '../../../lib/workspace/types.ts';
 import {
   gateErrorKey,
@@ -50,7 +51,7 @@ export function afterLoad(
   const show = (doc: StoredDocumentRecord): PublicViewerState => {
     const kind = openableKind(doc);
     return kind
-      ? { status: 'ready', kind, doc, focusTitle: prev.status !== 'loading' }
+      ? { status: 'ready', kind, doc: withWholeContent(doc), focusTitle: prev.status !== 'loading' }
       : { status: 'unreadable' };
   };
   if ('doc' in outcome) return show(outcome.doc);

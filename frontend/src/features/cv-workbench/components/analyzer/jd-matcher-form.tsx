@@ -8,8 +8,8 @@ import { Button } from '@/components/button';
 import { TextField } from '@/components/text-field';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { useJdClear } from '../analyzer/use-jd-clear';
 import styles from './jd-matcher-form.module.css';
+import { useJdClear } from './use-jd-clear';
 
 type JdMatcherFormProps = Pick<UseCvBuilderReturn, 'targetJd' | 'setTargetJd'>;
 

@@ -50,6 +50,16 @@
     "guestWorkKept": "An account signed in in another tab and kept the guest data. What is open here is now saved to that account.",
     "guestWorkDeleted": "The guest data was removed from this browser in another tab, so what is open here can no longer be saved. Download it if you still need it."
   },
+  "trashed": {
+    "titleCv": "This CV is in the trash",
+    "titleLetter": "This letter is in the trash",
+    "text": "Restore it to open and edit it again.",
+    "bannerCv": "This CV has been moved to the trash. Your changes are still saved there.",
+    "bannerLetter": "This letter has been moved to the trash. Your changes are still saved there.",
+    "restore": "Restore",
+    "restoreFailed": "Could not restore it. Please try again.",
+    "guestFull": "Guest storage is full. Delete another document or create an account, then restore this one."
+  },
   "snackbar": {
     "regionLabel": "Notifications"
   },
@@ -107,6 +117,10 @@
   },
   "general": {
     "cancel": "Cancel",
+    "discardTitle": "Discard what you entered?",
+    "discardBody": "It has not been saved.",
+    "discardConfirm": "Discard",
+    "discardKeep": "Keep editing",
     "loading": "Loading...",
     "notFound": "We could not find this page.",
     "pageError": "Something went wrong on this page.",

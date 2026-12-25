@@ -6,12 +6,13 @@
 import type { DesignConfig } from '../../contracts/cv.contract.ts';
 import type { AppLocale } from '../../i18n/locales.ts';
 import {
+  cleanText,
   CvImportError,
   detectCvLanguage,
-  mapFluency,
   sanitizeImportedCvContent,
   type ImportedCvDraft,
 } from './normalize-cv.ts';
+import { readLanguageLevel } from './parse-languages.ts';
 
 function asRecord(raw: unknown): Record<string, unknown> {
   return raw && typeof raw === 'object' && !Array.isArray(raw)
@@ -39,7 +40,8 @@ function resolveDocLangFromDesign(
   return detectCvLanguage(rawText);
 }
 
-export function parseJsonResume(rawText: string, fallbackTitle?: string): ImportedCvDraft {
+export function parseJsonResume(rawText: string, rawFallbackTitle?: string): ImportedCvDraft {
+  const fallbackTitle = rawFallbackTitle && cleanText(rawFallbackTitle);
   const trimmed = rawText.trim();
   if (!trimmed) {
     throw new CvImportError('EMPTY_TEXT', 'JSON input is empty');
@@ -47,7 +49,7 @@ export function parseJsonResume(rawText: string, fallbackTitle?: string): Import
 
   let parsed: unknown;
   try {
-    parsed = JSON.parse(trimmed);
+    parsed = JSON.parse(trimmed, (_key, value: unknown) => (typeof value === 'string' ? cleanText(value) : value));
   } catch {
     throw new CvImportError('INVALID_JSON', 'Invalid JSON syntax');
   }
@@ -190,7 +192,7 @@ export function parseJsonResume(rawText: string, fallbackTitle?: string): Import
         const rec = asRecord(s);
         return {
           id: crypto.randomUUID(),
-          name: asString(rec.name) || 'Skills',
+          name: asString(rec.name),
           category: asString(rec.level) || 'General',
           keywords: asStringArray(rec.keywords),
           hidden: false,
@@ -213,8 +215,7 @@ export function parseJsonResume(rawText: string, fallbackTitle?: string): Import
         return {
           id: crypto.randomUUID(),
           language: asString(rec.language),
-          fluency: mapFluency(rec.fluency),
-          certification: '',
+          ...readLanguageLevel(asString(rec.fluency)),
           hidden: false,
         };
       }),
@@ -271,7 +272,7 @@ export function parseJsonResume(rawText: string, fallbackTitle?: string): Import
         return {
           id: crypto.randomUUID(),
           name: asString(rec.name),
-          position: asString(rec.position) || 'Reference',
+          position: asString(rec.position),
           company: asString(rec.company),
           description: asString(rec.reference),
           hidden: false,

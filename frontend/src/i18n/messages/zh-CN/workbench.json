@@ -6,14 +6,14 @@
     "saveStatus": {
       "saving": "正在保存",
       "saved": "已保存",
-      "local": "仅保存在此设备",
+      "local": "{place, select, tab {仅保存在此标签页} other {仅保存在此设备}}",
       "error": "未保存",
       "session": "会话已结束，未保存"
     },
     "moreExportFormats": "其他格式",
     "exportWord": "下载 Word (.doc)",
     "exportMarkdown": "下载 Markdown (.md)",
-    "exportJson": "下载 JSON",
+    "exportJson": "下载 JSON（含已隐藏的内容）",
     "printPdf": "打印简历",
     "backTitle": "返回文档",
     "connectAgent": "连接 AI Agent",
@@ -49,6 +49,12 @@
     "untitled": "未命名的简历",
     "loading": "正在打开简历",
     "loadingPanel": "正在打开"
+  },
+  "missing": {
+    "title": "无法打开这份简历",
+    "text": "它可能已被删除，或者网络连接有问题。请过几分钟再试。",
+    "textSignedOut": "如果这份简历在您的账号中，请登录后打开。它也可能已被删除，或者网络连接有问题。",
+    "signIn": "登录"
   },
   "agent": {
     "updatedToast": "{client} 更新了您的简历。",
@@ -314,6 +320,8 @@
     "changeRemoved": "删除",
     "nothingToApply": "简历中已有这些内容，无需应用。",
     "cannotApply": "此建议有误，无法应用。请重新询问 AI。",
+    "hasBlanks": "这是模板建议，并非 AI 所写。请把方括号中的内容换成您的真实信息，并删去与您不符的内容。",
+    "isModelText": "这是模板建议，并非 AI 所写。请修改或删去与您不符的内容。",
     "jobPostAttached": "您添加的招聘信息会一并保存。",
     "undoPartly": "之后修改或删除的部分保持不变。原文保留在建议卡片上。",
     "reworkedLeft": "这部分由 AI 添加并经您修改，因此仍保留在简历中。",
@@ -635,10 +643,14 @@
     "openExperience": "打开工作经历",
     "lowActionVerbs": "{count, plural, other {#}} 条要点中未识别到行为动词",
     "lowActionVerbsHint": "以“主导”“开发”“优化”等动词说明你做了什么。目前在 {ratio}% 的要点中识别到。已经写清楚的要点可以保留。",
+    "lowActionVerbsPoints": "{ratio}% 的要点已识别出行为动词，已经不错。如果每条都以你做过的事开头，分数会再增加 {points}。",
     "lowMetrics": "{count, plural, other {#}} 条要点中未识别到数据",
     "lowMetricsHint": "加入真实数字，如百分比、收入、人数、时间。目前在 {ratio}% 的要点中识别到。",
+    "lowMetricsPoints": "{ratio}% 的要点已识别出数据，已经不错。如果每条都有真实数据，分数会再增加 {points}。",
     "lowSkills": "技能较少",
     "lowSkillsHint": "补充你掌握的工具、专业技能和语言。",
+    "moreSkills": "还可以补充 {count, plural, other {#}} 项技能或语言",
+    "moreSkillsHint": "只填写你真正会用的。补足后分数会增加 {points}。",
     "missingSummary": "还没有个人简介",
     "missingSummaryHint": "用 2–3 句话介绍你的经验和求职方向。",
     "missingKeywords": "缺少招聘信息中的 {count, plural, other {#}} 个关键词",

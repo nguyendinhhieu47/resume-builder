@@ -16,5 +16,5 @@ export { countsCredits, creditsLeft, type EzcvAccess } from './lib/ezcv-access';
 export { FREE_CREDITS } from './lib/free-credits';
 export { findChatCredit, findLostCredit } from './lib/find-credit';
 export { markDataNoticeSeen } from './lib/data-notice';
-export { askAi, type AiAnswer } from './lib/ask-ai';
+export { askAi, isTemplate, type AiAnswer } from './lib/ask-ai';
 export { requestChoice } from './lib/current-choice';

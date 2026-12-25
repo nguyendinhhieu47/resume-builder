@@ -11,11 +11,11 @@ import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { checkIssues } from '../../lib/check-issues';
 import { jdMatch } from '../../lib/jd-keywords';
 import { asWrittenInJd } from '../../lib/term-match';
-import { JdMatcherForm } from '../editor/jd-matcher-form';
 import { AiReviewCard } from './ai-review-card';
 import styles from './ats-live-analyzer.module.css';
 import { IssueList } from './issue-list';
 import { JdMatch } from './jd-match';
+import { JdMatcherForm } from './jd-matcher-form';
 import { MetricGrid } from './metric-grid';
 import { NoteCard } from './note-card';
 import { ScoreCard } from './score-card';
@@ -25,7 +25,7 @@ import { useKeywordAdd } from './use-keyword-add';
 type View = 'issues' | 'jd';
 
 /** The Check panel: the CV's score, what to fix, and how it compares with a job description. */
-export function AtsLiveAnalyzer({ builder }: { builder: UseCvBuilderReturn }) {
+export function AtsLiveAnalyzer({ builder, startsWithJd }: { builder: UseCvBuilderReturn; startsWithJd: boolean }) {
   const t = useTranslations('workbench.check');
   const { targetJd } = builder;
   // The evaluator compares in lower case; people read `PostgreSQL`.
@@ -39,7 +39,7 @@ export function AtsLiveAnalyzer({ builder }: { builder: UseCvBuilderReturn }) {
     };
   }, [builder.atsResult, targetJd]);
   const panelRef = useRef<HTMLElement>(null);
-  const [view, setView] = useState<View>('issues');
+  const [view, setView] = useState<View>(startsWithJd ? 'jd' : 'issues');
   const keywordAdd = useKeywordAdd(builder, atsResult.missingKeywords, panelRef);
   const { choice, entry, run } = useAiReview(builder);
 

@@ -60,11 +60,17 @@ export function IssueList({ builder, issues, aiIssues, choice, groupName, onAddK
   const titleOf = (issue: CheckIssue) => {
     if (issue.code === 'missingJdKeywords') return t('missingKeywords', { count: issue.keywords.length });
     if ('bullets' in issue) return t(issue.code, { count: issue.bullets.length });
+    if (issue.code === 'moreSkills') return t(issue.code, { count: issue.count });
     return t(issue.code);
   };
   const hintOf = (issue: CheckIssue) => {
     if (issue.code === 'missingJdKeywords') return t('missingKeywordsHint', { group: groupName });
-    if ('bullets' in issue) return t(`${issue.code}Hint`, { ratio: issue.ratio });
+    if (issue.code === 'moreSkills') return t('moreSkillsHint', { points: issue.points });
+    if ('bullets' in issue) {
+      return issue.points === undefined
+        ? t(`${issue.code}Hint`, { ratio: issue.ratio })
+        : t(`${issue.code}Points`, { ratio: issue.ratio, points: issue.points });
+    }
     return t(`${issue.code}Hint`);
   };
 
@@ -167,6 +173,15 @@ export function IssueList({ builder, issues, aiIssues, choice, groupName, onAddK
                     size="s"
                     aria-label={`${t('fillIn')}: ${titleOf(issue)}`}
                     onPress={() => openInEditor(builder, { kind: 'header' })}
+                  >
+                    {t('fillIn')}
+                  </Button>
+                ) : null}
+                {issue.code === 'moreSkills' ? (
+                  <Button
+                    size="s"
+                    aria-label={`${t('fillIn')}: ${titleOf(issue)}`}
+                    onPress={() => openInEditor(builder, { kind: 'section', sectionId: 'skills' })}
                   >
                     {t('fillIn')}
                   </Button>

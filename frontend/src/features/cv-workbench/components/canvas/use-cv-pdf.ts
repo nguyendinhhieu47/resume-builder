@@ -19,12 +19,14 @@ interface CvPdfOptions {
   labels: ResumePdfLabels;
   /** An empty bullet that is being edited keeps its line on the page. */
   activeHighlight: ActivePdfHighlight | null;
+  /** In the builder: an empty CV says where the name goes. */
+  showsPlaceholders: boolean;
   /** The page on screen is now the one this map describes. */
   onDrawn: (map: PageMap) => void;
 }
 
 /** Makes the PDF of the CV again after every change. */
-export function useCvPdf({ cv, labels, activeHighlight, onDrawn }: CvPdfOptions) {
+export function useCvPdf({ cv, labels, activeHighlight, showsPlaceholders, onDrawn }: CvPdfOptions) {
   const [frame, setFrame] = useState<{ id: number; blob: Blob } | null>(null);
   const [isRendering, setRendering] = useState(false);
   const [failures, setFailures] = useState(0);
@@ -36,7 +38,7 @@ export function useCvPdf({ cv, labels, activeHighlight, onDrawn }: CvPdfOptions)
     let isCancelled = false;
     const timer = window.setTimeout(() => {
       setRendering(true);
-      generateResumePdfWithPageMap(cv, labels, { activeHighlight })
+      generateResumePdfWithPageMap(cv, labels, { activeHighlight, showsPlaceholders })
         .then(
           ({ blob, pageMap }) => {
             if (isCancelled) return;
@@ -59,7 +61,7 @@ export function useCvPdf({ cv, labels, activeHighlight, onDrawn }: CvPdfOptions)
       isCancelled = true;
       window.clearTimeout(timer);
     };
-  }, [cv, labels, activeHighlight, attempt]);
+  }, [cv, labels, activeHighlight, showsPlaceholders, attempt]);
 
   const handleFrameDrawn = useCallback(
     (id: number) => {

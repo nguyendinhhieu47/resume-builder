@@ -82,7 +82,7 @@ interface TextOpts {
 }
 
 function nameEl(cv: CvDetail, o: TextOpts): React.ReactElement {
-  const raw = cv.content.personalInfo.fullName || 'YOUR FULL NAME';
+  const raw = cv.content.personalInfo.fullName;
   return tagPdfField(
     pdfFieldKeys.headerField('fullName'),
     {
@@ -112,7 +112,7 @@ function nameEl(cv: CvDetail, o: TextOpts): React.ReactElement {
 }
 
 function twoWeightNameEl(cv: CvDetail, o: TextOpts & { lightColor: string }): React.ReactElement {
-  const { light, bold } = splitNameForTwoWeights(cv.content.personalInfo.fullName || 'YOUR FULL NAME');
+  const { light, bold } = splitNameForTwoWeights(cv.content.personalInfo.fullName);
   return tagPdfField(
     pdfFieldKeys.headerField('fullName'),
     {
@@ -462,7 +462,7 @@ function diagonalTop(input: BuildPhotoHeaderInput): React.ReactElement {
   const x2 = width * 0.6;
   const textWidth = x2 - bleed.left - 12;
   const height = diagonalHeaderHeight({
-    name: cv.content.personalInfo.fullName || 'YOUR FULL NAME',
+    name: cv.content.personalInfo.fullName,
     title: cv.content.personalInfo.title || '',
     contacts: contactItems.map((item) => item.value),
     textWidthPt: textWidth,

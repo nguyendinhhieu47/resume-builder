@@ -10,7 +10,6 @@ export { parseResumeText } from './parse-text.ts';
 export { extractDocxText } from './extract-docx.ts';
 export { extractEmbeddedEzcvData } from './extract-embedded.ts';
 export {
-  isPageChromeLine,
   reconstructPdfPageLines,
   type PositionedPdfSpan,
 } from './pdf-layout.ts';

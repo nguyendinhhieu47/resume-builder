@@ -210,11 +210,12 @@ p {
 
 /* ── Clean Print Isolation Fallback ─────────────────────────── */
 @media print {
-  body * {
+  /* Only where there is a sheet: any other page prints as it is. */
+  body:has(#cv-print-sheet) * {
     visibility: hidden !important;
   }
-  #cv-print-sheet,
-  #cv-print-sheet * {
+  body #cv-print-sheet,
+  body #cv-print-sheet * {
     visibility: visible !important;
   }
   #cv-print-sheet {

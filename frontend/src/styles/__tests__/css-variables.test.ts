@@ -13,6 +13,7 @@ const RUNTIME_DEFINED = [
   '--trigger-width', // React Aria, on popovers
   '--visual-viewport-height', // React Aria, on modal overlays
   '--viewer-top', // features/public-viewer, use-fill-below.ts
+  '--snackbar-room', // components/snackbar, snackbar-region.tsx
 ];
 
 // A name built at run time (`var(--x-${role})`) is not a use of `--x-`.

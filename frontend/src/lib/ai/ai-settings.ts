@@ -63,7 +63,7 @@ export function changeAiSettings(
 /** What may be stored in the browser: everything but the key. */
 export const storedAiSettings = (settings: SavedAiSettings) => stripPersistedApiKey(settings);
 
-/** What a question carries: only what the picker shows for this provider. */
+/** What a request carries: only what the picker shows for this provider. */
 export function requestSettings({ provider, apiKey, model, baseUrl }: AiSettings) {
   const fields = PROVIDER_FIELDS[provider];
   return {

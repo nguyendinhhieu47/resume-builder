@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { resolveSourceImports, stubBrowser } from '../../workspace/__tests__/stub-browser.ts';
 import {
   changeAiSettings,
   NO_AI_SETTINGS,
@@ -49,4 +50,35 @@ test('choosing builtin from now on is a choice, also as the first one', () => {
   const chosen = changeAiSettings(NO_AI_SETTINGS, { provider: 'builtin' }, keyOf);
   const stored = JSON.parse(JSON.stringify(storedAiSettings(chosen)));
   assert.equal(savedProvider(stored), 'builtin');
+});
+
+test('a request reads what is stored now, also when another tab has changed it', async (t) => {
+  resolveSourceImports();
+  const browser = stubBrowser(t);
+  browser.signIn({ id: 'ann', rememberMe: true });
+  const { getAiSettings, readAiSettings, subscribeAiSettings, updateAiSettings } = await import('../ai-settings-store.ts');
+  const { WORKSPACE_KEYS, writeScopedJson } = await import('../../workspace/storage.ts');
+  /** `requestChoice` puts the AI that answers in the place of none. */
+  const chosenAi = () => requestSettings({ ...readAiSettings(), provider: readAiSettings().provider ?? 'builtin' });
+  assert.equal(readAiSettings().provider, undefined);
+  updateAiSettings({ provider: 'openai' });
+  updateAiSettings({ apiKey: 'sk', model: 'gpt-x', baseUrl: 'https://ai.example.com/v1' });
+  assert.deepEqual(chosenAi(), { provider: 'openai', apiKey: 'sk', model: 'gpt-x', baseUrl: 'https://ai.example.com/v1' });
+  writeScopedJson(WORKSPACE_KEYS.aiSettings, { provider: 'ollama', model: 'qwen', baseUrl: 'https://o.example.com' });
+  assert.deepEqual(chosenAi(), { provider: 'ollama', apiKey: '', model: 'qwen', baseUrl: 'https://o.example.com' });
+  // The page is told too: the cost it shows is that of the chosen AI.
+  let told = 0;
+  const unsubscribe = subscribeAiSettings(() => told++);
+  const tell = (key: string) => window.dispatchEvent(Object.assign(new Event('storage'), { key }));
+  assert.equal(getAiSettings().provider, 'ollama');
+  writeScopedJson(WORKSPACE_KEYS.aiSettings, { provider: 'gemini' });
+  tell('ezcv_user:ann:cover_letter_draft_v1');
+  assert.deepEqual([told, getAiSettings().provider], [0, 'ollama']);
+  tell('ezcv_user:ann:ai_settings_v1');
+  assert.deepEqual([told, getAiSettings().provider], [1, 'gemini']);
+  unsubscribe();
+  tell('ezcv_user:ann:ai_settings_v1');
+  assert.equal(told, 1);
+  writeScopedJson(WORKSPACE_KEYS.aiSettings, { provider: 'gone', model: 'x' });
+  assert.deepEqual(chosenAi(), { provider: 'builtin', apiKey: '', model: '', baseUrl: '' });
 });

@@ -6,14 +6,14 @@
     "saveStatus": {
       "saving": "Saving",
       "saved": "Saved",
-      "local": "Saved on this device only",
+      "local": "{place, select, tab {Saved in this tab only} other {Saved on this device only}}",
       "error": "Not saved",
       "session": "Signed out, not saved"
     },
     "moreExportFormats": "Other formats",
     "exportWord": "Download Word (.doc)",
     "exportMarkdown": "Download Markdown (.md)",
-    "exportJson": "Download JSON",
+    "exportJson": "Download JSON (with hidden entries)",
     "printPdf": "Print CV",
     "backTitle": "Back to Documents",
     "connectAgent": "Connect an AI agent",
@@ -49,6 +49,12 @@
     "untitled": "Untitled CV",
     "loading": "Opening the CV",
     "loadingPanel": "Opening"
+  },
+  "missing": {
+    "title": "This CV could not be opened",
+    "text": "It may have been deleted, or the connection may be down. Try again in a few minutes.",
+    "textSignedOut": "If this CV is in your account, sign in to open it. It may also have been deleted, or the connection may be down.",
+    "signIn": "Sign in"
   },
   "agent": {
     "updatedToast": "{client} updated your CV.",
@@ -314,6 +320,8 @@
     "changeRemoved": "Removed",
     "nothingToApply": "Your CV already says this, so there is nothing to apply.",
     "cannotApply": "This suggestion is broken and cannot be applied. Ask the AI again.",
+    "hasBlanks": "This is a template suggestion, not written by AI. Replace what is in square brackets with your real details, and remove what is not true for you.",
+    "isModelText": "This is a template suggestion, not written by AI. Change or remove what is not true for you.",
     "jobPostAttached": "The job post you added will be saved with it.",
     "undoPartly": "What was changed or removed since then stays as it is. The original is on the suggestion card.",
     "reworkedLeft": "The AI added this and you changed it, so it is still in your CV.",
@@ -635,10 +643,14 @@
     "openExperience": "Open Experience",
     "lowActionVerbs": "No action verb recognised in {count, plural, one {# bullet} other {# bullets}}",
     "lowActionVerbsHint": "Open with what you did, such as Led, Built or Reduced. Recognised in {ratio}% of your bullets. Keep any that already say what you did.",
+    "lowActionVerbsPoints": "Recognised in {ratio}% of your bullets, which is good. If every one starts with what you did, the score goes up by {points}.",
     "lowMetrics": "No figures recognised in {count, plural, one {# bullet} other {# bullets}}",
     "lowMetricsHint": "Add real numbers: percentages, revenue, people, time. Recognised in {ratio}% of your bullets.",
+    "lowMetricsPoints": "Recognised in {ratio}% of your bullets, which is good. If every one has a real figure, the score goes up by {points}.",
     "lowSkills": "Few skills listed",
     "lowSkillsHint": "Add the tools, know-how and languages you can work with.",
+    "moreSkills": "Room for {count, plural, one {# more skill or language} other {# more skills or languages}}",
+    "moreSkillsHint": "Add only what you can really use. With all of them the score goes up by {points}.",
     "missingSummary": "No summary yet",
     "missingSummaryHint": "Write 2–3 sentences about your experience and the job you want.",
     "missingKeywords": "{count, plural, one {# keyword} other {# keywords}} from the job description missing",

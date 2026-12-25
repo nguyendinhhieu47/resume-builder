@@ -36,6 +36,11 @@ test('only sections with entries are listed, with three names at most', () => {
   assert.deepEqual(importSections(content), [{ key: 'importCountSkills', count: 4, preview: 'A · B · C…' }]);
 });
 
+test('skills without a group name are shown by the first of them', () => {
+  const content = sanitizeImportedCvContent({ skills: [{ name: '', keywords: ['Excel', 'MISA', 'Word', 'Zalo'] }] });
+  assert.deepEqual(importSections(content), [{ key: 'importCountSkills', count: 1, preview: 'Excel, MISA, Word' }]);
+});
+
 test('each failure has its own message', () => {
   assert.equal(importErrorKey(new CvImportError('PDF_EMPTY_TEXT', '')), 'importErrorPdfEmpty');
   assert.equal(importErrorKey(new Error('corrupt')), 'importErrorUnreadable');

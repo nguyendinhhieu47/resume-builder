@@ -65,7 +65,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - Chủ sở hữu có thể bật/tắt chế độ công khai (`isPublic`) cho bất kỳ CV nào, tùy chọn đặt mật khẩu bảo vệ (`sharePassword`, tối đa 72 byte), hệ thống đếm `viewCount` và `downloadCount`. Mật khẩu mở khóa chỉ gửi qua header `X-Share-Password` và không lưu dạng plaintext trên trình duyệt.
 6. **Nhập CV có sẵn & Khôi phục nguyên bản (CV Import)**:
    - Tại `/dashboard`, nút **Nhập CV** hỗ trợ các định dạng `PDF`, `DOCX`, `JSON` (JSON Resume / EzCV), `TXT` và `MD`.
-   - Với file **PDF được xuất từ chính EzCV**, `@formepdf/core` đã nhúng kèm dữ liệu có cấu trúc (`forme-data.json`), nên hệ thống khôi phục chính xác **100% schema gốc** (mục, ngày tháng, kỹ năng, `templateId`, `designConfig`) mà không mất mát thông tin.
+   - Với file **PDF được xuất từ chính EzCV**, `@formepdf/core` đã nhúng kèm dữ liệu có cấu trúc (`forme-data.json`), nên hệ thống khôi phục đủ **mọi nội dung có trên trang PDF** cùng mẫu và thiết kế. Mục đang ẩn, ảnh đã tắt và tên CV trong EzCV không nằm trong file, vì người nhận PDF cũng đọc được phần dữ liệu này. Muốn giữ tất cả, hãy tải JSON.
    - Với PDF/DOCX từ bên ngoài, bộ phân tích theo tọa độ trang (`pdfjs-dist` + dựng lại dòng/cột) và parser đa ngôn ngữ trích xuất về schema chuẩn, hiển thị màn hình rà soát/cảnh báo trước khi lưu thẳng vào PostgreSQL qua `POST /api/v1/documents` và mở ngay `/cv-builder`.
 7. **Xác nhận email bằng mã 6 số**:
    - Đăng ký xong là dùng được ngay; email chứa mã được gửi kèm. Không xác nhận vẫn dùng bình thường, chỉ **chưa bật được link công khai** cho CV đang để riêng tư. CV đã công khai từ trước vẫn công khai và vẫn sửa được mật khẩu, đường dẫn.

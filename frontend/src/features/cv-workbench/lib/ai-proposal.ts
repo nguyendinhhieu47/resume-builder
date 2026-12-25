@@ -20,6 +20,10 @@ import { RESUME_TEMPLATES } from './templates.ts';
 export { undoProposal, undoRecord } from './proposal-undo.ts';
 
 export interface ChatProposal extends AiProposedChange {
+  /** The built-in rules left blanks in it for the person to fill in; see model-text.ts. */
+  hasBlanks?: boolean;
+  /** The built-in rules wrote something in it from a model: it may not be true for the person. */
+  isModelText?: boolean;
   /** One record for every time it was applied, the last one at the end. */
   undos?: ProposalUndo[];
 }

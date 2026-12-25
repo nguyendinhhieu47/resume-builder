@@ -6,12 +6,9 @@ import { useTranslations } from 'next-intl';
 import { Button } from '@/components/button';
 import { Dialog } from '@/components/dialog';
 import { TextField } from '@/components/text-field';
-import type { StoredDocumentRecord } from '@/lib/workspace-store';
+import { TITLE_MAX, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import styles from './dialogs.module.css';
-
-/** What the database holds. */
-const TITLE_MAX = 200;
 
 interface RenameDialogProps {
   doc: StoredDocumentRecord;
@@ -46,6 +43,7 @@ export function RenameDialog({ doc, isBusy, onClose, onRename }: RenameDialogPro
         if (!isOpen) onClose();
       }}
       isDismissable={title === doc.title}
+      closesOnBack
       title={t('modalRenameTitle')}
       closeLabel={t('close')}
       actions={

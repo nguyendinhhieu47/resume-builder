@@ -32,15 +32,17 @@ import {
   normalizeLegacyPersonalLinks,
 } from '@/lib/resume-presets';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
+import { newEntry } from '../lib/new-entry';
 import { patchSkillGroup } from '../lib/skill-group';
 import type { SaveErrorKind, SaveStatus } from '../lib/save-outcome';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
 import type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
-import { useCvSave } from './use-cv-save';
+import { useCvSave, type OpenProblem } from './use-cv-save';
 import { useCvVersions } from './use-cv-versions';
 import type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
 import { useTargetJd } from './use-target-jd';
+import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { useWorkbenchUrlSync } from './use-workbench-url-sync';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
@@ -96,6 +98,15 @@ export interface UseCvBuilderReturn {
   targetJd: string;
   setTargetJd: (jd: string) => void;
   atsResult: AtsEvaluationResult;
+  /** Whether the CV is on screen; until then its place holds the starter content. */
+  isOpen: boolean;
+  /** Set when there is no CV to edit. */
+  openProblem: OpenProblem | null;
+  isReopening: boolean;
+  reopen: () => void;
+  /** The open CV went to the trash meanwhile. */
+  isTrashed: boolean;
+  noteTrash: (isTrashed: boolean) => void;
   /** `local`: only this browser has the last edits; `error`: nobody has them for sure. */
   saveStatus: SaveStatus;
   /** Set only when `saveStatus` is `error`; `session` means the user has to sign in again. */
@@ -240,7 +251,7 @@ export function useCvBuilder(
   initialCv?: CvDetail,
   documentId?: string,
   initialUrlParams?: WorkbenchUrlParams,
-  initialDocument?: CvDetail
+  initialDocument?: StoredDocumentRecord
 ): UseCvBuilderReturn {
   const [historyState, setCv] = useReducer(
     cvHistoryReducer,
@@ -275,6 +286,11 @@ export function useCvBuilder(
   }, [cv]);
 
   const {
+    openProblem,
+    isReopening,
+    reopen,
+    isTrashed,
+    noteTrash,
     saveStatus,
     saveErrorKind,
     retrySave,
@@ -550,21 +566,7 @@ export function useCvBuilder(
     }));
   }, []);
 
-  const addExperience = useCallback(() => {
-    setCv((prev) =>
-      prependSectionItem(prev, 'experience', {
-        id: crypto.randomUUID(),
-        company: 'Organization Name',
-        position: 'Role Title',
-        location: '',
-        startDate: '2023-01',
-        endDate: null,
-        isCurrentRole: true,
-        hidden: false,
-        highlights: ['Led key initiatives delivering measurable impact across operations.'],
-      })
-    );
-  }, []);
+  const addExperience = useCallback(() => setCv((prev) => prependSectionItem(prev, 'experience', newEntry.experience())), []);
   const updateExperience = useCallback(
     (id: string, updates: Partial<ExperienceEntry>) =>
       setCv((prev) => patchSectionItemById(prev, 'experience', id, updates)),
@@ -579,21 +581,7 @@ export function useCvBuilder(
     []
   );
 
-  const addEducation = useCallback(() => {
-    setCv((prev) =>
-      prependSectionItem(prev, 'education', {
-        id: crypto.randomUUID(),
-        institution: 'University / Institute',
-        degree: 'Bachelor / Master Degree',
-        field: 'Major / Specialization',
-        startDate: '2018-09',
-        endDate: '2022-05',
-        gpa: '',
-        hidden: false,
-        highlights: [],
-      })
-    );
-  }, []);
+  const addEducation = useCallback(() => setCv((prev) => prependSectionItem(prev, 'education', newEntry.education())), []);
   const updateEducation = useCallback(
     (id: string, updates: Partial<EducationEntry>) =>
       setCv((prev) => patchSectionItemById(prev, 'education', id, updates)),
@@ -608,19 +596,7 @@ export function useCvBuilder(
     []
   );
 
-  const addProject = useCallback(() => {
-    setCv((prev) =>
-      prependSectionItem(prev, 'projects', {
-        id: crypto.randomUUID(),
-        name: 'New Project / Initiative',
-        description: 'Key initiative or case study summary.',
-        url: '',
-        technologies: [],
-        hidden: false,
-        highlights: ['Delivered 30% improvement in target outcome through structured execution.'],
-      })
-    );
-  }, []);
+  const addProject = useCallback(() => setCv((prev) => prependSectionItem(prev, 'projects', newEntry.projects())), []);
   const updateProject = useCallback(
     (id: string, updates: Partial<ProjectEntry>) =>
       setCv((prev) => patchSectionItemById(prev, 'projects', id, updates)),
@@ -635,19 +611,7 @@ export function useCvBuilder(
     []
   );
 
-  const addSkill = useCallback(() => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'skills', {
-        id: crypto.randomUUID(),
-        name: 'Core Competencies',
-        category: 'General',
-        proficiency: 'advanced',
-        level: 4,
-        keywords: [],
-        hidden: false,
-      })
-    );
-  }, []);
+  const addSkill = useCallback(() => setCv((prev) => appendSectionItem(prev, 'skills', newEntry.skills())), []);
   const patchSkill = useCallback(
     (entryId: string, change: (group: Skill) => Partial<Skill>) =>
       setCv((prev) => patchSkillGroup(prev, entryId, change)),
@@ -678,17 +642,7 @@ export function useCvBuilder(
     }));
   }, []);
 
-  const addLanguage = useCallback(() => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'languages', {
-        id: crypto.randomUUID(),
-        language: 'English',
-        fluency: 'fluent',
-        certification: '',
-        hidden: false,
-      })
-    );
-  }, []);
+  const addLanguage = useCallback(() => setCv((prev) => appendSectionItem(prev, 'languages', newEntry.languages())), []);
   const updateLanguage = useCallback(
     (id: string, updates: Partial<LanguageEntry>) =>
       setCv((prev) => patchSectionItemById(prev, 'languages', id, updates)),
@@ -703,19 +657,7 @@ export function useCvBuilder(
     []
   );
 
-  const addCertification = useCallback(() => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'certifications', {
-        id: crypto.randomUUID(),
-        title: 'Professional Certification / License',
-        issuer: 'Issuing Organization',
-        date: new Date().getFullYear().toString(),
-        url: '',
-        description: '',
-        hidden: false,
-      })
-    );
-  }, []);
+  const addCertification = useCallback(() => setCv((prev) => appendSectionItem(prev, 'certifications', newEntry.certifications())), []);
   const updateCertification = useCallback(
     (id: string, updates: Partial<CertificationEntry>) =>
       setCv((prev) => patchSectionItemById(prev, 'certifications', id, updates)),
@@ -755,19 +697,7 @@ export function useCvBuilder(
     []
   );
 
-  const addAward = useCallback(() => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'awards', {
-        id: crypto.randomUUID(),
-        title: '',
-        awarder: '',
-        date: new Date().getFullYear().toString(),
-        url: '',
-        description: '',
-        hidden: false,
-      })
-    );
-  }, []);
+  const addAward = useCallback(() => setCv((prev) => appendSectionItem(prev, 'awards', newEntry.awards())), []);
   const updateAward = useCallback(
     (id: string, updates: Partial<AwardEntry>) =>
       setCv((prev) => patchSectionItemById(prev, 'awards', id, updates)),
@@ -911,6 +841,12 @@ export function useCvBuilder(
     targetJd,
     setTargetJd,
     atsResult,
+    isOpen: hydrated,
+    openProblem,
+    isReopening,
+    reopen,
+    isTrashed,
+    noteTrash,
     saveStatus,
     saveErrorKind,
     retrySave,

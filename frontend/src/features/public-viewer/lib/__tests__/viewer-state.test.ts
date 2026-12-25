@@ -37,14 +37,19 @@ test('a document opens as what it is, never as something else', () => {
 });
 
 test('a loaded document is ready; one without content cannot be opened', () => {
-  assert.deepEqual(afterLoad(loading, { doc: letter }, request), {
-    status: 'ready',
-    kind: 'letter',
-    doc: letter,
-    focusTitle: false,
-  });
+  const shown = afterLoad(loading, { doc: letter }, request);
+  assert.ok(shown.status === 'ready');
+  assert.deepEqual([shown.kind, shown.doc.id, shown.focusTitle], ['letter', letter.id, false]);
   const empty = { ...resume, content: {} } as never;
   assert.deepEqual(afterLoad(loading, { doc: empty }, request), { status: 'unreadable' });
+});
+
+test('a document that was stored in parts is shown with the rest empty', () => {
+  const person = { ...resume, content: { personalInfo: { fullName: 'Lan', email: 'lan@' } } } as never;
+  const shown = afterLoad(loading, { doc: person }, request);
+  assert.ok(shown.status === 'ready');
+  const content = shown.doc.content as unknown as { experience: unknown[]; personalInfo: object };
+  assert.deepEqual([content.experience, content.personalInfo], [[], { fullName: 'Lan', title: '', email: 'lan@' }]);
 });
 
 test('after a screen with a control the title takes focus', () => {

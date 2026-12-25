@@ -27,11 +27,13 @@ test('shortly after midnight the evening before is still hours ago', () => {
 test('under a minute, or a clock slightly ahead: just now', () => {
   assert.equal(ago(2026, 11, 25, 15, 0), null);
   assert.equal(relativeDate(new Date(now.getTime() + 20_000).toISOString(), 'vi', now), null);
+  assert.equal(relativeDate(new Date(now.getTime() + 180_000).toISOString(), 'vi', now), null);
 });
 
 test('after a week the date itself', () => {
   assert.equal(ago(2026, 11, 18, 15, 0), '7 ngày trước');
   assert.match(ago(2026, 11, 17, 15, 0) ?? '', /17.*2026/);
+  assert.equal(relativeDate(new Date(2026, 11, 1).toISOString(), 'vi', now, (date) => `ngày ${date.getDate()}`), 'ngày 1');
 });
 
 test('speaks the language of the page', () => {

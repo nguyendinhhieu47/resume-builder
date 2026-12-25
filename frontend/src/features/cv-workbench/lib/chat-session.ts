@@ -238,6 +238,10 @@ export class ChatSession {
       this.patchMessage(id, (m) => ({ ...m, credit: outcome }));
     }
     if (event.type === 'notice') this.addNotice(id, event.code);
+    // The rules quote what they propose, line by line (model-text.ts).
+    if (event.provider === 'builtin' && /^>/m.test(event.delta ?? '')) {
+      this.patchMessage(id, (m) => ({ ...m, isModelText: true }));
+    }
     if (event.type === 'tool_start' && event.toolName) {
       const { toolName } = event;
       this.patchMessage(id, (m) => ({ ...m, toolSteps: [...new Set([...(m.toolSteps ?? []), toolName])] }));

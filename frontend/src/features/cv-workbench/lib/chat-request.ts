@@ -16,6 +16,7 @@ import { checkAuthor, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import type { Question, ReplyRequest } from './chat-state';
 import { ChatRefusal, readChatEvents } from './chat-stream';
+import { withModelMarks } from './model-text';
 
 /**
  * Sends the question. `apiClient` reads whole answers only, so the one retry after an expired
@@ -55,7 +56,7 @@ interface ChatQuestion {
   text: string;
   attachments: AiChatAttachment[];
   /** What the AI gets to see of the CV, and the language of the answer. */
-  context: object;
+  context: { content?: unknown };
   /** Whoever has the CV open. */
   owner: WorkOwner;
 }
@@ -69,6 +70,7 @@ export function chatQuestion({ text, attachments, context, owner }: ChatQuestion
     let choice;
     try {
       await ensureSession();
+      checkAuthor(owner);
       choice = await requestChoice();
     } catch (error) {
       // Nothing was sent, so there is no credit to speak of.
@@ -96,7 +98,7 @@ export function chatQuestion({ text, attachments, context, owner }: ChatQuestion
     openedAt = serverTime(response);
     let isWhole = false;
     try {
-      for await (const event of readChatEvents(response.body)) {
+      for await (const event of withModelMarks(readChatEvents(response.body), context.content)) {
         isWhole ||= event.type === 'done' || event.type === 'error';
         yield event;
       }

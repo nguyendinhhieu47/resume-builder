@@ -20,6 +20,7 @@ import {
   type AppLocale,
 } from '@/i18n/locales';
 import { sanitizeImportedCvContent } from '@/lib/cv-import/normalize-cv';
+import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 import { loadCjkFontBuffer } from './cjk-font-loader.server';
 import { CoverLetterTree } from './cover-letter-pdf-document';
 import {
@@ -35,6 +36,7 @@ import {
 } from './internal-render-helpers';
 import { defaultFontCategoryForTemplate } from './pdf-theme';
 import { buildResumeFormeDocument } from './resume-pdf-document';
+import { pdfAttachment } from './shown-cv';
 
 export interface ServerPdfRenderRequest {
   id?: string;
@@ -248,19 +250,12 @@ export async function renderDocumentPdfOnServer(
     fontCategory: fontCat,
     fontFamily,
     fonts,
-    labels: { docLang },
+    labels: cvPdfLabels(cv, uiLocale),
     activeHighlight: null,
   });
 
   const pdf = await forme.renderDocument(element, {
-    embedData: {
-      format: 'ezcv-resume',
-      version: 1,
-      title: cv.title,
-      templateId: cv.templateId,
-      designConfig: cv.designConfig,
-      content: cv.content,
-    },
+    embedData: pdfAttachment(cv, docLang),
   });
 
   return { pdf, filename: buildSafePdfFilename(slug, 'resume') };

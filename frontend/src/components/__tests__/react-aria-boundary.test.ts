@@ -22,6 +22,7 @@ const LIGHT = [
     'navigation-rail',
     'navigation-bar',
     'editor-shell',
+    'editor-notice',
     'page-header',
     'skeleton',
   ].map((name) => `components/${name}/index.ts`),

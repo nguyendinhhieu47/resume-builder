@@ -57,6 +57,23 @@ function stubReply() {
 const texts = (key: string) => loadChat(key).map((m) => m.text);
 const shown = (key: string) => chatSession(key).getState().messages.map((m) => m.text);
 
+test('a sentence that the built-in rules quote in their answer is marked as a model', async () => {
+  await withBrowser('', async () => {
+    const markOf = async (key: string, delta: string, provider: AiChatEvent['provider']) => {
+      const reply = stubReply();
+      const done = chatSession(key).ask({ text: 'Viết lại', attachments: [], provider: 'builtin', openReply: reply.open });
+      reply.send({ type: 'delta', delta, provider }, { type: 'done', provider });
+      reply.end();
+      await done;
+      return loadChat(key)[1].isModelText;
+    };
+    assert.equal(await markOf('q1', 'Gợi ý viết lại:\n> Led the team.\n', 'builtin'), true);
+    assert.equal(await markOf('q2', '> Led the team.\n', 'builtin'), true);
+    assert.equal(await markOf('q3', 'Điểm ATS: 73/100.\n', 'builtin'), undefined);
+    assert.equal(await markOf('q4', '> Led the team.\n', 'openai'), undefined);
+  });
+});
+
 test('a panel opened again while a reply is on its way shows it, and the next message keeps it', async () => {
   await withBrowser('', async () => {
     const first = stubReply();

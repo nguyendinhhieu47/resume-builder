@@ -227,6 +227,20 @@ export async function sendNewDocument(id: string, owner: WorkOwner = createWorkO
   return request;
 }
 
+/** What the server answered, but did not take: by id, and whether the person was told. */
+const refused = new Map<string, 'new' | 'told'>();
+
+/** The documents the server has refused since the last call. They are still in this browser. */
+export function takeRefusedDocuments(): StoredDocumentRecord[] {
+  const news = getLocalDocuments().filter((doc) => refused.get(doc.id) === 'new' && isOnlyHere(doc));
+  news.forEach((doc) => refused.set(doc.id, 'told'));
+  return news;
+}
+
+/** Whether the next document would fare no better: no answer, nobody signed in, or no room. */
+const isForAll = (error: unknown) =>
+  isUnanswered(error) || (error as ApiError).status === 401 || (error as ApiError).code === 'GUEST_QUOTA_EXCEEDED';
+
 /** Sends up to `limit` documents that are only here. What cannot be sent now stays. */
 export async function sendNewDocuments(limit = Infinity): Promise<void> {
   const owner = createWorkOwner();
@@ -239,10 +253,10 @@ export async function sendNewDocuments(limit = Infinity): Promise<void> {
     try {
       await sendNewDocument(id, owner);
       left -= 1;
+      refused.delete(id);
     } catch (error) {
-      const isRefusal = error instanceof ApiError && !isUnanswered(error) && error.status < 500;
-      // The next one would fare no better.
-      if (!isRefusal || error.status === 401 || error.code === 'GUEST_QUOTA_EXCEEDED') return;
+      if (isForAll(error)) return;
+      if (!refused.has(id)) refused.set(id, 'new');
     }
   }
 }

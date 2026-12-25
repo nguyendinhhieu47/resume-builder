@@ -2,14 +2,16 @@
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { ApiError } from '@/lib/api-client';
+import { completeLetterContent } from '@/lib/workspace/complete-content';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import { fetchServerDocument, fetchWorkspaceDocumentById } from '@/lib/workspace/documents-repo';
 import { serverUpdatedAtOf, UNKNOWN_SERVER_VERSION } from '@/lib/workspace/local-edits';
-import { createDefaultCoverLetterContent, toCoverLetterDetail } from '@/lib/workspace/seed-data';
-import type { StoredDocumentRecord } from '@/lib/workspace/types';
+import { createDefaultCoverLetterContent, documentTypeOf, toCoverLetterDetail } from '@/lib/workspace/seed-data';
+import { isTabOnly } from '@/lib/workspace/tab-only';
+import { hasActiveClientSession, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
-import { completeContent, DEFAULT_LETTER_DESIGN, withContent } from './letter-content';
+import { DEFAULT_LETTER_DESIGN, withContent } from './letter-content';
 import { letterOf, saysTheSame } from './letter-draft';
 import { clearLetterDraft, readLetterDraft, readNewLetterDrafts } from './letter-draft-store';
 import { holdLetter, releaseLetter } from './letter-lock';
@@ -43,13 +45,19 @@ export interface OpenOptions {
   pendingWrites?: string[];
   unsent?: UnsentLetter | null;
   isUnsaved: boolean;
+  /** It went to the trash while it was open. */
+  isTrashed?: boolean;
 }
 
 export type FoundLetter =
+  /** The id is a CV's, which must never be opened, and then saved, as a letter. */
+  | { phase: 'cv' }
+  /** It has to be restored before it is edited. */
+  | { phase: 'trashed'; documentId: string; owner: WorkOwner }
   | ({ phase: 'missing' } & MissingLetter)
   | { phase: 'found'; letter: CoverLetterDetail; options: OpenOptions; isRecovered: boolean };
 
-export const complete = (letter: CoverLetterDetail) => withContent(letter, completeContent(letter.content));
+export const complete = (letter: CoverLetterDetail) => withContent(letter, completeLetterContent(letter.content));
 
 function newLetter(title: string): CoverLetterDetail {
   const now = new Date().toISOString();
@@ -101,10 +109,8 @@ export async function findLetter(urlId: string, isWanted: () => boolean): Promis
   const { owner } = missing;
   // What was read for one person is not opened, and then saved, as another's.
   const isTheirs = stored !== null && reader.access() !== 'other-account';
-  // A CV must never be opened, and then saved, as a letter. Signing in would not change that.
-  if (isTheirs && stored.docType === 'resume') {
-    return { phase: 'missing', owner, draft: null, signInHref: undefined };
-  }
+  if (isTheirs && documentTypeOf(stored) === 'resume') return { phase: 'cv' };
+  if (isTheirs && stored.deletedAt) return { phase: 'trashed', documentId: stored.id, owner };
   const draft = takeOverLetter([urlId, movedId], owner) ?? missing.draft;
   if (isTheirs) {
     const opened = openStoredLetter(owner.scope(), stored, urlId, draft);
@@ -146,6 +152,8 @@ export interface LetterScreen {
   showState: (state: LetterSaveState) => void;
   /** The letter has become this document. */
   showSavedAs: (letter: CoverLetterDetail) => void;
+  /** Whether the letter was in the trash when it was last saved. */
+  showTrashed: (isTrashed: boolean) => void;
   /** The letter was changed somewhere else: the server's takes its place. */
   reopen: (letter: CoverLetterDetail, options: OpenOptions) => void;
   tellProblem: (session: LetterSession, problem: SaveProblem) => void;
@@ -192,16 +200,35 @@ export function startLetter(
     // With an unknown version the clocks would decide, and this text would win.
     const mine = { ...draftOf(opened), basedOn: opened.basedOn ?? UNKNOWN_SERVER_VERSION };
     const next = openStoredLetter(owner.scope(), stored, id, mine);
-    if (opened.isOpen) screen.reopen(complete(next.letter), openOptions(owner, stored.id, next));
+    const options = { ...openOptions(owner, stored.id, next), isTrashed: Boolean(stored.deletedAt) };
+    if (opened.isOpen) screen.reopen(complete(next.letter), options);
     // Left, and without room for the text: it has to be said.
     else if (next.unsent?.id === '') return 'fail';
     else settleLeft();
     return 'stop';
   };
 
+  const refresh = async (): Promise<void> => {
+    const { documentId: id } = opened;
+    // An offered text that has only this letter's draft would go with it.
+    const isIdle = () =>
+      opened.isOpen && !opened.unkept && !opened.saver.hasUnsaved() && !opened.saver.isUnreached() && owner.access() === 'open';
+    if (!id || !isIdle() || !hasActiveClientSession()) return;
+    const stored = await fetchServerDocument(id).catch(() => null);
+    if (!stored || !isIdle() || !(Date.parse(stored.updatedAt) > Date.parse(opened.basedOn ?? ''))) return;
+    if (saysTheSame(toCoverLetterDetail(stored), opened.letter)) {
+      opened.basedOn = stored.updatedAt;
+      screen.showTrashed(Boolean(stored.deletedAt));
+      return;
+    }
+    const next = openStoredLetter(owner.scope(), stored, id, null);
+    screen.reopen(complete(next.letter), { ...openOptions(owner, stored.id, next), isTrashed: Boolean(stored.deletedAt) });
+  };
+
   const onSaved = (record: StoredDocumentRecord, { isLatest }: { isLatest: boolean }) => {
     // Not `updatedAt`: that is this device's own time when the save stayed here.
     opened.basedOn = serverUpdatedAtOf(record) ?? undefined;
+    if (opened.isOpen) screen.showTrashed(Boolean(record.deletedAt));
     if (opened.chosenUnsentId && !record.localEdit) {
       forgetUnsentLetter(owner.scope(), record.id, opened.chosenUnsentId);
       opened.chosenUnsentId = undefined;
@@ -243,8 +270,10 @@ export function startLetter(
     isSigningIn: false,
     isOpen: true,
     snackbarIds: [],
+    refresh,
     saver: createLetterSaver<CoverLetterDetail, StoredDocumentRecord>({
       documentId: options.savedId,
+      wasUnreached: options.isUnsaved,
       ...requests,
       ...timing,
       create: (text) => noted(text, () => requests.create(text)),
@@ -254,6 +283,8 @@ export function startLetter(
       onSaved,
       onStatus: (status, error) => {
         const problem = status === 'error' ? saveProblemOf(error, owner) : null;
+        // The draft says so too: it is all that is left of the text when the editor is gone.
+        if (problem && isTabOnly(owner.scope()) && isDraftOurs()) keepDraft(opened);
         if (opened.isOpen) screen.showState(problem ?? (status as Exclude<typeof status, 'error'>));
         else if (status === 'saved' || status === 'local') settleLeft();
         // Its text is in the draft: it may be opened again.
