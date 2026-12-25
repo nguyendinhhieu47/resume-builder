@@ -5,11 +5,14 @@ import { recordDocumentMoves } from '../../../../lib/workspace/document-moves.ts
 import {
   clearAllWorkspaceClientData,
   clearGuestWorkspaceClientData,
+  getWorkspaceScope,
   moveDocumentScopedData,
+  WORKSPACE_KEYS,
 } from '../../../../lib/workspace/storage.ts';
+import { readScopeJson } from '../../../../lib/workspace/scope-storage.ts';
 import { createWorkOwner } from '../../../../lib/workspace/work-owner.ts';
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
-import { loadChat, saveChat } from '../chat-history-store.ts';
+import { loadChat, saveChat, wasCleared } from '../chat-history-store.ts';
 import { chatSession as openChat, followChatId as followId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
 import { ChatFailure } from '../chat-stream.ts';
 
@@ -334,6 +337,24 @@ test('the thread on screen does not shrink when the browser keeps less of it', a
     saveChat('short', []);
     session.refresh();
     assert.deepEqual(shown('short'), []);
+  });
+});
+
+test('a chat cleared after it had made room does not come back in another tab', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = chatSession('gone');
+    const lines = ['một', 'hai'].map((text) => ({ id: text, role: 'user' as const, text }));
+    session.edit(() => lines);
+    localStorage.clear();
+    session.clear();
+    assert.deepEqual(shown('gone'), []);
+    // What a tab that still shows it goes by.
+    assert.equal(wasCleared('gone', getWorkspaceScope(), lines), true);
+
+    // A chat that was empty all along leaves no trace of the CV.
+    chatSession('never').clear();
+    const chats = readScopeJson(getWorkspaceScope(), WORKSPACE_KEYS.aiChatHistory, {});
+    assert.deepEqual(chats, { gone: [] });
   });
 });
 

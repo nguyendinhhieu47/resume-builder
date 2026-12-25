@@ -98,7 +98,9 @@ export class ChatSession {
 
   private store(messages: ChatMessage[]): void {
     // Nothing to write, also not an empty chat: after signing out there is to be no trace of the CV.
-    if (messages.length === 0 && this.isStored && loadChat(this.key, this.owner.scope()).length === 0) return;
+    // But when there was a chat here, an empty one tells other tabs that it was cleared.
+    const wasEmpty = this.state.messages.length === 0 && loadChat(this.key, this.owner.scope()).length === 0;
+    if (messages.length === 0 && this.isStored && wasEmpty) return;
     // A page that is reloaded now has a reply that was cut off.
     const cut = (m: ChatMessage): ChatMessage => (m.id === this.runningId ? { ...m, notice: 'cut', stopped: true } : m);
     this.scope = this.owner.scope();
