@@ -238,6 +238,31 @@ func TestBuiltinChatFallbackProducesCompactDesignProposal(t *testing.T) {
 	}
 }
 
+// The app calls them template suggestions, and which AIs there are to choose from
+// differs from server to server.
+func TestTemplateAnswerUsesTheNameInTheAppAndNamesNoAI(t *testing.T) {
+	svc := NewService(&scriptedGateway{}, ProviderDefaults{})
+	for locale, name := range map[string]string{"vi": "Gợi ý theo mẫu", "en": "Template suggestions"} {
+		res, err := svc.Chat(context.Background(), ChatCommand{
+			Locale:   locale,
+			Provider: "builtin",
+			Content:  sampleResumeJSON(),
+			Messages: []domain.ChatMessage{{Role: "user", Content: "?"}},
+		}, nil)
+		if err != nil {
+			t.Fatalf("unexpected err: %v", err)
+		}
+		if !strings.Contains(res.Reply, name) {
+			t.Errorf("%s: %q is not in the reply %q", locale, name, res.Reply)
+		}
+		for _, wrong := range []string{"Built-in", "OpenAI", "Gemini", "Ollama", "EzCV AI"} {
+			if strings.Contains(res.Reply, wrong) {
+				t.Errorf("%s: the reply names %q: %q", locale, wrong, res.Reply)
+			}
+		}
+	}
+}
+
 func TestReviewHybridAndFallbackToATSOnly(t *testing.T) {
 	gw := &scriptedGateway{
 		structuredFn: func(domain.StructuredJSONRequest) (json.RawMessage, error) {

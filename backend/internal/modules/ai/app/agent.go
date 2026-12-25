@@ -568,21 +568,21 @@ func (s *Service) runBuiltinChatFallback(cmd ChatCommand, st *agentSessionState,
 
 		if isVi {
 			replyParts = append(replyParts,
-				fmt.Sprintf("Chế độ **Built-in** đã chấm điểm ATS nhanh: **%d/100** (%d/%d gạch đầu dòng có số liệu).", ats.Score, ats.MetricBullets, ats.TotalBullets),
+				fmt.Sprintf("**Gợi ý theo mẫu** đã chấm nhanh điểm ATS: **%d/100** (%d/%d gạch đầu dòng có số liệu).", ats.Score, ats.MetricBullets, ats.TotalBullets),
 				"Mình đã tạo sẵn 1 bản đề xuất tối ưu phần **Tóm tắt** ở dưới.",
 			)
 		} else {
 			replyParts = append(replyParts,
-				fmt.Sprintf("**Built-in** quick ATS check: **%d/100** (%d/%d bullets quantified).", ats.Score, ats.MetricBullets, ats.TotalBullets),
+				fmt.Sprintf("**Template suggestions**, quick ATS check: **%d/100** (%d/%d bullets quantified).", ats.Score, ats.MetricBullets, ats.TotalBullets),
 				"I prepared a **Summary** optimization proposal below.",
 			)
 		}
 	}
 
 	if isVi {
-		replyParts = append(replyParts, "_Mẹo: Chọn **OpenAI**, **Gemini** hoặc **Ollama** ở thanh công cụ bên dưới để mở khóa chat tự do & sửa sâu mọi mục trên CV._")
+		replyParts = append(replyParts, "_Mẹo: Chọn một AI ở thanh công cụ bên dưới để hỏi tự do và sửa mọi mục trên CV._")
 	} else {
-		replyParts = append(replyParts, "_Tip: Connect **OpenAI**, **Gemini**, or **Ollama** in the model picker below to unlock full conversational multi-section CV editing._")
+		replyParts = append(replyParts, "_Tip: Choose an AI in the picker below to ask anything and edit every section of your CV._")
 	}
 
 	finalReply := strings.Join(replyParts, "\n\n")
