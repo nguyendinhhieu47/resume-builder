@@ -22,7 +22,6 @@ const SECTION = {
   lowActionVerbs: 'experience',
   lowMetrics: 'experience',
   lowSkills: 'skills',
-  moreSkills: 'skills',
   missingJdKeywords: 'skills',
   missingSummary: 'personalInfo',
 } as const;
@@ -157,6 +156,15 @@ export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, 
                     size="s"
                     aria-label={`${t('fillIn')}: ${titleOf(issue)}`}
                     onPress={() => openInEditor(builder, { kind: 'header' })}
+                  >
+                    {t('fillIn')}
+                  </Button>
+                ) : null}
+                {issue.code === 'moreSkills' ? (
+                  <Button
+                    size="s"
+                    aria-label={`${t('fillIn')}: ${titleOf(issue)}`}
+                    onPress={() => openInEditor(builder, { kind: 'section', sectionId: 'skills' })}
                   >
                     {t('fillIn')}
                   </Button>
