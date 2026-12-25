@@ -192,6 +192,19 @@ func TestRouter_EzCVAISpendsAndReturnsCredits(t *testing.T) {
 	}
 	free(2)
 
+	// An answer that ran into the output limit is of no use, but it was paid for.
+	stub.next(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"Dear te"},"finish_reason":"length"}],
+			"usage":{"prompt_tokens":1000,"completion_tokens":4096,"total_tokens":5096}}`))
+	})
+	if got := c.call(http.MethodPost, aiAPI+"/assist", token, `{"provider":"ezcv","text":"Built APIs"}`, http.StatusBadGateway); got["code"] != "AI_FAILED" || got["credit"] != "returned" {
+		t.Fatalf("endless answer = %v", got)
+	}
+	if got := lastAIRequest(t, pool); got.State != "returned" || got.Cost != 10_540 {
+		t.Fatalf("request = %+v", got)
+	}
+	free(2)
+
 	// The browser goes away while the AI is working.
 	ctx, leave := context.WithCancel(t.Context())
 	defer leave()

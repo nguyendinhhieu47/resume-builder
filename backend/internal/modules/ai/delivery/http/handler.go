@@ -33,14 +33,20 @@ type AssistResponseDTO struct {
 	Provider string   `json:"provider"`
 	// Credit is what became of the credit; only for the provider "ezcv".
 	Credit domain.CreditOutcome `json:"credit,omitempty"`
+	// Notices says what is missing; only for the provider "ezcv".
+	Notices []domain.Notice `json:"notices,omitempty"`
 }
 
 type Handler struct {
 	service *app.Service
+	// eventTimeout is how long one event of a chat may take to be sent. Someone
+	// who keeps the connection open without reading must not hold up the
+	// settlement.
+	eventTimeout time.Duration
 }
 
 func NewHandler(service *app.Service) *Handler {
-	return &Handler{service: service}
+	return &Handler{service: service, eventTimeout: 15 * time.Second}
 }
 
 func (h *Handler) Assist(w http.ResponseWriter, r *http.Request) {
@@ -76,6 +82,7 @@ func (h *Handler) Assist(w http.ResponseWriter, r *http.Request) {
 		Variants: suggestion.Variants,
 		Provider: suggestion.Provider,
 		Credit:   suggestion.Credit,
+		Notices:  suggestion.Notices,
 	})
 }
 
@@ -123,7 +130,7 @@ func (h *Handler) Chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	stream := &eventStream{w: w, rc: http.NewResponseController(w)}
+	stream := &eventStream{w: w, rc: http.NewResponseController(w), timeout: h.eventTimeout}
 	_, err := h.service.Chat(r.Context(), app.ChatCommand{
 		UserID:       callerID(r),
 		DocumentID:   req.DocumentID,
@@ -146,16 +153,13 @@ func (h *Handler) Chat(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// eventWriteTimeout is how long one event may take to be sent. Someone who
-// keeps the connection open without reading must not hold up the settlement.
-const eventWriteTimeout = 15 * time.Second
-
 // eventStream is a stream of server-sent events. It opens with the first one,
 // so that a request refused before that gets an ordinary error.
 type eventStream struct {
-	w    http.ResponseWriter
-	rc   *http.ResponseController
-	open bool
+	w       http.ResponseWriter
+	rc      *http.ResponseController
+	timeout time.Duration
+	open    bool
 }
 
 func (s *eventStream) send(ev domain.ChatEvent) error {
@@ -163,7 +167,7 @@ func (s *eventStream) send(ev domain.ChatEvent) error {
 	if err != nil {
 		return err
 	}
-	_ = s.rc.SetWriteDeadline(time.Now().Add(eventWriteTimeout))
+	_ = s.rc.SetWriteDeadline(time.Now().Add(s.timeout))
 	if !s.open {
 		s.open = true
 		s.w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
