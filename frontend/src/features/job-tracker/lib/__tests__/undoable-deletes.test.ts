@@ -14,6 +14,9 @@ function setup(remove: (id: string) => Promise<void> = async () => {}, canWrite 
   let hidden: readonly string[] = [];
   /** What was written down for the next page. */
   const written = new Set<string>();
+  /** What another page has deleted, or is deleting. */
+  const taken = new Set<string>();
+  const released: [string, boolean][] = [];
   const deletes = createUndoableDeletes({
     snackbars: queue,
     remove: (id) => {
@@ -24,12 +27,19 @@ function setup(remove: (id: string) => Promise<void> = async () => {}, canWrite 
       if (canWrite) written.add(id);
       return canWrite;
     },
-    release: (id) => written.delete(id),
+    isStored: () => canWrite,
+    release: (id, wasStored) => {
+      released.push([id, wasStored]);
+      written.delete(id);
+      return !taken.has(id);
+    },
     onHiddenChange: (ids) => (hidden = [...ids]),
     onDeleted: (id) => log.push(`deleted ${id}`),
     onFailed: (id) => log.push(`failed ${id}`),
+    onUndone: (id) => log.push(`undone ${id}`),
+    onTooLate: (id) => log.push(`too late ${id}`),
   });
-  return { queue, deletes, removed, log, written, hidden: () => hidden, shown: () => queue.getSnapshot()[0]?.id };
+  return { queue, deletes, removed, log, written, taken, released, hidden: () => hidden, shown: () => queue.getSnapshot()[0]?.id };
 }
 
 describe('createUndoableDeletes', () => {
@@ -143,11 +153,36 @@ describe('createUndoableDeletes', () => {
     const s = setup();
     s.deletes.start('a', texts);
     s.deletes.pageHidden();
-    s.written.delete('a');
+    s.taken.add('a');
     s.deletes.pageShown();
     assert.equal(s.shown(), undefined);
     await settle();
     assert.deepEqual(s.log, ['deleted a']);
+    assert.deepEqual(s.hidden(), []);
+    // It is done, so there is nothing left to ask for.
+    assert.deepEqual(s.removed, []);
+  });
+
+  it('says that undo comes too late when another tab has deleted the item, and does not show it', async () => {
+    const s = setup();
+    s.deletes.start('a', texts);
+    // The other tab was left, which carried out its delete. This one never wrote a note.
+    s.taken.add('a');
+    s.queue.act(s.shown());
+    await s.deletes.finish();
+    assert.deepEqual(s.log, ['too late a', 'deleted a']);
+    assert.deepEqual(s.hidden(), []);
+    assert.deepEqual(s.removed, []);
+  });
+
+  it('takes a note back once for each undo', () => {
+    for (const isHidden of [false, true]) {
+      const s = setup();
+      s.deletes.start('a', texts);
+      if (isHidden) s.deletes.pageHidden();
+      s.queue.act(s.shown());
+      assert.deepEqual(s.released, [['a', true]]);
+    }
   });
 
   it('keeps the undo when nothing could be written down', () => {
@@ -158,5 +193,44 @@ describe('createUndoableDeletes', () => {
     s.queue.act(s.shown());
     assert.deepEqual(s.hidden(), []);
     assert.deepEqual(s.removed, []);
+    // That it is in no list says nothing: it was in none before.
+    assert.deepEqual(s.released, [['a', false], ['a', false]]);
+    assert.deepEqual(s.log, ['undone a']);
+  });
+
+  it('says when an item is taken back, and takes its note off whoever wrote it', () => {
+    const s = setup();
+    s.deletes.start('a', texts);
+    // Another tab has the same item waiting and is hidden.
+    s.written.add('a');
+    s.queue.act(s.shown());
+    assert.deepEqual(s.log, ['undone a']);
+    assert.deepEqual([...s.written], []);
+  });
+
+  it('gives up its own delete when the item was taken back in another tab', async () => {
+    for (const isHidden of [false, true]) {
+      const s = setup();
+      s.deletes.start('a', texts);
+      s.deletes.start('b', texts);
+      if (isHidden) s.deletes.pageHidden();
+      s.deletes.undoneElsewhere('a');
+      assert.deepEqual(s.hidden(), ['b']);
+      if (isHidden) s.deletes.pageShown();
+      await s.deletes.finish();
+      assert.deepEqual(s.removed, ['b']);
+      assert.deepEqual([...s.written], []);
+      assert.deepEqual(s.log, ['deleted b']);
+    }
+  });
+
+  it('does not mind news about an item it is not deleting', () => {
+    const s = setup();
+    s.deletes.undoneElsewhere('a');
+    assert.deepEqual(s.hidden(), []);
+    s.deletes.start('a', texts);
+    s.queue.close(s.shown());
+    s.deletes.undoneElsewhere('a');
+    assert.deepEqual([s.removed, s.hidden()], [['a'], ['a']]);
   });
 });

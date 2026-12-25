@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · ATS 简历构建器",
-    "signupLabel": "获取 ATS 简历撰写技巧与产品更新",
-    "placeholder": "邮箱地址",
-    "subscribeAria": "订阅",
-    "subscribedMessage": "订阅成功 — 感谢您的关注！",
-    "invalidEmailMessage": "请输入有效的电子邮箱地址。",
-    "failedMessage": "操作失败 — 请稍后再试。",
     "socialAria": "导航",
     "github": "GitHub"
   },
@@ -112,86 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "苔绿",
-      "subtitle": "苔绿侧栏，带照片与标签式标题",
-      "description": "贯穿整页的苔绿侧栏，浅色照片区，带图标的联系方式，圆角标签式栏目标题。",
       "bestFor": "市场营销、内容、传播"
     },
     "photo-navy": {
       "name": "藏青",
-      "subtitle": "藏青侧栏，技能进度条",
-      "description": "藏青侧栏放置照片、求职目标与技能条；主栏标题前带圆点。",
       "bestFor": "IT支持、运营、行政"
     },
     "photo-teal": {
       "name": "青绿",
-      "subtitle": "青绿侧栏，大照片与星级评分",
-      "description": "青绿侧栏配大幅方形照片与带标签的联系方式；大写姓名、色块栏目标题、星级技能。",
       "bestFor": "销售、业务拓展、客户管理"
     },
     "photo-elegant": {
       "name": "雅致",
-      "subtitle": "白底两栏，细分隔线",
-      "description": "白色页面，圆形照片，两栏之间细强调色分隔线，栏目间细线。",
       "bestFor": "销售、客户关系、办公室岗位"
     },
     "photo-band": {
       "name": "色带",
-      "subtitle": "页首色带，照片压边",
-      "description": "通栏色带放置姓名与职位，圆形照片压在色带边缘，下方为深色侧栏。",
       "bestFor": "IT、技术支持、运营"
     },
     "photo-single": {
       "name": "单栏带照片",
-      "subtitle": "单栏、照片、一行联系方式",
-      "description": "单栏布局，带照片、强调色姓名与包含出生日期的一行联系方式，是本组中最易被系统解析的。",
       "bestFor": "会计、财务、行政"
     },
     "photo-blush": {
       "name": "粉红",
-      "subtitle": "浅粉侧栏，技能标签",
-      "description": "深色文字的淡粉侧栏，白边圆形照片，技能以标签呈现。",
       "bestFor": "人力资源、招聘、行政"
     },
     "photo-sunrise": {
       "name": "活力橙",
-      "subtitle": "醒目橙色页首带照片",
-      "description": "通栏橙色页首带圆形照片与联系方式；两栏白底，以细强调线分隔。",
       "bestFor": "客户服务、销售、零售"
     },
     "photo-burgundy": {
       "name": "酒红",
-      "subtitle": "衬线字体，右侧酒红侧栏",
-      "description": "右侧酒红侧栏，圆角照片，衬线姓名与标题，页首下方双线。",
       "bestFor": "会计、审计、法务、银行"
     },
     "photo-timeline": {
       "name": "时间轴",
-      "subtitle": "单栏，经历时间轴",
-      "description": "单栏，页首带照片；工作经历以带圆点的纵向时间轴呈现。",
       "bestFor": "市场营销、项目协调、活动"
     },
     "photo-graduate": {
       "name": "应届毕业生",
-      "subtitle": "明亮侧栏，教育优先",
-      "description": "明亮蓝色侧栏带照片与技能标签；配套示例将教育、活动与实习放在前面。",
       "bestFor": "学生、应届毕业生、实习生"
     },
     "photo-lavender": {
       "name": "薰衣草紫",
-      "subtitle": "双字重姓名，浅紫侧栏",
-      "description": "页首姓名采用两种字重，右侧圆形照片；浅紫侧栏放置联系方式与评分圆点。",
       "bestFor": "平面设计、UI/UX、创意岗位"
     },
     "photo-minimal": {
       "name": "极简",
-      "subtitle": "灰黑配色，居中小照片",
-      "description": "仅用灰与黑，字距加宽的姓名上方居中小照片，左栏较窄。",
       "bestFor": "IT、工程、各类正式求职"
     },
     "photo-twotone": {
       "name": "双色",
-      "subtitle": "斜切双色页首",
-      "description": "页首以斜线分为两色，白边圆形照片，右侧浅色侧栏。",
       "bestFor": "IT、产品、项目管理"
     },
     "features": {

@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · ATS CV Builder",
-    "signupLabel": "Get ATS resume tips & product updates",
-    "placeholder": "Email address",
-    "subscribeAria": "Subscribe",
-    "subscribedMessage": "Subscribed — thank you!",
-    "invalidEmailMessage": "Please enter a valid email address.",
-    "failedMessage": "Something went wrong — please try again.",
     "socialAria": "Navigation",
     "github": "GitHub"
   },
@@ -112,86 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "Sage",
-      "subtitle": "Moss-green sidebar with photo and pill headings",
-      "description": "Full-height moss-green sidebar with a lighter photo block, contact rows with icons and pill section headings.",
       "bestFor": "Marketing, content, communications"
     },
     "photo-navy": {
       "name": "Navy",
-      "subtitle": "Dark navy sidebar with skill bars",
-      "description": "Dark navy sidebar holding photo, objective and skill bars; main headings marked with a round badge.",
       "bestFor": "IT support, operations, administration"
     },
     "photo-teal": {
       "name": "Teal",
-      "subtitle": "Teal sidebar, large photo and star ratings",
-      "description": "Teal sidebar with a large square photo and labelled contact blocks; big uppercase name, solid colour section bars and star ratings.",
       "bestFor": "Sales, business development, account management"
     },
     "photo-elegant": {
       "name": "Elegant",
-      "subtitle": "White, airy two columns with a fine divider",
-      "description": "White page with a round photo, a thin accent divider between columns and hairline rules between sections.",
       "bestFor": "Sales, customer relations, office roles"
     },
     "photo-band": {
       "name": "Colour band",
-      "subtitle": "Colour band header with overlapping photo",
-      "description": "Full-width colour band with name and title, a round photo overlapping its edge, and a dark sidebar below.",
       "bestFor": "IT, technical support, operations"
     },
     "photo-single": {
       "name": "Single column with photo",
-      "subtitle": "One column, photo and a single contact line",
-      "description": "One-column layout with a photo, accent name and one contact line including date of birth. The most parser-friendly of the set.",
       "bestFor": "Accounting, finance, administration"
     },
     "photo-blush": {
       "name": "Blush",
-      "subtitle": "Soft pink sidebar with skill chips",
-      "description": "Pastel pink sidebar with dark text, a round photo with a white ring and skills as chips.",
       "bestFor": "Human resources, recruitment, administration"
     },
     "photo-sunrise": {
       "name": "Vibrant orange",
-      "subtitle": "Bold orange header with photo",
-      "description": "Full-width orange header with a round photo and contact line; two white columns separated by a thin accent line.",
       "bestFor": "Customer service, sales, retail"
     },
     "photo-burgundy": {
       "name": "Burgundy",
-      "subtitle": "Serif type with a right-hand burgundy sidebar",
-      "description": "Burgundy sidebar on the right, rounded photo, serif name and headings with a double rule under the header.",
       "bestFor": "Accounting, auditing, legal, banking"
     },
     "photo-timeline": {
       "name": "Timeline",
-      "subtitle": "One column with an experience timeline",
-      "description": "One column with a photo header; work experience on a vertical timeline with dots.",
       "bestFor": "Marketing, project coordination, events"
     },
     "photo-graduate": {
       "name": "Fresh graduate",
-      "subtitle": "Bright sidebar, education first",
-      "description": "Bright blue sidebar with photo and skill chips; the matching sample puts education, activities and internships first.",
       "bestFor": "Students, fresh graduates, interns"
     },
     "photo-lavender": {
       "name": "Lavender",
-      "subtitle": "Two-weight name and a soft lavender sidebar",
-      "description": "Header with the name in two weights and a round photo on the right; light lavender sidebar with contacts and rating dots.",
       "bestFor": "Graphic design, UI/UX, creative roles"
     },
     "photo-minimal": {
       "name": "Minimal",
-      "subtitle": "Grey and black, small centred photo",
-      "description": "Grey and black only, a small centred photo above a letter-spaced name, and a narrow left column.",
       "bestFor": "IT, engineering, any formal application"
     },
     "photo-twotone": {
       "name": "Two-tone",
-      "subtitle": "Diagonal two-colour header",
-      "description": "Header in two colours split by a diagonal, a round photo with a white ring, and a light sidebar on the right.",
       "bestFor": "IT, product, project management"
     },
     "features": {

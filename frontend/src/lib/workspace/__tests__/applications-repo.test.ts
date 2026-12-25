@@ -324,6 +324,50 @@ describe('a delete that can still be undone when the page is hidden', () => {
     repo.holdApplicationDelete('s1');
     void (await nextPage('other-tab')).loadJobApplications();
     assert.equal(repo.releaseApplicationDelete('s1'), false);
+    await settle();
+    // Also when it is done.
+    assert.equal(repo.releaseApplicationDelete('s1'), false);
+  });
+
+  it('is still ours when the note is gone but the item is not: another tab came back or undid it', () => {
+    for (const id of ['s1', 'l1']) {
+      repo.holdApplicationDelete(id);
+      assert.equal(repo.releaseApplicationDelete(id), true);
+      assert.equal(repo.releaseApplicationDelete(id), true);
+    }
+  });
+
+  it('cannot be taken back while the delete of another tab is running, or when it is done', async () => {
+    const other = await nextPage('other-tab-leaves');
+    let finish = () => {};
+    answer = () => new Promise((resolve) => (finish = () => resolve(json({ success: true }))));
+    assert.equal(repo.isApplicationStored('s1'), true);
+    const deleting = other.deleteJobApplicationItem('s1');
+    assert.equal(repo.releaseApplicationDelete('s1'), false);
+    await settle();
+    finish();
+    await deleting;
+    assert.equal(repo.releaseApplicationDelete('s1'), false);
+
+    // Without a server as well.
+    await other.deleteJobApplicationItem('l1');
+    assert.equal(repo.releaseApplicationDelete('l1'), false);
+    assert.equal(calls.length, 1);
+  });
+
+  it('can be taken back when this browser never had room for the item', () => {
+    // On the server and on the screen, but the list could not be stored.
+    assert.equal(repo.isApplicationStored('s9'), false);
+    assert.equal(repo.releaseApplicationDelete('s9', undefined, false), true);
+    storage.delete(KEY);
+    assert.equal(repo.isApplicationStored('s1'), false);
+    assert.equal(repo.releaseApplicationDelete('s1', undefined, false), true);
+  });
+
+  it('can be taken back when the whole list was cleared, which a sign-out in another tab does', () => {
+    assert.equal(repo.isApplicationStored('s1'), true);
+    storage.delete(KEY);
+    assert.equal(repo.releaseApplicationDelete('s1'), true);
   });
 
   it('says when it could not be written down', () => {

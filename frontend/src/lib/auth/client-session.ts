@@ -6,6 +6,8 @@ export type AuthBroadcastEvent = 'logout' | 'login' | 'guest-reset';
 
 const AUTH_CHANNEL_NAME = 'ezcv_auth';
 const AUTH_SYNC_PULSE_KEY = 'ezcv_auth_sync_pulse';
+/** The listener of this page hears the channel too: by this it knows its own news. */
+const PAGE_ID = `${Date.now()}-${Math.random()}`;
 
 let cachedCookieStr = '';
 let cachedUser: ClientUserCookie | null = null;
@@ -20,7 +22,7 @@ export function broadcastAuthEvent(kind: AuthBroadcastEvent): void {
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       const channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-      channel.postMessage({ kind, ts: Date.now() });
+      channel.postMessage({ kind, ts: Date.now(), from: PAGE_ID });
       channel.close();
     }
   } catch {
@@ -34,6 +36,7 @@ export function broadcastAuthEvent(kind: AuthBroadcastEvent): void {
   }
 }
 
+/** What other tabs did. */
 export function subscribeAuthBroadcast(
   callback: (kind: AuthBroadcastEvent) => void
 ): () => void {
@@ -43,7 +46,8 @@ export function subscribeAuthBroadcast(
   try {
     if (typeof BroadcastChannel !== 'undefined') {
       channel = new BroadcastChannel(AUTH_CHANNEL_NAME);
-      channel.onmessage = (event: MessageEvent<{ kind?: AuthBroadcastEvent }>) => {
+      channel.onmessage = (event: MessageEvent<{ kind?: AuthBroadcastEvent; from?: string }>) => {
+        if (event.data?.from === PAGE_ID) return;
         const kind = event.data?.kind;
         if (kind === 'logout' || kind === 'login' || kind === 'guest-reset') {
           callback(kind);

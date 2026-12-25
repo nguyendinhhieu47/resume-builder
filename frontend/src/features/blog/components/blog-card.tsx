@@ -5,7 +5,8 @@ import { cx } from '@/lib/cx';
 import { ArticleCategoryIcon } from './category-icon';
 import styles from './blog-list.module.css';
 import tones from './category-tone.module.css';
-import { formatArticleDate, type ArticleSummary } from '../lib/blog-list';
+import { formatArticleDate } from '../lib/article-date';
+import type { ArticleSummary } from '../lib/blog-list';
 
 export function BlogCard({ article, lang }: { article: ArticleSummary; lang?: string }) {
   const locale = useLocale();
@@ -16,7 +17,7 @@ export function BlogCard({ article, lang }: { article: ArticleSummary; lang?: st
       <span className={styles.cover}>
         <ArticleCategoryIcon category={article.category} size={52} />
       </span>
-      <span className={styles.body}>
+      <div className={styles.body}>
         <span className={styles.meta}>
           <span>{t(`categories.${article.category}`)}</span>
           <span aria-hidden="true">·</span>
@@ -30,7 +31,7 @@ export function BlogCard({ article, lang }: { article: ArticleSummary; lang?: st
         <span className={styles.excerpt} lang={lang}>
           {article.excerpt}
         </span>
-      </span>
+      </div>
     </Link>
   );
 }

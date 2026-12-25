@@ -19,6 +19,7 @@ import { normalizeLocale, type AppLocale } from '../i18n/locales.ts';
 import { ALL_PDF_LABELS_BY_LOCALE } from './pdf-engine/pdf-labels.ts';
 import { buildContactItems, normalizeUrlKey } from './pdf-engine/contact-items.ts';
 import type { ResumePdfLabels } from './pdf-engine/pdf-theme.ts';
+import { getTemplateSpec } from './pdf-engine/template-specs.ts';
 import {
   CJK_INDUSTRY_COPY_OVERRIDES,
   createLocalizedStarterContent,
@@ -621,12 +622,19 @@ export function buildUniqueHeaderContacts(content: CvContent, labels?: ResumePdf
   return buildContactItems(content, labels ?? {}, 'legacy').map((item) => item.value);
 }
 
-function createPresetDesignConfig(industry: IndustryPresetId, docLang?: AppLocale): DesignConfig {
+/** The size and margin are the template's own: a new CV looks like its picture in the gallery. */
+function createPresetDesignConfig(
+  industry: IndustryPresetId,
+  templateId: string,
+  docLang?: AppLocale
+): DesignConfig {
+  const { defaultBaseFontSize, defaultMarginMm } = getTemplateSpec(templateId);
   return {
     paperSize: 'a4',
-    fontSize: 10.5,
+    fontSize: defaultBaseFontSize,
+    // Not drawn: the PDF engine takes the line height from the template.
     lineHeight: 0.62,
-    marginMm: 16,
+    marginMm: defaultMarginMm,
     industry,
     ...(docLang ? { documentLanguage: docLang } : {}),
     sectionOrder: [...getIndustryPreset(industry).sectionOrder],
@@ -637,14 +645,17 @@ function createPresetDesignConfig(industry: IndustryPresetId, docLang?: AppLocal
  * Creates an empty resume: the general section layout with every field blank, so the user
  * writes from scratch instead of deleting sample content.
  */
-export function createBlankCv(docLang?: AppLocale): {
+export function createBlankCv(
+  docLang?: AppLocale,
+  templateId: string = getIndustryPreset('general').defaultTemplateId
+): {
   templateId: string;
   designConfig: DesignConfig;
   content: CvContent;
 } {
   return {
-    templateId: getIndustryPreset('general').defaultTemplateId,
-    designConfig: createPresetDesignConfig('general', docLang),
+    templateId,
+    designConfig: createPresetDesignConfig('general', templateId, docLang),
     content: {
       personalInfo: {
         fullName: '',
@@ -675,21 +686,21 @@ export function createBlankCv(docLang?: AppLocale): {
  */
 export function createStarterCvForIndustry(
   industry: IndustryPresetId,
-  docLang?: AppLocale
+  docLang?: AppLocale,
+  templateId: string = getIndustryPreset(industry).defaultTemplateId
 ): {
   title: string;
   templateId: string;
   designConfig: DesignConfig;
   content: CvContent;
 } {
-  const preset = getIndustryPreset(industry);
-  const designConfig = createPresetDesignConfig(industry, docLang);
+  const designConfig = createPresetDesignConfig(industry, templateId, docLang);
 
   if (docLang && docLang !== 'en') {
     const localized = createLocalizedStarterContent(industry, docLang);
     return {
       title: localized.title,
-      templateId: preset.defaultTemplateId,
+      templateId,
       designConfig,
       content: localized.content,
     };
@@ -699,7 +710,7 @@ export function createStarterCvForIndustry(
     case 'business':
       return {
         title: 'Growth Marketing & Commercial Lead CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -799,7 +810,7 @@ export function createStarterCvForIndustry(
     case 'creative':
       return {
         title: 'Senior Product & UX Designer CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -898,7 +909,7 @@ export function createStarterCvForIndustry(
     case 'academic':
       return {
         title: 'Clinical Research & Academic CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -1015,7 +1026,7 @@ export function createStarterCvForIndustry(
     case 'tech':
       return {
         title: 'Senior Software Engineer CV',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {
@@ -1115,7 +1126,7 @@ export function createStarterCvForIndustry(
     default:
       return {
         title: 'Professional Resume',
-        templateId: preset.defaultTemplateId,
+        templateId,
         designConfig,
         content: {
           personalInfo: {

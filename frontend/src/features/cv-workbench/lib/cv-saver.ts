@@ -13,7 +13,7 @@ import { fetchServerDocument, saveDocumentScore, saveWorkspaceDocument } from '@
 import { refreshLocalDocument } from '@/lib/workspace/local-documents';
 import { serverUpdatedAtOf } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
-import { hasActiveClientSession, type StoredDocumentRecord } from '@/lib/workspace/types';
+import { hasActiveClientSession, NO_DESIGN, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { checkAuthor } from '@/lib/workspace/work-owner';
 import { documentFingerprint, type WriteLog } from './document-sync';
 import { hasPlaceForDrafts, settleStoredDraft } from './draft-store';
@@ -132,7 +132,7 @@ export function createCvSaver(deps: CvSaverDeps) {
       templateId: snapshot.templateId,
       // Pair the score with the CV it was computed from; omit it when it lags the snapshot.
       atsScore: session.atsScoredCv === snapshot ? session.atsScore : undefined,
-      designConfig: snapshot.designConfig,
+      designConfig: snapshot.designConfig ?? NO_DESIGN,
       content: snapshot.content,
       expectedUpdatedAt: session.serverUpdatedAt,
     };

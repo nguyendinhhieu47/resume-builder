@@ -13,8 +13,8 @@ import { isBuiltInDefaultSectionTitle } from '../../../../lib/resume-presets.ts'
 /** `undefined` removes the key. */
 export type DesignPatch = { [K in keyof DesignConfig]?: DesignConfig[K] | undefined };
 
-/** Set in the editor, not in this panel: resetting the design leaves them alone. */
-const KEPT_KEYS = ['industry', 'sectionOrder', 'sectionTitles'] as const;
+/** What the CV says, not how it looks: resetting the design leaves these alone. */
+const KEPT_KEYS = ['documentLanguage', 'industry', 'sectionOrder', 'sectionTitles'] as const;
 
 const isKept = (key: string) => (KEPT_KEYS as readonly string[]).includes(key);
 
@@ -57,20 +57,10 @@ export function ownSectionTitles(titles: Record<string, string>): Record<string,
 }
 
 export function resetDesign(design: DesignConfig | undefined, spec: TemplateStyleSpec): DesignConfig {
-  const titles = design?.sectionTitles && ownSectionTitles(design.sectionTitles);
-  return pinDesign(
-    asDesign(
-      Object.entries({
-        industry: design?.industry,
-        sectionOrder: design?.sectionOrder,
-        sectionTitles: titles && Object.keys(titles).length > 0 ? titles : undefined,
-      }),
-    ),
-    spec,
-  );
+  return pinDesign(asDesign(Object.entries(design ?? {}).filter(([key]) => isKept(key))), spec);
 }
 
-/** Nothing to reset: every value the panel sets is absent or the template's own. */
+/** Nothing to reset: every value a reset sets is absent or the template's own. */
 export function isDesignDefault(design: DesignConfig | undefined, spec: TemplateStyleSpec): boolean {
   const defaults: Record<string, unknown> = templateValues(spec);
   return Object.entries(design ?? {}).every(
@@ -87,21 +77,17 @@ const sorted = (value: unknown) =>
   );
 
 /**
- * Undoes a reset: what the panel sets comes from `before`, with the headings the reset dropped;
- * the rest stays as it is now. Gives `current` itself when that is already what is on screen.
+ * Undoes a reset: what the reset sets comes from `before`, the rest stays as it is now. Gives
+ * `current` itself when that is already what is on screen.
  */
 export function restoreDesign(
   current: DesignConfig | undefined,
   before: DesignConfig,
   spec: TemplateStyleSpec,
 ): DesignConfig | undefined {
-  const own = ownSectionTitles(before.sectionTitles ?? {});
-  const dropped = Object.entries(before.sectionTitles ?? {}).filter(([key]) => !(key in own));
-  const titles = { ...Object.fromEntries(dropped), ...current?.sectionTitles };
   const restored = asDesign([
     ...Object.entries(current ?? {}).filter(([key]) => isKept(key)),
     ...Object.entries(before).filter(([key]) => !isKept(key)),
-    ['sectionTitles', Object.keys(titles).length > 0 ? titles : undefined],
   ]);
   return sorted(pinDesign(restored, spec)) === sorted(pinDesign(current, spec)) ? current : restored;
 }

@@ -9,7 +9,8 @@ import { ArticleCategoryIcon } from './category-icon';
 import styles from './article-detail.module.css';
 import tones from './category-tone.module.css';
 import type { Article, ArticleLink } from '../lib/blog-data';
-import { foreignArticleLang, formatArticleDate } from '../lib/blog-list';
+import { formatArticleDate } from '../lib/article-date';
+import { foreignArticleLang } from '../lib/blog-list';
 
 export interface ArticleDetailPageProps {
   article: Article;

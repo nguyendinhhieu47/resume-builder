@@ -49,12 +49,6 @@
   },
   "footer": {
     "company": "EzCV · ATS 이력서 빌더",
-    "signupLabel": "ATS 이력서 작성 팁과 제품 소식 받기",
-    "placeholder": "이메일 주소",
-    "subscribeAria": "구독하기",
-    "subscribedMessage": "구독되었습니다 — 감사합니다!",
-    "invalidEmailMessage": "올바른 이메일 주소를 입력해 주세요.",
-    "failedMessage": "오류가 발생했습니다 — 다시 시도해 주세요.",
     "socialAria": "탐색",
     "github": "GitHub"
   },
@@ -112,86 +106,58 @@
   "photoTemplates": {
     "photo-sage": {
       "name": "세이지",
-      "subtitle": "사진이 있는 모스그린 사이드바",
-      "description": "페이지 전체 높이의 모스그린 사이드바, 밝은 사진 블록, 아이콘이 있는 연락처, 알약형 섹션 제목.",
       "bestFor": "마케팅, 콘텐츠, 커뮤니케이션"
     },
     "photo-navy": {
       "name": "네이비",
-      "subtitle": "스킬 바가 있는 네이비 사이드바",
-      "description": "사진, 커리어 목표, 스킬 바가 담긴 네이비 사이드바. 본문 제목 앞에 원형 배지.",
       "bestFor": "IT 지원, 운영, 행정"
     },
     "photo-teal": {
       "name": "틸",
-      "subtitle": "큰 사진과 별점이 있는 틸 사이드바",
-      "description": "큰 정사각형 사진과 라벨형 연락처가 있는 틸 사이드바. 큰 대문자 이름, 색상 막대 제목, 별점.",
       "bestFor": "영업, 사업 개발, 고객 관리"
     },
     "photo-elegant": {
       "name": "엘레강트",
-      "subtitle": "가는 구분선이 있는 깔끔한 2단",
-      "description": "둥근 사진, 단 사이의 가는 강조선, 섹션 사이의 얇은 선이 있는 흰 페이지.",
       "bestFor": "영업, 고객 관계, 사무직"
     },
     "photo-band": {
       "name": "컬러 밴드",
-      "subtitle": "사진이 겹치는 컬러 밴드 헤더",
-      "description": "이름과 직함이 있는 전폭 컬러 밴드, 가장자리에 겹친 둥근 사진, 아래 어두운 사이드바.",
       "bestFor": "IT, 기술 지원, 운영"
     },
     "photo-single": {
       "name": "사진이 있는 1단",
-      "subtitle": "1단, 사진, 한 줄 연락처",
-      "description": "사진, 강조색 이름, 생년월일을 포함한 한 줄 연락처의 1단 레이아웃. 세트 중 가장 파싱하기 쉬움.",
       "bestFor": "회계, 재무, 행정"
     },
     "photo-blush": {
       "name": "블러시",
-      "subtitle": "스킬 칩이 있는 연분홍 사이드바",
-      "description": "어두운 글자의 파스텔 핑크 사이드바, 흰 테두리 둥근 사진, 칩 형태 스킬.",
       "bestFor": "인사, 채용, 행정"
     },
     "photo-sunrise": {
       "name": "비비드 오렌지",
-      "subtitle": "사진이 있는 강렬한 오렌지 헤더",
-      "description": "둥근 사진과 연락처가 있는 전폭 오렌지 헤더, 가는 강조선으로 나뉜 흰 2단.",
       "bestFor": "고객 서비스, 판매, 리테일"
     },
     "photo-burgundy": {
       "name": "버건디",
-      "subtitle": "세리프 서체와 오른쪽 버건디 사이드바",
-      "description": "오른쪽 버건디 사이드바, 둥근 모서리 사진, 세리프 이름과 제목, 헤더 아래 이중선.",
       "bestFor": "회계, 감사, 법무, 은행"
     },
     "photo-timeline": {
       "name": "타임라인",
-      "subtitle": "경력 타임라인이 있는 1단",
-      "description": "사진 헤더가 있는 1단, 경력은 점이 있는 세로 타임라인.",
       "bestFor": "마케팅, 프로젝트 조율, 이벤트"
     },
     "photo-graduate": {
       "name": "신입 졸업생",
-      "subtitle": "밝은 사이드바, 학력 우선",
-      "description": "사진과 스킬 칩이 있는 밝은 파란 사이드바, 함께 제공되는 샘플은 학력, 활동, 인턴십을 먼저 배치.",
       "bestFor": "학생, 신입 졸업생, 인턴"
     },
     "photo-lavender": {
       "name": "라벤더",
-      "subtitle": "두 가지 굵기의 이름과 연보라 사이드바",
-      "description": "두 가지 굵기의 이름과 오른쪽 둥근 사진의 헤더, 연락처와 평가 점이 있는 연보라 사이드바.",
       "bestFor": "그래픽 디자인, UI/UX, 크리에이티브 직무"
     },
     "photo-minimal": {
       "name": "미니멀",
-      "subtitle": "회색과 검정, 가운데 작은 사진",
-      "description": "회색과 검정만 사용, 자간을 넓힌 이름 위의 작은 가운데 사진, 좁은 왼쪽 단.",
       "bestFor": "IT, 엔지니어링, 모든 공식 지원"
     },
     "photo-twotone": {
       "name": "투톤",
-      "subtitle": "대각선 투톤 헤더",
-      "description": "대각선으로 나뉜 두 색 헤더, 흰 테두리 둥근 사진, 오른쪽 밝은 사이드바.",
       "bestFor": "IT, 제품, 프로젝트 관리"
     },
     "features": {

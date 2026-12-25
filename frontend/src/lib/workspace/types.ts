@@ -49,6 +49,9 @@ export type StoredDocumentRecord = {
   };
 };
 
+/** How a CV without a design is stored. A change that names none leaves the stored one as it is. */
+export const NO_DESIGN = {} as DesignConfig;
+
 /** A change of a document, as it is sent. */
 export type WorkspaceDocumentPatch = Partial<{
   title: string;

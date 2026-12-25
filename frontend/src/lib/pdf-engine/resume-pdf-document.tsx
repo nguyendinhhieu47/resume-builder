@@ -1,7 +1,7 @@
 /**
  * @file resume-pdf-document.tsx
  * @description Single Source of Truth Resume PDF Document rendered 100% on the Frontend
- * via `@formepdf/react` + `@formepdf/core` WASM across all 32 template specs, supporting
+ * via `@formepdf/react` + `@formepdf/core` WASM across all template specs, supporting
  * 1-col, 2-col (left/right sidebar), labeled-rows, ruled-grid, 3 header placements,
  * colored sidebars, custom section ordering & headings, and semantic `PageMap` focus sync.
  */

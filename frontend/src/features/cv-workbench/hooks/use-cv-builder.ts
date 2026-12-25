@@ -129,7 +129,6 @@ export interface UseCvBuilderReturn {
   restoreVersionSnapshot: (id: string) => void;
 
   updateDesignConfig: (updates: Partial<DesignConfig>) => void;
-  resetDesignConfig: () => void;
   setIndustryPreset: (industry: IndustryPresetId) => void;
   moveSectionOrder: (
     key: ResumeSectionOrderKey,
@@ -338,10 +337,6 @@ export function useCvBuilder(
         ...updates,
       },
     }));
-  }, []);
-
-  const resetDesignConfig = useCallback(() => {
-    setCv((prev) => ({ ...prev, designConfig: undefined }));
   }, []);
 
   const setIndustryPreset = useCallback((industry: IndustryPresetId) => {
@@ -937,7 +932,6 @@ export function useCvBuilder(
     createVersionSnapshot,
     restoreVersionSnapshot,
     updateDesignConfig,
-    resetDesignConfig,
     setIndustryPreset,
     moveSectionOrder,
     reorderSectionOrder,

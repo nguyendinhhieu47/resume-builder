@@ -18,6 +18,7 @@ import {
   deleteJobApplicationItem,
   fetchWorkspaceDocumentSummaries,
   holdApplicationDelete,
+  isApplicationStored,
   loadJobApplications,
   releaseApplicationDelete,
   updateJobApplicationItem,
@@ -30,6 +31,7 @@ import { withLocalChanges } from '../lib/board';
 import { failureOf, type Failure } from '../lib/failure';
 import { changedFields, toNewApplication, type ApplicationFormValues } from '../lib/form-values';
 import { createSerialWrites } from '../lib/serial-writes';
+import { openUndoNews } from '../lib/undo-news';
 import { createUndoableDeletes } from '../lib/undoable-deletes';
 import { useCsvImport } from './use-csv-import';
 import { useStageLabels } from './use-stage-labels';
@@ -234,22 +236,30 @@ export function useApplications() {
 
   // ── Deleting ───────────────────────────────────────────────
   const onDeleteFailed = useRef<(id: string, error: unknown) => void>(() => {});
+  const onUndoTooLate = useRef<(id: string) => void>(() => {});
   useEffect(() => {
+    onUndoTooLate.current = (id) => tell(t('undoTooLate', { company: stored.current.get(id)?.company ?? '' }));
     onDeleteFailed.current = (id, error) => {
+      // A guest's work was removed in another tab, this item with it: nothing has failed.
+      if (hasLeft.current && ownerOf().access() === 'discarded') return;
       const company = stored.current.get(id)?.company ?? '';
       tell(explain(error, t('deleteFailed', { company })));
     };
-  }, [explain, t, tell]);
+  }, [explain, ownerOf, t, tell]);
 
   useEffect(() => {
+    const news = openUndoNews((id) => current.undoneElsewhere(id));
     const current = createUndoableDeletes({
       snackbars,
       remove: (id) => deleteJobApplicationItem(id, ownerOf()),
       hold: (id) => holdApplicationDelete(id, ownerOf()),
-      release: (id) => releaseApplicationDelete(id, ownerOf()),
+      isStored: (id) => isApplicationStored(id, ownerOf()),
+      release: (id, wasStored) => releaseApplicationDelete(id, ownerOf(), wasStored),
       onHiddenChange: setHidden,
       onDeleted: forget,
       onFailed: (id, error) => onDeleteFailed.current(id, error),
+      onUndone: news.tell,
+      onTooLate: (id) => onUndoTooLate.current(id),
     });
     deletes.current = current;
     hasLeft.current = false;
@@ -259,6 +269,7 @@ export function useApplications() {
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       hasLeft.current = true;
+      news.close();
       window.removeEventListener('pagehide', current.finish);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       // Signing out right after leaving still waits for these.
