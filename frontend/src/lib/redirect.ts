@@ -34,3 +34,13 @@ export function verifyEmailPath(redirectTo: string, { isSent = true }: { isSent?
   if (!isSent) params.set('sent', '0');
   return `/verify-email?${params}`;
 }
+
+/** The page that sells credits, which leads back to `from` afterwards. */
+export function pricingPath(from: string): string {
+  return `/pricing?${new URLSearchParams({ from: sanitizeInternalRedirect(from) })}`;
+}
+
+/** The page to register on, which goes on to `redirectTo` afterwards. */
+export function registerPath(redirectTo: string): string {
+  return `/register?${new URLSearchParams({ redirectTo: sanitizeInternalRedirect(redirectTo) })}`;
+}

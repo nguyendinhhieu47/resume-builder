@@ -20,13 +20,16 @@ export class ApiError extends Error {
   details?: unknown;
   /** Backend request id (x-vercel-id or request id) for support and log correlation. */
   traceId?: string;
+  /** What else the answer said beside its code, such as `resumesAt`. */
+  meta: Record<string, unknown>;
 
   constructor(
     status: number,
     code: string,
     message: string,
     details?: unknown,
-    traceId?: string
+    traceId?: string,
+    meta: Record<string, unknown> = {}
   ) {
     super(message);
     this.name = 'ApiError';
@@ -34,6 +37,7 @@ export class ApiError extends Error {
     this.code = code;
     this.details = details;
     this.traceId = traceId;
+    this.meta = meta;
   }
 }
 
@@ -192,7 +196,8 @@ export async function apiClient<T>(
         errorPayload.details,
         typeof errorPayload.traceId === 'string' && errorPayload.traceId
           ? errorPayload.traceId
-          : undefined
+          : undefined,
+        errorPayload
       );
     }
 

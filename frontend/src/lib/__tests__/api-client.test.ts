@@ -337,3 +337,16 @@ test('calls that expire together share one refresh and its outcome', async () =>
     assert.equal(calls.filter((c) => c.url === '/api/auth/refresh').length, 1);
   });
 });
+
+test('an ApiError keeps what the answer said beside its code', async () => {
+  await inBrowser(
+    () => json(429, { code: 'AI_PAUSED_TODAY', message: 'Paused', resumesAt: '2026-12-26T17:00:00Z', traceId: 't' }),
+    async () => {
+      await assert.rejects(apiClient('/ai/review', { method: 'POST', body: {} }), (error: ApiError) => {
+        assert.equal(error.code, 'AI_PAUSED_TODAY');
+        assert.equal(error.meta.resumesAt, '2026-12-26T17:00:00Z');
+        return true;
+      });
+    }
+  );
+});
