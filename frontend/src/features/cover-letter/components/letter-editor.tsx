@@ -5,6 +5,7 @@ import { Eye, Palette, PencilLine, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { EditorShell, type EditorMode } from '@/components/editor-shell';
+import { TrashedBanner } from '@/components/trashed-document';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { useIsCompactLayout } from '@/lib/use-media-query';
 
@@ -27,12 +28,14 @@ interface LetterEditorProps {
   letter: CoverLetterDetail;
   /** Another text of this letter that only this device has. */
   unsent: UnsentLetter | null;
+  /** It went to the trash while it was open. */
+  isTrashed: boolean;
   editor: CoverLetterEditor;
   backHref: string;
 }
 
 /** One open letter: the shared editor frame with the letter's panels and its PDF. */
-export function LetterEditor({ letter, unsent, editor, backHref }: LetterEditorProps) {
+export function LetterEditor({ letter, unsent, isTrashed, editor, backHref }: LetterEditorProps) {
   const t = useTranslations('workspace.coverLetter');
   const { change } = editor;
   const actions = useLetterActions(editor);
@@ -80,7 +83,19 @@ export function LetterEditor({ letter, unsent, editor, backHref }: LetterEditorP
           isCompact={isCompact}
         />
       }
-      banner={unsent ? <LetterUnsentNote onOpen={() => editor.openUnsent(unsent)} /> : null}
+      banner={
+        <>
+          {isTrashed ? (
+            <TrashedBanner
+              kind="letter"
+              documentId={letter.id}
+              getOwner={() => editor.current()?.owner}
+              onRestored={() => editor.showTrashed(false)}
+            />
+          ) : null}
+          {unsent ? <LetterUnsentNote onOpen={() => editor.openUnsent(unsent)} /> : null}
+        </>
+      }
       panel={
         <>
           {/* Stays mounted, so that its open sections are still open on the way back. */}

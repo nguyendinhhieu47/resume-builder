@@ -27,10 +27,11 @@ import { useScoreSave } from './use-score-save';
 const UNKNOWN_EDITOR = { clientName: null, toolName: 'update' };
 
 /** Why there is no CV to edit. */
-export type OpenProblem = { kind: 'letter' } | { kind: 'missing'; canSignIn: boolean };
+export type OpenProblem = { kind: 'letter' } | { kind: 'trashed' } | { kind: 'missing'; canSignIn: boolean };
 
 function openProblemOf(loaded: LoadedDocument, owner: WorkOwner): OpenProblem | null {
   if (loaded.isLetter) return { kind: 'letter' };
+  if (loaded.isTrashed) return { kind: 'trashed' };
   if (!loaded.missing) return null;
   return { kind: 'missing', canSignIn: owner.isGuest || owner.access() !== 'open' };
 }
@@ -63,6 +64,8 @@ export function useCvSave(input: UseCvSaveInput) {
   const [saveBusy, setSaveBusy] = useState(false);
   const [settledSave, setSettledSave] = useState<{ cv: CvDetail; outcome: SaveOutcome } | null>(null);
   const [openProblem, setOpenProblem] = useState<OpenProblem | null>(null);
+  /** The open CV went to the trash meanwhile. */
+  const [isTrashed, noteTrash] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [isReopening, setReopening] = useState(false);
   const settledOutcome = settledSave?.cv === cv ? settledSave.outcome : null;
@@ -112,6 +115,7 @@ export function useCvSave(input: UseCvSaveInput) {
     setCv,
     noteServerVersion,
     writeMirror,
+    noteTrash,
   });
 
   const checkScore = useScoreSave({ saverRef, cv, dirty, hydrated, atsScoredCv });
@@ -267,6 +271,7 @@ export function useCvSave(input: UseCvSaveInput) {
       followDocumentMove,
       adoptDocumentId,
       markUnsaved: () => setCv({ __op: 'markUnsaved' }),
+      noteTrash,
       askAboutVersion: (latest) => showRemoteVersion(latest, UNKNOWN_EDITOR),
     });
     saverRef.current = saver;
@@ -325,6 +330,8 @@ export function useCvSave(input: UseCvSaveInput) {
     openProblem,
     isReopening,
     reopen,
+    isTrashed,
+    noteTrash,
     saveStatus,
     saveErrorKind,
     retrySave,

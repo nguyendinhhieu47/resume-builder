@@ -41,6 +41,7 @@ async function setUp(t: TestContext) {
     const page = {
       states: [] as string[],
       problems: [] as string[],
+      isTrashed: false,
       unsent: found.options.unsent ?? null,
       session: null as unknown as Session,
       text: () => page.session.letter.content.greeting,
@@ -62,12 +63,14 @@ async function setUp(t: TestContext) {
     };
     const start = (letter: typeof found.letter, options: typeof found.options) => {
       page.unsent = options.unsent ?? null;
+      page.isTrashed = Boolean(options.isTrashed);
       page.session = startLetter(
         letter,
         options,
         {
           showState: (state) => page.states.push(state),
           showSavedAs: () => {},
+          showTrashed: (isTrashed) => (page.isTrashed = isTrashed),
           reopen: (next, nextOptions) => {
             page.session.isOpen = false;
             start(next, nextOptions);
@@ -476,4 +479,38 @@ test('an offered text that the browser could not store anywhere is only on the p
     page.leave();
     clearAllWorkspaceClientData();
   }
+});
+
+test('a letter in the trash is not opened, and can be once it is restored', async (t) => {
+  const { browser, server, page, id, openDoc } = await setUp(t);
+  page.leave();
+  await wait();
+  await repo.softDeleteWorkspaceDocument(id);
+  const before = browser.requests.length;
+  const found = await findLetter(id, () => true);
+  assert.ok(found?.phase === 'trashed');
+  assert.equal(found.documentId, id);
+  assert.deepEqual(browser.requests.slice(before), [`GET /api/v1/documents/${id}`]);
+  await repo.restoreWorkspaceDocument(id, found.owner);
+  assert.equal((await openDoc(id)).text(), 'đầu tiên');
+  assert.equal(server.docs.get(id)?.deletedAt, null);
+});
+
+test('an open letter that goes to the trash says so when it is saved, until it is restored', async (t) => {
+  const { page, id, greeting, changeElsewhere } = await setUp(t);
+  assert.equal(page.isTrashed, false);
+  await repo.softDeleteWorkspaceDocument(id);
+  page.type('hai');
+  await wait();
+  assert.deepEqual([greeting(), page.isTrashed, page.states.at(-1)], ['hai', true, 'saved']);
+  await repo.restoreWorkspaceDocument(id);
+  page.type('ba');
+  await wait();
+  assert.deepEqual([greeting(), page.isTrashed], ['ba', false]);
+  // Changed and trashed elsewhere: the server's letter comes up, and says where it is.
+  changeElsewhere('điện thoại');
+  await repo.softDeleteWorkspaceDocument(id);
+  page.type('bốn');
+  await wait();
+  assert.deepEqual([page.text(), page.isTrashed], ['điện thoại', true]);
 });

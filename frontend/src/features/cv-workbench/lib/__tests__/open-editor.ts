@@ -37,6 +37,7 @@ export async function openEditor(documentId?: string) {
     adoptDocumentId: (documentId, serverUpdatedAt) => void Object.assign(session, { documentId, serverUpdatedAt }),
     markUnsaved: () => {},
     askAboutVersion: () => {},
+    noteTrash: () => {},
   });
   /** What the builder keeps under its author without being asked, a text of `name` in each. */
   const keepHere = (name: string): boolean[] => {

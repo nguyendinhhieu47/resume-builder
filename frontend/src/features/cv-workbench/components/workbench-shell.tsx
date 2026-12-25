@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 
 import { EditorShell, type EditorMode } from '@/components/editor-shell';
 import { Fab } from '@/components/fab';
+import { TrashedBanner, TrashedNotice } from '@/components/trashed-document';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
 import { clearWorkspaceFor, type StoredDocumentRecord } from '@/lib/workspace-store';
@@ -71,6 +72,7 @@ function useUndoShortcuts(undo: () => void, redo: () => void) {
 
 /** The CV of the URL, or why there is none to edit. */
 export function WorkbenchShell({ cv, initialDocument, documentId, initialUrlParams, loading }: WorkbenchShellProps) {
+  const t = useTranslations('workbench.toolbar');
   const router = useRouter();
   const builder = useCvBuilder(cv, documentId, initialUrlParams, initialDocument);
   const { openProblem, reopen } = builder;
@@ -91,6 +93,18 @@ export function WorkbenchShell({ cv, initialDocument, documentId, initialUrlPara
         canSignIn={openProblem.canSignIn}
         isRetrying={builder.isReopening}
         onRetry={reopen}
+      />
+    );
+  }
+  if (problem === 'trashed' && documentId) {
+    return (
+      <TrashedNotice
+        kind="cv"
+        documentId={documentId}
+        getOwner={builder.getOwner}
+        onRestored={reopen}
+        isOpening={builder.isReopening}
+        back={{ href: '/dashboard', label: t('backTitle') }}
       />
     );
   }
@@ -137,13 +151,23 @@ function OpenBuilder({ builder }: { builder: UseCvBuilderReturn }) {
       splitterLabel={t('splitter')}
       topBar={<BuilderToolbar builder={builder} back={back} />}
       banner={
-        pendingRemoteUpdate ? (
-          <ConflictBanner
-            clientName={pendingRemoteUpdate.clientName}
-            onUseOther={builder.acceptRemoteUpdate}
-            onKeepMine={builder.dismissRemoteUpdate}
-          />
-        ) : null
+        <>
+          {builder.isTrashed && builder.documentId ? (
+            <TrashedBanner
+              kind="cv"
+              documentId={builder.documentId}
+              getOwner={builder.getOwner}
+              onRestored={() => builder.noteTrash(false)}
+            />
+          ) : null}
+          {pendingRemoteUpdate ? (
+            <ConflictBanner
+              clientName={pendingRemoteUpdate.clientName}
+              onUseOther={builder.acceptRemoteUpdate}
+              onKeepMine={builder.dismissRemoteUpdate}
+            />
+          ) : null}
+        </>
       }
       panel={<WorkPanel mode={tool} builder={builder} />}
       preview={<A4CanvasPreview builder={builder} />}

@@ -37,12 +37,13 @@ interface UseRemoteUpdatesInput {
   setCv: Dispatch<CvHistoryAction>;
   noteServerVersion: (updatedAt: string | null) => void;
   writeMirror: (cv: CvDetail) => boolean;
+  noteTrash: (isTrashed: boolean) => void;
 }
 
 /** Changes somebody else made to the open CV: shown at once, or asked about when both edited. */
 export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
   const { sessionRef, queueRef, saverRef, activeDocumentId, writeLog, setCv } = input;
-  const { noteServerVersion, writeMirror } = input;
+  const { noteServerVersion, writeMirror, noteTrash } = input;
   const [remoteNotice, setRemoteNotice] = useState<RemoteAgentNotice | null>(null);
   const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
   const recordRef = useRef<StoredDocumentRecord | null>(null);
@@ -71,6 +72,7 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
             if (!sessionRef.current.hydrated || sessionRef.current.owner.access() !== 'open') return;
             // Our own later save is already on screen.
             if (isNewerTimestamp(sessionRef.current.serverUpdatedAt, doc.updatedAt)) return;
+            noteTrash(Boolean(doc.deletedAt));
             const info: RemoteAgentNotice = {
               clientName: event.clientName || null,
               toolName: event.toolName || 'update',
@@ -88,7 +90,7 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
             // Unreachable: the next save finds the change and asks the user.
           });
       },
-      [activeDocumentId, saverRef, sessionRef, setCv, showRemoteVersion]
+      [activeDocumentId, noteTrash, saverRef, sessionRef, setCv, showRemoteVersion]
     ),
   });
 

@@ -34,6 +34,8 @@ export interface CvSaverDeps {
   markUnsaved: () => void;
   /** Somebody else changed the CV: the person chooses. */
   askAboutVersion: (latest: StoredDocumentRecord) => void;
+  /** Whether the CV was in the trash when the server or this browser last said. */
+  noteTrash: (isTrashed: boolean) => void;
 }
 
 /** Only `status` matters of an error; without one no answer came. */
@@ -66,6 +68,7 @@ export function createCvSaver(deps: CvSaverDeps) {
     }
     const conflict = refused(409, stored);
     if (!conflict.conflict) return conflict;
+    deps.noteTrash(Boolean(latest.deletedAt));
     const current = session.cv;
     const fingerprint = documentFingerprint(toCvDetail(latest));
     if (writeLog.has(fingerprint) || fingerprint === documentFingerprint(current)) {
@@ -120,6 +123,7 @@ export function createCvSaver(deps: CvSaverDeps) {
         keepalive: opts.keepalive && buildUnloadPatch(patch) !== null,
       });
       if (result.documentId !== docId) deps.followDocumentMove();
+      if (result.document) deps.noteTrash(Boolean(result.document.deletedAt));
       if (result.source === 'server') {
         const updatedAt = result.document?.updatedAt ?? null;
         writeLog.confirmed(fingerprint);

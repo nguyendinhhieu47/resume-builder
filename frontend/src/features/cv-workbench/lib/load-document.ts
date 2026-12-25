@@ -33,6 +33,8 @@ export interface LoadedDocument {
   missing: boolean;
   /** The id is a cover letter's, which must never be opened, and then saved, as a CV. */
   isLetter?: boolean;
+  /** It is in the trash: it has to be restored before it is edited. */
+  isTrashed?: boolean;
   /** Fingerprints of saves the last visit sent without getting an answer. */
   pendingWrites?: string[];
   /** Fingerprint of the server's content, when the opened content is based on it. */
@@ -41,8 +43,12 @@ export interface LoadedDocument {
   storedScore?: number | null;
 }
 
-const LETTER: LoadedDocument = { baseUpdatedAt: null, unsaved: false, missing: false, isLetter: true };
-const isLetter = (doc: StoredDocumentRecord) => documentTypeOf(doc) === 'cover_letter';
+/** Why a document that was found is not opened, if so. */
+function refusalOf(doc: StoredDocumentRecord): LoadedDocument | null {
+  const refused = { baseUpdatedAt: null, unsaved: false, missing: false };
+  if (documentTypeOf(doc) === 'cover_letter') return { ...refused, isLetter: true };
+  return doc.deletedAt ? { ...refused, isTrashed: true } : null;
+}
 
 export async function loadBuilderDocument(input: {
   docId?: string;
@@ -75,7 +81,8 @@ export async function loadBuilderDocument(input: {
   const pendingWrites = ofDraft && ofRecord ? [...ofRecord, ...ofDraft] : (ofDraft ?? ofRecord);
   /** `record` is what the server has, or had when this browser last asked. */
   const recover = (record: StoredDocumentRecord, storedScore?: number | null): LoadedDocument => {
-    if (isLetter(record)) return LETTER;
+    const refusal = refusalOf(record);
+    if (refusal) return refusal;
     const stored = toCvDetail(record);
     const mine = unsent && toCvDetail(unsent);
     if (mine && owner.access() === 'open' && documentFingerprint(mine) === documentFingerprint(stored)) {
@@ -122,7 +129,8 @@ export async function loadBuilderDocument(input: {
   const local = getLocalDocuments(owner.scope()).find((d) => d.id === docId);
   if (local) {
     if (!local.localEdit) return recover(local);
-    if (isLetter(local)) return LETTER;
+    const refusal = refusalOf(local);
+    if (refusal) return refusal;
     const stored = toCvDetail(local);
     // Both copies hold edits still to be sent and carry this device's time: the later one.
     const picked = pickNewerDraft(stored, draft && { ...draft, unsent: undefined });

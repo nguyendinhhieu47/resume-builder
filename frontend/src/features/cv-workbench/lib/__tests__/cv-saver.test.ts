@@ -41,6 +41,7 @@ function builder(documentId: string | undefined) {
   const writeLog = createWriteLog();
   const writeMirror = (next: CvDetail) => writeDraft(session, writeLog, next);
   const asked: string[] = [];
+  const trash: boolean[] = [];
   const saver = createCvSaver({
     session,
     writeLog,
@@ -54,13 +55,14 @@ function builder(documentId: string | undefined) {
     adoptDocumentId: (id) => (session.documentId = id),
     markUnsaved: () => {},
     askAboutVersion: (latest) => asked.push(latest.id),
+    noteTrash: (isTrashed) => trash.push(isTrashed),
   });
   const edit = (name: string, keepalive = false) => {
     session.cv = cvOf(name);
     session.dirty = true;
     return saver.send(session.cv, { keepalive });
   };
-  return { session, writeLog, writeMirror, saver, edit, asked };
+  return { session, writeLog, writeMirror, saver, edit, asked, trash };
 }
 
 /** The server ends the session: the refused refresh takes the cookies with it. */
@@ -590,4 +592,20 @@ test('a CV that has no design again, after undo or an old version, is sent witho
 test('another CV’s draft without a design does not get the old one back in its record', () => {
   const record = cvOf('cũ', { designConfig: { paperSize: 'a4', fontSize: 9, lineHeight: 0.62, marginMm: 12 } });
   assert.deepEqual(draftAsEdit('doc-1', record as never, cvOf('mới') as never).designConfig, {});
+});
+
+test('a save says when the CV has gone to the trash meanwhile, and when it is back', async (t) => {
+  const { openTab, change } = await openInTabs(t, 72);
+  const tab = await openTab();
+  assert.equal((await tab.edit('một')).status, 'saved');
+  assert.deepEqual(tab.trash, [false]);
+  change({ deletedAt: T1 });
+  // The first answer is a 409: moving it to the trash made a new version.
+  assert.equal((await tab.edit('hai')).resend, true);
+  assert.equal(tab.trash.at(-1), true);
+  assert.equal((await tab.edit('hai')).status, 'saved');
+  assert.equal(tab.trash.at(-1), true);
+  change({ deletedAt: null });
+  assert.equal((await tab.edit('ba')).resend, true);
+  assert.equal(tab.trash.at(-1), false);
 });

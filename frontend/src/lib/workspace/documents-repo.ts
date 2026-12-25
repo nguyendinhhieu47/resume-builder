@@ -228,7 +228,9 @@ export async function saveWorkspaceDocument(
     // Kept first, so that it is what gets sent. A page that closes has no time for a new document.
     const kept = keepLocally();
     try {
-      const sent = options?.keepalive ? null : await sendNewDocument(targetId, owner);
+      // One in the trash is sent when it is restored: the server would list it with the others.
+      const isWaiting = options?.keepalive || kept.document?.deletedAt;
+      const sent = isWaiting ? null : await sendNewDocument(targetId, owner);
       const document = sent && getLocalDocuments().find((d) => d.id === sent.to);
       // Another tab can have sent it, or put its list over this one, without this change.
       if (document && kept.document && !isSameText(document, kept.document)) {

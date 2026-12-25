@@ -104,6 +104,9 @@ export interface UseCvBuilderReturn {
   openProblem: OpenProblem | null;
   isReopening: boolean;
   reopen: () => void;
+  /** The open CV went to the trash meanwhile. */
+  isTrashed: boolean;
+  noteTrash: (isTrashed: boolean) => void;
   saveStatus: SaveStatus;
   /** Set only when `saveStatus` is `error`; `session` means the user has to sign in again. */
   saveErrorKind: SaveErrorKind | null;
@@ -285,6 +288,8 @@ export function useCvBuilder(
     openProblem,
     isReopening,
     reopen,
+    isTrashed,
+    noteTrash,
     saveStatus,
     saveErrorKind,
     retrySave,
@@ -925,6 +930,8 @@ export function useCvBuilder(
     openProblem,
     isReopening,
     reopen,
+    isTrashed,
+    noteTrash,
     saveStatus,
     saveErrorKind,
     retrySave,

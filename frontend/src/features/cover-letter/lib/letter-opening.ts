@@ -44,11 +44,15 @@ export interface OpenOptions {
   pendingWrites?: string[];
   unsent?: UnsentLetter | null;
   isUnsaved: boolean;
+  /** It went to the trash while it was open. */
+  isTrashed?: boolean;
 }
 
 export type FoundLetter =
   /** The id is a CV's, which must never be opened, and then saved, as a letter. */
   | { phase: 'cv' }
+  /** It has to be restored before it is edited. */
+  | { phase: 'trashed'; documentId: string; owner: WorkOwner }
   | ({ phase: 'missing' } & MissingLetter)
   | { phase: 'found'; letter: CoverLetterDetail; options: OpenOptions; isRecovered: boolean };
 
@@ -105,6 +109,7 @@ export async function findLetter(urlId: string, isWanted: () => boolean): Promis
   // What was read for one person is not opened, and then saved, as another's.
   const isTheirs = stored !== null && reader.access() !== 'other-account';
   if (isTheirs && documentTypeOf(stored) === 'resume') return { phase: 'cv' };
+  if (isTheirs && stored.deletedAt) return { phase: 'trashed', documentId: stored.id, owner };
   const draft = takeOverLetter([urlId, movedId], owner) ?? missing.draft;
   if (isTheirs) {
     const opened = openStoredLetter(owner.scope(), stored, urlId, draft);
@@ -146,6 +151,8 @@ export interface LetterScreen {
   showState: (state: LetterSaveState) => void;
   /** The letter has become this document. */
   showSavedAs: (letter: CoverLetterDetail) => void;
+  /** Whether the letter was in the trash when it was last saved. */
+  showTrashed: (isTrashed: boolean) => void;
   /** The letter was changed somewhere else: the server's takes its place. */
   reopen: (letter: CoverLetterDetail, options: OpenOptions) => void;
   tellProblem: (session: LetterSession, problem: SaveProblem) => void;
@@ -192,7 +199,8 @@ export function startLetter(
     // With an unknown version the clocks would decide, and this text would win.
     const mine = { ...draftOf(opened), basedOn: opened.basedOn ?? UNKNOWN_SERVER_VERSION };
     const next = openStoredLetter(owner.scope(), stored, id, mine);
-    if (opened.isOpen) screen.reopen(complete(next.letter), openOptions(owner, stored.id, next));
+    const options = { ...openOptions(owner, stored.id, next), isTrashed: Boolean(stored.deletedAt) };
+    if (opened.isOpen) screen.reopen(complete(next.letter), options);
     // Left, and without room for the text: it has to be said.
     else if (next.unsent?.id === '') return 'fail';
     else settleLeft();
@@ -202,6 +210,7 @@ export function startLetter(
   const onSaved = (record: StoredDocumentRecord, { isLatest }: { isLatest: boolean }) => {
     // Not `updatedAt`: that is this device's own time when the save stayed here.
     opened.basedOn = serverUpdatedAtOf(record) ?? undefined;
+    if (opened.isOpen) screen.showTrashed(Boolean(record.deletedAt));
     if (opened.chosenUnsentId && !record.localEdit) {
       forgetUnsentLetter(owner.scope(), record.id, opened.chosenUnsentId);
       opened.chosenUnsentId = undefined;
