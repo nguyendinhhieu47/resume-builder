@@ -97,7 +97,6 @@ export interface UseCvBuilderReturn {
   targetJd: string;
   setTargetJd: (jd: string) => void;
   atsResult: AtsEvaluationResult;
-  /** `local`: only this browser has the last edits; `error`: nobody has them for sure. */
   /** Whether the CV is on screen; until then its place holds the starter content. */
   isOpen: boolean;
   /** Set when there is no CV to edit. */
@@ -107,6 +106,7 @@ export interface UseCvBuilderReturn {
   /** The open CV went to the trash meanwhile. */
   isTrashed: boolean;
   noteTrash: (isTrashed: boolean) => void;
+  /** `local`: only this browser has the last edits; `error`: nobody has them for sure. */
   saveStatus: SaveStatus;
   /** Set only when `saveStatus` is `error`; `session` means the user has to sign in again. */
   saveErrorKind: SaveErrorKind | null;
