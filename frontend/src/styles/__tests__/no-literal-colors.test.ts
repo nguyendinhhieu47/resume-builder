@@ -178,11 +178,34 @@ const OLD_DESIGN = new RegExp(
     // Token names of the bridge, such as `--p-sp-8` or `--bg-primary`; not `.card--text-only`.
     '(?<![\\w-])--(?:bg|text|border|signal|interactive|p|focus)-\\w',
     // Global classes: `btn btn--primary`, `badge__icon`.
-    '(?<![\\w-])(?:btn|badge|tag)(?:--|__)\\w',
+    '(?<![\\w-])(?:btn|badge|tag|section-bar)(?:--|__)\\w',
+    // The blog has a `./category-icon` of its own.
+    '\\bCategoryIcon\\b|@/components/category-icon\\b',
     '\\b(?:PillTabs|InfoTooltip|CrosshairCard|TelemetryBadge|GhostFibers|HeartbeatBar)\\b',
     '\\b(?:pill-tabs|info-tooltip|crosshair-card|telemetry-badge|ghost-fibers|heartbeat-bar)\\b',
   ].join('|'),
 );
+
+// Global classes with everyday names, which a CSS module may use as well (`styles.tag`).
+const OLD_CLASSES = ['btn', 'tag', 'mono-label', 'container', 'full-bleed', 'section-bar'];
+const OLD_SELECTOR = `\\.(?:${OLD_CLASSES.join('|')})(?![\\w-])`;
+const OLD_GLOBAL_RULE = new RegExp(OLD_SELECTOR);
+const OLD_RULE_IN_MODULE = new RegExp(`:global\\([^)]*${OLD_SELECTOR}`);
+
+/** The class names written as text after `className`, `class=`, `cx(` or `classList`, on the same line. */
+function globalClasses(line: string): string[] {
+  const value = line.match(/(?:\bclassName\b|\bclass=|\bcx\(|\bclassList\b)(.*)/)?.[1] ?? '';
+  // Not the key in `styles['tag']`, nor what something is compared with.
+  const text = value.replace(/(?:\[|[!=]==?\s*)(?:'[^']*'|"[^"]*")/g, '');
+  const templates = (text.match(/`[^`]*`/g) ?? []).map((part) => part.replace(/\$\{[^}]*\}/g, ' '));
+  return [...(text.match(/'[^']*'|"[^"]*"/g) ?? []), ...templates].flatMap((part) => part.slice(1, -1).split(/\s+/));
+}
+
+function usesOldClass(line: string, file: string): boolean {
+  if (file.endsWith('.module.css')) return OLD_RULE_IN_MODULE.test(line);
+  if (file.endsWith('.css')) return OLD_GLOBAL_RULE.test(line);
+  return globalClasses(line).some((name) => OLD_CLASSES.includes(name));
+}
 
 test('the check for the old design knows it from the new', () => {
   for (const old of [
@@ -191,6 +214,7 @@ test('the check for the old design knows it from the new', () => {
     'className="btn btn--primary"',
     "cx('badge', isNew && 'badge--new')",
     "import { PillTabs } from '@/components/pill-tabs';",
+    "import { CategoryIcon } from '@/components/category-icon';",
   ]) {
     assert.match(old, OLD_DESIGN);
   }
@@ -200,11 +224,39 @@ test('the check for the old design knows it from the new', () => {
     '.card--text-only {',
     'id="toolbar-more-btn"',
     "import { Badge } from '@/components/badge';",
+    "import { ArticleCategoryIcon } from './category-icon';",
   ]) {
     assert.doesNotMatch(current, OLD_DESIGN);
   }
 });
 
+test('the old global classes are told from those of a CSS module', () => {
+  for (const [old, file] of [
+    ['<div className="container">', 'a.tsx'],
+    ["className={cx(styles.row, isNew && 'tag')}", 'a.tsx'],
+    ['className={`${styles.row} mono-label`}', 'a.tsx'],
+    ["className={`row ${isWide ? 'full-bleed' : ''}`}", 'a.tsx'],
+    ['<p class="lead section-bar">', 'a.ts'],
+    ['.btn:hover {', 'styles/globals.css'],
+    ['.content :global(.tag) {', 'a.module.css'],
+  ]) {
+    assert.ok(usesOldClass(old, file), old);
+  }
+  for (const [current, file] of [
+    ['<li key={tag} className={styles.tag}>', 'a.tsx'],
+    ['className={cx(fieldStyles.container, styles.btn)}', 'a.tsx'],
+    ['className={`${styles.tag} ${tag}`}', 'a.tsx'],
+    ["className={cx(styles['tag'], kind === 'tag' && styles.on)}", 'a.tsx'],
+    ['className="app-layout"', 'a.tsx'],
+    ["const kind = 'tag';", 'a.ts'],
+    ['.tag {', 'a.module.css'],
+    ['.container > .btn {', 'a.module.css'],
+    ['.container-wide {', 'styles/globals.css'],
+  ]) {
+    assert.ok(!usesOldClass(current, file), current);
+  }
+});
+
 test('nothing of the old design comes back', () => {
-  assert.deepEqual(hits(({ text }) => OLD_DESIGN.test(text)), []);
+  assert.deepEqual(hits(({ text }, file) => OLD_DESIGN.test(text) || usesOldClass(text, file)), []);
 });
