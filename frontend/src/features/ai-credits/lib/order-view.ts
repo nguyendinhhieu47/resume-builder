@@ -47,8 +47,12 @@ export function orderView(order: Order, now: number): OrderView {
   };
 }
 
+/** How long the server waits for the money. */
+const WAIT_SECONDS = 30 * 60;
+
+/** Never more than the whole wait: the server's time is known to a second only. */
 export function secondsLeft(until: string, now: number): number {
-  return Math.max(Math.ceil((Date.parse(until) - now) / 1000), 0);
+  return Math.min(Math.max(Math.ceil((Date.parse(until) - now) / 1000), 0), WAIT_SECONDS);
 }
 
 /** 1752 is "29:12". */

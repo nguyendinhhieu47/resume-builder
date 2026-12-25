@@ -82,6 +82,7 @@ export function CreditsView() {
 
 function Balance({ credits }: { credits: Credits }) {
   const t = useTranslations('billing.credits');
+  const tBilling = useTranslations('billing');
   const tCredits = useTranslations('credits');
   const tGeneral = useTranslations('common.general');
   const locale = useLocale();
@@ -142,17 +143,17 @@ function Balance({ credits }: { credits: Credits }) {
         <h2 id="credits-left" className={styles.label}>
           {t('balance')}
         </h2>
-        <p className={styles.count}>{tCredits('left', { count })}</p>
+        <p className={styles.count}>{tBilling('amount', { count })}</p>
         <p>
           {t('free', { count: free })} · {t('paid', { count: paid })}
         </p>
         {note ? (
           <p>{tCredits(`errors.${note.key}` as never, { time: formatLocalizedDateTime(note.time ?? '', locale) } as never)}</p>
         ) : next ? (
-          <p>{tCredits(next === 'free' ? 'nextFree' : 'nextPaid')}.</p>
+          <p>{tCredits(next === 'free' ? 'nextFree' : 'nextPaid')}</p>
         ) : null}
         {isResting ? (
-          <p>{tCredits('freeResting', { count: free, time: formatLocalizedDateTime(isResting, locale) })}.</p>
+          <p>{tCredits('freeResting', { count: free, time: formatLocalizedDateTime(isResting, locale) })}</p>
         ) : null}
       </section>
     </Card>

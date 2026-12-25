@@ -95,7 +95,11 @@ export function PackList({ page, headingLevel }: PackListProps) {
           />
         ))}
       </ul>
-      {mode === 'open' ? <p className={styles.terms}>{t('terms')}</p> : null}
+      {mode === 'open' ? (
+        <p className={styles.terms}>
+          {page === '/pricing' ? t('needsAccount') : null} {t('terms')}
+        </p>
+      ) : null}
     </div>
   );
 }

@@ -4,7 +4,8 @@ import test from 'node:test';
 import { clock, orderView, secondsLeft } from '../order-view.ts';
 import { order } from './samples-shop.ts';
 
-const EXPIRY = Date.parse('2026-12-25T03:30:00Z');
+const EXPIRES_AT = '2026-12-25T03:30:00Z';
+const EXPIRY = Date.parse(EXPIRES_AT);
 
 test('waiting and just expired orders can be paid; the money counts for both', () => {
   assert.deepEqual(orderView(order(), EXPIRY - 1), { kind: 'waiting', canPay: true, excessVnd: 0 });
@@ -47,8 +48,10 @@ test('paid, but this account got nothing: no number is claimed', () => {
 });
 
 test('the countdown stops at zero', () => {
-  assert.equal(secondsLeft('2026-12-25T03:30:00Z', EXPIRY - 29 * 60_000 - 12_000), 29 * 60 + 12);
-  assert.equal(secondsLeft('2026-12-25T03:30:00Z', EXPIRY - 1), 1);
-  assert.equal(secondsLeft('2026-12-25T03:30:00Z', EXPIRY + 5000), 0);
+  assert.equal(secondsLeft(EXPIRES_AT, EXPIRY - 29 * 60_000 - 12_000), 29 * 60 + 12);
+  assert.equal(secondsLeft(EXPIRES_AT, EXPIRY - 1), 1);
+  assert.equal(secondsLeft(EXPIRES_AT, EXPIRY + 5000), 0);
+  // The server's clock is known to a second only: a new order must not show 30:01.
+  assert.equal(secondsLeft(EXPIRES_AT, EXPIRY - 30 * 60_000 - 900), 30 * 60);
   assert.deepEqual([1752, 65, 9, 0].map(clock), ['29:12', '1:05', '0:09', '0:00']);
 });

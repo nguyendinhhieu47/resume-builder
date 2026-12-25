@@ -16,6 +16,11 @@
   gap: 16px;
 }
 
+/* Waiting for something to announce: there for screen readers, but no gap for the eye. */
+.section > [role]:empty {
+  position: absolute;
+}
+
 .heading {
   color: var(--md-sys-color-on-surface);
   font-size: var(--md-sys-typescale-title-large-size);

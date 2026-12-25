@@ -20,7 +20,8 @@
     "chosen": "The pack you chose",
     "buy": "Buy",
     "buyPack": "Buy the {pack}",
-    "terms": "To buy, you need an account with a confirmed email. You pay by bank transfer to an account in Vietnam, with a QR code to scan. The credits are added when the money arrives."
+    "needsAccount": "To buy, you need an account with a confirmed email.",
+    "terms": "You pay by bank transfer to an account in Vietnam, with a QR code to scan. The credits are added when the money arrives."
   },
   "problems": {
     "tooManyOrders": "You have opened too many orders today. You can open a new one from {time}. Money sent for earlier orders still counts.",
@@ -82,7 +83,7 @@
     "expired": "The 30 minutes are over",
     "expiredText": "The page has stopped checking by itself. Money sent for this order still counts, even if it arrives late.",
     "old": "This order is old",
-    "oldText": "If you sent money for this order and do not see the credits:",
+    "oldText": "You sent money for this order but do not see the credits?",
     "short": "Not enough money arrived",
     "shortText": "{received} arrived, {missing} is missing. Do not send the missing part separately: transfers are not added together automatically.",
     "shortUnclear": "The money arrived, but no credits could be added",
@@ -91,7 +92,7 @@
     "paidText": "You now have {count, plural, one {# credit} other {# credits}}.",
     "excess": "You sent {amount} more than the price.",
     "paidElsewhere": "This order has been paid",
-    "paidElsewhereText": "Its credits were not added to your account. If that looks wrong:",
+    "paidElsewhereText": "Its credits were not added to your account. Does that look wrong?",
     "check": "Check again",
     "nothingNew": "Checked just now: nothing new yet.",
     "behind": "Could not update. The page keeps trying.",

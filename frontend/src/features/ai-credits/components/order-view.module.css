@@ -117,6 +117,11 @@ button.onState {
   gap: 8px;
 }
 
+/* In line with the text above it. */
+.back {
+  margin-inline-start: -20px;
+}
+
 .support {
   overflow-wrap: break-word;
 }

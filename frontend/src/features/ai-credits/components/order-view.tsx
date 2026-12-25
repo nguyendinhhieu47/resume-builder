@@ -198,8 +198,8 @@ function OrderCard({ order, state, check, from }: OrderCardProps) {
               <TimeLeft expiresAt={order.expiresAt} clockOffsetMs={state.clockOffsetMs} />
             ) : null}
           </div>
-          {text[kind] ? <p>{text[kind]}</p> : null}
           {kind === 'paid' ? <Balance /> : null}
+          {text[kind] ? <p>{text[kind]}</p> : null}
           <CheckAgain kind={kind} isBehind={state.isBehind} check={check} />
         </div>
       </div>
@@ -309,7 +309,7 @@ function Ways({ kind, order, from }: { kind: OrderKind; order: Order; from: stri
 
   return (
     <div className={styles.ways}>
-      <LinkButton href={target} variant={isDone ? 'filled' : 'text'} icon={from ? <ArrowLeft /> : undefined}>
+      <LinkButton href={target} variant={isDone ? 'filled' : 'text'} className={isDone ? undefined : styles.back} icon={from ? <ArrowLeft /> : undefined}>
         {t(label)}
       </LinkButton>
       {isDone && label !== 'backToCredits' ? (
