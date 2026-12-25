@@ -27,6 +27,8 @@ type PackDTO struct {
 }
 
 type ShopDTO struct {
+	Configured   bool       `json:"configured"`
+	Unlimited    bool       `json:"unlimited"`
 	Selling      bool       `json:"selling"`
 	ResumesAt    *time.Time `json:"resumesAt"`
 	SupportEmail *string    `json:"supportEmail"`
@@ -86,7 +88,13 @@ func (h *Handler) Packs(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	dto := ShopDTO{Selling: shop.Selling, SupportEmail: orNull(shop.SupportEmail), Packs: make([]PackDTO, len(shop.Packs))}
+	dto := ShopDTO{
+		Configured:   shop.Configured,
+		Unlimited:    shop.Unlimited,
+		Selling:      shop.Selling,
+		SupportEmail: orNull(shop.SupportEmail),
+		Packs:        make([]PackDTO, len(shop.Packs)),
+	}
 	if shop.ResumesAt != nil {
 		at := shop.ResumesAt.UTC()
 		dto.ResumesAt = &at

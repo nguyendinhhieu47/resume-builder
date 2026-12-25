@@ -54,10 +54,10 @@ func get(t *testing.T, f *fakeCredits, path string, userID uuid.UUID, want int) 
 func TestCredits(t *testing.T) {
 	id := uuid.New()
 	resumes := time.Date(2026, 12, 31, 17, 0, 0, 0, time.UTC)
-	f := &fakeCredits{overview: app.Overview{Available: true, Free: 2, Paid: 27, Next: domain.KindFree}}
+	f := &fakeCredits{overview: app.Overview{Configured: true, Available: true, Free: 2, Paid: 27, Next: domain.KindFree}}
 	got := get(t, f, "/credits", id, http.StatusOK)
 	if want := map[string]any{
-		"available": true, "reason": nil, "free": 2.0, "paid": 27.0, "next": "free",
+		"configured": true, "available": true, "reason": nil, "free": 2.0, "paid": 27.0, "next": "free",
 		"trialExhausted": false, "resumesAt": nil, "unlimited": false,
 	}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("body = %v, want %v", got, want)
@@ -69,7 +69,7 @@ func TestCredits(t *testing.T) {
 	f.overview = app.Overview{Reason: "AI_BUDGET_REACHED", ResumesAt: &resumes, TrialExhausted: true, Unlimited: true}
 	got = get(t, f, "/credits", id, http.StatusOK)
 	if got["reason"] != "AI_BUDGET_REACHED" || got["resumesAt"] != "2026-12-31T17:00:00Z" || got["next"] != nil ||
-		got["available"] != false || got["trialExhausted"] != true || got["unlimited"] != true {
+		got["available"] != false || got["trialExhausted"] != true || got["unlimited"] != true || got["configured"] != false {
 		t.Fatalf("body = %v", got)
 	}
 }

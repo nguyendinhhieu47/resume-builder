@@ -17,6 +17,9 @@ var errGrantLimit = errors.New("too many free credits from this address today")
 
 // Overview is what a person sees about their credits.
 type Overview struct {
+	// Configured is whether this server has EzCV AI at all. Reason may name
+	// something else first, such as a missing account.
+	Configured bool
 	// Available is whether a request could start now; Reason is the error code
 	// Hold would give otherwise.
 	Available  bool
@@ -61,6 +64,7 @@ func (s *Service) Overview(ctx context.Context, userID uuid.UUID, clientIP strin
 	}
 	decision := standing.Decide(now, s.settings.Budget)
 	overview := Overview{
+		Configured:     access.Configured,
 		Available:      decision.Refusal == nil,
 		Free:           account.Balance.Free,
 		Paid:           account.Balance.Paid,

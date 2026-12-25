@@ -150,6 +150,19 @@ func TestUnlimited(t *testing.T) {
 	_ = off.refused(uuid.New(), "AI_NOT_CONFIGURED")
 }
 
+// Guests and people without a confirmed address get another reason first, and
+// must still not be invited to an AI that is not there.
+func TestConfigured_ToldWhateverTheReason(t *testing.T) {
+	on, off := newBench(t), newBench(t, func(s *Settings) { s.Configured = false })
+	guest := uuid.New()
+	if o := on.overview(guest); !o.Configured || o.Reason != "REGISTRATION_REQUIRED" {
+		t.Errorf("with an AI key = %+v", o)
+	}
+	if o := off.overview(guest); o.Configured || o.Reason != "REGISTRATION_REQUIRED" {
+		t.Errorf("without an AI key = %+v", o)
+	}
+}
+
 func TestPausedAfterTenReturnsInADay(t *testing.T) {
 	b := newBench(t)
 	id := b.person(0, 20)

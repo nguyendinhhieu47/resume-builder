@@ -56,11 +56,11 @@ func ask(t *testing.T, h http.Handler, method, path, body string, userID uuid.UU
 }
 
 func TestPacks(t *testing.T) {
-	f := &fakeOrders{shop: app.Shop{Selling: true, SupportEmail: "help@ezcv.test", Packs: domain.Packs()}}
+	f := &fakeOrders{shop: app.Shop{Configured: true, Selling: true, SupportEmail: "help@ezcv.test", Packs: domain.Packs()}}
 	packs := http.HandlerFunc(NewHandler(f).Packs)
 	got := ask(t, packs, http.MethodGet, "/packs", "", uuid.Nil, http.StatusOK)
 	if want := map[string]any{
-		"selling": true, "resumesAt": nil, "supportEmail": "help@ezcv.test",
+		"configured": true, "unlimited": false, "selling": true, "resumesAt": nil, "supportEmail": "help@ezcv.test",
 		"packs": []any{
 			map[string]any{"id": "small", "priceVnd": 25000.0, "credits": 30.0},
 			map[string]any{"id": "medium", "priceVnd": 59000.0, "credits": 80.0},
@@ -70,9 +70,10 @@ func TestPacks(t *testing.T) {
 		t.Fatalf("body = %v, want %v", got, want)
 	}
 	resumes := time.Date(2027, 1, 1, 0, 0, 0, 0, time.FixedZone("", 7*3600))
-	f.shop = app.Shop{ResumesAt: &resumes}
+	f.shop = app.Shop{Unlimited: true, ResumesAt: &resumes}
 	got = ask(t, packs, http.MethodGet, "/packs", "", uuid.Nil, http.StatusOK)
-	if got["selling"] != false || got["resumesAt"] != "2026-12-31T17:00:00Z" || got["supportEmail"] != nil {
+	if got["selling"] != false || got["resumesAt"] != "2026-12-31T17:00:00Z" || got["supportEmail"] != nil ||
+		got["configured"] != false || got["unlimited"] != true {
 		t.Fatalf("closed = %v", got)
 	}
 }

@@ -11,7 +11,10 @@ import (
 
 // Shop is what everybody can see about buying credits.
 type Shop struct {
-	Selling bool
+	// Configured and Unlimited are what a visitor without a session has to know
+	// before being invited to register for EzCV AI.
+	Configured, Unlimited bool
+	Selling               bool
 	// ResumesAt is when selling starts again by itself; nil when that is unknown.
 	ResumesAt    *time.Time
 	SupportEmail string
@@ -23,7 +26,14 @@ func (s *Service) Shop(ctx context.Context) (Shop, error) {
 	if err != nil {
 		return Shop{}, err
 	}
-	return Shop{Selling: selling, ResumesAt: resumesAt, SupportEmail: s.settings.SupportEmail, Packs: domain.Packs()}, nil
+	return Shop{
+		Configured:   s.settings.Configured,
+		Unlimited:    s.settings.Unlimited,
+		Selling:      selling,
+		ResumesAt:    resumesAt,
+		SupportEmail: s.settings.SupportEmail,
+		Packs:        domain.Packs(),
+	}, nil
 }
 
 // selling is false while something is missing that a buyer relies on: a way to

@@ -131,7 +131,7 @@ func TestSelling(t *testing.T) {
 		return s
 	}
 	b := newBench(t)
-	if s := shop(b); !s.Selling || s.ResumesAt != nil || s.SupportEmail != "help@ezcv.test" {
+	if s := shop(b); !s.Selling || s.ResumesAt != nil || s.SupportEmail != "help@ezcv.test" || !s.Configured || s.Unlimited {
 		t.Fatalf("open: %+v", s)
 	}
 
@@ -143,6 +143,9 @@ func TestSelling(t *testing.T) {
 		"no email":        func() *bench { b := newBench(t); b.owner.disabled = true; return b }(),
 	} {
 		if s := shop(off); s.Selling || s.ResumesAt != nil {
+			t.Errorf("%s: %+v", name, s)
+		}
+		if s := shop(off); s.Configured != (name != "no AI key") || s.Unlimited != (name == "unlimited") {
 			t.Errorf("%s: %+v", name, s)
 		}
 		if e := off.noOrder(off.person(0, 0), "small", "SALES_CLOSED", errs.KindUnavailable); len(e.Meta) != 0 {

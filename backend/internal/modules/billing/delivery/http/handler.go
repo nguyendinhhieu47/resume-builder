@@ -34,6 +34,7 @@ func NewHandler(service service) *Handler {
 }
 
 type CreditsDTO struct {
+	Configured     bool       `json:"configured"`
 	Available      bool       `json:"available"`
 	Reason         *string    `json:"reason"`
 	Free           int        `json:"free"`
@@ -96,6 +97,7 @@ func (h *Handler) Credits(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, CreditsDTO{
+		Configured:     o.Configured,
 		Available:      o.Available,
 		Reason:         orNull(o.Reason),
 		Free:           o.Free,
