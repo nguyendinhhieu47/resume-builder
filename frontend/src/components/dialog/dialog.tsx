@@ -70,6 +70,7 @@ function BaseDialog({
       isDismissable={isDismissable}
       isKeyboardDismissDisabled={isKeyboardDismissDisabled}
       className={cx(styles.scrim, fullScreenOnMobile && styles.fullScreenScrim)}
+      data-full-screen-dialog={fullScreenOnMobile || undefined}
     >
       <Modal className={cx(styles.modal, styles[size], fullScreenOnMobile && styles.fullScreen)}>
         <AriaDialog ref={ref} role={role} className={styles.dialog}>
