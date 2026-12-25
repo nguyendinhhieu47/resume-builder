@@ -36,7 +36,6 @@ const DATE_TOKEN = `(?<![\\d/.])(?:${[
   `(?:${VI_MONTH})?${MONTH}\\s?[/.]\\s?${YEAR}`,
   `${MONTH}-${YEAR}`,
   `${VI_MONTH}${MONTH}(?:\\s*[-/,]\\s*|\\s+năm\\s+|\\s+)${YEAR}`,
-  `năm\\s+${YEAR}`,
   `${YEAR}[-/]${MONTH}(?!\\d)`,
   `${YEAR}\\.\\s?${MONTH}(?!\\d)\\.?`,
   `(?:${YEAR}|(?:昭和|平成|令和)(?:\\d{1,2}|元))\\s?年(?:\\s?\\d{1,2}\\s?月(?:\\s?\\d{1,2}\\s?日)?)?`,
@@ -48,12 +47,12 @@ const PRESENT_TOKEN =
   '(?:(?:(?:till|until)\\s+)?(?:Present|Current|Now|Ongoing|Today)(?![a-z])|To date|(?:thời điểm\\s+)?hiện tại|hiện nay|hiện giờ|bây giờ|nay(?!\\p{L})|現在|现在|至今|今|目前|迄今|在職中|在职|현재|재직\\s?중)';
 
 const JOINT = '\\s*(?:[-–—−~〜～→]|to|till|until|through|đến(?:\\s+hết)?|tới|至|到|から|부터)\\s*';
-const FROM = '(?:(?:từ|from|since)\\s+)?';
+const FROM = '(?:(?:từ|from|since)\\s+)?(?:năm\\s+)?';
 
-const RANGE_RE = new RegExp(`${FROM}(${DATE_TOKEN})${JOINT}(${DATE_TOKEN}|${PRESENT_TOKEN})(?:\\s?(?:まで|까지))?`, 'iu');
+const RANGE_RE = new RegExp(`${FROM}(${DATE_TOKEN})${JOINT}(?:năm\\s+)?(${DATE_TOKEN}|${PRESENT_TOKEN})(?:\\s?(?:まで|까지))?`, 'iu');
 /** "2019年3月〜", "03/2019 -", "since 2019": it goes on. */
 const OPEN_RE = new RegExp(
-  `(${DATE_TOKEN})(?:\\s*[~〜～]|\\s?(?:から|부터)|\\s*[-–—−](?=\\s*(?:[)\\]）]|$)))|(?<!\\p{L})(?:từ|from|since)\\s+(${DATE_TOKEN})(?=\\s*(?:[)\\]）]|$))`,
+  `(${DATE_TOKEN})(?:\\s*[~〜～]|\\s?(?:から|부터)|\\s*[-–—−](?=\\s*(?:[)\\]）]|$)))|(?<!\\p{L})(?:từ|from|since)\\s+(?:năm\\s+)?(${DATE_TOKEN})(?=\\s*(?:[)\\]）]|$))`,
   'iu'
 );
 const SINGLE_RE = new RegExp(`(${DATE_TOKEN})`, 'iu');
@@ -66,7 +65,7 @@ const DURATION_RE =
   /^[\s(（·•,|-]*(?:\d+\s*\+?\s*(?:years?|yrs?|months?|mos?|năm|tháng|年間?|[ヶかカケ]月間?|个月|個月|年|개월|년)\s*)+[\s)）]*$/iu;
 
 /** The name of the field, which says nothing more than the dates. */
-const LABEL_RE = /^(?:thời gian(?: làm việc| học| công tác)?|niên khóa|giai đoạn|time|period|dates?|duration|期間|在籍期間|时间|時間|기간|근무기간)$/iu;
+const LABEL_RE = /^(?:năm|year|thời gian(?: làm việc| học| công tác)?|niên khóa|giai đoạn|time|period|dates?|duration|期間|在籍期間|时间|時間|기간|근무기간)$/iu;
 
 /** What stands between the dates and the text next to them. */
 const APART_BEFORE = /(?:^|\s{2,}|\t|[|,;:：·•(\[（/]|[-–—])\s*$/u;
@@ -85,8 +84,6 @@ function withoutMatch(text: string, before: string, after: string): string {
   return LABEL_RE.test(rest) ? '' : rest;
 }
 
-const withoutYearWord = (date: string) => date.trim().replace(/^năm\s+/i, '');
-
 /** The dates of a line, or `null` when it has none. A range is taken before a single date. */
 export function readDates(text: string): DatedLine | null {
   const range = RANGE_RE.exec(text);
@@ -95,8 +92,8 @@ export function readDates(text: string): DatedLine | null {
   if (!match) return null;
   const before = text.slice(0, match.index);
   const after = text.slice(match.index + match[0].length);
-  const startDate = withoutYearWord(match[1] ?? match[2]);
-  const rawEnd = range ? withoutYearWord(match[2]) : null;
+  const startDate = (match[1] ?? match[2]).trim();
+  const rawEnd = range ? match[2].trim() : null;
   const isCurrentRole = Boolean(open) || (rawEnd !== null && PRESENT_RE.test(rawEnd));
   return {
     startDate,

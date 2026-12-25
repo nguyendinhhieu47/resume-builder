@@ -5,17 +5,9 @@
 
 import type { ProjectEntry } from '../../contracts/cv.contract.ts';
 import { isDateLine, readDates } from './date-range.ts';
+import { TECH_LABEL_RE } from './field-labels.ts';
 import { groupEntries, type BodyLine, type EntryReader } from './group-entries.ts';
-import { OWN_LABELS } from './section-headings.ts';
 import { BULLET_PREFIX_RE, plainText, splitColumns, URL_SEARCH_RE } from './text-lines.ts';
-
-const OWN_TECH_LABELS = [...new Set(OWN_LABELS.map(({ technologies }) => technologies.replace(/[:：]$/, '')))]
-  .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-  .join('|');
-const TECH_LABEL_RE = new RegExp(
-  `^(?:${OWN_TECH_LABELS}|Tech Stack|Technologies|Tech|Stack|Tools|Công nghệ|Công cụ[^:：]*)\\s*[:：]\\s*(.+)$`,
-  'i'
-);
 
 const splitList = (text: string) => text.split(/[,;|•]/).map((item) => item.trim()).filter(Boolean);
 

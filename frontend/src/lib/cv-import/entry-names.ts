@@ -4,6 +4,7 @@
  * out of the lines of its heading, in the order they stand.
  */
 
+import type { Labels } from './field-labels.ts';
 import { isPlace } from './line-kind.ts';
 import { splitColumns, stripMarkdownFormatting } from './text-lines.ts';
 
@@ -18,8 +19,6 @@ export interface EntryNames<Kind extends string> {
   names: EntryName<Kind>[];
   place: string;
 }
-
-export type Labels<Kind extends string> = readonly (readonly [RegExp, Kind | 'place'])[];
 
 export interface NameReader<Kind extends string> {
   /** How many names there are to find. */

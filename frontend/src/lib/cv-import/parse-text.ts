@@ -26,8 +26,47 @@ import {
 import { parseProjectsSection } from './parse-projects.ts';
 import { reviewImportedCv } from './review-import.ts';
 import type { SectionKind } from './section-aliases.ts';
-import { detectHeading } from './section-headings.ts';
-import { normalizeInputLines, stripMarkdownFormatting } from './text-lines.ts';
+import { findHeadings, type LineRole } from './section-headings.ts';
+import { normalizeInputLines, plainText, stripMarkdownFormatting } from './text-lines.ts';
+
+interface CvSections {
+  /** What stands above the first heading. */
+  top: string[];
+  sections: Map<SectionKind, string[]>;
+  /** The headings that nobody knows, and what stands under them. */
+  unknown: string[];
+  /** The lines under a known heading, for the review. The top is accounted for word by word. */
+  text: string[];
+}
+
+function splitSections(lines: readonly string[]): CvSections {
+  const result: CvSections = { top: [], sections: new Map(), unknown: [], text: [] };
+  let current: SectionKind | 'unknown' | null = null;
+  findHeadings(lines).forEach((role, index) => {
+    const line = lines[index];
+    if (role === 'title') return;
+    if (role !== null) {
+      current = role;
+      if (role === 'unknown') result.unknown.push(plainText(line));
+      else if (!result.sections.has(role)) result.sections.set(role, []);
+      return;
+    }
+    if (current === 'unknown') {
+      result.unknown.push(plainText(line));
+      return;
+    }
+    if (current === null) {
+      result.top.push(line);
+      return;
+    }
+    if (current !== 'contact') result.text.push(line);
+    result.sections.get(current)?.push(line);
+  });
+  return result;
+}
+
+const readText = (lines: readonly string[]): string =>
+  lines.map((line) => stripMarkdownFormatting(line.replace(/^\s*#{1,6}\s+/, ''))).filter(Boolean).join('\n').trim();
 
 export function parseResumeText(
   rawText: string,
@@ -48,55 +87,21 @@ export function parseResumeText(
     throw new CvImportError('EMPTY_TEXT', 'Resume text is empty');
   }
 
-  const headerLines: string[] = [];
-  const sectionBuckets = new Map<SectionKind, string[]>();
-  let currentSection: SectionKind | null = null;
+  const { top, sections: sectionBuckets, unknown, text } = splitSections(lines);
+  const linesOf = (kind: SectionKind) => sectionBuckets.get(kind) ?? [];
 
-  for (const line of lines) {
-    const heading = detectHeading(line);
-    if (heading) {
-      currentSection = heading;
-      if (!sectionBuckets.has(heading)) {
-        sectionBuckets.set(heading, []);
-      }
-      continue;
-    }
-    if (currentSection === null) {
-      headerLines.push(line);
-    } else {
-      sectionBuckets.get(currentSection)!.push(line);
-    }
-  }
-
-  const header = parseHeaderLines(headerLines, options?.links);
+  const header = parseHeaderLines(top, linesOf('contact'), options?.links);
   const warnings: string[] = [];
   const detectedLanguage = detectCvLanguage(rawText);
 
-  let summary = (sectionBuckets.get('summary') || [])
-    .map((l) => stripMarkdownFormatting(l))
-    .filter(Boolean)
-    .join('\n')
-    .trim();
+  let summary = readText(linesOf('summary'));
+  const unplaced = [...header.unplaced];
+  if (!summary) summary = header.narrative.join(' ');
+  else unplaced.push(...header.narrative);
 
-  const objective = (sectionBuckets.get('objective') || [])
-    .map((l) => stripMarkdownFormatting(l))
-    .filter(Boolean)
-    .join('\n')
-    .trim();
-
-  if (!summary && header.extraSummary) {
-    summary = header.extraSummary;
-  }
-
-  if (sectionBuckets.size === 0) {
+  if ([...sectionBuckets.keys()].every((kind) => kind === 'contact')) {
     warnings.push('low_structure');
-    const fallbackBody = lines
-      .map((l) => stripMarkdownFormatting(l).trim())
-      .filter(Boolean)
-      .join('\n');
-    if (fallbackBody) {
-      summary = fallbackBody;
-    }
+    summary = readText(lines);
   }
 
   const content = sanitizeImportedCvContent({
@@ -107,28 +112,28 @@ export function parseResumeText(
       phone: header.phone,
       location: header.location,
       website: header.website,
+      dateOfBirth: header.dateOfBirth,
+      gender: header.gender,
       summary,
-      objective,
+      objective: readText(linesOf('objective')),
     },
     profiles: header.profiles,
-    experience: parseExperienceSection(sectionBuckets.get('experience') || []),
-    education: parseEducationSection(sectionBuckets.get('education') || []),
-    skills: parseSkillsSection(sectionBuckets.get('skills') || []),
-    projects: parseProjectsSection(sectionBuckets.get('projects') || []),
-    languages: parseLanguagesSection(sectionBuckets.get('languages') || []),
-    certifications: parseCertificationsSection(sectionBuckets.get('certifications') || []),
-    awards: parseAwardsSection(sectionBuckets.get('awards') || []),
-    volunteer: parseVolunteerSection(sectionBuckets.get('volunteer') || []),
+    experience: parseExperienceSection(linesOf('experience')),
+    education: parseEducationSection(linesOf('education')),
+    skills: parseSkillsSection(linesOf('skills')),
+    projects: parseProjectsSection(linesOf('projects')),
+    languages: parseLanguagesSection(linesOf('languages')),
+    certifications: parseCertificationsSection(linesOf('certifications')),
+    awards: parseAwardsSection(linesOf('awards')),
+    volunteer: parseVolunteerSection(linesOf('volunteer')),
     interests: parseInterestsSection(
-      sectionBuckets.get('interests') || [],
+      linesOf('interests'),
       getDocumentPdfLabels(detectedLanguage).interests ?? ''
     ),
-    references: parseReferencesSection(sectionBuckets.get('references') || []),
+    references: parseReferencesSection(linesOf('references')),
   });
 
-  const review = reviewImportedCv(content, lines, {
-    isHeading: (line) => detectHeading(line) !== null,
-  });
+  const review = reviewImportedCv(content, text, { unplaced: [...unplaced, ...unknown] });
 
   const title =
     (content.personalInfo.fullName ? `${content.personalInfo.fullName} CV` : '') ||

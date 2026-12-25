@@ -4,22 +4,10 @@
  */
 
 import type { EducationEntry, ExperienceEntry, VolunteerEntry } from '../../contracts/cv.contract.ts';
-import { readNames, type EntryName, type Labels, type NameReader } from './entry-names.ts';
+import { readNames, type EntryName, type NameReader } from './entry-names.ts';
+import { FIELD_LABEL_RE, JOB_LABELS, SCHOOL_LABELS } from './field-labels.ts';
 import { groupEntries, type EntryGroup, type EntryReader } from './group-entries.ts';
 import { isPlace, jobKind, schoolKind, type JobKind, type SchoolKind } from './line-kind.ts';
-
-const label = (words: string) => new RegExp(`^(?:${words})\\s*[:：]\\s*`, 'iu');
-
-const JOB_LABELS: Labels<JobKind> = [
-  [label('công ty|tên công ty|đơn vị|nơi làm việc|tổ chức|company|employer|organi[sz]ation|会社名?|勤務先|公司|單位|单位|회사명?'), 'company'],
-  [label('vị trí|vị trí công việc|chức vụ|chức danh|vai trò|position|job title|title|role|役職|職種|职位|職位|职务|職務|직책|직위'), 'position'],
-  [label('địa điểm|địa chỉ|location|勤務地|地点|地點|근무지'), 'place'],
-];
-const SCHOOL_LABELS: Labels<SchoolKind> = [
-  [label('trường|tên trường|cơ sở đào tạo|school|university|institution|学校名?|學校|学校|학교명?'), 'school'],
-  [label('bằng cấp|bằng|trình độ|degree|学位|學位|학위'), 'degree'],
-  [label('địa điểm|location'), 'place'],
-];
 
 const JOB_NAMES: NameReader<JobKind> = { slots: 2, kindOf: jobKind, labels: JOB_LABELS };
 const SCHOOL_NAMES: NameReader<SchoolKind> = { slots: 2, kindOf: schoolKind, labels: SCHOOL_LABELS, kindWithComma: 'degree' };
@@ -154,7 +142,6 @@ function splitDegreeAndField(raw: string): { degree: string; field: string } {
 }
 
 const GPA_RE = /(?:GPA|Điểm TB|Điểm trung bình|CGPA)\s*[:：]?\s*([0-9]+(?:[.,][0-9]+)?(?:\s*\/\s*[0-9]+(?:[.,][0-9]+)?)?)/i;
-const FIELD_LABEL_RE = label('chuyên ngành|ngành|ngành học|major|field of study|専攻|专业|專業|전공');
 
 /** Takes the grade out of a line; `gpa` is empty when it has none. */
 function takeGpa(text: string): { text: string; gpa: string } {

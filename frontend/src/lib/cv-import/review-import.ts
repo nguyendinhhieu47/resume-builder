@@ -7,7 +7,9 @@
 
 import type { CvContent } from '../../contracts/cv.contract.ts';
 import { isDuration, readDates } from './date-range.ts';
+import { withoutFieldLabel } from './field-labels.ts';
 import { isPageChromeLine } from './pdf-layout.ts';
+import { plainText } from './text-lines.ts';
 
 export interface ImportReview {
   notImported: string[];
@@ -76,15 +78,17 @@ function withPlainDates(line: string): string {
 export function reviewImportedCv(
   content: CvContent,
   sourceLines?: readonly string[],
-  options?: { isHeading?: (line: string) => boolean }
+  /** `unplaced`: what the reader knows it has no place for. */
+  options?: { unplaced?: readonly string[] }
 ): ImportReview {
   const missingContact =
     !content.personalInfo.fullName.trim() &&
     !content.personalInfo.email.trim() &&
     !(content.personalInfo.phone || '').trim();
 
+  const unplaced = options?.unplaced?.filter((line) => line.trim()) ?? [];
   if (!sourceLines || sourceLines.length === 0) {
-    return { notImported: [], missingContact };
+    return { notImported: unplaced, missingContact };
   }
 
   const groups = buildContentGroups(content);
@@ -95,9 +99,9 @@ export function reviewImportedCv(
 
   for (const rawLine of sourceLines) {
     const trimmed = rawLine.trim();
-    if (!trimmed || isPageChromeLine(trimmed) || options?.isHeading?.(trimmed)) continue;
+    if (!trimmed || isPageChromeLine(trimmed)) continue;
 
-    const normalized = normalizeForMatch(withPlainDates(trimmed));
+    const normalized = normalizeForMatch(withPlainDates(withoutFieldLabel(plainText(trimmed))));
     if (!normalized || seen.has(normalized)) continue;
     if (allText.includes(normalized)) continue;
 
@@ -129,5 +133,7 @@ export function reviewImportedCv(
     notImported.push(trimmed);
   }
 
-  return { notImported, missingContact };
+  // A line that is listed whole already has them inside.
+  const others = unplaced.filter((text) => !notImported.some((line) => line.includes(text)));
+  return { notImported: [...notImported, ...others], missingContact };
 }

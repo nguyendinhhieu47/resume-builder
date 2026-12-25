@@ -173,7 +173,7 @@ class SectionGrouper {
       this.lead ??= part[0].kind === 'heading' ? null : names.length;
 
       const head = [...names.map(({ text }) => text), ...ownText];
-      const nextStart = next === part.length ? next : next - this.countLead(part, anchor + 1, next, this.missing(head));
+      const nextStart = next === part.length ? next : next - this.countLead(part, anchor + 1, next, this.areNamesAbove() ? 0 : this.missing(head));
       const rest = part.slice(anchor + 1, nextStart);
       const below = this.takeNames(rest, head);
       const body = toBody(rest.slice(below.length), this.maxWidth);
@@ -200,6 +200,11 @@ class SectionGrouper {
     }
   }
 
+  /** Whether the first entry has all its names over the dates. Then a shorter one lacks a name, not a line below. */
+  private areNamesAbove(): boolean {
+    return (this.lead ?? 0) >= this.reader.slots;
+  }
+
   private missing(head: readonly string[]): number {
     return Math.max(0, this.reader.slots - this.reader.countNames(head));
   }
@@ -214,7 +219,7 @@ class SectionGrouper {
       if (this.reader.isPlace(line.text, hasNames)) {
         if (hasPlace) break;
         hasPlace = true;
-      } else if (hasNames) break;
+      } else if (hasNames || (this.areNamesAbove() && this.reader.kindOf(line.text) === null)) break;
       taken.push(line);
     }
     return taken;

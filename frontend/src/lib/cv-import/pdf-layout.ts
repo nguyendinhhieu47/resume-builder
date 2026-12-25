@@ -18,7 +18,8 @@ const CHROME_PATTERNS: readonly RegExp[] = [
   /\btrang\s+\d+(?:\s*(?:\/|trên|của)\s*\d+)?\b/i,
   /[—–-]\s*(?:confidential\s+resume|hồ\s+sơ\s+bảo\s+mật|curriculum\s+vitae)\b/i,
   /^(?:confidential\s+resume|hồ\s+sơ\s+bảo\s+mật)$/i,
-  /^(?:page\s*\d+|\d+\s*\/\s*\d+)$/i,
+  // Three digits at most: "05/2018" is a date.
+  /^(?:page\s*\d+|\d{1,3}\s*\/\s*\d{1,3})$/i,
 ];
 
 export function isPageChromeLine(line: string): boolean {
