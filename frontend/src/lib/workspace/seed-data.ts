@@ -67,6 +67,7 @@ export function toCoverLetterDetail(doc: StoredDocumentRecord): CoverLetterDetai
   };
 }
 
+/** Not stored any more; see `isSampleApplication`. */
 export const SEED_APPLICATIONS: JobApplication[] = [
   {
     id: '11111111-1111-4111-8111-111111111101',
@@ -119,8 +120,8 @@ export const SEED_APPLICATIONS: JobApplication[] = [
 const age = ({ createdAt, updatedAt }: JobApplication) => Date.parse(updatedAt) - Date.parse(createdAt);
 
 /**
- * The job tracker starts a guest off with examples; they are nobody's applications until they are
- * moved or edited. That moves `updatedAt`, while the time between an example's two dates is always
+ * The job tracker used to start a guest off with examples, and browsers still have them; they are
+ * nobody's applications until they are moved or edited. That moves `updatedAt`, while the time between an example's two dates is always
  * the same but for the milliseconds of making it.
  */
 export function isSampleApplication(item: JobApplication): boolean {

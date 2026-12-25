@@ -4,24 +4,20 @@ import { beforeSessionEnds } from '@/lib/auth/end-session';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from './document-moves';
 import { sendNewApplications, withEmptyTexts, type NewApplication } from './new-applications';
-import { isSampleApplication, SEED_APPLICATIONS } from './seed-data';
+import { isSampleApplication } from './seed-data';
 import { readScopeJson, readScopeRaw, writeScopeRaw } from './scope-storage';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from './storage';
 import { hasActiveClientSession, isGuestSession } from './types';
 import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
-/** Not getLocalApplications(), which would add the samples. */
 function readStored(scope: WorkspaceScope): NewApplication[] {
   const stored = readScopeJson<unknown>(scope, WORKSPACE_KEYS.applications, []);
   return Array.isArray(stored) ? (stored as NewApplication[]) : [];
 }
 
-/** Without a `scope`, those of whoever is here now. A guest who has none gets the samples. */
+/** Without a `scope`, those of whoever is here now. */
 export function getLocalApplications(scope: WorkspaceScope = getWorkspaceScope()): JobApplication[] {
-  if (typeof window === 'undefined') return [];
-  if (scope.kind === 'user' || readScopeRaw(scope, WORKSPACE_KEYS.applications)) return readStored(scope);
-  saveLocalApplications(SEED_APPLICATIONS, scope);
-  return SEED_APPLICATIONS;
+  return typeof window === 'undefined' ? [] : readStored(scope);
 }
 
 export function saveLocalApplications(items: JobApplication[], scope: WorkspaceScope = getWorkspaceScope()): void {
@@ -34,7 +30,7 @@ export type NewJobApplication = Omit<JobApplication, 'id' | 'createdAt' | 'updat
 };
 
 /**
- * Made without a server (or one of the samples), so the server does not know its id. The server's
+ * Made without a server (or one of the old samples), so the server does not know its id. The server's
  * own records carry the owner's `userId`.
  */
 function isOnlyHere(item: JobApplication): boolean {
