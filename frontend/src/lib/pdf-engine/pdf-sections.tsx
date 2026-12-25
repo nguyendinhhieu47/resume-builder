@@ -13,7 +13,7 @@ import {
   renderSkillPills,
   renderTimelineEntry,
 } from './pdf-primitives';
-import { readableSidebarInk, visiblePillBg, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
+import { visibleFill, visiblePillBg, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
 import {
   isLightHex,
   mixHex,
@@ -62,6 +62,8 @@ interface ResolvedSectionTheme {
   bodyInk: string;
   subInk: string;
   secTitleInk: string;
+  /** The accent as a band, a bar or a dot in a heading. */
+  headingFill: string;
   secRule: string;
   pillBg: string;
   pillInk: string;
@@ -87,10 +89,11 @@ function resolveSectionTheme(
       bodyInk: palette.bodyInk,
       subInk: palette.subInk,
       secTitleInk: palette.secTitleInk,
+      headingFill: visibleFill(palette.accentFill, palette.secTitleInk, palette.pageBg),
       secRule: palette.secRule,
       pillBg: palette.pillBg,
       pillInk: palette.pillInk,
-      barFill: palette.secTitleInk,
+      barFill: visibleFill(palette.accentFill, palette.secTitleInk, palette.pageBg),
       barTrack: spec.isDarkPaper
         ? mixHex(palette.pageBg, '#ffffff', 0.82)
         : mixHex(palette.pageBg, '#09090b', 0.9),
@@ -110,7 +113,8 @@ function resolveSectionTheme(
       bodyInk: sInk,
       subInk: sSub,
       secTitleInk: sInk,
-      secRule: sSub,
+      headingFill: sInk,
+      secRule: palette.sidebarRule || sSub,
       pillBg,
       pillInk: readableInk(pillBg, sInk, '#111827'),
       barFill: sInk,
@@ -120,16 +124,18 @@ function resolveSectionTheme(
   }
 
   const darkSidebar = spec.sidebarStyle === 'solid-dark' || spec.isDarkPaper;
-  const titleInk = readableSidebarInk(spec.id, palette.secTitleInk, sBg);
+  const titleInk = palette.sidebarTitleInk;
+  const fill = visibleFill(palette.hasOwnAccent ? palette.accentFill : titleInk, titleInk, sBg);
   const pillBg = isSolid ? palette.accentSoft : visiblePillBg(palette.pillBg, sBg);
   return {
     bodyInk: sInk,
     subInk: sSub,
     secTitleInk: titleInk,
+    headingFill: fill,
     secRule: palette.secRule,
     pillBg,
     pillInk: isSolid ? readableInk(pillBg, sInk, '#111827') : palette.pillInk,
-    barFill: titleInk,
+    barFill: fill,
     barTrack: darkSidebar ? mixHex(sBg, '#ffffff', 0.82) : mixHex(sBg, '#09090b', 0.88),
     bgColor: sBg,
   };
@@ -426,6 +432,7 @@ export function buildResumePdfSections({
       secFs,
       secRule: theme.secRule,
       secTitleInk: theme.secTitleInk,
+      headingFill: theme.headingFill,
       headingStyle: spec.headingStyle,
       sectionIndex: sectionIndexMap.get(key) ?? 1,
       accentSoft: palette.accentSoft,
@@ -901,7 +908,7 @@ export function buildResumePdfSections({
       activeHighlightIndex: activeHighlightFor('experience', expId),
       marginBottom: idx < visibleExp.length - 1 ? expMarginBottom : 0,
       useTimeline,
-      timelineAccent: expTheme.secTitleInk,
+      timelineAccent: expTheme.headingFill,
     });
   });
   const experience =
@@ -1025,7 +1032,7 @@ export function buildResumePdfSections({
       activeHighlightIndex: activeHighlightFor('education', eduId),
       marginBottom: idx < visibleEdu.length - 1 ? 6 : 0,
       useTimeline: useTimeline && !eduInSidebar,
-      timelineAccent: eduTheme.secTitleInk,
+      timelineAccent: eduTheme.headingFill,
     });
   });
   const education =
@@ -1334,7 +1341,7 @@ export function buildResumePdfSections({
       activeHighlightIndex: activeHighlightFor('projects', prjId),
       marginBottom: idx < visibleProjects.length - 1 ? projMarginBottom : 0,
       useTimeline,
-      timelineAccent: projTheme.secTitleInk,
+      timelineAccent: projTheme.headingFill,
     });
   });
   const projects =
@@ -1663,7 +1670,7 @@ export function buildResumePdfSections({
       activeHighlightIndex: activeHighlightFor('volunteer', volId),
       marginBottom: idx < visibleVolunteer.length - 1 ? 5 : 0,
       useTimeline,
-      timelineAccent: volTheme.secTitleInk,
+      timelineAccent: volTheme.headingFill,
     });
   });
   const volunteer =
