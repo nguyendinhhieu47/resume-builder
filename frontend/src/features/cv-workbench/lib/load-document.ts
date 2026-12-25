@@ -7,12 +7,14 @@
 import type { CvDetail } from '@/contracts/cv.contract';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
 import {
+  documentTypeOf,
   fetchServerDocument,
   getLocalDocuments,
   hasActiveClientSession,
   refreshLocalDocument,
   settleLocalEdit,
   toCvDetail,
+  type StoredDocumentRecord,
 } from '@/lib/workspace-store';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import { documentFingerprint, isNewerTimestamp, lastSeenServerVersion } from './document-sync';
@@ -21,7 +23,7 @@ import { readDraft } from './draft-store';
 import { SAMPLE_CV_DATA } from './sample-data';
 
 export interface LoadedDocument {
-  /** Undefined when there is nothing to open; the builder then shows its starter content. */
+  /** Undefined when there is nothing to open. */
   cv?: CvDetail;
   /** The server version the content is based on; null when the server never had it. */
   baseUpdatedAt: string | null;
@@ -29,6 +31,8 @@ export interface LoadedDocument {
   unsaved: boolean;
   /** The document exists under this id, or should, but no copy could be reached. */
   missing: boolean;
+  /** The id is a cover letter's, which must never be opened, and then saved, as a CV. */
+  isLetter?: boolean;
   /** Fingerprints of saves the last visit sent without getting an answer. */
   pendingWrites?: string[];
   /** Fingerprint of the server's content, when the opened content is based on it. */
@@ -37,11 +41,14 @@ export interface LoadedDocument {
   storedScore?: number | null;
 }
 
+const LETTER: LoadedDocument = { baseUpdatedAt: null, unsaved: false, missing: false, isLetter: true };
+const isLetter = (doc: StoredDocumentRecord) => documentTypeOf(doc) === 'cover_letter';
+
 export async function loadBuilderDocument(input: {
   docId?: string;
   initialCv?: CvDetail;
   /** The copy the page fetched on the server. */
-  initialDocument?: CvDetail;
+  initialDocument?: StoredDocumentRecord;
   /** Whose copies of it are looked for, also while they are signed out. */
   owner?: WorkOwner;
 }): Promise<LoadedDocument> {
@@ -66,9 +73,11 @@ export async function loadBuilderDocument(input: {
   const ofRecord = unsent?.localEdit?.pendingWrites;
   const ofDraft = draft?.id === docId ? draft.pendingWrites : undefined;
   const pendingWrites = ofDraft && ofRecord ? [...ofRecord, ...ofDraft] : (ofDraft ?? ofRecord);
-  /** `stored` is what the server has, or had when this browser last asked. */
-  const recover = (stored: CvDetail, storedScore?: number | null): LoadedDocument => {
-    const mine = unsent && toCvDetail(unsent, stored);
+  /** `record` is what the server has, or had when this browser last asked. */
+  const recover = (record: StoredDocumentRecord, storedScore?: number | null): LoadedDocument => {
+    if (isLetter(record)) return LETTER;
+    const stored = toCvDetail(record);
+    const mine = unsent && toCvDetail(unsent);
     if (mine && owner.access() === 'open' && documentFingerprint(mine) === documentFingerprint(stored)) {
       settleLocalEdit(docId, stored.updatedAt);
     }
@@ -107,13 +116,14 @@ export async function loadBuilderDocument(input: {
     : null;
   if (fetched) {
     if (owner.access() === 'open') refreshLocalDocument(fetched);
-    return recover(toCvDetail(fetched, initialCv ?? SAMPLE_CV_DATA), fetched.atsScore);
+    return recover(fetched, fetched.atsScore);
   }
 
   const local = getLocalDocuments(owner.scope()).find((d) => d.id === docId);
   if (local) {
-    const stored = toCvDetail(local, initialCv ?? SAMPLE_CV_DATA);
-    if (!local.localEdit) return recover(stored);
+    if (!local.localEdit) return recover(local);
+    if (isLetter(local)) return LETTER;
+    const stored = toCvDetail(local);
     // Both copies hold edits still to be sent and carry this device's time: the later one.
     const picked = pickNewerDraft(stored, draft && { ...draft, unsent: undefined });
     const draftBase = picked.useLocal ? draft?.serverUpdatedAt : undefined;

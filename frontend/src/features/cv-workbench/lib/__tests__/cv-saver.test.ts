@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test, { beforeEach } from 'node:test';
 
 import { CvContentSchema, type CvDetail } from '../../../../contracts/cv.contract.ts';
+import type { StoredDocumentRecord } from '../../../../lib/workspace/types.ts';
 import { limitRoom, resolveSourceImports, stubBrowser, type StubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
 
 resolveSourceImports();
@@ -51,8 +52,6 @@ function builder(documentId: string | undefined) {
       if (move) Object.assign(session, { documentId: move.to, serverUpdatedAt: move.updatedAt });
     },
     adoptDocumentId: (id) => (session.documentId = id),
-    markLoaded: () => {},
-    hydrate: () => {},
     markUnsaved: () => {},
     askAboutVersion: (latest) => asked.push(latest.id),
   });
@@ -112,8 +111,8 @@ test('typed after a reload with the session over, the text waits for its author'
   // The page is loaded again: nothing of it is in memory.
   const loaded = await loadBuilderDocument({ docId: 'doc-1' });
   assert.equal(loaded.cv?.content.personalInfo.fullName, 'gõ trước');
-  const { edit, session } = builder('doc-1');
-  session.loadFailed = loaded.missing;
+  assert.equal(loaded.missing, false);
+  const { edit } = builder('doc-1');
   const outcome = await edit('gõ sau');
   assert.deepEqual([outcome.status, outcome.errorKind], ['error', 'session']);
   assert.equal(nameOf(browser.local.getItem('ezcv_user:ann:active_draft_v1')), 'gõ sau');
@@ -391,7 +390,7 @@ async function openInTabs(t: Parameters<typeof stubBrowser>[0], storedScore: num
     change(body);
     return { status: 200, body: doc };
   };
-  const openTab = async (score = 72, initialDocument?: CvDetail) => {
+  const openTab = async (score = 72, initialDocument?: StoredDocumentRecord) => {
     const loaded = await loadBuilderDocument({ docId: 'doc-1', initialDocument });
     const tab = builder('doc-1');
     tab.writeLog.restore(loaded.pendingWrites ?? []);
@@ -495,7 +494,7 @@ test('the CV the page opened is the same one as the record of the server', async
   });
   const record = stored() as unknown as CvDetail;
   // The page gives it to the builder as the contract reads it.
-  const second = await openTab(72, { ...record, content: CvContentSchema.parse(record.content) });
+  const second = await openTab(72, { ...record, content: CvContentSchema.parse(record.content) } as StoredDocumentRecord);
   await (await openTab()).saveScore();
   const outcome = await second.edit('sửa');
   assert.deepEqual([outcome.conflict, outcome.resend, second.asked], [false, true, []]);
@@ -529,20 +528,13 @@ test('after an agent changed the CV, the version before that is somebody else’
   assert.deepEqual(tab.asked, ['doc-1']);
 });
 
-test('another tab’s score is no conflict after an agent update, a late load, or creating the CV here', async (t) => {
+test('another tab’s score is no conflict after an agent update or creating the CV here', async (t) => {
   const scored = async ({ tab, change }: Pick<Awaited<ReturnType<typeof afterAgent>>, 'tab' | 'change'>) => {
     change({ atsScore: 90 });
     const outcome = await tab.edit('sửa');
     assert.deepEqual([outcome.conflict, outcome.resend, tab.asked], [false, true, []]);
   };
   await scored(await afterAgent(t));
-
-  const late = await openInTabs(t, 72);
-  const lateTab = builder('doc-1');
-  Object.assign(lateTab.session, { loadFailed: true, serverUpdatedAt: null });
-  assert.equal((await lateTab.saver.send(lateTab.session.cv, { keepalive: false })).status, 'saved');
-  lateTab.session.loadFailed = false;
-  await scored({ tab: lateTab as never, change: late.change });
 
   const made = await openInTabs(t, 72);
   const newTab = builder(undefined);

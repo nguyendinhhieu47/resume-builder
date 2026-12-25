@@ -50,6 +50,12 @@
     "loading": "正在打开简历",
     "loadingPanel": "正在打开"
   },
+  "missing": {
+    "title": "无法打开这份简历",
+    "text": "它可能已被删除，或者网络连接有问题。请过几分钟再试。",
+    "textSignedOut": "如果这份简历在您的账号中，请登录后打开。它也可能已被删除，或者网络连接有问题。",
+    "signIn": "登录"
+  },
   "agent": {
     "updatedToast": "{client} 更新了您的简历。",
     "conflictMessage": "自您开始这次修改以来，{client} 改动了这份简历。",

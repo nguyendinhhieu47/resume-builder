@@ -20,11 +20,9 @@ export interface SaveSession {
   /** Only a timestamp the server gave; a local one would make it refuse the next save. */
   serverUpdatedAt: string | null;
   mounted: boolean;
-  /** Until the CV is loaded the screen shows starter content, which must not be saved as the CV. */
+  /** Until the CV is loaded the screen has nothing of it, which must not be saved as the CV. */
   hydrated: boolean;
   hydratedDocumentId: string | null;
-  /** The document could not be loaded, so the starter content on screen must not replace it. */
-  loadFailed: boolean;
   /** The CV on screen when the workspace was cleared (sign-out); it must not be written back. */
   clearedCv: CvDetail | null;
 }
@@ -38,7 +36,6 @@ export function createSaveSession(
     mounted: false,
     hydrated: false,
     hydratedDocumentId: null,
-    loadFailed: false,
     clearedCv: null,
   };
 }

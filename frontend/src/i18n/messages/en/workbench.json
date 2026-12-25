@@ -50,6 +50,12 @@
     "loading": "Opening the CV",
     "loadingPanel": "Opening"
   },
+  "missing": {
+    "title": "This CV could not be opened",
+    "text": "It may have been deleted, or the connection may be down. Try again in a few minutes.",
+    "textSignedOut": "If this CV is in your account, sign in to open it. It may also have been deleted, or the connection may be down.",
+    "signIn": "Sign in"
+  },
   "agent": {
     "updatedToast": "{client} updated your CV.",
     "conflictMessage": "{client} has changed this CV since you started this edit.",

@@ -3,8 +3,6 @@
 import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { CvContent, DesignConfig } from '@/contracts/cv.contract';
 
-type DeepPartial<T> = { [K in keyof T]?: T[K] extends string[] ? T[K] : Partial<T[K]> };
-
 /** The look of a new letter. */
 export const DEFAULT_LETTER_DESIGN: DesignConfig = {
   paperSize: 'a4',
@@ -26,22 +24,6 @@ export function withContent(
   patch: Partial<CoverLetterContent>,
 ): CoverLetterDetail {
   return { ...letter, content: { ...letter.content, ...patch } };
-}
-
-const EMPTY_SENDER = { fullName: '', title: '', email: '', phone: '', location: '', website: '' };
-const EMPTY_RECIPIENT = { name: '', title: '', company: '', address: '' };
-
-/** A letter written by an AI agent may leave fields out; the editor needs them all. */
-export function completeContent(content: DeepPartial<CoverLetterContent>): CoverLetterContent {
-  return {
-    sender: { ...EMPTY_SENDER, ...content.sender },
-    recipient: { ...EMPTY_RECIPIENT, ...content.recipient },
-    date: content.date ?? '',
-    subject: content.subject ?? '',
-    greeting: content.greeting ?? '',
-    paragraphs: content.paragraphs ?? [],
-    signOff: content.signOff ?? '',
-  };
 }
 
 export function removeParagraph(paragraphs: string[], index: number): string[] {

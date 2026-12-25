@@ -37,10 +37,11 @@ import type { SaveErrorKind, SaveStatus } from '../lib/save-outcome';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
 import type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
-import { useCvSave } from './use-cv-save';
+import { useCvSave, type OpenProblem } from './use-cv-save';
 import { useCvVersions } from './use-cv-versions';
 import type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
 import { useTargetJd } from './use-target-jd';
+import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { useWorkbenchUrlSync } from './use-workbench-url-sync';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
@@ -97,6 +98,12 @@ export interface UseCvBuilderReturn {
   setTargetJd: (jd: string) => void;
   atsResult: AtsEvaluationResult;
   /** `local`: only this browser has the last edits; `error`: nobody has them for sure. */
+  /** Whether the CV is on screen; until then its place holds the starter content. */
+  isOpen: boolean;
+  /** Set when there is no CV to edit. */
+  openProblem: OpenProblem | null;
+  isReopening: boolean;
+  reopen: () => void;
   saveStatus: SaveStatus;
   /** Set only when `saveStatus` is `error`; `session` means the user has to sign in again. */
   saveErrorKind: SaveErrorKind | null;
@@ -240,7 +247,7 @@ export function useCvBuilder(
   initialCv?: CvDetail,
   documentId?: string,
   initialUrlParams?: WorkbenchUrlParams,
-  initialDocument?: CvDetail
+  initialDocument?: StoredDocumentRecord
 ): UseCvBuilderReturn {
   const [historyState, setCv] = useReducer(
     cvHistoryReducer,
@@ -275,6 +282,9 @@ export function useCvBuilder(
   }, [cv]);
 
   const {
+    openProblem,
+    isReopening,
+    reopen,
     saveStatus,
     saveErrorKind,
     retrySave,
@@ -911,6 +921,10 @@ export function useCvBuilder(
     targetJd,
     setTargetJd,
     atsResult,
+    isOpen: hydrated,
+    openProblem,
+    isReopening,
+    reopen,
     saveStatus,
     saveErrorKind,
     retrySave,

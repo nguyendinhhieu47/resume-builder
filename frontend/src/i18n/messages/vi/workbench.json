@@ -50,6 +50,12 @@
     "loading": "Đang mở CV",
     "loadingPanel": "Đang mở"
   },
+  "missing": {
+    "title": "Không mở được CV này",
+    "text": "CV có thể đã bị xóa, hoặc kết nối đang gặp lỗi. Hãy thử lại sau ít phút.",
+    "textSignedOut": "Nếu CV nằm trong tài khoản của bạn, hãy đăng nhập để mở. CV cũng có thể đã bị xóa, hoặc kết nối đang gặp lỗi.",
+    "signIn": "Đăng nhập"
+  },
   "agent": {
     "updatedToast": "{client} vừa cập nhật CV của bạn.",
     "conflictMessage": "{client} đã thay đổi CV này kể từ khi bạn bắt đầu sửa.",

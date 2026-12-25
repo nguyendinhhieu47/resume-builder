@@ -12,13 +12,13 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
-import { ZodError } from 'zod';
-
-import { CvDetailSchema, type CvDetail } from '@/contracts/cv.contract';
-import { ApiError, apiClient } from '@/lib/api-client';
+import { apiClient } from '@/lib/api-client';
+import { documentTypeOf, toCvDetail } from '@/lib/workspace/seed-data';
+import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import { loadMockCvDetail } from '@/mocks';
 import { WorkbenchShell } from '@/features/cv-workbench';
 
+import CvBuilderLoading from './loading';
 import styles from './cv-builder.module.css';
 
 /**
@@ -43,23 +43,20 @@ interface CvBuilderPageProps {
 }
 
 /**
- * Loads the server copy of a document, or the starter CV when there is none the server can serve
- * (guest without a session, local-only document, backend unreachable). The workbench then
- * hydrates the real document from the local workspace on the client.
+ * The server's copy as it is stored, or nothing when the server cannot give it (guest without a
+ * session, local-only document, too many requests, backend unreachable). Then the workbench looks
+ * for it, also among the copies of the browser, and says so when there is none.
  */
-async function loadInitialCv(id: string): Promise<{ cv: CvDetail; serverDocument?: CvDetail }> {
+async function loadServerDocument(id: string): Promise<StoredDocumentRecord | undefined> {
   try {
-    const doc = await apiClient(`/documents/${encodeURIComponent(id)}`, {
-      schema: CvDetailSchema,
-      mockData: loadMockCvDetail,
+    const doc = await apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
+      mockData: async () => (await loadMockCvDetail()) as StoredDocumentRecord,
       next: { tags: ['cv-detail'] },
     });
     // Mock mode returns the starter CV; only a document with the requested id is a server copy.
-    return { cv: doc, serverDocument: doc.id === id ? doc : undefined };
-  } catch (err) {
-    if (err instanceof ZodError) throw err;
-    if (err instanceof ApiError && err.status !== 401 && err.status !== 404) throw err;
-    return { cv: await loadMockCvDetail() };
+    return doc.id === id ? doc : undefined;
+  } catch {
+    return undefined;
   }
 }
 
@@ -70,7 +67,11 @@ export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps
     const template = params?.template ? `&template=${encodeURIComponent(params.template)}` : '';
     redirect(`/dashboard?create=1${template}`);
   }
-  const { cv: initialCv, serverDocument } = await loadInitialCv(params.id);
+  const serverDocument = await loadServerDocument(params.id);
+  if (serverDocument && documentTypeOf(serverDocument) === 'cover_letter') {
+    redirect(`/cover-letter-builder?id=${encodeURIComponent(params.id)}`);
+  }
+  const initialCv = serverDocument ? toCvDetail(serverDocument) : await loadMockCvDetail();
 
   const cv = params?.template
     ? { ...initialCv, templateId: params.template }
@@ -89,6 +90,7 @@ export default async function CvBuilderPage({ searchParams }: CvBuilderPageProps
           section: params?.section,
           entry: params?.entry,
         }}
+        loading={<CvBuilderLoading />}
       />
     </main>
   );

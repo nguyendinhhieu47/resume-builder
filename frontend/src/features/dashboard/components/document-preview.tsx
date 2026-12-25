@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FileText, Mail } from 'lucide-react';
 import { useLocale } from 'next-intl';
 
 import { cx } from '@/lib/cx';
 import { useDocumentThumbnail } from '@/lib/pdf-engine/pdf-thumbnail';
-import type { StoredDocumentRecord } from '@/lib/workspace-store';
+import { withWholeContent, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import styles from './document-parts.module.css';
 
@@ -15,7 +15,8 @@ export function DocumentPreview({ doc, className }: { doc: StoredDocumentRecord;
   const locale = useLocale();
   const element = useRef<HTMLDivElement>(null);
   const [isNear, setNear] = useState(false);
-  const { dataUrl } = useDocumentThumbnail(doc, locale, isNear);
+  const whole = useMemo(() => withWholeContent(doc), [doc]);
+  const { dataUrl } = useDocumentThumbnail(whole, locale, isNear);
 
   useEffect(() => {
     if (isNear || !element.current) return;

@@ -270,19 +270,38 @@ test('two new letters in two tabs keep their own text', async (t) => {
   assert.deepEqual(texts(), ['thư hai']);
 });
 
-test('a CV\'s id does not suggest signing in', async (t) => {
-  const { server } = await setUp(t);
+test('a CV\'s id leads to the CV editor, and is never opened as a letter', async (t) => {
+  const { browser, server } = await setUp(t);
   server.signIn({ id: 'guest-0', isAnonymous: true });
   const cv = await repo.createWorkspaceDocument({
     docType: 'resume',
     title: 'CV',
     content: { personalInfo: { fullName: 'An' } } as never,
   });
-  const found = await findLetter(cv.id, () => true);
-  assert.equal(found?.phase === 'missing' && found.signInHref, undefined);
-  assert.equal(found?.phase, 'missing');
+  assert.deepEqual(await findLetter(cv.id, () => true), { phase: 'cv' });
+  // Out of reach, this browser's copy says the same.
+  browser.respond = () => offline();
+  assert.deepEqual(await findLetter(cv.id, () => true), { phase: 'cv' });
 });
 
+test('a letter opens whatever its content is, and opening it sends nothing', async (t) => {
+  const { server, browser, id, page, openDoc } = await setUp(t);
+  page.leave();
+  await wait();
+  const doc = server.docs.get(id)!;
+  for (const content of [{}, { sender: null, paragraphs: null }, { sender: { email: 'an@' }, paragraphs: ['a', 5], greeting: null }]) {
+    server.docs.set(id, { ...doc, content: content as never });
+    const before = browser.requests.length;
+    const again = await openDoc(id);
+    const { sender, recipient, paragraphs } = again.session.letter.content;
+    assert.deepEqual([sender.fullName, recipient.company, Array.isArray(paragraphs)], ['', '', true]);
+    assert.equal(sender.email, (content.sender as { email?: string } | null)?.email ?? '');
+    assert.notEqual(sender.fullName, 'Nguyễn Văn A');
+    again.leave();
+    await wait();
+    assert.deepEqual(browser.requests.slice(before).filter((request) => !request.startsWith('GET ')), []);
+  }
+});
 
 test('after a reload with the session over, a letter still waits for its author', async (t) => {
   const { browser, server, page, id, openDoc, openNew, greeting } = await setUp(t);

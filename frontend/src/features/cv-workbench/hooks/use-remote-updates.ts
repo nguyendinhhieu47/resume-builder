@@ -36,14 +36,13 @@ interface UseRemoteUpdatesInput {
   writeLog: WriteLog;
   setCv: Dispatch<CvHistoryAction>;
   noteServerVersion: (updatedAt: string | null) => void;
-  markLoaded: () => void;
   writeMirror: (cv: CvDetail) => boolean;
 }
 
 /** Changes somebody else made to the open CV: shown at once, or asked about when both edited. */
 export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
   const { sessionRef, queueRef, saverRef, activeDocumentId, writeLog, setCv } = input;
-  const { noteServerVersion, markLoaded, writeMirror } = input;
+  const { noteServerVersion, writeMirror } = input;
   const [remoteNotice, setRemoteNotice] = useState<RemoteAgentNotice | null>(null);
   const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<PendingRemoteUpdate | null>(null);
   const recordRef = useRef<StoredDocumentRecord | null>(null);
@@ -53,11 +52,11 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
       recordRef.current = record;
       setPendingRemoteUpdate({
         ...info,
-        cv: normalizeLegacyPersonalLinks(toCvDetail(record, sessionRef.current.cv)),
+        cv: normalizeLegacyPersonalLinks(toCvDetail(record)),
         serverUpdatedAt: record.updatedAt,
       });
     },
-    [sessionRef]
+    []
   );
 
   useAgentEvents({
@@ -69,7 +68,7 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
         }
         void fetchServerDocument(activeDocumentId)
           .then((doc) => {
-            if (sessionRef.current.owner.access() !== 'open') return;
+            if (!sessionRef.current.hydrated || sessionRef.current.owner.access() !== 'open') return;
             // Our own later save is already on screen.
             if (isNewerTimestamp(sessionRef.current.serverUpdatedAt, doc.updatedAt)) return;
             const info: RemoteAgentNotice = {
@@ -98,29 +97,27 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
   const acceptRemoteUpdate = useCallback(() => {
     if (!pendingRemoteUpdate) return;
     queueRef.current?.cancel();
-    markLoaded();
     noteServerVersion(pendingRemoteUpdate.serverUpdatedAt ?? null);
     // Both local copies still hold the edits the user just gave up; they must not come back.
     const record = recordRef.current;
     if (record) {
-      const accepted = toCvDetail(record, pendingRemoteUpdate.cv);
+      const accepted = toCvDetail(record);
       writeLog.confirmed(documentFingerprint(accepted));
       upsertLocalDocument(record);
       writeMirror(accepted);
     }
     setCv({ __op: 'remoteSync', cv: pendingRemoteUpdate.cv });
     setPendingRemoteUpdate(null);
-  }, [markLoaded, noteServerVersion, pendingRemoteUpdate, queueRef, setCv, writeLog, writeMirror]);
+  }, [noteServerVersion, pendingRemoteUpdate, queueRef, setCv, writeLog, writeMirror]);
 
   const dismissRemoteUpdate = useCallback(() => {
-    markLoaded();
     noteServerVersion(pendingRemoteUpdate?.serverUpdatedAt ?? null);
     // This is what the edits replace now; the version before it is somebody else's change.
     const record = recordRef.current;
-    if (record) writeLog.opened(documentFingerprint(toCvDetail(record, sessionRef.current.cv)));
+    if (record) writeLog.opened(documentFingerprint(toCvDetail(record)));
     setPendingRemoteUpdate(null);
     queueRef.current?.retry();
-  }, [markLoaded, noteServerVersion, pendingRemoteUpdate, queueRef, sessionRef, writeLog]);
+  }, [noteServerVersion, pendingRemoteUpdate, queueRef, writeLog]);
 
   return {
     remoteNotice,

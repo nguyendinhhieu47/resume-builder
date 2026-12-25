@@ -5,6 +5,7 @@
 
 import type { CvDetail } from '@/contracts/cv.contract';
 import { readScopeCopies, writeScopeRaw, type ScopeCopy } from '@/lib/workspace/scope-storage';
+import { completeCvContent } from '@/lib/workspace/complete-content';
 import { getLocalDocuments, saveLocalDocuments } from '@/lib/workspace/local-documents';
 import { draftAsEdit } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
@@ -47,7 +48,9 @@ function storedDrafts(scope: WorkspaceScope): Array<ScopeCopy & { draft: DraftRe
     .flatMap((copy) => {
       try {
         const draft = JSON.parse(copy.raw) as DraftRecord | null;
-        return draft ? [{ ...copy, draft }] : [];
+        if (!draft) return [];
+        // It may be of an old version, or of a CV that was stored in parts.
+        return [{ ...copy, draft: draft.content ? { ...draft, content: completeCvContent(draft.content) } : draft }];
       } catch {
         return [];
       }
@@ -105,8 +108,7 @@ function keepOtherDraft(scope: WorkspaceScope, id: string): boolean {
 
 /** Returns whether the browser kept it. */
 export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetail): boolean {
-  const isDocument = session.hydrated && !session.loadFailed;
-  if (!isDocument || cv === session.clearedCv) return false;
+  if (!session.hydrated || cv === session.clearedCv) return false;
   const draft: DraftRecord = {
     ...cv,
     // Loading a sample or importing gives the content another id; it is still this document.
@@ -128,7 +130,7 @@ export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetai
 /** Whether the document's own record holds this very text as an edit to be sent. */
 function isInRecord(scope: WorkspaceScope, { documentId }: SaveSession, cv: CvDetail): boolean {
   const record = getLocalDocuments(scope).find((doc) => doc.id === documentId && doc.localEdit);
-  return Boolean(record) && documentFingerprint(toCvDetail(record!, cv)) === documentFingerprint(cv);
+  return Boolean(record) && documentFingerprint(toCvDetail(record!)) === documentFingerprint(cv);
 }
 
 /** Whether closing the page would lose text of the open CV. */

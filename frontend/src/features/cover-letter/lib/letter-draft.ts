@@ -1,6 +1,7 @@
 /** Chooses between the stored copy of a letter and the draft this browser kept of it. */
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
+import { completeLetterContent } from '../../../lib/workspace/complete-content.ts';
 
 export type LetterDraft = CoverLetterDetail & {
   /** When the draft was typed, or the document's `updatedAt` once it was saved. */
@@ -49,8 +50,10 @@ function sameJson(a: unknown, b: unknown): boolean {
   return [...new Set([...Object.keys(x), ...Object.keys(y)])].every((key) => sameJson(x[key], y[key]));
 }
 
+/** An empty field that one of the two leaves out makes no difference. */
 export function saysTheSame(a: CoverLetterDetail, b: CoverLetterDetail): boolean {
-  return a.title === b.title && sameJson(a.designConfig, b.designConfig) && sameJson(a.content, b.content);
+  const content = (letter: CoverLetterDetail) => completeLetterContent(letter.content);
+  return a.title === b.title && sameJson(a.designConfig, b.designConfig) && sameJson(content(a), content(b));
 }
 
 /** The stored letter with the text of a draft; everything else stays the server's. */

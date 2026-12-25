@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, LayoutTemplate, Palette, PencilLine, ShieldCheck, Sparkles, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
@@ -9,10 +9,11 @@ import { EditorShell, type EditorMode } from '@/components/editor-shell';
 import { Fab } from '@/components/fab';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
-import { clearWorkspaceFor } from '@/lib/workspace-store';
+import { clearWorkspaceFor, type StoredDocumentRecord } from '@/lib/workspace-store';
 
-import { useCvBuilder, type WorkbenchUrlParams } from '../hooks/use-cv-builder';
+import { useCvBuilder, type UseCvBuilderReturn, type WorkbenchUrlParams } from '../hooks/use-cv-builder';
 import { toolModeAfter, type ToolMode } from './builder-frame';
+import { BuilderMissing } from './builder-missing';
 import { BuilderToolbar } from './builder-toolbar';
 import { A4CanvasPreview } from './canvas/a4-canvas-preview';
 import { ConflictBanner } from './conflict-banner';
@@ -23,9 +24,11 @@ import { WorkPanel } from './work-panel';
 export interface WorkbenchShellProps {
   cv?: CvDetail;
   /** Document already fetched by the server page; spares the hook a duplicate GET. */
-  initialDocument?: CvDetail;
+  initialDocument?: StoredDocumentRecord;
   documentId?: string;
   initialUrlParams?: WorkbenchUrlParams;
+  /** Shown while the CV is looked for in this browser. */
+  loading?: ReactNode;
 }
 
 /** Somebody signed in or out in another tab. */
@@ -66,14 +69,42 @@ function useUndoShortcuts(undo: () => void, redo: () => void) {
   }, [undo, redo]);
 }
 
-/** One open CV: the shared editor frame with the builder's panels and the live page. */
-export function WorkbenchShell({ cv, initialDocument, documentId, initialUrlParams }: WorkbenchShellProps) {
-  const t = useTranslations('workbench.toolbar');
-  const tNav = useTranslations('workbench.mobileNav');
+/** The CV of the URL, or why there is none to edit. */
+export function WorkbenchShell({ cv, initialDocument, documentId, initialUrlParams, loading }: WorkbenchShellProps) {
+  const router = useRouter();
   const builder = useCvBuilder(cv, documentId, initialUrlParams, initialDocument);
-  const { viewMode, setViewMode, undo, redo, pendingRemoteUpdate } = builder;
+  const { openProblem, reopen } = builder;
+  const problem = openProblem?.kind;
 
   useSessionCleanup();
+  useEffect(() => {
+    if (problem === 'letter') router.replace(`/cover-letter-builder?id=${encodeURIComponent(documentId ?? '')}`);
+    if (problem !== 'missing') return;
+    window.addEventListener('online', reopen);
+    return () => window.removeEventListener('online', reopen);
+  }, [problem, documentId, reopen, router]);
+
+  if (openProblem?.kind === 'missing') {
+    return (
+      <BuilderMissing
+        documentId={documentId}
+        canSignIn={openProblem.canSignIn}
+        isRetrying={builder.isReopening}
+        onRetry={reopen}
+      />
+    );
+  }
+  // The content on screen is not this CV's, unless the page brought it.
+  if (problem === 'letter' || (!builder.isOpen && !initialDocument)) return loading;
+  return <OpenBuilder builder={builder} />;
+}
+
+/** One open CV: the shared editor frame with the builder's panels and the live page. */
+function OpenBuilder({ builder }: { builder: UseCvBuilderReturn }) {
+  const t = useTranslations('workbench.toolbar');
+  const tNav = useTranslations('workbench.mobileNav');
+  const { viewMode, setViewMode, undo, redo, pendingRemoteUpdate } = builder;
+
   useUndoShortcuts(undo, redo);
   useRemovalMessageCleanup(builder.cv);
   useJdClearCleanup(builder);

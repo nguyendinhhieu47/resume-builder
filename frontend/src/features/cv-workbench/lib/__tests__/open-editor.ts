@@ -24,7 +24,7 @@ export async function openEditor(documentId?: string) {
   const empty = { id: 'mau', title: 'CV', templateId: 't', content: { personalInfo: { fullName: '' } } } as unknown as CvDetail;
   const cv = loaded.cv ?? empty;
   const session = createSaveSession({ cv, dirty: loaded.unsaved, atsScore: 0, atsScoredCv: cv, documentId, owner });
-  Object.assign(session, { hydrated: true, serverUpdatedAt: loaded.baseUpdatedAt, loadFailed: loaded.missing });
+  Object.assign(session, { hydrated: true, serverUpdatedAt: loaded.baseUpdatedAt });
   const writeLog = createWriteLog();
   const writeMirror = (next: CvDetail) => writeDraft(session, writeLog, next);
   const saver = createCvSaver({
@@ -35,8 +35,6 @@ export async function openEditor(documentId?: string) {
     noteServerVersion: (updatedAt) => (session.serverUpdatedAt = updatedAt),
     followDocumentMove: () => {},
     adoptDocumentId: (documentId, serverUpdatedAt) => void Object.assign(session, { documentId, serverUpdatedAt }),
-    markLoaded: () => {},
-    hydrate: () => {},
     markUnsaved: () => {},
     askAboutVersion: () => {},
   });

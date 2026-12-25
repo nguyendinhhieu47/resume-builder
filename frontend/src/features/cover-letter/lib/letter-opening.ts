@@ -2,14 +2,15 @@
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { ApiError } from '@/lib/api-client';
+import { completeLetterContent } from '@/lib/workspace/complete-content';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import { fetchServerDocument, fetchWorkspaceDocumentById } from '@/lib/workspace/documents-repo';
 import { serverUpdatedAtOf, UNKNOWN_SERVER_VERSION } from '@/lib/workspace/local-edits';
-import { createDefaultCoverLetterContent, toCoverLetterDetail } from '@/lib/workspace/seed-data';
+import { createDefaultCoverLetterContent, documentTypeOf, toCoverLetterDetail } from '@/lib/workspace/seed-data';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
-import { completeContent, DEFAULT_LETTER_DESIGN, withContent } from './letter-content';
+import { DEFAULT_LETTER_DESIGN, withContent } from './letter-content';
 import { letterOf, saysTheSame } from './letter-draft';
 import { clearLetterDraft, readLetterDraft, readNewLetterDrafts } from './letter-draft-store';
 import { holdLetter, releaseLetter } from './letter-lock';
@@ -46,10 +47,12 @@ export interface OpenOptions {
 }
 
 export type FoundLetter =
+  /** The id is a CV's, which must never be opened, and then saved, as a letter. */
+  | { phase: 'cv' }
   | ({ phase: 'missing' } & MissingLetter)
   | { phase: 'found'; letter: CoverLetterDetail; options: OpenOptions; isRecovered: boolean };
 
-export const complete = (letter: CoverLetterDetail) => withContent(letter, completeContent(letter.content));
+export const complete = (letter: CoverLetterDetail) => withContent(letter, completeLetterContent(letter.content));
 
 function newLetter(title: string): CoverLetterDetail {
   const now = new Date().toISOString();
@@ -101,10 +104,7 @@ export async function findLetter(urlId: string, isWanted: () => boolean): Promis
   const { owner } = missing;
   // What was read for one person is not opened, and then saved, as another's.
   const isTheirs = stored !== null && reader.access() !== 'other-account';
-  // A CV must never be opened, and then saved, as a letter. Signing in would not change that.
-  if (isTheirs && stored.docType === 'resume') {
-    return { phase: 'missing', owner, draft: null, signInHref: undefined };
-  }
+  if (isTheirs && documentTypeOf(stored) === 'resume') return { phase: 'cv' };
   const draft = takeOverLetter([urlId, movedId], owner) ?? missing.draft;
   if (isTheirs) {
     const opened = openStoredLetter(owner.scope(), stored, urlId, draft);

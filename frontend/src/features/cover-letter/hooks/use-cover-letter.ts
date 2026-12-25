@@ -148,13 +148,14 @@ export function useCoverLetter() {
       setView({ phase: 'loading' });
       const found = await findLetter(urlId, isCurrent);
       if (!found) return;
+      if (found.phase === 'cv') return router.replace(`/cv-builder?id=${encodeURIComponent(urlId)}`);
       if (found.phase === 'missing') return setView(found);
       const { letter, options, isRecovered } = found;
       if (options.documentId && options.documentId !== urlId) replaceUrlId(options.documentId);
       open(letter, options);
       if (isRecovered) notify(t('recovered'));
     })();
-  }, [urlId, attempt, close, open, notify, t]);
+  }, [urlId, attempt, close, open, notify, router, t]);
 
   /** Saving goes on when the author is back, for example after signing in in another tab. */
   const recheckAuthor = useCallback(() => {
