@@ -83,8 +83,12 @@ services:
       PAYMENT_ACCOUNT: ${PAYMENT_ACCOUNT:-}
       PAYMENT_HOLDER: ${PAYMENT_HOLDER:-}
       SEPAY_API_TOKEN: ${SEPAY_API_TOKEN:-}
+      EZCV_SALES_PAUSED: ${EZCV_SALES_PAUSED:-}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
+    # Only for this computer: everybody else comes through the frontend, which passes
+    # /api/v1 and /mcp on.
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     healthcheck:
       test: ["CMD", "ezcv", "healthcheck"]
       interval: 10s
@@ -110,6 +114,7 @@ services:
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       INTERNAL_RENDER_SECRET: ${INTERNAL_RENDER_SECRET:-}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-false}
     ports:
       - "3000:3000"
 

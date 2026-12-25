@@ -97,12 +97,12 @@ erDiagram
 | `credit_accounts` | Số dư miễn phí và đã mua của mỗi người, không bao giờ âm; đã xét tặng lượt lúc nào | Xóa |
 | `credit_entries` | Lịch sử, chỉ thêm: `kind` (`free`, `paid`), `delta`, `reason` (`trial`, `purchase`, `hold`, `return`, `grant`, `refund`), ghi chú. Tổng `delta` luôn bằng số dư | Xóa |
 | `ai_requests` | Mỗi yêu cầu AI của EzCV: loại, trạng thái (`held`, `spent`, `returned`), model, số token, chi phí tính bằng phần triệu USD. **Không có nội dung CV, câu hỏi hay câu trả lời** | Ở lại, bỏ người dùng |
-| `ai_budget_months` | Chi phí đã dùng của từng tháng (giờ Việt Nam), và đã báo chủ dự án tới mức nào (50, 80, 100%) | |
+| `ai_budget_months` | Chi phí đã dùng của từng tháng (giờ Việt Nam), và đã báo chủ dự án tới mức nào (50, 80, 100%) của ngân sách nào; đổi ngân sách thì báo lại từ đầu | |
 | `credit_orders` | Đơn mua: mã, gói, giá, số lượt, lúc trả tiền | Ở lại, bỏ người dùng |
 | `bank_transactions` | Mỗi khoản tiền vào: mã giao dịch của SePay, số tiền, nội dung, trạng thái, lý do cần xem, số lượt đã cộng, ghi chú của chủ dự án | Ở lại |
 | `trial_addresses` | Hộp thư đã được tặng lượt, chỉ lưu dạng băm có khóa | Ở lại |
 
-Trạng thái của `bank_transactions`: `credited` (tự cộng), `attention` (chờ chủ dự án), `settled` (đã xử lý bằng `grant`), `refunded`, `dismissed`. Cả bảy bảng bật RLS, không có policy và không cấp quyền cho `ezcv_user_scope`.
+Trạng thái của `bank_transactions`: `credited` (tự cộng), `attention` (chờ chủ dự án), `settled` (đã xử lý bằng `grant`, hoặc khoản chuyển thừa đã đóng bằng `dismiss`), `refunded`, `dismissed`. Cả bảy bảng bật RLS, không có policy và không cấp quyền cho `ezcv_user_scope`.
 
 ---
 
@@ -198,7 +198,7 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | Endpoint | Gửi lên | Trả về | Xác thực |
 | :--- | :--- | :--- | :--- |
 | `GET /billing/packs` | | `configured` (có AI của EzCV), `unlimited`, `selling`, `resumesAt`, `supportEmail`, `packs[]` (`id`, `priceVnd`, `credits`) | Công khai |
-| `GET /billing/credits` | | `available`, `reason` (mã lỗi, nếu chưa dùng được), `free`, `paid`, `next`, `trialExhausted`, `resumesAt`. Lần đọc đầu sau khi xác nhận email cũng là lúc tặng lượt | Đăng nhập |
+| `GET /billing/credits` | | `configured`, `unlimited`, `available`, `reason` (mã lỗi, nếu chưa dùng được), `free`, `paid`, `next`, `trialExhausted` (lượt miễn phí nghỉ tới tháng sau), `trialPending` (hôm nay mạng này đã đủ 3 người nhận, hôm khác vào lại sẽ có), `trialUsedBefore` (hộp thư đã nhận ở tài khoản khác, sẽ không có nữa), `resumesAt`. Lần đọc đầu sau khi xác nhận email cũng là lúc tặng lượt | Đăng nhập |
 | `GET /billing/history?cursor=` | | 30 dòng mỗi trang, mới nhất trước | Đăng nhập |
 | `POST /billing/orders` | `pack` (`small`, `medium`, `large`) | `201` đơn mới, `200` đơn đang mở của cùng gói | Đăng nhập, đã xác nhận email |
 | `GET /billing/orders/{id}` | | `state` (`waiting`, `expired`, `short`, `paid`), `receivedVnd`, `missingVnd`, `creditsGranted`, `refundedVnd`, `creditsRefunded`, `bank` | Chủ đơn (người khác nhận 404) |
@@ -214,19 +214,19 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | :--- | :--- | :--- |
 | `REGISTRATION_REQUIRED`, `EMAIL_NOT_VERIFIED` | 403 | Khách; tài khoản chưa xác nhận email |
 | `CREDITS_EXHAUSTED` | 402 | Hết lượt. Kèm `resumesAt` khi còn lượt miễn phí nhưng ngân sách cho lượt miễn phí của tháng đã hết |
-| `AI_PAUSED_TODAY`* | 429 | 10 lượt đã trả lại hoặc đang chạy trong ngày |
+| `AI_PAUSED_TODAY`* | 429 | Trong ngày có 10 yêu cầu đang chạy, hoặc đã được trả lại lượt mà vẫn tốn tiền AI (kể cả khi không rõ chi phí). Yêu cầu lỗi không tốn gì thì không tính |
 | `AI_BUDGET_REACHED`* | 503 | Hết ngân sách tổng của tháng |
 | `AI_NOT_CONFIGURED` | 503 | Server không có khóa Gemini hay OpenAI |
 | `AI_BUSY` | 503 | Đang có quá nhiều việc cùng lúc, thử lại sau |
 | `AI_FAILED` | 502 | AI lỗi hoặc không trả lời được; lượt được trả lại |
 | `AI_INPUT_TOO_LARGE` | 422 | Nội dung quá dài dù đã rút gọn; chưa trừ lượt |
 | `API_KEY_REQUIRED` | 422 | Chọn OpenAI hay Gemini mà không gửi khóa |
-| `SALES_CLOSED`* | 503 | Chưa mở bán (không có `resumesAt`), hoặc tạm dừng vì hết ngân sách |
+| `SALES_CLOSED`* | 503 | Chưa mở bán hoặc chủ dự án đã ngừng bán (không có `resumesAt`), hoặc tạm dừng vì hết ngân sách |
 | `PACK_UNKNOWN` | 422 | Không có gói đó |
 | `TOO_MANY_ORDERS`* | 429 | Quá 20 đơn mới trong ngày |
 | `ORDER_NOT_FOUND`, `INVALID_CURSOR` | 404, 400 | |
 | `INVALID_SIGNATURE` | 401 | Webhook sai chữ ký hoặc quá cũ |
-| `INVALID_BODY`, `PAYLOAD_TOO_LARGE` | 400 | Webhook không phải JSON, hoặc quá 64 KB |
+| `INVALID_BODY`, `PAYLOAD_TOO_LARGE` | 400 | Không đọc được nội dung webhook (đứt kết nối), hoặc quá 64 KB. Nội dung **có chữ ký đúng** mà không phải JSON thì được lưu lại cho chủ dự án xem, và trả `200` |
 | `TRANSFER_NOT_STORED` | 500 | Chưa lưu được giao dịch; SePay sẽ gửi lại |
 
 ---

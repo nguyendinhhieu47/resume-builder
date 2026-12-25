@@ -85,11 +85,11 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credi
 | `AUTO_MIGRATE` | `false` | Chỉ đặt `true` ở local để `ezcv api` tự áp migration. Staging/production luôn `false`; migration chạy qua `migrate.yml`. |
 | `DB_MAX_CONNS` / `DB_MIN_CONNS` | `3` / `0` | Giới hạn pool. Mỗi instance serverless có pool riêng, giữ số nhỏ để không vượt giới hạn của Supavisor. |
 | `DB_QUERY_EXEC_MODE` | `auto` | Với `auto`, backend tự chuyển sang `simple_protocol` khi thấy Supabase Pooler. Trên Vercel đặt tường minh `simple_protocol`. |
-| `JWT_SECRET` | key dev mặc định | **Bắt buộc** chuỗi ngẫu nhiên >= 32 ký tự ở `staging`/`production`. Frontend dùng chung giá trị này. (Tên cũ `JWT_SECRET_KEY` đã bị bỏ.) |
+| `JWT_SECRET` | key dev mặc định | **Bắt buộc** chuỗi ngẫu nhiên >= 32 ký tự ở `staging`/`production`. Frontend dùng chung giá trị này. **Đổi giá trị** thì mọi người bị đăng xuất, mã email đang chờ mất hiệu lực, và hệ thống quên những hộp thư đã nhận lượt AI miễn phí: họ đăng ký tài khoản mới là được tặng lần nữa. (Tên cũ `JWT_SECRET_KEY` đã bị bỏ.) |
 | `CRON_SECRET` | *(trống)* | Bearer secret cho `POST /api/v1/internal/jobs/maintenance`. **Bắt buộc >= 16 ký tự ở staging/production, thiếu thì app từ chối khởi động.** Ở development, để trống thì endpoint trả 503. |
 | `FRONTEND_ORIGIN` | `http://localhost:3000` | Origin công khai của site, dùng cho CORS và là giá trị mặc định của `ALLOWED_ORIGINS`/`FRONTEND_INTERNAL_URL`. |
 | `ALLOWED_ORIGINS` | = `FRONTEND_ORIGIN` | Danh sách phân tách bằng dấu phẩy cho kiểm tra CSRF Origin (chỉ áp dụng cho request dùng cookie). Request **cùng origin** (host của `Origin`/`Referer` trùng host của chính request) luôn được chấp nhận, nên URL preview `*.vercel.app` và cặp `www`/apex không cần liệt kê. Biến này **thay thế** danh sách mặc định, không mở rộng nó: liệt kê thêm mọi origin khác cần gọi API bằng cookie. |
-| `TRUST_PROXY_HEADERS` | `false` | Đặt `true` trên Vercel (**cho cả backend và frontend**) để rate limit lấy IP thật từ header của proxy, và để kiểm tra CSRF dùng `X-Forwarded-Host` làm host của request. Mặc định `false` để client không giả mạo `X-Forwarded-For`/`X-Forwarded-Host` khi chạy trực tiếp. |
+| `TRUST_PROXY_HEADERS` | `false` | Đặt `true` trên Vercel (**cho cả backend và frontend**) để rate limit lấy IP thật từ header của proxy, và để kiểm tra CSRF dùng `X-Forwarded-Host` làm host của request. Mặc định `false` để client không giả mạo `X-Real-IP`, `X-Forwarded-For`, `X-Forwarded-Host` khi chạy trực tiếp. Chạy bằng compose sau một reverse proxy: xem mục 7. |
 | `FRONTEND_INTERNAL_URL` | = `FRONTEND_ORIGIN` | Origin công khai mà backend gọi để render PDF (`/api/internal/render-pdf`). Service Go native không đọc được binding nên dùng URL công khai. |
 | `INTERNAL_RENDER_SECRET` | *(trống)* | Secret chung giữa backend và frontend cho route render PDF (so sánh constant-time). Đặt cùng giá trị ở cả hai. |
 | `VERCEL_AUTOMATION_BYPASS_SECRET` | *(trống)* | Biến hệ thống Vercel tự cấp khi bật *Protection Bypass for Automation*. Nếu có, backend gửi nó trong header `x-vercel-protection-bypass` khi gọi `FRONTEND_INTERNAL_URL`, để render PDF chạy được trên deployment có Deployment Protection (mục 6.9). Không tự đặt tay. |
@@ -97,13 +97,14 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credi
 | `OLLAMA_BASE_URL` | *(trống)* | Máy chủ Ollama của bạn, dùng khi người dùng chọn Ollama. |
 | `EZCV_AI_MODEL` | `gemini-3.5-flash-lite` | Model Gemini của AI của EzCV. Đổi model thì đổi cả hai giá dưới đây; nếu một yêu cầu có thể tốn quá 0,02 USD thì AI của EzCV tự tắt và log có lỗi `EzCV AI is off`. Khi chạy bằng OpenAI, ba biến này không có tác dụng (luôn là `gpt-4o-mini`). |
 | `EZCV_AI_INPUT_USD_PER_MTOK`, `EZCV_AI_OUTPUT_USD_PER_MTOK` | `0.30`, `2.50` | Giá USD mỗi một triệu token vào và ra, để tính ngân sách. |
-| `EZCV_AI_TRIAL_BUDGET_USD`, `EZCV_AI_TOTAL_BUDGET_USD` | `5`, `50` | Chi phí tối đa mỗi tháng (giờ Việt Nam) cho lượt miễn phí, và cho tất cả. |
-| `EZCV_AI_UNLIMITED` | `false` | `true`: mọi phiên, kể cả khách, dùng AI của EzCV không tính lượt, và không bán gì. Chỉ cho bản chạy riêng; ngân sách tổng vẫn có hiệu lực. |
+| `EZCV_AI_TRIAL_BUDGET_USD`, `EZCV_AI_TOTAL_BUDGET_USD` | `5`, `50` | Chi phí tối đa mỗi tháng (giờ Việt Nam) cho lượt miễn phí, và cho tất cả. Đặt tổng là `0` để tắt AI của EzCV (người dùng thấy nó tạm nghỉ vì hết ngân sách; muốn ẩn hẳn thì bỏ khóa AI). Mức dưới `0.02` thì không yêu cầu nào chạy được, và log lúc khởi động có cảnh báo. |
+| `EZCV_AI_UNLIMITED` | `false` | `true`: mọi phiên, kể cả khách, dùng AI của EzCV không tính lượt, và không bán gì. Chỉ cho bản chạy riêng; ngân sách tổng vẫn có hiệu lực. Bật ở `production` hoặc cùng với các biến thanh toán thì log lúc khởi động có cảnh báo. |
 | `SEPAY_WEBHOOK_SECRET` | *(trống)* | Khóa ký webhook của SePay. Đặt **cùng** ba biến `PAYMENT_*`, thiếu một cái thì app không khởi động. |
 | `PAYMENT_BANK` | *(trống)* | Tên ngân hàng theo [danh sách của vietqr.app](https://vietqr.app/banks.json), ví dụ `MBBank`. |
 | `PAYMENT_ACCOUNT` | *(trống)* | Số tài khoản nhận tiền, hoặc số tài khoản ảo nếu ngân hàng cần. |
 | `PAYMENT_HOLDER` | *(trống)* | Tên chủ tài khoản, viết hoa không dấu. |
 | `SEPAY_API_TOKEN` | *(trống)* | Tuỳ chọn: cho job maintenance tìm giao dịch bị mất thông báo. Đọc bước 10 mục 6.12 trước khi đặt. |
+| `EZCV_SALES_PAUSED` | `false` | `true`: ngừng bán. Không tạo được đơn mới, nhưng tiền của các đơn đã có vẫn được ghi và cộng lượt. Xem cuối mục 6.12. |
 | `RESEND_API_KEY` | *(trống)* | API key của Resend để gửi email tài khoản. Phải đặt **cùng** `EMAIL_FROM` (đặt một trong hai thì app không khởi động). Trống ở `development`: email, kèm mã, được **in ra log backend**. Trống ở `staging`/`production`: app vẫn chạy, ghi một cảnh báo, tắt yêu cầu xác nhận email, quên mật khẩu và đổi email. |
 | `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Domain phải đã được Resend xác minh. Sai định dạng địa chỉ thì app không khởi động. |
 | `SUPPORT_EMAIL` | *(trống)* | Địa chỉ hỗ trợ ghi trong các email báo và trang mua lượt, và là nơi chủ dự án nhận email về tiền và ngân sách. Tuỳ chọn, nhưng **bắt buộc để bán lượt**. |
@@ -119,7 +120,7 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credi
 | `COOKIE_SECURE` | `false` chỉ khi chạy `http://localhost:3000`; `true` ở staging/production để bật cookie `Secure` và `Strict-Transport-Security`. |
 | `JWT_SECRET` | Khớp với backend để Edge Proxy (`proxy.ts`) và DAL (`dal.ts`) xác thực chữ ký JWT (`HS256`, `ezcv-api`/`ezcv-web`). |
 | `INTERNAL_RENDER_SECRET` | Khớp với backend (xem trên). |
-| `TRUST_PROXY_HEADERS` | `true` trên Vercel. Server Next.js (route `/api/auth/guest`, `/api/auth/refresh`, Server Action đăng nhập/đăng ký) chỉ chuyển IP thật của người dùng sang Go API (header `X-Real-IP`, xem `frontend/src/lib/auth/security-helpers.ts`) khi biến này là `true`; nếu thiếu, mọi người dùng chung một khóa rate limit (IP của server). |
+| `TRUST_PROXY_HEADERS` | `true` trên Vercel, hoặc sau một reverse proxy (mục 7); luôn cùng giá trị với backend. Server Next.js (route `/api/auth/guest`, `/api/auth/refresh`, Server Action đăng nhập/đăng ký) chỉ chuyển IP thật của người dùng sang Go API (header `X-Real-IP`, xem `frontend/src/lib/auth/security-helpers.ts`) khi biến này là `true`; nếu thiếu, mọi người dùng chung một khóa rate limit (IP của server). |
 
 ---
 
@@ -373,7 +374,9 @@ Làm lần lượt từ trên xuống. Trước bước 7 thì chưa ai mua đư
     - Trả lại tiền cho mình, rồi thử `ezcv credits refund` (mục 6.13).
 11. **Thuế và đăng ký kinh doanh** khi bán hàng trên mạng: bạn tự kiểm tra với cơ quan thuế hoặc người làm kế toán. Tài liệu này không trả lời thay.
 
-**Muốn ngừng bán:** xóa cả bốn biến ở bước 6 rồi Redeploy. Lượt đã bán vẫn dùng được, nhưng webhook thành 404 nên tiền đến sau đó không được ghi. Hãy ngừng bán ít nhất nửa giờ sau đơn cuối, và xem sao kê.
+**Muốn ngừng bán:** đặt `EZCV_SALES_PAUSED=true` rồi Redeploy, và **giữ nguyên** bốn biến ở bước 6. Không ai tạo được đơn mới, còn webhook, job đối soát và các đơn đã có vẫn chạy: khách chuyển tiền muộn vẫn được cộng lượt. Lượt đã bán vẫn dùng được. Muốn bán lại thì xóa biến này.
+
+Chỉ xóa bốn biến ở bước 6 **sớm nhất 30 ngày sau khi ngừng bán**, vì đơn cũ nhận tiền tới 30 ngày. Xóa rồi thì webhook thành 404, và tiền đến sau đó không được ghi ở đâu cả.
 
 **Khôi phục backup cũ** cũng đưa số dư lượt về thời điểm đó: lượt mua sau bản sao lưu sẽ mất. So danh sách giao dịch trong SePay với `ezcv credits report` rồi cộng lại bằng `grant`.
 
@@ -381,7 +384,7 @@ Làm lần lượt từ trên xuống. Trước bước 7 thì chưa ai mua đư
 
 Email cho biết số tiền, lý do và mã giao dịch EzCV (dùng cho `--transaction`). Gửi email lỗi thì job maintenance gửi lại ở lần chạy sau. Email về ngân sách AI (50%, 80%, 100%) cũng do job này gửi, nên có thể muộn tới 6 giờ.
 
-Các lệnh chạy từ máy bạn, trong thư mục `backend/` của repo, với chuỗi **Session pooler `:5432`** (mục 6.4). Lệnh nào cũng in ra nó đang làm việc với database nào: đọc dòng đó trước khi tin kết quả. Đừng đặt `APP_ENV`.
+Các lệnh chạy từ máy bạn, trong thư mục `backend/` của repo, với chuỗi **Session pooler `:5432`** (mục 6.4). Lệnh nào cũng in ra nó đang làm việc với database nào (host và user): đọc dòng đó trước khi tin kết quả. Trên Supabase nhiều project dùng chung một host, nên hãy xem phần sau `postgres.` của user: đó là mã project. Đừng đặt `APP_ENV`.
 
 ```powershell
 # PowerShell
@@ -401,7 +404,7 @@ cd backend && DATABASE_DIRECT_URL='<Session pooler URI>' go run ./cmd/ezcv credi
 | `credits find --order EZCVR75CDKNU` hoặc `credits find --email lan@example.com` | Mọi khoản tiền của một đơn hay một người, ở mọi trạng thái |
 | `credits grant --email lan@example.com --credits 80 --transaction <mã> --note "ly do"` | Cộng lượt và đóng khoản tiền đó. Bỏ `--transaction` thì là tặng lượt |
 | `credits refund --transaction <mã> --note "ly do"` | Đánh dấu đã hoàn **cả khoản** và thu lại số lượt chưa dùng của nó. **Không chuyển tiền**: bạn tự chuyển trong ngân hàng |
-| `credits dismiss --transaction <mã> --note "ly do"` | Đóng một khoản không liên quan hoặc báo nhầm. Khoản đã cộng lượt thì không dùng được lệnh này |
+| `credits dismiss --transaction <mã> --note "ly do"` | Đóng một khoản không liên quan hoặc báo nhầm. Với khoản **chuyển thừa**: đóng phần thừa sau khi bạn đã xử lý xong. Khách giữ số lượt đã nhận, báo cáo vẫn tính cả khoản là tiền vào, và sau đó vẫn `refund` được |
 | `credits report --month 2026-12` | Tiền vào, lượt bán, lượt dùng, chi phí AI của tháng (bỏ `--month` là tháng này) |
 
 `--note` là bắt buộc, chỉ mình bạn đọc. Lệnh từ chối thì không đổi gì và nói cần thêm gì: `--yes` (hơn 1000 lượt, hoặc khoản tiền đã cộng lượt rồi), `--again` (vừa tặng y hệt trong 10 phút), `--other-account` (cộng cho người khác người đặt đơn).
@@ -409,13 +412,15 @@ cd backend && DATABASE_DIRECT_URL='<Session pooler URI>' go run ./cmd/ezcv credi
 | Lý do trong email | Thường làm |
 | :--- | :--- |
 | Chuyển ít hơn giá gói | Hỏi khách. Cộng số lượt tương ứng, hoặc hoàn tiền. Khách chuyển **hai lần cho đủ một gói** thì chia số lượt cho cả hai khoản, ví dụ gói 80 lượt trả bằng 50.000đ và 9.000đ: `grant --credits 68` cho khoản đầu, `--credits 12` cho khoản sau. Đừng `dismiss` khoản sau, vì báo cáo sẽ không tính nó là tiền vào |
-| Chuyển nhiều hơn giá gói | Lượt của gói đã cộng. Dễ nhất là cộng thêm lượt cho phần thừa: `grant --credits 6 --yes`. Nếu khách muốn hủy cả đơn thì `refund`. Chưa có lệnh cho việc chỉ trả lại phần thừa |
+| Chuyển nhiều hơn giá gói | Lượt của gói đã cộng. Dễ nhất là cộng thêm lượt cho phần thừa: `grant --credits 6 --yes`. Nếu bạn chuyển trả riêng phần thừa, hoặc khách không cần gì thêm, thì `dismiss` và ghi số tiền đã trả vào `--note` (báo cáo không trừ phần này). Nếu khách muốn hủy cả đơn thì `refund` |
 | Không có mã đơn | Mở SePay xem ai chuyển, tìm người mua, rồi `grant`; không tìm được thì chuyển trả lại và `refund`; tiền không phải của EzCV thì `dismiss` |
 | Đơn quá 30 ngày | `grant`, hoặc hoàn tiền rồi `refund` |
 | Tài khoản đã bị xóa | Chuyển trả lại rồi `refund`. Khách đã có tài khoản mới thì `grant` cho tài khoản đó |
 | Vào tài khoản ngân hàng khác của bạn | Tiền đã về thì `grant` |
 | Có thể là khoản đã ghi | Xem sao kê: khách chuyển hai lần thì `grant`; chỉ một lần thì `dismiss` |
 | Không đọc được | Mở giao dịch trong SePay rồi xử lý như trên |
+
+**Một trường hợp không có email:** giao dịch mà thông báo đã bị mất, chỉ job đối soát thấy (khi có `SEPAY_API_TOKEN`), nhưng dữ liệu SePay trả về không đọc được. Nó không được lưu, không có trong `credits unmatched`, và chỉ hiện ra là **lần chạy maintenance bị lỗi**: Vercel báo job trả 500, log backend có dòng `listed transfers could not be read` kèm vị trí của nó trong danh sách của SePay và phần không đọc được. Lỗi lặp lại ở mỗi lần chạy trong 3 ngày rồi tự hết, nên đừng bỏ qua: tìm giao dịch đó trong SePay và cộng lượt bằng `grant`, không kèm `--transaction`.
 
 ### 6.14 Thử mua lượt ở máy bạn, không có tiền thật
 
@@ -446,6 +451,12 @@ Trang đơn đổi thành "Đã nhận 30 lượt" trong vài giây. Thử thêm
 
 - Tên container thống nhất là `ezcv-postgres`, `ezcv-backend`, `ezcv-frontend`.
 - `compose.yml` bắt buộc khai báo `APP_ENV`, `DATABASE_URL`, `JWT_SECRET`, `FRONTEND_ORIGIN` thông qua `--env-file`.
+- **Reverse proxy phía trước compose** (Caddy, nginx...; cần cho HTTPS). Người ngoài chỉ được vào qua proxy, và proxy trỏ tới `127.0.0.1:3000`. Cổng `8080` của backend chỉ mở cho chính máy đó; Next chuyển `/api/v1` và `/mcp` sang nó. Muốn hạn mức theo địa chỉ mạng (3 tài khoản mỗi ngày nhận lượt miễn phí, số lần đăng nhập...) tính riêng từng người, làm **đủ ba việc**:
+  1. proxy **tự ghi đè** `X-Real-IP` bằng địa chỉ người gọi. nginx: `proxy_set_header X-Real-IP $remote_addr;`. Caddy: `header_up X-Real-IP {remote_host}`;
+  2. proxy giữ nguyên `Host` (nginx: `proxy_set_header Host $host;`; Caddy tự làm);
+  3. cổng `3000` không vào được từ ngoài: sửa `ports` của `frontend` trong `compose.yml` thành `"127.0.0.1:3000:3000"` (Docker mở cổng vượt qua `ufw`), rồi đặt `TRUST_PROXY_HEADERS=true`.
+
+  Next chuyển nguyên `X-Real-IP` và `X-Forwarded-For` mà nó nhận được. Vì vậy đặt `true` mà thiếu một trong ba việc thì ai cũng tự khai được địa chỉ. Không có proxy thì để `false`: khi đó mọi người dùng chung một địa chỉ (của container Next), và cả trang chung một hạn mức.
 - `staging` và `production` bắt buộc `JWT_SECRET` >= 32 ký tự, `CRON_SECRET` >= 16 ký tự và `DATABASE_URL` không trỏ về host local, nếu không `ezcv api` từ chối khởi động. `COOKIE_SECURE=true` và `JWT_SECRET` tách biệt giữa các môi trường. Migration staging/production chạy qua CI (`AUTO_MIGRATE=false`).
 - Service `migrate` của compose chạy `ezcv migrate up`, lệnh này chỉ đọc `APP_ENV`, `DATABASE_URL`, `DATABASE_DIRECT_URL` (vẫn từ chối `DATABASE_URL` local ở staging/production) và không cần secret của API; `ezcv healthcheck` chỉ đọc `PORT`. Vì vậy `docker compose --env-file .env.production up` không còn dừng ở bước migrate khi kiểm tra `CRON_SECRET`; container `backend` vẫn cần đủ `JWT_SECRET` và `CRON_SECRET`.
 

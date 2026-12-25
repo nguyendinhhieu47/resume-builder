@@ -86,10 +86,10 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 11. **Máy chủ chưa cấu hình email** (staging/production thiếu `RESEND_API_KEY`): không đòi xác nhận, không hiện dòng nhắc; màn quên mật khẩu và đổi email báo là máy chủ chưa bật email.
 12. **Lượt dùng AI của EzCV**: EzCV miễn phí; thứ duy nhất thu tiền là lượt dùng AI của EzCV.
    - **Một lượt = một yêu cầu**: một tin nhắn trong khung trò chuyện, một thư xin việc, hoặc một lần nhận xét CV. AI đề xuất nhiều hay ít chỗ sửa cũng là một lượt.
-   - **Miễn phí 3 lượt**, một lần cho mỗi hộp thư, có sau khi xác nhận email. Lượt miễn phí được dùng trước lượt đã mua. Mỗi địa chỉ mạng chỉ có 3 tài khoản mỗi ngày nhận được. Xóa tài khoản rồi đăng ký lại cùng hộp thư thì không được tặng nữa.
+   - **Miễn phí 3 lượt**, một lần cho mỗi hộp thư, có sau khi xác nhận email. Lượt miễn phí được dùng trước lượt đã mua. Mỗi địa chỉ mạng chỉ có 3 tài khoản mỗi ngày nhận được; người đến sau được báo quay lại hôm khác. Xóa tài khoản rồi đăng ký lại cùng hộp thư thì không được tặng nữa.
    - **Ba gói**: Nhỏ 25.000đ / 30 lượt, Vừa 59.000đ / 80 lượt, Lớn 99.000đ / 150 lượt. Lượt không hết hạn, không tự gia hạn.
    - **Trả lại lượt** khi AI lỗi, hoặc người dùng bấm Dừng khi chưa có câu trả lời nào. Khi AI đã bắt đầu trả lời thì lượt được tính.
-   - Một tài khoản có **10 lượt được trả lại trong ngày** thì AI của EzCV nghỉ với tài khoản đó tới 0 giờ hôm sau. Số lượt vẫn giữ nguyên.
+   - Một tài khoản có **10 lượt được trả lại trong ngày** thì AI của EzCV nghỉ với tài khoản đó tới 0 giờ hôm sau. Số lượt vẫn giữ nguyên. Lần nào dịch vụ AI lỗi mà không tốn tiền thì không tính, để người mua không bị khóa vì sự cố.
    - **Ngân sách tháng của chủ dự án** (giờ Việt Nam): hết phần cho lượt miễn phí thì chỉ lượt miễn phí nghỉ; hết ngân sách tổng thì AI của EzCV và việc bán lượt cùng nghỉ tới đầu tháng sau.
    - **Khách (Guest)** không dùng AI của EzCV; mặc định của họ là gợi ý theo mẫu.
 13. **Tiền chuyển khoản**: đủ tiền là cộng lượt, kể cả tiền đến sau 30 phút chờ của trang. Chuyển hai lần cùng một mã thì cộng hai lần. Chuyển **thiếu** thì chưa cộng, và các lần chuyển thiếu không tự cộng lại với nhau. Khoản nào hệ thống không tự xử lý được thì chủ dự án nhận email (`docs/05`, mục 6.13).
