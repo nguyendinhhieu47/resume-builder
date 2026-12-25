@@ -13,6 +13,8 @@ import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { DEFAULT_LETTER_DESIGN, withContent } from './letter-content';
 import { letterOf, saysTheSame } from './letter-draft';
+import { letterDrafts } from './letter-drafts';
+import { lettersWithJobPost, moveJobPost } from './letter-job-post';
 import { clearLetterDraft, readLetterDraft, readNewLetterDrafts } from './letter-draft-store';
 import { holdLetter, releaseLetter } from './letter-lock';
 import { createLetterSaver } from './letter-persistence';
@@ -59,10 +61,10 @@ export type FoundLetter =
 
 export const complete = (letter: CoverLetterDetail) => withContent(letter, completeLetterContent(letter.content));
 
-function newLetter(title: string): CoverLetterDetail {
+function newLetter(title: string, id: string): CoverLetterDetail {
   const now = new Date().toISOString();
   return {
-    id: crypto.randomUUID(),
+    id,
     docType: 'cover_letter',
     title,
     slug: 'cover-letter',
@@ -78,14 +80,18 @@ function newLetter(title: string): CoverLetterDetail {
 /** The last new letter that was left unsaved and is not open in another tab, or an empty one. */
 export async function findNewLetter(title: string): Promise<{ letter: CoverLetterDetail; options: OpenOptions }> {
   const owner = createWorkOwner();
-  for (const draft of readNewLetterDrafts(owner.scope())) {
-    if (await holdLetter(draft.id)) {
-      return { letter: complete(letterOf(draft)), options: { owner, isUnsaved: draft.pending === true } };
-    }
+  const drafts = readNewLetterDrafts(owner.scope());
+  // The one the AI is writing for comes first. It, or its job post, can be all there is of a letter.
+  const ids = [...letterDrafts.newLetters(owner), ...drafts.map((draft) => draft.id), ...lettersWithJobPost(owner.scope())];
+  for (const id of ids) {
+    if (!(await holdLetter(id))) continue;
+    const draft = drafts.find((item) => item.id === id);
+    const letter = draft ? complete(letterOf(draft)) : newLetter(title, id);
+    return { letter, options: { owner, isUnsaved: draft?.pending === true } };
   }
-  const letter = newLetter(title);
-  await holdLetter(letter.id);
-  return { letter, options: { owner, isUnsaved: false } };
+  const id = crypto.randomUUID();
+  await holdLetter(id);
+  return { letter: newLetter(title, id), options: { owner, isUnsaved: false } };
 }
 
 const openOptions = (owner: WorkOwner, documentId: string, opened: OpenedLetter): OpenOptions => ({
@@ -241,6 +247,7 @@ export function startLetter(
       opened.letter = { ...previous, id: record.id, slug: record.slug, createdAt: record.createdAt };
       if (opened.isOpen) screen.showSavedAs(opened.letter);
       if (isOurs) clearLetterDraft(owner.scope(), previousId, previous.id);
+      moveJobPost(owner.scope(), previousId, previous.id, record.id);
       releaseLetter(previous.id);
     }
     if (!isOurs) return;

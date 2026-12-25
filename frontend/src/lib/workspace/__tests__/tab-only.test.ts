@@ -47,6 +47,8 @@ test('closing the tab asks while it holds the only copy, also after the editor w
     const question = documentScopedKey(WORKSPACE_KEYS.chatQuestion, 'd1');
     writeScopedJson(question, { text: 'Viết lại giúp tôi', files: [] });
     assert.equal(isAsked(), expected, 'a question to the AI that came back');
+    writeScopedJson(question, { text: 'Viết lại', files: [], isTyped: true });
+    assert.equal(isAsked(), false, 'a question that was never sent');
     writeScopedJson(question, { text: ' ', files: ['cv.pdf'] });
     assert.equal(isAsked(), false, 'only the name of a file');
     browser.session.clear();

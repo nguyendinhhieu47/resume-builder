@@ -41,8 +41,11 @@ const HOLDS_UNSENT: Record<string, (value: unknown) => boolean> = {
   [WORKSPACE_KEYS.activeDraft]: (draft) => isLeft(draft as StoredDraft),
   [WORKSPACE_KEYS.coverLetterDraft]: (draft) => isLeft(draft as StoredDraft),
   [WORKSPACE_KEYS.letterUnsent]: (offered) => (offered as unknown[]).length > 0,
-  // Asked and not answered, so it is not in the chat either.
-  [WORKSPACE_KEYS.chatQuestion]: (question) => (question as { text: string }).text.trim() !== '',
+  // Asked and not answered, so it is not in the chat either. What was only typed is no reason to ask.
+  [WORKSPACE_KEYS.chatQuestion]: (question) => {
+    const { text, isTyped } = question as { text: string; isTyped?: boolean };
+    return !isTyped && text.trim() !== '';
+  },
 };
 
 /** The name of a workspace key, without its person and its document. */

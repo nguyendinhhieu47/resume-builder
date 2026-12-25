@@ -18,4 +18,3 @@ export { markDataNoticeSeen } from './lib/data-notice';
 export { isTemplate } from './lib/ai-provider';
 export { askAi, type AiAnswer } from './lib/ask-ai';
 export { requestChoice } from './lib/current-choice';
-export { useAiRequest, type AiRequest } from './hooks/use-ai-request';

@@ -10,12 +10,14 @@ import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { useIsCompactLayout } from '@/lib/use-media-query';
 
 import type { CoverLetterEditor } from '../hooks/use-cover-letter';
+import { useJobPost } from '../hooks/use-job-post';
 import { readActiveCv, useLetterActions } from '../hooks/use-letter-actions';
 import { useLetterExports } from '../hooks/use-letter-exports';
 import { withContent, withDesign } from '../lib/letter-content';
 import type { UnsentLetter } from '../lib/letter-unsent';
 import { LetterAiPanel } from './letter-ai-panel';
 import { LetterDesignPanel } from './letter-design-panel';
+import { LetterDraftNote } from './letter-draft-note';
 import { LetterForm } from './letter-form';
 import { LetterPreview } from './letter-preview';
 import { LetterTopBar } from './letter-top-bar';
@@ -43,9 +45,16 @@ export function LetterEditor({ letter, unsent, isTrashed, editor, backHref }: Le
   const isCompact = useIsCompactLayout();
   const [panelMode, setPanelMode] = useState<PanelMode>('write');
   const [isPreviewChosen, setPreviewChosen] = useState(false);
-  const [jobDescription, setJobDescription] = useState('');
+  const [jobDescription, setJobDescription] = useJobPost(editor.current);
   // Mounted in the browser only, once the letter has been read.
   const [cvTitle] = useState(() => readActiveCv()?.title);
+
+  const changeMode = (mode: Mode) => {
+    setPreviewChosen(mode === 'preview');
+    if (mode !== 'preview') setPanelMode(mode);
+    // The panel says it itself.
+    if (mode === 'ai') actions.seeFailure?.();
+  };
 
   // Wide screens show the letter beside the panel, so only narrow ones have a mode for it.
   const isPreview = isCompact && isPreviewChosen;
@@ -61,10 +70,7 @@ export function LetterEditor({ letter, unsent, isTrashed, editor, backHref }: Le
     <EditorShell
       modes={modes}
       activeMode={isPreview ? 'preview' : panelMode}
-      onModeChange={(mode) => {
-        setPreviewChosen(mode === 'preview');
-        if (mode !== 'preview') setPanelMode(mode);
-      }}
+      onModeChange={changeMode}
       modesLabel={t('mobileNavAria')}
       back={back}
       view={isPreview ? 'preview' : 'both'}
@@ -94,6 +100,7 @@ export function LetterEditor({ letter, unsent, isTrashed, editor, backHref }: Le
             />
           ) : null}
           {unsent ? <LetterUnsentNote onOpen={() => editor.openUnsent(unsent)} /> : null}
+          <LetterDraftNote actions={actions} onSeeWhy={() => changeMode('ai')} />
         </>
       }
       panel={

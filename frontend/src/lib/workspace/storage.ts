@@ -17,9 +17,11 @@ export const WORKSPACE_KEYS = {
   coverLetterDraft: 'cover_letter_draft_v1',
   /** One key per letter: unsent texts of it, each with its own `id` and `createdAt`. */
   letterUnsent: 'cover_letter_unsent_v1',
+  /** One key per letter: the job post its draft is written for, see `letter-job-post.ts`. */
+  letterJobPost: 'cover_letter_job_post_v1',
   aiSettings: 'ai_settings_v1',
   aiChatHistory: 'ai_chat_history_v1',
-  /** One key per CV: the question to the AI that came back unanswered, see `chat-draft-store.ts`. */
+  /** One key per CV: the question to the AI that is not sent or came back, see `chat-draft-store.ts`. */
   chatQuestion: 'ai_chat_question_v1',
   documentMoves: 'document_moves_v1',
 } as const;
@@ -228,8 +230,8 @@ export function moveDocumentScopedData(
   scope: WorkspaceScope = getWorkspaceScope()
 ): void {
   if (fromId === toId) return;
-  const { documentVersions, documentTargetJd, letterUnsent, chatQuestion } = WORKSPACE_KEYS;
-  for (const baseKey of [documentVersions, documentTargetJd, letterUnsent, chatQuestion]) {
+  const { documentVersions, documentTargetJd, letterUnsent, letterJobPost, chatQuestion } = WORKSPACE_KEYS;
+  for (const baseKey of [documentVersions, documentTargetJd, letterUnsent, letterJobPost, chatQuestion]) {
     const from = documentScopedKey(baseKey, fromId);
     const to = documentScopedKey(baseKey, toId);
     const raw = readScopeRaw(scope, from);

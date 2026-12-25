@@ -229,16 +229,23 @@ test('two job descriptions, two questions and two chats of CVs without an id are
     const chats = storage.WORKSPACE_KEYS.aiChatHistory;
     const question = storage.documentScopedKey(storage.WORKSPACE_KEYS.chatQuestion, 'unsaved');
     storage.writeScopedRaw(jd, 'việc của khách');
+    const letterJd = storage.documentScopedKey(storage.WORKSPACE_KEYS.letterJobPost, 'thư');
+    storage.writeScopedRaw(letterJd, 'thư của khách');
     storage.writeScopedJson(question, { text: 'khách hỏi', files: ['a.txt'] });
+    const typed = storage.documentScopedKey(storage.WORKSPACE_KEYS.chatQuestion, 'khác');
+    storage.writeScopedJson(typed, { text: 'khách gõ', files: [], isTyped: true });
     storage.writeScopedJson(chats, { mau: [{ id: 'm1' }] });
     if (hasDraft) storage.writeScopedJson(activeDraft, { id: 'mau', title: 'Khách', templateId: 't', content: cv('khách'), unsent: true, serverUpdatedAt: null });
     noteGuestChoice(true);
     server.signIn(ANN);
     storage.writeScopedRaw(jd, 'việc của Ann');
+    storage.writeScopedRaw(letterJd, 'thư của Ann');
     storage.writeScopedJson(question, { text: 'Ann hỏi', files: [] });
+    storage.writeScopedJson(typed, { text: 'Ann gõ', files: [], isTyped: true });
     storage.writeScopedJson(chats, { mau: hasDraft ? [{ id: 'm2' }] : [{ id: 'm2' }, { id: 'm1' }] });
     storage.writeScopedJson(activeDraft, { id: 'mau', title: 'Ann', content: cv('Ann'), unsent: true, serverUpdatedAt: null });
     settleGuestWork();
+    assert.equal(storage.readScopedRaw(letterJd), 'thư của Ann\n\nthư của khách');
     if (hasDraft) {
       // The guest's CV became a document, and its job description went with it.
       const [doc] = await repo.fetchWorkspaceDocuments();
@@ -248,6 +255,7 @@ test('two job descriptions, two questions and two chats of CVs without an id are
     } else {
       assert.equal(storage.readScopedRaw(jd), 'việc của Ann\n\nviệc của khách');
       assert.deepEqual(storage.readScopedJson(question, {}), { text: 'Ann hỏi\n\nkhách hỏi', files: ['a.txt'] });
+      assert.deepEqual(storage.readScopedJson(typed, {}), { text: 'Ann gõ\n\nkhách gõ', files: [], isTyped: true });
       assert.deepEqual(storage.readScopedJson(chats, {}), { mau: [{ id: 'm2' }, { id: 'm1' }] });
     }
     assert.equal(storage.readScopedJson<{ title?: string }>(activeDraft, {}).title, 'Ann');

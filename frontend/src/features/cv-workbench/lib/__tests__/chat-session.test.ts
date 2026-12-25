@@ -13,7 +13,9 @@ import { readScopeJson } from '../../../../lib/workspace/scope-storage.ts';
 import { createWorkOwner } from '../../../../lib/workspace/work-owner.ts';
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
 import { loadChat, saveChat, wasCleared } from '../chat-history-store.ts';
-import { chatSession as openChat, followChatId as followId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
+import {
+  chatSession as openChat, ChatSession, followChatId as followId, keepChats, subscribeChats, type ReplyRequest,
+} from '../chat-session.ts';
 import type { AiFailure } from '@/features/ai-credits';
 import { ChatRefusal } from '../chat-stream.ts';
 
@@ -400,7 +402,7 @@ test('files are sent with their text but not kept in the chat', async () => {
   });
 });
 
-const refusal = (code: string): AiFailure => ({ code, resumesAt: null, credit: 'none', seen: null });
+const refusal = (code: string): AiFailure => ({ code, provider: 'ezcv', resumesAt: null, credit: 'none', seen: null });
 const later = () => new Promise((resolve) => setTimeout(resolve, 30));
 
 test('a question refused before it starts goes back to the composer with its files', async () => {
@@ -438,6 +440,98 @@ test('a question refused before it starts goes back to the composer with its fil
     short.end(new ChatRefusal(refusal('AI_BUSY')));
     await third;
     assert.equal(session.getState().draft, 'ok\nlook');
+  });
+});
+
+/** The page is loaded again: what was in memory is gone. */
+const reload = (key: string) => new ChatSession(key, createWorkOwner()).getState();
+
+test('a page that goes while the answer runs keeps the question, and says that the credit is not known', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    let provider: 'ezcv' | undefined = undefined;
+    const turn = chatSession('gone').ask({
+      text: 'hỏi', attachments: [], openReply: reply.open,
+      get provider() { return provider; },
+    });
+    // Nothing was sent yet, so no credit was taken.
+    assert.deepEqual(reload('gone').messages.map(({ text, notice, credit }) => [text, notice, credit]), [
+      ['hỏi', undefined, undefined], ['', 'cut', undefined]]);
+    provider = 'ezcv';
+    reply.requests[0].onSend?.();
+    assert.deepEqual(reload('gone').messages.map(({ credit }) => credit), [undefined, 'unknown']);
+    assert.equal(chatSession('gone').getState().messages[1].notice, undefined);
+
+    // What had arrived when the page was left is there, too.
+    reply.send({ type: 'delta', delta: 'một nửa' });
+    await later();
+    keepChats();
+    assert.deepEqual(reload('gone').messages.map(({ text }) => text), ['hỏi', 'một nửa']);
+
+    reply.send({ type: 'delta', delta: ' còn lại' }, { type: 'credit', outcome: 'spent' }, { type: 'done' });
+    reply.end();
+    await turn;
+    const [, answer] = reload('gone').messages;
+    assert.deepEqual([answer.text, answer.notice, answer.stopped, answer.credit], ['một nửa còn lại', undefined, undefined, 'spent']);
+  });
+});
+
+test('an answer of another AI that the page left says nothing about credits', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const session = chatSession('gone-own');
+    const turn = session.ask({ text: 'hỏi', attachments: [], provider: 'openai', openReply: reply.open });
+    reply.requests[0].onSend?.();
+    assert.ok(!('credit' in reload('gone-own').messages[1]));
+    session.stop();
+    await turn;
+  });
+});
+
+test('a chat cleared in another tab does not come back while its last question is on the way', async () => {
+  await withBrowser('', async () => {
+    saveChat('cleared-meanwhile', [{ id: 'm1', role: 'user', text: 'cũ' }]);
+    const reply = stubReply();
+    const turn = chatSession('cleared-meanwhile').ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    saveChat('cleared-meanwhile', []);
+    reply.requests[0].onSend?.();
+    keepChats();
+    assert.deepEqual(texts('cleared-meanwhile'), []);
+    reply.end(new ChatRefusal(refusal('AI_BUSY')));
+    await turn;
+    assert.deepEqual(texts('cleared-meanwhile'), []);
+  });
+});
+
+test('a refused question goes from the chat that has another id by now', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const turn = chatSession('refused-old').ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    moveDocumentScopedData('refused-old', 'refused-new');
+    recordDocumentMoves([{ id: 'refused-old', to: 'refused-new', updatedAt: null }]);
+    assert.deepEqual(texts('refused-new'), ['hỏi', '']);
+    reply.end(new ChatRefusal(refusal('AI_BUSY')));
+    await turn;
+    assert.deepEqual(readScopeJson(getWorkspaceScope(), WORKSPACE_KEYS.aiChatHistory, {}), {});
+    assert.equal(chatSession('refused-new').getState().draft, 'hỏi');
+  });
+});
+
+test('a question that finds no room is still asked, and its refusal costs the stored chat nothing', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    saveChat('no-room', [{ id: 'm1', role: 'user', text: 'cũ' }]);
+    const session = chatSession('no-room');
+    const reply = stubReply();
+    localStorage.full = true;
+    const turn = session.ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    localStorage.full = false;
+    reply.end(new ChatRefusal(refusal('AI_BUSY')));
+    await turn;
+    assert.deepEqual([shown('no-room'), texts('no-room')], [['cũ'], ['cũ']]);
+    // Another tab goes on with it.
+    saveChat('no-room', [...loadChat('no-room'), { id: 'm2', role: 'user', text: 'thêm' }]);
+    session.refresh();
+    assert.deepEqual(shown('no-room'), ['cũ', 'thêm']);
   });
 });
 

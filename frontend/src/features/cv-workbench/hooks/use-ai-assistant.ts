@@ -15,7 +15,7 @@ import { useAiChoice, type AiChoice } from '@/features/ai-credits';
 
 import { contentForAi } from '../lib/ai-content';
 import { chatQuestion } from '../lib/chat-request';
-import { chatSession, emptyChatState, followChatId, subscribeChats } from '../lib/chat-session';
+import { chatSession, emptyChatState, followChatId, keepChats, subscribeChats } from '../lib/chat-session';
 import { useAiProposals } from './use-ai-proposals';
 import { useAuthorCheck } from './use-author-check';
 import type { UseCvBuilderReturn } from './use-cv-builder';
@@ -72,6 +72,19 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     openKey.current = docKey;
     openChat().refresh();
   }, [docKey, getOwner, openChat]);
+
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') keepChats();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', keepChats);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', keepChats);
+      keepChats();
+    };
+  }, []);
 
   const setDraft = useCallback((draft: string) => openChat().update({ draft }), [openChat]);
   const addAttachments = useCallback(

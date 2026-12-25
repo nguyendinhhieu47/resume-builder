@@ -19,7 +19,7 @@ test('a draft is built on what the person wrote, never on an earlier draft or th
   assert.equal(text(createDefaultCoverLetterContent().paragraphs), '');
 });
 
-const failure = { code: 'AI_FAILED', resumesAt: null, credit: 'returned' as const, seen: null };
+const failure = { code: 'AI_FAILED', provider: 'ezcv' as const, resumesAt: null, credit: 'returned' as const, seen: null };
 
 test('nothing changes in the letter when the AI failed or wrote nothing', () => {
   assert.equal(readDraft({ ok: false, failure }), null);

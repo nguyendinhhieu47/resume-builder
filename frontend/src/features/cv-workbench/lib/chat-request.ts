@@ -66,7 +66,7 @@ export function chatQuestion({ text, attachments, context, owner }: ChatQuestion
   let provider: AiProvider | undefined;
   let openedAt: Date | null = null;
 
-  async function* openReply({ history, signal }: ReplyRequest): AsyncGenerator<AiChatEvent> {
+  async function* openReply({ history, signal, onSend }: ReplyRequest): AsyncGenerator<AiChatEvent> {
     let choice;
     try {
       await ensureSession();
@@ -78,6 +78,7 @@ export function chatQuestion({ text, attachments, context, owner }: ChatQuestion
     }
     signal.throwIfAborted();
     provider = choice.provider;
+    onSend?.();
     const takesCredit = provider === 'ezcv';
     const seen = creditsNow().overview;
     const startedAt = Date.now();

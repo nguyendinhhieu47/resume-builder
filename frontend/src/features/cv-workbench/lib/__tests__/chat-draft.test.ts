@@ -12,10 +12,11 @@ import {
   clearAllWorkspaceClientData, documentScopedKey, getWorkspaceScope, moveDocumentScopedData, WORKSPACE_KEYS,
 } from '../../../../lib/workspace/storage.ts';
 import { createWorkOwner } from '../../../../lib/workspace/work-owner.ts';
-import { chatSession, ChatSession, followChatId } from '../chat-session.ts';
+import { chatSession, ChatSession, followChatId, keepChats } from '../chat-session.ts';
+import { loadChat, saveChat } from '../chat-history-store.ts';
 import { ChatRefusal } from '../chat-stream.ts';
 
-const refusal: AiFailure = { code: 'CREDITS_EXHAUSTED', resumesAt: null, credit: 'none', seen: null };
+const refusal: AiFailure = { code: 'CREDITS_EXHAUSTED', provider: 'ezcv', resumesAt: null, credit: 'none', seen: null };
 const file = { id: 'f1', name: 'jd.txt', size: 3, content: 'abc' };
 
 const refuse = (session: ChatSession, text: string, attachments: Array<typeof file> = [], later?: Promise<'returned'>) =>
@@ -58,18 +59,71 @@ test('a refused question is still there after a reload, as it was edited since',
   });
 });
 
-test('once sent it is not kept, and what was never sent never is', async () => {
+test('text that was never sent is still there after a reload, once typing pauses or the page is left', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withBrowser('', async () => {
+    const session = open('typed');
+    session.update({ draft: 'đang' });
+    session.update({ draft: 'đang gõ', attachments: [file] });
+    assert.equal(stored('typed'), null);
+    t.mock.timers.tick(500);
+    const next = reload('typed').getState();
+    assert.deepEqual([next.draft, next.lostFiles], ['đang gõ', ['jd.txt']]);
+    // Off to the bank's app at once.
+    session.update({ draft: 'đang gõ dở' });
+    keepChats();
+    assert.equal(reload('typed').getState().draft, 'đang gõ dở');
+    // Emptied or sent it goes at once, and no late write brings it back.
+    session.update({ draft: 'đang gõ dở dang' });
+    session.update({ draft: '', attachments: [] });
+    assert.equal(stored('typed'), null);
+    t.mock.timers.tick(500);
+    assert.equal(stored('typed'), null);
+  });
+});
+
+test('typed text takes no room from the chats when the browser is full; a returned question may', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    saveChat('other', [{ id: 'm1', role: 'user', text: 'của CV khác' }]);
+    const { setItem } = localStorage;
+    localStorage.setItem = (key, value) => {
+      const isFull = key.includes(WORKSPACE_KEYS.chatQuestion) && loadChat('other').length > 0;
+      if (isFull) throw new DOMException('full', 'QuotaExceededError');
+      setItem.call(localStorage, key, value);
+    };
+    const session = open('full');
+    session.update({ draft: 'đang gõ' });
+    keepChats();
+    assert.deepEqual([stored('full'), loadChat('other').length], [null, 1]);
+    session.update({ draft: '' });
+    await refuse(session, 'hỏi');
+    assert.equal(reload('full').getState().draft, 'hỏi');
+  });
+});
+
+test('typed text that is read again is still not a returned question', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    open('again').update({ draft: 'đang gõ' });
+    keepChats();
+    const next = reload('again');
+    saveChat('other', [{ id: 'm1', role: 'user', text: 'của CV khác' }]);
+    localStorage.full = true;
+    next.update({ draft: 'đang gõ tiếp' });
+    next.keep();
+    localStorage.full = false;
+    assert.equal(loadChat('other').length, 1);
+    assert.equal(reload('again').getState().draft, 'đang gõ');
+  });
+});
+
+test('once sent it is not kept', async () => {
   await withBrowser('', async () => {
     const session = open('sent');
-    session.update({ draft: 'đang gõ' });
-    assert.equal(stored('sent'), null);
     await refuse(session, 'hỏi');
     assert.notEqual(stored('sent'), null);
     // As the composer sends: emptied first.
     session.update({ draft: '', attachments: [] });
     await answer(session, 'hỏi');
-    assert.equal(stored('sent'), null);
-    session.update({ draft: 'câu khác' });
     assert.equal(stored('sent'), null);
   });
 });
@@ -105,8 +159,12 @@ test('it is cleared with the workspace', async () => {
   await withBrowser('', async ({ localStorage }) => {
     const session = open('wiped');
     await refuse(session, 'riêng tư');
+    const other = open('wiped-too');
+    other.update({ draft: 'riêng tư' });
     clearAllWorkspaceClientData();
     session.update({ draft: 'riêng tư' });
+    keepChats();
+    other.keep();
     const disk = Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i) ?? ''));
     assert.doesNotMatch(disk.join('\n'), /riêng tư/);
     assert.equal(open('wiped').getState().draft, '');
@@ -131,6 +189,7 @@ test('a CV without messages takes what is typed, attached and refused to its fir
     const { draft, attachments } = open('first-id').getState();
     assert.deepEqual([draft, attachments], ['đang gõ', [file]]);
     assert.equal(open('unsaved').getState().draft, '');
+    assert.equal(reload('first-id').getState().draft, 'đang gõ');
 
     await refuse(open('unsaved'), 'hỏi');
     followChatId('unsaved', 'second-id', owner);

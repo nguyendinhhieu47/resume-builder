@@ -205,12 +205,13 @@ function joinChats(mineRaw: string, theirsRaw: string): string {
   }
 }
 
-/** Two questions to the AI that came back unanswered: the person deletes what is not wanted. */
+/** Two questions to the AI that have no answer: the person deletes what is not wanted. */
 function joinQuestions(mineRaw: string, theirsRaw: string): string {
   try {
-    const [theirs, mine] = [theirsRaw, mineRaw].map((raw) => JSON.parse(raw) as { text: string; files: string[] });
+    const [theirs, mine] = [theirsRaw, mineRaw].map((raw) => JSON.parse(raw) as { text: string; files: string[]; isTyped?: boolean });
     const text = theirs.text === mine.text ? mine.text : [theirs.text, mine.text].filter(Boolean).join('\n\n');
-    return JSON.stringify({ text, files: [...new Set([...theirs.files, ...mine.files])] });
+    const files = [...new Set([...theirs.files, ...mine.files])];
+    return JSON.stringify({ text, files, isTyped: theirs.isTyped && mine.isTyped });
   } catch {
     return theirsRaw;
   }
@@ -223,7 +224,8 @@ function moveKey(scopes: Scopes, key: string): boolean {
   const theirs = readScopeRaw(scopes.to, key);
   if (theirs === null) return put(scopes, key, mine);
   if (key === WORKSPACE_KEYS.aiChatHistory) return put(scopes, key, joinChats(mine, theirs));
-  if (key.startsWith(`${WORKSPACE_KEYS.documentTargetJd}:`)) {
+  const { documentTargetJd, letterJobPost } = WORKSPACE_KEYS;
+  if ([documentTargetJd, letterJobPost].some((name) => key.startsWith(`${name}:`))) {
     // Plain texts of the person; the one that is not wanted is easy to delete.
     return put(scopes, key, mine === theirs ? mine : `${theirs}\n\n${mine}`);
   }

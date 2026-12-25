@@ -84,7 +84,7 @@ flowchart TD
    - Bộ kiểm tra XYZ nhận diện động từ hành động mạnh và con số/đơn vị đo lường ở cả **tiếng Anh, tiếng Việt, tiếng Trung (giản/phồn), tiếng Nhật và tiếng Hàn**.
    - So khớp với Job Description (kể cả JD tiếng Nhật/Trung/Hàn) để liệt kê từ khóa đã có / còn thiếu và gợi ý thêm nhanh vào CV.
 2. **Trợ lý AI & viết lại câu**:
-   - Người dùng chọn AI ở khung **Trợ lý AI**, **Kiểm tra** hoặc trang thư xin việc: **AI của EzCV** (mặc định của người đã đăng ký, mỗi yêu cầu một lượt, xem mục 10), **Gợi ý theo mẫu (không phải AI)** (mặc định của khách), hoặc **OpenAI**, **Gemini**, **Ollama** bằng khóa hay máy chủ của họ.
+   - Người dùng chọn AI ở khung **Trợ lý AI** hoặc trang thư xin việc (khung **Kiểm tra** dùng AI đang chọn, và có nút mở **Trợ lý AI** để đổi): **AI của EzCV** (mặc định của người đã đăng ký, mỗi yêu cầu một lượt, xem mục 10), **Gợi ý theo mẫu (không phải AI)** (mặc định của khách), hoặc **OpenAI**, **Gemini**, **Ollama** bằng khóa hay máy chủ của họ.
    - Khóa của chủ dự án **chỉ** dùng cho AI của EzCV. Chọn OpenAI hay Gemini mà không có khóa thì server trả `API_KEY_REQUIRED`, không lặng lẽ dùng khóa của chủ dự án.
    - AI của EzCV lỗi thì báo lỗi và trả lại lượt, không bao giờ thay bằng câu mẫu. Nhận xét CV chỉ chạy khi người dùng bấm nút.
    - Yêu cầu đi qua `/api/v1/ai/{chat,assist,review}` (cùng origin, tới thẳng Go), cần phiên đăng nhập, kể cả phiên Guest.
@@ -181,6 +181,8 @@ sequenceDiagram
 2. Nhập mã 6 số cùng mật khẩu mới. `POST /api/v1/auth/password/reset` trả lời không sớm hơn 1 giây; mọi lỗi về mã đều là một thông báo (`RESET_CODE_INVALID`).
 3. Thành công thì trong **một transaction**: đổi mật khẩu, đánh dấu email đã xác nhận, xóa refresh token, ghi `users.sessions_valid_after` (access token cũ bị từ chối), thu hồi token AI Agent, hủy lần đổi email đang chờ mã. Sau đó gửi email báo "mật khẩu đã đổi" và đưa về trang đăng nhập.
 
+Trang định đến (`redirectTo`, ví dụ gói lượt đang mua) đi theo qua đăng ký, đăng nhập và quên mật khẩu. Mỗi trang kiểm tra lại và chỉ nhận đường dẫn trong chính site này. Người đã đăng nhập mở `/login` hay `/register` được đưa thẳng tới đó.
+
 Access token sống 30 phút nhưng phiên bị cắt không phải chờ lâu vậy: kiểm tra phiên được cache tối đa **30 giây** mỗi instance. Các thao tác đổi tài khoản và tạo token AI Agent luôn hỏi thẳng database.
 
 ---
@@ -234,6 +236,8 @@ sequenceDiagram
 - Server chết giữa chừng thì lượt đang giữ quá 15 phút được trả lại khi người đó mở số dư, hoặc khi job maintenance chạy. Vì không biết AI đã tốn bao nhiêu, ngân sách vẫn tính đủ phần giữ chỗ.
 - Chỉ ghi token, chi phí và loại yêu cầu. Nội dung CV, câu hỏi và câu trả lời không được lưu ở đây và không vào log.
 - Nhiều tab: số lượt ở các tab khác tự cập nhật sau mỗi yêu cầu.
+- Rời trang khi AI đang trả lời: câu hỏi và phần đã nhận được giữ trong trình duyệt, mở lại sẽ thấy câu trả lời bị ngắt và lời nhắc xem lịch sử lượt. Bản nháp thư xong khi thư đã đóng thì chờ ở thư đó, người dùng bấm mới được chèn; tải lại trang thì mất.
+- Lượt miễn phí chỉ cấp cho 3 người mỗi ngày trên một mạng. Người thứ tư được báo quay lại vào ngày mai, không bị báo là đã hết lượt.
 
 ---
 

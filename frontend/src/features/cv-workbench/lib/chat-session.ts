@@ -5,23 +5,23 @@
  * whose the CV is: stored in that person's part of the browser, and sent only while they are here.
  */
 
-import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
+import type { AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
 import type { CreditOutcome } from '@/features/ai-credits';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
 import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
 import { registerWorkspaceCleanupHook, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 import { isSamePerson, type WorkOwner } from '../../../lib/workspace/work-owner.ts';
 import type { ChatProposal } from './ai-proposal.ts';
-import { loadReturnedQuestion, saveReturnedQuestion } from './chat-draft-store.ts';
-import { loadChat, saveChat, wasCleared, type AnswerNotice, type ChatMessage } from './chat-history-store.ts';
+import { createDraftKeeper, loadChatDraft } from './chat-draft-store.ts';
+import {
+  forgetChat, hasChat, loadChat, saveChat, wasCleared, type AnswerNotice, type ChatMessage,
+} from './chat-history-store.ts';
+import { cutOff, hasContent, historyOf, nameOnly, noticeOfError } from './chat-messages.ts';
 import { EMPTY_CHAT, type ChatState, type Question } from './chat-state.ts';
 import { ChatRefusal, type ChatNotice } from './chat-stream.ts';
 import { createChatTurns } from './chat-turns.ts';
 import { createDeltaBuffer, type DeltaBuffer } from './delta-buffer.ts';
 import { withProposal } from './with-proposal.ts';
-
-/** How many messages a question takes along. */
-const HISTORY_LENGTH = 12;
 
 export type { ChatState, Question, ReplyRequest } from './chat-state.ts';
 
@@ -31,12 +31,6 @@ const emit = () => listeners.forEach((listener) => listener());
 
 let sequence = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(sequence += 1)}`;
-
-/** What a credit is spent on. */
-const hasContent = ({ text, proposals }: ChatMessage) => text !== '' || Boolean(proposals?.length);
-
-/** Files are named in the chat; their text went with the question and would fill the storage. */
-const nameOnly = ({ id, name, size }: AiChatAttachment): AiChatAttachment => ({ id, name, size });
 
 export class ChatSession {
   key: string;
@@ -51,8 +45,7 @@ export class ChatSession {
   /** The reply that is coming in, and what it answers. */
   private runningId: string | null = null;
   private question: Question | null = null;
-  /** The composer has a question that came back, so what is in it is stored. */
-  private hasReturned = false;
+  private readonly draftKeeper;
   /** What was found out about credits of messages that were not there any more. */
   private readonly lateCredits = new Map<string, CreditOutcome>();
   private readonly turns = createChatTurns();
@@ -63,10 +56,13 @@ export class ChatSession {
     this.owner = owner;
     this.scope = owner.scope();
     this.state = { ...EMPTY_CHAT, messages: loadChat(key, this.scope) };
-    const returned = loadReturnedQuestion(key, this.scope);
-    if (!returned) return;
-    this.hasReturned = true;
-    this.state = { ...this.state, draft: returned.text, lostFiles: returned.files };
+    const typed = loadChatDraft(key, this.scope);
+    if (typed) this.state = { ...this.state, draft: typed.text, lostFiles: typed.files };
+    this.draftKeeper = createDraftKeeper(() => {
+      const { draft, attachments, lostFiles } = this.state;
+      const files = [...attachments.map(({ name }) => name), ...lostFiles];
+      return { docKey: this.key, text: draft, files, scope: this.owner.scope() };
+    }, typed);
   }
 
   getState = (): ChatState => this.state;
@@ -87,12 +83,10 @@ export class ChatSession {
 
   /** The composer has changed. What is missing of a question is not missed once it is emptied. */
   private onComposed(isEmptied = false): void {
-    const { draft, attachments, lostFiles } = this.state;
-    const names = attachments.map(({ name }) => name);
-    const missing = isEmptied ? [] : lostFiles.filter((name) => !names.includes(name));
-    this.state = { ...this.state, lostFiles: missing };
-    if (!this.hasReturned) return;
-    saveReturnedQuestion(this.key, { text: draft, files: [...names, ...missing] }, this.owner.scope());
+    const { attachments, lostFiles } = this.state;
+    const isThere = (name: string) => attachments.some((file) => file.name === name);
+    this.state = { ...this.state, lostFiles: isEmptied ? [] : lostFiles.filter((name) => !isThere(name)) };
+    this.draftKeeper.changed();
   }
 
   private setMessages(messages: ChatMessage[], store = true): void {
@@ -106,12 +100,22 @@ export class ChatSession {
     // But when there was a chat here, an empty one tells other tabs that it was cleared.
     const wasEmpty = this.state.messages.length === 0 && loadChat(this.key, this.owner.scope()).length === 0;
     if (messages.length === 0 && this.isStored && wasEmpty) return;
-    // A page that is reloaded now has a reply that was cut off.
-    const cut = (m: ChatMessage): ChatMessage => (m.id === this.runningId ? { ...m, notice: 'cut', stopped: true } : m);
+    const cut = (m: ChatMessage) => (m.id === this.runningId ? cutOff(m, this.question?.provider) : m);
     this.scope = this.owner.scope();
     this.isStored = saveChat(this.key, messages.map(cut), this.scope, this.storedAt);
     if (this.isStored) this.storedAt = null;
   }
+
+  /** The page may go now: writes down what is typed, and as much of a running reply as there is. */
+  keep(): void {
+    this.draftKeeper.flush();
+    this.buffer?.flushNow();
+    const { runningId } = this;
+    // Unless the chat was cleared in another tab since.
+    if (runningId && this.isInStorage([runningId])) this.store(this.state.messages);
+  }
+
+  private isInStorage = (ids: string[]) => loadChat(this.key, this.owner.scope()).some((m) => ids.includes(m.id));
 
   /** Changes messages and stores them at once: the CV has the change too, whatever happens next. */
   edit(change: (messages: ChatMessage[]) => ChatMessage[]): void {
@@ -155,22 +159,24 @@ export class ChatSession {
     const question: ChatMessage = { id: newId('u'), role: 'user', text: content, createdAt: now };
     if (attachments.length > 0) question.attachments = attachments.map(nameOnly);
     const id = newId('a');
-    const history = [...this.state.messages.filter((m) => m.text !== ''), question]
-      .slice(-HISTORY_LENGTH)
-      .map((m) => ({ role: m.role, content: m.text }));
+    const history = historyOf([...this.state.messages, question]);
 
     const turn = this.turns.start();
     const buffer = createDeltaBuffer((delta) => this.patchMessage(id, (m) => ({ ...m, text: m.text + delta })));
     this.buffer = buffer;
     this.runningId = id;
     this.question = asked;
-    const reply: ChatMessage = { id, role: 'assistant', text: '', createdAt: now };
-    this.update({
-      messages: [...this.state.messages, question, reply], isRunning: true, tool: null, settledId: null, refusal: null });
+    const wasStored = this.isStored;
+    const isFirst = !hasChat(this.key, this.owner.scope());
+    // Stored now: the composer has let go of the question, and the page can go while the reply runs.
+    this.edit((messages) => [...messages, question, { id, role: 'assistant', text: '', createdAt: now }]);
+    this.update({ isRunning: true, tool: null, settledId: null, refusal: null });
 
     let notice: ChatNotice | undefined = 'cut'; // Until the answer says that it is complete.
     try {
-      for await (const event of openReply({ history, signal: turn.signal })) {
+      // From here on it is known which AI it is, and a credit can be taken.
+      const onSend = () => this.keep();
+      for await (const event of openReply({ history, signal: turn.signal, onSend })) {
         if (turn.signal.aborted) break;
         if (event.type === 'done') notice = undefined;
         if (event.type === 'error') {
@@ -181,7 +187,9 @@ export class ChatSession {
       }
     } catch (error) {
       if (error instanceof ChatRefusal) {
-        if (this.turns.finish(turn)) this.takeBack([question.id, id], asked, error);
+        if (!this.turns.finish(turn)) return true;
+        this.unstore([question.id, id], isFirst, wasStored);
+        this.takeBack(asked, error);
         return true;
       }
       notice = this.noticeOfError(id, 'builtin');
@@ -194,26 +202,31 @@ export class ChatSession {
 
   private message = (id: string) => this.state.messages.find((m) => m.id === id);
 
-  /** Only the person's own AI has settings of theirs to look at. */
   private noticeOfError(id: string, provider?: AiProvider): ChatNotice {
     this.buffer?.flushNow();
-    const message = this.message(id);
-    if (message && hasContent(message)) return 'cut';
-    return provider && provider !== 'builtin' && provider !== 'ezcv' ? 'provider' : 'failed';
+    return noticeOfError(this.message(id), provider);
   }
 
-  /** The question goes back to where it was typed, before anything written since. */
-  private takeBack(ids: string[], { text, attachments }: Question, { failure, later }: ChatRefusal): void {
+  /** A refused question leaves the chat, and when it was the first there is none. */
+  private unstore(ids: string[], isFirst: boolean, wasStored: boolean): void {
     this.buffer = null;
     this.runningId = null;
     this.question = null;
-    // It is stored only when something else in the chat was changed since.
-    const isStored = loadChat(this.key, this.owner.scope()).some((m) => ids.includes(m.id));
-    this.setMessages(this.state.messages.filter((m) => !ids.includes(m.id)), isStored);
+    const isInStorage = this.isInStorage(ids);
+    const messages = this.state.messages.filter((m) => !ids.includes(m.id));
+    const isGone = isInStorage && isFirst && messages.length === 0;
+    if (isGone) forgetChat(this.key, this.owner.scope());
+    // There was no room for the question, or another tab has cleared the chat.
+    if (!isInStorage) this.isStored = wasStored;
+    this.setMessages(messages, isInStorage && !isGone);
+  }
+
+  /** The question goes back to where it was typed, before anything written since. */
+  private takeBack({ text, attachments }: Question, { failure, later }: ChatRefusal): void {
     const { draft, attachments: added } = this.state;
     // Asked again as it stands there already, from a suggestion for one.
     const isThere = draft === text || draft.startsWith(`${text}\n`);
-    this.hasReturned = true;
+    this.draftKeeper.returns();
     this.update({
       isRunning: false,
       tool: null,
@@ -273,7 +286,6 @@ export class ChatSession {
     const checking = credit && ({ credit: 'checking' } as const);
     this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true, ...checking } : m), true);
     this.update({ isRunning: false, tool: null, settledId: id });
-    if (this.isComposerEmpty() && this.state.lostFiles.length === 0) this.hasReturned = false;
     void credit?.then((outcome) => {
       // The chat may have been cleared meanwhile, also in another tab.
       this.refresh();
@@ -309,6 +321,7 @@ export class ChatSession {
    */
   drop(): void {
     this.isDropped = true;
+    this.draftKeeper.cancel();
     this.turns.stop();
     this.buffer = null;
     this.runningId = null;
@@ -319,6 +332,7 @@ export class ChatSession {
   /** Somebody else has opened a CV with this key. Tells nobody: it happens while that is drawn. */
   leave(): void {
     if (this.turns.isRunning()) this.store(this.state.messages);
+    this.draftKeeper.flush();
     this.drop();
   }
 
@@ -328,10 +342,10 @@ export class ChatSession {
 
   moveTo(key: string): void {
     this.storedAt ??= this.key;
-    if (this.hasReturned) saveReturnedQuestion(this.key, { text: '', files: [] }, this.owner.scope());
+    this.draftKeeper.leaveKey();
     this.key = key;
     this.store(this.state.messages);
-    this.onComposed();
+    this.draftKeeper.enterKey();
   }
 }
 
@@ -363,6 +377,9 @@ export function followChatId(from: string, to: string, owner: WorkOwner): void {
   sessions.set(target.key, source);
   emit();
 }
+
+/** Call it when the page may go: a phone can end it at any time once it is hidden. */
+export const keepChats = (): void => sessions.forEach((session) => session.keep());
 
 export function subscribeChats(listener: () => void): () => void {
   listeners.add(listener);

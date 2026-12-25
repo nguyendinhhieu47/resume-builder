@@ -9,7 +9,7 @@
 import type { AiChatMessage, AiProvider } from '@/contracts/ai.contract';
 import type { CreditOutcome } from '@/features/ai-credits';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
-import { readScopeJson, writeScopeRaw } from '../../../lib/workspace/scope-storage.ts';
+import { readScopeJson, removeScopeKey, writeScopeRaw } from '../../../lib/workspace/scope-storage.ts';
 import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 import type { ChatProposal } from './ai-proposal.ts';
@@ -42,6 +42,18 @@ export function loadChat(docKey: string, scope = getWorkspaceScope()): ChatMessa
   if (!Array.isArray(chat)) return [];
   // Whoever was checking left with the page.
   return chat.map((message) => (message.credit === 'checking' ? { ...message, credit: 'unknown' } : message));
+}
+
+/** Whether anything is written down for the CV, also that its chat was cleared. */
+export const hasChat = (docKey: string, scope: WorkspaceScope): boolean =>
+  resolveMigratedDocumentId(docKey) in readMap(scope);
+
+/** As if there had never been a chat. For other tabs that is not the same as an empty one. */
+export function forgetChat(docKey: string, scope: WorkspaceScope): void {
+  const { [resolveMigratedDocumentId(docKey)]: _gone, ...others } = readMap(scope);
+  void _gone;
+  if (Object.keys(others).length === 0) removeScopeKey(scope, WORKSPACE_KEYS.aiChatHistory);
+  else writeScopeRaw(scope, WORKSPACE_KEYS.aiChatHistory, JSON.stringify(others));
 }
 
 /**

@@ -28,6 +28,8 @@ export interface ChatState {
 export interface ReplyRequest {
   history: Array<{ role: 'user' | 'assistant'; content: string }>;
   signal: AbortSignal;
+  /** Called when the question is about to be sent, with the AI chosen. */
+  onSend?: () => void;
 }
 
 export interface Question {
