@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
 
   experimental: {
     agentUpgrade: 'security',
+    // Also for the rewrites above. The default of 30 s ends before a slow AI has answered.
+    proxyTimeout: 120_000,
   },
 
   images: {
