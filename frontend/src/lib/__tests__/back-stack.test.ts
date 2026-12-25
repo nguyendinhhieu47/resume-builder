@@ -40,7 +40,10 @@ function fakeHistory() {
     },
   };
 }
-const settle = () => new Promise((resolve) => setTimeout(resolve, 60));
+/** Timers of one length run in the order they were set, so a busy computer changes nothing here. */
+const settle = async () => {
+  for (let turn = 0; turn < 10; turn++) await new Promise((resolve) => setTimeout(resolve, 0));
+};
 
 let tab: ReturnType<typeof fakeHistory>;
 let stack: ReturnType<typeof createBackStack>;
