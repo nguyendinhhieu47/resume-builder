@@ -59,6 +59,8 @@ export interface ImportedCvDraft {
   detectedLanguage: AppLocale;
   warnings: string[];
   review?: ImportReview;
+  /** Languages whose level is not known: the CV needs one, so the person has to look at it. */
+  languagesWithoutLevel?: string[];
 }
 
 const UUID_PATTERN =
@@ -85,7 +87,8 @@ export function sanitizeEmail(raw?: unknown): string {
   return EMAIL_PATTERN.test(trimmed) ? trimmed : '';
 }
 
-export function mapFluency(raw: unknown): LanguageEntry['fluency'] {
+/** The level that the words say, if they say one that is known. */
+export function findFluency(raw: unknown): LanguageEntry['fluency'] | undefined {
   const s = String(raw || '').toLowerCase();
   if (
     s.includes('native') ||
@@ -139,7 +142,7 @@ export function mapFluency(raw: unknown): LanguageEntry['fluency'] {
   ) {
     return 'intermediate';
   }
-  return 'professional';
+  return ['professional', 'business', 'b2', 'ビジネス', '商务', '商務', '비즈니스'].some((word) => s.includes(word)) ? 'professional' : undefined;
 }
 
 export function detectCvLanguage(text: string): AppLocale {
@@ -365,7 +368,7 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
       return {
         id: ensureUuid(rec.id),
         language,
-        fluency: mapFluency(rec.fluency),
+        fluency: findFluency(rec.fluency) ?? 'professional',
         ...(asOptionalString(rec.certification)
           ? { certification: asOptionalString(rec.certification) }
           : {}),

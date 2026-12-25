@@ -63,9 +63,12 @@ export function ImportReviewStep({
   const sections = importSections(draft.content);
   const leftovers = leftoverLines(draft);
   const contact = [personalInfo.title, personalInfo.email, personalInfo.phone].filter(Boolean);
+  const unknownLevels = draft.languagesWithoutLevel ?? [];
   const notes = [
     draft.review?.missingContact ? 'importMissingContact' : null,
     draft.warnings.includes('low_structure') ? 'importLowStructureHint' : null,
+    draft.warnings.includes('table') ? 'importTable' : null,
+    unknownLevels.length > 0 ? 'importLanguageLevels' : null,
   ].filter((key) => key !== null);
 
   const submit = (event: FormEvent) => {
@@ -123,7 +126,7 @@ export function ImportReviewStep({
       {notes.map((key) => (
         <p key={key} className={styles.note}>
           <Info aria-hidden="true" />
-          {t(key)}
+          {t(key, { languages: unknownLevels.join(', ') })}
         </p>
       ))}
 

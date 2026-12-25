@@ -152,6 +152,8 @@
     "importLeftoversTitle": "セクションに自動分類できなかった行が {count} 件あります",
     "importKeepLeftovers": "後で整理できるよう、これらの行を要約欄に保持する",
     "importMissingContact": "氏名や連絡先を検出できませんでした — エディタで追加できます。",
+    "importLanguageLevels": "次の言語のレベルを確認できませんでした：{languages} — 履歴書では仮に「ビジネスレベル」としています。エディタで選び直してください。",
+    "importTable": "この履歴書には表が含まれているため、会社名・職位・期間が正しく振り分けられていない場合があります。エディタでご確認ください。",
     "importConfirmBtn": "インポートしてエディタを開く",
     "importImportingBtn": "インポート中...",
     "importErrorTooLarge": "ファイルサイズが 10MB の上限を超えています。",

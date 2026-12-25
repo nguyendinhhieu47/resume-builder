@@ -5,6 +5,7 @@
  */
 
 import { isDateLine } from './date-range.ts';
+import { isTableHeader } from './field-labels.ts';
 import { isPlace } from './line-kind.ts';
 import { textOfRow, toRows, type PositionedPdfSpan, type Row } from './pdf-rows.ts';
 import { detectHeading } from './section-headings.ts';
@@ -47,8 +48,10 @@ function isOnlyBeside(rows: readonly Row[], others: readonly Row[]): boolean {
 
 function areColumns(left: readonly PositionedPdfSpan[], right: readonly PositionedPdfSpan[]): boolean {
   const total = left.length + right.length;
-  if (total < 10 || Math.min(left.length, right.length) < total * 0.2) return false;
+  if (total < 10) return false;
   const [a, b] = [toRows(left), toRows(right)];
+  // Few lines beside many are a column only when both have sections of their own.
+  if (Math.min(left.length, right.length) < total * 0.2 && !(a.some(isHeading) && b.some(isHeading))) return false;
   return a.length >= MIN_ROWS && b.length >= MIN_ROWS && !isOnlyBeside(a, b) && !isOnlyBeside(b, a);
 }
 
@@ -113,6 +116,8 @@ function orderColumns(header: readonly Row[], left: readonly Row[], right: reado
 /** The lines of a page in the order they are read. The whole page is tried first, then less and less of it. */
 export function readInOrder(spans: readonly PositionedPdfSpan[], pageWidth: number, pageHeight: number): string[] {
   const rows = toRows(spans);
+  // The cells of a table over the whole page are read row by row.
+  if (rows.some((row) => isTableHeader(textOfRow(row)))) return toLines(rows);
   for (let from = 0; from < rows.length && rows[0][0].y - rows[from][0].y <= pageHeight * MAX_HEADER; from++) {
     const below = rows.slice(from).flat();
     for (const x of emptyStrips(below, pageWidth)) {
