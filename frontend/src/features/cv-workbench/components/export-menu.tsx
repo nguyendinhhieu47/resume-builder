@@ -11,7 +11,7 @@ import { snackbars } from '@/components/snackbar';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 
-import { downloadTypstPdf, exportCvJson, exportCvMarkdown, exportCvWordDoc } from '../lib/export-utils';
+import { downloadCvPdf, exportCvJson, exportCvMarkdown, exportCvWordDoc } from '../lib/export-utils';
 import styles from './export-menu.module.css';
 
 export interface CvExports {
@@ -31,7 +31,7 @@ export function useCvExports(cv: CvDetail): CvExports {
   const downloadPdf = async () => {
     setPdfLoading(true);
     try {
-      await downloadTypstPdf(cv, labels);
+      await downloadCvPdf(cv, labels);
     } catch (error) {
       console.error('[CvExports] The PDF could not be made:', error);
       snackbars.add({ text: t('pdfFallbackToast'), closeLabel: t('close') });

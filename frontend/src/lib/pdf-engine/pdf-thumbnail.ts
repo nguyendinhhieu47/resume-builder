@@ -2,8 +2,8 @@
 
 /**
  * @file pdf-thumbnail.ts
- * @description Renders real first-page PDF thumbnails for both CV templates and saved
- * workspace documents (Resumes & Cover Letters) via `@formepdf/core` WASM + `pdfjs-dist`,
+ * @description Renders real first-page PDF thumbnails for saved workspace documents
+ * (Resumes & Cover Letters) via `@formepdf/core` WASM + `pdfjs-dist`,
  * queued sequentially during idle frames and cached in memory.
  */
 
@@ -12,12 +12,13 @@ import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-le
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage } from '@/i18n/locales';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
+import { downloadFile } from '@/lib/download-file';
 import { loadPdfJs } from '@/lib/load-pdfjs';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
 import { registerWorkspaceCleanupHook } from '@/lib/workspace/storage';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import { generateCoverLetterPdfBlob } from './cover-letter-pdf-document';
-import { generateResumePdfBlob, type ResumePdfLabels } from './resume-pdf-document';
+import { generateResumePdfBlob } from './resume-pdf-document';
 
 const THUMB_WIDTH = 380;
 
@@ -170,72 +171,7 @@ export async function downloadStoredDocumentPdf(
   uiLocale: string
 ): Promise<void> {
   const blob = await generateStoredDocumentPdfBlob(doc, uiLocale);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `${doc.slug || 'document'}.pdf`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-export function useLiveTemplateThumbnail(
-  cv: CvDetail,
-  templateId: string,
-  labels?: ResumePdfLabels,
-  enabled: boolean = true
-): { dataUrl: string | null; loading: boolean } {
-  const hash = fnv1aHash({ design: cv.designConfig, content: cv.content, labels });
-  const cacheKey = `${templateId}:${hash}`;
-  const [rendered, setRendered] = useState<{ key: string; url: string } | null>(() => {
-    const hit = thumbnailCache.get(cacheKey);
-    return hit ? { key: cacheKey, url: hit } : null;
-  });
-  const [loading, setLoading] = useState<boolean>(false);
-
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    const cached = thumbnailCache.get(cacheKey);
-    if (cached) {
-      const raf = requestAnimationFrame(() => {
-        if (!cancelled) {
-          setRendered({ key: cacheKey, url: cached });
-          setLoading(false);
-        }
-      });
-      return () => {
-        cancelled = true;
-        cancelAnimationFrame(raf);
-      };
-    }
-
-    const timer = window.setTimeout(() => {
-      setLoading(true);
-      renderBlobFirstPageDataUrl(cacheKey, () =>
-        generateResumePdfBlob({ ...cv, templateId }, labels)
-      )
-        .then((url) => {
-          if (!cancelled) {
-            setRendered({ key: cacheKey, url });
-            setLoading(false);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) setLoading(false);
-        });
-    }, 60);
-
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [cacheKey, cv, templateId, labels, enabled]);
-
-  const dataUrl =
-    thumbnailCache.get(cacheKey) ?? (rendered?.key === cacheKey ? rendered.url : null);
-  return { dataUrl, loading };
+  downloadFile(blob, `${doc.slug || 'document'}.pdf`);
 }
 
 export function useDocumentThumbnail(

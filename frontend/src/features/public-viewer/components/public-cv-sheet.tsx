@@ -5,7 +5,7 @@ import { useLocale } from 'next-intl';
 
 // Not from the feature's index: that would bring the whole editor to this public page.
 import { A4CanvasPreview } from '@/features/cv-workbench/components/canvas/a4-canvas-preview';
-import { downloadTypstPdf } from '@/features/cv-workbench/lib/export-utils';
+import { downloadCvPdf } from '@/features/cv-workbench/lib/export-utils';
 import { SAMPLE_CV_DATA } from '@/features/cv-workbench/lib/sample-data';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
@@ -27,7 +27,7 @@ export function PublicCvSheet({ doc, ...frame }: SheetProps & { doc: StoredDocum
       title={cv.title}
       views={cv.viewCount ?? 0}
       // The same words as the preview, so the file is what the reader saw.
-      download={() => downloadTypstPdf(cv, cvPdfLabels(cv, locale))}
+      download={() => downloadCvPdf(cv, cvPdfLabels(cv, locale))}
       canDownload={!hasFailed}
     >
       <A4CanvasPreview builder={{ cv, zoom, setZoom }} onFailedChange={setFailed} />
