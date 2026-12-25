@@ -17,6 +17,7 @@ import {
   setSharedPcMode,
 } from '@/lib/workspace-store';
 import { settleGuestWork } from '@/lib/workspace/guest-handover';
+import { watchTabOnlyWork } from '@/lib/workspace/tab-only';
 
 import { workspaceAccount, type WorkspaceAccount } from './workspace-account';
 
@@ -55,6 +56,8 @@ export function useWorkspaceSession(): WorkspaceSession {
   // Clearing the session switches the mode off and announces a session change, so it is re-read then.
   const isSharedPc = useSyncExternalStore(subscribeClientSession, isSharedPcMode, () => false);
   const [, reread] = useReducer((count: number) => count + 1, 0);
+
+  useEffect(watchTabOnlyWork, []);
 
   useEffect(() => {
     // Not settled yet when another tab signed in, or when there was no room before.
