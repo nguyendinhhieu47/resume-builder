@@ -401,7 +401,7 @@
     "asideTitle": "어느 기기에서든 내 이력서.",
     "asideSync": "자동 저장 및 동기화",
     "asideKeep": "작성 중인 이력서 그대로 유지",
-    "asideFree": "무료, 광고 없음",
+    "asideFree": "이력서 작성과 PDF 다운로드 무료",
     "loginDescription": "로그인하여 저장한 이력서를 여세요.",
     "registerDescription": "계정을 만들면 이력서를 저장하고 지원 현황을 관리하며 다른 기기에서도 열 수 있습니다."
   },
@@ -425,7 +425,7 @@
     "retry": "다시 시도",
     "backToHome": "홈으로",
     "createOwn": "내 이력서 만들기",
-    "madeWith": "EzCV로 무료로 만들었습니다.",
+    "madeWith": "EzCV로 만들었습니다. 이력서 작성과 PDF 다운로드는 무료입니다.",
     "sharedBy": "@{username}님이 공유함",
     "views": "{count, plural, other {조회 #회}}",
     "downloadPdf": "PDF 다운로드",

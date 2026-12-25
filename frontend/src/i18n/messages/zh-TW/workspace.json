@@ -401,7 +401,7 @@
     "asideTitle": "你的履歷，換台裝置登入也在。",
     "asideSync": "自動儲存並同步",
     "asideKeep": "保留做到一半的履歷",
-    "asideFree": "免費，無廣告",
+    "asideFree": "免費製作履歷並下載 PDF",
     "loginDescription": "登入後開啟已儲存的履歷。",
     "registerDescription": "建立帳號，儲存履歷、追蹤應徵，並在其他裝置上開啟。"
   },
@@ -425,7 +425,7 @@
     "retry": "再試一次",
     "backToHome": "返回首頁",
     "createOwn": "建立你的履歷",
-    "madeWith": "使用 EzCV 免費製作。",
+    "madeWith": "使用 EzCV 製作。製作履歷和下載 PDF 免費。",
     "sharedBy": "由 @{username} 分享",
     "views": "{count, plural, other {# 次瀏覽}}",
     "downloadPdf": "下載 PDF",

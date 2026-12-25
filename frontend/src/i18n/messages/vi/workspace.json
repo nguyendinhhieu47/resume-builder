@@ -401,7 +401,7 @@
     "asideTitle": "CV của bạn, mở ở máy nào cũng có.",
     "asideSync": "Tự lưu và đồng bộ",
     "asideKeep": "Giữ nguyên CV đang làm dở",
-    "asideFree": "Miễn phí, không quảng cáo",
+    "asideFree": "Tạo CV và tải PDF miễn phí",
     "loginDescription": "Đăng nhập để mở lại các CV đã lưu.",
     "registerDescription": "Tạo tài khoản để lưu CV, theo dõi ứng tuyển và mở trên máy khác."
   },
@@ -425,7 +425,7 @@
     "retry": "Thử lại",
     "backToHome": "Về trang chủ",
     "createOwn": "Tạo CV của bạn",
-    "madeWith": "Làm bằng EzCV, miễn phí.",
+    "madeWith": "Làm bằng EzCV. Tạo CV và tải PDF miễn phí.",
     "sharedBy": "Chia sẻ bởi @{username}",
     "views": "{count, plural, other {# lượt xem}}",
     "downloadPdf": "Tải PDF",

@@ -86,8 +86,8 @@
     "current": "语言：{language}"
   },
   "metadata": {
-    "homeTitle": "EzCV — 免费 ATS 简历编辑器与优化工具",
-    "homeDesc": "制作符合哈佛及企业 ATS 标准的清晰简历，实时匹配职位描述并导出高清 PDF。免费、开源、注重隐私。",
+    "homeTitle": "EzCV — 免费制作 ATS 简历并下载 PDF",
+    "homeDesc": "制作符合哈佛及企业 ATS 标准的清晰简历，实时匹配职位描述并导出高清 PDF。制作简历和下载 PDF 免费。开源、注重隐私。",
     "templatesTitle": "简历模板库",
     "templatesDesc": "浏览精选单栏与双栏专业简历模板，清晰易读并支持即时 PDF 导出。",
     "blogTitle": "简历写作指南",

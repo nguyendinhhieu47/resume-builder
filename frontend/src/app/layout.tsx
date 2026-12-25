@@ -38,10 +38,10 @@ import { THEME_BOOTSTRAP_SCRIPT } from '@/lib/theme-bootstrap';
 export const metadata: Metadata = {
   title: {
     template: '%s | EzCV',
-    default: 'EzCV — Free Resume Builder & Job Match Tool by Kassa',
+    default: 'EzCV — Build an ATS CV and download the PDF for free',
   },
   description:
-    'Build clean, easy-to-read resumes and cover letters, compare them with job descriptions, and download print-ready PDFs. Free, open-source, and private.',
+    'Build clean, easy-to-read resumes and cover letters, compare them with job descriptions, and download print-ready PDFs. Building a CV and downloading the PDF are free. Open-source and private.',
   robots: {
     index: true,
     follow: true,
