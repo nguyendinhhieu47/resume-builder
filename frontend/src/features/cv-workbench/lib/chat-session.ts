@@ -7,7 +7,7 @@
 
 import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
-import { registerWorkspaceCleanupHook } from '../../../lib/workspace/storage.ts';
+import { registerWorkspaceCleanupHook, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 import type { WorkOwner } from '../../../lib/workspace/work-owner.ts';
 import type { ChatProposal } from './ai-proposal.ts';
 import { loadChat, saveChat, type ChatMessage } from './chat-history-store.ts';
@@ -63,6 +63,8 @@ export class ChatSession {
   key: string;
   readonly owner: WorkOwner;
   private state: ChatState;
+  /** Where it was read or written last. */
+  private scope: WorkspaceScope;
   private isStored = true;
   /** Where the stored copy still is, when the chat could not be stored under its new key. */
   private storedAt: string | null = null;
@@ -75,7 +77,8 @@ export class ChatSession {
   constructor(key: string, owner: WorkOwner) {
     this.key = key;
     this.owner = owner;
-    this.state = { ...EMPTY, messages: loadChat(key, owner.scope()) };
+    this.scope = owner.scope();
+    this.state = { ...EMPTY, messages: loadChat(key, this.scope) };
   }
 
   /** Whether `owner`, who has the CV open, is the person of this chat. */
@@ -104,7 +107,8 @@ export class ChatSession {
     if (messages.length === 0 && this.isStored && loadChat(this.key, this.owner.scope()).length === 0) return;
     // A page that is reloaded now has a reply that was cut off.
     const cut = (m: ChatMessage): ChatMessage => (m.id === this.runningId ? { ...m, notice: 'cut', stopped: true } : m);
-    this.isStored = saveChat(this.key, messages.map(cut), this.owner.scope(), this.storedAt);
+    this.scope = this.owner.scope();
+    this.isStored = saveChat(this.key, messages.map(cut), this.scope, this.storedAt);
     if (this.isStored) this.storedAt = null;
   }
 
@@ -121,8 +125,15 @@ export class ChatSession {
   /** Takes over what another tab stored, unless this tab holds something newer. */
   refresh(): void {
     if (this.turns.isRunning() || !this.isStored || this.state.applying.length > 0) return;
-    const stored = loadChat(this.key, this.owner.scope());
-    if (JSON.stringify(stored) !== JSON.stringify(this.state.messages)) this.update({ messages: stored });
+    const scope = this.owner.scope();
+    const { messages } = this.state;
+    let stored = loadChat(this.key, scope);
+    if (scope.prefix !== this.scope.prefix || scope.storage !== this.scope.storage) {
+      // The guest's work was kept in an account: what this tab has may not have got there.
+      stored = [...stored.filter(({ id }) => !messages.some((m) => m.id === id)), ...messages];
+      this.scope = scope;
+    }
+    if (JSON.stringify(stored) !== JSON.stringify(messages)) this.update({ messages: stored });
   }
 
   /** Resolves to false when the question was not sent: it was empty, a reply is still running, or its author is not here. */

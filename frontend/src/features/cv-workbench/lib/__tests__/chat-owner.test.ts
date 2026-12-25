@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test, { beforeEach, type TestContext } from 'node:test';
 
 import type { AiChatEvent } from '@/contracts/ai.contract';
-import { limitRoom, resolveSourceImports, skipRetryPauses, stubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
+import { limitRoom, memoryStorage, resolveSourceImports, skipRetryPauses, stubBrowser } from '../../../../lib/workspace/__tests__/stub-browser.ts';
 import { stubServer } from '../../../../lib/workspace/__tests__/stub-server.ts';
 
 resolveSourceImports();
@@ -111,6 +111,22 @@ test('a guest\'s chat goes on in the account when it is kept, and nowhere when n
     const place = kept ? ['ezcv_user:ann:ai_chat_history_v1'] : [];
     assert.deepEqual([holding('trước'), holding('nữa')], [place, place]);
   }
+});
+
+test('kept in a tab of its own: the tab that has the chat open does not lose it', async (t) => {
+  const { browser, signInElsewhere } = setUp(t, GUEST);
+  const owner = createWorkOwner();
+  const session = chatSession('cv', owner);
+  await ask(session, 'trước');
+  // Without "remember me" the account's data is in the storage of the tab that signed in.
+  const mine = browser.session;
+  browser.session = memoryStorage();
+  signInElsewhere({ id: 'ann', rememberMe: false }, true);
+  browser.session = mine;
+  await ask(session, 'sau');
+  const texts = ['trước', 'đáp trước', 'sau', 'đáp sau'];
+  assert.deepEqual(session.getState().messages.map((m) => m.text), texts);
+  assert.deepEqual(loadChat('cv').map((m) => m.text), texts);
 });
 
 test('a guest who starts anew elsewhere does not end the chat that waits for its author', async (t) => {

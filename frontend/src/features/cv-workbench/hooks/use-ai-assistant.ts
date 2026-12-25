@@ -85,8 +85,10 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const sendMessage = useCallback(
     (text: string, attachments: AiChatAttachment[] = []) => {
       const owner = getOwner();
-      if (owner.access() !== 'open') {
-        snackbars.add({ text: t('workbench.ai.notice.session'), closeLabel: t('common.workspace.close') });
+      const access = owner.access();
+      if (access !== 'open') {
+        const why = access === 'discarded' ? 'common.workspace.guestWorkDeleted' : 'workbench.ai.notice.session';
+        snackbars.add({ text: t(why), closeLabel: t('common.workspace.close') });
       }
       const { builder: open, locale: language } = latest.current;
       const choice = requestSettings(getAiSettings());
