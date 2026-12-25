@@ -233,7 +233,7 @@ test('two job descriptions and two chats of CVs without an id are both kept', as
     noteGuestChoice(true);
     server.signIn(ANN);
     storage.writeScopedRaw(jd, 'việc của Ann');
-    storage.writeScopedJson(chats, { mau: [{ id: 'm2' }] });
+    storage.writeScopedJson(chats, { mau: hasDraft ? [{ id: 'm2' }] : [{ id: 'm2' }, { id: 'm1' }] });
     storage.writeScopedJson(activeDraft, { id: 'mau', title: 'Ann', content: cv('Ann'), unsent: true, serverUpdatedAt: null });
     settleGuestWork();
     if (hasDraft) {

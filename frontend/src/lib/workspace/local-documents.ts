@@ -96,13 +96,22 @@ export function getLocalDocuments(scope: WorkspaceScope = getWorkspaceScope()): 
   return all.filter(isGuestOwnedDocument);
 }
 
-/** Returns false when the browser could not store the list. */
+/** Whether the list has an unsent text that the stored one does not have, under any id. */
+function hasNewText(docs: StoredDocumentRecord[], scope: WorkspaceScope): boolean {
+  const textOf = ({ title, templateId, designConfig, content }: StoredDocumentRecord) =>
+    JSON.stringify([title, templateId, designConfig, content]);
+  const stored = new Set(readScopeCopies(scope, WORKSPACE_KEYS.documents).flatMap(parseDocuments).map(textOf));
+  return docs.some((doc) => doc.localEdit && !stored.has(textOf(doc)));
+}
+
+/** Returns false when the browser could not store the list; the one before then stays. */
 export function saveLocalDocuments(
   docs: StoredDocumentRecord[],
   scope: WorkspaceScope = getWorkspaceScope()
 ): boolean {
   const raw = JSON.stringify(docs);
-  return writeWithSpareRoom(scope, () => writeScopeRaw(scope, WORKSPACE_KEYS.documents, raw));
+  const write = () => writeScopeRaw(scope, WORKSPACE_KEYS.documents, raw);
+  return write() || (hasNewText(docs, scope) && writeWithSpareRoom(scope, write));
 }
 
 function putLocalDocument(doc: StoredDocumentRecord, scope?: WorkspaceScope): StoredDocumentRecord {

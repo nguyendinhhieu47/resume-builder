@@ -8,7 +8,8 @@ resolveSourceImports();
 const { continueAsGuest } = await import('../../../../lib/auth/ended-session.ts');
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
 const { noteGuestChoice, settleGuestWork } = await import('../../../../lib/workspace/guest-handover.ts');
-const { createWriteLog } = await import('../document-sync.ts');
+const { findDocumentMove, recordDocumentMoves } = await import('../../../../lib/workspace/document-moves.ts');
+const { createWriteLog, documentFingerprint } = await import('../document-sync.ts');
 const { isOnlyOnPage, writeDraft } = await import('../draft-store.ts');
 const { createSaveSession } = await import('../save-session.ts');
 const { createCvSaver } = await import('../cv-saver.ts');
@@ -43,7 +44,10 @@ function builder(documentId: string | undefined) {
     writeMirror,
     scheduleMirror: () => {},
     noteServerVersion: (updatedAt) => (session.serverUpdatedAt = updatedAt),
-    followDocumentMove: () => {},
+    followDocumentMove: () => {
+      const move = session.documentId ? findDocumentMove(session.documentId) : null;
+      if (move) Object.assign(session, { documentId: move.to, serverUpdatedAt: move.updatedAt });
+    },
     adoptDocumentId: (id) => (session.documentId = id),
     markLoaded: () => {},
     hydrate: () => {},
@@ -447,6 +451,35 @@ test('another tab that stored the score is no conflict; one that changed the CV 
   writeDraft(again.session, again.writeLog, again.session.cv);
   const last = await openTab();
   assert.equal((await last.edit('đè lên')).conflict, true);
+});
+
+test('another tab gave the CV its new id and saved: this one asks which version stays', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const { edit, asked, session } = builder('id-1');
+  recordDocumentMoves([{ id: 'id-1', to: 'id-2', updatedAt: T0 }]);
+  browser.respond = (method, path) => {
+    if (!path.endsWith('/id-2')) return { status: 404, body: {} };
+    if (method === 'PATCH') return { status: 409, body: { code: 'CONFLICT_STALE_DOCUMENT' } };
+    return { status: 200, body: { ...cvOf('thẻ kia'), id: 'id-2', updatedAt: T1 } };
+  };
+  assert.equal((await edit('thẻ này')).conflict, true);
+  assert.deepEqual([asked, session.documentId], [['id-2'], 'id-2']);
+});
+
+test('a copy of what the server has does not push out the chats', (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const { writeLog, writeMirror } = builder('doc-1');
+  const chats = 'ezcv_user:ann:ai_chat_history_v1';
+  browser.local.setItem(chats, JSON.stringify({ other: [{ id: 'm', role: 'user', text: LONG }] }));
+  limitRoom(browser.local, 100);
+  const saved = cvOf('đã gửi '.repeat(100));
+  writeLog.opened(documentFingerprint(saved));
+  assert.equal(writeMirror(saved), false);
+  assert.ok(browser.local.getItem(chats));
+  assert.equal(writeMirror(cvOf('chưa gửi '.repeat(100))), true);
+  assert.equal(browser.local.getItem(chats), null);
 });
 
 test('the CV the page opened is the same one as the record of the server', async (t) => {

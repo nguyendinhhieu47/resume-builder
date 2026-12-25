@@ -186,13 +186,18 @@ export function getGuestWork(guestId: string | null) {
   };
 }
 
-/** Chats per CV; of a CV both have, one after the other. */
+/** Chats per CV; of a CV both have, one after the other. A message both have is the account's. */
 function joinChats(mineRaw: string, theirsRaw: string): string {
   try {
     const joined = JSON.parse(theirsRaw) as Record<string, unknown>;
     for (const [id, chat] of Object.entries(JSON.parse(mineRaw) as Record<string, unknown>)) {
       const theirs = joined[id];
-      joined[id] = Array.isArray(theirs) && Array.isArray(chat) ? [...theirs, ...chat] : (theirs ?? chat);
+      if (!Array.isArray(theirs) || !Array.isArray(chat)) {
+        joined[id] = theirs ?? chat;
+        continue;
+      }
+      const ids = new Set((theirs as Array<{ id: string }>).map((message) => message.id));
+      joined[id] = [...theirs, ...(chat as Array<{ id: string }>).filter((message) => !ids.has(message.id))];
     }
     return JSON.stringify(joined);
   } catch {

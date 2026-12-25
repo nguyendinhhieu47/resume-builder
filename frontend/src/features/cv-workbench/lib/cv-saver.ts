@@ -163,7 +163,11 @@ export function createCvSaver(deps: CvSaverDeps) {
       if (httpStatus === null) writeLog.lost(fingerprint);
       else writeLog.refused(fingerprint);
       const stored = keepCopy();
-      if (httpStatus === 409) return resolveConflict(session.documentId ?? docId, stored);
+      if (httpStatus === 409) {
+        // Another tab may have given it another id: the version to compare with is under that.
+        deps.followDocumentMove();
+        return resolveConflict(session.documentId ?? docId, stored);
+      }
       return refused(httpStatus, stored);
     }
   };

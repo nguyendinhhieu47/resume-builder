@@ -21,9 +21,11 @@ function originalsIn(raw: string): string | null {
   return chats.length > 0 ? JSON.stringify(Object.fromEntries(chats)) : null;
 }
 
-/** Tries `write` again with fewer chats. They come back when that was of no use. */
+/**
+ * Tries `write`, which found no room, again with fewer chats. They come back when that was of no
+ * use. Only for text that is stored nowhere else: a chat can hold the last copy of an original.
+ */
 export function writeWithSpareRoom({ prefix, storage }: WorkspaceScope, write: () => boolean): boolean {
-  if (write()) return true;
   const key = prefix + WORKSPACE_KEYS.aiChatHistory;
   try {
     const chats = storage?.getItem(key);

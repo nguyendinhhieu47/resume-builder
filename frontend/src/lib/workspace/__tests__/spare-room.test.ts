@@ -12,7 +12,7 @@ const plain = (id: string) => ({ id, role: 'user', text: id.repeat(100) });
 const original = { id: 'o', proposals: [{ status: 'applied', undos: [{ before: 'y'.repeat(100) }] }] };
 const dismissed = { id: 'd', proposals: [{ status: 'rejected', undos: [{ isUndone: true, before: 'z'.repeat(100) }] }] };
 const chats = { a: [plain('p'), original], b: [plain('q'), dismissed] };
-const doc = (size: number) => [{ id: 'cv', title: 'x'.repeat(size) }] as never;
+const doc = (size: number) => [{ id: 'cv', title: 'x'.repeat(size), localEdit: { serverUpdatedAt: null } }] as never;
 
 test('chats give way to documents: plain messages first, originals last, nothing when that is no use', (t) => {
   const browser = stubBrowser(t);
@@ -32,4 +32,19 @@ test('chats give way to documents: plain messages first, originals last, nothing
   assert.deepEqual(left(400), [true, { a: [original] }]);
   assert.deepEqual(left(700), [true, null]);
   assert.deepEqual(left(5000), [false, chats]);
+});
+
+test('chats do not give way to what the server has, nor to an edit that is stored already', (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn({ id: 'ann', rememberMe: true });
+  const edit = { id: 'mine', title: 'sửa', content: { a: 1 }, localEdit: { serverUpdatedAt: 'T0' } };
+  const old = [edit, { id: 'cv', title: 'cũ' }] as never;
+  saveLocalDocuments(old);
+  browser.local.setItem(KEY, JSON.stringify(chats));
+  limitRoom(browser.local, 50);
+  assert.equal(saveLocalDocuments([edit, { id: 'cv', title: 'x'.repeat(300) }] as never), false);
+  assert.deepEqual(getLocalDocuments(getWorkspaceScope()), old);
+  assert.deepEqual(JSON.parse(browser.local.getItem(KEY)!), chats);
+  assert.equal(saveLocalDocuments([{ ...edit, title: 'x'.repeat(300) }] as never), true);
+  assert.deepEqual(JSON.parse(browser.local.getItem(KEY)!), { a: [original] });
 });

@@ -119,7 +119,8 @@ export function writeDraft(session: SaveSession, writeLog: WriteLog, cv: CvDetai
   const scope = session.owner.scope();
   if (!keepOtherDraft(scope, draft.id)) return false;
   const raw = JSON.stringify(draft);
-  if (!writeWithSpareRoom(scope, () => writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, raw))) return false;
+  const write = () => writeScopeRaw(scope, WORKSPACE_KEYS.activeDraft, raw);
+  if (!write() && !(draft.unsent && writeWithSpareRoom(scope, write))) return false;
   if (stranded.get(scope.prefix)?.draft.id === draft.id) stranded.delete(scope.prefix);
   return true;
 }
