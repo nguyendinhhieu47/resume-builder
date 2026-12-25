@@ -30,14 +30,18 @@ function Announcer({ chat, choice }: Pick<AiAssistant, 'chat' | 'choice'>) {
     ? parseMessage(reply.text).map((line) => line.parts.map((part) => part.text).join('')).join('\n')
     : '';
   const count = reply?.proposals?.length ?? 0;
+  // In an element of its own: it is found out later, and must not have the whole answer read again.
+  const outcome = reply?.notice && countsCredits(choice.credits) ? reply.credit : undefined;
   return (
-    <div role="status" className={hidden.hidden}>
-      {chat.isRunning ? t('statusThinking') : null}
-      {reply ? `${t('fromAi')} ${words}` : null}
-      {reply?.notice ? ` ${t(`notice.${reply.notice}`)}` : null}
-      {reply?.notice && reply.credit && countsCredits(choice.credits) ? ` ${tCredits(`outcome.${reply.credit}`)}` : null}
-      {reply?.notices?.map((code) => ` ${tCredits(code === 'ANSWER_CUT' ? 'notices.answerCut' : 'notices.inputShortened')}`)}
-      {count > 0 ? ` ${t('announceProposals', { count })}` : null}
+    <div className={hidden.hidden}>
+      <div role="status">
+        {chat.isRunning ? t('statusThinking') : null}
+        {reply ? `${t('fromAi')} ${words}` : null}
+        {reply?.notice ? ` ${t(`notice.${reply.notice}`)}` : null}
+        {reply?.notices?.map((code) => ` ${tCredits(code === 'ANSWER_CUT' ? 'notices.answerCut' : 'notices.inputShortened')}`)}
+        {count > 0 ? ` ${t('announceProposals', { count })}` : null}
+      </div>
+      <div role="status">{outcome ? tCredits(`outcome.${outcome}`) : null}</div>
     </div>
   );
 }
@@ -96,7 +100,7 @@ export function ChatThread({ assistant, cv, hasJobPost }: ChatThreadProps) {
         onScroll={onScroll}
       >
         {messages.length === 0 ? (
-          <ChatStart onAsk={(prompt) => void sendMessage(prompt)} />
+          <ChatStart choice={assistant.choice} onAsk={(prompt) => void sendMessage(prompt)} />
         ) : (
           <ol className={styles.messages}>
             {messages.map((message, index) => (

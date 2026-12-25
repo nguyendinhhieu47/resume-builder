@@ -84,6 +84,44 @@ test('why it was refused is kept with the AI that refused, until the next press'
   assert.equal(store.get('cv-1', ann)?.failure, undefined);
 });
 
+test('a credit that is being looked up is settled while nobody is looking, and only for that press', async () => {
+  const { send, calls } = deferredSend();
+  const store = createReviewStore();
+  const failure = { code: 'OFFLINE', resumesAt: null, credit: 'checking' as const, seen: null };
+  const ezcv: ReviewInput = { ...input, provider: 'ezcv' };
+  let found: (credit: 'returned') => void = () => {};
+  const refused = () => new ReviewRefusal(failure, new Promise((resolve) => (found = resolve)));
+  store.run('cv-1', ann, ezcv, send);
+  calls[0].reject(refused());
+  await settled();
+  assert.equal(store.get('cv-1', ann)?.failure?.credit, 'checking');
+  found('returned');
+  await settled();
+  assert.deepEqual(store.get('cv-1', ann), { isRunning: false, hasFailed: true, failure: { ...failure, provider: 'ezcv', credit: 'returned' } });
+
+  store.run('cv-1', ann, ezcv, send);
+  calls[1].reject(refused());
+  await settled();
+  store.run('cv-1', ann, ezcv, send);
+  found('returned');
+  await settled();
+  assert.deepEqual([store.get('cv-1', ann)?.isRunning, store.get('cv-1', ann)?.failure], [true, undefined]);
+});
+
+test('an answer that is not a review says what became of its credit', async () => {
+  for (const [answer, credit] of [[{ credit: 'spent' }, 'spent'], [{ credit: 'returned' }, 'returned'], [null, 'unknown']] as const) {
+    const store = createReviewStore();
+    store.run('cv-1', ann, { ...input, provider: 'ezcv' }, async () => answer);
+    await settled();
+    const entry = store.get('cv-1', ann);
+    assert.deepEqual([entry?.hasFailed, entry?.failure?.code, entry?.failure?.credit], [true, 'UNEXPECTED_ANSWER', credit]);
+  }
+  const own = createReviewStore();
+  own.run('cv-1', ann, input, async () => ({}));
+  await settled();
+  assert.equal(own.get('cv-1', ann)?.failure?.credit, undefined);
+});
+
 test('an answer that arrives after signing out is dropped', async () => {
   const { send, calls } = deferredSend();
   const store = createReviewStore();

@@ -19,6 +19,8 @@ export const WORKSPACE_KEYS = {
   letterUnsent: 'cover_letter_unsent_v1',
   aiSettings: 'ai_settings_v1',
   aiChatHistory: 'ai_chat_history_v1',
+  /** One key per CV: the question to the AI that came back unanswered, see `chat-draft-store.ts`. */
+  chatQuestion: 'ai_chat_question_v1',
   documentMoves: 'document_moves_v1',
 } as const;
 
@@ -215,8 +217,8 @@ export function joinLists(fromRaw: string, toRaw: string): string {
 
 /**
  * A document got another id (first save, guest import): what `scope` keeps for it follows.
- * Where both ids hold data, versions and chats are joined, and the job description of the id
- * that is moved wins: an open editor kept writing there. `serverUpdatedAt` is the server version
+ * Where both ids hold data, versions and chats are joined; of the job description and the question
+ * that came back, the one of the id that is moved wins: an open editor kept writing there. `serverUpdatedAt` is the server version
  * the document became.
  */
 export function moveDocumentScopedData(
@@ -226,14 +228,14 @@ export function moveDocumentScopedData(
   scope: WorkspaceScope = getWorkspaceScope()
 ): void {
   if (fromId === toId) return;
-  const { documentVersions, documentTargetJd, letterUnsent } = WORKSPACE_KEYS;
-  for (const baseKey of [documentVersions, documentTargetJd, letterUnsent]) {
+  const { documentVersions, documentTargetJd, letterUnsent, chatQuestion } = WORKSPACE_KEYS;
+  for (const baseKey of [documentVersions, documentTargetJd, letterUnsent, chatQuestion]) {
     const from = documentScopedKey(baseKey, fromId);
     const to = documentScopedKey(baseKey, toId);
     const raw = readScopeRaw(scope, from);
     if (raw === null) continue;
     const present = readScopeRaw(scope, to);
-    const isList = baseKey !== documentTargetJd;
+    const isList = baseKey === documentVersions || baseKey === letterUnsent;
     const next = present !== null && isList ? joinLists(raw, present) : raw;
     // Remove first: a nearly full storage has no room for both copies.
     removeScopeKey(scope, from);

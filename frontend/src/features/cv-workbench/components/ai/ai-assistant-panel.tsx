@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Chip } from '@/components/chip';
 import { IconButton } from '@/components/icon-button';
 import { Tooltip } from '@/components/tooltip';
+import { costsCredit, CreditCost } from '@/features/ai-credits';
 
 import { useAiAssistant, type AiAssistant } from '../../hooks/use-ai-assistant';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
@@ -68,11 +69,13 @@ function ContextChips({ builder, assistant }: { builder: UseCvBuilderReturn; ass
         <Chip
           icon={<Minimize2 />}
           isDisabled={assistant.chat.isRunning}
+          aria-describedby={costsCredit(assistant.choice) ? 'chat-shorten-cost' : undefined}
           onPress={() => void assistant.sendMessage(t('promptOnePage'))}
         >
           {t('shortenPages', { count: pages })}
         </Chip>
       ) : null}
+      {pages > 1 ? <CreditCost choice={assistant.choice} id="chat-shorten-cost" className={styles.cost} /> : null}
     </div>
   );
 }

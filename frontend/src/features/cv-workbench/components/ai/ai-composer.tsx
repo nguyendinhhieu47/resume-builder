@@ -9,7 +9,7 @@ import { MenuButton } from '@/components/menu';
 import { snackbars } from '@/components/snackbar';
 import { Tooltip } from '@/components/tooltip';
 import type { AiChatAttachment, AiFocusContext } from '@/contracts/ai.contract';
-import { AiNotices, CreditBadge } from '@/features/ai-credits';
+import { AiNotices, costsCredit, CreditBadge } from '@/features/ai-credits';
 import { ProviderPicker } from '@/features/ai-provider-picker';
 
 import type { AiAssistant } from '../../hooks/use-ai-assistant';
@@ -33,6 +33,7 @@ export interface AiComposerProps {
 export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiComposerProps) {
   const t = useTranslations('workbench.ai');
   const tCommon = useTranslations('common.workspace');
+  const tCredits = useTranslations('credits');
   const uid = useId();
   const listId = `${uid}-mentions`;
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -40,7 +41,8 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
   const prompts = useQuickPrompts();
 
   const { chat, choice, setDraft } = assistant;
-  const { draft: text, attachments, isRunning } = chat;
+  const { draft: text, attachments, lostFiles, isRunning } = chat;
+  const cost = costsCredit(choice) ? tCredits('usesOne') : null;
   const [caret, setCaret] = useState(0);
   const [isFocused, setFocused] = useState(false);
   const [isDismissed, setDismissed] = useState(false);
@@ -152,6 +154,11 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
             inputRef.current?.focus();
           }}
           provider={choice.settings.provider}
+          lostFiles={lostFiles}
+          onCloseLost={() => {
+            assistant.forgetLostFiles();
+            inputRef.current?.focus();
+          }}
         />
 
         <label htmlFor={`${uid}-input`} className={hidden.hidden}>
@@ -202,7 +209,8 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
           </Tooltip>
           {chat.messages.length > 0 ? (
             <MenuButton
-              aria-label={t('promptsMenu')}
+              aria-label={cost ? `${t('promptsMenu')}. ${cost}` : t('promptsMenu')}
+              header={cost ? <p className={styles.cost}>{cost}</p> : undefined}
               placement="top start"
               trigger={
                 <IconButton aria-label={t('promptsMenu')} isDisabled={isRunning}>

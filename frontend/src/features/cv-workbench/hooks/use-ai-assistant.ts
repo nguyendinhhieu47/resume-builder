@@ -89,6 +89,8 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     [openChat],
   );
 
+  const forgetLostFiles = useCallback(() => openChat().update({ lostFiles: [] }), [openChat]);
+
   /** Resolves to false when it was not sent. */
   const sendMessage = useCallback(
     (text: string, attachments: AiChatAttachment[] = []) => {
@@ -103,11 +105,11 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
 
   const sendDraft = useCallback(() => {
     const session = openChat();
-    const { draft, attachments, isRunning } = session.getState();
+    const { draft, attachments, lostFiles, isRunning } = session.getState();
     if (isRunning || (!draft.trim() && attachments.length === 0)) return;
     session.update({ draft: '', attachments: [] });
     void sendMessage(draft, attachments).then((isSent) => {
-      if (!isSent) session.update({ draft, attachments });
+      if (!isSent) session.update({ draft, attachments, lostFiles });
     });
   }, [openChat, sendMessage]);
 
@@ -143,6 +145,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     setDraft,
     addAttachments,
     removeAttachment,
+    forgetLostFiles,
     sendMessage,
     sendDraft,
     stopGenerating,

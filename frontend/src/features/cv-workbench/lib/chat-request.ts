@@ -3,6 +3,7 @@ import {
   creditsNow,
   failureFrom,
   findChatCredit,
+  findLostCredit,
   markDataNoticeSeen,
   recheckCredits,
   refreshCredits,
@@ -10,9 +11,10 @@ import {
 } from '@/features/ai-credits';
 import { ApiError, CLIENT_API_BASE_URL, refreshClientSession } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { serverTime } from '@/lib/server-time';
 import { checkAuthor, type WorkOwner } from '@/lib/workspace/work-owner';
 
-import type { Question, ReplyRequest } from './chat-session';
+import type { Question, ReplyRequest } from './chat-state';
 import { ChatRefusal, readChatEvents } from './chat-stream';
 
 /**
@@ -49,11 +51,6 @@ async function openChat(
   return response as Response & { body: ReadableStream<Uint8Array> };
 }
 
-function serverTime(response: Response): Date | null {
-  const date = new Date(response.headers.get('Date') ?? '');
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
 interface ChatQuestion {
   text: string;
   attachments: AiChatAttachment[];
@@ -81,14 +78,18 @@ export function chatQuestion({ text, attachments, context, owner }: ChatQuestion
     provider = choice.provider;
     const takesCredit = provider === 'ezcv';
     const seen = creditsNow().overview;
+    const startedAt = Date.now();
 
     let response;
     try {
       response = await openChat({ ...context, ...choice, messages: history, attachments }, signal, owner);
     } catch (error) {
       const failure = failureFrom(error, provider, seen);
-      if (failure.credit === 'checking') recheckCredits();
-      else if (takesCredit) void refreshCredits();
+      if (failure.credit === 'checking') {
+        recheckCredits();
+        throw new ChatRefusal(failure, findLostCredit('chat', startedAt));
+      }
+      if (takesCredit) void refreshCredits();
       throw new ChatRefusal(failure);
     }
 

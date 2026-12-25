@@ -3,6 +3,7 @@
 import { Info } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
+import { Button } from '@/components/button';
 import { InputChip } from '@/components/chip';
 import type { AiChatAttachment, AiFocusContext, AiProvider } from '@/contracts/ai.contract';
 
@@ -23,6 +24,9 @@ export interface AttachmentChipsProps {
   attachments: AiChatAttachment[];
   onRemove: (id: string) => void;
   provider: AiProvider;
+  /** Names of files of a question that came back before the page was loaded again. */
+  lostFiles: readonly string[];
+  onCloseLost: () => void;
 }
 
 /** What goes along with the next question: the part of the CV it is about, and files. */
@@ -32,10 +36,13 @@ export function AttachmentChips({
   attachments,
   onRemove,
   provider,
+  lostFiles,
+  onCloseLost,
 }: AttachmentChipsProps) {
   const t = useTranslations('workbench.ai');
+  const tCommon = useTranslations('common.workspace');
   const locale = useLocale();
-  if (!focusContext && attachments.length === 0) return null;
+  if (!focusContext && attachments.length === 0 && lostFiles.length === 0) return null;
 
   const focusName = focusContext ? focusContext.label || focusContext.section : '';
   const isLong = attachments.some(({ size }) => size > READ_BYTES);
@@ -60,6 +67,15 @@ export function AttachmentChips({
           <Info aria-hidden="true" />
           {t(note)}
         </p>
+      ) : null}
+      {lostFiles.length > 0 ? (
+        <div className={styles.note}>
+          <Info aria-hidden="true" />
+          <p className={styles.lost}>{t('filesLost', { names: lostFiles.join(', ') })}</p>
+          <Button variant="text" size="s" onPress={onCloseLost}>
+            {tCommon('close')}
+          </Button>
+        </div>
       ) : null}
     </div>
   );

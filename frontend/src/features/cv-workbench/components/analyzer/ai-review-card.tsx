@@ -3,7 +3,7 @@ import { Check, Sparkles } from 'lucide-react';
 
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { AiNotices, CreditBadge, type AiChoice } from '@/features/ai-credits';
+import { AiNotices, costsCredit, CreditBadge, CreditCost, type AiChoice } from '@/features/ai-credits';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { isReviewOutdated, type ReviewEntry } from '../../lib/ai-review';
@@ -80,7 +80,7 @@ export function AiReviewCard({ builder, choice, entry, onRun }: AiReviewCardProp
       {isOutdated && !isRunning ? <p>{t('aiOutdated')}</p> : null}
       {isAiReview ? <p>{t('aiCombinedHint', { score: review.atsScore })}</p> : null}
       {new TextEncoder().encode(builder.targetJd).length > JD_BYTES_READ_BY_AI ? <p>{t('aiLongJd')}</p> : null}
-      {isEzcv && !credits.overview?.unlimited ? <p>{tCredits('usesOne')}</p> : null}
+      <CreditCost choice={choice} id="check-review-cost" />
       {review?.notices?.includes('INPUT_SHORTENED') ? <p>{tCredits('notices.inputShortened')}</p> : null}
       <AiNotices
         choice={choice}
@@ -88,7 +88,13 @@ export function AiReviewCard({ builder, choice, entry, onRun }: AiReviewCardProp
         isRunning={isRunning}
       />
       <div className={styles.actions}>
-        <Button variant="tonal" icon={<Sparkles />} isLoading={isRunning} onPress={onRun}>
+        <Button
+          variant="tonal"
+          icon={<Sparkles />}
+          isLoading={isRunning}
+          aria-describedby={costsCredit(choice) ? 'check-review-cost' : undefined}
+          onPress={onRun}
+        >
           {t(isAiReview ? 'aiRerun' : 'aiRun')}
         </Button>
         {isEzcv ? <CreditBadge overview={credits.overview} /> : null}

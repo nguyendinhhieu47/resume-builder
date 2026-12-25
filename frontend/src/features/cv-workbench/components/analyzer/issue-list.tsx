@@ -3,6 +3,8 @@ import { CircleCheck, Sparkles } from 'lucide-react';
 
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
+import { costsCredit, CreditCost, type AiChoice } from '@/features/ai-credits';
+import { cx } from '@/lib/cx';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import type { AiReviewItem } from '../../lib/ai-review';
@@ -38,13 +40,15 @@ interface IssueListProps {
   builder: UseCvBuilderReturn;
   issues: CheckIssue[];
   aiIssues: AiReviewItem[];
+  /** The AI that a press on "Fix with AI" asks. */
+  choice: AiChoice;
   /** The skill group a pressed keyword goes to. */
   groupName: string;
   onAddKeyword: (keyword: string) => void;
   onSeeKeywords: () => void;
 }
 
-export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, onSeeKeywords }: IssueListProps) {
+export function IssueList({ builder, issues, aiIssues, choice, groupName, onAddKeyword, onSeeKeywords }: IssueListProps) {
   const t = useTranslations('workbench.check');
   /** Hands a question to the AI panel, which sends it. */
   const ask = (focus: Parameters<typeof builder.askAiWithContext>[0], prompt: string) => {
@@ -109,14 +113,27 @@ export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, 
     );
   }
 
+  // Each press sends at once.
+  const cost = costsCredit(choice) ? 'check-fix-cost' : undefined;
   const fixButton = (onPress: () => void, about: string) => (
-    <Button size="s" icon={<Sparkles />} aria-label={`${t('fixWithAi')}: ${about}`} onPress={onPress}>
+    <Button
+      size="s"
+      icon={<Sparkles />}
+      aria-label={`${t('fixWithAi')}: ${about}`}
+      aria-describedby={cost}
+      onPress={onPress}
+    >
       {t('fixWithAi')}
     </Button>
   );
 
   return (
     <>
+      {fixableCount > 0 ? (
+        <CreditCost choice={choice} id="check-fix-cost" className={styles.cost}>
+          {t('fixCost')}
+        </CreditCost>
+      ) : null}
       <ul className={styles.list}>
         {issues.map((issue) => (
           <li key={issue.code}>
@@ -182,7 +199,7 @@ export function IssueList({ builder, issues, aiIssues, groupName, onAddKeyword, 
       </ul>
       {fixableCount > 1 ? (
         <div className={styles.fixAll}>
-          <Button variant="tonal" icon={<Sparkles />} aria-describedby="check-fix-all" onPress={fixAll}>
+          <Button variant="tonal" icon={<Sparkles />} aria-describedby={cx('check-fix-all', cost)} onPress={fixAll}>
             {t('fixAll', { count: fixableCount })}
           </Button>
           <p id="check-fix-all">{t('fixAllHint')}</p>

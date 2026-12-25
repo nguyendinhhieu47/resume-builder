@@ -23,7 +23,17 @@
   line-height: var(--md-sys-typescale-body-small-line-height);
 }
 
-.note svg {
+.lost {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+
+.note > svg {
   flex: none;
   width: 16px;
   height: 16px;

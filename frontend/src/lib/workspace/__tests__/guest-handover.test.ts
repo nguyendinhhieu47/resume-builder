@@ -221,18 +221,21 @@ test('a handover that fits in part makes one document of each, however often it 
   assert.deepEqual(guestKeys(browser), []);
 });
 
-test('two job descriptions and two chats of CVs without an id are both kept', async (t) => {
+test('two job descriptions, two questions and two chats of CVs without an id are both kept', async (t) => {
   for (const hasDraft of [true, false]) {
     const browser = stubBrowser(t);
     const server = stubServer(browser);
     const jd = storage.documentScopedKey(documentTargetJd, 'unsaved');
     const chats = storage.WORKSPACE_KEYS.aiChatHistory;
+    const question = storage.documentScopedKey(storage.WORKSPACE_KEYS.chatQuestion, 'unsaved');
     storage.writeScopedRaw(jd, 'việc của khách');
+    storage.writeScopedJson(question, { text: 'khách hỏi', files: ['a.txt'] });
     storage.writeScopedJson(chats, { mau: [{ id: 'm1' }] });
     if (hasDraft) storage.writeScopedJson(activeDraft, { id: 'mau', title: 'Khách', templateId: 't', content: cv('khách'), unsent: true, serverUpdatedAt: null });
     noteGuestChoice(true);
     server.signIn(ANN);
     storage.writeScopedRaw(jd, 'việc của Ann');
+    storage.writeScopedJson(question, { text: 'Ann hỏi', files: [] });
     storage.writeScopedJson(chats, { mau: hasDraft ? [{ id: 'm2' }] : [{ id: 'm2' }, { id: 'm1' }] });
     storage.writeScopedJson(activeDraft, { id: 'mau', title: 'Ann', content: cv('Ann'), unsent: true, serverUpdatedAt: null });
     settleGuestWork();
@@ -244,6 +247,7 @@ test('two job descriptions and two chats of CVs without an id are both kept', as
       assert.deepEqual(storage.readScopedJson(chats, {}), { mau: [{ id: 'm2' }], [doc.id]: [{ id: 'm1' }] });
     } else {
       assert.equal(storage.readScopedRaw(jd), 'việc của Ann\n\nviệc của khách');
+      assert.deepEqual(storage.readScopedJson(question, {}), { text: 'Ann hỏi\n\nkhách hỏi', files: ['a.txt'] });
       assert.deepEqual(storage.readScopedJson(chats, {}), { mau: [{ id: 'm2' }, { id: 'm1' }] });
     }
     assert.equal(storage.readScopedJson<{ title?: string }>(activeDraft, {}).title, 'Ann');

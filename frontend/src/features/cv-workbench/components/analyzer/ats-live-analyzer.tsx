@@ -66,6 +66,7 @@ export function AtsLiveAnalyzer({ builder }: { builder: UseCvBuilderReturn }) {
             builder={builder}
             issues={issues}
             aiIssues={aiIssues}
+            choice={choice}
             groupName={keywordAdd.groupName}
             onAddKeyword={keywordAdd.add}
             onSeeKeywords={() => setView('jd')}

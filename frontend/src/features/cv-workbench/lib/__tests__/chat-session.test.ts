@@ -439,9 +439,12 @@ test('a question stopped or cleared before its refusal does not come back', asyn
 
 test('an answer that failed says what the server did with the credit', async () => {
   await withBrowser('', async () => {
+    const proposal = { id: 'p', kind: 'patch_content' as const, toolName: 'x', summary: 's', payload: {} };
     const cases: Array<[AiChatEvent[], string, string | undefined]> = [
       [[{ type: 'credit', outcome: 'returned' }, { type: 'error', code: 'AI_FAILED' }], 'failed', 'returned'],
       [[{ type: 'delta', delta: 'dở' }, { type: 'credit', outcome: 'spent' }, { type: 'error', code: 'AI_FAILED' }], 'cut', 'spent'],
+      // Suggestions without a word are something that arrived, too.
+      [[{ type: 'proposal', proposal }, { type: 'credit', outcome: 'spent' }, { type: 'error', code: 'AI_FAILED' }], 'cut', 'spent'],
     ];
     for (const [index, [events, notice, credit]] of cases.entries()) {
       const key = `credit-${index}`;
@@ -504,6 +507,31 @@ test('a chat cleared in another tab stays cleared when the word on the credit co
     await later();
     assert.deepEqual(texts('credit-late'), []);
     assert.deepEqual(shown('credit-late'), []);
+  });
+});
+
+test('a chat brought back by Undo does not check its credit for ever', async () => {
+  await withBrowser('', async () => {
+    for (const isFoundFirst of [true, false]) {
+      const key = `undo-credit-${isFoundFirst}`;
+      const reply = stubReply();
+      const session = chatSession(key);
+      let found: (outcome: 'returned') => void = () => {};
+      const turn = session.ask({
+        text: 'hỏi', attachments: [], provider: 'ezcv', openReply: reply.open,
+        findCredit: () => new Promise((resolve) => (found = resolve)),
+      });
+      const restore = session.clear();
+      await turn;
+      if (isFoundFirst) found('returned');
+      await later();
+      restore();
+      assert.equal(session.getState().messages[1].credit, isFoundFirst ? 'returned' : 'checking');
+      found('returned');
+      await later();
+      assert.equal(session.getState().messages[1].credit, 'returned');
+      assert.equal(loadChat(key)[1].credit, 'returned');
+    }
   });
 });
 

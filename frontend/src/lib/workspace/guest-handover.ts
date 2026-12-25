@@ -205,6 +205,17 @@ function joinChats(mineRaw: string, theirsRaw: string): string {
   }
 }
 
+/** Two questions to the AI that came back unanswered: the person deletes what is not wanted. */
+function joinQuestions(mineRaw: string, theirsRaw: string): string {
+  try {
+    const [theirs, mine] = [theirsRaw, mineRaw].map((raw) => JSON.parse(raw) as { text: string; files: string[] });
+    const text = theirs.text === mine.text ? mine.text : [theirs.text, mine.text].filter(Boolean).join('\n\n');
+    return JSON.stringify({ text, files: [...new Set([...theirs.files, ...mine.files])] });
+  } catch {
+    return theirsRaw;
+  }
+}
+
 /** Versions, job descriptions, chats, letters and everything else kept under a key of its own. */
 function moveKey(scopes: Scopes, key: string): boolean {
   const mine = readScopeRaw(scopes.from, key);
@@ -216,6 +227,7 @@ function moveKey(scopes: Scopes, key: string): boolean {
     // Plain texts of the person; the one that is not wanted is easy to delete.
     return put(scopes, key, mine === theirs ? mine : `${theirs}\n\n${mine}`);
   }
+  if (key.startsWith(`${WORKSPACE_KEYS.chatQuestion}:`)) return put(scopes, key, joinQuestions(mine, theirs));
   if (key === WORKSPACE_KEYS.coverLetterDraft) {
     // Both have an unsaved new letter: each has its own key today.
     const id = readScopeJson<{ id?: string } | null>(scopes.from, key, null)?.id ?? crypto.randomUUID();

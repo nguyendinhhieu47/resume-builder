@@ -6,13 +6,15 @@
  */
 
 import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
-import type { AiFailure, CreditOutcome } from '@/features/ai-credits';
+import type { CreditOutcome } from '@/features/ai-credits';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
 import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
 import { registerWorkspaceCleanupHook, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 import { isSamePerson, type WorkOwner } from '../../../lib/workspace/work-owner.ts';
 import type { ChatProposal } from './ai-proposal.ts';
+import { loadReturnedQuestion, saveReturnedQuestion } from './chat-draft-store.ts';
 import { loadChat, saveChat, wasCleared, type AnswerNotice, type ChatMessage } from './chat-history-store.ts';
+import { EMPTY_CHAT, type ChatState, type Question } from './chat-state.ts';
 import { ChatRefusal, type ChatNotice } from './chat-stream.ts';
 import { createChatTurns } from './chat-turns.ts';
 import { createDeltaBuffer, type DeltaBuffer } from './delta-buffer.ts';
@@ -21,41 +23,7 @@ import { withProposal } from './with-proposal.ts';
 /** How many messages a question takes along. */
 const HISTORY_LENGTH = 12;
 
-export interface ChatState {
-  messages: ChatMessage[];
-  isRunning: boolean;
-  /** The tool the AI is using right now. */
-  tool: string | null;
-  /** The reply that came in last while the page was open; screen readers hear it once. */
-  settledId: string | null;
-  /** Proposals being carried out, as `messageId/proposalId`. */
-  applying: readonly string[];
-  /** What is typed and attached but not sent. */
-  draft: string;
-  attachments: AiChatAttachment[];
-  /** Why the last question came back to the composer. */
-  refusal: AiFailure | null;
-}
-
-export interface ReplyRequest {
-  history: Array<{ role: 'user' | 'assistant'; content: string }>;
-  signal: AbortSignal;
-}
-
-export interface Question {
-  text: string;
-  attachments: AiChatAttachment[];
-  /** Read while the reply comes in: which AI it is may be settled only when the question is sent. */
-  readonly provider?: AiProvider;
-  openReply: (request: ReplyRequest) => AsyncIterable<AiChatEvent>;
-  /** Looks up what became of the credit when the reply ended without saying so; undefined without credits. */
-  findCredit?: (hasContent: boolean) => Promise<CreditOutcome> | undefined;
-}
-
-const EMPTY: ChatState = {
-  messages: [], isRunning: false, tool: null, settledId: null, applying: [], draft: '', attachments: [],
-  refusal: null,
-};
+export type { ChatState, Question, ReplyRequest } from './chat-state.ts';
 
 const sessions = new Map<string, ChatSession>();
 const listeners = new Set<() => void>();
@@ -83,6 +51,10 @@ export class ChatSession {
   /** The reply that is coming in, and what it answers. */
   private runningId: string | null = null;
   private question: Question | null = null;
+  /** The composer has a question that came back, so what is in it is stored. */
+  private hasReturned = false;
+  /** What was found out about credits of messages that were not there any more. */
+  private readonly lateCredits = new Map<string, CreditOutcome>();
   private readonly turns = createChatTurns();
   private buffer: DeltaBuffer | null = null;
 
@@ -90,15 +62,37 @@ export class ChatSession {
     this.key = key;
     this.owner = owner;
     this.scope = owner.scope();
-    this.state = { ...EMPTY, messages: loadChat(key, this.scope) };
+    this.state = { ...EMPTY_CHAT, messages: loadChat(key, this.scope) };
+    const returned = loadReturnedQuestion(key, this.scope);
+    if (!returned) return;
+    this.hasReturned = true;
+    this.state = { ...this.state, draft: returned.text, lostFiles: returned.files };
   }
 
   getState = (): ChatState => this.state;
 
+  /** Neither said, typed nor refused anything. */
+  isEmpty = () =>
+    this.state.messages.length === 0 && this.isComposerEmpty() && !this.state.refusal && this.state.lostFiles.length === 0;
+
   update(patch: Partial<ChatState>): void {
     if (this.isDropped) return;
     this.state = { ...this.state, ...patch };
+    if ('lostFiles' in patch) this.onComposed();
+    else if ('draft' in patch || 'attachments' in patch) this.onComposed(this.isComposerEmpty());
     emit();
+  }
+
+  private isComposerEmpty = () => this.state.draft === '' && this.state.attachments.length === 0;
+
+  /** The composer has changed. What is missing of a question is not missed once it is emptied. */
+  private onComposed(isEmptied = false): void {
+    const { draft, attachments, lostFiles } = this.state;
+    const names = attachments.map(({ name }) => name);
+    const missing = isEmptied ? [] : lostFiles.filter((name) => !names.includes(name));
+    this.state = { ...this.state, lostFiles: missing };
+    if (!this.hasReturned) return;
+    saveReturnedQuestion(this.key, { text: draft, files: [...names, ...missing] }, this.owner.scope());
   }
 
   private setMessages(messages: ChatMessage[], store = true): void {
@@ -187,7 +181,7 @@ export class ChatSession {
       }
     } catch (error) {
       if (error instanceof ChatRefusal) {
-        if (this.turns.finish(turn)) this.takeBack([question.id, id], asked, error.failure);
+        if (this.turns.finish(turn)) this.takeBack([question.id, id], asked, error);
         return true;
       }
       notice = this.noticeOfError(id, 'builtin');
@@ -203,12 +197,13 @@ export class ChatSession {
   /** Only the person's own AI has settings of theirs to look at. */
   private noticeOfError(id: string, provider?: AiProvider): ChatNotice {
     this.buffer?.flushNow();
-    if (provider && provider !== 'builtin' && provider !== 'ezcv') return 'provider';
-    return this.message(id)?.text ? 'cut' : 'failed';
+    const message = this.message(id);
+    if (message && hasContent(message)) return 'cut';
+    return provider && provider !== 'builtin' && provider !== 'ezcv' ? 'provider' : 'failed';
   }
 
   /** The question goes back to where it was typed, before anything written since. */
-  private takeBack(ids: string[], { text, attachments }: Question, refusal: AiFailure): void {
+  private takeBack(ids: string[], { text, attachments }: Question, { failure, later }: ChatRefusal): void {
     this.buffer = null;
     this.runningId = null;
     this.question = null;
@@ -218,12 +213,16 @@ export class ChatSession {
     const { draft, attachments: added } = this.state;
     // Asked again as it stands there already, from a suggestion for one.
     const isThere = draft === text || draft.startsWith(`${text}\n`);
+    this.hasReturned = true;
     this.update({
       isRunning: false,
       tool: null,
-      refusal,
+      refusal: failure,
       draft: isThere ? draft : [text, draft].filter((words) => words.trim()).join('\n'),
       attachments: [...attachments, ...added],
+    });
+    void later?.then((credit) => {
+      if (this.state.refusal === failure) this.update({ refusal: { ...failure, credit } });
     });
   }
 
@@ -270,10 +269,12 @@ export class ChatSession {
     const checking = credit && ({ credit: 'checking' } as const);
     this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true, ...checking } : m), true);
     this.update({ isRunning: false, tool: null, settledId: id });
+    if (this.isComposerEmpty() && this.state.lostFiles.length === 0) this.hasReturned = false;
     void credit?.then((outcome) => {
       // The chat may have been cleared meanwhile, also in another tab.
       this.refresh();
       if (this.message(id)) this.patchMessage(id, (m) => ({ ...m, credit: outcome }), true);
+      else this.lateCredits.set(id, outcome);
     });
   }
 
@@ -291,7 +292,9 @@ export class ChatSession {
     this.setMessages([]);
     this.update({ settledId: null, refusal: null });
     return () => this.edit((now) => {
-      const missing = messages.filter(({ id }) => !now.some((m) => m.id === id));
+      const missing = messages
+        .filter(({ id }) => !now.some((m) => m.id === id))
+        .map((m) => (this.lateCredits.has(m.id) ? { ...m, credit: this.lateCredits.get(m.id) } : m));
       return missing.length > 0 ? [...missing, ...now] : now;
     });
   }
@@ -306,7 +309,7 @@ export class ChatSession {
     this.buffer = null;
     this.runningId = null;
     this.question = null;
-    this.state = EMPTY;
+    this.state = EMPTY_CHAT;
   }
 
   /** Somebody else has opened a CV with this key. Tells nobody: it happens while that is drawn. */
@@ -321,8 +324,10 @@ export class ChatSession {
 
   moveTo(key: string): void {
     this.storedAt ??= this.key;
+    if (this.hasReturned) saveReturnedQuestion(this.key, { text: '', files: [] }, this.owner.scope());
     this.key = key;
     this.store(this.state.messages);
+    this.onComposed();
   }
 }
 
@@ -348,7 +353,7 @@ export function chatSession(docKey: string, owner: WorkOwner): ChatSession {
 export function followChatId(from: string, to: string, owner: WorkOwner): void {
   const source = chatSession(from, owner);
   const target = chatSession(to, owner);
-  if (source === target || target.getState().messages.length > 0 || source.getState().messages.length === 0) return;
+  if (source === target || target.getState().messages.length > 0 || source.isEmpty()) return;
   sessions.delete(source.key);
   source.moveTo(target.key);
   sessions.set(target.key, source);
@@ -363,7 +368,7 @@ export function subscribeChats(listener: () => void): () => void {
 }
 
 /** During server rendering there is no chat; one object, as useSyncExternalStore requires. */
-export const emptyChatState = () => EMPTY;
+export const emptyChatState = () => EMPTY_CHAT;
 
 registerWorkspaceCleanupHook((whose, { isElsewhere }) => {
   for (const [key, session] of sessions) {

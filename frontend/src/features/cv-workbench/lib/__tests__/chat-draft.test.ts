@@ -1,0 +1,157 @@
+/** What is typed but not sent: a question that came back survives a reload, and follows its CV. */
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import type { AiFailure } from '@/features/ai-credits';
+import type { AiChatEvent } from '../../../../contracts/ai.contract.ts';
+import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
+import { recordDocumentMoves } from '../../../../lib/workspace/document-moves.ts';
+import { readScopeJson } from '../../../../lib/workspace/scope-storage.ts';
+import {
+  clearAllWorkspaceClientData, documentScopedKey, getWorkspaceScope, moveDocumentScopedData, WORKSPACE_KEYS,
+} from '../../../../lib/workspace/storage.ts';
+import { createWorkOwner } from '../../../../lib/workspace/work-owner.ts';
+import { chatSession, ChatSession, followChatId } from '../chat-session.ts';
+import { ChatRefusal } from '../chat-stream.ts';
+
+const refusal: AiFailure = { code: 'CREDITS_EXHAUSTED', resumesAt: null, credit: 'none', seen: null };
+const file = { id: 'f1', name: 'jd.txt', size: 3, content: 'abc' };
+
+const refuse = (session: ChatSession, text: string, attachments: Array<typeof file> = [], later?: Promise<'returned'>) =>
+  session.ask({
+    text,
+    attachments,
+    openReply: async function* () {
+      throw new ChatRefusal(refusal, later);
+    },
+  });
+const answer = (session: ChatSession, text: string) =>
+  session.ask({
+    text,
+    attachments: [],
+    openReply: async function* (): AsyncGenerator<AiChatEvent> {
+      yield { type: 'delta', delta: 'đáp' };
+      yield { type: 'done' };
+    },
+  });
+const open = (key: string) => chatSession(key, createWorkOwner());
+/** The page is loaded again: what was in memory is gone. */
+const reload = (key: string) => new ChatSession(key, createWorkOwner());
+const stored = (key: string) =>
+  readScopeJson<unknown>(getWorkspaceScope(), documentScopedKey(WORKSPACE_KEYS.chatQuestion, key), null);
+
+test('a refused question is still there after a reload, as it was edited since', async () => {
+  await withBrowser('', async () => {
+    const session = open('back');
+    await refuse(session, 'viết lại giúp mình');
+    assert.equal(reload('back').getState().draft, 'viết lại giúp mình');
+    session.update({ draft: 'viết lại giúp mình nhé' });
+    const next = reload('back');
+    assert.equal(next.getState().draft, 'viết lại giúp mình nhé');
+    // Also when the second page is where it is refused, changed or emptied.
+    next.update({ draft: 'ngắn hơn' });
+    assert.equal(reload('back').getState().draft, 'ngắn hơn');
+    next.update({ draft: '' });
+    assert.equal(stored('back'), null);
+    assert.equal(reload('back').getState().draft, '');
+  });
+});
+
+test('once sent it is not kept, and what was never sent never is', async () => {
+  await withBrowser('', async () => {
+    const session = open('sent');
+    session.update({ draft: 'đang gõ' });
+    assert.equal(stored('sent'), null);
+    await refuse(session, 'hỏi');
+    assert.notEqual(stored('sent'), null);
+    // As the composer sends: emptied first.
+    session.update({ draft: '', attachments: [] });
+    await answer(session, 'hỏi');
+    assert.equal(stored('sent'), null);
+    session.update({ draft: 'câu khác' });
+    assert.equal(stored('sent'), null);
+  });
+});
+
+test('files cannot be stored: after a reload their names say what to attach again', async () => {
+  await withBrowser('', async () => {
+    await refuse(open('files-back'), '', [file]);
+    assert.doesNotMatch(JSON.stringify(stored('files-back')), /abc/);
+    const session = reload('files-back');
+    assert.deepEqual([session.getState().attachments, session.getState().lostFiles], [[], ['jd.txt']]);
+    // A second reload does not forget them.
+    session.update({ draft: 'theo tệp này' });
+    assert.deepEqual(reload('files-back').getState().lostFiles, ['jd.txt']);
+    // Another question does not need them.
+    await answer(session, 'việc khác');
+    assert.deepEqual(reload('files-back').getState().lostFiles, ['jd.txt']);
+    session.update({ attachments: [file] });
+    assert.deepEqual(session.getState().lostFiles, []);
+
+    const other = reload('files-back');
+    other.update({ draft: '', attachments: [] });
+    await answer(other, 'theo tệp này');
+    assert.deepEqual([other.getState().lostFiles, stored('files-back')], [[], null]);
+
+    await refuse(open('files-only'), '', [file]);
+    const closed = reload('files-only');
+    closed.update({ lostFiles: [] });
+    assert.equal(stored('files-only'), null);
+  });
+});
+
+test('it is cleared with the workspace', async () => {
+  await withBrowser('', async ({ localStorage }) => {
+    const session = open('wiped');
+    await refuse(session, 'riêng tư');
+    clearAllWorkspaceClientData();
+    session.update({ draft: 'riêng tư' });
+    const disk = Array.from({ length: localStorage.length }, (_, i) => localStorage.getItem(localStorage.key(i) ?? ''));
+    assert.doesNotMatch(disk.join('\n'), /riêng tư/);
+    assert.equal(open('wiped').getState().draft, '');
+  });
+});
+
+test('it follows a CV that gets another id', async () => {
+  await withBrowser('', async () => {
+    await refuse(open('draft-old'), 'hỏi', [file]);
+    moveDocumentScopedData('draft-old', 'draft-new');
+    recordDocumentMoves([{ id: 'draft-old', to: 'draft-new', updatedAt: null }]);
+    assert.equal(reload('draft-new').getState().draft, 'hỏi');
+    assert.equal(stored('draft-old'), null);
+  });
+});
+
+test('a CV without messages takes what is typed, attached and refused to its first id', async () => {
+  await withBrowser('', async () => {
+    const owner = createWorkOwner();
+    open('unsaved').update({ draft: 'đang gõ', attachments: [file] });
+    followChatId('unsaved', 'first-id', owner);
+    const { draft, attachments } = open('first-id').getState();
+    assert.deepEqual([draft, attachments], ['đang gõ', [file]]);
+    assert.equal(open('unsaved').getState().draft, '');
+
+    await refuse(open('unsaved'), 'hỏi');
+    followChatId('unsaved', 'second-id', owner);
+    assert.deepEqual([open('second-id').getState().draft, open('second-id').getState().refusal], ['hỏi', refusal]);
+    assert.equal(stored('unsaved'), null);
+    assert.equal(reload('second-id').getState().draft, 'hỏi');
+  });
+});
+
+test('a refusal says later what became of the credit, unless something else was asked', async () => {
+  await withBrowser('', async () => {
+    const session = open('refused-credit');
+    await refuse(session, 'hỏi', [], Promise.resolve('returned'));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(session.getState().refusal?.credit, 'returned');
+
+    let found: (credit: 'returned') => void = () => {};
+    await refuse(session, 'hỏi', [], new Promise((resolve) => (found = resolve)));
+    await answer(session, 'khác');
+    found('returned');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    assert.equal(session.getState().refusal, null);
+  });
+});

@@ -43,7 +43,7 @@ export function useAiReview(builder: UseCvBuilderReturn) {
       const content = withoutPhoto(contentForAi(cv.content));
       const body = { locale, content, targetJd, pageCount: renderedPageCount || 1 };
       const answer = await askAi<AiReviewResponse>('/ai/review', body, owner);
-      if (!answer.ok) throw new ReviewRefusal(answer.failure);
+      if (!answer.ok) throw new ReviewRefusal(answer.failure, answer.later);
       return answer.data;
     });
   };

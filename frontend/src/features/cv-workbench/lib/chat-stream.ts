@@ -4,7 +4,7 @@
  */
 
 import type { AiChatEvent } from '../../../contracts/ai.contract.ts';
-import type { AiFailure } from '@/features/ai-credits';
+import type { AiFailure, CreditOutcome } from '@/features/ai-credits';
 
 /**
  * Why an answer is missing or incomplete; the panel has the words (`workbench.ai.notice`).
@@ -15,10 +15,13 @@ export type ChatNotice = 'stopped' | 'cut' | 'offline' | 'session' | 'busy' | 'p
 /** The question was refused, or never reached the AI, so there is no answer to show it in. */
 export class ChatRefusal extends Error {
   readonly failure: AiFailure;
+  /** While the credit is `checking`: what became of it. */
+  readonly later?: Promise<CreditOutcome>;
 
-  constructor(failure: AiFailure) {
+  constructor(failure: AiFailure, later?: Promise<CreditOutcome>) {
     super(failure.code);
     this.failure = failure;
+    this.later = later;
   }
 }
 
