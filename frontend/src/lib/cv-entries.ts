@@ -13,7 +13,7 @@ export const saidOf = (texts: readonly (string | null | undefined)[] | null | un
   (texts ?? []).filter(said);
 
 /** Chosen from a list or set by EzCV: they say nothing by themselves. */
-const NOT_TYPED = new Set(['id', 'category', 'proficiency', 'fluency', 'icon']);
+const NOT_TYPED = new Set(['id', 'category', 'proficiency', 'fluency', 'network', 'icon']);
 
 /** Whether anything has been typed in an entry. */
 export function hasContent(entry: object): boolean {

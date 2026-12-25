@@ -119,6 +119,23 @@ describe('an entry that is still empty', () => {
     assert.deepEqual(experience[1].highlights.filter(Boolean), ['Lập 12 báo cáo']);
   });
 
+  it('is not a link in the header either, until it has a name or an address', async () => {
+    const link = { id: crypto.randomUUID(), network: 'LinkedIn', username: '', url: '', hidden: false };
+    const cv = cvWith({ profiles: [link, { ...link, username: ' ', url: ' ' }] });
+    for (const templateId of ['harvard-ats-clean', 'photo-burgundy']) {
+      const [before, after] = [await pdfOf({ ...none, templateId }), await pdfOf({ ...cv, templateId })];
+      assert.equal(after.text, before.text);
+      assert.deepEqual(after.attached, before.attached);
+    }
+    assert.equal(cvMarkdown(cv, cvPdfLabels(cv, 'en')), cvMarkdown(none, cvPdfLabels(none, 'en')));
+    assert.deepEqual(contentForAi(cv.content).profiles, []);
+
+    const named = [{ ...link, username: 'leha' }, { ...link, network: 'GitHub', url: 'https://github.com/leha' }];
+    const { text } = await pdfOf(cvWith({ profiles: named }));
+    assert.ok(text.includes('LinkedIn: @leha') && text.includes('github.com/leha'), text);
+    assert.deepEqual(contentForAi(cvWith({ profiles: named }).content).profiles, named);
+  });
+
   it('does not take the keyword of a job post, which would be shown without a name', () => {
     const cv = cvWith({ skills: [newEntry.skills()] });
     const result = addKeyword(cv, 'Excel', { id: 'n', name: 'Kỹ năng' });

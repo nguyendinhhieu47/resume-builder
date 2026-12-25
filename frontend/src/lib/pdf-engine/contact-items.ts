@@ -43,7 +43,7 @@ function genderValue(gender: string | undefined, labels: ResumePdfLabels): strin
   return '';
 }
 
-/** The links the header prints after the other contacts: none that is hidden, and no address twice. */
+/** The links the header prints after the other contacts: none that is hidden or still empty, and no address twice. */
 export function printedLinks(content: CvContent): {
   legacy: { kind: 'linkedin' | 'github'; value: string }[];
   profiles: ProfileEntry[];
@@ -70,7 +70,10 @@ export function printedLinks(content: CvContent): {
     const value = raw?.trim();
     return value && isNew(value) ? [{ kind, value }] : [];
   });
-  const profiles = (content.profiles || []).filter(({ hidden, url }) => !hidden && (!url || isNew(url)));
+  const profiles = (content.profiles || [])
+    .map((profile) => ({ ...profile, username: profile.username?.trim(), url: profile.url?.trim() ?? '' }))
+    // A link that was just added has only the network it starts with.
+    .filter(({ hidden, username, url }) => !hidden && (url ? isNew(url) : Boolean(username)));
   return { legacy, profiles };
 }
 
