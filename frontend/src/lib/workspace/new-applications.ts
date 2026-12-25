@@ -43,8 +43,13 @@ async function bodyOf(item: NewApplication): Promise<Body> {
   return { ...rest, resumeId: await serverIdOf(item.resumeId), coverLetterId: await serverIdOf(item.coverLetterId) };
 }
 
-/** The server returns no value for a text that was sent empty, and the other way round. */
-const isSame = (a: unknown, b: unknown) => canonicalJson(a || null) === canonicalJson(b || null);
+const DATES: readonly (keyof Body)[] = ['appliedAt', 'followUpAt'];
+
+/** The server returns no value for a text that was sent empty, and writes the same time its own way. */
+function isSame(key: keyof Body, a: unknown, b: unknown): boolean {
+  if (DATES.includes(key) && a && b && Date.parse(String(a)) === Date.parse(String(b))) return true;
+  return canonicalJson(a || null) === canonicalJson(b || null);
+}
 const fieldsOf = (body: Body) => Object.keys(body) as (keyof Body)[];
 
 const CLEARABLE_TEXTS = ['jobUrl', 'jobDescription', 'salaryRange', 'notes'] as const;
@@ -58,7 +63,7 @@ export function withEmptyTexts(patch: Partial<JobApplication>): Partial<JobAppli
 
 /** What `now` says otherwise than `sent`; a field that is missing by now was emptied. */
 function difference(sent: Body, now: Body): Partial<JobApplication> | null {
-  const changed = [...new Set([...fieldsOf(sent), ...fieldsOf(now)])].filter((key) => !isSame(sent[key], now[key]));
+  const changed = [...new Set([...fieldsOf(sent), ...fieldsOf(now)])].filter((key) => !isSame(key, sent[key], now[key]));
   if (changed.length === 0) return null;
   return withEmptyTexts(Object.fromEntries(changed.map((key) => [key, now[key] ?? null])));
 }
@@ -97,7 +102,7 @@ async function createOnServer(
   const { create } = item;
   const earlier = create?.body;
   if (earlier) {
-    const wasMade = (other: JobApplication) => fieldsOf(earlier).every((key) => isSame(earlier[key], other[key]));
+    const wasMade = (other: JobApplication) => fieldsOf(earlier).every((key) => isSame(key, earlier[key], other[key]));
     // The key may be another account's or too old by now.
     const record = serverItems.find((other) => (create.id ? other.id === create.id : wasMade(other)));
     if (record) return { record, sent: earlier };
