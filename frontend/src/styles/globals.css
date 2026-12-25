@@ -236,6 +236,13 @@ p {
   body:has(#cv-print-sheet) :not(:has(#cv-print-sheet), #cv-print-sheet, #cv-print-sheet *) {
     display: none !important;
   }
+  /* White paper in both themes: the colour of the app would show around and below the sheet. */
+  :root:has(#cv-print-sheet),
+  body:has(#cv-print-sheet),
+  body:has(#cv-print-sheet) :has(#cv-print-sheet) {
+    background: var(--ezcv-paper) !important;
+    transition: none !important;
+  }
   /* One printed page each, whatever the zoom and the paper: as large as fits, never cut or
      stretched. A little less than the full height, or rounding adds an empty page. */
   #cv-print-sheet {
@@ -245,6 +252,7 @@ p {
   #cv-print-sheet [data-pdf-page-index] > img {
     width: 100% !important;
     height: 99.5vh !important;
+    border-radius: 0 !important;
     box-shadow: none !important;
   }
   #cv-print-sheet [data-pdf-page-index] > img {
