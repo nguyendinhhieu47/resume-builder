@@ -1,16 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- EzCV original illustrated portrait (fictional person) -->
-  <rect width="256" height="256" fill="#f7ecc9"/>
-  <path d="M164 70 C196 78 204 120 196 160 C192 176 182 186 172 186 C178 150 178 110 160 86 Z" fill="#2b1d17"/>
-  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#2a8c8c"/>
-  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#cda586"/>
-  <path d="M106 180 L128 198 L118 210 L100 188 Z" fill="#ffffff"/><path d="M150 180 L128 198 L138 210 L156 188 Z" fill="#ffffff"/>
-  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#cda586"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#cda586"/>
-  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#eec09c"/>
+  <!-- EzCV original illustrated portrait: Ong But, with a white beard -->
+  <rect width="256" height="256" fill="#cfe0ee"/>
+  <circle cx="128" cy="40" r="18" fill="#f4f4f2"/><path d="M76 110 C70 150 78 180 90 196 L166 196 C178 180 186 150 180 110 Z" fill="#e4e6e6"/>
+  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#c9a55c"/>
+  <path d="M104 182 L128 226 L152 182 Z" fill="#f6efe0"/>
+  <path d="M98 181 L142 256 L122 256 L90 187 Z" fill="#a98543"/><path d="M158 181 L114 256 L134 256 L166 187 Z" fill="#a98543"/>
+  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#cfa483"/>
+  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#cfa483"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#cfa483"/>
+  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#efc6a3"/>
   <circle cx="104" cy="134" r="7" fill="#e07a6a" opacity="0.18"/><circle cx="152" cy="134" r="7" fill="#e07a6a" opacity="0.18"/>
   <ellipse cx="112" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/><ellipse cx="144" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/>
-  <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#2b1d17" stroke-width="4" stroke-linecap="round" fill="none"/>
-  <path d="M128 124 Q123 136 130 138" stroke="#cda586" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#f4f4f2" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M128 124 Q123 136 130 138" stroke="#cfa483" stroke-width="3" stroke-linecap="round" fill="none"/>
   <path d="M115 150 Q128 160 141 150" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-  <path d="M82 116 C78 70 102 50 128 50 C156 50 180 70 174 116 C168 94 152 80 128 80 C104 80 88 94 82 116 Z" fill="#2b1d17"/>
+  <path d="M82 114 C78 70 102 50 128 50 C154 50 178 70 174 114 C168 88 152 74 128 72 C104 74 88 88 82 114 Z" fill="#f4f4f2"/><path d="M106 48 L150 48" stroke="#a98543" stroke-width="5" stroke-linecap="round"/>
+  <path d="M84 126 C88 146 100 148 114 143 C122 140 134 140 142 143 C156 148 168 146 172 126 C178 176 156 224 128 240 C100 224 78 176 84 126 Z" fill="#fbfbf9" stroke="#d9dcdc" stroke-width="2"/>
+  <path d="M108 176 C112 196 118 212 124 224 M148 176 C144 196 138 212 132 224 M128 172 L128 222" stroke="#d9dcdc" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+  <path d="M116 153 Q128 162 140 153" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/><path d="M128 143 C118 138 106 142 100 152 C112 154 122 152 128 146 C134 152 144 154 156 152 C150 142 138 138 128 143 Z" fill="#ffffff" stroke="#d9dcdc" stroke-width="1.5"/>
 </svg>

@@ -92,8 +92,8 @@
     "current": "言語：{language}"
   },
   "metadata": {
-    "homeTitle": "EzCV — 無料 ATS 履歴書・職務経歴書ビルダー",
-    "homeDesc": "読みやすく ATS 対応の履歴書・職務経歴書を作成し、求人票との適合度を診断して高品質な PDF を出力。無料・オープンソース・プライバシー保護。",
+    "homeTitle": "EzCV — ATS 対応の履歴書・職務経歴書の作成と PDF ダウンロードが無料",
+    "homeDesc": "読みやすく ATS 対応の履歴書・職務経歴書を作成し、求人票との適合度を診断して高品質な PDF を出力。履歴書の作成と PDF のダウンロードは無料。オープンソース・プライバシー保護。",
     "templatesTitle": "履歴書テンプレート",
     "templatesDesc": "視認性の高い 1カラム・2カラム履歴書テンプレートを選んで即座に PDF 出力。",
     "pricingTitle": "料金",

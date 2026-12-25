@@ -17,12 +17,12 @@ export const SAMPLE_CV_DATA: CvDetail = {
   updatedAt: '2026-03-20T14:22:00Z',
   content: {
     personalInfo: {
-      fullName: 'Alex Mercer',
+      fullName: 'Ada Lovelace',
       title: 'Principal Systems Architect | Cloud Infrastructure & Distributed Systems',
-      email: 'alex.mercer@example.com',
+      email: 'ada.lovelace@example.com',
       phone: '+1 (555) 019-2834',
       location: 'San Francisco, CA',
-      website: 'https://alexmercer.dev',
+      website: 'https://ada-lovelace.example.com',
       summary:
         'Principal Systems Architect with 9+ years designing high-throughput distributed engines, kernel-bypass networking, and low-latency storage systems. Proven track record leading multi-disciplinary engineering teams across 150+ microservices, reducing cloud infrastructure spend by $1.4M annually while achieving 99.999% SLA across multi-region production clusters.',
     },
@@ -30,22 +30,22 @@ export const SAMPLE_CV_DATA: CvDetail = {
       {
         id: '46a9e6fa-aa00-4a82-a2d0-c2d59c1f3cb6',
         network: 'GitHub',
-        username: 'alexmercer',
-        url: 'https://github.com/alexmercer',
+        username: 'ada-lovelace-example',
+        url: 'https://github.com/ada-lovelace-example',
         hidden: false,
       },
       {
         id: 'cbca5e4f-44b6-4a95-9be9-f616a24039cb',
         network: 'LinkedIn',
-        username: 'alexmercer',
-        url: 'https://linkedin.com/in/alexmercer',
+        username: 'ada-lovelace-example',
+        url: 'https://linkedin.com/in/ada-lovelace-example',
         hidden: false,
       },
       {
         id: '32aba044-9a3e-41af-aec9-3401b65f1d38',
         network: 'LeetCode',
-        username: 'mercer_systems',
-        url: 'https://leetcode.com/mercer_systems',
+        username: 'ada_lovelace_example',
+        url: 'https://leetcode.com/ada_lovelace_example',
         hidden: false,
       },
     ],
@@ -195,7 +195,7 @@ export const SAMPLE_CV_DATA: CvDetail = {
         id: '0a4dc8b9-4f2b-4c37-95ee-107753e28e27',
         name: 'Zero-Copy Stream Multiplexer (Rust)',
         description: 'High-throughput asynchronous event multiplexer built on epoll and io_uring abstractions for bare-metal servers.',
-        url: 'https://github.com/alexmercer/multiplexer',
+        url: 'https://github.com/ada-lovelace-example/multiplexer',
         technologies: ['Rust', 'Tokio', 'io_uring', 'eBPF'],
         hidden: false,
         highlights: [
@@ -207,7 +207,7 @@ export const SAMPLE_CV_DATA: CvDetail = {
         id: '7c60541c-3ad3-44be-ade9-9ffa6f95f3d5',
         name: 'Vector Hybrid Search Engine (Go & SIMD)',
         description: 'Quantized embedding search engine combining BM25 sparse lexical scoring with HNSW dense vector indexing.',
-        url: 'https://github.com/alexmercer/hybrid-search',
+        url: 'https://github.com/ada-lovelace-example/hybrid-search',
         technologies: ['Go', 'SIMD', 'pgvector', 'ONNX Runtime'],
         hidden: false,
         highlights: [
@@ -219,7 +219,7 @@ export const SAMPLE_CV_DATA: CvDetail = {
         id: '3c2dfa7d-a59e-45d4-9d16-b0c921f92773',
         name: 'Distributed KV Store with Raft Consensus (C++20)',
         description: 'Log-structured merge-tree (LSM) key-value engine with asynchronous coroutine-driven Raft replication.',
-        url: 'https://github.com/alexmercer/raft-kv',
+        url: 'https://github.com/ada-lovelace-example/raft-kv',
         technologies: ['C++20', 'Coroutines', 'RocksDB', 'CMake'],
         hidden: false,
         highlights: [

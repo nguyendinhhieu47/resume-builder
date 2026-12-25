@@ -1,0 +1,125 @@
+package domain
+
+import (
+	"bytes"
+	"encoding/json"
+)
+
+type fields = map[string]json.RawMessage
+
+// cvSections are the lists of a CV. Of each, notPrinted names what the editor asks for and no page
+// shows: whoever shares a CV cannot see that it would go along.
+var cvSections = []struct {
+	name       string
+	notPrinted string
+}{
+	{name: "profiles"},
+	{name: "experience"},
+	{name: "education"},
+	{name: "skills"},
+	{name: "projects"},
+	{name: "languages"},
+	{name: "certifications", notPrinted: "url"},
+	{name: "awards"},
+	{name: "interests"},
+	{name: "volunteer", notPrinted: "url"},
+	{name: "references"},
+}
+
+// SharedView returns the content and design of a document as a visitor of its public link may have
+// them: without hidden entries, a photo that is switched off, the end date behind "Present" and own
+// CSS. It follows what the pages show (frontend/src/lib/pdf-engine/shown-cv.ts), and leaves out
+// what it cannot read. A cover letter has nothing hidden and stays as it is.
+func SharedView(content, design json.RawMessage) (json.RawMessage, json.RawMessage) {
+	shown, ok := readFields(content)
+	if !ok {
+		shown = fields{}
+	}
+	look, hasLook := readFields(design)
+	if !hasLook && !isEmpty(design) {
+		look, hasLook = fields{}, true
+	}
+
+	titles, hasTitles := readFields(look["sectionTitles"])
+	for _, section := range cvSections {
+		raw, ok := shown[section.name]
+		if !ok || isEmpty(raw) {
+			continue
+		}
+		var entries []json.RawMessage
+		if json.Unmarshal(raw, &entries) != nil {
+			delete(shown, section.name)
+			continue
+		}
+		visible := visibleEntries(entries, section.notPrinted)
+		shown[section.name] = write(visible)
+		if len(visible) == 0 {
+			delete(titles, section.name)
+		}
+	}
+	if person, ok := readFields(shown["personalInfo"]); ok && string(look["showAvatar"]) == "false" {
+		delete(person, "avatar")
+		shown["personalInfo"] = write(person)
+	}
+
+	if !hasLook {
+		return write(shown), design
+	}
+	delete(look, "customCss")
+	if hasTitles {
+		look["sectionTitles"] = write(titles)
+	}
+	return write(shown), write(look)
+}
+
+func visibleEntries(entries []json.RawMessage, notPrinted string) []json.RawMessage {
+	visible := make([]json.RawMessage, 0, len(entries))
+	for _, raw := range entries {
+		entry, ok := readFields(raw)
+		if !ok {
+			// Only a text: it has nothing that could hide it.
+			visible = append(visible, raw)
+			continue
+		}
+		if isTrue(entry["hidden"]) {
+			continue
+		}
+		delete(entry, notPrinted)
+		if _, hasEnd := entry["endDate"]; hasEnd && isTrue(entry["isCurrentRole"]) {
+			entry["endDate"] = json.RawMessage("null")
+		}
+		visible = append(visible, write(entry))
+	}
+	return visible
+}
+
+func readFields(raw json.RawMessage) (fields, bool) {
+	var value fields
+	if json.Unmarshal(raw, &value) != nil || value == nil {
+		return nil, false
+	}
+	return value, true
+}
+
+func isEmpty(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) == 0 || string(trimmed) == "null"
+}
+
+// isTrue reads a flag as the web app does: the server stores what it is sent, also a 1 or a "yes".
+func isTrue(raw json.RawMessage) bool {
+	switch string(bytes.TrimSpace(raw)) {
+	case "", "null", "false", "0", `""`:
+		return false
+	}
+	return true
+}
+
+// write cannot fail: its values were read from JSON just before.
+func write(value any) json.RawMessage {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return json.RawMessage("{}")
+	}
+	return raw
+}

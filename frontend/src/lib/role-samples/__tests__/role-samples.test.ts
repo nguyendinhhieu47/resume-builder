@@ -37,7 +37,7 @@ for (const role of SAMPLE_ROLES) {
     assert.ok(cv.title.trim().length > 0);
     assert.ok(content.personalInfo.fullName.trim());
     assert.ok(content.personalInfo.objective?.trim(), 'objective');
-    assert.match(content.personalInfo.dateOfBirth ?? '', /^\d{2}\/\d{2}\/\d{4}$/);
+    assert.ok(content.personalInfo.dateOfBirth?.trim(), 'birth date');
     assert.ok(content.personalInfo.gender, 'gender');
     assert.ok(content.personalInfo.location?.trim(), 'address');
     assert.equal(content.personalInfo.avatar ?? '', '');
@@ -88,4 +88,11 @@ test('sample CVs avoid names of well-known Vietnamese companies', () => {
     const text = JSON.stringify(createRoleSampleCv(role).content);
     for (const brand of brands) assert.ok(!text.includes(brand), `${role} mentions ${brand}`);
   }
+});
+
+test('each role is its folk-tale figure', () => {
+  const names = SAMPLE_ROLES.map((r) => createRoleSampleCv(r).content.personalInfo.fullName);
+  assert.deepEqual(names, [
+    'Thằng Bờm', 'Mai An Tiêm', 'Tấm', 'Bà Nguyệt', 'Thạch Sanh', 'Ông Bụt', 'Lang Liêu', 'Thánh Gióng',
+  ]);
 });

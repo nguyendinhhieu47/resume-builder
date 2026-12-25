@@ -130,7 +130,7 @@ Use a component from `src/components/` before styling a control by hand. The cat
 
 ### What a PDF contains
 
-- Every PDF of a CV carries its own data, so that EzCV can open it again. `shown-cv.ts` writes that data field by field from what is on the pages. Whoever gets the file can read it, so nothing hidden, internal or switched off may get in; `pdf-privacy.test.ts` checks this. A new field that is printed is added there by hand.
+- Every PDF of a CV carries its own data, so that EzCV can open it again. `shown-cv.ts` writes that data field by field from what is on the pages. Whoever gets the file can read it, so nothing hidden, internal or switched off may get in; `pdf-privacy.test.ts` checks this. A new field that is printed is added there by hand. A public link follows the same rule on the server (`SharedView` in `backend/internal/modules/document/domain/shared_view.go`): what can be hidden here must be left out there too.
 - `shownEntries()` (`src/lib/cv-entries.ts`) decides which entries count. The pages, the exports and the score use it, and `contentForAi` follows the same rules: do not filter `hidden` or empty entries yourself.
 - The browser and `server-pdf-renderer.server.ts` draw the same document component. Change the look there, not in one of the two.
 - The language of the document (`documentLanguage`) is not the language of the website. Labels on the page come from `cv-pdf-labels.ts` and `pdf-labels.ts`, never from the website's messages.

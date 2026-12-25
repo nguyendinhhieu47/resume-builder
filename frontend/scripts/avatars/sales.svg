@@ -1,17 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- EzCV original illustrated portrait (fictional person) -->
-  <rect width="256" height="256" fill="#dbe7f3"/>
-  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#1f3a5f"/>
-  <path d="M104 182 L128 226 L152 182 Z" fill="#ffffff"/>
-  <path d="M123 196 L133 196 L137 232 L128 242 L119 232 Z" fill="#b23a48"/>
-  <path d="M100 182 L128 236 L112 256 L84 256 L92 190 Z" fill="#19304e"/><path d="M156 182 L128 236 L144 256 L172 256 L164 190 Z" fill="#19304e"/>
-  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#cea88a"/>
-  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#cea88a"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#cea88a"/>
-  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#efc3a0"/>
+  <!-- EzCV original illustrated portrait: Bom, with a palm-leaf fan -->
+  <rect width="256" height="256" fill="#f5e3b8"/>
+  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#8a5b3a"/>
+  <path d="M104 182 L128 226 L152 182 Z" fill="#f0ddc0"/>
+  <path d="M98 181 L142 256 L122 256 L90 187 Z" fill="#6f452a"/><path d="M158 181 L114 256 L134 256 L166 187 Z" fill="#6f452a"/>
+  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#cc9870"/>
+  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#cc9870"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#cc9870"/>
+  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#eebd92"/>
   <circle cx="104" cy="134" r="7" fill="#e07a6a" opacity="0.18"/><circle cx="152" cy="134" r="7" fill="#e07a6a" opacity="0.18"/>
   <ellipse cx="112" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/><ellipse cx="144" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/>
   <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#1f1a17" stroke-width="4" stroke-linecap="round" fill="none"/>
-  <path d="M128 124 Q123 136 130 138" stroke="#cea88a" stroke-width="3" stroke-linecap="round" fill="none"/>
-  <path d="M115 150 Q128 160 141 150" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-  <path d="M82 114 C76 70 100 50 128 50 C160 50 182 70 174 114 C170 98 162 86 150 80 C134 90 106 92 90 96 C86 102 84 108 82 114 Z" fill="#1f1a17"/>
+  <path d="M128 124 Q123 136 130 138" stroke="#cc9870" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M112 147 Q128 166 144 147" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <path d="M108 66 C108 44 120 36 128 36 C136 36 148 44 148 66 C140 60 116 60 108 66 Z" fill="#1f1a17"/><path d="M84 104 C82 94 86 86 92 82 C94 90 92 98 88 106 Z M172 104 C174 94 170 86 164 82 C162 90 164 98 168 106 Z" fill="#1f1a17"/>
+  <g transform="rotate(16 188 190)"><path d="M184 212 L192 212 L194 252 L182 252 Z" fill="#9b7443"/><path d="M158 150 C168 138 208 138 218 150 C224 172 212 206 194 216 L182 216 C164 206 152 172 158 150 Z" fill="#d8b478" stroke="#a97f49" stroke-width="3"/>
+    <path d="M188 212 L188 144 M184 210 C176 192 170 172 171 146 M192 210 C200 192 206 172 205 146" stroke="#a97f49" stroke-width="2.5" fill="none"/></g>
 </svg>

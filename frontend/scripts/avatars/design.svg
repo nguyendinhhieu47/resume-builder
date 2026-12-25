@@ -1,14 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <!-- EzCV original illustrated portrait (fictional person) -->
-  <rect width="256" height="256" fill="#e6def3"/>
-  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#9d86c9"/>
-  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#ceab8f"/>
-  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#ceab8f"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#ceab8f"/>
-  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#f0c7a6"/>
+  <!-- EzCV original illustrated portrait: Lang Lieu, with a square rice cake -->
+  <rect width="256" height="256" fill="#e6dcef"/>
+  <path d="M150 62 C156 34 172 18 188 14 C190 36 180 56 160 72 Z" fill="#d9a23b"/><path d="M154 66 C164 44 174 30 186 18" stroke="#a87a22" stroke-width="2.5" fill="none"/>
+  <path d="M26 256 C26 204 70 180 128 180 C186 180 230 204 230 256 Z" fill="#6d4c8d"/>
+  <path d="M104 182 L128 226 L152 182 Z" fill="#f0e4cf"/>
+  <path d="M98 181 L142 256 L122 256 L90 187 Z" fill="#543870"/><path d="M158 181 L114 256 L134 256 L166 187 Z" fill="#543870"/>
+  <path d="M110 144 L146 144 L146 176 C146 192 110 192 110 176 Z" fill="#c8956d"/>
+  <ellipse cx="84" cy="118" rx="8" ry="12" fill="#c8956d"/><ellipse cx="172" cy="118" rx="8" ry="12" fill="#c8956d"/>
+  <ellipse cx="128" cy="114" rx="44" ry="52" fill="#e9b88f"/>
   <circle cx="104" cy="134" r="7" fill="#e07a6a" opacity="0.18"/><circle cx="152" cy="134" r="7" fill="#e07a6a" opacity="0.18"/>
   <ellipse cx="112" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/><ellipse cx="144" cy="120" rx="4.5" ry="5.5" fill="#2b2420"/>
-  <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#5a3426" stroke-width="4" stroke-linecap="round" fill="none"/>
-  <path d="M128 124 Q123 136 130 138" stroke="#ceab8f" stroke-width="3" stroke-linecap="round" fill="none"/>
+  <path d="M102 106 Q112 100 121 105 M135 105 Q144 100 154 106" stroke="#241a16" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <path d="M128 124 Q123 136 130 138" stroke="#c8956d" stroke-width="3" stroke-linecap="round" fill="none"/>
   <path d="M115 150 Q128 160 141 150" stroke="#9c4b44" stroke-width="3.5" stroke-linecap="round" fill="none"/>
-  <path d="M80 118 C74 70 100 48 130 48 C162 48 184 70 176 116 C172 100 168 92 162 86 C148 98 120 100 104 92 C94 100 86 106 80 118 Z" fill="#5a3426"/>
+  <path d="M80 118 C74 70 100 48 128 48 C158 48 182 70 176 118 C172 100 162 86 146 80 C130 86 108 84 96 92 C88 100 84 108 80 118 Z" fill="#241a16"/><path d="M82 94 C100 78 156 78 174 94" stroke="#d9a23b" stroke-width="8" fill="none"/>
+  <g transform="rotate(-8 184 204)"><rect x="150" y="170" width="68" height="68" rx="5" fill="#4f7f3a"/><path d="M150 176 L218 170 M150 216 L218 238" stroke="#3d662c" stroke-width="2"/><rect x="150" y="170" width="68" height="68" rx="5" fill="none" stroke="#35592a" stroke-width="3"/>
+    <path d="M172 170 L172 238 M196 170 L196 238 M150 192 L218 192 M150 216 L218 216" stroke="#efe3b5" stroke-width="4"/></g>
 </svg>

@@ -85,6 +85,24 @@ type DocumentSummaryDTO struct {
 	UpdatedAt        time.Time  `json:"updatedAt"`
 }
 
+// PublicDocumentDTO is what the visitor of a public link gets: what the page shows, and nothing of
+// the owner's account or of what they hid.
+type PublicDocumentDTO struct {
+	ID               uuid.UUID       `json:"id"`
+	OwnerUsername    string          `json:"ownerUsername,omitempty"`
+	DocType          string          `json:"docType"`
+	Title            string          `json:"title"`
+	Slug             string          `json:"slug"`
+	TemplateID       string          `json:"templateId"`
+	DesignConfig     json.RawMessage `json:"designConfig"`
+	Content          json.RawMessage `json:"content"`
+	IsPublic         bool            `json:"isPublic"`
+	HasSharePassword bool            `json:"hasSharePassword"`
+	ViewCount        int             `json:"viewCount"`
+	CreatedAt        time.Time       `json:"createdAt"`
+	UpdatedAt        time.Time       `json:"updatedAt"`
+}
+
 type VersionDTO struct {
 	ID           uuid.UUID       `json:"id"`
 	DocumentID   uuid.UUID       `json:"documentId"`
@@ -114,6 +132,25 @@ func toDocumentDTO(d domain.Document) DocumentDTO {
 		ViewCount:        d.ViewCount,
 		DownloadCount:    d.DownloadCount,
 		DeletedAt:        d.DeletedAt,
+		CreatedAt:        d.CreatedAt,
+		UpdatedAt:        d.UpdatedAt,
+	}
+}
+
+func toPublicDocumentDTO(d domain.Document) PublicDocumentDTO {
+	content, design := domain.SharedView(d.Content, d.DesignConfig)
+	return PublicDocumentDTO{
+		ID:               d.ID,
+		OwnerUsername:    d.OwnerUsername,
+		DocType:          string(d.DocType),
+		Title:            d.Title,
+		Slug:             d.Slug,
+		TemplateID:       d.TemplateID,
+		DesignConfig:     design,
+		Content:          content,
+		IsPublic:         d.IsPublic,
+		HasSharePassword: d.HasSharePassword(),
+		ViewCount:        d.ViewCount,
 		CreatedAt:        d.CreatedAt,
 		UpdatedAt:        d.UpdatedAt,
 	}
@@ -467,7 +504,7 @@ func (h *Handler) GetPublic(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, toDocumentDTO(doc))
+	httpx.WriteJSON(w, http.StatusOK, toPublicDocumentDTO(doc))
 }
 
 func parseUUIDParam(r *http.Request, key string) (uuid.UUID, error) {

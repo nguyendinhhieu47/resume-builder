@@ -49,11 +49,11 @@ test('buildContactItems legacy order appends date of birth and gender after prof
 
 test('buildUniqueHeaderContacts output is unchanged for existing starter CVs', () => {
   assert.deepEqual(buildUniqueHeaderContacts(createStarterCvForIndustry('business').content), [
-    'minhanh.marketing@example.com',
+    'cleopatra@example.com',
     '+84 909 123 456',
     'Ho Chi Minh City, Vietnam',
-    'https://minhanhgrowth.com',
-    'LinkedIn: @minhanh-growth',
+    'https://cleopatra.example.com',
+    'LinkedIn: @cleopatra-example',
   ]);
   const c = structuredClone(createStarterCvForIndustry('tech').content);
   c.personalInfo.linkedin = 'https://linkedin.com/in/x';
@@ -63,13 +63,13 @@ test('buildUniqueHeaderContacts output is unchanged for existing starter CVs', (
     { id: '00000000-0000-4000-8000-000000000010', network: 'Dribbble', url: 'https://dribbble.com/y', hidden: false },
   ];
   assert.deepEqual(buildUniqueHeaderContacts(c), [
-    'alex.mercer@example.com',
+    'ada.lovelace@example.com',
     '+1 (555) 019-2834',
     'San Francisco, CA',
-    'https://alexmercer.dev',
+    'https://ada-lovelace.example.com',
     'https://linkedin.com/in/x',
-    'GitHub: @alexmercer',
-    'LinkedIn: @alexmercer',
+    'GitHub: @ada-lovelace-example',
+    'LinkedIn: @ada-lovelace-example',
     'https://dribbble.com/y',
   ]);
 });

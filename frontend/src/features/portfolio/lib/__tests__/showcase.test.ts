@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { evaluateAtsCompliance } from '../../../cv-workbench/lib/ats-evaluator.ts';
 import { SAMPLE_CV_DATA } from '../../../cv-workbench/lib/sample-data.ts';
 import { RESUME_TEMPLATES } from '../../../cv-workbench/lib/templates.ts';
+import { COVER_FIGURE } from '../../../../lib/cover-samples/index.ts';
 import { EXAMPLE_MISSING_SKILLS, SHOWCASE } from '../showcase.ts';
 
 const templates = SHOWCASE.map(({ id }) => {
@@ -35,4 +36,8 @@ test('the example skills are what the analyzer reports missing from the CV on th
     [...missingKeywords].sort(),
     EXAMPLE_MISSING_SKILLS.map((skill) => skill.toLowerCase()).sort(),
   );
+});
+
+test('the home page shows Leonardo, Ada and Newton', () => {
+  assert.deepEqual(SHOWCASE.map((s) => COVER_FIGURE[s.id]), ['leonardo', 'ada', 'newton']);
 });
