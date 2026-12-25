@@ -88,9 +88,22 @@ export function visiblePillBg(pillBg: string, columnBg: string): string {
   return channelDistance(pillBg, columnBg) < 12 ? '#ffffff' : pillBg;
 }
 
-/** `fill`, or `ink` where the fill cannot be told from the paper: a skill's dots would seem to be missing. */
+/** `fill`, or `ink` where the fill cannot be told from the paper. For the bars and dots of headings. */
 export function visibleFill(fill: string, ink: string, paper: string): string {
   return channelDistance(fill, paper) < 24 ? ink : fill;
+}
+
+/**
+ * The filled part of a skill bar or dot row: the accent, or the heading's `ink` where the level could not be
+ * read, in its nearest shade that is clear of the track (on dark paper the ink alone can fall just short).
+ * The filled part has to stand out from the empty `track` next to it, and more from the paper than
+ * the track does; an accent between the two, or on the far side of the paper, reads the wrong way round.
+ */
+export function skillFill(accent: string, ink: string, paper: string, track: string): string {
+  const fromPaper = contrastRatio(accent, paper);
+  const fromTrack = contrastRatio(accent, track);
+  const isBeyondTrack = fromPaper > contrastRatio(track, paper) && fromPaper > fromTrack;
+  return isBeyondTrack && fromTrack >= 2 ? accent : readableShade(ink, track, 2);
 }
 
 /** Photo headers with texts straight on the accent colour. */

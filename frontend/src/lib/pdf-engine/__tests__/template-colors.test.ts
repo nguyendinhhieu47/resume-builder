@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { bestInk, contrastRatio, ensureContrast, readableShade } from '../template-colors.ts';
-import { readableSidebarInk, resolvePdfPalette, visibleFill } from '../pdf-theme.ts';
+import { readableSidebarInk, resolvePdfPalette, skillFill, visibleFill } from '../pdf-theme.ts';
 
 test('contrastRatio follows WCAG (black on white is 21:1)', () => {
   assert.equal(Math.round(contrastRatio('#000000', '#ffffff')), 21);
@@ -44,6 +44,17 @@ test('bestInk reaches 4.5:1 on every grey', () => {
   for (let level = 0; level <= 255; level++) {
     const grey = `#${level.toString(16).padStart(2, '0').repeat(3)}`;
     assert.ok(contrastRatio(bestInk(grey), grey) >= 4.5, grey);
+  }
+});
+
+test('the filled part of a skill level is the accent only where it is clear of the empty part', () => {
+  // Light paper with a grey track, then the side column of monolith-dark.
+  assert.equal(skillFill('#10b981', '#10b981', '#ffffff', '#e6e6e7'), '#10b981');
+  assert.equal(skillFill('#fef08a', '#a49b59', '#ffffff', '#e6e6e7'), '#a49b59');
+  assert.equal(skillFill('#d4af37', '#d4af37', '#18181b', '#424244'), '#d4af37');
+  for (const [accent, ink] of [['#4c1d95', '#7753ae'], ['#000000', '#666666']]) {
+    const fill = skillFill(accent, ink, '#18181b', '#424244');
+    assert.ok(contrastRatio(fill, '#424244') >= 2 && contrastRatio(fill, '#18181b') > contrastRatio('#424244', '#18181b'), fill);
   }
 });
 

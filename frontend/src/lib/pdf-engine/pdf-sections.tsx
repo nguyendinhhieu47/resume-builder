@@ -13,7 +13,7 @@ import {
   renderSkillPills,
   renderTimelineEntry,
 } from './pdf-primitives';
-import { visibleFill, visiblePillBg, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
+import { skillFill, visibleFill, visiblePillBg, type PdfPalette, type ResumePdfLabels } from './pdf-theme';
 import {
   isLightHex,
   mixHex,
@@ -85,6 +85,9 @@ function resolveSectionTheme(
     spec.sidebarStyle !== 'plain';
 
   if (!inSidebar) {
+    const barTrack = spec.isDarkPaper
+      ? mixHex(palette.pageBg, '#ffffff', 0.82)
+      : mixHex(palette.pageBg, '#09090b', 0.9);
     return {
       bodyInk: palette.bodyInk,
       subInk: palette.subInk,
@@ -93,10 +96,10 @@ function resolveSectionTheme(
       secRule: palette.secRule,
       pillBg: palette.pillBg,
       pillInk: palette.pillInk,
-      barFill: visibleFill(palette.accentFill, palette.secTitleInk, palette.pageBg),
-      barTrack: spec.isDarkPaper
-        ? mixHex(palette.pageBg, '#ffffff', 0.82)
-        : mixHex(palette.pageBg, '#09090b', 0.9),
+      barFill: palette.hasOwnAccent
+        ? skillFill(palette.accentFill, palette.secTitleInk, palette.pageBg, barTrack)
+        : palette.secTitleInk,
+      barTrack,
       bgColor: palette.pageBg,
     };
   }
@@ -125,18 +128,18 @@ function resolveSectionTheme(
 
   const darkSidebar = spec.sidebarStyle === 'solid-dark' || spec.isDarkPaper;
   const titleInk = palette.sidebarTitleInk;
-  const fill = visibleFill(palette.hasOwnAccent ? palette.accentFill : titleInk, titleInk, sBg);
+  const barTrack = darkSidebar ? mixHex(sBg, '#ffffff', 0.82) : mixHex(sBg, '#09090b', 0.88);
   const pillBg = isSolid ? palette.accentSoft : visiblePillBg(palette.pillBg, sBg);
   return {
     bodyInk: sInk,
     subInk: sSub,
     secTitleInk: titleInk,
-    headingFill: fill,
+    headingFill: palette.hasOwnAccent ? visibleFill(palette.accentFill, titleInk, sBg) : titleInk,
     secRule: palette.secRule,
     pillBg,
     pillInk: isSolid ? readableInk(pillBg, sInk, '#111827') : palette.pillInk,
-    barFill: fill,
-    barTrack: darkSidebar ? mixHex(sBg, '#ffffff', 0.82) : mixHex(sBg, '#09090b', 0.88),
+    barFill: palette.hasOwnAccent ? skillFill(palette.accentFill, titleInk, sBg, barTrack) : titleInk,
+    barTrack,
     bgColor: sBg,
   };
 }
