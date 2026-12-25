@@ -35,3 +35,31 @@ describe('full-width spaces', () => {
     assert.deepEqual([education[0].institution, education[0].degree], ['東都みなと大学', '経済学部']);
   });
 });
+
+describe('rows for coming and leaving with lines between them', () => {
+  it('are one job', () => {
+    assert.deepEqual(jobs('2018年4月　株式会社あおば商会　入社\n　営業部にて法人営業を担当\n2022年3月　株式会社あおば商会　退社'), [
+      ['', '株式会社あおば商会', '2018年4月', '2022年3月', ['営業部にて法人営業を担当']],
+    ]);
+  });
+
+  it('several jobs, a promotion, a reason and a job that goes on', () => {
+    const body = [
+      '2012年4月　有限会社さくら印刷　入社', '　印刷機の操作を担当', '2016年10月　主任に昇格', '2018年3月　有限会社さくら印刷　一身上の都合により退社',
+      '2018年4月　株式会社あおば商会　入社', '　営業部にて法人営業を担当', '　現在に至る',
+    ].join('\n');
+    const { content, review } = parse(`職歴\n${body}`);
+    assert.deepEqual(content.experience.map((job) => [job.company, job.startDate, job.endDate, job.isCurrentRole]), [
+      ['有限会社さくら印刷', '2012年4月', '2018年3月', false], ['株式会社あおば商会', '2018年4月', null, true],
+    ]);
+    const first = JSON.stringify(content.experience[0].highlights);
+    for (const text of ['印刷機の操作を担当', '2016年10月', '主任に昇格', '一身上の都合により']) assert.ok(first.includes(text), text);
+    assert.deepEqual(review?.notImported, []);
+  });
+
+  it('a row without its other half stays as it is', () => {
+    const { experience } = parse('職歴\n2012年4月　有限会社さくら印刷　入社\n2015年4月　株式会社あおば商会　入社\n2018年3月　株式会社あおば商会　退社').content;
+    assert.deepEqual(experience.map(({ endDate }) => endDate).at(-1), '2018年3月');
+    assert.ok(JSON.stringify(experience).includes('さくら印刷'));
+  });
+});
