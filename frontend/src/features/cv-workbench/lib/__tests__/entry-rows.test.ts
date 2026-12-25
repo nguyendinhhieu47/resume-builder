@@ -4,7 +4,7 @@ import test from 'node:test';
 import { BLANK_CV } from '../cv-history-reducer.ts';
 import { formatPeriod, getEntryRows, rowAfterRemoval } from '../entry-rows.ts';
 
-const vi = { locale: 'vi', present: 'nay' };
+const vi = { locale: 'vi', present: 'nay', levelOf: (level: string) => `mức ${level}` };
 
 test('a period is written in the order of the language', () => {
   const dates = { startDate: '2022-04-01', endDate: '2023-11' };
@@ -43,12 +43,14 @@ test('rows say what and when', () => {
   assert.equal(getEntryRows(content, 'awards', vi)[0].detail, 'ACM · 2021');
   assert.deepEqual(getEntryRows(content, 'skills', vi)[0], { id: 'skill-0', title: 'Backend', detail: 'Go, Rust', isHidden: false });
   assert.deepEqual(getEntryRows(content, 'languages', vi), []);
+  const languages = [{ id: 'l', language: 'Anh', fluency: 'fluent' as const, hidden: false }];
+  assert.equal(getEntryRows({ ...content, languages }, 'languages', vi)[0].detail, 'mức fluent');
 });
 
 test('after a delete the focus goes to the next entry, else the one before, also without ids', () => {
   const group = (name: string) => ({ name, category: '', keywords: [], hidden: false });
   const rowsOf = (...names: string[]) =>
-    getEntryRows({ ...BLANK_CV.content, skills: names.map(group) }, 'skills', { locale: 'vi', present: 'nay' });
+    getEntryRows({ ...BLANK_CV.content, skills: names.map(group) }, 'skills', vi);
   // The next group takes over the position, and with it the id, of the deleted one.
   assert.equal(rowsOf('X', 'Y', 'Z')[1].id, rowsOf('X', 'Z')[1].id);
 

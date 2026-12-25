@@ -9,6 +9,7 @@ import { RichTooltip } from '@/components/tooltip';
 import { getIndustryCopy } from '@/lib/resume-presets';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { useFluencyLevels } from '../../hooks/use-fluency-levels';
 import { getEntryRows, rowAfterRemoval, type EntryRow } from '../../lib/entry-rows';
 import { AwardsForm } from './awards-form';
 import { BasicsForm } from './basics-form';
@@ -57,6 +58,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const locale = useLocale();
   const t = useTranslations('workbench.sections');
   const tBasics = useTranslations('workbench.basics');
+  const levels = useFluencyLevels();
   const sections = useSections(builder);
   const openEntries = useOpenEntries(builder);
   const removeEntry = useEntryRemoval(builder);
@@ -90,7 +92,8 @@ export function EditorPanel({ builder }: EditorPanelProps) {
 
   useRevealSelection(rootRef, builder);
 
-  const rowsOf = (id: BodySectionId) => getEntryRows(cv.content, id, { locale, present: t('present') });
+  const levelOf = (fluency: string) => levels.find(({ id }) => id === fluency)?.label ?? '';
+  const rowsOf = (id: BodySectionId) => getEntryRows(cv.content, id, { locale, present: t('present'), levelOf });
 
   const focusCard = (id: string | undefined) => {
     const card = id ? rootRef.current?.querySelector(`[data-entry-id="${CSS.escape(id)}"]`) : null;

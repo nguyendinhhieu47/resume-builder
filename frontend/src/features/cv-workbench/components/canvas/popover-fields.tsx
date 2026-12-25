@@ -6,6 +6,7 @@ import { Select } from '@/components/select';
 import { TextField } from '@/components/text-field';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { useFluencyLevels } from '../../hooks/use-fluency-levels';
 import styles from './pdf-composite-popover.module.css';
 
 interface EntryFieldsProps {
@@ -35,7 +36,7 @@ export function DegreeFields({ builder, itemId }: EntryFieldsProps) {
 
 export function LanguageFields({ builder, itemId }: EntryFieldsProps) {
   const t = useTranslations('workbench.canvas');
-  const tLang = useTranslations('workbench.languages');
+  const levels = useFluencyLevels();
   const language = (builder.cv.content.languages ?? []).find((entry) => entry.id === itemId);
   if (!language) return null;
   return (
@@ -50,13 +51,7 @@ export function LanguageFields({ builder, itemId }: EntryFieldsProps) {
         placeholder={t('fluency')}
         selectedKey={language.fluency}
         onSelectionChange={(fluency) => builder.updateLanguage(itemId, { fluency })}
-        items={[
-          { id: 'native', label: tLang('fluencyNative') },
-          { id: 'fluent', label: tLang('fluencyFluent') },
-          { id: 'professional', label: tLang('fluencyProfessional') },
-          { id: 'intermediate', label: tLang('fluencyIntermediate') },
-          { id: 'elementary', label: tLang('fluencyElementary') },
-        ]}
+        items={levels}
       />
       <TextField
         label={t('certification')}
