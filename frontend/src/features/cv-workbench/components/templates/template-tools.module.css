@@ -35,11 +35,12 @@
 }
 
 .filter {
+  --filter-height: 44px;
   --filter-container-color: var(--md-sys-color-surface-container-high);
   --filter-content-color: var(--md-sys-color-on-surface-variant);
 
   flex: none;
-  min-height: 44px;
+  min-height: var(--filter-height);
   padding: 8px 16px;
   border: 1px solid transparent;
   border-radius: var(--md-sys-shape-corner-small);
@@ -56,13 +57,13 @@
 
 /* Half the height, not corner-full: a huge radius would shrink the inner corners to nothing. */
 .filter:first-child {
-  border-start-start-radius: 22px;
-  border-end-start-radius: 22px;
+  border-start-start-radius: calc(var(--filter-height) / 2);
+  border-end-start-radius: calc(var(--filter-height) / 2);
 }
 
 .filter:last-child {
-  border-start-end-radius: 22px;
-  border-end-end-radius: 22px;
+  border-start-end-radius: calc(var(--filter-height) / 2);
+  border-end-end-radius: calc(var(--filter-height) / 2);
 }
 
 /* Chosen: a full pill and another container. */
@@ -70,7 +71,7 @@
   --filter-container-color: var(--md-sys-color-primary);
   --filter-content-color: var(--md-sys-color-on-primary);
 
-  border-radius: 22px;
+  border-radius: calc(var(--filter-height) / 2);
 }
 
 .filter:hover {
@@ -113,7 +114,7 @@
   }
 
   .filter {
-    min-height: 48px;
+    --filter-height: 48px;
   }
 }
 

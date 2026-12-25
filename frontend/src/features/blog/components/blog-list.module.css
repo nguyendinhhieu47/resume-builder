@@ -43,10 +43,12 @@
 }
 
 .filter {
+  --filter-height: 44px;
+
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-height: 44px;
+  min-height: var(--filter-height);
   padding: 8px 17px;
   border-radius: var(--md-sys-shape-corner-small);
   background-color: var(--md-sys-color-surface-container-high);
@@ -62,13 +64,13 @@
 
 /* Half the height, not corner-full: a huge radius would shrink the inner corners to nothing. */
 .filter:first-child {
-  border-start-start-radius: 22px;
-  border-end-start-radius: 22px;
+  border-start-start-radius: calc(var(--filter-height) / 2);
+  border-end-start-radius: calc(var(--filter-height) / 2);
 }
 
 .filter:last-child {
-  border-start-end-radius: 22px;
-  border-end-end-radius: 22px;
+  border-start-end-radius: calc(var(--filter-height) / 2);
+  border-end-end-radius: calc(var(--filter-height) / 2);
 }
 
 .filter:hover {
@@ -76,7 +78,7 @@
 }
 
 .filter[aria-current='true'] {
-  border-radius: 22px;
+  border-radius: calc(var(--filter-height) / 2);
   background-color: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
 }
@@ -323,7 +325,7 @@
   }
 
   .filter {
-    min-height: 48px;
+    --filter-height: 48px;
   }
 }
 
