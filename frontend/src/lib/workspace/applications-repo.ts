@@ -118,15 +118,26 @@ export function holdApplicationDelete(id: string, owner: WorkOwner = createWorkO
   return setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, true, owner.scope());
 }
 
+/** Not when there was no room for the list, though the server and the page have the item. */
+export function isApplicationStored(id: string, owner: WorkOwner = createWorkOwner()): boolean {
+  return readStored(owner.scope()).some((item) => item.id === id);
+}
+
 /**
- * False when another page has taken it over; it can no longer be undone then. Two tabs that delete
- * the same item share the note: where it is gone and the item is not, it was only released.
+ * False when another page is deleting it or has done so; it can no longer be undone then. Two tabs
+ * that delete the same item share the note, so a missing note alone says nothing: the item is gone
+ * when it `wasStored` before and the list has lost it. A sign-out takes the whole list away.
  */
-export function releaseApplicationDelete(id: string, owner: WorkOwner = createWorkOwner()): boolean {
+export function releaseApplicationDelete(
+  id: string,
+  owner: WorkOwner = createWorkOwner(),
+  wasStored = true
+): boolean {
   const scope = owner.scope();
   if (!readIds(WORKSPACE_KEYS.applicationsDeleteHeld, scope).includes(id)) {
     const isDeleting = readIds(WORKSPACE_KEYS.applicationsDeleting, scope).includes(id);
-    return !isDeleting && readStored(scope).some((item) => item.id === id);
+    const hasList = readScopeRaw(scope, WORKSPACE_KEYS.applications) !== null;
+    return !isDeleting && !(wasStored && hasList && !isApplicationStored(id, owner));
   }
   setListed(WORKSPACE_KEYS.applicationsDeleteHeld, id, false, scope);
   return true;

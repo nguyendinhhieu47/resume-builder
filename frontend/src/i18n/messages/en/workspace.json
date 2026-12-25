@@ -221,6 +221,7 @@
     "saveRefused": "The server didn’t accept this, so it wasn’t saved. Please check what you entered.",
     "saveUnavailable": "The server has a problem, so this wasn’t saved. Try again in a few minutes.",
     "goneElsewhere": "{company} was deleted somewhere else, so it’s no longer on the list.",
+    "undoTooLate": "Too late to undo: {company} was already deleted somewhere else.",
     "unlinkFailed": "Saved, but the linked CV or letter couldn’t be removed.",
     "quotaReached": "Guest mode has no room for more applications. Sign in to add more.",
     "signedOut": "Your session has ended. Please sign in again.",

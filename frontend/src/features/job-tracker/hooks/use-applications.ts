@@ -18,6 +18,7 @@ import {
   deleteJobApplicationItem,
   fetchWorkspaceDocumentSummaries,
   holdApplicationDelete,
+  isApplicationStored,
   loadJobApplications,
   releaseApplicationDelete,
   updateJobApplicationItem,
@@ -235,7 +236,9 @@ export function useApplications() {
 
   // ── Deleting ───────────────────────────────────────────────
   const onDeleteFailed = useRef<(id: string, error: unknown) => void>(() => {});
+  const onUndoTooLate = useRef<(id: string) => void>(() => {});
   useEffect(() => {
+    onUndoTooLate.current = (id) => tell(t('undoTooLate', { company: stored.current.get(id)?.company ?? '' }));
     onDeleteFailed.current = (id, error) => {
       // A guest's work was removed in another tab, this item with it: nothing has failed.
       if (hasLeft.current && ownerOf().access() === 'discarded') return;
@@ -250,11 +253,13 @@ export function useApplications() {
       snackbars,
       remove: (id) => deleteJobApplicationItem(id, ownerOf()),
       hold: (id) => holdApplicationDelete(id, ownerOf()),
-      release: (id) => releaseApplicationDelete(id, ownerOf()),
+      isStored: (id) => isApplicationStored(id, ownerOf()),
+      release: (id, wasStored) => releaseApplicationDelete(id, ownerOf(), wasStored),
       onHiddenChange: setHidden,
       onDeleted: forget,
       onFailed: (id, error) => onDeleteFailed.current(id, error),
       onUndone: news.tell,
+      onTooLate: (id) => onUndoTooLate.current(id),
     });
     deletes.current = current;
     hasLeft.current = false;

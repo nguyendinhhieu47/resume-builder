@@ -221,6 +221,7 @@
     "saveRefused": "服务器未接受这些内容，因此未能保存。请检查填写的内容。",
     "saveUnavailable": "服务器出现问题，未能保存。请几分钟后重试。",
     "goneElsewhere": "{company} 已在其他地方删除，不再显示在列表中。",
+    "undoTooLate": "无法撤销：{company} 已在其他地方删除。",
     "unlinkFailed": "已保存，但未能取消关联的简历或求职信。",
     "quotaReached": "访客模式下的投递记录已满。请登录后继续添加。",
     "signedOut": "登录已过期，请重新登录。",
