@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { snackbars } from '@/components/snackbar';
 import type { AiChatAttachment } from '@/contracts/ai.contract';
 
+import { contentForAi } from '../lib/ai-content';
 import { requestSettings } from '../lib/ai-settings';
 import {
   defaultAiSettings,
@@ -27,12 +28,12 @@ import type { UseCvBuilderReturn } from './use-cv-builder';
 
 export type AiAssistant = ReturnType<typeof useAiAssistant>;
 
-/** What the AI gets to see of the CV: not the photo, which it cannot read and which is large. */
+/** What the AI gets to see of the CV: not the photo, which it cannot read and which is large, nor a hidden end date. */
 function questionContext(builder: UseCvBuilderReturn) {
   const { cv, documentId, targetJd, aiFocusContext, renderedPageCount } = builder;
   return {
     documentId: documentId || cv.id,
-    content: { ...cv.content, personalInfo: { ...cv.content.personalInfo, avatar: undefined } },
+    content: { ...contentForAi(cv.content), personalInfo: { ...cv.content.personalInfo, avatar: undefined } },
     designConfig: cv.designConfig ?? {},
     templateId: cv.templateId,
     targetJd,

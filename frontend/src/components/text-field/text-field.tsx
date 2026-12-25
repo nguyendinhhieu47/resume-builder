@@ -1,6 +1,6 @@
 'use client';
 
-import type { MouseEvent, ReactNode, Ref } from 'react';
+import { useId, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { CircleAlert } from 'lucide-react';
 import { Input } from 'react-aria-components/Input';
 import { Label } from 'react-aria-components/Label';
@@ -31,6 +31,8 @@ export interface TextFieldProps
   /** A control at the end of the field, such as a password reveal button. */
   trailing?: ReactNode;
   placeholder?: string;
+  /** Values the browser offers while typing in a one-line field; any other text stays possible. */
+  suggestions?: readonly string[];
   /** Hides the label from sight; it stays the field's accessible name. */
   hideLabel?: boolean;
   className?: string;
@@ -57,6 +59,7 @@ export function TextField({
   leadingIcon,
   trailing,
   placeholder,
+  suggestions,
   hideLabel,
   isInvalid,
   validationBehavior = 'aria',
@@ -64,6 +67,8 @@ export function TextField({
   inputRef,
   ...props
 }: TextFieldProps) {
+  const listId = useId();
+
   return (
     <AriaTextField
       {...props}
@@ -91,11 +96,19 @@ export function TextField({
             <Input
               ref={inputRef as Ref<HTMLInputElement>}
               placeholder={placeholder || ' '}
+              list={suggestions ? listId : undefined}
               className={fieldStyles.input}
             />
           )}
           {/* After the input: CSS floats the label from the input's state. */}
           <Label className={fieldStyles.label}>{label}</Label>
+          {suggestions ? (
+            <datalist id={listId}>
+              {suggestions.map((value) => (
+                <option key={value} value={value} />
+              ))}
+            </datalist>
+          ) : null}
         </div>
         <span className={fieldStyles.errorIcon} aria-hidden="true">
           <CircleAlert />

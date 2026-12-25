@@ -1,16 +1,24 @@
 'use client';
 
 import { useEffect, useState, type FocusEvent } from 'react';
+import { flushSync } from 'react-dom';
+
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 
 import { createPendingKeywords } from '../../lib/pending-keywords';
+import { addPendingOnLeave } from '../../lib/pending-on-leave';
 
 const isInPanel = ({ target }: Event) => target instanceof Element && target.closest('[data-editor-panel]') !== null;
 
 /**
- * The "add a keyword" fields of a form: what is typed there is added when its field is left or the
- * form closes, so collapsing or switching away never throws it out.
+ * The "add a keyword" fields of a form: what is typed there is added when its field is left, or
+ * the form or the page closes, so none of these throws it out.
  */
-export function usePendingKeywords(add: (entryId: string, keyword: string) => void) {
+export function usePendingKeywords(
+  add: (entryId: string, keyword: string) => void,
+  /** Of the open CV. */
+  getOwner: () => WorkOwner,
+) {
   const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
   const [keywords] = useState(() =>
     createPendingKeywords({ add, onChange: setTexts, later: (run) => setTimeout(run) }),
@@ -31,11 +39,13 @@ export function usePendingKeywords(add: (entryId: string, keyword: string) => vo
     return () => listeners.abort();
   }, [keywords]);
 
+  useEffect(() => addPendingOnLeave(keywords, { atOnce: flushSync, getOwner }), [keywords, getOwner]);
+
   return {
     pending: texts,
     setPending: keywords.setText,
     addPending: keywords.add,
-    addOnBlur: (entryId: string, event: FocusEvent<HTMLInputElement>) => {
+    addOnBlur: (entryId: string, event: FocusEvent<Element>) => {
       // Still focused: the user only went to another window.
       if (document.activeElement !== event.currentTarget) keywords.leave(entryId);
     },

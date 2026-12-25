@@ -32,6 +32,7 @@ import {
   normalizeLegacyPersonalLinks,
 } from '@/lib/resume-presets';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
+import { patchSkillGroup } from '../lib/skill-group';
 import type { SaveErrorKind, SaveStatus } from '../lib/save-outcome';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
@@ -217,11 +218,10 @@ export interface UseCvBuilderReturn {
   toggleProjectVisibility: (id: string) => void;
 
   addSkill: () => void;
-  updateSkill: (nameOrId: string, updates: Partial<Skill>) => void;
+  /** `entryId` as in `skillEntryId`: it finds a group that has no id, too. */
+  patchSkill: (entryId: string, change: (group: Skill) => Partial<Skill>) => void;
   removeSkill: (nameOrId: string) => void;
   toggleSkillVisibility: (nameOrId: string) => void;
-  addSkillKeyword: (nameOrId: string, keyword: string) => void;
-  removeSkillKeyword: (nameOrId: string, keyword: string) => void;
 
   addLanguage: () => void;
   updateLanguage: (id: string, updates: Partial<LanguageEntry>) => void;
@@ -242,8 +242,6 @@ export interface UseCvBuilderReturn {
   updateInterest: (id: string, updates: Partial<InterestEntry>) => void;
   removeInterest: (id: string) => void;
   toggleInterestVisibility: (id: string) => void;
-  addInterestKeyword: (id: string, keyword: string) => void;
-  removeInterestKeyword: (id: string, keyword: string) => void;
 
   addVolunteer: () => void;
   updateVolunteer: (id: string, updates: Partial<VolunteerEntry>) => void;
@@ -707,17 +705,11 @@ export function useCvBuilder(
       })
     );
   }, []);
-  const updateSkill = useCallback((nameOrId: string, updates: Partial<Skill>) => {
-    setCv((prev) => ({
-      ...prev,
-      content: {
-        ...prev.content,
-        skills: prev.content.skills.map((item) =>
-          item.id === nameOrId || item.name === nameOrId ? { ...item, ...updates } : item
-        ),
-      },
-    }));
-  }, []);
+  const patchSkill = useCallback(
+    (entryId: string, change: (group: Skill) => Partial<Skill>) =>
+      setCv((prev) => patchSkillGroup(prev, entryId, change)),
+    []
+  );
   const removeSkill = useCallback((nameOrId: string) => {
     setCv((prev) => ({
       ...prev,
@@ -737,34 +729,6 @@ export function useCvBuilder(
         skills: prev.content.skills.map((item, idx) =>
           item.id === nameOrId || item.name === nameOrId || `skill-${idx}` === nameOrId
             ? { ...item, hidden: !item.hidden }
-            : item
-        ),
-      },
-    }));
-  }, []);
-  const addSkillKeyword = useCallback((nameOrId: string, keyword: string) => {
-    const trimmed = keyword.trim();
-    if (!trimmed) return;
-    setCv((prev) => ({
-      ...prev,
-      content: {
-        ...prev.content,
-        skills: prev.content.skills.map((item) =>
-          item.id === nameOrId || item.name === nameOrId
-            ? { ...item, keywords: [...(item.keywords || []), trimmed] }
-            : item
-        ),
-      },
-    }));
-  }, []);
-  const removeSkillKeyword = useCallback((nameOrId: string, keyword: string) => {
-    setCv((prev) => ({
-      ...prev,
-      content: {
-        ...prev.content,
-        skills: prev.content.skills.map((item) =>
-          item.id === nameOrId || item.name === nameOrId
-            ? { ...item, keywords: (item.keywords || []).filter((k) => k !== keyword) }
             : item
         ),
       },
@@ -898,34 +862,6 @@ export function useCvBuilder(
     (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'interests', id)),
     []
   );
-  const addInterestKeyword = useCallback((id: string, keyword: string) => {
-    const trimmed = keyword.trim();
-    if (!trimmed) return;
-    setCv((prev) => ({
-      ...prev,
-      content: {
-        ...prev.content,
-        interests: (prev.content.interests || []).map((item) =>
-          item.id === id && !(item.keywords || []).includes(trimmed)
-            ? { ...item, keywords: [...(item.keywords || []), trimmed] }
-            : item
-        ),
-      },
-    }));
-  }, []);
-  const removeInterestKeyword = useCallback((id: string, keyword: string) => {
-    setCv((prev) => ({
-      ...prev,
-      content: {
-        ...prev.content,
-        interests: (prev.content.interests || []).map((item) =>
-          item.id === id
-            ? { ...item, keywords: (item.keywords || []).filter((k) => k !== keyword) }
-            : item
-        ),
-      },
-    }));
-  }, []);
 
   const addVolunteer = useCallback(() => {
     setCv((prev) =>
@@ -1095,11 +1031,9 @@ export function useCvBuilder(
     removeProject,
     toggleProjectVisibility,
     addSkill,
-    updateSkill,
+    patchSkill,
     removeSkill,
     toggleSkillVisibility,
-    addSkillKeyword,
-    removeSkillKeyword,
     addLanguage,
     updateLanguage,
     removeLanguage,
@@ -1116,8 +1050,6 @@ export function useCvBuilder(
     updateInterest,
     removeInterest,
     toggleInterestVisibility,
-    addInterestKeyword,
-    removeInterestKeyword,
     addVolunteer,
     updateVolunteer,
     removeVolunteer,

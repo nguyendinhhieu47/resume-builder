@@ -1,0 +1,26 @@
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.group {
+  padding: 14px;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--md-sys-color-surface-container-low);
+  color: var(--md-sys-color-on-surface);
+  /* Clear of the panel's header, which stays on top. */
+  scroll-margin-top: 76px;
+}
+
+.goodLength {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.goodLength svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}

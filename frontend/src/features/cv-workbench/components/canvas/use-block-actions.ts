@@ -6,6 +6,7 @@ import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import type { PageMap, PageMapNode } from '@/lib/pdf-engine/page-map';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { entryForAi } from '../../lib/ai-content';
 import { skillEntryId, type ListSectionId } from '../../lib/editor-selection';
 import { sameColumnSections } from './canvas-sections';
 
@@ -121,14 +122,14 @@ export function useBlockActions({ builder, cv, pageMap, sectionLabels, close }: 
           section: sectionId,
           itemId: node.itemId,
           label,
-          text: entry ? JSON.stringify(entry) : '',
+          text: entry ? JSON.stringify(entryForAi(entry)) : '',
         });
         return;
       }
       builder.askAiWithContext({
         section: sectionId,
         label,
-        text: Array.isArray(content) ? JSON.stringify(entries.slice(0, 5)) : '',
+        text: Array.isArray(content) ? JSON.stringify(entries.slice(0, 5).map(entryForAi)) : '',
       });
     },
     [builder, cv, sectionLabels]

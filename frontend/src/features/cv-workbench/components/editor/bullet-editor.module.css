@@ -1,0 +1,81 @@
+.group {
+  margin-top: 16px;
+}
+
+.title {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+}
+
+.hint {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.box {
+  position: relative;
+  margin-block: 8px 4px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The handle and the menu stand in the card's padding, so that the text gets the width. */
+.row {
+  display: flex;
+  align-items: flex-start;
+  margin-inline: -14px -10px;
+}
+
+.dragged {
+  opacity: 0.4;
+}
+
+.handle {
+  align-self: flex-start;
+  height: 56px;
+}
+
+.field {
+  flex: 1;
+  margin-inline-end: 2px;
+}
+
+.row > button {
+  margin-top: 8px;
+}
+
+.advice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.badge {
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  text-align: start;
+}
+
+.badge.badge[data-status] {
+  --badge-container-color: var(--status-container);
+  --badge-content-color: var(--on-status-container);
+}
+
+.badge svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}

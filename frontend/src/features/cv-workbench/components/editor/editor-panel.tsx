@@ -17,6 +17,7 @@ import { EditorEntryList } from './editor-entry-list';
 import { EditorSectionList } from './editor-section-list';
 import { EducationForm } from './education-form';
 import { ExperienceForm } from './experience-form';
+import type { EntryFormProps } from './form-types';
 import { InterestsForm } from './interests-form';
 import { LanguagesForm } from './languages-form';
 import { PanelHeader } from './panel-header';
@@ -35,7 +36,7 @@ interface EditorPanelProps {
   builder: UseCvBuilderReturn;
 }
 
-const FORMS: Record<BodySectionId, ComponentType<{ builder: UseCvBuilderReturn; embedded: true; entryId: string }>> = {
+const FORMS: Record<BodySectionId, ComponentType<EntryFormProps>> = {
   experience: ExperienceForm,
   education: EducationForm,
   skills: SkillsForm,
@@ -170,7 +171,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
               />
             }
           />
-          <BasicsForm builder={builder} embedded focusProfiles={selection?.kind !== 'header'} />
+          <BasicsForm builder={builder} focusProfiles={selection?.kind !== 'header'} />
         </>
       );
     }
@@ -205,7 +206,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
             openEntries={openEntries}
             untitledLabel={t('drillUntitled')}
             onRemove={(entry) => remove(view, entries.indexOf(entry), entry)}
-            renderForm={(entryId) => <Form builder={builder} embedded entryId={entryId} />}
+            renderForm={(entryId) => <Form builder={builder} entryId={entryId} />}
           />
         ) : (
           <div className={styles.empty}>

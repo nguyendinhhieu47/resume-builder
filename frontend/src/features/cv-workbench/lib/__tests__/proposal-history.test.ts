@@ -6,6 +6,7 @@ import type { ChatProposal } from '../ai-proposal.ts';
 import type { ChatMessage } from '../chat-history-store.ts';
 
 registerSourceResolver();
+const { contentForAi } = await import('../ai-content.ts');
 const { proposalView } = await import('../ai-proposal.ts');
 const { applyInChat, findProposal, undoInChat, undosIn } = await import('../proposal-history.ts');
 
@@ -37,7 +38,7 @@ class Story {
   /** Asks for a change made from the CV of now, as the server does. */
   propose(payload: Record<string, unknown>, kind: ChatProposal['kind'] = 'patch_content'): string {
     const id = `m${this.messages.length + 1}`;
-    const content = this.cv.content as unknown as Record<string, unknown>;
+    const content = contentForAi(this.cv.content) as unknown as Record<string, unknown>;
     const before = Object.fromEntries(Object.keys(payload).map((key) => [key, content[key] ?? null]));
     // The server numbers proposals per message, so every message has a prop_1.
     const proposal: ChatProposal = { id: 'prop_1', kind, toolName: 't', summary: 's', status: 'pending', payload, before };
@@ -398,6 +399,48 @@ test('undoing a design leaves no note, also when the CV had no settings of its o
   }
 });
 
+test('the end date a current job keeps: applied and undone it is as it was, and the card says what will be stored', () => {
+  const start = structuredClone(cv);
+  start.content.experience[0].endDate = '2024-05';
+  start.content.volunteer = [{ id: E2, organization: 'O', position: 'P', startDate: '2020', endDate: '2023', isCurrentRole: true, highlights: ['Dạy học'], hidden: false }];
+  const rowsOf = (story: Story, id: string) => story.view(id).changes.flatMap((g) => g.rows.map(({ field, kind, before, after }) => [field, kind, before, after]));
+  const notCurrent = ['isCurrentRole', 'changed', true, false];
+  for (const [change, stored, rows] of [
+    // Unticked without a date: the CV will print the one it kept.
+    [{ isCurrentRole: false }, '2024-05', [['endDate', 'added', undefined, '2024-05'], notCurrent]],
+    [{ isCurrentRole: false, endDate: '2024-09' }, '2024-09', [['endDate', 'added', undefined, '2024-09'], notCurrent]],
+    // Still current: the CV prints no date, before and after.
+    [{ position: 'Trưởng nhóm' }, '2024-05', [['position', 'changed', 'Kỹ sư', 'Trưởng nhóm']]],
+    [{ endDate: '2024-09' }, '2024-09', [['endDate', 'changed', '2024-05', '2024-09']]],
+  ] as const) {
+    for (const forgets of [false, true]) {
+      const story = new Story(start);
+      const { experience, volunteer } = contentForAi(start.content);
+      const id = story.propose({ experience: [{ ...experience[0], ...change }, experience[1]], volunteer });
+      if (forgets) story.messages[0].proposals![0].before = {}; // Then whole sections are replaced.
+      assert.deepEqual(rowsOf(story, id), rows);
+      story.apply(id);
+      assert.equal(story.cv.content.experience[0].endDate, stored);
+      assert.equal(story.cv.content.volunteer?.[0].endDate, '2023');
+      assert.deepEqual(rowsOf(story, id), rows);
+      assert.deepEqual(story.undo(id), ALL_BACK);
+      assert.deepEqual(story.cv.content, start.content);
+      assert.deepEqual(rowsOf(story, id), rows);
+    }
+  }
+});
+
+test('ticked by the AI, the end date is taken off, and undo brings it back', () => {
+  const start = structuredClone(cv);
+  Object.assign(start.content.experience[0], { endDate: '2024-05', isCurrentRole: false });
+  const story = new Story(start);
+  const [first, second] = start.content.experience;
+  const id = story.apply(story.propose({ experience: [{ ...first, endDate: null, isCurrentRole: true }, second] }));
+  assert.equal(story.cv.content.experience[0].endDate, null);
+  story.undo(id);
+  assert.deepEqual(story.cv.content, start.content);
+});
+
 /** Repeatable random numbers. */
 function randomFrom(seed: number) {
   let state = seed;
@@ -409,7 +452,7 @@ function randomFrom(seed: number) {
   };
 }
 
-type Entry = { id?: string; name?: string; company?: string; highlights?: string[]; keywords?: string[] };
+type Entry = { isCurrentRole?: boolean; endDate?: string | null; id?: string; name?: string; company?: string; highlights?: string[]; keywords?: string[] };
 const SECTIONS = ['experience', 'projects', 'skills', 'interests'] as const; // Skills have no ids.
 const uuid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`;
 const textsIn = (value: unknown): unknown[] =>
@@ -425,7 +468,11 @@ function tell(seed: number, types: boolean) {
   const lines = (sign: string) => Array.from({ length: next(4) }, () => `${sign} ${words()} ${(count += 1)}`);
   const entry = (section: (typeof SECTIONS)[number], sign: string): Entry => {
     const name = `${sign} ${words()} ${(count += 1)}`;
-    if (section === 'experience') return { ...job(uuid(count), name, lines(sign)) };
+    if (section === 'experience') {
+      // Three kinds: current, current with the end date it had before, and past.
+      const kind = count % 3;
+      return { ...job(uuid(count), name, lines(sign)), endDate: kind ? '2024-05' : null, isCurrentRole: kind < 2 } as Entry;
+    }
     if (section === 'projects') return { id: uuid(count), name, description: '', technologies: [], highlights: lines(sign), hidden: false } as Entry;
     return { ...(section === 'interests' ? { id: uuid(count) } : { category: '' }), name, keywords: lines(sign), hidden: false } as unknown as Entry;
   };
@@ -492,11 +539,15 @@ function tell(seed: number, types: boolean) {
     if (next(2)) payload.personalInfo = { summary: ai() };
     for (const section of SECTIONS) {
       if (next(2)) continue;
-      const entries = structuredClone(entriesOf(story.cv.content, section)).flatMap((e) => {
+      const entries = structuredClone(entriesOf(contentForAi(story.cv.content), section)).flatMap((e) => {
         if (next(8) === 0) return [];
         const list = listOf(e).flatMap((line) => (next(3) === 0 ? [ai(line)] : next(6) === 0 ? [] : [line]));
         if (next(4) === 0) list.push(ai());
         if (next(6) === 0) list.reverse();
+        if (section === 'experience' && next(4) === 0) {
+          e.isCurrentRole = !e.isCurrentRole;
+          e.endDate = e.isCurrentRole || next(2) ? null : `2025-0${1 + next(9)}`;
+        }
         return [{ ...e, [e.highlights ? 'highlights' : 'keywords']: list }];
       });
       if (next(5) === 0) {

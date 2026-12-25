@@ -14,7 +14,6 @@ import { cx } from '@/lib/cx';
 import type { DragHandleProps } from '../../hooks/use-pointer-reorder';
 import type { EntryRow } from '../../lib/entry-rows';
 import { DragHandle, type DragRowData } from './drag-visuals';
-import formStyles from './editor-forms.module.css';
 import styles from './editor-entry-list.module.css';
 
 interface EntryCardProps {
@@ -111,7 +110,7 @@ export function EntryCard({
         />
       </div>
       {isOpen ? (
-        <div id={bodyId} className={cx(styles.body, formStyles.entryMode)} onFocusCapture={onFocusInside}>
+        <div id={bodyId} className={styles.body} onFocusCapture={onFocusInside}>
           {children}
         </div>
       ) : null}

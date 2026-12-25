@@ -16,6 +16,7 @@ import { checkAuthor } from '@/lib/workspace/work-owner';
 
 import { useAuthorCheck } from '../../hooks/use-author-check';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { contentForAi } from '../../lib/ai-content';
 import { createReviewStore } from '../../lib/ai-review';
 
 /** The server gives the AI 35 seconds and then answers without it. */
@@ -77,7 +78,7 @@ export function useAiReview(builder: UseCvBuilderReturn) {
       return apiClient('/ai/review', {
         method: 'POST',
         timeoutMs: REVIEW_TIMEOUT_MS,
-        body: { locale, content: withoutPhoto(cv.content), targetJd, pageCount: renderedPageCount || 1, ...config },
+        body: { locale, content: withoutPhoto(contentForAi(cv.content)), targetJd, pageCount: renderedPageCount || 1, ...config },
       });
     });
   };

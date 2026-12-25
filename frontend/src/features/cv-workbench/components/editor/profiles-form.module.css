@@ -1,0 +1,90 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.title {
+  min-width: 0;
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+  overflow-wrap: break-word;
+}
+
+.note {
+  margin-bottom: 8px;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 4px;
+  padding: 0;
+  list-style: none;
+}
+
+.profile {
+  padding: 4px 10px 10px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--md-sys-color-surface-container);
+}
+
+.hidden {
+  border-color: var(--md-sys-color-outline);
+  border-style: dashed;
+}
+
+.profileHeader {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.profileTitle {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0 4px 4px;
+  font-size: var(--md-sys-typescale-title-small-size);
+  font-weight: var(--md-sys-typescale-title-small-weight);
+  line-height: var(--md-sys-typescale-title-small-line-height);
+  overflow-wrap: anywhere;
+}
+
+.username {
+  color: var(--md-sys-color-on-surface-variant);
+  font-weight: var(--md-sys-typescale-body-medium-weight);
+}
+
+.hiddenBadge {
+  margin-inline-start: 8px;
+}
+
+.quickAdd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-block: 4px 2px;
+}
+
+/* A row of chips has targets of 48px, 16px more than what is seen. */
+@media (pointer: coarse) {
+  .quickAdd {
+    row-gap: 16px;
+  }
+
+  .profileHeader {
+    gap: 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  .profile {
+    border-color: CanvasText;
+  }
+}
