@@ -6,9 +6,10 @@ import { after, before, describe, it } from 'node:test';
 
 import { CvContentSchema, type CvContent, type CvDetail } from '../../../../contracts/cv.contract.ts';
 import { hasContent } from '../../../../lib/cv-entries.ts';
+import { ALL_TEMPLATE_SPEC_IDS } from '../../../../lib/pdf-engine/template-specs.ts';
 import { cvPdfLabels } from '../../../../lib/cv-pdf-labels.ts';
 import { extractEmbeddedEzcvData } from '../../../../lib/cv-import/extract-embedded.ts';
-import { readPdf } from '../../../../lib/pdf-engine/__tests__/pdf-contents.ts';
+import { readPdf, squash } from '../../../../lib/pdf-engine/__tests__/pdf-contents.ts';
 import { contentForAi } from '../ai-content.ts';
 import type { ChatProposal } from '../ai-proposal.ts';
 import { evaluateAtsCompliance } from '../ats-evaluator.ts';
@@ -159,6 +160,27 @@ describe('an entry with one thing in it has nothing around it', () => {
       const lines = cvMarkdown({ ...cv, designConfig: design }, cvPdfLabels({ designConfig: design }, 'en')).trim().split('\n');
       const body = lines.slice(lines.findIndex((line) => line.startsWith('## ')) + 1).join(' ');
       assert.doesNotMatch(body.replace(/^\s*(- |### )/, ''), /(^|\s)[-–|:,·]\s*$|^\s*[-–|:,·]|\*\*\*\*/, body);
+    });
+  }
+});
+
+describe('a CV without a name', () => {
+  // The fonts of the other languages come from the server.
+  const NAMES = { vi: 'Họ và tên của bạn', en: 'Your full name' } as const;
+
+  for (const templateId of ALL_TEMPLATE_SPEC_IDS) {
+    it(`${templateId}: says in its language where the name goes, but only in the builder`, async () => {
+      for (const [documentLanguage, name] of Object.entries(NAMES)) {
+        const cv = { ...BLANK_CV, templateId, designConfig: { ...BLANK_CV.designConfig!, documentLanguage } } as CvDetail;
+        const labels = cvPdfLabels(cv, 'en');
+        const textOf = async (showsPlaceholders: boolean) => {
+          const { blob } = await generateResumePdfWithPageMap(cv, labels, { showsPlaceholders });
+          return squash((await readPdf(new Uint8Array(await blob.arrayBuffer()))).text);
+        };
+        assert.ok((await textOf(true)).includes(squash(name)), documentLanguage);
+        const sent = await textOf(false);
+        assert.equal(sent.includes(squash(name)) || sent.includes('yourfullname'), false, documentLanguage);
+      }
     });
   }
 });

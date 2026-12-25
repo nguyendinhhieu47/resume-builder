@@ -51,6 +51,8 @@ export interface ResumeFormeTreeProps {
   fonts: FontRegistration[];
   labels: ResumePdfLabels;
   activeHighlight?: ActivePdfHighlight | null;
+  /** For the person who is writing the CV: says where the name goes. Never for a file that is sent. */
+  showsPlaceholders?: boolean;
 }
 
 /**
@@ -65,6 +67,7 @@ export function buildResumeFormeDocument({
   fonts,
   labels,
   activeHighlight,
+  showsPlaceholders = false,
 }: ResumeFormeTreeProps): React.ReactElement {
   const tpl = cv.templateId || 'harvard-ats-clean';
   const design = cv.designConfig;
@@ -182,8 +185,12 @@ export function buildResumeFormeDocument({
 
   const isPhotoHeader = isPhotoHeaderStyle(spec.headerStyle);
   const topMarginPt = spec.pageTopBarWidth ? Math.max(marginPt, 32) : marginPt;
+  const headerCv =
+    showsPlaceholders && !personalInfo.fullName.trim()
+      ? { ...cv, content: { ...cv.content, personalInfo: { ...personalInfo, fullName: docLabels.namePlaceholder } } }
+      : cv;
   const photoHeaderBase = {
-    cv,
+    cv: headerCv,
     spec,
     palette,
     contactItems: isPhotoHeader ? buildContactItems(cv.content, effectiveLabels, 'photo') : [],
@@ -226,7 +233,7 @@ export function buildResumeFormeDocument({
       {isPhotoHeader ? photoMainHeader : null}
       {!isPhotoHeader && renderMainHeader
         ? buildResumeHeader({
-            cv,
+            cv: headerCv,
             spec,
             palette,
             contacts,
@@ -257,7 +264,7 @@ export function buildResumeFormeDocument({
       {isPhotoHeader ? photoSideHeader : null}
       {!isPhotoHeader && renderSidebarHeader
         ? buildResumeHeader({
-            cv,
+            cv: headerCv,
             spec,
             palette,
             contacts,
@@ -317,7 +324,7 @@ export function buildResumeFormeDocument({
         {isPhotoHeader ? photoTopHeader : null}
         {!isPhotoHeader && renderFullWidthHeader
           ? buildResumeHeader({
-              cv,
+              cv: headerCv,
               spec,
               palette,
               contacts,
@@ -378,15 +385,16 @@ let lastCachedResult: { blob: Blob; pageMap: PageMap } | null = null;
 export async function generateResumePdfWithPageMap(
   cv: CvDetail,
   labels: ResumePdfLabels = {},
-  options?: { activeHighlight?: ActivePdfHighlight | null }
+  options?: { activeHighlight?: ActivePdfHighlight | null; showsPlaceholders?: boolean }
 ): Promise<{ blob: Blob; pageMap: PageMap }> {
-  const activeHighlight = options?.activeHighlight ?? null;
+  const { activeHighlight = null, showsPlaceholders = false } = options ?? {};
   const key = JSON.stringify({
     templateId: cv.templateId,
     designConfig: cv.designConfig,
     content: cv.content,
     labels,
     activeHighlight,
+    showsPlaceholders,
   });
   if (key === lastCacheKey && lastCachedResult) {
     return lastCachedResult;
@@ -410,6 +418,7 @@ export async function generateResumePdfWithPageMap(
       fonts,
       labels,
       activeHighlight,
+      showsPlaceholders,
     }),
     {
       embedData: pdfAttachment(cv, docLang),

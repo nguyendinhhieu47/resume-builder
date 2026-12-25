@@ -31,6 +31,8 @@ export interface ResumePdfLabels {
   curriculumVitae?: string;
   pagePattern?: string;
   candidateFallback?: string;
+  /** Where the name goes, in the builder only. */
+  namePlaceholder?: string;
   genderMale?: string;
   genderFemale?: string;
   genderOther?: string;
