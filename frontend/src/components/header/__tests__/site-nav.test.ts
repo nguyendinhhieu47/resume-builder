@@ -4,13 +4,13 @@ import test from 'node:test';
 import { accountLink, hasOwnShell, linkCurrent } from '../site-nav.ts';
 
 test('the workspace and the editors bring their own header', () => {
-  for (const path of ['/dashboard', '/dashboard/templates', '/applications', '/settings/integrations', '/cv-builder', '/cover-letter-builder']) {
+  for (const path of ['/dashboard', '/dashboard/templates', '/applications', '/settings/integrations', '/settings/credits', '/cv-builder', '/cover-letter-builder']) {
     assert.equal(hasOwnShell(path), true, path);
   }
 });
 
 test('public pages show the site header', () => {
-  for (const path of ['/', '/templates', '/blog', '/blog/a', '/login', '/register', '/r/kassa/demo', '/dashboards']) {
+  for (const path of ['/', '/templates', '/pricing', '/blog', '/blog/a', '/login', '/register', '/r/kassa/demo', '/dashboards']) {
     assert.equal(hasOwnShell(path), false, path);
   }
 });

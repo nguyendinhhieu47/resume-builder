@@ -1,0 +1,134 @@
+.payment {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+/* ── The picture ──────────────────────────────────────────── */
+.qr {
+  display: flex;
+  flex: 0 0 236px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+
+.qrFailed {
+  text-align: start;
+}
+
+.qrFailed:empty {
+  display: none;
+}
+
+/* White around it in both themes, or a phone cannot read it. */
+.image {
+  width: 220px;
+  height: 220px;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large);
+  background-color: var(--ezcv-paper);
+  color: var(--ezcv-paper-ink);
+  font-size: var(--md-sys-typescale-body-small-size);
+  object-fit: contain;
+}
+
+.scan {
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.4;
+}
+
+.hint {
+  display: none;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+/* ── The text ─────────────────────────────────────────────── */
+.details {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding-block: 6px;
+}
+
+.row + .row {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.what {
+  flex: 1;
+  min-width: 0;
+}
+
+.what dt {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.what dd {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.row > button {
+  flex: none;
+}
+
+.keep {
+  color: var(--md-sys-color-on-surface);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.copyFailed {
+  color: var(--md-sys-color-on-surface);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 719px) {
+  .payment {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .qr {
+    flex: none;
+  }
+}
+
+/* A phone cannot scan its own screen. */
+@media (pointer: coarse) {
+  .scan {
+    display: none;
+  }
+
+  .hint {
+    display: block;
+    max-width: 44ch;
+  }
+}

@@ -21,7 +21,8 @@ export default getRequestConfig(async () => {
   const savedLocale = cookieStore.get('NEXT_LOCALE')?.value;
   const locale: AppLocale = normalizeLocale(savedLocale);
 
-  const [common, credits, editorial, workbench, workspace] = await Promise.all([
+  const [billing, common, credits, editorial, workbench, workspace] = await Promise.all([
+    import(`./messages/${locale}/billing.json`),
     import(`./messages/${locale}/common.json`),
     import(`./messages/${locale}/credits.json`),
     import(`./messages/${locale}/editorial.json`),
@@ -32,6 +33,7 @@ export default getRequestConfig(async () => {
   return {
     locale,
     messages: {
+      billing: billing.default,
       common: common.default,
       credits: credits.default,
       editorial: editorial.default,

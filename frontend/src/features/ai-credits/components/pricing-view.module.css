@@ -1,0 +1,119 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding: 24px 40px 80px;
+  color: var(--md-sys-color-on-surface);
+}
+
+.back {
+  margin: 0 0 8px -20px;
+}
+
+.title {
+  font-size: var(--md-sys-typescale-display-medium-size);
+  font-weight: var(--md-sys-typescale-display-medium-weight);
+  letter-spacing: var(--md-sys-typescale-display-medium-tracking);
+  line-height: var(--md-sys-typescale-display-medium-line-height);
+  overflow-wrap: break-word;
+}
+
+.lead {
+  max-width: 64ch;
+  margin-top: 8px;
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  text-wrap: pretty;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.headingRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.heading {
+  color: inherit;
+  font-size: var(--md-sys-typescale-headline-small-size);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  letter-spacing: normal;
+  line-height: var(--md-sys-typescale-headline-small-line-height);
+}
+
+.text {
+  max-width: 72ch;
+  text-wrap: pretty;
+}
+
+.free {
+  padding: 24px;
+}
+
+.freeList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px 24px;
+  margin-top: 16px;
+}
+
+.freeList li {
+  display: flex;
+  gap: 10px;
+  min-width: 0;
+  line-height: 1.5;
+}
+
+.freeList svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin-block: 2px;
+}
+
+.questions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 24px 40px;
+}
+
+.question {
+  margin-bottom: 4px;
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  letter-spacing: normal;
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+@media (max-width: 1099px) {
+  .page {
+    padding-inline: 24px;
+  }
+}
+
+@media (max-width: 639px) {
+  .page {
+    gap: 32px;
+    padding: 12px 16px 48px;
+  }
+
+  .title {
+    font-size: var(--md-sys-typescale-headline-large-size);
+    font-weight: var(--md-sys-typescale-headline-large-weight);
+    letter-spacing: var(--md-sys-typescale-headline-large-tracking);
+    line-height: var(--md-sys-typescale-headline-large-line-height);
+  }
+
+  .free {
+    padding: 20px 16px;
+  }
+}

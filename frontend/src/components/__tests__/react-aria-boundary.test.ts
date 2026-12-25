@@ -39,6 +39,7 @@ const LIGHT = [
   // The template gallery; the details of a template are loaded on demand.
   'features/cv-workbench/components/templates/template-gallery.tsx',
   'app/(editorial)/templates/page.tsx',
+  'app/(editorial)/pricing/page.tsx',
   'app/(editorial)/blog/page.tsx',
   'app/(editorial)/blog/[slug]/page.tsx',
   'app/(editorial)/blog/[slug]/error.tsx',

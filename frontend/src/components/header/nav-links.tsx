@@ -9,6 +9,7 @@ import { linkCurrent } from './site-nav';
 const LINKS = [
   { href: '/', label: 'home' },
   { href: '/templates', label: 'templates' },
+  { href: '/pricing', label: 'pricing' },
   { href: '/blog', label: 'blog' },
 ] as const;
 

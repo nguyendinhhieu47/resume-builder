@@ -13,6 +13,7 @@ export { CreditCost, costsCredit } from './components/credit-cost';
 export { CreditBadge } from './components/credit-badge';
 export { failureFrom, type AiFailure, type CreditOutcome } from './lib/ai-errors';
 export { countsCredits, creditsLeft, type EzcvAccess } from './lib/ezcv-access';
+export { FREE_CREDITS } from './lib/free-credits';
 export { findChatCredit, findLostCredit } from './lib/find-credit';
 export { markDataNoticeSeen } from './lib/data-notice';
 export { askAi, type AiAnswer } from './lib/ask-ai';

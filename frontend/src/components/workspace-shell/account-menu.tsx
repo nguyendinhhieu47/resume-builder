@@ -8,6 +8,7 @@ import {
   LogOut,
   MonitorSmartphone,
   Moon,
+  Sparkles,
   User,
   UserRound,
 } from 'lucide-react';
@@ -109,7 +110,10 @@ export function AccountMenu({ session, onClearGuestSession, placement }: Account
       onAction: onClearGuestSession,
     });
   } else {
-    items.unshift({ id: 'account', label: t('account'), icon: <UserRound />, href: '/settings/account' });
+    items.unshift(
+      { id: 'account', label: t('account'), icon: <UserRound />, href: '/settings/account' },
+      { id: 'credits', label: t('credits'), icon: <Sparkles />, href: '/settings/credits' },
+    );
     items.push({ id: 'sign-out', label: t('signOut'), icon: <LogOut />, onAction: () => void session.signOut() });
   }
 

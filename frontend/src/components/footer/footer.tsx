@@ -34,6 +34,9 @@ export function Footer() {
                 <Link href="/templates">{tNav('templates')}</Link>
               </li>
               <li>
+                <Link href="/pricing">{tNav('pricing')}</Link>
+              </li>
+              <li>
                 <Link href="/blog">{tNav('blog')}</Link>
               </li>
               <li>

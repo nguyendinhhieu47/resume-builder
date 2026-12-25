@@ -13,7 +13,7 @@ import {
 } from '../locales.ts';
 
 const MESSAGES_DIR = path.resolve(import.meta.dirname, '../messages');
-const NAMESPACES = ['common', 'credits', 'editorial', 'workbench', 'workspace'] as const;
+const NAMESPACES = ['billing', 'common', 'credits', 'editorial', 'workbench', 'workspace'] as const;
 
 type JsonValue = string | number | boolean | null | JsonObject | JsonValue[];
 interface JsonObject {

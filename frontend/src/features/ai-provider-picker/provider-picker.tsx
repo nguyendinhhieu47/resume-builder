@@ -8,7 +8,7 @@ import { Popover } from '@/components/popover';
 import { Radio, RadioGroup } from '@/components/radio-group';
 import { TextField } from '@/components/text-field';
 import type { AiProvider } from '@/contracts/ai.contract';
-import { CreditLink, EzcvStatus, type AiChoice } from '@/features/ai-credits';
+import { CreditLink, EzcvStatus, FREE_CREDITS, type AiChoice } from '@/features/ai-credits';
 import { PROVIDER_FIELDS } from '@/lib/ai/ai-settings';
 
 import styles from './provider-picker.module.css';
@@ -21,9 +21,6 @@ const PROVIDERS = [
   { id: 'openai', label: 'providerOpenai', short: 'providerOpenai', description: 'providerOpenaiDesc' },
   { id: 'gemini', label: 'providerGemini', short: 'providerGemini', description: 'providerGeminiDesc' },
 ] as const satisfies ReadonlyArray<{ id: AiProvider; label: string; short: string; description: string | null }>;
-
-/** What signing up gives. The server decides; this is only the invitation. */
-const FREE_CREDITS = 3;
 
 /** Which AI answers, and what it needs. The key is never shown, stored or put in an address. */
 export function ProviderPicker({ choice }: { choice: AiChoice }) {

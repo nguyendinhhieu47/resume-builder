@@ -11,6 +11,8 @@ const CASES: Array<[pathname: string, tab: string | null, expected: string]> = [
   ['/applications', null, 'applications'],
   ['/settings/integrations', null, 'agents'],
   ['/settings/account', null, 'account'],
+  ['/settings/credits', null, 'credits'],
+  ['/settings/credits/orders/o-1', null, 'credits'],
   // `tab` means the trash on the documents page only.
   ['/dashboard/templates', 'trash', 'templates'],
   ['/applications', 'trash', 'applications'],
