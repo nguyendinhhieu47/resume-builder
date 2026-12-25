@@ -5,22 +5,17 @@
 
 'use client';
 
-import { useId, useState, useSyncExternalStore } from 'react';
-import { Info, TriangleAlert } from 'lucide-react';
+import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 import { Checkbox } from '@/components/checkbox';
 import { TextField } from '@/components/text-field';
-import {
-  getClientSessionSnapshot,
-  getServerSessionSnapshot,
-  subscribeClientSession,
-} from '@/lib/auth/client-session';
 
 import { loginAction } from '../actions/auth.action';
 import { validateLogin } from '../lib/auth-form';
 import { FormError, FormNotice } from './form-error';
+import { GuestWorkChoice } from './guest-work-choice';
 import { PasswordField } from './password-field';
 import { useAuthForm } from './use-auth-form';
 import { useGuestMerge } from './use-guest-merge';
@@ -36,42 +31,20 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
   const t = useTranslations('common.auth');
   const tAuth = useTranslations('workspace.auth');
   const [rememberMe, setRememberMe] = useState(false);
-  const mergeHintId = useId();
   const rememberHintId = useId();
-  const sessionUser = useSyncExternalStore(
-    subscribeClientSession,
-    getClientSessionSnapshot,
-    getServerSessionSnapshot
-  );
-  const {
-    view: mergeChoice,
-    isChecked,
-    setChecked,
-    isUnreachable,
-    notice,
-    dismissNotice,
-    checkboxRef,
-    prepare,
-  } = useGuestMerge(Boolean(sessionUser?.isAnonymous));
+  const merge = useGuestMerge();
 
-  const { isGuest, isReady, isPending, errors, formError, field, onSubmit } = useAuthForm({
+  const { isReady, isPending, errors, formError, field, onSubmit } = useAuthForm({
     initial: { email: '', password: '' },
     order: ['email', 'password'],
     validate: validateLogin,
-    prepare,
-    onAttempt: dismissNotice,
-    send: ({ email, password }, mergeGuest) =>
-      loginAction({ email, password, mergeGuest, rememberMe, redirectTo }),
+    prepare: merge.prepare,
+    onAttempt: merge.dismissNotice,
+    send: ({ email, password }, keep) =>
+      loginAction({ email, password, mergeGuest: keep ?? false, rememberMe, redirectTo }),
     fallbackError: 'signInFailed',
     onSuccess,
   });
-  const view = isGuest ? mergeChoice : null;
-  const mergeHint = !isChecked
-    ? 'mergeDiscarded'
-    : view?.key === 'mergeUnknown' || isUnreachable
-      ? 'mergeUnknownHint'
-      : 'mergeMoved';
-
   return (
     <form className={styles.form} method="post" onSubmit={onSubmit} noValidate>
       <TextField
@@ -90,24 +63,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
         errorMessage={errors.password && tAuth(errors.password)}
       />
 
-      {view ? (
-        <div className={styles.merge} data-status={isChecked ? 'info' : 'warning'}>
-          <Checkbox
-            ref={checkboxRef}
-            className={styles.mergeCheck}
-            isSelected={isChecked}
-            onChange={setChecked}
-            isReadOnly={isPending}
-            aria-describedby={mergeHintId}
-          >
-            {t(view.key, view.values)}
-          </Checkbox>
-          <p className={styles.mergeHint} id={mergeHintId}>
-            {isChecked ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
-            <span>{t(mergeHint)}</span>
-          </p>
-        </div>
-      ) : null}
+      <GuestWorkChoice merge={merge} isPending={isPending} />
 
       <div>
         <Checkbox
@@ -124,7 +80,7 @@ export function LoginForm({ onSuccess, redirectTo = '/dashboard' }: LoginFormPro
       </div>
 
       <FormError message={formError && tAuth(formError)} />
-      <FormNotice message={notice && t(notice)} />
+      <FormNotice message={merge.notice && t(merge.notice, { action: tAuth('signIn') })} />
 
       <Button
         type="submit"

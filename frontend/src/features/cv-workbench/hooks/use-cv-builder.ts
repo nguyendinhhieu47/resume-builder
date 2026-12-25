@@ -40,6 +40,7 @@ import { useCvSave } from './use-cv-save';
 import { useCvVersions } from './use-cv-versions';
 import type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
 import { useTargetJd } from './use-target-jd';
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { useWorkbenchUrlSync } from './use-workbench-url-sync';
 import { evaluateAtsCompliance, type AtsEvaluationResult } from '../lib/ats-evaluator';
 import {
@@ -91,6 +92,8 @@ export interface PendingAiPrompt {
 
 export interface UseCvBuilderReturn {
   documentId?: string;
+  /** Who has the CV open. */
+  getOwner: () => WorkOwner;
   ensurePersistedDocument: () => Promise<string>;
   remoteNotice: RemoteAgentNotice | null;
   clearRemoteNotice: () => void;
@@ -307,6 +310,7 @@ export function useCvBuilder(
     saveStatus,
     saveErrorKind,
     retrySave,
+    getOwner,
     ensurePersistedDocument,
     remoteNotice,
     clearRemoteNotice,
@@ -1017,6 +1021,7 @@ export function useCvBuilder(
 
   return {
     documentId: activeDocumentId,
+    getOwner,
     ensurePersistedDocument,
     remoteNotice,
     clearRemoteNotice,

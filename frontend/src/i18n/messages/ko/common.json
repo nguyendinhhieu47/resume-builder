@@ -28,6 +28,7 @@
     "signOut": "로그아웃",
     "sharedPcMode": "공용 PC 모드",
     "sharedPcActiveHint": "현재 브라우저 세션 동안만 임시 저장",
+    "sharedPcUnchanged": "브라우저가 데이터를 저장하지 못해 공용 PC 모드를 바꾸지 못했습니다. 설정과 데이터는 그대로입니다.",
     "clearGuestSession": "게스트 데이터 삭제",
     "clearGuestConfirm": "이 기기에 있는 게스트 이력서, 자기소개서, 지원 내역이 모두 삭제되며 되돌릴 수 없습니다.",
     "more": "더보기",
@@ -39,7 +40,9 @@
     "guestLocalHint": "이력서가 이 기기에 저장됨",
     "guestSharedHint": "이력서는 이 탭을 닫을 때까지만 보관됨",
     "guestUnsavedHint": "계정을 만들면 이력서를 계속 보관할 수 있습니다",
-    "clearGuestTitle": "게스트 데이터를 삭제할까요?"
+    "clearGuestTitle": "게스트 데이터를 삭제할까요?",
+    "guestWorkKept": "다른 탭에서 계정에 로그인하면서 게스트 데이터를 유지했습니다. 여기에 열린 내용은 이제 그 계정에 저장됩니다.",
+    "guestWorkDeleted": "다른 탭에서 게스트 데이터가 이 브라우저에서 삭제되어, 여기에 열린 내용은 더 이상 저장할 수 없습니다. 필요하면 내려받아 주세요."
   },
   "snackbar": {
     "regionLabel": "알림"
@@ -60,22 +63,19 @@
     "createAccount": "회원가입",
     "noAccount": "계정이 없으신가요?",
     "hasAccount": "이미 계정이 있으신가요?",
-    "guestUpgradeTitle": "기존 초안 유지됨",
-    "guestUpgradeNotice": "현재 게스트 모드에서 작성한 이력서와 연동 설정이 새 계정에 자동으로 유지됩니다.",
     "rememberMe": "로그인 상태 유지",
     "rememberMeHint": "공용 컴퓨터에서는 선택하지 마세요. 브라우저를 닫으면 자동으로 로그아웃됩니다.",
-    "mergeBoth": "작업 중인 이력서·자기소개서 {docs}개와 지원 기록 {apps}개 유지",
-    "mergeDocs": "작업 중인 이력서·자기소개서 {docs}개 유지",
-    "mergeApps": "지원 기록 {apps}개 유지",
-    "mergeMoved": "로그인하면 계정으로 옮겨집니다.",
-    "mergeDiscarded": "선택을 해제하면 로그인할 때 게스트 데이터가 삭제됩니다.",
+    "mergeKeep": "{items} 유지",
+    "guestCvs": "이력서 {count, plural, other {#개}}",
+    "guestLetters": "자기소개서 {count, plural, other {#개}}",
+    "guestApplications": "지원 내역 {count, plural, other {#개}}",
+    "mergeMoved": "내 계정으로 옮겨집니다.",
+    "mergeDiscarded": "게스트로 만든 데이터는 삭제되며 되돌릴 수 없습니다.",
     "mergeUnknown": "게스트 데이터 유지",
     "mergeUnknownHint": "게스트 데이터를 확인하지 못했습니다. 선택한 상태로 두면 계정으로 옮기기를 시도합니다.",
-    "mergeAsk": "위의 게스트 데이터 선택을 확인한 다음 로그인을 다시 누르세요.",
-    "mergeUnreachable": "지금은 게스트 데이터에 연결할 수 없습니다. 이대로 로그인하면 데이터가 게스트 세션에 남을 수 있습니다. 로그인을 다시 누르면 다시 시도하고 계속합니다.",
-    "guestEnded": "게스트 세션이 만료되어 데이터를 계정으로 옮길 수 없습니다. 로그인이나 계정 만들기는 그대로 할 수 있습니다.",
-    "upgradeUnsure": "게스트 데이터에 연결할 수 없어 새 계정으로 옮겨지지 않을 수 있습니다. 계정 만들기를 다시 눌러 재시도하거나 그대로 만드세요.",
-    "createAnyway": "그대로 계정 만들기"
+    "mergeAsk": "위의 게스트 데이터 선택을 확인한 다음 ‘{action}’ 버튼을 다시 누르세요.",
+    "mergeUnreachable": "지금은 게스트 데이터에 연결할 수 없습니다. 이대로 계속하면 데이터가 계정으로 옮겨지지 않을 수 있습니다. ‘{action}’ 버튼을 다시 누르면 다시 시도하고 계속합니다.",
+    "guestEnded": "게스트 세션이 만료되었습니다. 이 브라우저에 아직 저장된 내용만 유지할 수 있습니다."
   },
   "languageSwitcher": {
     "ariaLabel": "인터페이스 언어 선택",

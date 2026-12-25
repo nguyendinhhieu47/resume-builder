@@ -9,7 +9,7 @@ import {
 import { makeDoc } from './make-doc.ts';
 
 registerSourceResolver();
-const repo = await import('../../../../lib/workspace/documents-repo.ts');
+const repo = await import('../../../../lib/workspace-store.ts');
 const { mirrorServerDocument } = await import('../server-document.ts');
 const { sendSharing } = await import('../sharing.ts');
 

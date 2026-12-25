@@ -5,14 +5,15 @@
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { ApiError } from '@/lib/api-client';
-import { createWorkspaceDocument, updateWorkspaceDocument } from '@/lib/workspace/documents-repo';
+import { createWorkspaceDocument } from '@/lib/workspace/create-document';
+import { saveWorkspaceDocument } from '@/lib/workspace/documents-repo';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import type { WorkOwner } from '@/lib/workspace/work-owner';
 
 /** Browsers refuse a keepalive request with a larger body. */
 const KEEPALIVE_LIMIT = 60_000;
 
-export type SaveProblem = 'signed-out' | 'other-account' | 'quota' | 'failed';
+export type SaveProblem = 'signed-out' | 'other-account' | 'discarded' | 'quota' | 'failed';
 
 const hasStatus = (error: unknown, status: number) => error instanceof ApiError && error.status === status;
 
@@ -24,7 +25,7 @@ export function saveProblemOf(error: unknown, owner: WorkOwner): SaveProblem {
   return error instanceof ApiError && error.code === 'GUEST_QUOTA_EXCEEDED' ? 'quota' : 'failed';
 }
 
-/** `basedOn` gives the server version the editor holds, for a save that stays on this device. */
+/** `basedOn` gives the server version the editor holds: a save is refused when there is a newer one. */
 export function createLetterRequests(owner: WorkOwner, basedOn?: () => string | undefined) {
   /** Without this the repository would send the letter as whoever is here now. */
   const checkAuthor = () => {
@@ -53,17 +54,25 @@ export function createLetterRequests(owner: WorkOwner, basedOn?: () => string | 
       }
     },
 
-    async update(id: string, letter: CoverLetterDetail, { keepalive }: { keepalive: boolean }) {
+    /** `null` when neither the server nor this browser stored it. */
+    async update(
+      id: string,
+      letter: CoverLetterDetail,
+      { keepalive }: { keepalive: boolean },
+    ): Promise<StoredDocumentRecord | null> {
       const patch = {
         // The server refuses the whole patch when the title is blank.
         ...(letter.title.trim() ? { title: letter.title } : null),
         designConfig: letter.designConfig,
         content: letter.content,
+        // Without a known version nothing is overwritten unseen either.
+        expectedUpdatedAt: basedOn?.() ?? null,
       };
       const fits = () => new TextEncoder().encode(JSON.stringify(patch)).length <= KEEPALIVE_LIMIT;
-      const send = (isLast: boolean) => {
+      const send = async (isLast: boolean) => {
         checkAuthor();
-        return updateWorkspaceDocument(id, patch, { keepalive: isLast && fits(), basedOn: basedOn?.() });
+        const { document, stored } = await saveWorkspaceDocument(id, patch, { keepalive: isLast && fits() });
+        return stored ? document : null;
       };
       try {
         return await send(keepalive);
@@ -77,5 +86,8 @@ export function createLetterRequests(owner: WorkOwner, basedOn?: () => string | 
 
     /** Deleted elsewhere. For anybody but the author a 404 only means "not yours". */
     isGone: (error: unknown) => hasStatus(error, 404) && owner.access() === 'open',
+
+    /** The server has a newer version than the one this letter is based on. */
+    isConflict: (error: unknown) => hasStatus(error, 409) && owner.access() === 'open',
   };
 }

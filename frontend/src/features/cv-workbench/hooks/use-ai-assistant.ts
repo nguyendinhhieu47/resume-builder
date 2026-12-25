@@ -22,6 +22,7 @@ import {
 import { openChatReply } from '../lib/chat-request';
 import { chatSession, emptyChatState, followChatId, subscribeChats } from '../lib/chat-session';
 import { useAiProposals } from './use-ai-proposals';
+import { useAuthorCheck } from './use-author-check';
 import type { UseCvBuilderReturn } from './use-cv-builder';
 
 export type AiAssistant = ReturnType<typeof useAiAssistant>;
@@ -44,11 +45,14 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const locale = useLocale();
   const t = useTranslations();
   const docKey = builder.documentId || builder.cv.id || 'active';
+  const { getOwner } = builder;
 
-  const getChat = useCallback(() => chatSession(docKey).getState(), [docKey]);
+  const openChat = useCallback(() => chatSession(docKey, getOwner()), [docKey, getOwner]);
+  const getChat = useCallback(() => openChat().getState(), [openChat]);
   const chat = useSyncExternalStore(subscribeChats, getChat, emptyChatState);
   const settings = useSyncExternalStore(subscribeAiSettings, getAiSettings, defaultAiSettings);
-  const proposals = useAiProposals(builder, docKey);
+  const proposals = useAiProposals(builder, openChat);
+  const checkIsAuthorHere = useAuthorCheck(getOwner);
 
   // Read when a question is sent, which can be before the next render.
   const latest = useRef({ builder, locale });
@@ -58,62 +62,67 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
 
   const openKey = useRef(docKey);
   useEffect(() => {
-    if (openKey.current !== docKey) followChatId(openKey.current, docKey);
+    if (openKey.current !== docKey) followChatId(openKey.current, docKey, getOwner());
     openKey.current = docKey;
-    chatSession(docKey).refresh();
-  }, [docKey]);
+    openChat().refresh();
+  }, [docKey, getOwner, openChat]);
 
-  const setDraft = useCallback((draft: string) => chatSession(docKey).update({ draft }), [docKey]);
+  const setDraft = useCallback((draft: string) => openChat().update({ draft }), [openChat]);
   const addAttachments = useCallback(
     (added: AiChatAttachment[]) => {
-      const session = chatSession(docKey);
+      const session = openChat();
       session.update({ attachments: [...session.getState().attachments, ...added] });
     },
-    [docKey],
+    [openChat],
   );
   const removeAttachment = useCallback(
     (id: string) => {
-      const session = chatSession(docKey);
+      const session = openChat();
       session.update({ attachments: session.getState().attachments.filter((file) => file.id !== id) });
     },
-    [docKey],
+    [openChat],
   );
 
+  /** Resolves to false when it was not sent. */
   const sendMessage = useCallback(
     (text: string, attachments: AiChatAttachment[] = []) => {
+      if (!checkIsAuthorHere()) return Promise.resolve(false);
+      const owner = getOwner();
       const { builder: open, locale: language } = latest.current;
       const choice = requestSettings(getAiSettings());
       const context = questionContext(open);
-      return chatSession(docKey).ask({
+      return openChat().ask({
         text,
         attachments,
         provider: choice.provider,
         openReply: ({ history, signal }) =>
-          openChatReply({ ...context, ...choice, locale: language, messages: history, attachments }, signal),
+          openChatReply({ ...context, ...choice, locale: language, messages: history, attachments }, signal, owner),
       });
     },
-    [docKey],
+    [checkIsAuthorHere, getOwner, openChat],
   );
 
   const sendDraft = useCallback(() => {
-    const session = chatSession(docKey);
+    const session = openChat();
     const { draft, attachments, isRunning } = session.getState();
     if (isRunning || (!draft.trim() && attachments.length === 0)) return;
     session.update({ draft: '', attachments: [] });
-    void sendMessage(draft, attachments);
-  }, [docKey, sendMessage]);
+    void sendMessage(draft, attachments).then((isSent) => {
+      if (!isSent) session.update({ draft, attachments });
+    });
+  }, [openChat, sendMessage]);
 
-  const stopGenerating = useCallback(() => chatSession(docKey).stop(), [docKey]);
+  const stopGenerating = useCallback(() => openChat().stop(), [openChat]);
 
   const clearHistory = useCallback(() => {
-    const restore = chatSession(docKey).clear();
+    const restore = openChat().clear();
     snackbars.add({
       text: t('workbench.ai.cleared'),
       actionLabel: t('workbench.ai.undoChange'),
       onAction: restore,
       closeLabel: t('common.workspace.close'),
     });
-  }, [docKey, t]);
+  }, [openChat, t]);
 
   // A question handed over by "Ask AI" on the page or "Fix with AI" in the check.
   const { pendingAiPrompt, clearPendingAiPrompt } = builder;
@@ -121,12 +130,13 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
     if (!pendingAiPrompt) return;
     const raf = requestAnimationFrame(() => {
       clearPendingAiPrompt();
-      const { draft, isRunning } = chatSession(docKey).getState();
-      if (pendingAiPrompt.autoSend && !isRunning) void sendMessage(pendingAiPrompt.text);
+      const { draft, isRunning } = openChat().getState();
+      const canSend = !isRunning && getOwner().access() === 'open';
+      if (pendingAiPrompt.autoSend && canSend) void sendMessage(pendingAiPrompt.text);
       else setDraft(draft.trim() ? `${draft.trimEnd()}\n${pendingAiPrompt.text}` : pendingAiPrompt.text);
     });
     return () => cancelAnimationFrame(raf);
-  }, [clearPendingAiPrompt, docKey, pendingAiPrompt, sendMessage, setDraft]);
+  }, [clearPendingAiPrompt, getOwner, openChat, pendingAiPrompt, sendMessage, setDraft]);
 
   return {
     chat,

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import type { StoredDocumentRecord } from '../../../../lib/workspace/types.ts';
+import type { StoredChange } from '../action-result.ts';
 import { createDocumentChanger, type ChangeSteps } from '../document-changer.ts';
 import { makeDoc } from './make-doc.ts';
 
@@ -9,11 +10,11 @@ const signedOut = { status: 401 };
 const outage = { status: 503, code: 'AUTH_UNAVAILABLE' };
 
 /** A changer over a small store. `calls` has what was called, in order. */
-function setUp(steps: Partial<ChangeSteps> = {}) {
+function setUp(steps: Partial<ChangeSteps<StoredChange>> = {}) {
   const calls: string[] = [];
   const busy: string[][] = [];
   let stored: StoredDocumentRecord[] = [makeDoc('a'), makeDoc('b')];
-  const change = createDocumentChanger({
+  const change = createDocumentChanger<StoredChange>({
     ensureSession: async () => void calls.push('session'),
     resolveId: (id) => id,
     send: async (id, { type }) => {
@@ -47,16 +48,11 @@ test('sends the id the server knows, read after the session is there', async () 
   let isMigrated = false;
   const { calls, change } = setUp({
     ensureSession: async () => void (isMigrated = true),
-    resolveId: (id) => (isMigrated ? `server-${id}` : id),
+    resolveId: (id) => (isMigrated && id === 'a' ? 'server-a' : id),
   });
   const result = await change('a', { type: 'trash' });
   assert.deepEqual(calls, ['trash server-a', 'load']);
   assert.equal(result.status === 'done' && result.id, 'server-a');
-});
-
-test('a change the stored documents do not show has failed', async () => {
-  const { change } = setUp({ send: async () => undefined });
-  assert.deepEqual(await change('a', { type: 'trash' }), { status: 'failed', error: undefined });
 });
 
 test('a refused change has failed with its reason, and the list is read again', async () => {
@@ -119,4 +115,21 @@ test('free again after a failure', async () => {
   await change('a', { type: 'trash' });
   assert.deepEqual(busy.at(-1), []);
   assert.equal((await change('a', { type: 'trash' })).status, 'failed');
+});
+
+test('tells whether the server has it, also when it was sent with the list', async () => {
+  const isSentOf = async (steps: Partial<ChangeSteps<StoredChange>>) => {
+    const result = await setUp(steps).change('a', { type: 'rename', title: 'x' });
+    return result.status === 'done' && result.isSent;
+  };
+  assert.equal(await isSentOf({}), true);
+  assert.equal(await isSentOf({ send: async () => ({ id: 'a', isSent: true }) }), true);
+  assert.equal(await isSentOf({ send: async () => ({ id: 'a', isSent: false }) }), false);
+  let isMoved = false;
+  const moves: Partial<ChangeSteps<StoredChange>> = {
+    send: async () => ({ id: 'a', isSent: false }),
+    load: async () => ((isMoved = true), []),
+    resolveId: (id) => (isMoved ? `server-${id}` : id),
+  };
+  assert.equal(await isSentOf(moves), true);
 });

@@ -28,6 +28,7 @@
     "signOut": "退出登录",
     "sharedPcMode": "公用电脑模式",
     "sharedPcActiveHint": "仅在当前浏览器会话临时保存",
+    "sharedPcUnchanged": "无法切换公用电脑模式，因为浏览器未能保存数据。设置和数据都保持不变。",
     "clearGuestSession": "清除访客数据",
     "clearGuestConfirm": "此设备上的所有访客简历、求职信和求职申请都将被清除，且无法恢复。",
     "more": "更多",
@@ -39,7 +40,9 @@
     "guestLocalHint": "简历保存在此设备上",
     "guestSharedHint": "简历仅保留到你关闭此标签页为止",
     "guestUnsavedHint": "创建账号以保留你的简历",
-    "clearGuestTitle": "清除访客数据？"
+    "clearGuestTitle": "清除访客数据？",
+    "guestWorkKept": "另一个标签页已登录账号并保留了访客数据。此处打开的内容现在会保存到该账号。",
+    "guestWorkDeleted": "访客数据已在另一个标签页中从此浏览器删除，因此此处打开的内容无法再保存。如仍需要，请先下载。"
   },
   "snackbar": {
     "regionLabel": "通知"
@@ -60,22 +63,19 @@
     "createAccount": "注册账号",
     "noAccount": "还没有账号？",
     "hasAccount": "已有账号？",
-    "guestUpgradeTitle": "保留当前草稿数据",
-    "guestUpgradeNotice": "您当前在访客模式下的简历与工具连接将自动关联到新注册的账号。",
     "rememberMe": "记住登录状态",
     "rememberMeHint": "在公用电脑上请不要勾选：关闭浏览器即自动退出登录。",
-    "mergeBoth": "保留正在编辑的 {docs} 份简历和求职信，以及 {apps} 条投递记录",
-    "mergeDocs": "保留正在编辑的 {docs} 份简历和求职信",
-    "mergeApps": "保留 {apps} 条投递记录",
-    "mergeMoved": "登录后移入你的账号。",
-    "mergeDiscarded": "如果不勾选，登录时会删除访客模式下的数据。",
+    "mergeKeep": "保留{items}",
+    "guestCvs": "{count, plural, other {# 份简历}}",
+    "guestLetters": "{count, plural, other {# 封求职信}}",
+    "guestApplications": "{count, plural, other {# 条求职申请}}",
+    "mergeMoved": "将移入你的账号。",
+    "mergeDiscarded": "访客模式下的数据将被删除，且无法恢复。",
     "mergeUnknown": "保留访客模式下的数据",
     "mergeUnknownHint": "暂时无法读取访客数据。保持勾选即可尝试移入账号。",
-    "mergeAsk": "请确认上方有关访客数据的选项，然后再次点击登录。",
-    "mergeUnreachable": "暂时无法读取访客数据。现在登录，这些数据可能会留在访客会话中。再次点击“登录”即可重试并继续。",
-    "guestEnded": "访客会话已过期，无法把访客数据移入账号。你仍可照常登录或创建账号。",
-    "upgradeUnsure": "无法读取访客数据，因此它可能不会转到新账号。点击“创建账号”重试，或仍然创建账号。",
-    "createAnyway": "仍然创建账号"
+    "mergeAsk": "请确认上方有关访客数据的选项，然后再次点击“{action}”。",
+    "mergeUnreachable": "暂时无法读取访客数据。如果现在继续，这些数据可能不会移入账号。再次点击“{action}”即可重试并继续。",
+    "guestEnded": "访客会话已过期，只能保留仍存储在此浏览器中的内容。"
   },
   "languageSwitcher": {
     "ariaLabel": "选择界面语言",

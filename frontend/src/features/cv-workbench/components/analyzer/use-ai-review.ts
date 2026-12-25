@@ -12,7 +12,9 @@ import {
   WORKSPACE_KEYS,
   writeScopedJson,
 } from '@/lib/workspace-store';
+import { checkAuthor } from '@/lib/workspace/work-owner';
 
+import { useAuthorCheck } from '../../hooks/use-author-check';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { createReviewStore } from '../../lib/ai-review';
 
@@ -27,8 +29,9 @@ interface StoredAiSettings {
 }
 
 const reviews = createReviewStore();
-// Signing out clears the workspace; what the AI said about a CV goes with it.
-registerWorkspaceCleanupHook(() => reviews.clear());
+// Signing out clears the workspace; what the AI said about a CV goes with it. An account that waits
+// for its author to sign in again is not the guest's.
+registerWorkspaceCleanupHook((whose) => reviews.clear((owner) => whose === 'everyone' || owner.isGuest));
 
 /** The chosen AI. The key is in memory only; one stored by an old version is moved there. */
 function readAiConfig() {
@@ -55,18 +58,22 @@ const withoutPhoto = (content: CvContent): CvContent => ({
 /** The AI's review of the open CV. It runs on a press only: it sends personal text, and may cost money. */
 export function useAiReview(builder: UseCvBuilderReturn) {
   const locale = useLocale();
-  const { cv, documentId, targetJd, renderedPageCount } = builder;
+  const { cv, documentId, getOwner, targetJd, renderedPageCount } = builder;
+  const checkIsAuthorHere = useAuthorCheck(getOwner);
   const docKey = documentId ?? cv.id;
   const entry = useSyncExternalStore(
     reviews.subscribe,
-    () => reviews.get(docKey),
+    () => reviews.get(docKey, getOwner()),
     () => undefined,
   );
 
   const run = () => {
+    if (!checkIsAuthorHere()) return;
+    const owner = getOwner();
     const config = readAiConfig();
-    reviews.run(docKey, { content: cv.content, targetJd, provider: config.provider }, async () => {
+    reviews.run(docKey, owner, { content: cv.content, targetJd, provider: config.provider }, async () => {
       await ensureSession();
+      checkAuthor(owner);
       return apiClient('/ai/review', {
         method: 'POST',
         timeoutMs: REVIEW_TIMEOUT_MS,

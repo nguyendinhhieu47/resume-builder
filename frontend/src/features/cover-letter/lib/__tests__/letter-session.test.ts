@@ -7,7 +7,7 @@ import { resolveSourceImports, stubBrowser } from '../../../../lib/workspace/__t
 resolveSourceImports();
 const { missingLetter, isSameLetter } = await import('../letter-session.ts');
 const { createLetterRequests } = await import('../letter-requests.ts');
-const { clearLetterDraft, readLetterDraft, restoreLetterDraft, writeLetterDraft } = await import('../letter-draft-store.ts');
+const { clearLetterDraft, readLetterDraft, readNewLetterDrafts, restoreLetterDraft, writeLetterDraft } = await import('../letter-draft-store.ts');
 const { pickStoredOrDraft } = await import('../letter-draft.ts');
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
 
@@ -58,16 +58,16 @@ test('an old message of a new letter opens the document it became', (t) => {
   const scope = createWorkOwner().scope();
   writeLetterDraft(scope, letter('srv-1', 'đã lưu', 2), 'srv-1', { pending: false, cameFrom: 'uuid-1' });
   assert.equal(restoreLetterDraft(scope, letter('uuid-1', 'cũ'), undefined, undefined), 'srv-1');
-  assert.equal(readLetterDraft(scope, undefined), null);
+  assert.deepEqual(readNewLetterDrafts(scope), []);
 });
 
 test('a draft that was cleared away comes back, but not over a newer document', (t) => {
   stubBrowser(t);
   const scope = createWorkOwner().scope();
   for (const documentId of [undefined, 'doc-1']) {
-    clearLetterDraft(scope, documentId);
+    clearLetterDraft(scope, documentId, 'uuid-1');
     restoreLetterDraft(scope, letter(documentId ?? 'uuid-1', 'của tôi', 1), documentId, at(0));
-    const draft = readLetterDraft(scope, documentId);
+    const draft = readLetterDraft(scope, documentId, 'uuid-1');
     assert.equal(draft?.content.greeting, 'của tôi');
     assert.equal(draft?.pending, true);
   }
@@ -89,7 +89,8 @@ test('letters of the old editor, which all had one id, get their own', (t) => {
   const { local } = stubBrowser(t);
   const old = letter('00000000-0000-0000-0000-000000000099', 'cũ');
   local.setItem('ezcv_guest:cover_letter_draft_v1', JSON.stringify(old));
-  const draft = readLetterDraft(createWorkOwner().scope(), undefined);
+  const [draft, ...others] = readNewLetterDrafts(createWorkOwner().scope());
+  assert.deepEqual(others, []);
   assert.equal(draft?.content.greeting, 'cũ');
   assert.notEqual(draft?.id, old.id);
 });

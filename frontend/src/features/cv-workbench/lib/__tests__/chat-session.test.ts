@@ -7,10 +7,14 @@ import {
   clearGuestWorkspaceClientData,
   moveDocumentScopedData,
 } from '../../../../lib/workspace/storage.ts';
+import { createWorkOwner } from '../../../../lib/workspace/work-owner.ts';
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
 import { loadChat, saveChat } from '../chat-history-store.ts';
-import { chatSession, followChatId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
+import { chatSession as openChat, followChatId as followId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
 import { ChatFailure } from '../chat-stream.ts';
+
+const chatSession = (key: string) => openChat(key, createWorkOwner());
+const followChatId = (from: string, to: string) => followId(from, to, createWorkOwner());
 
 /** A reply that arrives piece by piece, when the test says so. */
 function stubReply() {

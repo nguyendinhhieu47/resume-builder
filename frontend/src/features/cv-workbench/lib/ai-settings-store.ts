@@ -32,7 +32,7 @@ registerWorkspaceCleanupHook(() => {
   clearByokKeys();
   cached = null;
   listeners.forEach((listener) => listener());
-});
+}, { whenSessionEnds: true });
 
 export function getAiSettings(): AiSettings {
   if (cached) return cached;

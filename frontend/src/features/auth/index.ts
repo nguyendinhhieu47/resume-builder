@@ -11,6 +11,8 @@ export type { LoginFormProps } from './components/login-form';
 export { RegisterForm } from './components/register-form';
 export type { RegisterFormProps } from './components/register-form';
 
+export { LeaveAuthLink } from './components/leave-auth-link';
+
 export { loginAction, registerAction } from './actions/auth.action';
 export type {
   LoginActionParams,

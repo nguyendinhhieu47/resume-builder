@@ -2,12 +2,15 @@
  * @file chat-history-store.ts
  * @description The AI chat of each CV, kept in this browser. The id is looked up at every access:
  * a guest's first message starts the import that changes it, and the reply can arrive when the
- * panel that knew the new id is already closed.
+ * panel that knew the new id is already closed. `scope` is the part of the browser's data of
+ * whoever opened the CV.
  */
 
 import type { AiChatMessage, AiProvider } from '@/contracts/ai.contract';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
-import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '../../../lib/workspace/storage.ts';
+import { readScopeJson, writeScopeRaw } from '../../../lib/workspace/scope-storage.ts';
+import { holdsOriginal } from '../../../lib/workspace/spare-room.ts';
+import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from '../../../lib/workspace/storage.ts';
 import type { ChatProposal } from './ai-proposal.ts';
 import type { ChatNotice } from './chat-stream.ts';
 
@@ -23,31 +26,30 @@ export interface ChatMessage extends AiChatMessage {
 }
 
 type ChatMap = Record<string, ChatMessage[]>;
-const readMap = () => readScopedJson<ChatMap>(WORKSPACE_KEYS.aiChatHistory, {});
+const readMap = (scope: WorkspaceScope) => readScopeJson<ChatMap>(scope, WORKSPACE_KEYS.aiChatHistory, {});
 
-export function loadChat(docKey: string): ChatMessage[] {
-  const chat = readMap()[resolveMigratedDocumentId(docKey)];
+export function loadChat(docKey: string, scope = getWorkspaceScope()): ChatMessage[] {
+  const chat = readMap(scope)[resolveMigratedDocumentId(docKey)];
   return Array.isArray(chat) ? chat : [];
 }
-
-/** A proposal's record can hold the only copy of what the CV said before; a dismissed one is done with. */
-const holdsOriginal = ({ proposals }: ChatMessage) =>
-  proposals?.some(({ status, undos }) => undos?.some(({ isUndone }) => !isUndone || status !== 'rejected'));
 
 /** The last messages, and of the older ones those that are still needed. */
 const kept = (messages: ChatMessage[], limit: number) =>
   messages.filter((message, i) => i >= messages.length - limit || holdsOriginal(message));
 
-/** Returns false when the browser could not store it. */
-export function saveChat(docKey: string, messages: ChatMessage[]): boolean {
+/**
+ * Returns false when the browser could not store it. `movedFrom` is the CV's key until now: what
+ * is stored there gives way in the same step, or stays when that fails.
+ */
+export function saveChat(
+  docKey: string,
+  messages: ChatMessage[],
+  scope = getWorkspaceScope(),
+  movedFrom?: string | null
+): boolean {
   const key = resolveMigratedDocumentId(docKey);
-  const chats = readMap();
+  const chats = readMap(scope);
+  if (movedFrom) delete chats[movedFrom];
   return [MAX_CHAT_MESSAGES, FEW_MESSAGES].some((limit) =>
-    writeScopedJson(WORKSPACE_KEYS.aiChatHistory, { ...chats, [key]: kept(messages, limit) }));
-}
-
-export function removeChat(docKey: string): void {
-  const { [docKey]: _removed, ...rest } = readMap();
-  void _removed;
-  writeScopedJson(WORKSPACE_KEYS.aiChatHistory, rest);
+    writeScopeRaw(scope, WORKSPACE_KEYS.aiChatHistory, JSON.stringify({ ...chats, [key]: kept(messages, limit) })));
 }

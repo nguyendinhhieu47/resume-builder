@@ -28,6 +28,7 @@
     "signOut": "ログアウト",
     "sharedPcMode": "共有PCモード",
     "sharedPcActiveHint": "このブラウザセッション内のみ一時保存",
+    "sharedPcUnchanged": "ブラウザがデータを保存できなかったため、共有PCモードを切り替えられませんでした。設定とデータは元のままです。",
     "clearGuestSession": "ゲストデータを消去",
     "clearGuestConfirm": "この端末にあるゲストの履歴書、カバーレター、応募情報がすべて消去されます。元に戻すことはできません。",
     "more": "その他",
@@ -39,7 +40,9 @@
     "guestLocalHint": "履歴書はこの端末に保存中",
     "guestSharedHint": "履歴書はこのタブを閉じるまで保存",
     "guestUnsavedHint": "アカウントを作成すると履歴書を残せます",
-    "clearGuestTitle": "ゲストデータを消去しますか？"
+    "clearGuestTitle": "ゲストデータを消去しますか？",
+    "guestWorkKept": "別のタブでログインし、ゲストデータを引き継ぎました。ここで開いている内容は、今後そのアカウントに保存されます。",
+    "guestWorkDeleted": "別のタブでゲストデータがこのブラウザから削除されたため、ここで開いている内容はもう保存できません。必要な場合はダウンロードしてください。"
   },
   "snackbar": {
     "regionLabel": "通知"
@@ -60,22 +63,19 @@
     "createAccount": "アカウント登録",
     "noAccount": "アカウントをお持ちでないですか？",
     "hasAccount": "すでにアカウントをお持ちですか？",
-    "guestUpgradeTitle": "現在の下書きデータを保持",
-    "guestUpgradeNotice": "ゲストモードで作成した履歴書や連携設定は、新しいアカウントに自動で引き継がれます。",
     "rememberMe": "ログイン状態を保持",
     "rememberMeHint": "共有のパソコンではチェックしないでください。ブラウザを閉じると自動でログアウトします。",
-    "mergeBoth": "作成中の履歴書・送付状 {docs} 件と応募記録 {apps} 件を残す",
-    "mergeDocs": "作成中の履歴書・送付状 {docs} 件を残す",
-    "mergeApps": "応募記録 {apps} 件を残す",
-    "mergeMoved": "ログイン後、アカウントに移されます。",
-    "mergeDiscarded": "チェックを外すと、ゲストで作成したデータはログイン時に削除されます。",
+    "mergeKeep": "{items}を残す",
+    "guestCvs": "履歴書 {count, plural, other {# 件}}",
+    "guestLetters": "カバーレター {count, plural, other {# 件}}",
+    "guestApplications": "応募情報 {count, plural, other {# 件}}",
+    "mergeMoved": "あなたのアカウントに移されます。",
+    "mergeDiscarded": "ゲストで作成したデータは削除され、元に戻せません。",
     "mergeUnknown": "ゲストで作成したデータを残す",
     "mergeUnknownHint": "ゲストのデータを確認できませんでした。チェックしたままにすると、アカウントへの移行を試みます。",
-    "mergeAsk": "上のゲストデータに関する選択を確認してから、もう一度ログインを押してください。",
-    "mergeUnreachable": "現在ゲストのデータに接続できません。このままログインすると、データはゲストのまま残る可能性があります。もう一度ログインを押すと、再試行して続行します。",
-    "guestEnded": "ゲストの利用期限が切れたため、データをアカウントに移せません。ログインやアカウント作成はそのまま行えます。",
-    "upgradeUnsure": "ゲストのデータに接続できないため、新しいアカウントに引き継がれない可能性があります。もう一度アカウント作成を押すか、このまま作成してください。",
-    "createAnyway": "このまま作成する"
+    "mergeAsk": "上のゲストデータに関する選択を確認してから、もう一度「{action}」を押してください。",
+    "mergeUnreachable": "現在ゲストのデータに接続できません。このまま続けると、データがアカウントに移されない可能性があります。もう一度「{action}」を押すと、再試行して続行します。",
+    "guestEnded": "ゲストの利用期限が切れました。残せるのは、このブラウザにまだ保存されている内容だけです。"
   },
   "languageSwitcher": {
     "ariaLabel": "表示言語を選択",

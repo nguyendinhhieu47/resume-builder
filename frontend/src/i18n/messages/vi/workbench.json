@@ -290,7 +290,7 @@
       "stopped": "Bạn đã dừng câu trả lời này.",
       "cut": "Câu trả lời bị ngắt giữa chừng. Hãy hỏi lại nếu bạn cần phần còn thiếu.",
       "offline": "Không gửi được. Hãy kiểm tra mạng rồi thử lại.",
-      "session": "Phiên đăng nhập đã hết. Hãy tải lại trang rồi thử lại.",
+      "session": "Chưa gửi được: người mở CV này không còn đăng nhập ở đây. Hãy đăng nhập lại rồi thử lại.",
       "busy": "Bạn đã hỏi quá nhiều trong thời gian ngắn. Hãy đợi một lát rồi thử lại.",
       "provider": "AI bạn chọn không trả lời được. Hãy kiểm tra khóa API và cài đặt, hoặc chọn AI khác.",
       "failed": "AI chưa trả lời được. Hãy thử lại sau."

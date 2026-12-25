@@ -16,14 +16,14 @@ import {
   proposalView,
   type ChatProposal,
 } from '../lib/ai-proposal';
-import { chatSession } from '../lib/chat-session';
+import type { ChatSession } from '../lib/chat-session';
 import { applyInChat, findProposal, undoInChat } from '../lib/proposal-history';
 import type { UseCvBuilderReturn } from './use-cv-builder';
 
 /** Carries out, takes back and skips what the AI proposes. */
-export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
+export function useAiProposals(builder: UseCvBuilderReturn, openChat: () => ChatSession) {
   const t = useTranslations();
-  const { applyAiCvUpdater, documentId, targetJd } = builder;
+  const { applyAiCvUpdater, documentId, getOwner, targetJd } = builder;
   // "Apply all" goes on before React has shown the change before.
   const cvRef = useRef<CvDetail>(builder.cv);
   useEffect(() => {
@@ -32,11 +32,11 @@ export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
 
   const find = useCallback(
     (messageId: string, proposalId: string) =>
-      findProposal(chatSession(docKey).getState().messages, messageId, proposalId),
-    [docKey],
+      findProposal(openChat().getState().messages, messageId, proposalId),
+    [openChat],
   );
 
-  /** Creates the letter or the application; resolves to its id, or null when it cannot be made. */
+  /** Creates the letter or the application for whoever has the CV open; resolves to its id, or null when it cannot be made. */
   const create = useCallback(
     async (proposal: ChatProposal): Promise<string | null> => {
       const letter = letterOf(proposal);
@@ -47,7 +47,7 @@ export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
           templateId: letter.templateId,
           linkedResumeId: documentId ?? null,
           content: letter.content,
-        });
+        }, getOwner());
         return created.id;
       }
       const application = applicationOf(proposal);
@@ -65,15 +65,15 @@ export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
         notes: notes || null,
         appliedAt: status === 'applied' ? new Date().toISOString() : null,
         followUpAt: null,
-      });
+      }, getOwner());
       return created.id;
     },
-    [documentId, t, targetJd],
+    [documentId, getOwner, t, targetJd],
   );
 
   const applyProposal = useCallback(
     async (messageId: string, proposalId: string) => {
-      const session = chatSession(docKey);
+      const session = openChat();
       const proposal = find(messageId, proposalId);
       if (!proposal || proposalView(proposal, cvRef.current).state !== 'pending') return;
 
@@ -108,27 +108,27 @@ export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
         closeLabel: t('common.workspace.close'),
       });
     },
-    [applyAiCvUpdater, create, docKey, find, t],
+    [applyAiCvUpdater, create, openChat, find, t],
   );
 
   const applyAllProposals = useCallback(
     async (messageId: string) => {
-      const message = chatSession(docKey).getState().messages.find((m) => m.id === messageId);
+      const message = openChat().getState().messages.find((m) => m.id === messageId);
       for (const { id } of message?.proposals ?? []) await applyProposal(messageId, id);
     },
-    [applyProposal, docKey],
+    [applyProposal, openChat],
   );
 
   const rejectProposal = useCallback(
     (messageId: string, proposalId: string) =>
-      chatSession(docKey).setProposal(messageId, proposalId, { status: 'rejected' }),
-    [docKey],
+      openChat().setProposal(messageId, proposalId, { status: 'rejected' }),
+    [openChat],
   );
 
   /** Takes back an applied change, or a "skip". */
   const undoProposalById = useCallback(
     (messageId: string, proposalId: string) => {
-      const session = chatSession(docKey);
+      const session = openChat();
       const undone = undoInChat(session.getState().messages, messageId, proposalId, cvRef.current);
       if (!undone) return;
       session.edit(() => undone.messages);
@@ -142,7 +142,7 @@ export function useAiProposals(builder: UseCvBuilderReturn, docKey: string) {
         snackbars.add({ text: notes.join(' '), closeLabel: t('common.workspace.close'), timeoutMs: 10000 });
       }
     },
-    [applyAiCvUpdater, docKey, t],
+    [applyAiCvUpdater, openChat, t],
   );
 
   return { applyProposal, applyAllProposals, rejectProposal, undoProposal: undoProposalById };

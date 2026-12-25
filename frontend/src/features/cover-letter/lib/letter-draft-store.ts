@@ -1,7 +1,7 @@
 /**
  * The browser's own copy of a letter, written on every change so that a closed tab, a lost
- * connection or a refused save never costs text. A new letter has one key; each document has its
- * own, so that one letter's draft cannot overwrite another's.
+ * connection or a refused save never costs text. Each letter has its own key, a new one too, so
+ * that one letter's draft cannot overwrite another's.
  *
  * A document's draft stays after a save: the repository falls back to this device without saying
  * so, and the draft is then newer than the server's copy the next time the letter is opened.
@@ -13,16 +13,15 @@ import { listScopeKeys, readScopeJson, removeScopeKey, writeScopeRaw } from '@/l
 
 import { isNewLetterDraft, OLD_NEW_LETTER_ID, type LetterDraft } from './letter-draft';
 
-const NEW_LETTER_KEY = WORKSPACE_KEYS.coverLetterDraft;
-const keyOf = (documentId: string | undefined) =>
-  documentId ? `${NEW_LETTER_KEY}:${documentId}` : NEW_LETTER_KEY;
+const BASE_KEY = WORKSPACE_KEYS.coverLetterDraft;
+const NEW_PREFIX = `${BASE_KEY}:new:`;
+const keyOf = (documentId: string | undefined, letterId: string) =>
+  documentId ? `${BASE_KEY}:${documentId}` : `${NEW_PREFIX}${letterId}`;
 const read = (scope: WorkspaceScope, key: string) => readScopeJson<LetterDraft | null>(scope, key, null);
 
-interface DraftInfo {
+interface DraftInfo extends Pick<LetterDraft, 'basedOn' | 'cameFrom' | 'pendingWrites' | 'chosenUnsentId'> {
   pending: boolean;
   savedAt?: string;
-  basedOn?: string;
-  cameFrom?: string;
 }
 
 /** `false` when the browser did not keep it (storage full or blocked). */
@@ -30,37 +29,50 @@ export function writeLetterDraft(
   scope: WorkspaceScope,
   letter: CoverLetterDetail,
   documentId: string | undefined,
-  { pending, savedAt, basedOn, cameFrom }: DraftInfo,
+  { savedAt, ...info }: DraftInfo,
 ): boolean {
   const draft: LetterDraft = {
     ...letter,
-    pending,
-    basedOn,
-    cameFrom,
+    ...info,
     draftSavedAt: savedAt ?? new Date().toISOString(),
     ...(documentId ? null : { isNew: true }),
   };
-  return writeScopeRaw(scope, keyOf(documentId), JSON.stringify(draft));
+  return writeScopeRaw(scope, keyOf(documentId, letter.id), JSON.stringify(draft));
 }
 
-export function clearLetterDraft(scope: WorkspaceScope, documentId: string | undefined): void {
-  removeScopeKey(scope, keyOf(documentId));
+/** `letterId` finds the draft of a letter that is not a document. */
+export function clearLetterDraft(scope: WorkspaceScope, documentId: string | undefined, letterId = ''): void {
+  removeScopeKey(scope, keyOf(documentId, letterId));
 }
 
-/** The old editor kept every letter under the new letter's key; such a draft moves to its own. */
-function moveOldDocumentDraft(scope: WorkspaceScope): void {
-  const draft = read(scope, NEW_LETTER_KEY);
-  if (!draft?.id || isNewLetterDraft(draft)) return;
-  const key = keyOf(draft.id);
-  if (read(scope, key) || writeScopeRaw(scope, key, JSON.stringify(draft))) removeScopeKey(scope, NEW_LETTER_KEY);
+/** Every letter that was not a document had one key before, and in the old editor documents too. */
+function moveOldDraft(scope: WorkspaceScope): void {
+  const old = read(scope, BASE_KEY);
+  if (!old?.id) return;
+  const isNew = isNewLetterDraft(old);
+  const draft = old.id === OLD_NEW_LETTER_ID ? { ...old, id: crypto.randomUUID(), isNew: true } : old;
+  const key = keyOf(isNew ? undefined : draft.id, draft.id);
+  if (read(scope, key) || writeScopeRaw(scope, key, JSON.stringify(draft))) removeScopeKey(scope, BASE_KEY);
 }
 
-export function readLetterDraft(scope: WorkspaceScope, documentId: string | undefined): LetterDraft | null {
-  moveOldDocumentDraft(scope);
-  const draft = read(scope, keyOf(documentId));
-  if (documentId) return draft;
-  if (!draft || !isNewLetterDraft(draft)) return null;
-  return draft.id === OLD_NEW_LETTER_ID ? { ...draft, id: crypto.randomUUID() } : draft;
+export function readLetterDraft(
+  scope: WorkspaceScope,
+  documentId: string | undefined,
+  letterId = '',
+): LetterDraft | null {
+  moveOldDraft(scope);
+  return read(scope, keyOf(documentId, letterId));
+}
+
+/** The letters that are not documents yet, the last one typed first. */
+export function readNewLetterDrafts(scope: WorkspaceScope): LetterDraft[] {
+  moveOldDraft(scope);
+  const time = (draft: LetterDraft) => Date.parse(draft.draftSavedAt ?? draft.updatedAt) || 0;
+  return listScopeKeys(scope)
+    .filter((key) => key.startsWith(NEW_PREFIX))
+    .map((key) => read(scope, key))
+    .filter((draft): draft is LetterDraft => isNewLetterDraft(draft))
+    .sort((a, b) => time(b) - time(a));
 }
 
 /**
@@ -75,11 +87,11 @@ export function restoreLetterDraft(
   basedOn: string | undefined,
 ): string | undefined {
   const isSavedAs = (key: string) =>
-    key.startsWith(`${NEW_LETTER_KEY}:`) && read(scope, key)?.cameFrom === letter.id;
+    key.startsWith(`${BASE_KEY}:`) && !key.startsWith(NEW_PREFIX) && read(scope, key)?.cameFrom === letter.id;
   const savedKey = listScopeKeys(scope).find(isSavedAs);
-  if (savedKey) return savedKey.slice(NEW_LETTER_KEY.length + 1);
+  if (savedKey) return savedKey.slice(BASE_KEY.length + 1);
   // Dated when it was typed, so that a document saved after that still wins.
-  if (!readLetterDraft(scope, documentId)) {
+  if (!readLetterDraft(scope, documentId, letter.id)) {
     writeLetterDraft(scope, letter, documentId, { pending: true, savedAt: letter.updatedAt, basedOn });
   }
   return documentId;

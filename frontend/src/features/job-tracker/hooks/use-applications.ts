@@ -13,17 +13,18 @@ import { snackbars } from '@/components/snackbar';
 import type { JobApplication, JobStatus } from '@/contracts/job-tracker.contract';
 import { beforeSessionEnds } from '@/lib/auth/end-session';
 import {
-  clearAllWorkspaceClientData,
+  clearWorkspaceFor,
   createJobApplication,
   deleteJobApplicationItem,
   fetchWorkspaceDocumentSummaries,
-  hasRegisteredSession,
   holdApplicationDelete,
   loadJobApplications,
   releaseApplicationDelete,
   updateJobApplicationItem,
+  type NewJobApplication,
   type StoredDocumentSummary,
 } from '@/lib/workspace-store';
+import { checkAuthor, createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { withLocalChanges } from '../lib/board';
 import { failureOf, type Failure } from '../lib/failure';
@@ -55,7 +56,9 @@ export function useApplications() {
   const stored = useRef(new Map<string, JobApplication>());
   const [writes] = useState(createSerialWrites);
   const deletes = useRef<ReturnType<typeof createUndoableDeletes>>(null);
-  const wasRegistered = useRef(false);
+  /** Whose list is open. Changes are made for them, whoever signs in in another tab. */
+  const owner = useRef<WorkOwner>(null);
+  const ownerOf = useCallback(() => (owner.current ??= createWorkOwner()), []);
   /** All that was added and deleted here: a list still on its way does not know of it. */
   const created = useRef<JobApplication[]>([]);
   const deleted = useRef(new Set<string>());
@@ -67,12 +70,16 @@ export function useApplications() {
   /** The text for a change that was not stored. An ended session leads to the sign-in page. */
   const explain = useCallback(
     (error: unknown, text: string): string => {
-      if (failureOf(error) !== 'signedOut' || !wasRegistered.current || hasLeft.current) return text;
-      clearAllWorkspaceClientData();
+      const author = ownerOf();
+      const access = author.access();
+      // What was typed stays on the page: the author may come back in the other tab.
+      if (access === 'other-account' || access === 'discarded') return t('otherAccount');
+      if (failureOf(error) !== 'signedOut' || author.isGuest || hasLeft.current) return text;
+      clearWorkspaceFor('expired');
       router.replace('/login?redirectTo=/applications');
       return t('signedOut');
     },
-    [router, t],
+    [ownerOf, router, t],
   );
 
   const explainSave = useCallback(
@@ -89,9 +96,8 @@ export function useApplications() {
 
   // ── Loading ────────────────────────────────────────────────
   const loadList = useCallback(async (isCurrent: () => boolean = () => true) => {
-    wasRegistered.current = hasRegisteredSession();
     const before = created.current.length;
-    const loaded = await loadJobApplications();
+    const loaded = await loadJobApplications(ownerOf());
     const items = withLocalChanges(loaded.items, created.current.slice(before), deleted.current);
     if (isCurrent()) {
       stored.current = new Map(items.map((item) => [item.id, item]));
@@ -99,7 +105,7 @@ export function useApplications() {
       setLoadFailure(loaded.error ? failureOf(loaded.error) : null);
     }
     return { items, error: loaded.error };
-  }, []);
+  }, [ownerOf]);
 
   const load = useCallback(
     async (isCurrent: () => boolean) => {
@@ -129,10 +135,15 @@ export function useApplications() {
     };
   }, []);
 
-  const reload = useCallback(() => {
+  const reload = useCallback(async () => {
     setLoading(true);
-    void load(() => true);
-  }, [load]);
+    if (ownerOf().access() !== 'open') {
+      // The list of whoever is here now, once the author's deletes are written down.
+      await deletes.current?.finish();
+      owner.current = createWorkOwner();
+    }
+    await load(() => true);
+  }, [load, ownerOf]);
 
   // ── Changing ───────────────────────────────────────────────
   const replace = useCallback(
@@ -157,7 +168,7 @@ export function useApplications() {
     async (id: string, patch: Partial<JobApplication>): Promise<JobApplication> => {
       try {
         const { result, isLatest } = await writes.run(id, async () => {
-          const updated = await updateJobApplicationItem(id, patch);
+          const updated = await updateJobApplicationItem(id, patch, ownerOf());
           if (!updated) throw new Error('No session to store it in');
           return updated;
         });
@@ -171,7 +182,7 @@ export function useApplications() {
         throw error;
       }
     },
-    [forget, replace, writes],
+    [forget, ownerOf, replace, writes],
   );
 
   const move = useCallback(
@@ -193,13 +204,13 @@ export function useApplications() {
   const create = useCallback(
     async (values: ApplicationFormValues): Promise<SaveError> => {
       try {
-        addCreated(await createJobApplication(toNewApplication(values, new Date().toISOString())));
+        addCreated(await createJobApplication(toNewApplication(values, new Date().toISOString()), ownerOf()));
         return null;
       } catch (error) {
         return explainSave(error);
       }
     },
-    [addCreated, explainSave],
+    [addCreated, explainSave, ownerOf],
   );
 
   const edit = useCallback(
@@ -233,9 +244,9 @@ export function useApplications() {
   useEffect(() => {
     const current = createUndoableDeletes({
       snackbars,
-      remove: deleteJobApplicationItem,
-      hold: holdApplicationDelete,
-      release: releaseApplicationDelete,
+      remove: (id) => deleteJobApplicationItem(id, ownerOf()),
+      hold: (id) => holdApplicationDelete(id, ownerOf()),
+      release: (id) => releaseApplicationDelete(id, ownerOf()),
       onHiddenChange: setHidden,
       onDeleted: forget,
       onFailed: (id, error) => onDeleteFailed.current(id, error),
@@ -253,7 +264,7 @@ export function useApplications() {
       // Signing out right after leaving still waits for these.
       void current.finish().finally(forgetSessionEnd);
     };
-  }, [forget]);
+  }, [forget, ownerOf]);
 
   const remove = useCallback(
     ({ id, company }: JobApplication) =>
@@ -267,12 +278,19 @@ export function useApplications() {
 
   // ── CSV ────────────────────────────────────────────────────
   const loadLatest = useCallback(async () => {
+    try {
+      checkAuthor(ownerOf());
+    } catch (error) {
+      return { items: [], error };
+    }
     const loaded = await loadList();
     // What is deleted on screen may be added again.
     return { ...loaded, items: loaded.items.filter((item) => !hidden.has(item.id)) };
-  }, [hidden, loadList]);
+  }, [hidden, loadList, ownerOf]);
+  const createForAuthor = useCallback((row: NewJobApplication) => createJobApplication(row, ownerOf()), [ownerOf]);
   const { importCsv, isImporting, report, closeReport } = useCsvImport({
     loadLatest,
+    create: createForAuthor,
     onCreated: addCreated,
     explainSave,
     tell,

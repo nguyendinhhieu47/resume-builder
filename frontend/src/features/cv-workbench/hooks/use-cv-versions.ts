@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CvDetail, CvVersionSnapshot } from '@/contracts/cv.contract';
 import { registerWorkspaceCleanupHook } from '@/lib/workspace-store';
+import type { WorkOwner } from '@/lib/workspace/work-owner';
 import { addVersionSnapshot, loadLegacyVersions, loadVersions } from '../lib/version-store';
 
 export interface UseCvVersionsReturn {
   versions: CvVersionSnapshot[];
   legacyVersions: CvVersionSnapshot[];
-  /** Lists the versions of this CV, also after it got another id. */
-  openVersions: (docId: string) => void;
+  /** Lists the versions its owner has of this CV, also after it got another id. */
+  openVersions: (docId: string, owner: WorkOwner) => void;
   /** Returns false when the browser could not store the version. */
   addVersion: (cv: CvDetail, label?: string) => boolean;
 }
@@ -18,26 +19,27 @@ export interface UseCvVersionsReturn {
 export function useCvVersions(): UseCvVersionsReturn {
   const [versions, setVersions] = useState<CvVersionSnapshot[]>([]);
   const [legacyVersions, setLegacyVersions] = useState<CvVersionSnapshot[]>([]);
-  const docIdRef = useRef<string | null>(null);
+  const openRef = useRef<{ docId: string; owner: WorkOwner } | null>(null);
 
-  const openVersions = useCallback((docId: string) => {
-    docIdRef.current = docId;
-    setVersions(loadVersions(docId));
-    setLegacyVersions(loadLegacyVersions());
+  const openVersions = useCallback((docId: string, owner: WorkOwner) => {
+    openRef.current = { docId, owner };
+    setVersions(loadVersions(docId, owner.scope()));
+    setLegacyVersions(loadLegacyVersions(owner.scope()));
   }, []);
 
   const addVersion = useCallback((cv: CvDetail, label?: string) => {
-    const docId = docIdRef.current;
-    if (docId === null) return false;
-    const stored = addVersionSnapshot(docId, {
+    if (openRef.current === null) return false;
+    const { docId, owner } = openRef.current;
+    const snapshot: CvVersionSnapshot = {
       id: crypto.randomUUID(),
       label: label?.trim() || `Snapshot ${new Date().toLocaleTimeString()}`,
       templateId: cv.templateId,
       designConfig: cv.designConfig,
       content: structuredClone(cv.content),
       createdAt: new Date().toISOString(),
-    });
-    if (stored) setVersions(loadVersions(docId));
+    };
+    const stored = addVersionSnapshot(docId, snapshot, owner.scope());
+    if (stored) setVersions(loadVersions(docId, owner.scope()));
     return stored;
   }, []);
 

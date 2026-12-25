@@ -5,9 +5,8 @@
  * server's copy also moves on without it (a rename, somebody else's save).
  */
 
-import type { WorkspaceDocumentPatch } from './documents-repo';
 import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from './storage.ts';
-import { makeSlug, readClientUserCookie, type StoredDocumentRecord } from './types.ts';
+import { makeSlug, type StoredDocumentRecord, type WorkspaceDocumentPatch } from './types.ts';
 
 /** Never the version of a real document, so the server refuses the save and the user is asked. */
 export const UNKNOWN_SERVER_VERSION = '1970-01-01T00:00:00.000Z';
@@ -58,7 +57,6 @@ function recordFromContent(
   return {
     id,
     docType: isResume ? 'resume' : 'cover_letter',
-    ownerUsername: readClientUserCookie()?.username || 'guest',
     title: '',
     slug: makeSlug(''),
     templateId: 'harvard-ats-clean',
@@ -105,14 +103,31 @@ export function applyUnsentPatch(
         patch.expectedUpdatedAt === undefined
           ? serverUpdatedAtOf(target)
           : patch.expectedUpdatedAt,
+      ...(target.localEdit?.create ? { create: target.localEdit.create } : {}),
+      ...(target.localEdit?.pendingWrites ? { pendingWrites: target.localEdit.pendingWrites } : {}),
     },
   };
 }
 
-interface StoredDraft {
+export interface StoredDraft {
   id?: string;
   draftSavedAt?: string;
   unsent?: boolean;
+}
+
+/** What a CV's draft holds of its text, and where that comes from. */
+type DraftText = Pick<StoredDocumentRecord, 'title' | 'templateId' | 'designConfig' | 'content'> & {
+  serverUpdatedAt?: string | null;
+  pendingWrites?: string[];
+};
+
+/** The record of a CV with the text of its unsent draft. */
+export function draftAsEdit(id: string, existing: StoredDocumentRecord | undefined, draft: DraftText): StoredDocumentRecord {
+  const { title, templateId, designConfig, content, serverUpdatedAt, pendingWrites } = draft;
+  const patch = { title, templateId, designConfig, content, expectedUpdatedAt: serverUpdatedAt };
+  // There is always one: the draft has a content.
+  const next = applyUnsentPatch(id, existing, patch)!;
+  return pendingWrites ? { ...next, localEdit: { ...next.localEdit!, pendingWrites } } : next;
 }
 
 /**

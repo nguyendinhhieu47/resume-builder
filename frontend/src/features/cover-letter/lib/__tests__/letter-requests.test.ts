@@ -62,14 +62,6 @@ function server(browser: StubBrowser) {
     if (!user) return { status: 401, body: { code: 'UNAUTHORIZED' } };
     const greeting = (body.content as { greeting?: string } | undefined)?.greeting ?? '';
     const answer = (id: string) => ({ ...body, id, updatedAt: '2026-12-25T01:00:00.000Z' });
-    if (path === '/api/v1/documents/import') {
-      const items = (body.items as { content: { greeting: string } }[]).map((item) => {
-        const id = `import-${++count}`;
-        docs.set(id, { owner: user!, greeting: item.content.greeting });
-        return { ...item, id };
-      });
-      return { status: 201, body: { items } };
-    }
     if (method === 'POST') {
       const id = `new-${++count}`;
       docs.set(id, { owner: user, greeting });

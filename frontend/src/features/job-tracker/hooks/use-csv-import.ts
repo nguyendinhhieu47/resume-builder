@@ -4,7 +4,7 @@ import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
 import type { JobApplication } from '@/contracts/job-tracker.contract';
-import { createJobApplication } from '@/lib/workspace-store';
+import type { NewJobApplication } from '@/lib/workspace-store';
 
 import { parseApplicationsCsv } from '../lib/csv';
 import { failureOf } from '../lib/failure';
@@ -21,12 +21,13 @@ export interface ImportReport {
 export interface CsvImportOptions {
   /** The list as it is on the server now; its applications are not added again. */
   loadLatest: () => Promise<{ items: JobApplication[]; error: unknown }>;
+  create: (row: NewJobApplication) => Promise<JobApplication>;
   onCreated: (created: JobApplication, position: number) => void;
   explainSave: (error: unknown) => string;
   tell: (text: string) => void;
 }
 
-export function useCsvImport({ loadLatest, onCreated, explainSave, tell }: CsvImportOptions) {
+export function useCsvImport({ loadLatest, create, onCreated, explainSave, tell }: CsvImportOptions) {
   const t = useTranslations('workspace.applications');
   const [isImporting, setImporting] = useState(false);
   const [report, setReport] = useState<ImportReport | null>(null);
@@ -45,7 +46,7 @@ export function useCsvImport({ loadLatest, onCreated, explainSave, tell }: CsvIm
       // The rows of the file stay in their order, above what was there.
       let position = 0;
       const result = await importRows(rows, async (row) => {
-        onCreated(await createJobApplication(row), position);
+        onCreated(await create(row), position);
         position += 1;
       });
       const stopped = result.stoppedBy ? explainSave(result.stoppedBy) : null;
@@ -56,7 +57,7 @@ export function useCsvImport({ loadLatest, onCreated, explainSave, tell }: CsvIm
       if (all.length === 0) tell(t('csvImported', { count: result.added }));
       else setReport({ added: result.added, skipped: all, stopped });
     },
-    [explainSave, loadLatest, onCreated, t, tell],
+    [create, explainSave, loadLatest, onCreated, t, tell],
   );
 
   const importCsv = useCallback(

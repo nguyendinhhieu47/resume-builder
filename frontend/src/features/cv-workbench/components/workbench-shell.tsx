@@ -9,7 +9,7 @@ import { EditorShell, type EditorMode } from '@/components/editor-shell';
 import { Fab } from '@/components/fab';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
-import { clearAllWorkspaceClientData } from '@/lib/workspace-store';
+import { clearWorkspaceFor } from '@/lib/workspace-store';
 
 import { useCvBuilder, type WorkbenchUrlParams } from '../hooks/use-cv-builder';
 import { toolModeAfter, type ToolMode } from './builder-frame';
@@ -33,7 +33,7 @@ function useSessionCleanup() {
   const router = useRouter();
   useEffect(() => {
     return subscribeAuthBroadcast((kind) => {
-      clearAllWorkspaceClientData();
+      clearWorkspaceFor(kind, { isElsewhere: true });
       if (kind === 'logout') {
         router.replace('/login');
         router.refresh();
@@ -76,7 +76,7 @@ export function WorkbenchShell({ cv, initialDocument, documentId, initialUrlPara
   useSessionCleanup();
   useUndoShortcuts(undo, redo);
   useRemovalMessageCleanup(builder.cv);
-  useJdClearCleanup(builder.targetJd);
+  useJdClearCleanup(builder);
 
   // Stays mounted under the full preview, which closes back to it.
   const [lastTool, setLastTool] = useState<ToolMode>('split');

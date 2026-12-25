@@ -15,6 +15,7 @@ import styles from './letter-top-bar.module.css';
 const SOLUTION_KEYS = {
   'signed-out': 'signIn',
   'other-account': 'downloadPdf',
+  discarded: 'downloadPdf',
   quota: 'retry',
   failed: 'retry',
 } as const;
@@ -45,7 +46,8 @@ export function LetterTopBar({
   const t = useTranslations('workspace.coverLetter');
   const { isPdfLoading, downloadPdf, download, print } = exports;
 
-  const isProblem = saveState !== 'new' && saveState !== 'saving' && saveState !== 'saved';
+  const isProblem =
+    saveState !== 'new' && saveState !== 'saving' && saveState !== 'saved' && saveState !== 'local';
 
   const formats: MenuEntry[] = [
     { id: 'word', label: t('exportWord'), icon: <FileText />, onAction: () => download('word') },

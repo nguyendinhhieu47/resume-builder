@@ -28,6 +28,7 @@ interface Call {
 }
 
 const GONE = new Error('gone');
+const LOCAL: SavedRecord = { id: 'doc-1', updatedAt: '' };
 const settle = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 function setup(t: { after: (fn: () => void) => void }, documentId?: string) {
@@ -46,6 +47,7 @@ function setup(t: { after: (fn: () => void) => void }, documentId?: string) {
     create: (text) => request('create', text, false) as Promise<SavedRecord>,
     update: (id, text, { keepalive }) => request('update', text, keepalive, id),
     isGone: (error) => error === GONE,
+    isLocal: (saved) => saved === LOCAL,
     onStatus: (status) => statuses.push(status),
     onSaved: (record, { isLatest }) => saved.push({ id: record.id, isLatest }),
   });
@@ -163,16 +165,26 @@ test('flush saves at once, with keepalive when the page is going away', async (t
   assert.equal(calls.length, 1);
 });
 
-test('saveAgain repeats the last save of an edited letter only', async (t) => {
-  const { saver, calls } = setup(t, 'doc-1');
+test('a letter that only this device has is sent again later, one the server has is not', async (t) => {
+  const { saver, calls, statuses } = setup(t, 'doc-1');
   saver.saveAgain();
   assert.equal(calls.length, 0);
   saver.edit('a');
   mock.timers.tick(500);
-  calls[0].resolve(record('doc-1'));
+  calls[0].resolve(LOCAL);
+  await settle();
+  assert.equal(statuses.at(-1), 'local');
+  mock.timers.tick(30_000);
+  assert.deepEqual(calls.map((c) => c.text), ['a', 'a']);
+  calls[1].resolve(LOCAL);
   await settle();
   saver.saveAgain();
-  assert.deepEqual(calls.map((c) => c.text), ['a', 'a']);
+  calls[2].resolve(record('doc-1'));
+  await settle();
+  assert.deepEqual(statuses, ['saving', 'saving', 'local', 'local', 'saved']);
+  saver.saveAgain();
+  mock.timers.tick(60_000);
+  assert.equal(calls.length, 3);
 });
 
 test('nothing is saved or reported after stop', async (t) => {

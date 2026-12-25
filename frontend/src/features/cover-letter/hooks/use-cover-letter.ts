@@ -6,73 +6,39 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
+import { useGuestHandover } from '@/components/guest-handover';
 import { snackbars } from '@/components/snackbar';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
-import {
-  clearAllWorkspaceClientData,
-  createDefaultCoverLetterContent,
-  fetchWorkspaceDocumentById,
-  resolveMigratedDocumentId,
-  serverUpdatedAtOf,
-  type StoredDocumentRecord,
-} from '@/lib/workspace-store';
-import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
+import { clearWorkspaceFor } from '@/lib/workspace-store';
 
-import { completeContent, DEFAULT_LETTER_DESIGN, withContent } from '../lib/letter-content';
 import { letterOf, withTextOf } from '../lib/letter-draft';
-import { clearLetterDraft, readLetterDraft, writeLetterDraft } from '../lib/letter-draft-store';
-import { createLetterSaver } from '../lib/letter-persistence';
-import { createLetterRequests, saveProblemOf, type SaveProblem } from '../lib/letter-requests';
+import { releaseLetter } from '../lib/letter-lock';
 import {
-  isTextKept,
+  complete,
+  findLetter,
+  findNewLetter,
+  startLetter,
+  type LetterScreen,
+  type OpenOptions,
+} from '../lib/letter-opening';
+import {
+  isOnlyOnPage,
   keepDraft,
-  missingLetter,
+  leaveLetter,
+  type LetterSaveState,
   type LetterSession,
   type MissingLetter,
 } from '../lib/letter-session';
-import {
-  forgetUnsentLetter,
-  keepUnsentLetter,
-  openStoredLetter,
-  type UnsentLetter,
-} from '../lib/letter-unsent';
+import { forgetUnsentLetter, keepUnsentLetter, type UnsentLetter } from '../lib/letter-unsent';
 import { clearProblem, setOpenLetter, useSaveProblems } from './use-save-problems';
 
-export type LetterSaveState = 'new' | 'saving' | 'saved' | SaveProblem;
+export type { LetterSaveState } from '../lib/letter-session';
 
 type View =
   | { phase: 'loading' }
   | ({ phase: 'missing' } & MissingLetter)
   | { phase: 'ready'; key: number; letter: CoverLetterDetail; unsent: UnsentLetter | null };
-
-interface OpenOptions {
-  owner: WorkOwner;
-  documentId?: string;
-  savedId?: string;
-  cameFrom?: string;
-  basedOn?: string;
-  unsent?: UnsentLetter | null;
-  isUnsaved: boolean;
-}
-
-function newLetter(title: string): CoverLetterDetail {
-  const now = new Date().toISOString();
-  return {
-    id: crypto.randomUUID(),
-    docType: 'cover_letter',
-    title,
-    slug: 'cover-letter',
-    templateId: 'harvard-ats-clean',
-    designConfig: DEFAULT_LETTER_DESIGN,
-    content: createDefaultCoverLetterContent(),
-    isPublic: false,
-    createdAt: now,
-    updatedAt: now,
-  };
-}
-
-const complete = (letter: CoverLetterDetail) => withContent(letter, completeContent(letter.content));
 
 /** Shallow, so that nothing remounts, the caret stays, and it works offline. */
 function replaceUrlId(id: string) {
@@ -109,71 +75,45 @@ export function useCoverLetter() {
     [t],
   );
 
+  /** The open letter stops touching the page. */
+  const detach = useCallback((): LetterSession | null => {
+    const closing = session.current;
+    if (!closing) return null;
+    session.current = null;
+    setOpenLetter(null);
+    closing.isOpen = false;
+    // What was said while it was open goes with it, so a failure from now on is said again.
+    closing.toldProblem = null;
+    closing.snackbarIds.forEach((id) => snackbars.close(id));
+    return closing;
+  }, []);
+
   const open = useCallback(
-    (
-      letter: CoverLetterDetail,
-      { owner, documentId, savedId, cameFrom, basedOn, unsent = null, isUnsaved }: OpenOptions,
-    ) => {
-      const opened: LetterSession = {
-        documentId,
-        letter,
-        cameFrom,
-        owner,
-        basedOn,
-        isDraftKept: true,
-        toldProblem: null,
-        isSigningIn: false,
-        isOpen: true,
-        snackbarIds: [],
-        saver: createLetterSaver<CoverLetterDetail, StoredDocumentRecord>({
-          documentId: savedId,
-          ...createLetterRequests(owner, () => opened.basedOn),
-          onStatus: (status, error) => {
-            const problem = status === 'error' ? saveProblemOf(error, owner) : null;
-            if (opened.isOpen) setSaveState(problem ?? (status as 'saving' | 'saved'));
-            if (status === 'saved') clearProblem(opened);
-            if (problem) problems.tell(opened, problem);
-          },
-          onSaved: (record, { isLatest }) => {
-            // Not `updatedAt`: that is this device's own time when the save stayed here.
-            opened.basedOn = serverUpdatedAtOf(record) ?? undefined;
-            if (opened.chosenUnsentId && !record.localEdit) {
-              forgetUnsentLetter(owner.scope(), record.id, opened.chosenUnsentId);
-              opened.chosenUnsentId = undefined;
-            }
-            // After closing, a draft that is no longer this text was signed out or typed over.
-            const isDraftOurs =
-              opened.isOpen ||
-              readLetterDraft(owner.scope(), opened.documentId)?.updatedAt === opened.letter.updatedAt;
-            if (record.id !== opened.documentId) {
-              const previousId = opened.documentId;
-              opened.documentId = record.id;
-              opened.cameFrom = opened.letter.id;
-              opened.letter = { ...opened.letter, id: record.id, slug: record.slug, createdAt: record.createdAt };
-              if (opened.isOpen) {
-                const saved = opened.letter;
-                setView((now) => (now.phase === 'ready' ? { ...now, letter: saved } : now));
-                replaceUrlId(record.id);
-              }
-              if (isDraftOurs) clearLetterDraft(owner.scope(), previousId);
-            }
-            if (!isDraftOurs) return;
-            opened.isDraftKept = writeLetterDraft(owner.scope(), opened.letter, record.id, {
-              pending: !isLatest,
-              savedAt: isLatest ? record.updatedAt : undefined,
-              basedOn: opened.basedOn,
-              cameFrom: opened.cameFrom,
-            });
-          },
-        }),
+    (first: CoverLetterDetail, firstOptions: OpenOptions) => {
+      const screen: LetterScreen = {
+        showState: setSaveState,
+        showSavedAs: (saved) => {
+          setView((now) => (now.phase === 'ready' ? { ...now, letter: saved } : now));
+          replaceUrlId(saved.id);
+        },
+        reopen: (letter, options) => {
+          detach();
+          if (options.documentId) replaceUrlId(options.documentId);
+          show(letter, options);
+        },
+        tellProblem: problems.tell,
+        clearProblem,
       };
-      session.current = opened;
-      setOpenLetter(opened);
-      setView({ phase: 'ready', key: ++openCount.current, letter, unsent });
-      setSaveState(documentId ? 'saved' : 'new');
-      if (isUnsaved) opened.saver.edit(letter);
+      const show = (letter: CoverLetterDetail, options: OpenOptions) => {
+        setSaveState(options.documentId ? 'saved' : 'new');
+        const opened = startLetter(letter, options, screen);
+        session.current = opened;
+        setOpenLetter(opened);
+        setView({ phase: 'ready', key: ++openCount.current, letter, unsent: options.unsent ?? null });
+      };
+      show(first, firstOptions);
     },
-    [problems],
+    [problems, detach],
   );
 
   /**
@@ -182,16 +122,12 @@ export function useCoverLetter() {
    */
   const close = useCallback(() => {
     loadCount.current++;
-    const closing = session.current;
+    const closing = detach();
     if (!closing) return;
-    session.current = null;
-    setOpenLetter(null);
-    closing.isOpen = false;
-    // What was said while it was open goes with it, so a failure from now on is said again.
-    closing.toldProblem = null;
-    closing.snackbarIds.forEach((id) => snackbars.close(id));
     closing.saver.flush();
-  }, []);
+    leaveLetter(closing);
+    if (!closing.saver.hasUnsaved()) releaseLetter(closing.letter.id);
+  }, [detach]);
 
   useEffect(() => {
     // The URL has just gained the id of the letter that is open.
@@ -204,48 +140,19 @@ export function useCoverLetter() {
       await null;
       if (!isCurrent()) return;
       if (!urlId) {
-        const owner = createWorkOwner();
-        const draft = readLetterDraft(owner.scope(), undefined);
-        const letter = draft ? complete(letterOf(draft)) : newLetter(t('defaultTitle'));
-        open(letter, { owner, isUnsaved: draft?.pending === true });
+        const { letter, options } = await findNewLetter(t('defaultTitle'));
+        if (isCurrent()) open(letter, options);
+        else releaseLetter(letter.id);
         return;
       }
       setView({ phase: 'loading' });
-      const movedId = resolveMigratedDocumentId(urlId);
-      const reader = createWorkOwner();
-      const stored = await fetchWorkspaceDocumentById(movedId);
-      if (!isCurrent()) return;
-      const missing = missingLetter(urlId);
-      const { draft, owner } = missing;
-      // What was read for one person is not opened, and then saved, as another's.
-      if (stored && reader.access() === 'open') {
-        // A CV must never be opened, and then saved, as a letter.
-        if (stored.docType === 'resume') return setView({ phase: 'missing', ...missing, draft: null });
-        if (movedId !== urlId) replaceUrlId(movedId);
-        const { letter, isRecovered, basedOn, unsent } = openStoredLetter(owner.scope(), stored, urlId, draft);
-        open(complete(letter), {
-          owner,
-          documentId: stored.id,
-          savedId: stored.id,
-          cameFrom: draft?.cameFrom,
-          basedOn,
-          unsent,
-          isUnsaved: isRecovered,
-        });
-        if (isRecovered) notify(t('recovered'));
-      } else if (draft?.pending) {
-        open(complete(letterOf(draft)), {
-          owner,
-          documentId: urlId,
-          savedId: urlId,
-          cameFrom: draft.cameFrom,
-          basedOn: draft.basedOn,
-          isUnsaved: true,
-        });
-        notify(t('recovered'));
-      } else {
-        setView({ phase: 'missing', ...missing });
-      }
+      const found = await findLetter(urlId, isCurrent);
+      if (!found) return;
+      if (found.phase === 'missing') return setView(found);
+      const { letter, options, isRecovered } = found;
+      if (options.documentId && options.documentId !== urlId) replaceUrlId(options.documentId);
+      open(letter, options);
+      if (isRecovered) notify(t('recovered'));
     })();
   }, [urlId, attempt, close, open, notify, t]);
 
@@ -258,41 +165,50 @@ export function useCoverLetter() {
 
   useEffect(() => {
     const flush = () => session.current?.saver.flush({ keepalive: true });
-    const onVisibility = () => (document.visibilityState === 'hidden' ? flush() : recheckAuthor());
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
     const onOnline = () => session.current?.saver.saveAgain();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
       const now = session.current;
-      if (now?.saver.hasUnsaved() && !isTextKept(now)) event.preventDefault();
+      if (now && isOnlyOnPage(now)) event.preventDefault();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('focus', recheckAuthor);
     window.addEventListener('pagehide', flush);
     window.addEventListener('online', onOnline);
     window.addEventListener('beforeunload', onBeforeUnload);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('focus', recheckAuthor);
       window.removeEventListener('pagehide', flush);
       window.removeEventListener('online', onOnline);
       window.removeEventListener('beforeunload', onBeforeUnload);
       close();
     };
-  }, [close, recheckAuthor]);
+  }, [close]);
+
+  useGuestHandover({
+    owner: () => session.current?.owner,
+    onReturn: recheckAuthor,
+    onDiscarded: () => {
+      if (!session.current) return;
+      setSaveState('discarded');
+      problems.tell(session.current, 'discarded');
+    },
+  });
 
   useEffect(
     () =>
       subscribeAuthBroadcast((kind) => {
-        // Clearing here would take the letter's draft with it. Each account has its own data, and
-        // the workspace removes a guest's.
-        if (kind === 'login') return recheckAuthor();
+        // Clearing here would take the letter's draft with it, and each account has its own data.
+        if (kind === 'login') return;
         // Signed out in another tab: nothing may be written back to this browser.
         session.current?.saver.stop();
         close();
-        clearAllWorkspaceClientData();
+        clearWorkspaceFor(kind, { isElsewhere: true });
         router.replace(kind === 'logout' ? '/login' : '/dashboard');
         router.refresh();
       }),
-    [router, close, recheckAuthor],
+    [router, close],
   );
 
   const change = useCallback((updater: (letter: CoverLetterDetail) => CoverLetterDetail) => {
@@ -315,6 +231,8 @@ export function useCoverLetter() {
         setView((view) => (view.phase === 'ready' ? { ...view, unsent: next } : view));
 
       now.chosenUnsentId = unsent.id;
+      // It becomes the letter, so its draft holds it.
+      if (now.unkept === unsent) now.unkept = undefined;
       change((letter) => complete(withTextOf(letter, unsent.draft)));
       offer(null);
       notify(t('unsentOpened'), {
@@ -342,7 +260,7 @@ export function useCoverLetter() {
     const now = session.current;
     if (!now) return;
     const access = now.owner.access();
-    if (access === 'other-account') return problems.download(now);
+    if (access === 'other-account' || access === 'discarded') return problems.download(now);
     if (access === 'signed-out' || now.toldProblem === 'signed-out') return problems.signIn(now);
     now.toldProblem = null;
     now.saver.retry();

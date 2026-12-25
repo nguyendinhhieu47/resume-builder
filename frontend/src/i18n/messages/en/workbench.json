@@ -290,7 +290,7 @@
       "stopped": "You stopped this reply.",
       "cut": "The reply was cut off. Ask again if you need the rest.",
       "offline": "Not sent. Check your connection and try again.",
-      "session": "Your session has ended. Reload the page and try again.",
+      "session": "Not sent: whoever opened this CV is no longer signed in here. Sign in again, then retry.",
       "busy": "That was a lot of questions in a short time. Wait a moment and try again.",
       "provider": "The AI you chose could not reply. Check its API key and settings, or choose another.",
       "failed": "The AI could not reply. Please try again later."

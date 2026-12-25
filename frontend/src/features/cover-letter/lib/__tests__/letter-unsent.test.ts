@@ -10,7 +10,7 @@ const { openStoredLetter, forgetUnsentLetter } = await import('../letter-unsent.
 const { createLetterRequests } = await import('../letter-requests.ts');
 const { readLetterDraft, writeLetterDraft } = await import('../letter-draft-store.ts');
 const { createWorkOwner } = await import('../../../../lib/workspace/work-owner.ts');
-const repo = await import('../../../../lib/workspace/documents-repo.ts');
+const repo = await import('../../../../lib/workspace-store.ts');
 const { moveDocumentScopedData } = await import('../../../../lib/workspace/storage.ts');
 
 const ANN = { id: 'ann', username: 'ann', rememberMe: true };
