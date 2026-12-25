@@ -305,3 +305,45 @@ test('a list that was asked for before a document was sent does not lose it', as
   assert.deepEqual(titles(await late), ['Trên tàu']);
   assert.deepEqual(titles(repo.getLocalDocuments()), ['Trên tàu']);
 });
+
+test('two tabs that send the same CV with different texts take turns', async (t) => {
+  const { browser, server } = setUp(t);
+  // Made before there was a session, so it was never sent.
+  server.before = offline;
+  const made = await make('Trên tàu');
+  server.before = null;
+  server.signIn(GUEST);
+  const key = 'ezcv_guest:documents_v1';
+  const edited = browser.local.getItem(key)!.replace('"fullName":"Trên tàu"', '"fullName":"Sửa ở thẻ hai"');
+
+  const tabs = [await import('../new-documents.ts'), await import(`${'../new-documents'}.ts?tab=2.ts`)];
+  const first = tabs[0].sendNewDocument(made.id);
+  // The other tab writes its edit without having seen that the first one is sending.
+  browser.local.setItem(key, edited);
+  const moves = await Promise.all([first, tabs[1].sendNewDocument(made.id)]);
+  assert.equal(moves[0]?.to, moves[1]?.to);
+  assert.deepEqual(server.active(GUEST.id).map(nameOf), ['Sửa ở thẻ hai']);
+});
+
+test('a save is not done while the server has another text than the one saved', async (t) => {
+  const { browser, server } = setUp(t);
+  server.before = offline;
+  const made = await make('Trên tàu');
+  server.before = null;
+  server.signIn(GUEST);
+  const key = 'ezcv_guest:documents_v1';
+  const old = browser.local.getItem(key)!;
+  browser.local.setItem(storage.LOCAL_MIGRATED_KEY, GUEST.id);
+
+  let release = () => {};
+  const otherTab = navigator.locks.request(`ezcv-send:${made.id}`, () => new Promise<void>((resolve) => (release = resolve)));
+  const saving = repo.saveWorkspaceDocument(made.id, { content: cv('Sửa rồi') });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  // Another tab writes the list as it knew it.
+  browser.local.setItem(key, old);
+  release();
+  await otherTab;
+  const saved = await saving;
+  assert.deepEqual([saved.source, nameOf(saved.document)], ['server', 'Sửa rồi']);
+  assert.deepEqual(server.active(GUEST.id).map(nameOf), ['Sửa rồi']);
+});

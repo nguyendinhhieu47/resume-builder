@@ -11,7 +11,7 @@ import { findDocumentMove, recordDocumentMoves, resolveMigratedDocumentId, type 
 import { getLocalDocuments, holdDocuments, saveLocalDocuments } from './local-documents';
 import { LOCAL_MIGRATED_KEY, moveDocumentScopedData } from './storage';
 import { readClientUserCookie, type NewDocumentBody, type StoredDocumentRecord } from './types';
-import { createWorkOwner, type WorkOwner } from './work-owner';
+import { checkAuthor, createWorkOwner, type WorkOwner } from './work-owner';
 
 /** What the server lets a guest have. */
 export const GUEST_MAX_DOCUMENTS = 5;
@@ -57,7 +57,7 @@ const textsOf = ({ title, templateId, designConfig, content }: Texts) => ({
   designConfig: designConfig ?? {},
   content,
 });
-const isSameText = (a: Texts, b: Texts) => canonicalJson(textsOf(a)) === canonicalJson(textsOf(b));
+export const isSameText = (a: Texts, b: Texts) => canonicalJson(textsOf(a)) === canonicalJson(textsOf(b));
 
 const findLocal = (id: string) => getLocalDocuments().find((doc) => doc.id === id);
 
@@ -198,6 +198,19 @@ async function send(id: string, owner: WorkOwner): Promise<DocumentMove | null> 
 const sending = new Map<string, Promise<DocumentMove | null>>();
 
 /**
+ * One tab after the other: two at once could send different texts under the same key, which the
+ * server refuses. The second finds the document sent.
+ */
+async function sendAlone(id: string, owner: WorkOwner): Promise<DocumentMove | null> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  if (!locks) return send(id, owner);
+  return locks.request(`ezcv-send:${id}`, () => {
+    checkAuthor(owner);
+    return send(id, owner);
+  });
+}
+
+/**
  * Sends one document that is only here and returns where it is now. Rejects when the server did
  * not take it; it then stays as it is. Null when there is nothing to send.
  */
@@ -209,7 +222,7 @@ export async function sendNewDocument(id: string, owner: WorkOwner = createWorkO
 
   const running = sending.get(id);
   if (running) return running;
-  const request = send(id, owner).finally(() => sending.delete(id));
+  const request = sendAlone(id, owner).finally(() => sending.delete(id));
   sending.set(id, request);
   return request;
 }

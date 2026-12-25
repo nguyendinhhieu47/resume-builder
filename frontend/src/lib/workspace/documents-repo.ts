@@ -23,6 +23,7 @@ import {
 import {
   GUEST_MAX_DOCUMENTS,
   isOnlyHere,
+  isSameText,
   isUnanswered,
   sendNewDocument,
   sendNewDocuments,
@@ -230,6 +231,10 @@ export async function saveWorkspaceDocument(
     try {
       const sent = options?.keepalive ? null : await sendNewDocument(targetId, owner);
       const document = sent && getLocalDocuments().find((d) => d.id === sent.to);
+      // Another tab can have sent it, or put its list over this one, without this change.
+      if (document && kept.document && !isSameText(document, kept.document)) {
+        return saveWorkspaceDocument(id, patch, options);
+      }
       if (document) {
         const source = document.localEdit ? 'local' : 'server';
         return { document, documentId: sent.to, source, stored: true, hasSession, httpStatus };
