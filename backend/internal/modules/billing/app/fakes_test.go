@@ -24,6 +24,8 @@ type memState struct {
 	alerted   map[time.Time]int
 	orders    map[uuid.UUID]domain.Order
 	transfers []memTransfer
+	// closed is what the owner's commands left a transfer as.
+	closed map[uuid.UUID]domain.TransactionState
 }
 
 // memTransfer is a row of bank_transactions.
@@ -44,6 +46,7 @@ func (s memState) clone() memState {
 		alerted:   maps.Clone(s.alerted),
 		orders:    maps.Clone(s.orders),
 		transfers: slices.Clone(s.transfers),
+		closed:    maps.Clone(s.closed),
 	}
 }
 
@@ -81,6 +84,7 @@ func newMemStore() *memStore {
 			grants:    map[string]int{},
 			alerted:   map[time.Time]int{},
 			orders:    map[uuid.UUID]domain.Order{},
+			closed:    map[uuid.UUID]domain.TransactionState{},
 		},
 		deleted: map[uuid.UUID]bool{},
 	}

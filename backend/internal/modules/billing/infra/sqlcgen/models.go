@@ -81,6 +81,7 @@ type BankTransaction struct {
 	OccurredAt          time.Time
 	CreatedAt           time.Time
 	AttentionNotifiedAt *time.Time
+	OwnerNote           string
 }
 
 type CreditAccount struct {

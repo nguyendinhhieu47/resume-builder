@@ -18,6 +18,7 @@ commands:
   api              run the HTTP API
   migrate up       apply pending database migrations
   migrate status   print the migration status
+  credits          prepaid AI credits: unmatched, grant, refund, report
   healthcheck      probe the local API health endpoint
   version          print build information
 `
@@ -63,6 +64,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		if len(args) == 2 && (args[1] == "up" || args[1] == "status") {
 			return runMigrate(ctx, args[1], stdout, stderr)
 		}
+	case "credits":
+		return runCredits(ctx, args[1:], stdout, stderr)
 	case "healthcheck":
 		if len(args) == 1 {
 			return runHealthcheck(ctx, stderr)

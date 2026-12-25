@@ -100,6 +100,8 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
     occurred_at           TIMESTAMPTZ NOT NULL,
     created_at            TIMESTAMPTZ NOT NULL,
     attention_notified_at TIMESTAMPTZ,
+    -- Why the owner settled or refunded it.
+    owner_note            TEXT        NOT NULL DEFAULT '',
     -- Ids are only comparable within one source. An id that comes back with
     -- other data is another transfer and gets a row for the owner to look at.
     -- What else could be the same transfer is no matter for a unique key: some

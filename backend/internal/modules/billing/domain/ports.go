@@ -26,7 +26,8 @@ import (
 // credit_entries refer to users too, so an entry is only written after
 // LockAccount. The month is one row for everybody: it comes last, right before
 // the commit. A transaction handles one user, one request and one transfer at
-// most.
+// most. The exception is a refund of a transfer that gave credits to more than
+// one account: it locks them in the order of their user ids.
 
 // AccountStatus is what billing knows about a user.
 type AccountStatus struct {

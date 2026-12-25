@@ -201,3 +201,63 @@ LIMIT sqlc.arg(max_rows)::int;
 UPDATE bank_transactions
 SET attention_notified_at = sqlc.arg(at)::timestamptz
 WHERE id = $1;
+
+-- name: ListAttentionTransactions :many
+-- What waits for the owner, newest last. other_credits is what the other
+-- transfers of the same order gave.
+SELECT t.id, t.amount_vnd, t.attention_reason, t.credits_granted, t.content, t.occurred_at, o.code, o.user_id,
+       COALESCE((SELECT sum(x.credits_granted) FROM bank_transactions x WHERE x.order_id = t.order_id AND x.id <> t.id), 0)::bigint AS other_credits
+FROM bank_transactions t
+LEFT JOIN credit_orders o ON o.id = t.order_id
+WHERE t.state = 'attention'
+ORDER BY t.occurred_at, t.created_at;
+
+-- name: GetBankTransactionForUpdate :one
+SELECT state, amount_vnd, credits_granted, order_id FROM bank_transactions WHERE id = $1 FOR UPDATE;
+
+-- name: CloseBankTransaction :exec
+UPDATE bank_transactions
+SET state = sqlc.arg(state)::text,
+    credits_granted = credits_granted + sqlc.arg(add_credits)::int,
+    owner_note = sqlc.arg(note)::text
+WHERE id = $1;
+
+-- name: ListTransactionRecipients :many
+SELECT user_id, sum(delta)::bigint AS credits
+FROM credit_entries
+WHERE transaction_id = sqlc.arg(transaction_id)::uuid AND delta > 0
+GROUP BY user_id
+ORDER BY user_id;
+
+-- name: FindGift :one
+SELECT EXISTS (
+    SELECT 1 FROM credit_entries
+    WHERE user_id = sqlc.arg(user_id)::uuid AND reason = 'grant' AND transaction_id IS NULL
+      AND delta = sqlc.arg(credits)::int AND note = sqlc.arg(note)::text
+      AND created_at >= sqlc.arg(since)::timestamptz
+)::boolean;
+
+-- name: GetMonthReport :one
+-- One statement, so that the numbers belong to one moment.
+WITH money AS (
+    SELECT amount_vnd, credits_granted,
+           state = 'refunded' AS refunded,
+           (state = 'attention' AND COALESCE(attention_reason, '') = 'possible_repeat') AS doubtful
+    FROM bank_transactions
+    WHERE occurred_at >= sqlc.arg(since)::timestamptz AND occurred_at < sqlc.arg(until)::timestamptz
+), requests AS (
+    SELECT kind, state, cost_micros FROM ai_requests r WHERE r.month = sqlc.arg(month)
+)
+SELECT
+    (SELECT count(*) FROM money WHERE NOT refunded AND NOT doubtful) AS received,
+    (SELECT COALESCE(sum(amount_vnd), 0) FROM money WHERE NOT refunded AND NOT doubtful)::bigint AS received_vnd,
+    (SELECT count(*) FROM money WHERE refunded) AS refunded,
+    (SELECT COALESCE(sum(amount_vnd), 0) FROM money WHERE refunded)::bigint AS refunded_vnd,
+    (SELECT count(*) FROM money WHERE doubtful) AS doubtful,
+    (SELECT COALESCE(sum(amount_vnd), 0) FROM money WHERE doubtful)::bigint AS doubtful_vnd,
+    (SELECT COALESCE(sum(credits_granted), 0) FROM money WHERE NOT refunded)::bigint AS sold,
+    (SELECT count(*) FROM requests WHERE state = 'spent' AND kind = 'free') AS used_free,
+    (SELECT count(*) FROM requests WHERE state = 'spent' AND kind = 'paid') AS used_paid,
+    (SELECT count(*) FROM requests WHERE state = 'returned' AND kind <> 'unlimited') AS returned,
+    (SELECT COALESCE(sum(cost_micros), 0) FROM requests)::bigint AS cost_micros,
+    (SELECT COALESCE(sum(cost_micros), 0) FROM requests WHERE kind <> 'unlimited')::bigint AS credit_cost_micros;
