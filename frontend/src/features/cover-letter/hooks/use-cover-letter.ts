@@ -11,6 +11,7 @@ import { snackbars } from '@/components/snackbar';
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
 import { clearWorkspaceFor } from '@/lib/workspace-store';
+import { watchTabOnlyWork } from '@/lib/workspace/tab-only';
 import type { WorkOwner } from '@/lib/workspace/work-owner';
 
 import { letterOf, withTextOf } from '../lib/letter-draft';
@@ -177,6 +178,8 @@ export function useCoverLetter() {
     const flush = () => session.current?.saver.flush({ keepalive: true });
     const onVisibility = () => {
       if (document.visibilityState === 'hidden') flush();
+      // Another tab may have saved the letter while this one was in the background.
+      else void session.current?.refresh();
     };
     const onOnline = () => session.current?.saver.saveAgain();
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -187,6 +190,7 @@ export function useCoverLetter() {
     window.addEventListener('pagehide', flush);
     window.addEventListener('online', onOnline);
     window.addEventListener('beforeunload', onBeforeUnload);
+    watchTabOnlyWork();
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', flush);

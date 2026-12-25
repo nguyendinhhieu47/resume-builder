@@ -7,7 +7,7 @@ import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import { fetchServerDocument, fetchWorkspaceDocumentById } from '@/lib/workspace/documents-repo';
 import { serverUpdatedAtOf, UNKNOWN_SERVER_VERSION } from '@/lib/workspace/local-edits';
 import { createDefaultCoverLetterContent, documentTypeOf, toCoverLetterDetail } from '@/lib/workspace/seed-data';
-import type { StoredDocumentRecord } from '@/lib/workspace/types';
+import { hasActiveClientSession, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { DEFAULT_LETTER_DESIGN, withContent } from './letter-content';
@@ -207,6 +207,23 @@ export function startLetter(
     return 'stop';
   };
 
+  const refresh = async (): Promise<void> => {
+    const { documentId: id } = opened;
+    // An offered text that has only this letter's draft would go with it.
+    const isIdle = () =>
+      opened.isOpen && !opened.unkept && !opened.saver.hasUnsaved() && !opened.saver.isUnreached() && owner.access() === 'open';
+    if (!id || !isIdle() || !hasActiveClientSession()) return;
+    const stored = await fetchServerDocument(id).catch(() => null);
+    if (!stored || !isIdle() || !(Date.parse(stored.updatedAt) > Date.parse(opened.basedOn ?? ''))) return;
+    if (saysTheSame(toCoverLetterDetail(stored), opened.letter)) {
+      opened.basedOn = stored.updatedAt;
+      screen.showTrashed(Boolean(stored.deletedAt));
+      return;
+    }
+    const next = openStoredLetter(owner.scope(), stored, id, null);
+    screen.reopen(complete(next.letter), { ...openOptions(owner, stored.id, next), isTrashed: Boolean(stored.deletedAt) });
+  };
+
   const onSaved = (record: StoredDocumentRecord, { isLatest }: { isLatest: boolean }) => {
     // Not `updatedAt`: that is this device's own time when the save stayed here.
     opened.basedOn = serverUpdatedAtOf(record) ?? undefined;
@@ -252,8 +269,10 @@ export function startLetter(
     isSigningIn: false,
     isOpen: true,
     snackbarIds: [],
+    refresh,
     saver: createLetterSaver<CoverLetterDetail, StoredDocumentRecord>({
       documentId: options.savedId,
+      wasUnreached: options.isUnsaved,
       ...requests,
       ...timing,
       create: (text) => noted(text, () => requests.create(text)),

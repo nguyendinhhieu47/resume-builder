@@ -2,6 +2,7 @@
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
+import { goesWithTab } from '@/lib/workspace/tab-only';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import type { LetterDraft } from './letter-draft';
@@ -30,6 +31,8 @@ export interface LetterSession {
   /** An offered text whose only copy is the draft of this letter: nothing may be written over it. */
   unkept?: UnsentLetter;
   saver: LetterSaver<CoverLetterDetail, StoredDocumentRecord>;
+  /** For a tab that is shown again: takes the letter another one saved meanwhile. */
+  refresh: () => Promise<void>;
   /** Whether the browser holds the current text. */
   isDraftKept: boolean;
   /** The save problem the user was told about. */
@@ -106,7 +109,9 @@ export const isTextKept = ({ isDraftKept, owner }: LetterSession) =>
 
 /** Whether closing the page would lose text: the letter's own, or one that is offered. */
 export const isOnlyOnPage = (of: LetterSession): boolean =>
-  Boolean(of.unkept?.isOnlyOnPage) || (of.saver.hasUnsaved() && !isTextKept(of));
+  Boolean(of.unkept?.isOnlyOnPage) ||
+  (of.saver.hasUnsaved() && !isTextKept(of)) ||
+  goesWithTab(of.owner, of.saver.isUnreached());
 
 type Identity = Pick<LetterSession, 'letter'> & { cameFrom?: string };
 

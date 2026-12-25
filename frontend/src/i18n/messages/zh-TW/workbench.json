@@ -6,7 +6,7 @@
     "saveStatus": {
       "saving": "儲存中",
       "saved": "已儲存",
-      "local": "僅儲存在此裝置",
+      "local": "{place, select, tab {僅儲存在此分頁} other {僅儲存在此裝置}}",
       "error": "未儲存",
       "session": "工作階段已結束，未儲存"
     },

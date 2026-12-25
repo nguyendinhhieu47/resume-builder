@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState, type Dispatch, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject } from 'react';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { useAgentEvents } from '@/lib/agent-events';
 import { normalizeLegacyPersonalLinks } from '@/lib/resume-presets';
@@ -94,12 +94,23 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
     ),
   });
 
+  // Another tab may have saved the CV while this one was in the background.
+  useEffect(() => {
+    const look = () => {
+      if (document.visibilityState !== 'visible') return;
+      void saverRef.current?.newerVersion().then((cv) => cv && setCv({ __op: 'remoteSync', cv }));
+    };
+    document.addEventListener('visibilitychange', look);
+    return () => document.removeEventListener('visibilitychange', look);
+  }, [saverRef, setCv]);
+
   const clearRemoteNotice = useCallback(() => setRemoteNotice(null), []);
 
   const acceptRemoteUpdate = useCallback(() => {
     if (!pendingRemoteUpdate) return;
     queueRef.current?.cancel();
     noteServerVersion(pendingRemoteUpdate.serverUpdatedAt ?? null);
+    sessionRef.current.isUnreached = false;
     // Both local copies still hold the edits the user just gave up; they must not come back.
     const record = recordRef.current;
     if (record) {
@@ -110,7 +121,7 @@ export function useRemoteUpdates(input: UseRemoteUpdatesInput) {
     }
     setCv({ __op: 'remoteSync', cv: pendingRemoteUpdate.cv });
     setPendingRemoteUpdate(null);
-  }, [noteServerVersion, pendingRemoteUpdate, queueRef, setCv, writeLog, writeMirror]);
+  }, [noteServerVersion, pendingRemoteUpdate, queueRef, sessionRef, setCv, writeLog, writeMirror]);
 
   const dismissRemoteUpdate = useCallback(() => {
     noteServerVersion(pendingRemoteUpdate?.serverUpdatedAt ?? null);

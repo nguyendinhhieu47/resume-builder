@@ -6,7 +6,7 @@
     "saveStatus": {
       "saving": "Đang lưu",
       "saved": "Đã lưu",
-      "local": "Chỉ lưu trên máy này",
+      "local": "{place, select, tab {Chỉ lưu trong thẻ này} other {Chỉ lưu trên máy này}}",
       "error": "Chưa lưu được",
       "session": "Hết phiên, chưa lưu"
     },

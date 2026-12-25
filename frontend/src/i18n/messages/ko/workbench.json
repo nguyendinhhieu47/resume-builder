@@ -6,7 +6,7 @@
     "saveStatus": {
       "saving": "저장 중",
       "saved": "저장됨",
-      "local": "이 기기에만 저장됨",
+      "local": "{place, select, tab {이 탭에만 저장됨} other {이 기기에만 저장됨}}",
       "error": "저장되지 않음",
       "session": "세션 종료, 저장되지 않음"
     },

@@ -16,6 +16,7 @@ import {
 } from '@/lib/workspace-store';
 import { isOnlyHere, takeRefusedDocuments } from '@/lib/workspace/new-documents';
 import { createResumeFromChoice, type NewResumeChoice } from '@/lib/workspace/create-resume';
+import { watchTabOnlyWork, workPlace } from '@/lib/workspace/tab-only';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 
 import { failureReason, isSignedOut, type StoredChange } from '../lib/action-result';
@@ -143,7 +144,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
       await load();
       // Not in `load`: the result of an action, with its Undo, would take its place at once.
       const refused = takeRefusedDocuments();
-      if (refused.length > 0) notify(t('notSent', { count: refused.length, title: refused[0].title }));
+      if (refused.length > 0) notify(t('notSent', { count: refused.length, title: refused[0].title, place: workPlace() }));
     } catch (error) {
       if (isSignedOut(error)) leaveSignedOut();
       else setLoadFailed(true);
@@ -152,6 +153,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => void loadOrSay());
+    watchTabOnlyWork();
     // What was made without a connection is sent with the list.
     const onOnline = () => void loadOrSay();
     window.addEventListener('online', onOnline);
@@ -198,7 +200,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
     changeAndSay(
       id,
       { type: 'restore' },
-      { done: t('restoreDone'), doneHere: t('restoreDoneHere'), failed: t('restoreFailed') },
+      { done: t('restoreDone'), doneHere: t('restoreDoneHere', { place: workPlace() }), failed: t('restoreFailed') },
       owner,
     );
 
@@ -212,14 +214,14 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
     changeAndSay(
       id,
       { type: 'duplicate' },
-      { done: t('duplicateDone'), doneHere: t('duplicateDoneHere'), failed: t('duplicateFailed') },
+      { done: t('duplicateDone'), doneHere: t('duplicateDoneHere', { place: workPlace() }), failed: t('duplicateFailed') },
     );
 
   const rename = (id: string, title: string) =>
     changeAndSay(
       id,
       { type: 'rename', title },
-      { done: t('renameDone'), doneHere: t('renameDoneHere'), failed: t('renameFailed') },
+      { done: t('renameDone'), doneHere: t('renameDoneHere', { place: workPlace() }), failed: t('renameFailed') },
     );
 
   /**

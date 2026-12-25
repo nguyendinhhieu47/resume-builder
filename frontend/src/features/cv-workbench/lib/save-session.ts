@@ -17,6 +17,8 @@ export interface SaveSession {
   documentId: string | undefined;
   /** Whose CV it is: only they may save it, and its draft stays with them. */
   owner: WorkOwner;
+  /** The last save did not reach the server. */
+  isUnreached: boolean;
   /** Only a timestamp the server gave; a local one would make it refuse the next save. */
   serverUpdatedAt: string | null;
   mounted: boolean;
@@ -32,6 +34,7 @@ export function createSaveSession(
 ): SaveSession {
   return {
     ...current,
+    isUnreached: false,
     serverUpdatedAt: null,
     mounted: false,
     hydrated: false,

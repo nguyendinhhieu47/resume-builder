@@ -47,6 +47,8 @@ export interface LetterSaverOptions<T, R extends SavedRecord> {
   onStatus: (status: LetterSaveStatus, error?: unknown) => void;
   /** `isLatest` is false when the letter was edited while this save was on its way. */
   onSaved: (record: R, info: { isLatest: boolean }) => void;
+  /** The letter holds text that an earlier visit could not send. */
+  wasUnreached?: boolean;
   /** How long typing must pause before an update. */
   delayMs?: number;
   /** How long a letter that is only on this device waits for the next try. */
@@ -70,6 +72,7 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
   onConflict = async () => 'fail',
   onStatus,
   onSaved,
+  wasUnreached = false,
   delayMs = 500,
   localRetryMs = 30_000,
 }: LetterSaverOptions<T, R>) {
@@ -80,6 +83,7 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
   /** Until a save succeeds the status stays what it is, instead of flickering. */
   let hasFailed = false;
   let isOnlyLocal = false;
+  let isUnreached = wasUnreached;
   let resends = 0;
   let isStopped = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -120,6 +124,7 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
         return run();
       }
       hasFailed = true;
+      isUnreached = true;
       onStatus('error', error);
       return;
     }
@@ -130,6 +135,7 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
     hasFailed = false;
     resends = 0;
     isOnlyLocal = isLocal(saved);
+    isUnreached = isOnlyLocal;
     onSaved(saved, { isLatest: !dirty });
     if (!dirty) {
       if (isOnlyLocal) timer = setTimeout(saveAgain, localRetryMs);
@@ -175,6 +181,8 @@ export function createLetterSaver<T, R extends SavedRecord = SavedRecord>({
     },
     saveAgain,
     hasUnsaved: (): boolean => dirty || isBusy,
+    /** Whether the last save did not reach the server. */
+    isUnreached: (): boolean => isUnreached,
     stop,
   };
 }

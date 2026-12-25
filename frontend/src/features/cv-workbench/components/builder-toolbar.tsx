@@ -13,6 +13,7 @@ import { snackbars } from '@/components/snackbar';
 import { Tooltip } from '@/components/tooltip';
 import { atsScoreStatus } from '@/lib/status-role';
 import { useIsCompactLayout } from '@/lib/use-media-query';
+import { workPlace } from '@/lib/workspace/tab-only';
 
 import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
 import { knownEditor, saveStatusView, signInHref } from './builder-frame';
@@ -86,7 +87,7 @@ export function BuilderToolbar({ builder, back }: BuilderToolbarProps) {
         status={
           <SaveStatus
             state={builder.saveStatus}
-            label={t(`saveStatus.${save.label}`)}
+            label={t(`saveStatus.${save.label}`, { place: workPlace() })}
             retryLabel={save.action ? t(save.action) : undefined}
             onRetry={save.action ? solveSave[save.action] : undefined}
           />

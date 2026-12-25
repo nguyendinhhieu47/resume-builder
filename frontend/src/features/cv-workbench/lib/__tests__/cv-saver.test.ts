@@ -609,3 +609,48 @@ test('a save says when the CV has gone to the trash meanwhile, and when it is ba
   assert.equal((await tab.edit('ba')).resend, true);
   assert.equal(tab.trash.at(-1), false);
 });
+
+test('without "remember me", closing the tab asks once a save has not gone through', async (t) => {
+  for (const [rememberMe, status, isLost] of [[false, 503, true], [false, 409, true], [false, 400, true], [true, 503, false]] as const) {
+    const browser = stubBrowser(t);
+    browser.signIn({ id: 'ann', rememberMe });
+    const { session, writeLog, edit } = builder('doc-1');
+    Object.assign(session, { cv: cvOf('đang gõ'), dirty: true });
+    assert.equal(isOnlyOnPage(session, writeLog), false, 'the moment before a save');
+    browser.respond = (method) =>
+      method === 'PATCH' ? { status, body: { code: 'NO' } } : { status: 200, body: { ...cvOf('ở nơi khác'), updatedAt: T1 } };
+    await edit('chưa gửi được');
+    assert.equal(isOnlyOnPage(session, writeLog), isLost, `${status}`);
+    session.cv = cvOf('gõ tiếp');
+    assert.equal(isOnlyOnPage(session, writeLog), isLost, 'still');
+    browser.respond = (_method, path, body) => ({ status: 200, body: { id: path.split('/').at(-1), ...body, updatedAt: T1 } });
+    assert.equal((await edit('gửi được')).status, 'saved');
+    session.cv = cvOf('gõ nữa');
+    assert.equal(isOnlyOnPage(session, writeLog), false, 'the server had the last one');
+  }
+});
+
+test('a tab that is shown again takes the newer version, unless it has something unsent', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const { session, saver, edit } = builder('doc-1');
+  let server = { ...cvOf('cũ'), updatedAt: T0 };
+  browser.respond = (method) => (method === 'GET' ? { status: 200, body: server } : { status: 503, body: {} });
+  const names = async () => (await saver.newerVersion())?.content.personalInfo.fullName ?? null;
+  assert.equal(await names(), null, 'the same version');
+  server = { ...cvOf('cũ'), updatedAt: '2026-12-25T00:30:00.000Z' };
+  assert.equal(await names(), null, 'the same text: only its score was stored');
+  assert.equal(session.serverUpdatedAt, server.updatedAt, 'but edits start from it');
+  server = { ...cvOf('thẻ khác'), updatedAt: T1 };
+  assert.equal(await names(), 'thẻ khác');
+  assert.equal(session.serverUpdatedAt, T1);
+
+  server = { ...cvOf('mới nữa'), updatedAt: '2026-12-25T02:00:00.000Z' };
+  await edit('chưa gửi được');
+  assert.equal(await names(), null);
+  assert.equal(session.serverUpdatedAt, T1, 'so the save is refused and the person is asked');
+  session.dirty = false;
+  const answer = saver.newerVersion();
+  session.dirty = true;
+  assert.equal(await answer, null, 'typed while the answer was on its way');
+});

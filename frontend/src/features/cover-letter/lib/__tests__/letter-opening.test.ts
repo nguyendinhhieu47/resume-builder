@@ -29,11 +29,11 @@ beforeEach(() => {
   clearAllWorkspaceClientData();
 });
 
-async function setUp(t: TestContext) {
+async function setUp(t: TestContext, user = ANN) {
   skipRetryPauses(t);
   const browser = stubBrowser(t);
   const server = stubServer(browser);
-  server.signIn(ANN);
+  server.signIn(user);
   t.after(() => open.splice(0).forEach((session) => session.saver.stop()));
 
   /** One tab's editor, as the hook wires it. */
@@ -513,4 +513,48 @@ test('an open letter that goes to the trash says so when it is saved, until it i
   page.type('bốn');
   await wait();
   assert.deepEqual([page.text(), page.isTrashed], ['điện thoại', true]);
+});
+
+test('without "remember me", closing the tab asks once a save has not gone through', async (t) => {
+  for (const [rememberMe, isLost] of [[false, true], [true, false]] as const) {
+    const { server, page: again } = await setUp(t, { id: 'ann', rememberMe });
+    again.type('đang gõ');
+    assert.equal(isOnlyOnPage(again.session), false, 'the moment before a save');
+    await wait();
+    assert.equal(isOnlyOnPage(again.session), false);
+    for (const failure of [() => ({ status: 503, body: {} }), () => ({ status: 400, body: { code: 'NO' } })]) {
+      server.before = (method: string) => (method === 'PATCH' ? failure() : undefined);
+      again.type(`chưa gửi được ${failure().status}`);
+      await wait();
+      assert.equal(isOnlyOnPage(again.session), isLost, `${failure().status}`);
+    }
+    server.before = null;
+    again.session.saver.retry();
+    await wait();
+    assert.equal(isOnlyOnPage(again.session), false, 'sent');
+    again.leave();
+    clearAllWorkspaceClientData();
+  }
+});
+
+test('a tab that is shown again takes the newer letter, unless it has something unsent', async (t) => {
+  const { server, page, changeElsewhere } = await setUp(t);
+  await page.session.refresh();
+  const before = page.session;
+  changeElsewhere('thẻ khác');
+  await page.session.refresh();
+  assert.equal(page.text(), 'thẻ khác');
+  assert.notEqual(page.session, before);
+  assert.equal(page.unsent, null);
+
+  page.type('gõ tiếp');
+  await wait();
+  assert.equal(page.unsent, null, 'the edit starts from the newer one');
+
+  server.before = (method: string) => (method === 'PATCH' ? { status: 503, body: {} } : undefined);
+  page.type('chưa gửi được');
+  await wait();
+  changeElsewhere('mới nữa');
+  await page.session.refresh();
+  assert.equal(page.text(), 'chưa gửi được');
 });

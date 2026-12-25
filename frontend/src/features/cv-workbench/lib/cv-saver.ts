@@ -13,9 +13,10 @@ import { fetchServerDocument, saveDocumentScore, saveWorkspaceDocument } from '@
 import { refreshLocalDocument } from '@/lib/workspace/local-documents';
 import { serverUpdatedAtOf } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
+import { isTabOnly } from '@/lib/workspace/tab-only';
 import { hasActiveClientSession, NO_DESIGN, type StoredDocumentRecord } from '@/lib/workspace/types';
 import { checkAuthor } from '@/lib/workspace/work-owner';
-import { documentFingerprint, type WriteLog } from './document-sync';
+import { documentFingerprint, isNewerTimestamp, type WriteLog } from './document-sync';
 import { hasPlaceForDrafts, settleStoredDraft } from './draft-store';
 import { resolveSaveOutcome, type SaveOutcome } from './save-outcome';
 import type { SaveSession } from './save-session';
@@ -83,15 +84,33 @@ export function createCvSaver(deps: CvSaverDeps) {
   const takeServerVersion = (record: StoredDocumentRecord): CvDetail => {
     refreshLocalDocument(record);
     noteServerVersion(record.updatedAt);
+    session.isUnreached = false;
     const stored = toCvDetail(record);
     writeLog.opened(documentFingerprint(stored));
     return normalizeLegacyPersonalLinks(stored);
   };
 
+  /**
+   * For a tab that is shown again: the version another one saved meanwhile, when nothing here is
+   * unsent. Null when there is nothing else to show.
+   */
+  const newerVersion = async (): Promise<CvDetail | null> => {
+    const { documentId } = session;
+    const isIdle = () =>
+      session.hydrated && !session.dirty && session.cv !== session.clearedCv && session.documentId === documentId && isAuthorHere();
+    if (!documentId || !isIdle() || !hasActiveClientSession()) return null;
+    const record = await fetchServerDocument(documentId).catch(() => null);
+    if (!record || !isIdle() || !isNewerTimestamp(record.updatedAt, session.serverUpdatedAt)) return null;
+    deps.noteTrash(Boolean(record.deletedAt));
+    const isSame = documentFingerprint(toCvDetail(record)) === documentFingerprint(session.cv);
+    const next = takeServerVersion(record);
+    return isSame ? null : next;
+  };
+
   /** The document that got a score from here, with an edit or alone. */
   let scoredDocumentId: string | null = null;
 
-  const send = async (snapshot: CvDetail, opts: { keepalive: boolean }): Promise<SaveOutcome> => {
+  const sendNow = async (snapshot: CvDetail, opts: { keepalive: boolean }): Promise<SaveOutcome> => {
     const { documentId: docId, owner: author } = session;
     if (!isAuthorHere()) return refused(401, writeMirror(snapshot));
     if (!docId) {
@@ -138,7 +157,9 @@ export function createCvSaver(deps: CvSaverDeps) {
       else writeLog.refused(fingerprint);
       const stored = keepCopy() || result.stored;
       if (!isAuthorHere()) return refused(401, stored);
-      return resolveSaveOutcome({ ...result, savedOnServer: false, stored });
+      // Without a session the browser is where the CV lives, unless that is only this tab.
+      const hasSession = result.hasSession || isTabOnly(author.scope());
+      return resolveSaveOutcome({ ...result, savedOnServer: false, hasSession, stored });
     } catch (err) {
       const httpStatus = statusOf(err);
       if (httpStatus === null) writeLog.lost(fingerprint);
@@ -151,6 +172,12 @@ export function createCvSaver(deps: CvSaverDeps) {
       }
       return refused(httpStatus, stored);
     }
+  };
+
+  const send: typeof sendNow = async (snapshot, opts) => {
+    const outcome = await sendNow(snapshot, opts);
+    session.isUnreached = outcome.status !== 'saved';
+    return outcome;
   };
 
   /** The id of the open CV as a document, which is created when it is not one yet. */
@@ -192,7 +219,7 @@ export function createCvSaver(deps: CvSaverDeps) {
     if (session.documentId === documentId) noteServerVersion(updatedAt);
   };
 
-  return { send, ensurePersisted, saveScore, takeServerVersion };
+  return { send, ensurePersisted, saveScore, takeServerVersion, newerVersion };
 }
 
 export type CvSaver = ReturnType<typeof createCvSaver>;

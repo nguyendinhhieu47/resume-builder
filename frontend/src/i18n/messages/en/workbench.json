@@ -6,7 +6,7 @@
     "saveStatus": {
       "saving": "Saving",
       "saved": "Saved",
-      "local": "Saved on this device only",
+      "local": "{place, select, tab {Saved in this tab only} other {Saved on this device only}}",
       "error": "Not saved",
       "session": "Signed out, not saved"
     },

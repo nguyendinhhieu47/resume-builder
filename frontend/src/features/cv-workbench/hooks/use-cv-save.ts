@@ -9,6 +9,7 @@ import {
   UNSAVED_DOCUMENT_KEY,
   type StoredDocumentRecord,
 } from '@/lib/workspace-store';
+import { watchTabOnlyWork } from '@/lib/workspace/tab-only';
 import { createWorkOwner, type WorkOwner } from '@/lib/workspace/work-owner';
 import type { CvHistoryAction } from '../lib/cv-history-reducer';
 import { createCvSaver, type CvSaver } from '../lib/cv-saver';
@@ -183,6 +184,8 @@ export function useCvSave(input: UseCvSaveInput) {
         if (loaded.baseFingerprint) writeLog.opened(loaded.baseFingerprint);
         if (loaded.storedScore !== undefined) checkScore(loaded.storedScore);
         session.serverUpdatedAt = loaded.baseUpdatedAt;
+        // The last visit could not send it.
+        session.isUnreached = loaded.unsaved;
         session.hydrated = true;
         session.hydratedDocumentId = docId ?? null;
         setCv({ __op: 'hydrate', cv: loaded.cv, dirty: loaded.unsaved });
@@ -237,6 +240,7 @@ export function useCvSave(input: UseCvSaveInput) {
     document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('pagehide', flushNow);
     window.addEventListener('beforeunload', warnBeforeUnload);
+    watchTabOnlyWork();
     return () => {
       window.removeEventListener('beforeunload', warnBeforeUnload);
       document.removeEventListener('visibilitychange', handleVisibilityChange);

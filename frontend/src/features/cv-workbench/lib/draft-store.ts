@@ -10,6 +10,7 @@ import { getLocalDocuments, saveLocalDocuments } from '@/lib/workspace/local-doc
 import { draftAsEdit } from '@/lib/workspace/local-edits';
 import { toCvDetail } from '@/lib/workspace/seed-data';
 import { writeWithSpareRoom } from '@/lib/workspace/spare-room';
+import { goesWithTab } from '@/lib/workspace/tab-only';
 import {
   getWorkspaceScope,
   registerWorkspaceCleanupHook,
@@ -138,7 +139,9 @@ export function isOnlyOnPage(session: SaveSession, writeLog: WriteLog): boolean 
   const { owner, cv, clearedCv, dirty } = session;
   if (!session.hydrated || cv === clearedCv) return false;
   if (owner.access() === 'discarded') return true;
-  return dirty && !writeDraft(session, writeLog, cv) && !isInRecord(owner.scope(), session, cv);
+  if (!dirty) return false;
+  const isKept = writeDraft(session, writeLog, cv) || isInRecord(owner.scope(), session, cv);
+  return !isKept || goesWithTab(owner, session.isUnreached);
 }
 
 /**
