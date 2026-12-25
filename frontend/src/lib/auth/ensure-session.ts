@@ -19,6 +19,9 @@ export interface GuestMarker {
   createdAt: string;
 }
 
+/** The other tabs wait for the answer, see `asGuestRequest`. */
+const GUEST_TIMEOUT_MS = 30_000;
+
 let bootstrapInFlight: Promise<boolean> | null = null;
 let importInFlight: Promise<void> | null = null;
 
@@ -58,6 +61,7 @@ async function becomeGuest(): Promise<boolean> {
     body: JSON.stringify({ rememberMe: !isSharedPcMode() }),
     credentials: 'include',
     cache: 'no-store',
+    signal: AbortSignal.timeout(GUEST_TIMEOUT_MS),
   });
   if (!res.ok) return false;
   const json = (await res.json().catch(() => null)) as { user?: { id?: string } } | null;

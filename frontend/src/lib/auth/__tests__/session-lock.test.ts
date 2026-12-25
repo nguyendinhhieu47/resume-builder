@@ -116,3 +116,21 @@ test('two tabs that need a session at the same moment become one guest', async (
   assert.deepEqual(await Promise.all([ensureSession(), otherTab.ensureSession()]), [true, true]);
   assert.equal(count, 1);
 });
+
+test('a guest request without an answer does not stop the other tabs for ever', async (t) => {
+  const { browser } = setUp(t, { hasLocks: true });
+  browser.signIn(null);
+  const timeout = AbortSignal.timeout;
+  t.after(() => void (AbortSignal.timeout = timeout));
+  AbortSignal.timeout = () => timeout.call(AbortSignal, 20);
+  let count = 0;
+  globalThis.fetch = (_input, init) =>
+    new Promise((_resolve, reject) => {
+      count += 1;
+      init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    });
+  const otherTab = (await import(`../ensure-session.ts?${'waiting-tab'}`)) as { ensureSession: typeof ensureSession };
+  const both = Promise.all([ensureSession(), otherTab.ensureSession()]);
+  assert.deepEqual(await Promise.race([both, tick(1000).then(() => 'stuck')]), [false, false]);
+  assert.equal(count, 2);
+});
