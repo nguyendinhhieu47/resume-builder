@@ -52,6 +52,6 @@ interface Period {
 /** "2020 – 2022". What has a start and no end is still going on; without any date there is nothing to print. */
 export function periodText({ startDate, endDate, isCurrentRole }: Period, present: string): string {
   const start = startDate?.trim();
-  const end = isCurrentRole ? present : endDate?.trim() || (start ? present : '');
-  return [start, end].filter(Boolean).join(' – ');
+  const end = isCurrentRole ? '' : endDate?.trim();
+  return start ? `${start} – ${end || present}` : (end ?? '');
 }
