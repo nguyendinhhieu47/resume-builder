@@ -188,32 +188,74 @@ test('a tab with a draft of its own does not lose the newer one of the other tab
   assert.deepEqual(await reopenFirst(), [LONG, true]);
 });
 
-test('with no way back either, the page keeps the edit and says so until there is room', async (t) => {
-  const { browser, second, reopenFirst } = await twoUnsent(t);
-  limitRoom(browser.local, 1000);
-  // Another tab takes the room as soon as it is free.
-  const removeItem = browser.local.removeItem;
-  browser.local.removeItem = (key) => {
-    removeItem.call(browser.local, key);
-    if (key === DRAFT) browser.local.setItem('tab khác', 'x'.repeat(4500));
+/** The first CV's text is only on the page: another tab took the room as soon as it was free. */
+async function heldFirst(t: Parameters<typeof stubBrowser>[0], before?: (browser: StubBrowser) => void) {
+  const all = await twoUnsent(t);
+  before?.(all.browser);
+  const { local } = all.browser;
+  limitRoom(local, 1000);
+  const removeItem = local.removeItem;
+  local.removeItem = (key) => {
+    removeItem.call(local, key);
+    if (key === DRAFT) local.setItem('tab khác', 'x'.repeat(4500));
   };
-  assert.equal(second.writeMirror(cvOf('sửa CV hai')), false);
-  assert.equal(browser.local.getItem(DRAFT), null);
-  browser.local.removeItem = removeItem;
+  assert.equal(all.second.writeMirror(cvOf('sửa CV hai')), false);
+  assert.equal(local.getItem(DRAFT), null);
+  local.removeItem = removeItem;
+  const save = (one: ReturnType<typeof builder>, name: string) => {
+    all.browser.respond = (_method, path, body) => ({ status: 200, body: { id: path.split('/').at(-1), ...body, updatedAt: T1 } });
+    return one.edit(name);
+  };
+  const isAsked = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
+  return { ...all, save, isAsked, makeRoom: () => local.removeItem('tab khác') };
+}
 
-  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-2', ...body, updatedAt: T1 } });
-  assert.equal((await second.edit('sửa CV hai')).status, 'error', 'also when the server has CV two');
-  second.session.dirty = false;
-  assert.equal(isOnlyOnPage(second.session, second.writeLog), true);
+test('with no way back either, the page keeps the edit and says so until there is room', async (t) => {
+  const { browser, second, reopenFirst, save, isAsked, makeRoom } = await heldFirst(t);
+  assert.equal((await save(second, 'sửa CV hai')).status, 'error', 'also when the server has CV two');
+  assert.equal(isAsked(), true, 'on any page: the builder may have been left');
   assert.deepEqual(await reopenFirst(), [LONG, true]);
 
-  browser.local.removeItem('tab khác');
-  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-2', ...body, updatedAt: T1 } });
-  assert.equal((await second.edit('sửa CV hai, thêm')).status, 'saved');
+  makeRoom();
+  assert.equal((await save(second, 'sửa CV hai, thêm')).status, 'saved');
   assert.ok(all(browser.local).includes(LONG));
-  second.session.dirty = false;
-  assert.equal(isOnlyOnPage(second.session, second.writeLog), false);
+  assert.equal(isAsked(), false);
   assert.deepEqual(await reopenFirst(), [LONG, true]);
+});
+
+test('closing the page is one more try to find a place', async (t) => {
+  const { browser, isAsked, makeRoom } = await heldFirst(t);
+  makeRoom();
+  assert.equal(isAsked(), false);
+  assert.ok(all(browser.local).includes(LONG));
+});
+
+test('a text that found no place does not come back over a newer one', async (t) => {
+  const { browser, reopenFirst, save, isAsked, makeRoom } = await heldFirst(t);
+  const first = builder('doc-1');
+  assert.equal((await save(first, 'mới hơn')).status, 'saved');
+  assert.equal(isAsked(), false);
+  makeRoom();
+  assert.equal(isAsked(), false);
+  assert.ok(!all(browser.local).includes(LONG));
+  assert.notEqual((await reopenFirst())[0], LONG);
+});
+
+test('an earlier save that is answered late does not drop the newer text', async (t) => {
+  let answer = () => {};
+  const isAnswered = new Promise<void>((resolve) => (answer = resolve));
+  let saving: Promise<unknown> = Promise.resolve();
+  const { isAsked } = await heldFirst(t, (browser) => {
+    const send = globalThis.fetch;
+    globalThis.fetch = (...args) => isAnswered.then(() => send(...args));
+    browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+    t.mock.timers.enable({ apis: ['Date'], now: Date.now() - 60_000 });
+    saving = builder('doc-1').edit('cũ hơn');
+    t.mock.timers.reset();
+  });
+  answer();
+  await saving;
+  assert.equal(isAsked(), true);
 });
 
 test('closing the page warns while the text is nowhere else', (t) => {
@@ -234,6 +276,21 @@ test('closing the page warns while the text is nowhere else', (t) => {
   assert.equal(isLost(), true, 'deleted in another tab');
   session.clearedCv = session.cv;
   assert.equal(isLost(), false, 'cleared here');
+});
+
+test('offline, an edit that only fitted into the record of its CV is no reason to warn', async (t) => {
+  const browser = stubBrowser(t);
+  browser.signIn(ANN);
+  const { session, writeLog, edit } = builder('doc-1');
+  const setItem = browser.local.setItem;
+  browser.local.setItem = (key, value) => {
+    if (key === DRAFT) throw new Error('QuotaExceededError');
+    setItem.call(browser.local, key, value);
+  };
+  assert.equal((await edit('chỉ trong bản ghi')).status, 'local');
+  assert.equal(isOnlyOnPage(session, writeLog), false);
+  session.cv = cvOf('gõ thêm');
+  assert.equal(isOnlyOnPage(session, writeLog), true);
 });
 
 test('a save without an answer is still known as our own after another CV took the draft', async (t) => {

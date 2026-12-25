@@ -5,6 +5,7 @@ import { resolveSourceImports, stubBrowser } from './stub-browser.ts';
 
 resolveSourceImports();
 const { getLocalDocuments } = await import('../local-documents.ts');
+const { endGuest } = await import('../guest-identity.ts');
 
 const LEGACY = 'ezcv_documents_v1';
 
@@ -23,4 +24,12 @@ test('the documents of an old version stay where they are until they are stored 
   assert.deepEqual(ids(), ['mới', 'cũ']);
   assert.equal(local.getItem(LEGACY), null);
   assert.deepEqual(ids(), ['mới', 'cũ']);
+});
+
+test('the documents of an old version are the first guest’s, not the next one’s', (t) => {
+  const { local } = stubBrowser(t);
+  local.setItem(LEGACY, JSON.stringify([{ id: 'cũ', ownerUsername: 'guest' }]));
+  endGuest(1);
+  assert.deepEqual(getLocalDocuments(), []);
+  assert.ok(local.getItem(LEGACY), 'whoever they were kept for still gets them');
 });

@@ -124,12 +124,15 @@ export function stubBrowser(t: { after: (fn: () => void) => void }): StubBrowser
     },
   };
   g.document = doc;
+  const events = new EventTarget();
   g.window = {
     localStorage: browser.local,
     get sessionStorage() {
       return browser.session;
     },
-    dispatchEvent: () => true,
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+    dispatchEvent: events.dispatchEvent.bind(events),
   };
   g.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const [method, path] = [init?.method ?? 'GET', String(input)];

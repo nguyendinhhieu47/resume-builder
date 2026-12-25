@@ -136,6 +136,7 @@ export function createCvSaver(deps: CvSaverDeps) {
       content: snapshot.content,
       expectedUpdatedAt: session.serverUpdatedAt,
     };
+    const sentAt = Date.now();
     try {
       const result = await saveWorkspaceDocument(docId, patch, {
         // Browsers refuse large keepalive bodies; a plain request still works if the page lives.
@@ -147,7 +148,7 @@ export function createCvSaver(deps: CvSaverDeps) {
         writeLog.confirmed(fingerprint);
         if (patch.atsScore !== undefined) scoredDocumentId = result.documentId;
         noteServerVersion(updatedAt);
-        settleStoredDraft(result.documentId, fingerprint, updatedAt, author.scope());
+        settleStoredDraft(result.documentId, fingerprint, updatedAt, { scope: author.scope(), sentAt });
         // Another CV's edit that had to make room for this one may exist on this page only.
         const savedOnServer = hasPlaceForDrafts(author.scope());
         return resolveSaveOutcome({ ...result, savedOnServer, stored: false });

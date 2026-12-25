@@ -3,7 +3,7 @@
 import { useCallback, useRef, type RefObject } from 'react';
 import type { CvDetail } from '@/contracts/cv.contract';
 import type { WriteLog } from '../lib/document-sync';
-import { writeDraft } from '../lib/draft-store';
+import { hasPlaceForDrafts, writeDraft } from '../lib/draft-store';
 import type { SaveSession } from '../lib/save-session';
 import { selectUnloadMirror } from '../lib/unload-mirror';
 
@@ -22,7 +22,9 @@ export interface UseDraftMirrorReturn {
 /** The draft of the open CV in this browser: what a crash or a closed tab leaves behind. */
 export function useDraftMirror(
   sessionRef: RefObject<SaveSession>,
-  writeLog: WriteLog
+  writeLog: WriteLog,
+  /** Another CV's edit gave way to this one and is on the page only. */
+  onStranded: () => void
 ): UseDraftMirrorReturn {
   const timerRef = useRef<number | null>(null);
   const pendingRef = useRef<CvDetail | null>(null);
@@ -39,8 +41,10 @@ export function useDraftMirror(
   );
 
   const flushMirror = useCallback(() => {
-    if (pendingRef.current) writeMirror(pendingRef.current);
-  }, [writeMirror]);
+    if (!pendingRef.current || writeMirror(pendingRef.current)) return;
+    const { mounted, owner } = sessionRef.current;
+    if (mounted && !hasPlaceForDrafts(owner.scope())) onStranded();
+  }, [onStranded, sessionRef, writeMirror]);
 
   const flushMirrorForUnload = useCallback(() => {
     const { dirty, cv } = sessionRef.current;

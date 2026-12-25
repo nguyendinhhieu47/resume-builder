@@ -83,9 +83,12 @@ export function useCvSave(input: UseCvSaveInput) {
     Object.assign(sessionRef.current, { cv, dirty, atsScore, atsScoredCv });
   }, [dirty, cv, atsScore, atsScoredCv]);
 
+  // The save was answered before: saving once more says that it is not done, and tries again.
+  const saveAgain = useCallback(() => setCv({ __op: 'markUnsaved' }), [setCv]);
   const { writeMirror, scheduleMirror, flushMirrorForUnload, dropMirror } = useDraftMirror(
     sessionRef,
-    writeLog
+    writeLog,
+    saveAgain
   );
 
   const { noteServerVersion, adoptDocumentId, followDocumentMove } = useDocumentIdentity({
