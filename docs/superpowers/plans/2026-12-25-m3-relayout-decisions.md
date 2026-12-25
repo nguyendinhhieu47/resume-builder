@@ -36,7 +36,7 @@
 
 ## Cần đổi backend
 
-1. Link chia sẻ công khai trả về cả mục đã ẩn, cùng `userId`, `atsScore`, `linkedResumeId`. Trang web không hiện chúng, nhưng ai gọi thẳng API thì thấy. Lỗi có từ trước.
+1. ~~Link chia sẻ công khai trả về cả mục đã ẩn, cùng `userId`, `atsScore`, `linkedResumeId`.~~ Đã sửa ngày 25/12/2026 (`backend/internal/modules/document/domain/shared_view.go`).
 2. Backend có cách tính điểm ATS riêng, khác điểm trên web.
 3. `PATCH` hồ sơ ứng tuyển bỏ qua `null`, nên không xoá trắng được một số ô.
 4. AI có sẵn của backend vẫn viết câu mẫu về lập trình cho mọi nghề; web chỉ che số liệu và ghi chú.

@@ -94,7 +94,7 @@ erDiagram
 | Nhóm | Endpoint tiêu biểu | Chức năng chính | Xác thực |
 | :--- | :--- | :--- | :--- |
 | **Hệ thống & Công khai** | `GET /health` | Readiness: ping DB, trả `{"status":"ok"}` (hoặc 503 `{"status":"unavailable"}`); cũng có `/healthz`, `/readyz` | Công khai |
-| | `GET /public/{username}/{slug}` | Đọc CV chia sẻ công khai (mật khẩu chỉ gửi qua header `X-Share-Password`; limit `60/phút/IP` đọc & `10/15 phút/(IP+username+slug)` thử mật khẩu) | Công khai (Rate limit) |
+| | `GET /public/{username}/{slug}` | Đọc CV chia sẻ công khai; chỉ trả về những gì trang hiển thị, không có mục đã ẩn hay thông tin tài khoản (mật khẩu chỉ gửi qua header `X-Share-Password`; limit `60/phút/IP` đọc & `10/15 phút/(IP+username+slug)` thử mật khẩu) | Công khai (Rate limit) |
 | | `POST /ai/assist` | Gợi ý viết lại bullet XYZ, tailor summary, viết cover letter (`30 req/phút/IP`) | Công khai (Rate limit) |
 | **Xác thực (`identity`)** | `POST /auth/guest` | Khởi tạo phiên Guest ẩn danh | Công khai (`5 req/giờ/IP`) |
 | | `POST /auth/register`, `POST /auth/login` | Đăng ký (`5/15m/IP`, pass <= 72B) / Đăng nhập (`10/15m/IP`, `8/15m/email`, timing-safe, hỗ trợ gộp Guest) | Công khai / Guest |

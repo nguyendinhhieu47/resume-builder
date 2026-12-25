@@ -58,3 +58,7 @@ Bộ tài liệu này được viết ở mức **tổng quan nghiệp vụ & k�
 ## Triển khai
 
 Production chạy trên một project Vercel (Next.js + Go service, cấu hình ở `vercel.json`) với Supabase Postgres và Cloudflare chỉ làm DNS. Xem [docs/05-dev-and-deploy.md](docs/05-dev-and-deploy.md), mục 6, kèm cổng kiểm tra bắt buộc trước khi tin cậy production.
+
+## Giấy phép
+
+Copyright (C) 2026 EzCV contributors. EzCV dùng giấy phép [GNU AGPL-3.0](LICENSE) (`AGPL-3.0-only`): ai sửa mã rồi mở thành dịch vụ qua mạng thì phải công khai mã đã sửa cho người dùng dịch vụ đó. Phần lấy từ dự án khác và font chữ có giấy phép riêng, xem [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
