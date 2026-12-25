@@ -4,7 +4,7 @@ import { useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
-import { Dialog } from '@/components/dialog';
+import { Dialog, DiscardDialog } from '@/components/dialog';
 import { Select, type SelectItem } from '@/components/select';
 import { TextField } from '@/components/text-field';
 import type { JobApplication } from '@/contracts/job-tracker.contract';
@@ -33,7 +33,9 @@ export function ApplicationFormDialog({ application, documents, isOpen, onClose,
   const t = useTranslations('workspace.applications');
   const stageLabels = useStageLabels();
   const formId = useId();
-  const [values, setValues] = useState(() => toFormValues(application));
+  const [initial] = useState(() => toFormValues(application));
+  const [values, setValues] = useState(initial);
+  const [isAsking, setAsking] = useState(false);
   const [wasSubmitted, setSubmitted] = useState(false);
   const [isSaving, setSaving] = useState(false);
   const [error, setError] = useState<SaveError>(null);
@@ -62,26 +64,32 @@ export function ApplicationFormDialog({ application, documents, isOpen, onClose,
     else onClose();
   };
 
+  const isChanged = JSON.stringify(values) !== JSON.stringify(initial);
+
   return (
-    <Dialog
-      title={application ? t('modalEditTitle') : t('modalNewTitle')}
-      isOpen={isOpen}
-      onOpenChange={(open) => {
-        if (!open && !isBusy.current) onClose();
-      }}
-      // A slip outside the dialog must not throw away what was typed.
-      isDismissable={false}
-      fullScreenOnMobile
-      size="l"
-      closeLabel={t('close')}
-      actions={
-        <>
-          <Button variant="text" onPress={onClose} isDisabled={isSaving}>
-            {t('cancel')}
-          </Button>
-          <Button type="submit" form={formId} isLoading={isSaving}>
-            {application ? t('saveChanges') : t('addBtn')}
-          </Button>
+    <>
+      <Dialog
+        title={application ? t('modalEditTitle') : t('modalNewTitle')}
+        isOpen={isOpen}
+        onOpenChange={(open) => {
+          if (open || isBusy.current) return;
+          if (isChanged) setAsking(true);
+          else onClose();
+        }}
+        // A slip outside the dialog must not throw away what was typed.
+        isDismissable={false}
+        closesOnBack
+        fullScreenOnMobile
+        size="l"
+        closeLabel={t('close')}
+        actions={
+          <>
+            <Button variant="text" onPress={onClose} isDisabled={isSaving}>
+              {t('cancel')}
+            </Button>
+            <Button type="submit" form={formId} isLoading={isSaving}>
+              {application ? t('saveChanges') : t('addBtn')}
+            </Button>
         </>
       }
     >
@@ -161,6 +169,8 @@ export function ApplicationFormDialog({ application, documents, isOpen, onClose,
         </p>
       </form>
     </Dialog>
+    <DiscardDialog isOpen={isOpen && isAsking} onKeep={() => setAsking(false)} onDiscard={onClose} />
+    </>
   );
 }
 

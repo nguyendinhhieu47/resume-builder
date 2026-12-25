@@ -95,6 +95,10 @@
   },
   "general": {
     "cancel": "Hủy",
+    "discardTitle": "Bỏ những gì bạn vừa nhập?",
+    "discardBody": "Nội dung này chưa được lưu.",
+    "discardConfirm": "Bỏ",
+    "discardKeep": "Nhập tiếp",
     "loading": "Đang tải...",
     "notFound": "Không tìm thấy trang này.",
     "pageError": "Trang này gặp lỗi.",

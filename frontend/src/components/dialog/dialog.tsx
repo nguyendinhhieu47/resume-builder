@@ -10,6 +10,7 @@ import { IconButton } from '@/components/icon-button';
 import { cx } from '@/lib/cx';
 
 import styles from './dialog.module.css';
+import { useClosesOnBack } from './use-closes-on-back';
 
 export type DialogSize = 's' | 'm' | 'l';
 
@@ -29,6 +30,11 @@ export interface DialogProps {
   isKeyboardDismissDisabled?: boolean;
   /** While what the dialog started cannot be left. */
   isCloseDisabled?: boolean;
+  /**
+   * The browser's Back closes it, by `onOpenChange`, instead of leaving the page. For a dialog in
+   * which something can be typed.
+   */
+  closesOnBack?: boolean;
   closeLabel: string;
   actions?: ReactNode;
   children: ReactNode;
@@ -47,11 +53,16 @@ function BaseDialog({
   isDismissable = true,
   isKeyboardDismissDisabled,
   isCloseDisabled,
+  closesOnBack = false,
   closeLabel,
   actions,
   children,
   ref,
 }: DialogProps & { role: 'dialog' | 'alertdialog' }) {
+  useClosesOnBack(isOpen && closesOnBack, () => {
+    if (!isCloseDisabled) onOpenChange(false);
+  });
+
   return (
     <ModalOverlay
       isOpen={isOpen}

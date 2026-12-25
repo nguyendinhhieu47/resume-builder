@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 
+import { isBackEntry } from '@/lib/back-stack';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import type { ImportedCvDraft } from '@/lib/cv-import';
@@ -255,7 +256,9 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
     try {
       const doc = await make(ownerOf());
       notify(done);
-      router.push(editorHref(doc));
+      // Back from the editor leads to the page, not to the dialog that was open on it.
+      if (isBackEntry(window.history.state)) router.replace(editorHref(doc));
+      else router.push(editorHref(doc));
     } catch (error) {
       isCreatingNow.current = false;
       setCreating(null);

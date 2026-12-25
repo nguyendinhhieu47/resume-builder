@@ -46,6 +46,7 @@ export function RenameDialog({ doc, isBusy, onClose, onRename }: RenameDialogPro
         if (!isOpen) onClose();
       }}
       isDismissable={title === doc.title}
+      closesOnBack
       title={t('modalRenameTitle')}
       closeLabel={t('close')}
       actions={
