@@ -3,7 +3,7 @@
  * @description The lines of an extracted CV, and what is found inside one: bullets, columns, addresses.
  */
 
-import { isPageChromeLine } from './pdf-layout.ts';
+import { isPageNumberLine } from './page-chrome.ts';
 
 /** The last ones are the bullets of Word's own fonts. A Japanese "・" needs no space behind it. */
 export const BULLET_PREFIX_RE =
@@ -20,7 +20,7 @@ export function normalizeInputLines(rawText: string): string[] {
     .replace(/\r\n?/g, '\n')
     .split('\n')
     .map((line) => line.replace(/\s+$/g, ''))
-    .filter((line) => !isPageChromeLine(line));
+    .filter((line) => !isPageNumberLine(line));
 }
 
 export function stripMarkdownFormatting(text: string): string {

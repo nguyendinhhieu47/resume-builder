@@ -74,6 +74,8 @@ export function parseResumeText(
     fallbackTitle?: string;
     sourceFormat?: 'pdf' | 'docx' | 'markdown' | 'text';
     links?: readonly string[];
+    /** What stood beside the page numbers of a PDF: listed when the CV does not have it. */
+    margins?: readonly string[];
   }
 ): ImportedCvDraft {
   const options = rawOptions && {
@@ -133,7 +135,7 @@ export function parseResumeText(
     references: parseReferencesSection(linesOf('references')),
   });
 
-  const review = reviewImportedCv(content, text, { unplaced: [...unplaced, ...unknown] });
+  const review = reviewImportedCv(content, [...text, ...(options?.margins ?? []).map(cleanText)], { unplaced: [...unplaced, ...unknown] });
 
   const title =
     (content.personalInfo.fullName ? `${content.personalInfo.fullName} CV` : '') ||

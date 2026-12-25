@@ -12,13 +12,15 @@ import { extractEmbeddedEzcvData } from './extract-embedded.ts';
 import { CvImportError, type ImportedCvDraft } from './normalize-cv.ts';
 import { parseJsonResume } from './parse-json.ts';
 import { parseResumeText } from './parse-text.ts';
-import { reconstructPdfPageLines, type PositionedPdfSpan } from './pdf-layout.ts';
+import { reconstructPdfPage, type PositionedPdfSpan } from './pdf-layout.ts';
 
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export async function extractPdfDocument(buffer: ArrayBuffer): Promise<{
   text: string;
   links: string[];
+  /** What stood beside the page numbers. */
+  margins: string[];
 }> {
   const pdfjs = await loadPdfJs();
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buffer) });
@@ -27,6 +29,7 @@ export async function extractPdfDocument(buffer: ArrayBuffer): Promise<{
   try {
     const pages: string[] = [];
     const links: string[] = [];
+    const margins: string[] = [];
 
     for (let pageNum = 1; pageNum <= pdfDoc.numPages; pageNum++) {
       const page = await pdfDoc.getPage(pageNum);
@@ -56,10 +59,9 @@ export async function extractPdfDocument(buffer: ArrayBuffer): Promise<{
           });
         }
 
-        const pageLines = reconstructPdfPageLines(spans, viewport.width, viewport.height);
-        if (pageLines.length > 0) {
-          pages.push(pageLines.join('\n'));
-        }
+        const pageText = reconstructPdfPage(spans, viewport.width, viewport.height);
+        if (pageText.lines.length > 0) pages.push(pageText.lines.join('\n'));
+        margins.push(...pageText.margins);
       } finally {
         page.cleanup();
       }
@@ -73,7 +75,7 @@ export async function extractPdfDocument(buffer: ArrayBuffer): Promise<{
         'No selectable text found in PDF (it may be a scanned image).'
       );
     }
-    return { text: joined, links: [...new Set(links)] };
+    return { text: joined, links: [...new Set(links)], margins };
   } finally {
     void pdfDoc.destroy();
   }
@@ -108,8 +110,8 @@ export async function importCvFromFile(file: File): Promise<ImportedCvDraft> {
       }
     }
 
-    const { text, links } = await extractPdfDocument(buf);
-    return parseResumeText(text, { fallbackTitle, sourceFormat: 'pdf', links });
+    const { text, links, margins } = await extractPdfDocument(buf);
+    return parseResumeText(text, { fallbackTitle, sourceFormat: 'pdf', links, margins });
   }
 
   if (ext === 'docx') {

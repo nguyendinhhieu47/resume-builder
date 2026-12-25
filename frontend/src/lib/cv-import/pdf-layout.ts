@@ -2,8 +2,10 @@
  * @file pdf-layout.ts
  * @description Geometry-aware PDF text reconstruction modeled after Reactive Resume's
  * `pdf-lines.ts`: preserves column/field gaps (`gap > 1.5 * fontSize` -> `"  "`),
- * splits 2-column layouts cleanly, and strips repeating page chrome / footers.
+ * splits 2-column layouts cleanly, and takes the page numbers out of the margins.
  */
+
+import { readMargin } from './page-chrome.ts';
 
 export interface PositionedPdfSpan {
   x: number;
@@ -13,75 +15,68 @@ export interface PositionedPdfSpan {
   text: string;
 }
 
-const CHROME_PATTERNS: readonly RegExp[] = [
-  /\bpage\s+\d+\s+of\s+\d+\b/i,
-  /\btrang\s+\d+(?:\s*(?:\/|trên|của)\s*\d+)?\b/i,
-  /[—–-]\s*(?:confidential\s+resume|hồ\s+sơ\s+bảo\s+mật|curriculum\s+vitae)\b/i,
-  /^(?:confidential\s+resume|hồ\s+sơ\s+bảo\s+mật)$/i,
-  // Three digits at most: "05/2018" is a date.
-  /^(?:page\s*\d+|\d{1,3}\s*\/\s*\d{1,3})$/i,
-];
+type Row = PositionedPdfSpan[];
 
-export function isPageChromeLine(line: string): boolean {
-  const trimmed = line.trim();
-  if (!trimmed) return false;
-  return CHROME_PATTERNS.some((re) => re.test(trimmed));
+/** The spans by line, from the top; each line from the left. */
+function toRows(spans: readonly PositionedPdfSpan[]): Row[] {
+  const rows: Row[] = [];
+  for (const span of [...spans].sort((a, b) => b.y - a.y || a.x - b.x)) {
+    const row = rows.at(-1);
+    const height = row ? row.reduce((sum, { height: h }) => sum + (h || 10), 0) / row.length : 0;
+    if (row && Math.abs(row[0].y - span.y) <= Math.max(3, height * 0.35)) row.push(span);
+    else rows.push([span]);
+  }
+  return rows.map((row) => row.sort((a, b) => a.x - b.x));
 }
 
-function joinColumnSpans(spans: readonly PositionedPdfSpan[]): string[] {
-  if (spans.length === 0) return [];
-  const sorted = [...spans].sort((a, b) => b.y - a.y || a.x - b.x);
-  const rows: PositionedPdfSpan[][] = [];
+/** The parts of a line that stand apart from each other: a title, and its dates at the right. */
+function splitAtGaps(row: Row): Row[] {
+  const parts: Row[] = [];
+  row.forEach((span, index) => {
+    const previous = row[index - 1];
+    const gap = previous ? span.x - (previous.x + previous.width) : 0;
+    const size = Math.max(previous?.height ?? 0, span.height, 9);
+    if (index === 0 || gap > Math.max(size * 1.5, 10)) parts.push([span]);
+    else parts[parts.length - 1].push(span);
+  });
+  return parts;
+}
 
-  for (const span of sorted) {
-    const lastRow = rows[rows.length - 1];
-    if (!lastRow) {
-      rows.push([span]);
-      continue;
-    }
-    const avgHeight =
-      lastRow.reduce((sum, s) => sum + (s.height || 10), 0) / lastRow.length;
-    const tol = Math.max(3, avgHeight * 0.35);
-    if (Math.abs(lastRow[0].y - span.y) > tol) {
-      rows.push([span]);
-    } else {
-      lastRow.push(span);
-    }
-  }
+function textOfPart(part: Row): string {
+  let text = '';
+  part.forEach((span, index) => {
+    const previous = part[index - 1];
+    const gap = previous ? span.x - (previous.x + previous.width) : 0;
+    const size = Math.max(previous?.height ?? 0, span.height, 9);
+    if (gap > Math.max(size * 0.22, 1.8) && !/\s$/.test(text) && !/^\s/.test(span.text)) text += ' ';
+    text += span.text;
+  });
+  return text.trim();
+}
 
-  const lines: string[] = [];
-  for (const row of rows) {
-    row.sort((a, b) => a.x - b.x);
-    let line = '';
-    let prev: PositionedPdfSpan | null = null;
+const textOfRow = (row: Row): string => splitAtGaps(row).map(textOfPart).filter(Boolean).join('  ');
 
-    for (const span of row) {
-      if (prev) {
-        const gap = span.x - (prev.x + prev.width);
-        const fs = Math.max(prev.height || 0, span.height || 0, 9);
-        if (gap > Math.max(fs * 1.5, 10)) {
-          if (!line.endsWith('  ')) {
-            line = `${line.trimEnd()}  `;
-          }
-        } else if (
-          gap > Math.max(fs * 0.22, 1.8) &&
-          !/\s$/.test(line) &&
-          !/^\s/.test(span.text)
-        ) {
-          line += ' ';
-        }
-      }
-      line += span.text;
-      prev = span;
-    }
+const toLines = (spans: readonly PositionedPdfSpan[]): string[] => toRows(spans).map(textOfRow).filter(Boolean);
 
-    const cleaned = line.trim();
-    if (cleaned && !isPageChromeLine(cleaned)) {
-      lines.push(cleaned);
-    }
-  }
-
-  return lines;
+/** Takes the page numbers out of the margins, and the name beside them. */
+function splitMargins(spans: readonly PositionedPdfSpan[], pageHeight: number): { body: PositionedPdfSpan[]; margins: string[] } {
+  const rows = toRows(spans);
+  const margins: string[] = [];
+  const body = rows.flatMap((row, index) => {
+    const isBottom = row[0].y < 68;
+    if (!isBottom && row[0].y <= pageHeight - 28) return row;
+    const parts = splitAtGaps(row).map((part) => ({ part, beside: readMargin(textOfPart(part)) }));
+    if (parts.every(({ beside }) => beside === null)) return row;
+    const neighbour = rows[index + (isBottom ? -1 : 1)];
+    // The end of a side column may stand at the height of the page number.
+    const isAlone = !neighbour || Math.abs(neighbour[0].y - row[0].y) > Math.max(...row.map(({ height }) => height), 10) * 2;
+    return parts.flatMap(({ part, beside }) => {
+      if (beside === null && !isAlone) return part;
+      margins.push(beside ?? textOfPart(part));
+      return [];
+    });
+  });
+  return { body, margins: margins.filter(Boolean) };
 }
 
 function countDistinctRows(spans: readonly PositionedPdfSpan[]): number {
@@ -139,34 +134,37 @@ function detectTwoColumnSplitX(
   return null;
 }
 
-export function reconstructPdfPageLines(
+export interface PdfPageText {
+  lines: string[];
+  /** What stood beside a page number, such as the name of the person. It is no part of the lines. */
+  margins: string[];
+}
+
+export function reconstructPdfPage(
   rawSpans: readonly PositionedPdfSpan[],
   pageWidth = 595,
   pageHeight = 842
-): string[] {
-  const spans = rawSpans.filter((s) => s.text && s.text.trim().length > 0);
-  if (spans.length === 0) return [];
-
-  // Strip margin page-chrome bands before body geometry analysis
-  const bodyCandidateSpans = spans.filter((s) => {
-    if (s.y < 68 || s.y > pageHeight - 28) {
-      return !isPageChromeLine(s.text);
-    }
-    return true;
-  });
+): PdfPageText {
+  const { body, margins } = splitMargins(rawSpans.filter(({ text }) => text?.trim()), pageHeight);
 
   // Check if there's a full-width top header region (above y = pageHeight - 135)
   const headerCutoffY = pageHeight - 135;
-  const belowHeader = bodyCandidateSpans.filter((s) => s.y < headerCutoffY);
-  const aboveHeader = bodyCandidateSpans.filter((s) => s.y >= headerCutoffY);
-
+  const belowHeader = body.filter((s) => s.y < headerCutoffY);
   const splitX = detectTwoColumnSplitX(belowHeader, pageWidth);
-  if (splitX !== null) {
-    const headerLines = joinColumnSpans(aboveHeader);
-    const leftLines = joinColumnSpans(belowHeader.filter((s) => s.x + s.width / 2 < splitX));
-    const rightLines = joinColumnSpans(belowHeader.filter((s) => s.x + s.width / 2 >= splitX));
-    return [...headerLines, ...leftLines, ...rightLines];
-  }
-
-  return joinColumnSpans(bodyCandidateSpans);
+  if (splitX === null) return { lines: toLines(body), margins };
+  const isLeft = (s: PositionedPdfSpan) => s.x + s.width / 2 < splitX;
+  return {
+    lines: [
+      ...toLines(body.filter((s) => s.y >= headerCutoffY)),
+      ...toLines(belowHeader.filter(isLeft)),
+      ...toLines(belowHeader.filter((s) => !isLeft(s))),
+    ],
+    margins,
+  };
 }
+
+export const reconstructPdfPageLines = (
+  spans: readonly PositionedPdfSpan[],
+  pageWidth?: number,
+  pageHeight?: number
+): string[] => reconstructPdfPage(spans, pageWidth, pageHeight).lines;

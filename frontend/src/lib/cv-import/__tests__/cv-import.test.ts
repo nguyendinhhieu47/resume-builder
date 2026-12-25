@@ -487,7 +487,6 @@ Product manager with 4 years in fintech.`);
   const review = reviewImportedCv(draft.content, [
     'Tran Thi Mai',
     'mai.tran@example.com',
-    'Summary',
     'Product manager with 4 years in fintech.',
     'Published 3 whitepapers on Open Banking in 2024.',
   ]);

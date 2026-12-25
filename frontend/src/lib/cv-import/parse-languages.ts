@@ -47,6 +47,13 @@ export function readLanguageLevel(raw: string): Pick<LanguageEntry, 'fluency' | 
   return { fluency: mapFluency(text), ...(certification ? { certification } : {}) };
 }
 
+/** The line without the words that the level of an entry says already. */
+export function withoutLevel(line: string): string {
+  const text = line.toLowerCase();
+  const own = [...OWN_LEVELS.keys()].filter((label) => text.includes(label)).sort((a, b) => b.length - a.length)[0];
+  return (own ? text.replace(own, ' ') : text).replace(LEVEL_WORDS_RE, ' ');
+}
+
 /** "Anh: C1 Nhật: N3" and "German (native), English" have an entry for each language. */
 function splitLanguages(line: string): string[] {
   return line.split(/\s{2,}|\t|[;|•]/).map((part) => part.trim()).filter(Boolean).flatMap((part) => {

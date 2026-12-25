@@ -8,7 +8,7 @@
 import type { CvContent } from '../../contracts/cv.contract.ts';
 import { isDuration, readDates } from './date-range.ts';
 import { withoutFieldLabel } from './field-labels.ts';
-import { isPageChromeLine } from './pdf-layout.ts';
+import { withoutLevel } from './parse-languages.ts';
 import { plainText } from './text-lines.ts';
 
 export interface ImportReview {
@@ -38,35 +38,10 @@ function collectStrings(value: unknown, into: string[] = []): string[] {
   return into;
 }
 
-function buildContentGroups(content: CvContent): Array<{ text: string; words: Set<string> }> {
-  const rawGroups: string[] = [
-    collectStrings({ personalInfo: content.personalInfo, profiles: content.profiles }).join(' '),
-  ];
-
-  const collections = [
-    content.experience,
-    content.education,
-    content.skills,
-    content.projects,
-    content.languages || [],
-    content.certifications || [],
-    content.awards || [],
-    content.volunteer || [],
-    content.interests || [],
-    content.references || [],
-  ];
-
-  for (const list of collections) {
-    for (const entry of list) {
-      rawGroups.push(collectStrings(entry).join(' '));
-    }
-  }
-
-  return rawGroups
-    .map((raw) => normalizeForMatch(raw))
-    .filter(Boolean)
-    .map((text) => ({ text, words: new Set(text.split(' ')) }));
-}
+/** What the field says itself: "Kế toán tại Sao Mai", "GPA: 3.4", "Diploma in Baking". */
+const SAID_WORDS = new Set(['gpa', 'cgpa', 'at', 'in', 'tại', 'ngành', 'chuyên']);
+/** The rows of a Japanese CV for coming and leaving. */
+const JAPANESE_ROW_RE = /(?:入社|入職|入行|入学|退社|退職|退行|卒業|修了|中退)$|^(?:現在に至る|至現在)$/;
 
 /** A period without its joint: "Hiện tại" and "đến" are not text of the CV but the end of a job that goes on. */
 function withPlainDates(line: string): string {
@@ -91,46 +66,23 @@ export function reviewImportedCv(
     return { notImported: unplaced, missingContact };
   }
 
-  const groups = buildContentGroups(content);
-  const allText = groups.map((g) => g.text).join(' ');
+  const allText = normalizeForMatch(collectStrings(content).join(' '));
   const allWords = new Set(allText.split(' '));
+  // Chinese and Japanese have no spaces, and a word may have been cut from its neighbour.
+  const isThere = (word: string) => allWords.has(word) || (/[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]/.test(word) && allText.includes(word));
+  const languages = (content.languages ?? []).map(({ language }) => normalizeForMatch(language)).filter(Boolean);
+  const isMissing = (line: string) => normalizeForMatch(line).split(' ').some((word) => word !== '' && !SAID_WORDS.has(word) && !isThere(word));
   const notImported: string[] = [];
   const seen = new Set<string>();
 
   for (const rawLine of sourceLines) {
-    const trimmed = rawLine.trim();
-    if (!trimmed || isPageChromeLine(trimmed)) continue;
-
-    const normalized = normalizeForMatch(withPlainDates(withoutFieldLabel(plainText(trimmed))));
-    if (!normalized || seen.has(normalized)) continue;
-    if (allText.includes(normalized)) continue;
-
-    const tokens = normalized.split(' ').filter(Boolean);
-    const contentWords = tokens.filter((w) => w.length >= 3 && /\p{L}/u.test(w));
-    const numbers = tokens.filter((w) => /\p{N}/u.test(w));
-
-    // Short standalone section headings are skipped unless they carry an unplaced number (e.g. a date)
-    if (contentWords.length < 2 && numbers.every((n) => allWords.has(n))) {
-      continue;
-    }
-
-    const placedInGroup = groups.some((group) => {
-      if (!numbers.every((n) => group.words.has(n))) return false;
-      if (contentWords.length === 0) return true;
-      const hits = contentWords.filter((w) => group.words.has(w)).length;
-      return hits / contentWords.length >= 0.6;
-    });
-
-    if (placedInGroup) continue;
-
-    // Also allow lines split across adjacent items (e.g. inline language pairs or multi-column rows)
-    if (contentWords.length > 0 && numbers.every((n) => allWords.has(n))) {
-      const globalHits = contentWords.filter((w) => allWords.has(w)).length;
-      if (globalHits / contentWords.length >= 0.75) continue;
-    }
-
+    const line = rawLine.trim();
+    const plain = withPlainDates(withoutFieldLabel(plainText(line))).replace(JAPANESE_ROW_RE, '');
+    const normalized = normalizeForMatch(plain);
+    if (!normalized || seen.has(normalized) || !isMissing(plain)) continue;
+    if (languages.some((language) => normalized.includes(language)) && !isMissing(withoutLevel(plain))) continue;
     seen.add(normalized);
-    notImported.push(trimmed);
+    notImported.push(line);
   }
 
   // A line that is listed whole already has them inside.
