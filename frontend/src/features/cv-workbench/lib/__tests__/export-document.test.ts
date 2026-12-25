@@ -4,7 +4,9 @@ import { describe, it } from 'node:test';
 
 import type { CvDetail } from '@/contracts/cv.contract';
 import { parseResumeText } from '../../../../lib/cv-import/parse-text.ts';
+import { SUPPORTED_LOCALES as LOCALES } from '../../../../i18n/locales.ts';
 import { cvPdfLabels } from '../../../../lib/cv-pdf-labels.ts';
+import { INDUSTRY_PRESET_IDS } from '../../../../lib/resume-presets.ts';
 import { exportSections } from '../export-document.ts';
 import { cvMarkdown } from '../export-markdown.ts';
 import { cvWordHtml } from '../export-word.ts';
@@ -87,8 +89,7 @@ it('a CV with nothing in it has no headings', () => {
   assert.equal(cvMarkdown(empty, labels).trim(), '');
 });
 
-// The import does not know all of the headings EzCV writes in the other three languages yet.
-for (const locale of ['vi', 'en', 'zh-CN'] as const) {
+for (const locale of LOCALES) {
   it(`${locale}: EzCV reads its own Markdown back`, () => {
     const cv: CvDetail = { ...MOCK, designConfig: { ...CV.designConfig!, documentLanguage: locale, sectionTitles: {} } };
     const { content } = parseResumeText(cvMarkdown(cv, cvPdfLabels(cv, 'en')), { sourceFormat: 'markdown' });
@@ -105,4 +106,19 @@ for (const locale of ['vi', 'en', 'zh-CN'] as const) {
     assert.deepEqual(content.certifications?.map(({ title, date }) => [title, date]), shown(MOCK.content.certifications).map(({ title, date }) => [title, date]));
     assert.deepEqual(content.references?.map(({ name, email }) => [name, email]), shown(MOCK.content.references).map(({ name, email }) => [name, email]));
   });
+}
+
+/** Every section has an entry, whatever the language and the trade its headings are written for. */
+const COUNTED = ['experience', 'education', 'skills', 'projects', 'languages', 'certifications', 'awards', 'volunteer', 'interests', 'references'] as const;
+for (const locale of LOCALES) {
+  for (const industry of [undefined, ...INDUSTRY_PRESET_IDS]) {
+    it(`${locale}, ${industry ?? 'no trade'}: no section is lost between export and import`, () => {
+      const cv: CvDetail = { ...CV, designConfig: { ...CV.designConfig!, documentLanguage: locale, industry, sectionTitles: {}, sectionOrder: undefined } };
+      const { content } = parseResumeText(cvMarkdown(cv, cvPdfLabels(cv, 'en')), { sourceFormat: 'markdown' });
+      assert.deepEqual(COUNTED.map((key) => [key, content[key]?.length ?? 0]), COUNTED.map((key) => [key, 1]));
+      assert.equal(content.personalInfo.summary, 'Dòng một\nDòng hai');
+      assert.equal(content.personalInfo.objective, 'Mục tiêu của tôi');
+      assert.deepEqual(content.projects[0].technologies, ['OCR']);
+    });
+  }
 }

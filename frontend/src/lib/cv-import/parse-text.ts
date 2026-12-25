@@ -26,6 +26,7 @@ import {
   sanitizeImportedCvContent,
   type ImportedCvDraft,
 } from './normalize-cv.ts';
+import { allCvPdfLabels } from '../cv-pdf-labels.ts';
 import { isPageChromeLine } from './pdf-layout.ts';
 import { reviewImportedCv } from './review-import.ts';
 
@@ -43,6 +44,7 @@ type SectionKind =
   | 'interests'
   | 'references';
 
+/** What other tools and people write. The headings of EzCV itself come from `cvPdfLabels`. */
 const SECTION_ALIASES: Record<SectionKind, readonly string[]> = {
   summary: [
     'summary',
@@ -259,6 +261,8 @@ const SECTION_ALIASES: Record<SectionKind, readonly string[]> = {
   ],
 };
 
+const OWN_LABELS = allCvPdfLabels();
+
 const SECTION_LOOKUP = (() => {
   const map = new Map<string, SectionKind>();
   for (const [kind, aliases] of Object.entries(SECTION_ALIASES) as [
@@ -268,6 +272,7 @@ const SECTION_LOOKUP = (() => {
     for (const alias of aliases) {
       map.set(alias.toLowerCase(), kind);
     }
+    for (const labels of OWN_LABELS) map.set(labels[kind].toLowerCase(), kind);
   }
   return map;
 })();
@@ -314,8 +319,13 @@ const DEGREE_KEYWORD_RE =
 const INSTITUTION_KEYWORD_RE =
   /\b(?:university|college|institute|academy|school|polytechnic|đại học|học viện|cao đẳng|trường)\b/i;
 
-const TECH_LABEL_RE =
-  /^(?:Tech Stack & Architecture|Tools, Skills & Methods|Channels, Tools & KPIs|Design Tools & Deliverables|Methodology, Journal & Scope|Tech Stack|Technologies|Tech|Stack|Tools|Công nghệ|Công cụ[^:：]*)\s*[:：]\s*(.+)$/i;
+const OWN_TECH_LABELS = [...new Set(OWN_LABELS.map(({ technologies }) => technologies.replace(/[:：]$/, '')))]
+  .map((label) => label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+const TECH_LABEL_RE = new RegExp(
+  `^(?:${OWN_TECH_LABELS}|Tech Stack|Technologies|Tech|Stack|Tools|Công nghệ|Công cụ[^:：]*)\\s*[:：]\\s*(.+)$`,
+  'i'
+);
 
 function normalizeInputLines(rawText: string): string[] {
   return rawText
