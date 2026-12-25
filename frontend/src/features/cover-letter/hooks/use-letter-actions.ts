@@ -11,11 +11,11 @@ import { useAiRequest } from '@/features/ai-credits';
 import { getWorkspaceScope, WORKSPACE_KEYS } from '@/lib/workspace-store';
 import { readScopeJson } from '@/lib/workspace/work-owner';
 
+import { readDraft, type LetterAnswer } from '../lib/letter-answer';
 import {
   insertParagraph,
   removeParagraph,
   senderFromCv,
-  splitParagraphs,
   undoChange,
   withContent,
 } from '../lib/letter-content';
@@ -43,6 +43,8 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
   const { choice, isRunning: isDrafting, failure, ask } = useAiRequest();
   /** The paragraphs that the last draft replaced. */
   const [replaced, setReplaced] = useState<string[] | null>(null);
+  /** The last draft is from a part of the job post. */
+  const [isShortened, setShortened] = useState(false);
 
   // Going back swaps the two texts, so neither is ever lost.
   const replaceParagraphs = (paragraphs: string[], message: string) => {
@@ -71,11 +73,13 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     // The request would start a guest session in place of the author's.
     if (!session || isDrafting || !requireAuthor()) return;
     const request = draftRequest(session.letter, jobDescription);
-    const answer = await ask<{ result?: unknown; provider?: string }>('/ai/assist', request, session.owner);
+    setShortened(false);
+    const draft = readDraft(await ask<LetterAnswer>('/ai/assist', request, session.owner));
     if (!session.isOpen) return;
-    const text = answer.ok ? answer.data.result : null;
-    const paragraphs = typeof text === 'string' ? splitParagraphs(text) : [];
-    if (paragraphs.length > 0) return replaceParagraphs(paragraphs, t('draftDone'));
+    if (draft) {
+      setShortened(draft.isShortened);
+      return replaceParagraphs(draft.paragraphs, t('draftDone'));
+    }
     if (!requireAuthor()) return;
     // The sample is for whoever works without an AI; for the others the panel says what went wrong.
     const offer = choice.settings.provider === 'builtin' ? { label: t('useTemplate'), onAction: fillTemplate } : undefined;
@@ -127,6 +131,7 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     choice,
     failure,
     isDrafting,
+    isShortened,
     draftWithAi,
     restoreReplaced: replaced ? () => replaceParagraphs(replaced, t('textRestored')) : undefined,
     addParagraph,

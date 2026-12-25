@@ -7,7 +7,7 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Shape } from '@/components/shape';
 import { TextField } from '@/components/text-field';
-import { AiNotices, CreditBadge } from '@/features/ai-credits';
+import { AiNotices, costsCredit, CreditBadge, CreditCost } from '@/features/ai-credits';
 import { ProviderPicker } from '@/features/ai-provider-picker';
 
 import type { LetterActions } from '../hooks/use-letter-actions';
@@ -24,8 +24,6 @@ export function LetterAiPanel({ jobDescription, onJobDescriptionChange, actions 
   const t = useTranslations('workspace.coverLetter');
   const tCredits = useTranslations('credits');
   const { choice, failure } = actions;
-  const { overview } = choice.credits;
-  const isEzcv = choice.settings.provider === 'ezcv';
 
   return (
     <div className={styles.panel}>
@@ -45,20 +43,24 @@ export function LetterAiPanel({ jobDescription, onJobDescriptionChange, actions 
       />
       <div className={styles.choice}>
         <ProviderPicker choice={choice} />
-        {isEzcv ? <CreditBadge overview={overview} /> : null}
+        {choice.settings.provider === 'ezcv' ? <CreditBadge overview={choice.credits.overview} /> : null}
       </div>
       <AiNotices choice={choice} failure={failure} isRunning={actions.isDrafting} />
       <Button
         icon={<Sparkles />}
         isLoading={actions.isDrafting}
+        aria-describedby={costsCredit(choice) ? 'letter-ai-cost' : undefined}
         onPress={() => void actions.draftWithAi(jobDescription)}
       >
         {t('generateDraft')}
       </Button>
+      <CreditCost choice={choice} id="letter-ai-cost" className={styles.hint} />
+      <p role="status" className={styles.hint}>
+        {actions.isShortened ? tCredits('notices.inputShortened') : null}
+      </p>
       <p className={styles.hint}>
         <Info aria-hidden="true" />
         {t('aiHint')}
-        {isEzcv && !overview?.unlimited ? ` ${tCredits('usesOne')}` : null}
       </p>
       {actions.restoreReplaced ? (
         <Button variant="tonal" icon={<Undo2 />} onPress={actions.restoreReplaced}>

@@ -33,6 +33,11 @@
   line-height: 1.25rem;
 }
 
+/* Always in the page, so that a change is read out; no gap while it is empty. */
+.hint:empty {
+  position: absolute;
+}
+
 .hint svg {
   flex: none;
   width: 16px;
