@@ -12,9 +12,11 @@ import (
 // Every transaction of this module takes its row locks in this order, and
 // leaves out what it does not need:
 //
+//  0. the advisory lock on a transfer's account, amount and reference
 //  1. bank_transactions (insert or FOR UPDATE)
 //  2. users (FOR KEY SHARE), then credit_accounts (FOR UPDATE): LockAccount
-//  3. credit_orders
+//  3. credit_orders (insert, or MarkPaid): find the user of an order with a
+//     plain read, since only step 2 may lock before it
 //  4. ai_requests
 //  5. trial_addresses, then the counter of grants per IP address
 //  6. ai_budget_months
@@ -23,7 +25,8 @@ import (
 // account locks the users row first and then reaches the rows of 2, 3 and 4.
 // credit_entries refer to users too, so an entry is only written after
 // LockAccount. The month is one row for everybody: it comes last, right before
-// the commit. A transaction handles one user and one request at most.
+// the commit. A transaction handles one user, one request and one transfer at
+// most.
 
 // AccountStatus is what billing knows about a user.
 type AccountStatus struct {
@@ -73,10 +76,58 @@ type RequestRepository interface {
 // BudgetRepository keeps what the AI cost per month.
 type BudgetRepository interface {
 	Month(ctx context.Context, month time.Time) (Spend, error)
-	// Reserve adds to the month if that Fits within limit; false otherwise.
-	Reserve(ctx context.Context, month time.Time, add, limit Spend) (bool, error)
+	// Reserve adds to the month if that Fits within limit, and gives the new
+	// sum; false otherwise.
+	Reserve(ctx context.Context, month time.Time, add, limit Spend) (Spend, bool, error)
 	// Adjust changes what a month has cost. It stops at zero.
 	Adjust(ctx context.Context, month time.Time, by Spend) error
+	// AlertedStep is the highest BudgetStep the owner was told about; 0 for none.
+	AlertedStep(ctx context.Context, month time.Time) (int, error)
+	// SetAlertedStep never lowers it.
+	SetAlertedStep(ctx context.Context, month time.Time, step int) error
+}
+
+// OrderRepository keeps the orders.
+type OrderRepository interface {
+	// Create needs LockAccount first.
+	Create(ctx context.Context, o Order) error
+	// Reusable finds the user's newest order for a pack created after a moment
+	// that no money has come for; false when there is none.
+	Reusable(ctx context.Context, userID uuid.UUID, pack PackID, after time.Time) (Order, bool, error)
+	CountSince(ctx context.Context, userID uuid.UUID, since time.Time) (int, error)
+	// Get is NotFound for an order of somebody else too.
+	Get(ctx context.Context, userID, id uuid.UUID) (Order, Received, error)
+	// ByCodes reads without a lock, in no particular order.
+	ByCodes(ctx context.Context, codes []string) ([]Order, error)
+	// MarkPaid locks the order. The first payment sets the time.
+	MarkPaid(ctx context.Context, id uuid.UUID, at time.Time) error
+}
+
+// TransactionRepository keeps the received transfers.
+type TransactionRepository interface {
+	// Add stores a transfer as needing attention, until Decide. It is false,
+	// and nothing is stored, when the transfer is known already: by its id, or
+	// from the other source by its non-empty reference, amount, account and
+	// order. Of two transactions adding the same transfer one waits.
+	Add(ctx context.Context, t BankTransaction) (bool, error)
+	Decide(ctx context.Context, id uuid.UUID, v Verdict) error
+	// Unnotified lists what needs attention and was not mailed, oldest first.
+	Unnotified(ctx context.Context, limit int) ([]Attention, error)
+	MarkNotified(ctx context.Context, id uuid.UUID, at time.Time) error
+}
+
+// TransferList asks the payment service itself which transfers there were.
+type TransferList interface {
+	// Since lists the transfers on an account from a moment on, all or an error.
+	Since(ctx context.Context, account string, from time.Time) ([]Transfer, error)
+}
+
+// OwnerNotifier sends mail to the owner's support address.
+type OwnerNotifier interface {
+	// Enabled is false when there is no way to send mail or nobody to send it to.
+	Enabled() bool
+	SendAttention(ctx context.Context, a Attention) error
+	SendBudgetAlert(ctx context.Context, a BudgetAlert) error
 }
 
 // AddressHasher makes a key that cannot be turned back into the address.

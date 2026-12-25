@@ -1,0 +1,367 @@
+//go:build integration
+
+package infra_test
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/app"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/postgres/pgtest"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+)
+
+// owner counts the mails; a test may read it while others are sent.
+type owner struct{ attention, budget atomic.Int64 }
+
+func (*owner) Enabled() bool { return true }
+
+func (o *owner) SendAttention(context.Context, domain.Attention) error {
+	o.attention.Add(1)
+	return nil
+}
+
+func (o *owner) SendBudgetAlert(context.Context, domain.BudgetAlert) error {
+	o.budget.Add(1)
+	return nil
+}
+
+// listed is what the payment service's API would answer.
+type listed []domain.Transfer
+
+func (l *listed) Since(context.Context, string, time.Time) ([]domain.Transfer, error) { return *l, nil }
+
+func (s stack) order(user uuid.UUID, pack string) app.OrderView {
+	s.t.Helper()
+	o, _, err := s.CreateOrder(s.t.Context(), user, pack)
+	if err != nil {
+		s.t.Fatalf("CreateOrder: %v", err)
+	}
+	return o
+}
+
+func transferOf(source domain.TransferSource, id string, amount int64, content, reference string) domain.Transfer {
+	return domain.Transfer{
+		Provider: "sepay", ID: id, Source: source, Account: "0123456789", Incoming: true, AmountVND: amount,
+		Content: content, Reference: reference, OccurredAt: time.Now(),
+	}
+}
+
+func (s stack) paid(user uuid.UUID) int64 {
+	s.t.Helper()
+	return s.number(`SELECT paid_balance FROM credit_accounts WHERE user_id = $1`, user)
+}
+
+func noErrors(t *testing.T, all []error) {
+	t.Helper()
+	for i, err := range all {
+		if err != nil {
+			t.Fatalf("call %d: %v", i, err)
+		}
+	}
+}
+
+func TestTransfer_TenReportsAtOnceCreditOnce(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	for name, reference := range map[string]string{"with a reference": "FT1", "without": ""} {
+		id := s.user(0)
+		o := s.order(id, "small")
+		noErrors(t, together(10, func(int) error {
+			return s.HandleTransfer(context.Background(), transferOf(domain.SourceWebhook, "1"+reference, 25_000, o.Code, reference))
+		}))
+		if n := s.paid(id); n != 30 {
+			t.Fatalf("%s: balance = %d", name, n)
+		}
+	}
+	s.booksAgree()
+}
+
+// One transfer by both ways at the same moment, under one id or two.
+func TestTransfer_WebhookAndReconciliationAtOnce(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	for round := range 30 {
+		id := s.user(0)
+		o := s.order(id, "small")
+		number := strconv.Itoa(1000 + round)
+		apiID := number
+		if round%2 == 0 {
+			apiID = "9" + number
+		}
+		reference := "FT" + number
+		*s.api = listed{transferOf(domain.SourceAPI, apiID, 25_000, o.Code, reference)}
+		noErrors(t, together(6, func(i int) error {
+			if i%2 == 0 {
+				_, err := s.Reconcile(context.Background(), time.Now())
+				return err
+			}
+			return s.HandleTransfer(context.Background(), transferOf(domain.SourceWebhook, number, 25_000, "CT "+o.Code, reference))
+		}))
+		if n := s.paid(id); n != 30 {
+			t.Fatalf("round %d: balance = %d", round, n)
+		}
+	}
+	s.booksAgree()
+}
+
+func TestTransfer_WebhookAndReconciliationInBothOrders(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	for name, webhookFirst := range map[string]bool{"webhook first": true, "reconciliation first": false} {
+		id := s.user(0)
+		o := s.order(id, "small")
+		reference := "FT-" + name
+		fromAPI := transferOf(domain.SourceAPI, "90"+strconv.Itoa(len(name)), 25_000, o.Code, reference)
+		*s.api = listed{fromAPI}
+		viaWebhook := func() error {
+			return s.HandleTransfer(t.Context(), transferOf(domain.SourceWebhook, strconv.Itoa(len(name)), 25_000, o.Code, reference))
+		}
+		reconcile := func() (int, error) { return s.Reconcile(t.Context(), time.Now()) }
+		want := 1
+		if webhookFirst {
+			want = 0
+			noErrors(t, []error{viaWebhook()})
+		}
+		if n, err := reconcile(); err != nil || n != want {
+			t.Fatalf("%s: Reconcile = %d, %v", name, n, err)
+		}
+		noErrors(t, []error{viaWebhook(), viaWebhook()})
+		if n := s.paid(id); n != 30 {
+			t.Fatalf("%s: balance = %d", name, n)
+		}
+	}
+	s.booksAgree()
+}
+
+// Whoever loses a real payment loses a customer, so only what is surely the
+// same transfer is taken for one.
+func TestTransfer_DifferentOnesAreNeverMerged(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	next := 0
+	for name, change := range map[string]func(first, second *domain.Transfer, otherCode string){
+		"another reference": func(_, second *domain.Transfer, _ string) { second.Reference = "FT-other" },
+		"no reference":      func(first, second *domain.Transfer, _ string) { first.Reference, second.Reference = "", "" },
+		"blank reference":   func(first, second *domain.Transfer, _ string) { first.Reference, second.Reference = " ", " " },
+		"another order, but the bank reuses the reference": func(_, second *domain.Transfer, code string) { second.Content = code },
+		"two reports of the webhook with one reference":    func(first, _ *domain.Transfer, _ string) { first.Source = domain.SourceWebhook },
+	} {
+		for _, atOnce := range []bool{false, true} {
+			id := s.user(0)
+			o, other := s.order(id, "small"), s.order(s.user(0), "small")
+			next += 2
+			reference := fmt.Sprintf("FT%d", next)
+			first := transferOf(domain.SourceAPI, strconv.Itoa(next), 25_000, o.Code, reference)
+			second := transferOf(domain.SourceWebhook, strconv.Itoa(next+1), 25_000, o.Code, reference)
+			change(&first, &second, other.Code)
+			before := s.number(`SELECT COALESCE(sum(paid_balance), 0) FROM credit_accounts`)
+			both := []domain.Transfer{first, second}
+			if atOnce {
+				noErrors(t, together(2, func(i int) error { return s.HandleTransfer(context.Background(), both[i]) }))
+			} else {
+				noErrors(t, []error{s.HandleTransfer(t.Context(), first), s.HandleTransfer(t.Context(), second)})
+			}
+			if n := s.number(`SELECT COALESCE(sum(paid_balance), 0) FROM credit_accounts`) - before; n != 60 {
+				t.Errorf("%s, at once %v: %d credits, want 60", name, atOnce, n)
+			}
+		}
+	}
+	s.booksAgree()
+}
+
+func TestTransfer_WhatIsStored(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	id := s.user(0)
+	o := s.order(id, "small")
+	handle := func(tr domain.Transfer) {
+		t.Helper()
+		noErrors(t, []error{s.HandleTransfer(t.Context(), tr)})
+	}
+	stored := func(tx string) (row struct {
+		State, Reason, Content string
+		Credits                int
+		Order                  *uuid.UUID
+		Notified               bool
+	}) {
+		t.Helper()
+		if err := s.pool.QueryRow(t.Context(), `SELECT state, COALESCE(attention_reason, ''), content, credits_granted, order_id, attention_notified_at IS NOT NULL
+			FROM bank_transactions WHERE provider = 'sepay' AND provider_tx_id = $1`, tx).Scan(&row.State, &row.Reason, &row.Content, &row.Credits, &row.Order, &row.Notified); err != nil {
+			t.Fatalf("transfer %s: %v", tx, err)
+		}
+		return row
+	}
+	handle(transferOf(domain.SourceWebhook, "1", 10_000, o.Code+"\x00 é", "R1"))
+	if r := stored("1"); r.State != "attention" || r.Reason != "short" || r.Credits != 0 || r.Order == nil || *r.Order != o.ID || !r.Notified || r.Content != o.Code+" é" {
+		t.Errorf("short = %+v", r)
+	}
+	handle(transferOf(domain.SourceWebhook, "2", 25_000, o.Code, "R2"))
+	if r := stored("2"); r.State != "credited" || r.Reason != "" || r.Credits != 30 || r.Notified {
+		t.Errorf("exact = %+v", r)
+	}
+	handle(transferOf(domain.SourceWebhook, "3", 26_000, o.Code, "R3"))
+	if r := stored("3"); r.State != "attention" || r.Reason != "excess" || r.Credits != 30 {
+		t.Errorf("excess = %+v", r)
+	}
+	view, err := s.Order(t.Context(), id, o.ID)
+	if err != nil || view.State != domain.OrderPaid || view.ReceivedVND != 61_000 || view.CreditsGranted != 60 || view.PaidAt == nil {
+		t.Errorf("order = %+v, %v", view, err)
+	}
+	if _, err := s.Order(t.Context(), s.user(0), o.ID); !errs.IsKind(err, errs.KindNotFound) {
+		t.Errorf("read by somebody else: %v", err)
+	}
+	if n := s.number(`SELECT count(*) FROM credit_entries e JOIN bank_transactions t ON t.id = e.transaction_id WHERE e.order_id = $1 AND e.reason = 'purchase'`, o.ID); n != 2 {
+		t.Errorf("%d entries", n)
+	}
+
+	s.exec(`DELETE FROM users WHERE id = $1`, id)
+	handle(transferOf(domain.SourceWebhook, "4", 25_000, o.Code, "R4"))
+	if r := stored("4"); r.State != "attention" || r.Reason != "account_deleted" || r.Credits != 0 || *r.Order != o.ID {
+		t.Errorf("deleted = %+v", r)
+	}
+	if n := s.mailbox.attention.Load(); n != 3 {
+		t.Errorf("%d mails, want 3", n)
+	}
+	s.exec(`UPDATE bank_transactions SET attention_notified_at = NULL WHERE provider_tx_id IN ('1', '2', '4')`)
+	if n, err := s.NotifyAttention(t.Context()); err != nil || n != 2 {
+		t.Errorf("NotifyAttention = %d, %v", n, err)
+	}
+	s.booksAgree()
+}
+
+// A deletion while money comes in never deadlocks: the credits go with the
+// account, or the owner hears about the transfer.
+func TestTransfer_AccountDeletedInParallel(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	for round := range 25 {
+		id := s.user(1)
+		o := s.order(id, "small")
+		noErrors(t, together(6, func(i int) error {
+			ctx := context.Background()
+			switch i {
+			case 0:
+				return s.tx.WithinTransaction(ctx, func(txCtx context.Context) error {
+					db := postgres.Executor(txCtx, s.pool)
+					if _, err := db.Exec(txCtx, `SELECT 1 FROM users WHERE id = $1 FOR UPDATE`, id); err != nil {
+						return err
+					}
+					_, err := db.Exec(txCtx, `DELETE FROM users WHERE id = $1`, id)
+					return err
+				})
+			case 1:
+				_, _, err := s.CreateOrder(ctx, id, "medium")
+				if errs.IsKind(err, errs.KindNotFound) {
+					return nil
+				}
+				return err
+			default:
+				tx := strconv.Itoa(round*10 + i%2)
+				return s.HandleTransfer(ctx, transferOf(domain.SourceWebhook, tx, 25_000, o.Code, "FT"+tx))
+			}
+		}))
+	}
+	if n := s.number(`SELECT count(*) FROM bank_transactions`); n != 50 {
+		t.Errorf("%d transfers stored, want 50", n)
+	}
+	if n := s.number(`SELECT count(*) FROM bank_transactions WHERE (state = 'credited') <> (credits_granted = 30) OR (state = 'attention') <> (attention_reason = 'account_deleted')`); n != 0 {
+		t.Errorf("%d transfers in a wrong state", n)
+	}
+	s.booksAgree()
+}
+
+func TestOrders_AtOnce(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	id := s.user(0)
+	press := func() {
+		t.Helper()
+		noErrors(t, together(8, func(int) error {
+			_, _, err := s.CreateOrder(context.Background(), id, "small")
+			return err
+		}))
+	}
+	press()
+	if n := s.number(`SELECT count(*) FROM credit_orders`); n != 1 {
+		t.Fatalf("%d orders after a double click", n)
+	}
+	// 19 today: of eight new ones at once a single one fits.
+	s.exec(`UPDATE credit_orders SET created_at = now() - interval '31 minutes'`)
+	s.exec(`INSERT INTO credit_orders (id, user_id, code, pack, price_vnd, credits, created_at)
+		SELECT gen_random_uuid(), $1, 'X' || n, 'large', 99000, 150, now() FROM generate_series(1, 19) n`, id)
+	s.exec(`DELETE FROM credit_orders WHERE pack = 'small'`)
+	packs := []string{"small", "medium"}
+	won := 0
+	for _, err := range together(8, func(i int) error {
+		_, _, err := s.CreateOrder(context.Background(), id, packs[i%2])
+		return err
+	}) {
+		switch {
+		case err == nil:
+			won++
+		case code(err) != domain.CodeTooManyOrders:
+			t.Errorf("CreateOrder = %v", err)
+		}
+	}
+	// The others for the same pack get that one order.
+	if n := s.number(`SELECT count(*) FROM credit_orders`); n != 20 || won == 0 {
+		t.Fatalf("%d orders, %d calls succeeded", n, won)
+	}
+}
+
+func TestBudgetAlert_Stored(t *testing.T) {
+	s := newStack(t, pgtest.New(t))
+	now := time.Now()
+	alert := func(want int64) {
+		t.Helper()
+		if err := s.AlertBudget(t.Context(), now); err != nil {
+			t.Fatal(err)
+		}
+		if n := s.mailbox.budget.Load(); n != want {
+			t.Fatalf("%d mails, want %d", n, want)
+		}
+	}
+	alert(0) // no row for the month yet
+	s.exec(`INSERT INTO ai_budget_months (month, total_micros) VALUES ($1, 41000000)`, domain.MonthOf(now))
+	alert(1)
+	alert(1)
+	if n := s.number(`SELECT alerted_percent FROM ai_budget_months`); n != 80 {
+		t.Fatalf("alerted_percent = %d", n)
+	}
+	s.exec(`UPDATE ai_budget_months SET total_micros = 50000000`)
+	alert(2)
+	if shop, err := s.Shop(t.Context()); err != nil || shop.Selling || shop.ResumesAt == nil {
+		t.Fatalf("Shop = %+v, %v", shop, err)
+	}
+}
+
+func TestPayments_SimpleProtocol(t *testing.T) {
+	cfg := pgtest.New(t).Config()
+	cfg.ConnConfig.DefaultQueryExecMode = pgx.QueryExecModeSimpleProtocol
+	pool, err := pgxpool.NewWithConfig(t.Context(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	s := newStack(t, pool)
+	id := s.user(0)
+	o := s.order(id, "small")
+	*s.api = listed{transferOf(domain.SourceAPI, "2", 9_000, "x' OR 1=1 --", "R2")}
+	noErrors(t, []error{s.HandleTransfer(t.Context(), transferOf(domain.SourceWebhook, "1", 25_000, o.Code, "R1"))})
+	if n, err := s.Reconcile(t.Context(), time.Now()); err != nil || n != 1 {
+		t.Fatalf("Reconcile = %d, %v", n, err)
+	}
+	if n, err := s.NotifyAttention(t.Context()); err != nil || n != 1 {
+		t.Fatalf("NotifyAttention = %d, %v", n, err)
+	}
+	if v, err := s.Order(t.Context(), id, o.ID); err != nil || v.State != domain.OrderPaid || s.paid(id) != 30 {
+		t.Fatalf("order = %+v, %v", v, err)
+	}
+	s.exec(`INSERT INTO ai_budget_months (month, total_micros) VALUES ($1, 25000000)`, domain.MonthOf(time.Now()).Format("2006-01-02"))
+	if err := s.AlertBudget(t.Context(), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+}

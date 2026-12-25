@@ -13,6 +13,48 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const addBankTransaction = `-- name: AddBankTransaction :execrows
+INSERT INTO bank_transactions (id, provider, provider_tx_id, source, account, amount_vnd, content, reference, order_id, state, occurred_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'attention', $10, $11)
+ON CONFLICT (provider, provider_tx_id) DO NOTHING
+`
+
+type AddBankTransactionParams struct {
+	ID           uuid.UUID
+	Provider     string
+	ProviderTxID string
+	Source       string
+	Account      string
+	AmountVnd    int64
+	Content      string
+	Reference    string
+	OrderID      *uuid.UUID
+	OccurredAt   time.Time
+	CreatedAt    time.Time
+}
+
+// Needs LockTransfer and IsTransferKnownElsewhere first when there is a
+// reference. The same id waits for the other transaction, then inserts nothing.
+func (q *Queries) AddBankTransaction(ctx context.Context, arg AddBankTransactionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, addBankTransaction,
+		arg.ID,
+		arg.Provider,
+		arg.ProviderTxID,
+		arg.Source,
+		arg.Account,
+		arg.AmountVnd,
+		arg.Content,
+		arg.Reference,
+		arg.OrderID,
+		arg.OccurredAt,
+		arg.CreatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const addCreditEntry = `-- name: AddCreditEntry :execrows
 WITH changed AS (
     UPDATE credit_accounts
@@ -98,6 +140,24 @@ func (q *Queries) ClaimTrialAddress(ctx context.Context, arg ClaimTrialAddressPa
 	return result.RowsAffected(), nil
 }
 
+const countCreditOrders = `-- name: CountCreditOrders :one
+SELECT count(*) FROM credit_orders
+WHERE user_id = $1::uuid
+  AND created_at >= $2::timestamptz
+`
+
+type CountCreditOrdersParams struct {
+	UserID uuid.UUID
+	Since  time.Time
+}
+
+func (q *Queries) CountCreditOrders(ctx context.Context, arg CountCreditOrdersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countCreditOrders, arg.UserID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countReturnedOrHeldAIRequests = `-- name: CountReturnedOrHeldAIRequests :one
 SELECT count(*) FROM ai_requests
 WHERE user_id = $1::uuid
@@ -160,6 +220,59 @@ func (q *Queries) CreateCreditAccount(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const createCreditOrder = `-- name: CreateCreditOrder :exec
+INSERT INTO credit_orders (id, user_id, code, pack, price_vnd, credits, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
+`
+
+type CreateCreditOrderParams struct {
+	ID        uuid.UUID
+	UserID    *uuid.UUID
+	Code      string
+	Pack      string
+	PriceVnd  int64
+	Credits   int32
+	CreatedAt time.Time
+}
+
+func (q *Queries) CreateCreditOrder(ctx context.Context, arg CreateCreditOrderParams) error {
+	_, err := q.db.Exec(ctx, createCreditOrder,
+		arg.ID,
+		arg.UserID,
+		arg.Code,
+		arg.Pack,
+		arg.PriceVnd,
+		arg.Credits,
+		arg.CreatedAt,
+	)
+	return err
+}
+
+const decideBankTransaction = `-- name: DecideBankTransaction :exec
+UPDATE bank_transactions
+SET state = $2::text,
+    attention_reason = $3::text,
+    credits_granted = $4::int
+WHERE id = $1
+`
+
+type DecideBankTransactionParams struct {
+	ID      uuid.UUID
+	State   string
+	Reason  *string
+	Credits int32
+}
+
+func (q *Queries) DecideBankTransaction(ctx context.Context, arg DecideBankTransactionParams) error {
+	_, err := q.db.Exec(ctx, decideBankTransaction,
+		arg.ID,
+		arg.State,
+		arg.Reason,
+		arg.Credits,
+	)
+	return err
+}
+
 const decideTrial = `-- name: DecideTrial :exec
 UPDATE credit_accounts
 SET trial_decided_at = $2::timestamptz
@@ -174,6 +287,39 @@ type DecideTrialParams struct {
 func (q *Queries) DecideTrial(ctx context.Context, arg DecideTrialParams) error {
 	_, err := q.db.Exec(ctx, decideTrial, arg.UserID, arg.At)
 	return err
+}
+
+const findReusableOrder = `-- name: FindReusableOrder :one
+SELECT o.id, o.user_id, o.code, o.pack, o.price_vnd, o.credits, o.created_at, o.paid_at FROM credit_orders o
+WHERE o.user_id = $1::uuid
+  AND o.pack = $2::text
+  AND o.created_at > $3::timestamptz
+  AND o.paid_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM bank_transactions t WHERE t.order_id = o.id)
+ORDER BY o.created_at DESC
+LIMIT 1
+`
+
+type FindReusableOrderParams struct {
+	UserID uuid.UUID
+	Pack   string
+	After  time.Time
+}
+
+func (q *Queries) FindReusableOrder(ctx context.Context, arg FindReusableOrderParams) (CreditOrder, error) {
+	row := q.db.QueryRow(ctx, findReusableOrder, arg.UserID, arg.Pack, arg.After)
+	var i CreditOrder
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.Code,
+		&i.Pack,
+		&i.PriceVnd,
+		&i.Credits,
+		&i.CreatedAt,
+		&i.PaidAt,
+	)
+	return i, err
 }
 
 const finishAIRequest = `-- name: FinishAIRequest :exec
@@ -252,6 +398,17 @@ func (q *Queries) GetAIRequestForUpdate(ctx context.Context, id uuid.UUID) (AiRe
 	return i, err
 }
 
+const getAlertedPercent = `-- name: GetAlertedPercent :one
+SELECT alerted_percent FROM ai_budget_months WHERE month = $1
+`
+
+func (q *Queries) GetAlertedPercent(ctx context.Context, month pgtype.Date) (int16, error) {
+	row := q.db.QueryRow(ctx, getAlertedPercent, month)
+	var alerted_percent int16
+	err := row.Scan(&alerted_percent)
+	return alerted_percent, err
+}
+
 const getBudgetMonth = `-- name: GetBudgetMonth :one
 SELECT trial_micros, total_micros FROM ai_budget_months WHERE month = $1
 `
@@ -303,6 +460,81 @@ func (q *Queries) GetCreditAccountForUpdate(ctx context.Context, userID uuid.UUI
 		&i.TrialDecidedAt,
 	)
 	return i, err
+}
+
+const getCreditOrder = `-- name: GetCreditOrder :one
+SELECT o.id, o.user_id, o.code, o.pack, o.price_vnd, o.credits, o.created_at, o.paid_at,
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'), 0)::bigint AS received_vnd,
+       COALESCE((SELECT sum(t.credits_granted) FROM bank_transactions t WHERE t.order_id = o.id), 0)::bigint AS received_credits
+FROM credit_orders o
+WHERE o.id = $1::uuid
+  AND o.user_id = $2::uuid
+`
+
+type GetCreditOrderParams struct {
+	ID     uuid.UUID
+	UserID uuid.UUID
+}
+
+type GetCreditOrderRow struct {
+	CreditOrder     CreditOrder
+	ReceivedVnd     int64
+	ReceivedCredits int64
+}
+
+// With what all transfers for it brought. Money paid back does not count.
+func (q *Queries) GetCreditOrder(ctx context.Context, arg GetCreditOrderParams) (GetCreditOrderRow, error) {
+	row := q.db.QueryRow(ctx, getCreditOrder, arg.ID, arg.UserID)
+	var i GetCreditOrderRow
+	err := row.Scan(
+		&i.CreditOrder.ID,
+		&i.CreditOrder.UserID,
+		&i.CreditOrder.Code,
+		&i.CreditOrder.Pack,
+		&i.CreditOrder.PriceVnd,
+		&i.CreditOrder.Credits,
+		&i.CreditOrder.CreatedAt,
+		&i.CreditOrder.PaidAt,
+		&i.ReceivedVnd,
+		&i.ReceivedCredits,
+	)
+	return i, err
+}
+
+const isTransferKnownElsewhere = `-- name: IsTransferKnownElsewhere :one
+SELECT EXISTS (
+    SELECT 1 FROM bank_transactions
+    WHERE provider = $1::text
+      AND source <> $2::text
+      AND reference = $3::text
+      AND reference <> ''
+      AND amount_vnd = $4::bigint
+      AND account = $5::text
+      AND order_id IS NOT DISTINCT FROM $6::uuid
+)::boolean
+`
+
+type IsTransferKnownElsewhereParams struct {
+	Provider  string
+	Source    string
+	Reference string
+	AmountVnd int64
+	Account   string
+	OrderID   *uuid.UUID
+}
+
+func (q *Queries) IsTransferKnownElsewhere(ctx context.Context, arg IsTransferKnownElsewhereParams) (bool, error) {
+	row := q.db.QueryRow(ctx, isTransferKnownElsewhere,
+		arg.Provider,
+		arg.Source,
+		arg.Reference,
+		arg.AmountVnd,
+		arg.Account,
+		arg.OrderID,
+	)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const listCreditHistory = `-- name: ListCreditHistory :many
@@ -365,6 +597,39 @@ func (q *Queries) ListCreditHistory(ctx context.Context, arg ListCreditHistoryPa
 	return items, nil
 }
 
+const listCreditOrdersByCode = `-- name: ListCreditOrdersByCode :many
+SELECT id, user_id, code, pack, price_vnd, credits, created_at, paid_at FROM credit_orders WHERE code = ANY($1::text[])
+`
+
+func (q *Queries) ListCreditOrdersByCode(ctx context.Context, codes []string) ([]CreditOrder, error) {
+	rows, err := q.db.Query(ctx, listCreditOrdersByCode, codes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CreditOrder{}
+	for rows.Next() {
+		var i CreditOrder
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserID,
+			&i.Code,
+			&i.Pack,
+			&i.PriceVnd,
+			&i.Credits,
+			&i.CreatedAt,
+			&i.PaidAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listStaleAIRequests = `-- name: ListStaleAIRequests :many
 SELECT id FROM ai_requests
 WHERE state = 'held'
@@ -400,7 +665,102 @@ func (q *Queries) ListStaleAIRequests(ctx context.Context, arg ListStaleAIReques
 	return items, nil
 }
 
-const reserveBudget = `-- name: ReserveBudget :execrows
+const listUnnotifiedTransactions = `-- name: ListUnnotifiedTransactions :many
+SELECT t.id, t.provider_tx_id, t.amount_vnd, t.attention_reason, t.occurred_at, o.code
+FROM bank_transactions t
+LEFT JOIN credit_orders o ON o.id = t.order_id
+WHERE t.state = 'attention' AND t.attention_notified_at IS NULL
+ORDER BY t.created_at
+LIMIT $1::int
+`
+
+type ListUnnotifiedTransactionsRow struct {
+	ID              uuid.UUID
+	ProviderTxID    string
+	AmountVnd       int64
+	AttentionReason *string
+	OccurredAt      time.Time
+	Code            *string
+}
+
+func (q *Queries) ListUnnotifiedTransactions(ctx context.Context, maxRows int32) ([]ListUnnotifiedTransactionsRow, error) {
+	rows, err := q.db.Query(ctx, listUnnotifiedTransactions, maxRows)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUnnotifiedTransactionsRow{}
+	for rows.Next() {
+		var i ListUnnotifiedTransactionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProviderTxID,
+			&i.AmountVnd,
+			&i.AttentionReason,
+			&i.OccurredAt,
+			&i.Code,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockTransfer = `-- name: LockTransfer :exec
+SELECT pg_advisory_xact_lock(hashtextextended(
+    'bank_transfer:' || $1::text || ':' || $2::bigint::text || ':' || $3::text, 0))
+`
+
+type LockTransferParams struct {
+	Account   string
+	AmountVnd int64
+	Reference string
+}
+
+// Held until the transaction ends. Whoever adds the same transfer meanwhile,
+// under whichever id, waits here and then sees the row.
+func (q *Queries) LockTransfer(ctx context.Context, arg LockTransferParams) error {
+	_, err := q.db.Exec(ctx, lockTransfer, arg.Account, arg.AmountVnd, arg.Reference)
+	return err
+}
+
+const markCreditOrderPaid = `-- name: MarkCreditOrderPaid :exec
+UPDATE credit_orders
+SET paid_at = COALESCE(paid_at, $2::timestamptz)
+WHERE id = $1
+`
+
+type MarkCreditOrderPaidParams struct {
+	ID uuid.UUID
+	At time.Time
+}
+
+func (q *Queries) MarkCreditOrderPaid(ctx context.Context, arg MarkCreditOrderPaidParams) error {
+	_, err := q.db.Exec(ctx, markCreditOrderPaid, arg.ID, arg.At)
+	return err
+}
+
+const markTransactionNotified = `-- name: MarkTransactionNotified :exec
+UPDATE bank_transactions
+SET attention_notified_at = $2::timestamptz
+WHERE id = $1
+`
+
+type MarkTransactionNotifiedParams struct {
+	ID uuid.UUID
+	At time.Time
+}
+
+func (q *Queries) MarkTransactionNotified(ctx context.Context, arg MarkTransactionNotifiedParams) error {
+	_, err := q.db.Exec(ctx, markTransactionNotified, arg.ID, arg.At)
+	return err
+}
+
+const reserveBudget = `-- name: ReserveBudget :one
 INSERT INTO ai_budget_months AS m (month, trial_micros, total_micros)
 SELECT $1::date, $2::bigint, $3::bigint
 WHERE $3::bigint <= $4::bigint
@@ -410,6 +770,7 @@ SET trial_micros = m.trial_micros + EXCLUDED.trial_micros,
     total_micros = m.total_micros + EXCLUDED.total_micros
 WHERE m.total_micros + EXCLUDED.total_micros <= $4::bigint
   AND (EXCLUDED.trial_micros = 0 OR m.trial_micros + EXCLUDED.trial_micros <= $5::bigint)
+RETURNING trial_micros, total_micros
 `
 
 type ReserveBudgetParams struct {
@@ -420,18 +781,38 @@ type ReserveBudgetParams struct {
 	LimitTrial int64
 }
 
+type ReserveBudgetRow struct {
+	TrialMicros int64
+	TotalMicros int64
+}
+
 // Of several requests at once only those that fit get a row. This is
 // domain.Spend.Fits, for a new month and for a running one.
-func (q *Queries) ReserveBudget(ctx context.Context, arg ReserveBudgetParams) (int64, error) {
-	result, err := q.db.Exec(ctx, reserveBudget,
+func (q *Queries) ReserveBudget(ctx context.Context, arg ReserveBudgetParams) (ReserveBudgetRow, error) {
+	row := q.db.QueryRow(ctx, reserveBudget,
 		arg.Month,
 		arg.AddTrial,
 		arg.AddTotal,
 		arg.LimitTotal,
 		arg.LimitTrial,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var i ReserveBudgetRow
+	err := row.Scan(&i.TrialMicros, &i.TotalMicros)
+	return i, err
+}
+
+const setAlertedPercent = `-- name: SetAlertedPercent :exec
+UPDATE ai_budget_months
+SET alerted_percent = GREATEST(alerted_percent, $2::smallint)
+WHERE month = $1
+`
+
+type SetAlertedPercentParams struct {
+	Month   pgtype.Date
+	Percent int16
+}
+
+func (q *Queries) SetAlertedPercent(ctx context.Context, arg SetAlertedPercentParams) error {
+	_, err := q.db.Exec(ctx, setAlertedPercent, arg.Month, arg.Percent)
+	return err
 }

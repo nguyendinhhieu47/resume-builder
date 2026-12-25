@@ -58,6 +58,7 @@ func (s *Service) Hold(ctx context.Context, userID uuid.UUID, feature domain.Fea
 
 func (s *Service) tryHold(ctx context.Context, userID uuid.UUID, feature domain.Feature, access domain.Access, now time.Time) (uuid.UUID, error) {
 	id, month := uuid.New(), domain.MonthOf(now)
+	var usedUp bool
 	err := s.UoW.WithinTransaction(ctx, func(txCtx context.Context) error {
 		var account domain.CreditAccount
 		if !access.Unlimited {
@@ -88,17 +89,22 @@ func (s *Service) tryHold(ctx context.Context, userID uuid.UUID, feature domain.
 			}
 		}
 		// Last, since everybody's requests wait for this row.
-		reserved, err := s.Budget.Reserve(txCtx, month, decision.Kind.Cost(domain.ReserveMicros), s.settings.Budget)
+		used, reserved, err := s.Budget.Reserve(txCtx, month, decision.Kind.Cost(domain.ReserveMicros), s.settings.Budget)
 		if err != nil {
 			return err
 		}
 		if !reserved {
 			return errBudgetMoved
 		}
+		usedUp = used.BudgetStep(s.settings.Budget) == 100
 		return nil
 	})
 	if err != nil {
 		return uuid.Nil, err
+	}
+	if usedUp {
+		// The mail about it waits for the maintenance job.
+		slog.ErrorContext(ctx, "the monthly budget of EzCV AI is used up: requests and sales pause until next month")
 	}
 	return id, nil
 }

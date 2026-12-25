@@ -296,3 +296,32 @@ func TestAICreditsGivesUpAndRunsAgain(t *testing.T) {
 		}
 	}
 }
+
+// 0011 changes a table that may hold transfers, and can be run again.
+func TestBankTransactionSourceKeepsTransfers(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	provider, err := goose.NewProvider(goose.DialectPostgres, openDB(t, pool), migrations.FS, goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatalf("new provider: %v", err)
+	}
+	if _, err := provider.DownTo(ctx, 10); err != nil {
+		t.Fatalf("Down: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO bank_transactions (id, provider, provider_tx_id, account, amount_vnd, content, state, occurred_at, created_at)
+		VALUES (gen_random_uuid(), 'sepay', '1', 'a', 1, '', 'attention', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := provider.UpTo(ctx, 11); err != nil {
+			t.Fatalf("Up: %v", err)
+		}
+		var source string
+		if err := pool.QueryRow(ctx, "SELECT source FROM bank_transactions").Scan(&source); err != nil || source != "webhook" {
+			t.Fatalf("source = %q, %v", source, err)
+		}
+		if _, err := pool.Exec(ctx, "DELETE FROM goose_db_version WHERE version_id = 11"); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

@@ -143,18 +143,21 @@ func (r *PostgresRequestRepo) Month(ctx context.Context, month time.Time) (domai
 	return domain.Spend{Trial: row.TrialMicros, Total: row.TotalMicros}, nil
 }
 
-func (r *PostgresRequestRepo) Reserve(ctx context.Context, month time.Time, add, limit domain.Spend) (bool, error) {
-	n, err := r.queries(ctx).ReserveBudget(ctx, sqlcgen.ReserveBudgetParams{
+func (r *PostgresRequestRepo) Reserve(ctx context.Context, month time.Time, add, limit domain.Spend) (domain.Spend, bool, error) {
+	row, err := r.queries(ctx).ReserveBudget(ctx, sqlcgen.ReserveBudgetParams{
 		Month:      toDate(month),
 		AddTrial:   add.Trial,
 		AddTotal:   add.Total,
 		LimitTrial: limit.Trial,
 		LimitTotal: limit.Total,
 	})
-	if err != nil {
-		return false, errs.Internal("DB_RESERVE_BUDGET", "Failed to start the request", err)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Spend{}, false, nil
 	}
-	return n == 1, nil
+	if err != nil {
+		return domain.Spend{}, false, errs.Internal("DB_RESERVE_BUDGET", "Failed to start the request", err)
+	}
+	return domain.Spend{Trial: row.TrialMicros, Total: row.TotalMicros}, true, nil
 }
 
 func (r *PostgresRequestRepo) Adjust(ctx context.Context, month time.Time, by domain.Spend) error {
@@ -165,6 +168,28 @@ func (r *PostgresRequestRepo) Adjust(ctx context.Context, month time.Time, by do
 	})
 	if err != nil {
 		return errs.Internal("DB_ADJUST_BUDGET", "Failed to settle the request", err)
+	}
+	return nil
+}
+
+func (r *PostgresRequestRepo) AlertedStep(ctx context.Context, month time.Time) (int, error) {
+	percent, err := r.queries(ctx).GetAlertedPercent(ctx, toDate(month))
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, nil
+	}
+	if err != nil {
+		return 0, errs.Internal("DB_GET_BUDGET", "Failed to read the budget", err)
+	}
+	return int(percent), nil
+}
+
+func (r *PostgresRequestRepo) SetAlertedStep(ctx context.Context, month time.Time, step int) error {
+	err := r.queries(ctx).SetAlertedPercent(ctx, sqlcgen.SetAlertedPercentParams{
+		Month:   toDate(month),
+		Percent: int16(max(0, min(100, step))), //nolint:gosec // held within the range
+	})
+	if err != nil {
+		return errs.Internal("DB_ALERT_BUDGET", "Failed to change the budget", err)
 	}
 	return nil
 }

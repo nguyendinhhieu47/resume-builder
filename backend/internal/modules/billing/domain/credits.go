@@ -157,14 +157,25 @@ type Access struct {
 	Unlimited bool
 }
 
+// Refusal is nil for a confirmed account, which may have and buy credits.
+func (a AccountStatus) Refusal() *errs.Error {
+	switch {
+	case !a.Registered:
+		return errs.Forbidden(CodeRegistrationRequired, "Create an account to use EzCV AI", nil)
+	case !a.EmailConfirmed:
+		return errs.Forbidden(CodeEmailNotVerified, "Confirm your email address to use EzCV AI", nil)
+	}
+	return nil
+}
+
 // Refusal is nil when the caller may use EzCV AI as far as Access knows.
 func (a Access) Refusal() *errs.Error {
-	switch {
-	case !a.Unlimited && !a.Account.Registered:
-		return errs.Forbidden(CodeRegistrationRequired, "Create an account to use EzCV AI", nil)
-	case !a.Unlimited && !a.Account.EmailConfirmed:
-		return errs.Forbidden(CodeEmailNotVerified, "Confirm your email address to use EzCV AI", nil)
-	case !a.Configured:
+	if !a.Unlimited {
+		if refusal := a.Account.Refusal(); refusal != nil {
+			return refusal
+		}
+	}
+	if !a.Configured {
 		return errs.Unavailable(CodeNotConfigured, "EzCV AI is not available on this server")
 	}
 	return nil

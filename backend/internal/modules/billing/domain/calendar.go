@@ -37,3 +37,12 @@ func MonthOf(t time.Time) time.Time {
 	y, m, _ := t.In(vietnam).Date()
 	return time.Date(y, m, 1, 0, 0, 0, 0, time.UTC)
 }
+
+// InVietnam shows a moment on Vietnamese clocks.
+func InVietnam(t time.Time) time.Time { return t.In(vietnam) }
+
+// ParseInVietnam reads a time that was written down in Vietnam without a zone.
+func ParseInVietnam(layout, value string) (time.Time, error) {
+	t, err := time.ParseInLocation(layout, value, vietnam)
+	return t.UTC(), err
+}

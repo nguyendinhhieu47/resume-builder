@@ -43,20 +43,26 @@ type stack struct {
 	tx      *postgres.TxManager
 	credits *infra.PostgresCreditRepo
 	emails  everyone
+	mailbox *owner
+	api     *listed
 }
 
 func newStack(t *testing.T, pool *pgxpool.Pool, change ...func(*app.Settings)) stack {
 	t.Helper()
-	settings := app.Settings{Configured: true, Model: "test-model", Budget: domain.Spend{Trial: 5_000_000, Total: 50_000_000}}
+	settings := app.Settings{Configured: true, Model: "test-model", Budget: domain.Spend{Trial: 5_000_000, Total: 50_000_000},
+		Payment: domain.BankAccount{Bank: "MBBank", Number: "0123456789", Holder: "NGUYEN VAN A"}, SupportEmail: "help@ezcv.test"}
 	for _, c := range change {
 		c(&settings)
 	}
-	s := stack{t: t, pool: pool, tx: postgres.NewTxManager(pool), credits: infra.NewPostgresCreditRepo(pool), emails: everyone{}}
+	s := stack{t: t, pool: pool, tx: postgres.NewTxManager(pool), credits: infra.NewPostgresCreditRepo(pool), emails: everyone{},
+		mailbox: &owner{}, api: &listed{}}
 	requests := infra.NewPostgresRequestRepo(pool)
 	s.Service = app.NewService(app.Deps{
 		UoW: s.tx, Accounts: s.emails, Credits: s.credits, Requests: requests, Budget: requests,
 		Addresses: infra.NewAddressHasher("test-secret"),
 		Grants:    infra.NewGrantCounter(ratelimit.NewPGStore(pool)),
+		Orders:    infra.NewPostgresOrderRepo(pool), Transactions: infra.NewPostgresTransactionRepo(pool),
+		TransferList: s.api, Owner: s.mailbox,
 	}, settings)
 	s.warmUp()
 	return s
@@ -234,7 +240,7 @@ func TestReserve_NothingFitsANewMonth(t *testing.T) {
 	for name, budget := range map[string]domain.Spend{"no total": {}, "no trial": {Total: 5 * reserve}} {
 		s := newStack(t, pgtest.New(t), func(set *app.Settings) { set.Budget = budget })
 		repo := infra.NewPostgresRequestRepo(s.pool)
-		ok, err := repo.Reserve(t.Context(), domain.MonthOf(time.Now()), domain.KindFree.Cost(reserve), budget)
+		_, ok, err := repo.Reserve(t.Context(), domain.MonthOf(time.Now()), domain.KindFree.Cost(reserve), budget)
 		if err != nil || ok {
 			t.Errorf("%s: Reserve = %v, %v", name, ok, err)
 		}

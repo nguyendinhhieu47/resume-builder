@@ -21,6 +21,15 @@ type memState struct {
 	months    map[time.Time]domain.Spend
 	addresses map[string]bool
 	grants    map[string]int
+	alerted   map[time.Time]int
+	orders    map[uuid.UUID]domain.Order
+	transfers []memTransfer
+}
+
+// memTransfer is a row of bank_transactions.
+type memTransfer struct {
+	domain.BankTransaction
+	notifiedAt *time.Time
 }
 
 func (s memState) clone() memState {
@@ -31,6 +40,9 @@ func (s memState) clone() memState {
 		months:    maps.Clone(s.months),
 		addresses: maps.Clone(s.addresses),
 		grants:    maps.Clone(s.grants),
+		alerted:   maps.Clone(s.alerted),
+		orders:    maps.Clone(s.orders),
+		transfers: slices.Clone(s.transfers),
 	}
 }
 
@@ -46,10 +58,12 @@ type memStore struct {
 }
 
 var (
-	_ domain.CreditRepository  = (*memStore)(nil)
-	_ domain.RequestRepository = (*memRequests)(nil)
-	_ domain.BudgetRepository  = (*memBudget)(nil)
-	_ domain.GrantCounter      = (*memStore)(nil)
+	_ domain.CreditRepository      = (*memStore)(nil)
+	_ domain.RequestRepository     = (*memRequests)(nil)
+	_ domain.BudgetRepository      = (*memBudget)(nil)
+	_ domain.GrantCounter          = (*memStore)(nil)
+	_ domain.OrderRepository       = (*memOrders)(nil)
+	_ domain.TransactionRepository = (*memTransfers)(nil)
 )
 
 func newMemStore() *memStore {
@@ -60,6 +74,8 @@ func newMemStore() *memStore {
 			months:    map[time.Time]domain.Spend{},
 			addresses: map[string]bool{},
 			grants:    map[string]int{},
+			alerted:   map[time.Time]int{},
+			orders:    map[uuid.UUID]domain.Order{},
 		},
 		deleted: map[uuid.UUID]bool{},
 	}
@@ -228,16 +244,25 @@ func (m memBudget) Month(_ context.Context, month time.Time) (domain.Spend, erro
 	return m.months[month], nil
 }
 
-func (m memBudget) Reserve(_ context.Context, month time.Time, add, limit domain.Spend) (bool, error) {
+func (m memBudget) Reserve(_ context.Context, month time.Time, add, limit domain.Spend) (domain.Spend, bool, error) {
 	if m.beforeReserve != nil {
 		m.beforeReserve()
 	}
 	used := m.months[month]
 	if !used.Fits(add, limit) {
-		return false, nil
+		return domain.Spend{}, false, nil
 	}
 	m.months[month] = domain.Spend{Trial: used.Trial + add.Trial, Total: used.Total + add.Total}
-	return true, m.mustBeInTx()
+	return m.months[month], true, m.mustBeInTx()
+}
+
+func (m memBudget) AlertedStep(_ context.Context, month time.Time) (int, error) {
+	return m.alerted[month], nil
+}
+
+func (m memBudget) SetAlertedStep(_ context.Context, month time.Time, step int) error {
+	m.alerted[month] = max(m.alerted[month], step)
+	return nil
 }
 
 func (m memBudget) Adjust(_ context.Context, month time.Time, by domain.Spend) error {
@@ -262,6 +287,8 @@ type bench struct {
 	t      *testing.T
 	store  *memStore
 	people memAccounts
+	owner  *memOwner
+	list   *memList
 	clock  time.Time
 }
 
@@ -271,15 +298,19 @@ func newBench(t *testing.T, change ...func(*Settings)) *bench {
 		Configured: true,
 		Model:      "test-model",
 		Budget:     domain.Spend{Trial: 5_000_000, Total: 50_000_000},
+
+		Payment:      domain.BankAccount{Bank: "MBBank", Number: "0123456789", Holder: "NGUYEN VAN A"},
+		SupportEmail: "help@ezcv.test",
 	}
 	for _, c := range change {
 		c(&settings)
 	}
 	store := newMemStore()
-	b := &bench{t: t, store: store, people: memAccounts{}, clock: time.Date(2026, 12, 25, 3, 0, 0, 0, time.UTC)}
+	b := &bench{t: t, store: store, people: memAccounts{}, owner: &memOwner{}, list: &memList{}, clock: time.Date(2026, 12, 25, 3, 0, 0, 0, time.UTC)}
 	b.Service = NewService(Deps{
 		UoW: store, Accounts: b.people, Credits: store, Requests: memRequests{store}, Budget: memBudget{store},
 		Addresses: plainHasher{}, Grants: store,
+		Orders: memOrders{store}, Transactions: memTransfers{store}, TransferList: b.list, Owner: b.owner,
 	}, settings)
 	b.now = func() time.Time { return b.clock }
 	return b

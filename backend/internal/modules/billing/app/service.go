@@ -10,7 +10,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
 
-// Deps are the ports the service works through; all are required.
+// Deps are the ports the service works through; all but TransferList are required.
 type Deps struct {
 	UoW       uow.UnitOfWork
 	Accounts  domain.Accounts
@@ -19,6 +19,12 @@ type Deps struct {
 	Budget    domain.BudgetRepository
 	Addresses domain.AddressHasher
 	Grants    domain.GrantCounter
+
+	Orders       domain.OrderRepository
+	Transactions domain.TransactionRepository
+	// TransferList is nil without an API token: then nothing is reconciled.
+	TransferList domain.TransferList
+	Owner        domain.OwnerNotifier
 }
 
 type Settings struct {
@@ -31,6 +37,11 @@ type Settings struct {
 	Model string
 	// Budget is the most EzCV AI may cost in a month.
 	Budget domain.Spend
+	// Payment is the account that buyers send money to; empty when selling is
+	// not set up.
+	Payment domain.BankAccount
+	// SupportEmail is shown to buyers; without one nothing is sold.
+	SupportEmail string
 }
 
 // Service runs on tables the user scope has no access to, so its transactions

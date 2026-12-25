@@ -87,7 +87,7 @@ LIMIT sqlc.arg(max_rows)::int;
 -- name: GetBudgetMonth :one
 SELECT trial_micros, total_micros FROM ai_budget_months WHERE month = $1;
 
--- name: ReserveBudget :execrows
+-- name: ReserveBudget :one
 -- Of several requests at once only those that fit get a row. This is
 -- domain.Spend.Fits, for a new month and for a running one.
 INSERT INTO ai_budget_months AS m (month, trial_micros, total_micros)
@@ -98,7 +98,8 @@ ON CONFLICT (month) DO UPDATE
 SET trial_micros = m.trial_micros + EXCLUDED.trial_micros,
     total_micros = m.total_micros + EXCLUDED.total_micros
 WHERE m.total_micros + EXCLUDED.total_micros <= sqlc.arg(limit_total)::bigint
-  AND (EXCLUDED.trial_micros = 0 OR m.trial_micros + EXCLUDED.trial_micros <= sqlc.arg(limit_trial)::bigint);
+  AND (EXCLUDED.trial_micros = 0 OR m.trial_micros + EXCLUDED.trial_micros <= sqlc.arg(limit_trial)::bigint)
+RETURNING trial_micros, total_micros;
 
 -- name: AdjustBudgetMonth :exec
 -- A month somebody reset by hand stops at zero instead of failing: a request
@@ -107,3 +108,92 @@ UPDATE ai_budget_months
 SET trial_micros = GREATEST(trial_micros + sqlc.arg(by_trial)::bigint, 0),
     total_micros = GREATEST(total_micros + sqlc.arg(by_total)::bigint, 0)
 WHERE month = $1;
+
+-- name: GetAlertedPercent :one
+SELECT alerted_percent FROM ai_budget_months WHERE month = $1;
+
+-- name: SetAlertedPercent :exec
+UPDATE ai_budget_months
+SET alerted_percent = GREATEST(alerted_percent, sqlc.arg(percent)::smallint)
+WHERE month = $1;
+
+-- name: CreateCreditOrder :exec
+INSERT INTO credit_orders (id, user_id, code, pack, price_vnd, credits, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7);
+
+-- name: FindReusableOrder :one
+SELECT o.* FROM credit_orders o
+WHERE o.user_id = sqlc.arg(user_id)::uuid
+  AND o.pack = sqlc.arg(pack)::text
+  AND o.created_at > sqlc.arg(after)::timestamptz
+  AND o.paid_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM bank_transactions t WHERE t.order_id = o.id)
+ORDER BY o.created_at DESC
+LIMIT 1;
+
+-- name: CountCreditOrders :one
+SELECT count(*) FROM credit_orders
+WHERE user_id = sqlc.arg(user_id)::uuid
+  AND created_at >= sqlc.arg(since)::timestamptz;
+
+-- name: GetCreditOrder :one
+-- With what all transfers for it brought. Money paid back does not count.
+SELECT sqlc.embed(o),
+       COALESCE((SELECT sum(t.amount_vnd) FROM bank_transactions t WHERE t.order_id = o.id AND t.state <> 'refunded'), 0)::bigint AS received_vnd,
+       COALESCE((SELECT sum(t.credits_granted) FROM bank_transactions t WHERE t.order_id = o.id), 0)::bigint AS received_credits
+FROM credit_orders o
+WHERE o.id = sqlc.arg(id)::uuid
+  AND o.user_id = sqlc.arg(user_id)::uuid;
+
+-- name: ListCreditOrdersByCode :many
+SELECT * FROM credit_orders WHERE code = ANY(sqlc.arg(codes)::text[]);
+
+-- name: MarkCreditOrderPaid :exec
+UPDATE credit_orders
+SET paid_at = COALESCE(paid_at, sqlc.arg(at)::timestamptz)
+WHERE id = $1;
+
+-- name: LockTransfer :exec
+-- Held until the transaction ends. Whoever adds the same transfer meanwhile,
+-- under whichever id, waits here and then sees the row.
+SELECT pg_advisory_xact_lock(hashtextextended(
+    'bank_transfer:' || sqlc.arg(account)::text || ':' || sqlc.arg(amount_vnd)::bigint::text || ':' || sqlc.arg(reference)::text, 0));
+
+-- name: IsTransferKnownElsewhere :one
+SELECT EXISTS (
+    SELECT 1 FROM bank_transactions
+    WHERE provider = sqlc.arg(provider)::text
+      AND source <> sqlc.arg(source)::text
+      AND reference = sqlc.arg(reference)::text
+      AND reference <> ''
+      AND amount_vnd = sqlc.arg(amount_vnd)::bigint
+      AND account = sqlc.arg(account)::text
+      AND order_id IS NOT DISTINCT FROM sqlc.narg(order_id)::uuid
+)::boolean;
+
+-- name: AddBankTransaction :execrows
+-- Needs LockTransfer and IsTransferKnownElsewhere first when there is a
+-- reference. The same id waits for the other transaction, then inserts nothing.
+INSERT INTO bank_transactions (id, provider, provider_tx_id, source, account, amount_vnd, content, reference, order_id, state, occurred_at, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'attention', $10, $11)
+ON CONFLICT (provider, provider_tx_id) DO NOTHING;
+
+-- name: DecideBankTransaction :exec
+UPDATE bank_transactions
+SET state = sqlc.arg(state)::text,
+    attention_reason = sqlc.narg(reason)::text,
+    credits_granted = sqlc.arg(credits)::int
+WHERE id = $1;
+
+-- name: ListUnnotifiedTransactions :many
+SELECT t.id, t.provider_tx_id, t.amount_vnd, t.attention_reason, t.occurred_at, o.code
+FROM bank_transactions t
+LEFT JOIN credit_orders o ON o.id = t.order_id
+WHERE t.state = 'attention' AND t.attention_notified_at IS NULL
+ORDER BY t.created_at
+LIMIT sqlc.arg(max_rows)::int;
+
+-- name: MarkTransactionNotified :exec
+UPDATE bank_transactions
+SET attention_notified_at = sqlc.arg(at)::timestamptz
+WHERE id = $1;
