@@ -1,0 +1,51 @@
+{
+  "left": "{count, plural, =0 {남은 횟수 없음} other {#회 남음}}",
+  "nextFree": "다음에는 무료 횟수를 사용합니다",
+  "nextPaid": "다음에는 구매한 횟수를 사용합니다",
+  "noKeyNeeded": "API 키가 필요 없음",
+  "freeResting": "무료 {count, plural, other {#회}}는 {time}부터 다시 사용할 수 있습니다",
+  "invite": "가입하면 {count}회를 무료로 사용할 수 있습니다",
+  "inviteText": "이력서 수정과 리뷰, 자기소개서 작성까지 API 키 없이 사용하세요.",
+  "register": "가입하기",
+  "confirmEmail": "이메일 인증",
+  "buy": "횟수 구매",
+  "useEzcv": "EzCV AI 사용",
+  "usesOne": "요청 한 번에 1회를 사용합니다.",
+  "dataNotice": "EzCV AI를 사용하면 요청에 포함된 이력서 내용이 처리를 위해 Google의 Gemini로 전송됩니다.",
+  "dataNoticeClose": "확인",
+  "errors": {
+    "registrationRequired": "가입하면 EzCV AI를 사용할 수 있습니다.",
+    "emailNotVerified": "이메일을 인증하면 EzCV AI를 사용할 수 있습니다.",
+    "notConfigured": "여기에서는 EzCV AI를 사용할 수 없습니다. 다른 AI를 선택하세요.",
+    "pausedToday": "EzCV AI가 이 계정에서 일시 중지되었으며 {time}에 다시 시작됩니다.",
+    "pausedForNow": "EzCV AI가 일시 중지되었습니다. 나중에 다시 시도하거나 다른 AI를 선택하세요.",
+    "budgetReached": "EzCV AI가 일시 중지되었으며 {time}에 다시 시작됩니다. 그동안 다른 AI를 선택할 수 있습니다.",
+    "creditsExhausted": "EzCV AI를 사용할 수 있는 횟수가 없습니다.",
+    "freePaused": "무료 횟수가 일시 중지되었으며 {time}부터 다시 사용할 수 있습니다.",
+    "busy": "EzCV AI가 바쁩니다. 잠시 후 다시 시도하세요.",
+    "keyRequired": "선택한 AI에는 본인의 API 키가 필요합니다. 키는 저장되지 않으므로 새로고침할 때마다 다시 입력해야 합니다.",
+    "inputTooLarge": "보내는 내용이 너무 깁니다. 줄여서 다시 보내세요.",
+    "failed": "AI가 답변하지 못했습니다. 다시 시도하세요.",
+    "ownAiFailed": "선택한 AI가 답변하지 못했습니다. API 키와 설정을 확인하거나 다른 AI를 선택하세요.",
+    "tooFast": "짧은 시간에 요청이 너무 많았습니다. 1분 후 다시 시도하세요.",
+    "sessionEnded": "세션이 종료되었습니다. 다시 로그인한 뒤 시도하세요.",
+    "unsafeAddress": "이 서버 주소는 사용할 수 없습니다. AI 설정에서 확인하세요.",
+    "offline": "연결할 수 없습니다. 네트워크를 확인하고 다시 시도하세요.",
+    "timeout": "AI의 답변이 너무 오래 걸려 기다리기를 멈췄습니다. 다시 시도하세요.",
+    "general": "보내지 못했습니다. 나중에 다시 시도하세요.",
+    "canSendNow": "이제 다시 보낼 수 있습니다."
+  },
+  "outcome": {
+    "spent": "이번 1회가 사용되었습니다.",
+    "returned": "이번 1회는 돌려드렸습니다.",
+    "none": "횟수가 차감되지 않았습니다.",
+    "checking": "남은 횟수를 확인하고 있습니다.",
+    "unknown": "이번 1회가 사용되었는지 확실하지 않습니다. 남은 횟수는 자동으로 업데이트됩니다.",
+    "kept": "남은 횟수는 그대로입니다.",
+    "updated": "남은 횟수를 업데이트했습니다."
+  },
+  "notices": {
+    "answerCut": "답변이 길이 한도에 도달해 끝부분이 빠졌습니다. 필요하면 이어서 질문하세요.",
+    "inputShortened": "보낸 내용이 길이 한도를 넘어 AI가 채용 공고, 첨부 파일, 이전 메시지 등의 일부를 읽지 못했습니다."
+  }
+}

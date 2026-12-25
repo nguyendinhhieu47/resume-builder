@@ -1,0 +1,51 @@
+{
+  "left": "{count, plural, =0 {次數已用完} other {剩餘 # 次}}",
+  "nextFree": "下次使用免費次數",
+  "nextPaid": "下次使用已購買的次數",
+  "noKeyNeeded": "不需 API 金鑰",
+  "freeResting": "{count, plural, other {# 次免費次數}}將於 {time} 恢復使用",
+  "invite": "註冊即可獲得 {count} 次免費使用",
+  "inviteText": "修改和點評履歷、撰寫求職信，不需 API 金鑰。",
+  "register": "註冊",
+  "confirmEmail": "驗證電子郵件",
+  "buy": "購買次數",
+  "useEzcv": "使用 EzCV AI",
+  "usesOne": "每次請求使用 1 次。",
+  "dataNotice": "使用 EzCV AI 時，請求中的履歷內容會傳送給 Google 的 Gemini 處理。",
+  "dataNoticeClose": "知道了",
+  "errors": {
+    "registrationRequired": "註冊後即可使用 EzCV AI。",
+    "emailNotVerified": "驗證電子郵件後即可使用 EzCV AI。",
+    "notConfigured": "此處無法使用 EzCV AI。請選擇其他 AI。",
+    "pausedToday": "EzCV AI 對您的帳號暫停使用，將於 {time} 恢復。",
+    "pausedForNow": "EzCV AI 暫停使用。請稍後再試，或選擇其他 AI。",
+    "budgetReached": "EzCV AI 暫停使用，將於 {time} 恢復。在此之前您可以選擇其他 AI。",
+    "creditsExhausted": "您的 EzCV AI 次數已用完。",
+    "freePaused": "免費次數暫停使用，將於 {time} 恢復。",
+    "busy": "EzCV AI 忙碌中。請稍等片刻再試。",
+    "keyRequired": "您選擇的 AI 需要您的 API 金鑰。金鑰不會儲存，每次重新整理頁面後需要再次輸入。",
+    "inputTooLarge": "傳送的內容過長。請縮短後重新傳送。",
+    "failed": "AI 未能回答。請重試。",
+    "ownAiFailed": "您選擇的 AI 未能回答。請檢查 API 金鑰和設定，或選擇其他 AI。",
+    "tooFast": "短時間內請求過多。請等一分鐘後再試。",
+    "sessionEnded": "登入已過期。請重新登入後再試。",
+    "unsafeAddress": "無法使用此伺服器位址。請在 AI 設定中檢查。",
+    "offline": "無法連線。請檢查網路後重試。",
+    "timeout": "AI 回答時間過長，已停止等待。請重試。",
+    "general": "未能傳送。請稍後再試。",
+    "canSendNow": "現在可以重新傳送了。"
+  },
+  "outcome": {
+    "spent": "本次已計入使用次數。",
+    "returned": "本次的次數已退還給您。",
+    "none": "沒有扣除次數。",
+    "checking": "正在核對您的次數。",
+    "unknown": "尚不清楚本次是否已計入。剩餘次數會自動更新。",
+    "kept": "您的次數保持不變。",
+    "updated": "剩餘次數已更新。"
+  },
+  "notices": {
+    "answerCut": "回答達到長度上限，缺少結尾部分。如有需要請繼續提問。",
+    "inputShortened": "傳送的內容超出長度上限，AI 未能全部讀取，例如徵才資訊、附件或較早的訊息。"
+  }
+}

@@ -7,10 +7,8 @@ import { useTranslations } from 'next-intl';
 
 import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { CvDetail } from '@/contracts/cv.contract';
-import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
-import { apiClient } from '@/lib/api-client';
-import { ensureSession } from '@/lib/auth/ensure-session';
-import { getWorkspaceScope, readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
+import { useAiRequest } from '@/features/ai-credits';
+import { getWorkspaceScope, WORKSPACE_KEYS } from '@/lib/workspace-store';
 import { readScopeJson } from '@/lib/workspace/work-owner';
 
 import {
@@ -23,41 +21,26 @@ import {
 } from '../lib/letter-content';
 import type { CoverLetterEditor } from './use-cover-letter';
 
-const AI_TIMEOUT_MS = 90_000;
-
 /** The CV that the owner of `scope` opened last in this browser. */
 export function readActiveCv(scope = getWorkspaceScope()): CvDetail | null {
   return readScopeJson<CvDetail | null>(scope, WORKSPACE_KEYS.activeDraft, null);
 }
 
-async function requestDraft(letter: CoverLetterDetail, jobDescription: string): Promise<string[]> {
-  const stored = readScopedJson<{ provider?: string; apiKey?: string }>(WORKSPACE_KEYS.aiSettings, {});
-  const { settings, migrated } = migrateLegacyApiKey(stored);
-  if (migrated) writeScopedJson(WORKSPACE_KEYS.aiSettings, settings);
-  const provider = stored.provider || 'builtin';
-
-  await ensureSession();
-  const { sender, recipient, subject, paragraphs } = letter.content;
-  const { result } = await apiClient<{ result?: unknown }>('/ai/assist', {
-    method: 'POST',
-    timeoutMs: AI_TIMEOUT_MS,
-    body: {
-      action: 'draft_cover_letter',
-      candidateName: sender.fullName,
-      roleTitle: subject || sender.title,
-      company: recipient.company,
-      jobDescription,
-      text: paragraphs.join(' '),
-      provider,
-      apiKey: getByokKey(provider),
-    },
-  });
-  return typeof result === 'string' ? splitParagraphs(result) : [];
+function draftRequest({ content }: CoverLetterDetail, jobDescription: string) {
+  const { sender, recipient, subject, paragraphs } = content;
+  return {
+    action: 'draft_cover_letter',
+    candidateName: sender.fullName,
+    roleTitle: subject || sender.title,
+    company: recipient.company,
+    jobDescription,
+    text: paragraphs.join(' '),
+  };
 }
 
 export function useLetterActions({ change, current, notify, requireAuthor }: CoverLetterEditor) {
   const t = useTranslations('workspace.coverLetter');
-  const [isDrafting, setDrafting] = useState(false);
+  const { choice, isRunning: isDrafting, failure, ask } = useAiRequest();
   /** The paragraphs that the last draft replaced. */
   const [replaced, setReplaced] = useState<string[] | null>(null);
 
@@ -87,12 +70,15 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
     const session = current();
     // The request would start a guest session in place of the author's.
     if (!session || isDrafting || !requireAuthor()) return;
-    setDrafting(true);
-    const paragraphs = await requestDraft(session.letter, jobDescription).catch(() => []);
+    const answer = await ask<{ result?: unknown; provider?: string }>('/ai/assist', draftRequest(session.letter, jobDescription));
     if (!session.isOpen) return;
-    setDrafting(false);
-    if (paragraphs.length > 0) replaceParagraphs(paragraphs, t('draftDone'));
-    else if (requireAuthor()) notify(t('draftFailed'), { label: t('useTemplate'), onAction: fillTemplate });
+    const text = answer.ok ? answer.data.result : null;
+    const paragraphs = typeof text === 'string' ? splitParagraphs(text) : [];
+    if (paragraphs.length > 0) return replaceParagraphs(paragraphs, t('draftDone'));
+    if (!requireAuthor()) return;
+    // The sample is for whoever works without an AI; for the others the panel says what went wrong.
+    const offer = choice.settings.provider === 'builtin' ? { label: t('useTemplate'), onAction: fillTemplate } : undefined;
+    notify(t('draftFailed'), offer);
   };
 
   const addParagraph = () =>
@@ -137,6 +123,8 @@ export function useLetterActions({ change, current, notify, requireAuthor }: Cov
   };
 
   return {
+    choice,
+    failure,
     isDrafting,
     draftWithAi,
     restoreReplaced: replaced ? () => replaceParagraphs(replaced, t('textRestored')) : undefined,

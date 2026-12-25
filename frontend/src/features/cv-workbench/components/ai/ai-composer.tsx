@@ -9,13 +9,14 @@ import { MenuButton } from '@/components/menu';
 import { snackbars } from '@/components/snackbar';
 import { Tooltip } from '@/components/tooltip';
 import type { AiChatAttachment, AiFocusContext } from '@/contracts/ai.contract';
+import { AiNotices, CreditBadge } from '@/features/ai-credits';
+import { ProviderPicker } from '@/features/ai-provider-picker';
 
 import type { AiAssistant } from '../../hooks/use-ai-assistant';
 import { fitText, mentionAt, mentionsFor, type Mention } from '../../lib/chat-text';
 import styles from './ai-composer.module.css';
 import { AttachmentChips } from './attachment-chips';
 import { MentionMenu, mentionOptionId } from './mention-menu';
-import { ProviderPicker } from './provider-picker';
 import { useQuickPrompts } from './use-quick-prompts';
 import hidden from './visually-hidden.module.css';
 
@@ -38,7 +39,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
   const fileRef = useRef<HTMLInputElement>(null);
   const prompts = useQuickPrompts();
 
-  const { chat, settings, setDraft } = assistant;
+  const { chat, choice, setDraft } = assistant;
   const { draft: text, attachments, isRunning } = chat;
   const [caret, setCaret] = useState(0);
   const [isFocused, setFocused] = useState(false);
@@ -58,7 +59,8 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
   const active = activeHandle && options.includes(activeHandle) ? activeHandle : options[0];
 
   const change = (value: string, at: number) => {
-    const fitted = fitText(value, MAX_LENGTH, at);
+    // A question that came back can be longer already, with what was typed since.
+    const fitted = fitText(value, Math.max(MAX_LENGTH, text.length), at);
     setDraft(fitted.text);
     setCut(fitted.isCut);
     setDismissed(false);
@@ -133,6 +135,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
 
   return (
     <div className={styles.composer}>
+      <AiNotices choice={choice} failure={chat.refusal} />
       <div className={styles.box}>
         {active ? (
           <MentionMenu id={listId} options={options} active={active} onActivate={setActiveHandle} onPick={pick} />
@@ -148,7 +151,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
             assistant.removeAttachment(id);
             inputRef.current?.focus();
           }}
-          provider={settings.provider}
+          provider={choice.settings.provider}
         />
 
         <label htmlFor={`${uid}-input`} className={hidden.hidden}>
@@ -214,7 +217,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
               }))}
             />
           ) : null}
-          <ProviderPicker settings={settings} onChange={assistant.updateSettings} />
+          <ProviderPicker choice={choice} />
           {/* One button for both, so that it keeps the focus. */}
           <IconButton
             variant="filled"
@@ -228,6 +231,7 @@ export function AiComposer({ assistant, focusContext, onClearFocusContext }: AiC
       </div>
 
       <div className={styles.below}>
+        {choice.settings.provider === 'ezcv' ? <CreditBadge overview={choice.credits.overview} /> : null}
         <p id={`${uid}-hint`} className={styles.hint}>
           {t('hintKeys')}
         </p>

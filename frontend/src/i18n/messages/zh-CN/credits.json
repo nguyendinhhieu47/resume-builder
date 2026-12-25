@@ -1,0 +1,51 @@
+{
+  "left": "{count, plural, =0 {次数已用完} other {剩余 # 次}}",
+  "nextFree": "下次使用免费次数",
+  "nextPaid": "下次使用已购买的次数",
+  "noKeyNeeded": "无需 API 密钥",
+  "freeResting": "{count, plural, other {# 次免费次数}}将于 {time} 恢复使用",
+  "invite": "注册即可获得 {count} 次免费使用",
+  "inviteText": "修改和点评简历、撰写求职信，无需 API 密钥。",
+  "register": "注册",
+  "confirmEmail": "验证邮箱",
+  "buy": "购买次数",
+  "useEzcv": "使用 EzCV AI",
+  "usesOne": "每次请求使用 1 次。",
+  "dataNotice": "使用 EzCV AI 时，请求中的简历内容会发送给 Google 的 Gemini 处理。",
+  "dataNoticeClose": "知道了",
+  "errors": {
+    "registrationRequired": "注册后即可使用 EzCV AI。",
+    "emailNotVerified": "验证邮箱后即可使用 EzCV AI。",
+    "notConfigured": "此处无法使用 EzCV AI。请选择其他 AI。",
+    "pausedToday": "EzCV AI 对您的账号暂停使用，将于 {time} 恢复。",
+    "pausedForNow": "EzCV AI 暂停使用。请稍后再试，或选择其他 AI。",
+    "budgetReached": "EzCV AI 暂停使用，将于 {time} 恢复。在此之前您可以选择其他 AI。",
+    "creditsExhausted": "您的 EzCV AI 次数已用完。",
+    "freePaused": "免费次数暂停使用，将于 {time} 恢复。",
+    "busy": "EzCV AI 正忙。请稍等片刻再试。",
+    "keyRequired": "您选择的 AI 需要您的 API 密钥。密钥不会保存，每次刷新页面后需要重新输入。",
+    "inputTooLarge": "发送的内容过长。请缩短后重新发送。",
+    "failed": "AI 未能回答。请重试。",
+    "ownAiFailed": "您选择的 AI 未能回答。请检查 API 密钥和设置，或选择其他 AI。",
+    "tooFast": "短时间内请求过多。请等一分钟后再试。",
+    "sessionEnded": "登录已过期。请重新登录后再试。",
+    "unsafeAddress": "无法使用此服务器地址。请在 AI 设置中检查。",
+    "offline": "无法连接。请检查网络后重试。",
+    "timeout": "AI 回答时间过长，已停止等待。请重试。",
+    "general": "未能发送。请稍后再试。",
+    "canSendNow": "现在可以重新发送了。"
+  },
+  "outcome": {
+    "spent": "本次已计入使用次数。",
+    "returned": "本次的次数已退还给您。",
+    "none": "没有扣除次数。",
+    "checking": "正在核对您的次数。",
+    "unknown": "尚不清楚本次是否已计入。剩余次数会自动更新。",
+    "kept": "您的次数保持不变。",
+    "updated": "剩余次数已更新。"
+  },
+  "notices": {
+    "answerCut": "回答达到长度上限，缺少结尾部分。如有需要请继续提问。",
+    "inputShortened": "发送的内容超出长度上限，AI 未能全部读取，例如招聘信息、附件或较早的消息。"
+  }
+}

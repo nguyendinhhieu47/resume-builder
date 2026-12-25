@@ -18,6 +18,7 @@ import styles from './chat-message.module.css';
 import hidden from './visually-hidden.module.css';
 
 const PROVIDER_LABELS = {
+  ezcv: 'providerEzcv',
   builtin: 'providerBuiltin',
   openai: 'providerOpenai',
   gemini: 'providerGemini',
@@ -91,7 +92,8 @@ function Proposals({ message, cv, hasJobPost, assistant }: Omit<ChatMessageProps
 
 export function ChatMessage({ message, isRunning, cv, hasJobPost, assistant }: ChatMessageProps) {
   const t = useTranslations('workbench.ai');
-  const { role, text, attachments, toolSteps, proposals, stopped, insteadOf } = message;
+  const tCredits = useTranslations('credits');
+  const { role, text, attachments, toolSteps, proposals, stopped, insteadOf, credit, notices } = message;
   // Chats from before notices existed only know that they stopped.
   const notice = message.notice ?? (stopped ? 'stopped' : undefined);
   const lines = useMemo(() => parseMessage(text), [text]);
@@ -129,6 +131,8 @@ export function ChatMessage({ message, isRunning, cv, hasJobPost, assistant }: C
             <Line key={index} line={line} />
           ))}
         </div>
+      ) : proposals?.length && !isRunning ? (
+        <div className={styles.bubble}>{t('proposalsOnly', { count: proposals.length })}</div>
       ) : isRunning ? (
         <LoadingIndicator aria-label={t('statusThinking')} />
       ) : null}
@@ -136,9 +140,18 @@ export function ChatMessage({ message, isRunning, cv, hasJobPost, assistant }: C
       {notice ? (
         <p className={styles.notice} data-status={notice === 'stopped' ? 'neutral' : 'warning'}>
           {notice === 'stopped' ? <OctagonPause aria-hidden="true" /> : <CircleAlert aria-hidden="true" />}
-          {t(`notice.${notice}`)}
+          <span>
+            {t(`notice.${notice}`)}
+            {credit ? ` ${tCredits(`outcome.${credit}`)}` : null}
+          </span>
         </p>
       ) : null}
+      {notices?.map((code) => (
+        <p key={code} className={styles.notice} data-status="neutral">
+          <Info aria-hidden="true" />
+          {tCredits(code === 'ANSWER_CUT' ? 'notices.answerCut' : 'notices.inputShortened')}
+        </p>
+      ))}
       {insteadOf ? (
         <p className={styles.notice} data-status="neutral">
           <Info aria-hidden="true" />

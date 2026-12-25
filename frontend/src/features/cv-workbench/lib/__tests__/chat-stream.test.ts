@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { noticeForStatus, readChatEvents } from '../chat-stream.ts';
+import { readChatEvents } from '../chat-stream.ts';
 
 function streamOf(...chunks: Uint8Array[]): ReadableStream<Uint8Array> {
   return new ReadableStream({
@@ -43,11 +43,4 @@ test('whoever stops reading early closes the connection', async () => {
   }
   assert.equal(cancelled, true);
   assert.equal(stream.locked, false);
-});
-
-test('a refused request becomes a reason', () => {
-  assert.equal(noticeForStatus(401), 'session');
-  assert.equal(noticeForStatus(403), 'session');
-  assert.equal(noticeForStatus(429), 'busy');
-  assert.equal(noticeForStatus(500), 'failed');
 });

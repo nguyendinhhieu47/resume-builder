@@ -20,10 +20,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { InfoTooltip } from '@/components';
-import type { AiProvider, AiReviewResponse } from '@/contracts/ai.contract';
-import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '@/lib/workspace-store';
-import { getByokKey, migrateLegacyApiKey } from '@/lib/ai/byok-key-store';
-import { ensureSession } from '@/lib/auth/ensure-session';
+import type { AiReviewResponse } from '@/contracts/ai.contract';
+import { AiNotices, CreditBadge, useAiRequest } from '@/features/ai-credits';
 import { atsScoreStatus, statusAccentVar } from '@/lib/status-role';
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { JdMatcherForm } from '../editor/jd-matcher-form';
@@ -33,32 +31,20 @@ interface AtsLiveAnalyzerProps {
   builder: UseCvBuilderReturn;
 }
 
-interface StoredAiSettings {
-  provider?: AiProvider;
-  apiKey?: string;
-  model?: string;
-  baseUrl?: string;
-}
-
-/** Reads persisted AI settings and attaches the in-memory BYOK key (migrating any legacy persisted key). */
-function readAiConfig(): StoredAiSettings {
-  const saved = readScopedJson<StoredAiSettings>(WORKSPACE_KEYS.aiSettings, {});
-  const { settings, migrated } = migrateLegacyApiKey(saved);
-  if (migrated) writeScopedJson(WORKSPACE_KEYS.aiSettings, settings);
-  return { ...settings, apiKey: getByokKey(saved.provider ?? 'builtin') };
-}
-
 export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
   const { atsResult, cv, targetJd, renderedPageCount, askAiWithContext, setViewMode } = builder;
   const { score, status, breakdown, suggestions, warnings, suggestionCodes, warningCodes } = atsResult;
   const [activeTab, setActiveTab] = useState<'jd' | 'audit'>('jd');
   const [aiReview, setAiReview] = useState<AiReviewResponse | null>(null);
-  const [reviewLoading, setReviewLoading] = useState(false);
-  const [reviewError, setReviewError] = useState<string | null>(null);
+  const { choice, isRunning: reviewLoading, failure, ask } = useAiRequest();
+  const { settings, hasKey, credits } = choice;
+  const isEzcv = settings.provider === 'ezcv';
+  const takesCredit = isEzcv && !credits.overview?.unlimited;
   const hasAutoRunRef = useRef(false);
 
   const locale = useLocale();
   const t = useTranslations('workbench.check');
+  const tCredits = useTranslations('credits');
 
   const localizedWarnings =
     warningCodes && warningCodes.length > 0
@@ -108,55 +94,22 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
       : suggestions.map((text, idx) => ({ code: `sug-${idx}`, section: 'experience', text }));
 
   const runAiReview = useCallback(async () => {
-    setReviewLoading(true);
-    setReviewError(null);
-    const aiCfg = readAiConfig();
+    const answer = await ask<AiReviewResponse>('/ai/review', {
+      locale,
+      content: cv.content,
+      targetJd,
+      pageCount: renderedPageCount || 1,
+    });
+    if (answer.ok) setAiReview(answer.data);
+  }, [ask, cv.content, locale, renderedPageCount, targetJd]);
 
-    try {
-      await ensureSession();
-      const res = await fetch('/api/v1/ai/review', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          locale,
-          content: cv.content,
-          targetJd,
-          pageCount: renderedPageCount || 1,
-          provider: aiCfg.provider ?? 'builtin',
-          apiKey: aiCfg.apiKey ?? '',
-          model: aiCfg.model ?? '',
-          baseUrl: aiCfg.baseUrl ?? '',
-        }),
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const data = (await res.json()) as AiReviewResponse;
-      setAiReview(data);
-    } catch {
-      setReviewError(t('aiReviewFailed'));
-    } finally {
-      setReviewLoading(false);
-    }
-  }, [cv.content, locale, renderedPageCount, t, targetJd]);
-
-  // Auto-run AI review once when switching to Audit tab if external AI is configured
+  // The person's own AI reviews once when the tab opens. EzCV AI takes a credit, so only on a press.
+  const isOwnAi = settings.provider === 'ollama' || (!isEzcv && settings.provider !== 'builtin' && hasKey);
   useEffect(() => {
-    if (activeTab !== 'audit' || hasAutoRunRef.current) return;
-    const aiCfg = readAiConfig();
-    const hasExternalAi =
-      (aiCfg.provider === 'openai' || aiCfg.provider === 'gemini') &&
-      Boolean(aiCfg.apiKey?.trim()) ||
-      aiCfg.provider === 'ollama';
-
-    if (hasExternalAi) {
-      hasAutoRunRef.current = true;
-      const raf = requestAnimationFrame(() => {
-        void runAiReview();
-      });
-      return () => cancelAnimationFrame(raf);
-    }
-  }, [activeTab, runAiReview]);
+    if (activeTab !== 'audit' || hasAutoRunRef.current || !isOwnAi) return;
+    hasAutoRunRef.current = true;
+    void runAiReview();
+  }, [activeTab, isOwnAi, runAiReview]);
 
   const getScoreColor = (val: number) => statusAccentVar(atsScoreStatus(val));
 
@@ -290,6 +243,7 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
                   {aiReview?.mode === 'hybrid' ? t('modeHybrid') : t('modeAtsOnly')}
                 </span>
               </span>
+              {isEzcv ? <CreditBadge overview={credits.overview} /> : null}
             </div>
 
             <div className={styles.reviewActions}>
@@ -304,7 +258,9 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
                 ) : (
                   <Sparkles size={12} />
                 )}
-                <span>{reviewLoading ? t('runningAiReview') : t('runAiReview')}</span>
+                <span>
+                  {reviewLoading ? t('runningAiReview') : t(takesCredit ? 'runAiReviewCredit' : 'runAiReview')}
+                </span>
               </button>
 
               {totalFixableCount > 0 ? (
@@ -320,14 +276,14 @@ export function AtsLiveAnalyzer({ builder }: AtsLiveAnalyzerProps) {
             </div>
           </div>
 
-          {reviewError ? (
-            <div className={`${styles.suggestionCard} ${styles.suggestionCardWarning}`}>
-              <AlertTriangle size={14} style={{ color: 'var(--md-sys-color-status-warning)', flexShrink: 0 }} />
-              <span>{reviewError}</span>
-            </div>
-          ) : null}
+          <div className={styles.reviewNotices}>
+            <AiNotices choice={choice} failure={failure} />
+            {aiReview?.notices?.includes('INPUT_SHORTENED') ? (
+              <p className={styles.reviewNote}>{tCredits('notices.inputShortened')}</p>
+            ) : null}
+          </div>
 
-          {aiReview?.mode === 'ats_only' ? (
+          {aiReview?.mode === 'ats_only' && settings.provider === 'builtin' ? (
             <div className={styles.atsOnlyNotice}>
               <span>{t('atsOnlyHint')}</span>
               <button

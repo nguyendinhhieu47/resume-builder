@@ -1,0 +1,51 @@
+{
+  "left": "{count, plural, =0 {Hết lượt} other {Còn # lượt}}",
+  "nextFree": "Lần tới dùng lượt miễn phí",
+  "nextPaid": "Lần tới dùng lượt đã mua",
+  "noKeyNeeded": "Không cần khóa API",
+  "freeResting": "{count, plural, other {# lượt miễn phí}} dùng lại được từ {time}",
+  "invite": "Đăng ký để nhận {count} lượt miễn phí",
+  "inviteText": "Sửa CV, nhận xét và viết thư xin việc, không cần khóa API.",
+  "register": "Đăng ký",
+  "confirmEmail": "Xác nhận email",
+  "buy": "Mua thêm lượt",
+  "useEzcv": "Dùng AI của EzCV",
+  "usesOne": "Mỗi lần dùng 1 lượt.",
+  "dataNotice": "Khi bạn dùng AI của EzCV, nội dung CV trong yêu cầu được gửi đến Gemini của Google để xử lý.",
+  "dataNoticeClose": "Đã hiểu",
+  "errors": {
+    "registrationRequired": "Đăng ký để dùng AI của EzCV.",
+    "emailNotVerified": "Xác nhận email để dùng AI của EzCV.",
+    "notConfigured": "AI của EzCV không dùng được ở đây. Hãy chọn AI khác.",
+    "pausedToday": "AI của EzCV đang tạm nghỉ với tài khoản của bạn và hoạt động lại lúc {time}.",
+    "pausedForNow": "AI của EzCV đang tạm nghỉ. Hãy thử lại sau hoặc chọn AI khác.",
+    "budgetReached": "AI của EzCV đang tạm nghỉ và hoạt động lại lúc {time}. Trong lúc đó bạn có thể chọn AI khác.",
+    "creditsExhausted": "Bạn đã hết lượt dùng AI của EzCV.",
+    "freePaused": "Lượt miễn phí đang tạm nghỉ và dùng lại được từ {time}.",
+    "busy": "AI của EzCV đang bận. Hãy thử lại sau giây lát.",
+    "keyRequired": "AI bạn chọn cần khóa API của bạn. Khóa không được lưu nên cần nhập lại mỗi khi tải lại trang.",
+    "inputTooLarge": "Nội dung gửi đi quá dài. Hãy rút ngắn rồi gửi lại.",
+    "failed": "AI chưa trả lời được. Hãy thử lại.",
+    "ownAiFailed": "AI bạn chọn không trả lời được. Hãy kiểm tra khóa API và cài đặt, hoặc chọn AI khác.",
+    "tooFast": "Có quá nhiều yêu cầu trong thời gian ngắn. Hãy đợi một phút rồi thử lại.",
+    "sessionEnded": "Phiên đăng nhập đã hết. Hãy đăng nhập lại rồi thử lại.",
+    "unsafeAddress": "Không dùng được địa chỉ máy chủ này. Hãy kiểm tra lại trong cài đặt AI.",
+    "offline": "Không kết nối được. Hãy kiểm tra mạng rồi thử lại.",
+    "timeout": "AI trả lời quá lâu nên EzCV đã ngừng chờ. Hãy thử lại.",
+    "general": "Chưa gửi được. Hãy thử lại sau.",
+    "canSendNow": "Bạn gửi lại được rồi."
+  },
+  "outcome": {
+    "spent": "Lượt này đã được tính.",
+    "returned": "Lượt này đã được trả lại cho bạn.",
+    "none": "Bạn không bị trừ lượt nào.",
+    "checking": "Đang kiểm tra lại số lượt của bạn.",
+    "unknown": "Chưa rõ lượt này có được tính hay không. Số lượt còn lại sẽ tự cập nhật.",
+    "kept": "Số lượt của bạn vẫn giữ nguyên.",
+    "updated": "Số lượt còn lại đã được cập nhật."
+  },
+  "notices": {
+    "answerCut": "Câu trả lời dài quá giới hạn nên thiếu phần cuối. Hãy hỏi tiếp nếu bạn cần.",
+    "inputShortened": "Nội dung gửi đi dài quá giới hạn nên AI chưa đọc được hết, ví dụ tin tuyển dụng, tệp đính kèm hoặc các tin nhắn cũ."
+  }
+}

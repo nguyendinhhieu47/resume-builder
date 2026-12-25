@@ -1,0 +1,51 @@
+{
+  "left": "{count, plural, =0 {No credits left} one {# credit left} other {# credits left}}",
+  "nextFree": "The next request uses a free credit",
+  "nextPaid": "The next request uses a credit you bought",
+  "noKeyNeeded": "No API key needed",
+  "freeResting": "{count, plural, one {# free credit works} other {# free credits work}} again from {time}",
+  "invite": "Sign up to get {count} free credits",
+  "inviteText": "Edits and reviews your CV and writes cover letters, no API key needed.",
+  "register": "Sign up",
+  "confirmEmail": "Confirm email",
+  "buy": "Buy more credits",
+  "useEzcv": "Use EzCV AI",
+  "usesOne": "Each request uses 1 credit.",
+  "dataNotice": "When you use EzCV AI, the CV content in your request is sent to Google’s Gemini to be processed.",
+  "dataNoticeClose": "Got it",
+  "errors": {
+    "registrationRequired": "Sign up to use EzCV AI.",
+    "emailNotVerified": "Confirm your email address to use EzCV AI.",
+    "notConfigured": "EzCV AI is not available here. Choose another AI.",
+    "pausedToday": "EzCV AI is paused for your account and works again on {time}.",
+    "pausedForNow": "EzCV AI is paused. Try again later or choose another AI.",
+    "budgetReached": "EzCV AI is paused and works again on {time}. You can choose another AI until then.",
+    "creditsExhausted": "You have no credits left for EzCV AI.",
+    "freePaused": "Free credits are paused and work again from {time}.",
+    "busy": "EzCV AI is busy. Try again in a moment.",
+    "keyRequired": "The AI you chose needs your API key. The key is not saved, so it has to be entered again after each reload.",
+    "inputTooLarge": "That is too long to send. Shorten it and send it again.",
+    "failed": "The AI could not answer. Try again.",
+    "ownAiFailed": "The AI you chose could not answer. Check the API key and settings, or choose another AI.",
+    "tooFast": "Too many requests in a short time. Wait a minute and try again.",
+    "sessionEnded": "Your session has ended. Sign in again and retry.",
+    "unsafeAddress": "This server address cannot be used. Check it in the AI settings.",
+    "offline": "Could not connect. Check your network and try again.",
+    "timeout": "The AI took too long, so EzCV stopped waiting. Try again.",
+    "general": "Could not send it. Try again later.",
+    "canSendNow": "You can send it again now."
+  },
+  "outcome": {
+    "spent": "This credit was used.",
+    "returned": "This credit has been returned to you.",
+    "none": "No credit was used.",
+    "checking": "Checking your credits.",
+    "unknown": "It is not clear whether this credit was used. The number left will update by itself.",
+    "kept": "Your credits stay as they are.",
+    "updated": "The number of credits left is up to date."
+  },
+  "notices": {
+    "answerCut": "The answer reached its length limit, so the end is missing. Ask for the rest if you need it.",
+    "inputShortened": "What was sent is over the length limit, so the AI did not read all of it, such as the job post, attached files or earlier messages."
+  }
+}

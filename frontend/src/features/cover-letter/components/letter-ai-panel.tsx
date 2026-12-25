@@ -7,6 +7,8 @@ import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Shape } from '@/components/shape';
 import { TextField } from '@/components/text-field';
+import { AiNotices, CreditBadge } from '@/features/ai-credits';
+import { ProviderPicker } from '@/features/ai-provider-picker';
 
 import type { LetterActions } from '../hooks/use-letter-actions';
 import styles from './letter-ai-panel.module.css';
@@ -20,6 +22,10 @@ interface LetterAiPanelProps {
 /** Writes a new draft of the letter, from the job post if there is one. */
 export function LetterAiPanel({ jobDescription, onJobDescriptionChange, actions }: LetterAiPanelProps) {
   const t = useTranslations('workspace.coverLetter');
+  const tCredits = useTranslations('credits');
+  const { choice, failure } = actions;
+  const { overview } = choice.credits;
+  const isEzcv = choice.settings.provider === 'ezcv';
 
   return (
     <div className={styles.panel}>
@@ -37,6 +43,11 @@ export function LetterAiPanel({ jobDescription, onJobDescriptionChange, actions 
         value={jobDescription}
         onChange={onJobDescriptionChange}
       />
+      <div className={styles.choice}>
+        <ProviderPicker choice={choice} />
+        {isEzcv ? <CreditBadge overview={overview} /> : null}
+      </div>
+      <AiNotices choice={choice} failure={failure} />
       <Button
         icon={<Sparkles />}
         isLoading={actions.isDrafting}
@@ -47,6 +58,7 @@ export function LetterAiPanel({ jobDescription, onJobDescriptionChange, actions 
       <p className={styles.hint}>
         <Info aria-hidden="true" />
         {t('aiHint')}
+        {isEzcv && !overview?.unlimited ? ` ${tCredits('usesOne')}` : null}
       </p>
       {actions.restoreReplaced ? (
         <Button variant="tonal" icon={<Undo2 />} onPress={actions.restoreReplaced}>

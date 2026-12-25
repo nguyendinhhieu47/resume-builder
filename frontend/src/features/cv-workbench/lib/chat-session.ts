@@ -5,11 +5,12 @@
  */
 
 import type { AiChatAttachment, AiChatEvent, AiProvider } from '../../../contracts/ai.contract.ts';
+import type { AiFailure, CreditOutcome } from '@/features/ai-credits';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
 import { registerWorkspaceCleanupHook } from '../../../lib/workspace/storage.ts';
 import type { ChatProposal } from './ai-proposal.ts';
-import { loadChat, removeChat, saveChat, type ChatMessage } from './chat-history-store.ts';
-import { ChatFailure, type ChatNotice } from './chat-stream.ts';
+import { loadChat, removeChat, saveChat, type AnswerNotice, type ChatMessage } from './chat-history-store.ts';
+import { ChatRefusal, type ChatNotice } from './chat-stream.ts';
 import { createChatTurns } from './chat-turns.ts';
 import { createDeltaBuffer, type DeltaBuffer } from './delta-buffer.ts';
 import { withProposal } from './with-proposal.ts';
@@ -29,6 +30,8 @@ export interface ChatState {
   /** What is typed and attached but not sent. */
   draft: string;
   attachments: AiChatAttachment[];
+  /** Why the last question came back to the composer. */
+  refusal: AiFailure | null;
 }
 
 export interface ReplyRequest {
@@ -39,12 +42,16 @@ export interface ReplyRequest {
 export interface Question {
   text: string;
   attachments: AiChatAttachment[];
-  provider?: AiProvider;
+  /** Read while the reply comes in: which AI it is may be settled only when the question is sent. */
+  readonly provider?: AiProvider;
   openReply: (request: ReplyRequest) => AsyncIterable<AiChatEvent>;
+  /** Looks up what became of the credit when the reply ended without saying so; undefined without credits. */
+  findCredit?: (hasContent: boolean) => Promise<CreditOutcome> | undefined;
 }
 
 const EMPTY: ChatState = {
   messages: [], isRunning: false, tool: null, settledId: null, applying: [], draft: '', attachments: [],
+  refusal: null,
 };
 
 const sessions = new Map<string, ChatSession>();
@@ -55,6 +62,8 @@ let sequence = 0;
 const newId = (prefix: string) => `${prefix}-${Date.now().toString(36)}-${(sequence += 1)}`;
 
 /** Files are named in the chat; their text went with the question and would fill the storage. */
+const hasContent = ({ text, proposals }: ChatMessage) => text !== '' || Boolean(proposals?.length);
+
 const nameOnly = ({ id, name, size }: AiChatAttachment): AiChatAttachment => ({ id, name, size });
 
 export class ChatSession {
@@ -62,8 +71,9 @@ export class ChatSession {
   private state: ChatState;
   private isStored = true;
   private isDropped = false;
-  /** The reply that is coming in. */
+  /** The reply that is coming in, and what it answers. */
   private runningId: string | null = null;
+  private question: Question | null = null;
   private readonly turns = createChatTurns();
   private buffer: DeltaBuffer | null = null;
 
@@ -108,7 +118,8 @@ export class ChatSession {
   }
 
   /** Resolves to false when the question was not sent: it was empty, or a reply is still running. */
-  async ask({ text, attachments, provider, openReply }: Question): Promise<boolean> {
+  async ask(asked: Question): Promise<boolean> {
+    const { text, attachments, openReply } = asked;
     const content = text.trim();
     if ((!content && attachments.length === 0) || this.turns.isRunning() || this.isDropped) return false;
     this.refresh();
@@ -125,8 +136,10 @@ export class ChatSession {
     const buffer = createDeltaBuffer((delta) => this.patchMessage(id, (m) => ({ ...m, text: m.text + delta })));
     this.buffer = buffer;
     this.runningId = id;
+    this.question = asked;
     const reply: ChatMessage = { id, role: 'assistant', text: '', createdAt: now };
-    this.update({ messages: [...this.state.messages, question, reply], isRunning: true, tool: null, settledId: null });
+    this.update({
+      messages: [...this.state.messages, question, reply], isRunning: true, tool: null, settledId: null, refusal: null });
 
     let notice: ChatNotice | undefined = 'cut'; // Until the answer says that it is complete.
     try {
@@ -134,13 +147,17 @@ export class ChatSession {
         if (turn.signal.aborted) break;
         if (event.type === 'done') notice = undefined;
         if (event.type === 'error') {
-          notice = !provider || provider === 'builtin' ? 'failed' : 'provider';
+          notice = this.noticeOfError(id, asked.provider);
           break;
         }
-        this.handle(event, id, buffer, provider);
+        this.handle(event, id, buffer, asked.provider);
       }
     } catch (error) {
-      notice = error instanceof ChatFailure ? error.notice : 'failed';
+      if (error instanceof ChatRefusal) {
+        if (this.turns.finish(turn)) this.takeBack([question.id, id], asked, error.failure);
+        return true;
+      }
+      notice = this.noticeOfError(id, 'builtin');
     }
     if (!turn.signal.aborted) buffer.flushNow();
     // A stopped turn was settled and stored when it was stopped; the next one may be running.
@@ -148,13 +165,44 @@ export class ChatSession {
     return true;
   }
 
+  private message = (id: string) => this.state.messages.find((m) => m.id === id);
+
+  /** Only the person's own AI has settings of theirs to look at. */
+  private noticeOfError(id: string, provider?: AiProvider): ChatNotice {
+    this.buffer?.flushNow();
+    if (provider && provider !== 'builtin' && provider !== 'ezcv') return 'provider';
+    return this.message(id)?.text ? 'cut' : 'failed';
+  }
+
+  /** The question goes back to where it was typed, before anything written since. */
+  private takeBack(ids: string[], { text, attachments }: Question, refusal: AiFailure): void {
+    this.buffer = null;
+    this.runningId = null;
+    this.question = null;
+    this.setMessages(this.state.messages.filter((m) => !ids.includes(m.id)));
+    const { draft, attachments: added } = this.state;
+    this.update({
+      isRunning: false,
+      tool: null,
+      refusal,
+      // Asked again as it stands there already, from a suggestion for one.
+      draft: draft.includes(text) ? draft : [text, draft].filter((words) => words.trim()).join('\n'),
+      attachments: [...attachments, ...added],
+    });
+  }
+
   private handle(event: AiChatEvent, id: string, buffer: DeltaBuffer, asked?: AiProvider): void {
     if (event.type === 'delta') buffer.push(event.delta ?? '');
     else buffer.flushNow();
     if (event.provider === 'builtin' && asked && asked !== 'builtin') {
-      const message = this.state.messages.find((m) => m.id === id);
+      const message = this.message(id);
       if (message && !message.insteadOf) this.patchMessage(id, (m) => ({ ...m, insteadOf: asked }));
     }
+    if (event.type === 'credit' && event.outcome) {
+      const { outcome } = event;
+      this.patchMessage(id, (m) => ({ ...m, credit: outcome }));
+    }
+    if (event.type === 'notice') this.addNotice(id, event.code);
     if (event.type === 'tool_start' && event.toolName) {
       const { toolName } = event;
       this.patchMessage(id, (m) => ({ ...m, toolSteps: [...new Set([...(m.toolSteps ?? []), toolName])] }));
@@ -169,11 +217,24 @@ export class ChatSession {
     }
   }
 
+  private addNotice(id: string, code?: string): void {
+    if (code !== 'ANSWER_CUT' && code !== 'INPUT_SHORTENED') return;
+    // The same chat is as long at the next question; once is enough.
+    const isKnown = (m: ChatMessage) => m.notices?.includes(code) && (code === 'INPUT_SHORTENED' || m.id === id);
+    if (this.state.messages.some(isKnown)) return;
+    this.patchMessage(id, (m) => ({ ...m, notices: [...(m.notices ?? []), code satisfies AnswerNotice] }));
+  }
+
   private settle(id: string, notice?: ChatNotice): void {
+    const message = this.message(id);
+    const credit = notice && message && !message.credit ? this.question?.findCredit?.(hasContent(message)) : undefined;
     this.buffer = null;
     this.runningId = null;
-    this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true } : m), true);
+    this.question = null;
+    const checking = credit && ({ credit: 'checking' } as const);
+    this.patchMessage(id, (m) => (notice ? { ...m, notice, stopped: true, ...checking } : m), true);
     this.update({ isRunning: false, tool: null, settledId: id });
+    void credit?.then((outcome) => this.patchMessage(id, (m) => ({ ...m, credit: outcome }), true));
   }
 
   stop(): void {
@@ -188,7 +249,7 @@ export class ChatSession {
     this.stop();
     const { messages } = this.state;
     this.setMessages([]);
-    this.update({ settledId: null });
+    this.update({ settledId: null, refusal: null });
     return () => this.edit((now) => {
       const missing = messages.filter(({ id }) => !now.some((m) => m.id === id));
       return missing.length > 0 ? [...missing, ...now] : now;
@@ -204,6 +265,7 @@ export class ChatSession {
     this.turns.stop();
     this.buffer = null;
     this.runningId = null;
+    this.question = null;
     this.state = EMPTY;
   }
 

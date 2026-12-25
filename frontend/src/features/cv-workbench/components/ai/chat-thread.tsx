@@ -23,6 +23,7 @@ export interface ChatThreadProps {
 /** Tells screen readers about a reply once it is complete, not at every piece of it. */
 function Announcer({ chat }: { chat: AiAssistant['chat'] }) {
   const t = useTranslations('workbench.ai');
+  const tCredits = useTranslations('credits');
   const reply = chat.settledId ? chat.messages.find((m) => m.id === chat.settledId) : undefined;
   const words = reply
     ? parseMessage(reply.text).map((line) => line.parts.map((part) => part.text).join('')).join('\n')
@@ -33,6 +34,8 @@ function Announcer({ chat }: { chat: AiAssistant['chat'] }) {
       {chat.isRunning ? t('statusThinking') : null}
       {reply ? `${t('fromAi')} ${words}` : null}
       {reply?.notice ? ` ${t(`notice.${reply.notice}`)}` : null}
+      {reply?.notice && reply.credit ? ` ${tCredits(`outcome.${reply.credit}`)}` : null}
+      {reply?.notices?.map((code) => ` ${tCredits(code === 'ANSWER_CUT' ? 'notices.answerCut' : 'notices.inputShortened')}`)}
       {count > 0 ? ` ${t('announceProposals', { count })}` : null}
     </div>
   );

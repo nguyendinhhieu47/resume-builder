@@ -5,7 +5,7 @@
 
 import { z } from 'zod';
 
-export const AiProviderSchema = z.enum(['builtin', 'openai', 'gemini', 'ollama']);
+export const AiProviderSchema = z.enum(['ezcv', 'builtin', 'openai', 'gemini', 'ollama']);
 
 export const AiActionTypeSchema = z.enum([
   'improve_bullet',
@@ -26,10 +26,15 @@ export const AiAssistRequestSchema = z.object({
   baseUrl: z.string().optional(),
 });
 
+/** What became of the credit that a request to EzCV AI took. */
+export const AiCreditSchema = z.enum(['spent', 'returned']);
+
 export const AiAssistResponseSchema = z.object({
   result: z.string(),
   variants: z.array(z.string()).optional(),
   provider: z.string(),
+  credit: AiCreditSchema.optional(),
+  notices: z.array(z.string()).optional(),
 });
 
 export const AiChatAttachmentSchema = z.object({
@@ -86,13 +91,17 @@ export const AiChatMessageSchema = z.object({
 });
 
 export const AiChatEventSchema = z.object({
-  type: z.enum(['status', 'tool_start', 'tool_done', 'delta', 'proposal', 'done', 'error']),
+  type: z.enum(['status', 'tool_start', 'tool_done', 'delta', 'proposal', 'notice', 'credit', 'done', 'error']),
   message: z.string().optional(),
   toolName: z.string().optional(),
   delta: z.string().optional(),
   proposal: AiProposedChangeSchema.optional(),
   provider: z.string().optional(),
   error: z.string().optional(),
+  /** Of a `notice` (`ANSWER_CUT`, `INPUT_SHORTENED`) or an `error`. */
+  code: z.string().optional(),
+  /** Of a `credit`. */
+  outcome: AiCreditSchema.optional(),
 });
 
 export const AiReviewIssueSchema = z.object({
@@ -124,8 +133,11 @@ export const AiReviewResponseSchema = z.object({
   strengths: z.array(z.string()),
   issues: z.array(AiReviewIssueSchema),
   ats: AiReviewAtsSchema,
+  credit: AiCreditSchema.optional(),
+  notices: z.array(z.string()).optional(),
 });
 
+export type AiCredit = z.infer<typeof AiCreditSchema>;
 export type AiProvider = z.infer<typeof AiProviderSchema>;
 export type AiActionType = z.infer<typeof AiActionTypeSchema>;
 export type AiAssistRequest = z.infer<typeof AiAssistRequestSchema>;

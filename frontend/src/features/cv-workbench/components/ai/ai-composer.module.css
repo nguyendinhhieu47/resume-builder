@@ -55,8 +55,9 @@
 .below {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 0 12px;
+  gap: 4px 12px;
   padding-inline: 18px;
   color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-body-small-size);

@@ -4,22 +4,22 @@
  */
 
 import type { AiChatEvent } from '../../../contracts/ai.contract.ts';
+import type { AiFailure } from '@/features/ai-credits';
 
-/** Why an answer is missing or incomplete; the panel has the words (`workbench.ai.notice`). */
+/**
+ * Why an answer is missing or incomplete; the panel has the words (`workbench.ai.notice`).
+ * `offline`, `session` and `busy` are only in chats stored before refused questions went back.
+ */
 export type ChatNotice = 'stopped' | 'cut' | 'offline' | 'session' | 'busy' | 'provider' | 'failed';
 
-export class ChatFailure extends Error {
-  readonly notice: ChatNotice;
+/** The question was refused, or never reached the AI, so there is no answer to show it in. */
+export class ChatRefusal extends Error {
+  readonly failure: AiFailure;
 
-  constructor(notice: ChatNotice) {
-    super(notice);
-    this.notice = notice;
+  constructor(failure: AiFailure) {
+    super(failure.code);
+    this.failure = failure;
   }
-}
-
-export function noticeForStatus(status: number): ChatNotice {
-  if (status === 401 || status === 403) return 'session';
-  return status === 429 ? 'busy' : 'failed';
 }
 
 function* eventsIn(frame: string): Generator<AiChatEvent> {

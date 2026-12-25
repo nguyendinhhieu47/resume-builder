@@ -1,0 +1,47 @@
+.region:focus {
+  outline: none;
+}
+
+/* Takes no room, not even a gap, until there is something to say. */
+.region:empty {
+  position: absolute;
+}
+
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+  font-size: var(--md-sys-typescale-body-small-size);
+  line-height: var(--md-sys-typescale-body-small-line-height);
+}
+
+.note > svg {
+  flex: none;
+  align-self: flex-start;
+  width: 16px;
+  height: 16px;
+  margin-block: 2px;
+}
+
+/* Beside the icon; the button goes below when the text needs the width. */
+.text {
+  flex: 1 1 180px;
+  min-width: 0;
+  margin: 0;
+}
+
+.note > :last-child:not(.text) {
+  margin-inline-start: auto;
+}
+
+@media (forced-colors: active) {
+  .note {
+    border-color: CanvasText;
+  }
+}

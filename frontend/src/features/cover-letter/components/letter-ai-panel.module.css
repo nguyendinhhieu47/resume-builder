@@ -39,3 +39,10 @@
   height: 16px;
   margin-top: 2px;
 }
+
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}

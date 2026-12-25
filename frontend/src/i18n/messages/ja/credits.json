@@ -1,0 +1,51 @@
+{
+  "left": "{count, plural, =0 {残り回数なし} other {残り # 回}}",
+  "nextFree": "次は無料分を使います",
+  "nextPaid": "次は購入分を使います",
+  "noKeyNeeded": "API キーは不要",
+  "freeResting": "無料分 {count, plural, other {# 回}}は {time} から再び使えます",
+  "invite": "登録すると {count} 回無料で使えます",
+  "inviteText": "CV の修正やレビュー、カバーレターの作成に。API キーは不要です。",
+  "register": "登録する",
+  "confirmEmail": "メールアドレスを確認",
+  "buy": "回数を購入",
+  "useEzcv": "EzCV AI を使う",
+  "usesOne": "1 回のリクエストで 1 回分を使います。",
+  "dataNotice": "EzCV AI を使うと、リクエストに含まれる CV の内容が処理のため Google の Gemini に送信されます。",
+  "dataNoticeClose": "わかりました",
+  "errors": {
+    "registrationRequired": "登録すると EzCV AI を使えます。",
+    "emailNotVerified": "メールアドレスを確認すると EzCV AI を使えます。",
+    "notConfigured": "ここでは EzCV AI を使えません。別の AI を選んでください。",
+    "pausedToday": "EzCV AI はこのアカウントで一時停止中です。{time} に再開します。",
+    "pausedForNow": "EzCV AI は一時停止中です。後でもう一度試すか、別の AI を選んでください。",
+    "budgetReached": "EzCV AI は一時停止中で、{time} に再開します。それまでは別の AI を選べます。",
+    "creditsExhausted": "EzCV AI の残り回数がありません。",
+    "freePaused": "無料分は一時停止中で、{time} から再び使えます。",
+    "busy": "EzCV AI が混み合っています。少し待ってからもう一度お試しください。",
+    "keyRequired": "選んだ AI にはあなたの API キーが必要です。キーは保存されないため、再読み込みのたびに入力が必要です。",
+    "inputTooLarge": "送信する内容が長すぎます。短くしてもう一度送信してください。",
+    "failed": "AI が回答できませんでした。もう一度お試しください。",
+    "ownAiFailed": "選んだ AI が回答できませんでした。API キーと設定を確認するか、別の AI を選んでください。",
+    "tooFast": "短時間にリクエストが集中しました。1 分待ってからもう一度お試しください。",
+    "sessionEnded": "セッションが終了しました。ログインし直してからお試しください。",
+    "unsafeAddress": "このサーバーアドレスは使えません。AI の設定で確認してください。",
+    "offline": "接続できませんでした。ネットワークを確認してもう一度お試しください。",
+    "timeout": "AI の回答に時間がかかりすぎたため、待機を終了しました。もう一度お試しください。",
+    "general": "送信できませんでした。後でもう一度お試しください。",
+    "canSendNow": "もう一度送信できます。"
+  },
+  "outcome": {
+    "spent": "この 1 回分は使用済みです。",
+    "returned": "この 1 回分は返却されました。",
+    "none": "回数は減っていません。",
+    "checking": "残り回数を確認しています。",
+    "unknown": "この 1 回分が使われたかどうかは不明です。残り回数は自動で更新されます。",
+    "kept": "残り回数はそのままです。",
+    "updated": "残り回数を更新しました。"
+  },
+  "notices": {
+    "answerCut": "回答が長さの上限に達したため、最後の部分がありません。必要なら続きを質問してください。",
+    "inputShortened": "送信内容が長さの上限を超えたため、AI は求人情報、添付ファイル、以前のメッセージなどの一部を読めていません。"
+  }
+}

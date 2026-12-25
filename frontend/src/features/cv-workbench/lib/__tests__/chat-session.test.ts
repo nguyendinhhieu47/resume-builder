@@ -10,7 +10,8 @@ import {
 import { withBrowser } from '../../../../lib/workspace/__tests__/browser-env.ts';
 import { loadChat, saveChat } from '../chat-history-store.ts';
 import { chatSession, followChatId, subscribeChats, type ReplyRequest } from '../chat-session.ts';
-import { ChatFailure } from '../chat-stream.ts';
+import type { AiFailure } from '@/features/ai-credits';
+import { ChatRefusal } from '../chat-stream.ts';
 
 /** A reply that arrives piece by piece, when the test says so. */
 function stubReply() {
@@ -143,8 +144,8 @@ test('a second message waits its turn: it is not sent while a reply is running',
 test('failures leave a reason to translate, never the raw message', async () => {
   await withBrowser('', async () => {
     const cases: Array<[AiChatEvent[], unknown, string]> = [
-      [[], new ChatFailure('busy'), 'busy'],
       [[], new TypeError('sk-secret leaked'), 'failed'],
+      [[{ type: 'delta', delta: 'dở' }], new TypeError('sk-secret leaked'), 'cut'],
       [[{ type: 'error', error: 'AI provider request failed for sk-secret' }], undefined, 'provider'],
       [[{ type: 'delta', delta: 'dở' }], undefined, 'cut'],
     ];
@@ -322,5 +323,144 @@ test('files are sent with their text but not kept in the chat', async () => {
     reply.end();
     await turn;
     assert.deepEqual(loadChat('files')[0].attachments, [{ id: 'f1', name: 'jd.txt', size: 3 }]);
+  });
+});
+
+const refusal = (code: string): AiFailure => ({ code, resumesAt: null, credit: 'none', seen: null });
+const later = () => new Promise((resolve) => setTimeout(resolve, 30));
+
+test('a question refused before it starts goes back to the composer with its files', async () => {
+  await withBrowser('', async () => {
+    saveChat('refused', [{ id: 'm1', role: 'user', text: 'cũ' }]);
+    const session = chatSession('refused');
+    const file = { id: 'f1', name: 'jd.txt', size: 3, content: 'abc' };
+    const reply = stubReply();
+    const turn = session.ask({ text: 'viết lại giúp mình', attachments: [file], openReply: reply.open });
+    session.update({ draft: 'và ngắn hơn', attachments: [{ id: 'f2', name: 'b.txt', size: 1, content: 'b' }] });
+    reply.end(new ChatRefusal(refusal('CREDITS_EXHAUSTED')));
+    await turn;
+    const state = session.getState();
+    assert.deepEqual(shown('refused'), ['cũ']);
+    assert.deepEqual(texts('refused'), ['cũ']);
+    // What was typed while waiting is kept, after it.
+    assert.equal(state.draft, 'viết lại giúp mình\nvà ngắn hơn');
+    assert.deepEqual(state.attachments.map(({ id, content }) => [id, content]), [['f1', 'abc'], ['f2', 'b']]);
+    assert.deepEqual([state.refusal?.code, state.isRunning, state.settledId], ['CREDITS_EXHAUSTED', false, null]);
+
+    // The same question refused again is not written twice.
+    const again = stubReply();
+    const second = session.ask({ text: 'viết lại giúp mình\nvà ngắn hơn', attachments: [], openReply: again.open });
+    assert.equal(session.getState().refusal, null);
+    again.end(new ChatRefusal(refusal('AI_BUSY')));
+    await second;
+    assert.equal(session.getState().draft, 'viết lại giúp mình\nvà ngắn hơn');
+    session.clear();
+    assert.equal(session.getState().refusal, null);
+  });
+});
+
+test('a question stopped or cleared before its refusal does not come back', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const session = chatSession('refused-late');
+    const turn = session.ask({ text: 'hỏi', attachments: [], openReply: reply.open });
+    session.stop();
+    reply.end(new ChatRefusal(refusal('AI_BUSY')));
+    await turn;
+    assert.deepEqual([session.getState().draft, session.getState().refusal], ['', null]);
+    assert.deepEqual(shown('refused-late'), ['hỏi', '']);
+  });
+});
+
+test('an answer that failed says what the server did with the credit', async () => {
+  await withBrowser('', async () => {
+    const cases: Array<[AiChatEvent[], string, string | undefined]> = [
+      [[{ type: 'credit', outcome: 'returned' }, { type: 'error', code: 'AI_FAILED' }], 'failed', 'returned'],
+      [[{ type: 'delta', delta: 'dở' }, { type: 'credit', outcome: 'spent' }, { type: 'error', code: 'AI_FAILED' }], 'cut', 'spent'],
+    ];
+    for (const [index, [events, notice, credit]] of cases.entries()) {
+      const key = `credit-${index}`;
+      const reply = stubReply();
+      let asked = 0;
+      const turn = chatSession(key).ask({
+        text: 'hỏi', attachments: [], provider: 'ezcv', openReply: reply.open,
+        findCredit: () => { asked += 1; return Promise.resolve('unknown'); },
+      });
+      reply.send(...events);
+      reply.end();
+      await turn;
+      const message = loadChat(key)[1];
+      assert.deepEqual([message.notice, message.credit, asked], [notice, credit, 0]);
+    }
+  });
+});
+
+test('after Stop the credit is looked up, and an open question is not kept as one', async () => {
+  await withBrowser('', async () => {
+    const reply = stubReply();
+    const session = chatSession('stop-credit');
+    let found: (outcome: 'spent') => void = () => {};
+    let hadContent: boolean | undefined;
+    const turn = session.ask({
+      text: 'hỏi', attachments: [], provider: 'ezcv', openReply: reply.open,
+      findCredit: (hasContent) => {
+        hadContent = hasContent;
+        return new Promise((resolve) => (found = resolve));
+      },
+    });
+    reply.send({ type: 'delta', delta: 'một nửa' });
+    await later();
+    session.stop();
+    await turn;
+    assert.equal(hadContent, true);
+    assert.equal(session.getState().messages[1].credit, 'checking');
+    // Should the page be reloaded now, nobody is checking any more.
+    assert.equal(loadChat('stop-credit')[1].credit, 'unknown');
+    found('spent');
+    await later();
+    assert.equal(session.getState().messages[1].credit, 'spent');
+    assert.equal(loadChat('stop-credit')[1].credit, 'spent');
+  });
+});
+
+test('an AI without credits says nothing about them, and a complete answer looks nothing up', async () => {
+  await withBrowser('', async () => {
+    const stopped = stubReply();
+    const session = chatSession('no-credit');
+    const turn = session.ask({ text: 'hỏi', attachments: [], provider: 'openai', openReply: stopped.open, findCredit: () => undefined });
+    session.stop();
+    await turn;
+    assert.ok(!('credit' in session.getState().messages[1]));
+
+    const done = stubReply();
+    let asked = 0;
+    const next = session.ask({
+      text: 'hỏi', attachments: [], provider: 'ezcv', openReply: done.open,
+      findCredit: () => { asked += 1; return undefined; },
+    });
+    done.send({ type: 'delta', delta: 'đáp' }, { type: 'credit', outcome: 'spent' }, { type: 'done' });
+    done.end();
+    await next;
+    assert.equal(asked, 0);
+  });
+});
+
+test('a shortened question is mentioned once per chat, a cut answer every time', async () => {
+  await withBrowser('', async () => {
+    const session = chatSession('notices');
+    for (let turnNumber = 0; turnNumber < 2; turnNumber += 1) {
+      const reply = stubReply();
+      const turn = session.ask({ text: 'hỏi', attachments: [], provider: 'ezcv', openReply: reply.open });
+      reply.send(
+        { type: 'delta', delta: 'đáp' },
+        { type: 'notice', code: 'INPUT_SHORTENED' },
+        { type: 'notice', code: 'ANSWER_CUT' },
+        { type: 'done' },
+      );
+      reply.end();
+      await turn;
+    }
+    const notices = loadChat('notices').filter((m) => m.role === 'assistant').map((m) => m.notices);
+    assert.deepEqual(notices, [['INPUT_SHORTENED', 'ANSWER_CUT'], ['ANSWER_CUT']]);
   });
 });

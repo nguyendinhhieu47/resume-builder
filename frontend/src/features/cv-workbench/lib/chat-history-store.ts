@@ -6,6 +6,7 @@
  */
 
 import type { AiChatMessage, AiProvider } from '@/contracts/ai.contract';
+import type { CreditOutcome } from '@/features/ai-credits';
 import { resolveMigratedDocumentId } from '../../../lib/workspace/document-moves.ts';
 import { readScopedJson, WORKSPACE_KEYS, writeScopedJson } from '../../../lib/workspace/storage.ts';
 import type { ChatProposal } from './ai-proposal.ts';
@@ -20,14 +21,22 @@ export interface ChatMessage extends AiChatMessage {
   notice?: ChatNotice;
   /** The provider that was asked, when the built-in rules answered in its place. */
   insteadOf?: AiProvider;
+  /** What became of the credit it took, as far as is known. */
+  credit?: CreditOutcome;
+  /** What the server had to leave out. */
+  notices?: AnswerNotice[];
 }
+
+export type AnswerNotice = 'ANSWER_CUT' | 'INPUT_SHORTENED';
 
 type ChatMap = Record<string, ChatMessage[]>;
 const readMap = () => readScopedJson<ChatMap>(WORKSPACE_KEYS.aiChatHistory, {});
 
 export function loadChat(docKey: string): ChatMessage[] {
   const chat = readMap()[resolveMigratedDocumentId(docKey)];
-  return Array.isArray(chat) ? chat : [];
+  if (!Array.isArray(chat)) return [];
+  // Whoever was checking left with the page.
+  return chat.map((message) => (message.credit === 'checking' ? { ...message, credit: 'unknown' } : message));
 }
 
 /** A proposal's record can hold the only copy of what the CV said before; a dismissed one is done with. */

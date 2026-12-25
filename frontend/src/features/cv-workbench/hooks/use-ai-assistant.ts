@@ -6,20 +6,14 @@
 
 'use client';
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { snackbars } from '@/components/snackbar';
 import type { AiChatAttachment } from '@/contracts/ai.contract';
+import { useAiChoice, type AiChoice } from '@/features/ai-credits';
 
-import { requestSettings } from '../lib/ai-settings';
-import {
-  defaultAiSettings,
-  getAiSettings,
-  subscribeAiSettings,
-  updateAiSettings,
-} from '../lib/ai-settings-store';
-import { openChatReply } from '../lib/chat-request';
+import { chatQuestion } from '../lib/chat-request';
 import { chatSession, emptyChatState, followChatId, subscribeChats } from '../lib/chat-session';
 import { useAiProposals } from './use-ai-proposals';
 import type { UseCvBuilderReturn } from './use-cv-builder';
@@ -47,7 +41,18 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
 
   const getChat = useCallback(() => chatSession(docKey).getState(), [docKey]);
   const chat = useSyncExternalStore(subscribeChats, getChat, emptyChatState);
-  const settings = useSyncExternalStore(subscribeAiSettings, getAiSettings, defaultAiSettings);
+  const base = useAiChoice();
+  const choice = useMemo<AiChoice>(
+    () => ({
+      ...base,
+      change(change) {
+        base.change(change);
+        // Another AI has not refused anything.
+        if ('provider' in change) chatSession(docKey).update({ refusal: null });
+      },
+    }),
+    [base, docKey],
+  );
   const proposals = useAiProposals(builder, docKey);
 
   // Read when a question is sent, which can be before the next render.
@@ -82,15 +87,8 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
   const sendMessage = useCallback(
     (text: string, attachments: AiChatAttachment[] = []) => {
       const { builder: open, locale: language } = latest.current;
-      const choice = requestSettings(getAiSettings());
-      const context = questionContext(open);
-      return chatSession(docKey).ask({
-        text,
-        attachments,
-        provider: choice.provider,
-        openReply: ({ history, signal }) =>
-          openChatReply({ ...context, ...choice, locale: language, messages: history, attachments }, signal),
-      });
+      const context = { ...questionContext(open), locale: language };
+      return chatSession(docKey).ask(chatQuestion({ text, attachments, context }));
     },
     [docKey],
   );
@@ -130,8 +128,7 @@ export function useAiAssistant(builder: UseCvBuilderReturn) {
 
   return {
     chat,
-    settings,
-    updateSettings: updateAiSettings,
+    choice,
     setDraft,
     addAttachments,
     removeAttachment,
