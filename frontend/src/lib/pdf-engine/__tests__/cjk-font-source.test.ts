@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { afterEach, test } from 'node:test';
 
-import { createCjkFontLoader, resolveCjkPackAlias, type FontSource } from '../cjk-font-source.ts';
+import { createCjkFontLoader, isCjkFontFile, type CjkFontFile, type FontSource } from '../cjk-font-source.ts';
 
 const FONT = new Uint8Array([0, 1, 0, 0, 7]);
 const SOURCE: FontSource = {
@@ -10,7 +10,7 @@ const SOURCE: FontSource = {
   sha256: createHash('sha256').update(FONT).digest('hex'),
 };
 const loader = (timeoutMs?: number) =>
-  createCjkFontLoader({ 'cjk-sc': SOURCE, 'cjk-tc': SOURCE, 'cjk-jp': SOURCE, 'cjk-kr': SOURCE }, timeoutMs);
+  createCjkFontLoader(new Proxy({} as Record<CjkFontFile, FontSource>, { get: () => SOURCE }), timeoutMs);
 
 const realFetch = globalThis.fetch;
 afterEach(() => void (globalThis.fetch = realFetch));
@@ -61,8 +61,9 @@ test('a failure is not kept', async () => {
   assert.deepEqual(new Uint8Array(await load('cjk-kr')), FONT);
 });
 
-test('only the known packs have a font', () => {
-  assert.equal(resolveCjkPackAlias('cjk-tc-bold'), 'cjk-tc');
-  assert.equal(resolveCjkPackAlias('__proto__'), null);
-  assert.equal(resolveCjkPackAlias('cjk'), null);
+test('only the known files are fonts', () => {
+  assert.ok(isCjkFontFile('cjk-tc'));
+  assert.ok(isCjkFontFile('cjk-tc-bold'));
+  assert.ok(!isCjkFontFile('__proto__'));
+  assert.ok(!isCjkFontFile('cjk'));
 });

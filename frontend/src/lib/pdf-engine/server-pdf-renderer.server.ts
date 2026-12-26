@@ -101,17 +101,15 @@ async function resolveServerPdfFonts(
     }))
   );
 
+  const cjkUri = async (file: Parameters<typeof loadCjkFontBuffer>[0]) =>
+    `data:font/ttf;base64,${Buffer.from(await loadCjkFontBuffer(file)).toString('base64')}`;
   const cjkFontsPromise: Promise<{ family: string; fonts: FontRegistration[] } | null> =
     cjkPack
-      ? loadCjkFontBuffer(cjkPack)
-          .then((buf) => {
-            const family = CJK_PACK_FAMILIES[cjkPack];
-            const src = `data:font/ttf;base64,${Buffer.from(buf).toString('base64')}`;
-            return {
-              family,
-              fonts: cjkRegistrations(cjkPack, src),
-            };
-          })
+      ? Promise.all([cjkUri(cjkPack), cjkUri(`${cjkPack}-bold`).catch(() => null)])
+          .then(([regular, bold]) => ({
+            family: CJK_PACK_FAMILIES[cjkPack],
+            fonts: cjkRegistrations(cjkPack, regular, bold ?? regular),
+          }))
           .catch(() => null)
       : Promise.resolve(null);
 

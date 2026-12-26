@@ -69,8 +69,8 @@ flowchart TD
     Doc["2. CV Document Language (designConfig.documentLanguage)"] -->|"auto (theo UI) hoặc chọn cố định"| Labels["Đổi tiêu đề mục PDF, 'Hiện tại', trình độ ngoại ngữ, mẫu CV khởi tạo"]
     Labels --> Check{"Tài liệu là CJK hoặc nội dung có ký tự Han/Kana/Hangul?"}
     Check -->|"Không"| Latin["Chỉ dùng font Liberation Serif/Sans & JetBrains Mono local (/fonts/*.ttf)"]
-    Check -->|"Có"| CJK["Gọi lazy /api/fonts/cjk-{sc,tc,jp,kr}?v=2"]
-    CJK --> Cache["Cache RAM trên Next.js Server + CacheStorage trình duyệt (ezcv-cjk-fonts-v2)"]
+    Check -->|"Có"| CJK["Gọi lazy /api/fonts/cjk-{sc,tc,jp,kr} và bản -bold, ?v=3"]
+    CJK --> Cache["Cache RAM trên Next.js Server + CacheStorage trình duyệt (ezcv-cjk-fonts-v3)"]
     Cache --> Subset["Forme WASM subset font thành PDF (~25–35 KB) giữ nguyên dấu tiếng Việt + glyph CJK"]
 ```
 

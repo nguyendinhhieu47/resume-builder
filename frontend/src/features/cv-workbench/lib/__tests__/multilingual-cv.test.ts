@@ -6,7 +6,7 @@ import {
   keepContactItemTogether,
   packContactLines,
 } from '../../../../lib/pdf-engine/contact-layout.ts';
-import { detectCjkFontPack } from '../../../../lib/pdf-engine/forme-client.ts';
+import { combinedPdfFonts, detectCjkFontPack } from '../../../../lib/pdf-engine/forme-client.ts';
 import { getIndustryCopy, isBuiltInDefaultSectionTitle, resolveSectionHeading } from '../../../../lib/resume-presets.ts';
 import { createStarterCvForIndustry } from '../../../../lib/starter-cv.ts';
 import {
@@ -30,6 +30,16 @@ test('getDocumentPdfLabels provides localized section headings and Present label
   assert.equal(getDocumentPdfLabels('ko').present, '현재');
   assert.equal(getDocumentPdfLabels('zh-CN').present, '至今');
   assert.equal(getDocumentPdfLabels('vi').present, 'Hiện tại');
+});
+
+test('bold Chinese, Japanese and Korean text has a font of its own', () => {
+  const { fonts } = combinedPdfFonts('serif', 'cjk-jp');
+  const cjk = fonts.filter(({ family }) => family === 'EzcvCjkJp');
+  assert.deepEqual(cjk.map(({ src, fontWeight, fontStyle }) => [src, fontWeight, fontStyle]), [
+    ['/api/fonts/cjk-jp?v=3', 'normal', 'normal'],
+    ['/api/fonts/cjk-jp-bold?v=3', 'bold', 'normal'],
+    ['/api/fonts/cjk-jp?v=3', 'normal', 'italic'],
+  ]);
 });
 
 test('detectCjkFontPack lazy-selects font packs strictly for CJK documents or scripts', () => {

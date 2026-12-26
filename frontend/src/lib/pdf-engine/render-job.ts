@@ -24,8 +24,8 @@ export interface PdfResult {
 }
 
 const CJK_FONT_PATH = '/api/fonts/cjk-';
-const CJK_CACHE_NAME = 'ezcv-cjk-fonts-v2';
-const LEGACY_CJK_CACHE_NAME = 'ezcv-cjk-fonts-v1';
+const CJK_CACHE_NAME = 'ezcv-cjk-fonts-v3';
+const LEGACY_CJK_CACHE_NAMES = ['ezcv-cjk-fonts-v1', 'ezcv-cjk-fonts-v2'];
 const MIN_CJK_FONT_BYTES = 500_000;
 let purgedLegacyCache = false;
 
@@ -56,7 +56,7 @@ async function fetchFontBufferWithBrowserCache(path: string, origin: string): Pr
     try {
       if (!purgedLegacyCache) {
         purgedLegacyCache = true;
-        void caches.delete(LEGACY_CJK_CACHE_NAME).catch(() => {});
+        for (const name of LEGACY_CJK_CACHE_NAMES) void caches.delete(name).catch(() => {});
       }
       const cache = await caches.open(CJK_CACHE_NAME);
       const cachedRes = await cache.match(url);

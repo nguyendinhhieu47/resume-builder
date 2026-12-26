@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import {
+  isCjkFontFile,
   loadCjkFontBuffer,
-  resolveCjkPackAlias,
 } from '@/lib/pdf-engine/cjk-font-loader.server';
 
 export async function GET(
@@ -9,14 +9,13 @@ export async function GET(
   context: { params: Promise<{ pack: string }> }
 ) {
   const { pack } = await context.params;
-  const canonicalPack = resolveCjkPackAlias(pack);
-  if (!canonicalPack) {
+  if (!isCjkFontFile(pack)) {
     return NextResponse.json({ error: 'Unknown font pack' }, { status: 404 });
   }
 
   let bytes: ArrayBuffer;
   try {
-    bytes = await loadCjkFontBuffer(canonicalPack);
+    bytes = await loadCjkFontBuffer(pack);
   } catch (error) {
     console.error('[fonts]', error);
     return NextResponse.json({ error: 'Font unavailable' }, { status: 502 });

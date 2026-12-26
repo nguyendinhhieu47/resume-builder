@@ -60,28 +60,6 @@ export const CJK_PACK_FAMILIES: Record<CjkFontPackId, string> = {
   'cjk-kr': 'EzcvCjkKr',
 };
 
-const CJK_PACK_MAP: Record<
-  CjkFontPackId,
-  { family: string; src: string }
-> = {
-  'cjk-sc': {
-    family: 'EzcvCjkSc',
-    src: '/api/fonts/cjk-sc?v=2',
-  },
-  'cjk-tc': {
-    family: 'EzcvCjkTc',
-    src: '/api/fonts/cjk-tc?v=2',
-  },
-  'cjk-jp': {
-    family: 'EzcvCjkJp',
-    src: '/api/fonts/cjk-jp?v=2',
-  },
-  'cjk-kr': {
-    family: 'EzcvCjkKr',
-    src: '/api/fonts/cjk-kr?v=2',
-  },
-};
-
 const HANGUL_REGEX = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
 const KANA_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF]/;
 const HAN_REGEX = /[\u4E00-\u9FFF\u3400-\u4DBF]/;
@@ -109,19 +87,21 @@ export function detectCjkFontPack(
 function fontRegistrations(category: PdfFontCategory, cjkPack: CjkFontPackId | null): FontRegistration[] {
   const latin = FONT_FILE_MAP[category];
   const fonts: FontRegistration[] = latin.files.map((file) => ({ family: latin.family, ...file }));
-  return cjkPack ? [...fonts, ...cjkRegistrations(cjkPack, CJK_PACK_MAP[cjkPack].src)] : fonts;
+  if (!cjkPack) return fonts;
+  return [...fonts, ...cjkRegistrations(cjkPack, `/api/fonts/${cjkPack}?v=3`, `/api/fonts/${cjkPack}-bold?v=3`)];
 }
 
 /**
- * A pack holds one weight, and the engine takes that for bold text by itself. For italic text it
- * draws nothing unless the pack is registered for it too. Each registration costs a parse of 10 to
- * 18 MB with every page, so there are no more than these.
+ * The fonts have no italic, and the engine draws nothing for italic text unless something is
+ * registered for it; bold italic text takes the same file. Each registration costs a parse of 6 to
+ * 11 MB with every page, so there are no more than these.
  */
-export function cjkRegistrations(pack: CjkFontPackId, src: string): FontRegistration[] {
+export function cjkRegistrations(pack: CjkFontPackId, regular: string, bold: string): FontRegistration[] {
   const family = CJK_PACK_FAMILIES[pack];
   return [
-    { family, src, fontWeight: 'normal', fontStyle: 'normal' },
-    { family, src, fontWeight: 'normal', fontStyle: 'italic' },
+    { family, src: regular, fontWeight: 'normal', fontStyle: 'normal' },
+    { family, src: bold, fontWeight: 'bold', fontStyle: 'normal' },
+    { family, src: regular, fontWeight: 'normal', fontStyle: 'italic' },
   ];
 }
 
