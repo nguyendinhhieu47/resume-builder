@@ -57,7 +57,7 @@ func TestService_UserMethodsRunInUserScope(t *testing.T) {
 			return err
 		},
 		"Update": func(svc *Service, appID uuid.UUID) error {
-			_, err := svc.Update(ctx, uid, appID, domain.ApplicationPatch{ResumeID: &resumeID, Company: &company})
+			_, err := svc.Update(ctx, uid, appID, domain.ApplicationPatch{ResumeID: domain.To(&resumeID), Company: &company})
 			return err
 		},
 		"Delete": func(svc *Service, appID uuid.UUID) error { return svc.Delete(ctx, uid, appID) },

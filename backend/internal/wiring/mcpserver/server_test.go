@@ -521,6 +521,31 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 		t.Fatalf("expected patched skills applied, got %+v", verified.Skills)
 	}
 
+	// A change of the design leaves the other settings; a template that does not exist is refused.
+	changeDesign := func(args map[string]any) *mcp.CallToolResult {
+		t.Helper()
+		args["documentId"] = doc1.ID.String()
+		res, err := agentSession.CallTool(context.Background(), &mcp.CallToolParams{Name: "update_document_design", Arguments: args})
+		if err != nil {
+			t.Fatalf("update_document_design: %v", err)
+		}
+		return res
+	}
+	for _, design := range []map[string]any{{"primaryColor": "#111111"}, {"marginMm": 12}} {
+		if res := changeDesign(map[string]any{"designConfig": design}); res.IsError {
+			t.Fatalf("update_document_design(%v) = %+v", design, res.Content[0])
+		}
+	}
+	if res := changeDesign(map[string]any{"templateId": "no-such-template"}); !res.IsError {
+		t.Error("update_document_design took a template that does not exist")
+	}
+	designed, _ := docSvc.Get(context.Background(), guestID, doc1.ID)
+	var design map[string]any
+	_ = json.Unmarshal(designed.DesignConfig, &design)
+	if design["primaryColor"] != "#111111" || design["marginMm"] != 12.0 || designed.TemplateID != latestDoc.TemplateID {
+		t.Errorf("design = %s with template %s", designed.DesignConfig, designed.TemplateID)
+	}
+
 	// Verify the write tools recorded audit entries that activity polling serves.
 	sawUpdated := false
 	for _, l := range auditRepo.logs {

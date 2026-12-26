@@ -55,6 +55,8 @@ flowchart LR
    - `proxy.ts` ở tầng Edge và `dal.ts` ở Server Component đều xác thực chữ ký HMAC-SHA256 (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`) trực tiếp thay vì tin cookie JSON phía client; mật khẩu chia sẻ CV không bao giờ lưu plaintext ở Web Storage.
 2. **PDF render & khôi phục dữ liệu bằng WASM (`@formepdf/core`)**:
    - Mọi mẫu CV và Cover Letter được render bằng `@formepdf/core` (Rust/WASM) + `pdfjs-dist` ngay tại trình duyệt (với bản đồ tọa độ `PageMap` sửa inline và nhúng `forme-data.json`, chỉ gồm những gì có trên trang, để import lại).
+   - Engine và font chạy trong một Web Worker (`pdf.worker.ts`), mỗi lần một tài liệu, nên gõ chữ không bị khựng. Trình duyệt không mở được worker thì vẽ ngay trong trang như cũ.
+   - Giá trị thiết kế không được lưu nghĩa là "theo mẫu" (`design-values.ts`): trình duyệt, server và mọi thao tác sửa đều dùng một quy tắc này.
    - Ngoài ra, Next.js server có route nội bộ `/api/internal/render-pdf` (bảo vệ bằng `X-Internal-Render-Token` HMAC) dùng chung chính bộ template React + WASM đó để Go MCP (`export_document_pdf`) render và xuất file PDF trực tiếp cho AI Agent.
 3. **Ngăn chứa dữ liệu linh hoạt bằng JSONB ở Backend**:
    - Backend Go lưu `content` và `design_config` của CV dạng `JSONB` (kèm validate JSON Schema đối với MCP tools), giúp Frontend dễ bổ sung trường mới (như `documentLanguage`, `avatar`, `showAvatar`, `avatarShape`, `customSections`…) mà không phải sửa bảng SQL liên tục.

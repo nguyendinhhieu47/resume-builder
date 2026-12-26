@@ -439,3 +439,19 @@ func TestGuestQuota_CountsTheTrash(t *testing.T) {
 		t.Errorf("a registered user is limited: %v", err)
 	}
 }
+
+func TestDesignPatch_KeepsTheOtherSettings(t *testing.T) {
+	user, id := uuid.New(), uuid.New()
+	repo := &memDocRepo{docs: map[uuid.UUID]domain.Document{id: {
+		ID: id, UserID: user, TemplateID: "tech-minimal", Content: json.RawMessage(`{}`),
+		DesignConfig: json.RawMessage(`{"primaryColor":"#111111","sectionOrder":["skills"]}`),
+	}}}
+	svc := NewService(uow.Noop{}, repo, nil, stubHasher{})
+	updated, err := svc.Update(t.Context(), user, id, UpdateCommand{DesignPatch: json.RawMessage(`{"marginMm":12}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"marginMm":12,"primaryColor":"#111111","sectionOrder":["skills"]}`; string(updated.DesignConfig) != want {
+		t.Errorf("design = %s, want %s", updated.DesignConfig, want)
+	}
+}

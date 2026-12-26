@@ -6,10 +6,11 @@ import { RotateCcw } from 'lucide-react';
 import { Button } from '@/components/button';
 import { snackbars } from '@/components/snackbar';
 import type { DesignConfig } from '@/contracts/cv.contract';
+import { pinDesign } from '@/lib/pdf-engine/design-values';
 import { getTemplateSpec } from '@/lib/pdf-engine/template-specs';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
-import { isDesignDefault, ownStepKey, patchDesign, pinDesign, resetDesign, restoreDesign } from './design-changes';
+import { isDesignDefault, ownStepKey, patchDesign, resetDesign, restoreDesign } from './design-changes';
 import { DesignDocument } from './design-document';
 import type { DesignGroupProps } from './design-group';
 import { DesignLayout } from './design-layout';

@@ -17,6 +17,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/templates"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
@@ -28,25 +29,6 @@ type Dependencies struct {
 	Docs        *docapp.Service
 	Agents      agentcontract.AuditRecorder
 	PDFRenderer PDFRenderer
-}
-
-type TemplateInfo struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Columns  int    `json:"columns"`
-	AtsScore int    `json:"atsScore"`
-}
-
-var curatedTemplates = []TemplateInfo{
-	{ID: "harvard-ats-clean", Name: "Harvard ATS Standard", Category: "ats-standard", Columns: 1, AtsScore: 100},
-	{ID: "tech-minimal", Name: "Silicon Valley Minimal", Category: "engineering", Columns: 1, AtsScore: 98},
-	{ID: "terminal-noir", Name: "Terminal Noir Developer", Category: "engineering", Columns: 1, AtsScore: 97},
-	{ID: "executive-serif", Name: "Executive Leadership", Category: "executive", Columns: 1, AtsScore: 96},
-	{ID: "compact-dense", Name: "High-Density Systems", Category: "engineering", Columns: 1, AtsScore: 97},
-	{ID: "modern-split", Name: "Modern Dual-Column", Category: "modern", Columns: 2, AtsScore: 92},
-	{ID: "corporate-clean", Name: "Bronzor Corporate", Category: "modern", Columns: 2, AtsScore: 93},
-	{ID: "editorial-kicker", Name: "Smeargle Editorial", Category: "modern", Columns: 1, AtsScore: 95},
 }
 
 type DocumentSummaryDTO struct {
@@ -146,14 +128,14 @@ func registerPublicTools(s *mcp.Server) {
 
 	type templatesIn struct{}
 	type templatesOut struct {
-		Templates []TemplateInfo `json:"templates"`
+		Templates []templates.Template `json:"templates"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_templates",
-		Description: "List available Harvard ATS and engineering CV templates supported by EzCV.",
+		Description: "List the CV templates of EzCV with their column count and whether applicant tracking systems read them well (atsSafe).",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(_ context.Context, _ *mcp.CallToolRequest, _ templatesIn) (*mcp.CallToolResult, templatesOut, error) {
-		return nil, templatesOut{Templates: curatedTemplates}, nil
+		return nil, templatesOut{Templates: templates.All()}, nil
 	})
 }
 
@@ -391,6 +373,9 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		if err := domain.ValidateContent(dt, contentRaw); err != nil {
 			return nil, DocumentDTO{}, err
 		}
+		if err := templates.Check(in.TemplateID); err != nil {
+			return nil, DocumentDTO{}, err
+		}
 		designRaw := json.RawMessage(`{}`)
 		if len(in.DesignConfig) > 0 {
 			designRaw, _ = json.Marshal(in.DesignConfig)
@@ -556,12 +541,12 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 	type updateDesignIn struct {
 		DocumentID        string         `json:"documentId" jsonschema:"UUID of the document to update"`
 		TemplateID        *string        `json:"templateId,omitempty" jsonschema:"Template ID from list_templates"`
-		DesignConfig      map[string]any `json:"designConfig,omitempty" jsonschema:"Design configuration fields"`
+		DesignConfig      map[string]any `json:"designConfig,omitempty" jsonschema:"Only the design settings to change; the others stay as they are. null puts a setting back to the template's own value"`
 		ExpectedUpdatedAt *string        `json:"expectedUpdatedAt,omitempty" jsonschema:"Optional RFC3339 timestamp for optimistic concurrency check"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "update_document_design",
-		Description: "Update a document's templateId or designConfig with automatic version snapshot.",
+		Description: "Change a document's templateId or some of its designConfig settings, with automatic version snapshot. Settings that are not given stay as they are.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in updateDesignIn) (*mcp.CallToolResult, writeOut, error) {
 		docID, err := uuid.Parse(strings.TrimSpace(in.DocumentID))
 		if err != nil || docID == uuid.Nil {
@@ -570,6 +555,11 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		p, err := requireScope(ctx, agentcontract.ScopeDocsWrite, &docID)
 		if err != nil {
 			return nil, writeOut{}, err
+		}
+		if in.TemplateID != nil {
+			if err := templates.Check(*in.TemplateID); err != nil {
+				return nil, writeOut{}, err
+			}
 		}
 		var designRaw json.RawMessage
 		if len(in.DesignConfig) > 0 {
@@ -583,7 +573,7 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		snapLabel := fmt.Sprintf("Before MCP: %s – update_document_design", client)
 		updated, snapID, err := deps.Docs.UpdateWithSnapshot(ctx, p.UserID, docID, docapp.UpdateCommand{
 			TemplateID:        in.TemplateID,
-			DesignConfig:      designRaw,
+			DesignPatch:       designRaw,
 			IsGuest:           p.IsAnonymous,
 			ExpectedUpdatedAt: expectedTime,
 			AutoSnapshotLabel: &snapLabel,

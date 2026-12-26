@@ -81,10 +81,10 @@ func (s *Service) Create(ctx context.Context, params domain.NewApplicationParams
 
 func (s *Service) Update(ctx context.Context, userID, appID uuid.UUID, patch domain.ApplicationPatch) (domain.JobApplication, error) {
 	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) (domain.JobApplication, error) {
-		if err := s.verifyOwnedDocument(txCtx, userID, patch.ResumeID, "Referenced resume"); err != nil {
+		if err := s.verifyOwnedDocument(txCtx, userID, patch.ResumeID.Value(), "Referenced resume"); err != nil {
 			return domain.JobApplication{}, err
 		}
-		if err := s.verifyOwnedDocument(txCtx, userID, patch.CoverLetterID, "Referenced cover letter"); err != nil {
+		if err := s.verifyOwnedDocument(txCtx, userID, patch.CoverLetterID.Value(), "Referenced cover letter"); err != nil {
 			return domain.JobApplication{}, err
 		}
 		current, err := s.repo.GetByIDForUpdate(txCtx, userID, appID)

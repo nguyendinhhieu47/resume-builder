@@ -27,6 +27,7 @@ import type {
   IndustryPresetId,
   ResumeSectionOrderKey,
 } from '@/contracts/cv.contract';
+import { changedDesign } from '@/lib/pdf-engine/design-values';
 import {
   getIndustryPreset,
   normalizeLegacyPersonalLinks,
@@ -240,13 +241,6 @@ export interface UseCvBuilderReturn {
   setTemplate: (templateId: string) => void;
 }
 
-const DEFAULT_DESIGN_BASE: DesignConfig = {
-  paperSize: 'a4',
-  fontSize: 10.5,
-  lineHeight: 0.62,
-  marginMm: 16,
-};
-
 export function useCvBuilder(
   initialCv?: CvDetail,
   documentId?: string,
@@ -347,11 +341,7 @@ export function useCvBuilder(
   const updateDesignConfig = useCallback((updates: Partial<DesignConfig>) => {
     setCv((prev) => ({
       ...prev,
-      designConfig: {
-        ...DEFAULT_DESIGN_BASE,
-        ...(prev.designConfig ?? {}),
-        ...updates,
-      },
+      designConfig: changedDesign(prev, updates),
     }));
   }, []);
 
@@ -359,12 +349,7 @@ export function useCvBuilder(
     const preset = getIndustryPreset(industry);
     setCv((prev) => ({
       ...prev,
-      designConfig: {
-        ...DEFAULT_DESIGN_BASE,
-        ...(prev.designConfig ?? {}),
-        industry,
-        sectionOrder: [...preset.sectionOrder],
-      },
+      designConfig: changedDesign(prev, { industry, sectionOrder: [...preset.sectionOrder] }),
     }));
   }, []);
 
@@ -461,11 +446,7 @@ export function useCvBuilder(
       }
       return {
         ...prev,
-        designConfig: {
-          ...DEFAULT_DESIGN_BASE,
-          ...(prev.designConfig ?? {}),
-          sectionTitles: nextTitles,
-        },
+        designConfig: changedDesign(prev, { sectionTitles: nextTitles }),
       };
     });
   }, []);

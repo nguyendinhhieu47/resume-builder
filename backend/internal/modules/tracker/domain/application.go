@@ -100,19 +100,45 @@ func NewJobApplication(p NewApplicationParams) (JobApplication, error) {
 	}, nil
 }
 
+// Change is the new value of a field that may be empty. The zero Change leaves the
+// field as it is.
+type Change[T any] struct {
+	isSet bool
+	value *T
+}
+
+// To sets the field; nil empties it.
+func To[T any](value *T) Change[T] {
+	return Change[T]{isSet: true, value: value}
+}
+
+// ToGiven sets the field to value, or leaves it as it is when there is none.
+func ToGiven[T any](value *T) Change[T] {
+	return Change[T]{isSet: value != nil, value: value}
+}
+
+// Value is nil when the field is emptied or left as it is.
+func (c Change[T]) Value() *T { return c.value }
+
+func (c Change[T]) apply(field **T) {
+	if c.isSet {
+		*field = c.value
+	}
+}
+
 type ApplicationPatch struct {
-	ResumeID       *uuid.UUID
-	CoverLetterID  *uuid.UUID
+	ResumeID       Change[uuid.UUID]
+	CoverLetterID  Change[uuid.UUID]
 	Company        *string
 	Position       *string
 	Status         *string
-	JobURL         *string
-	JobDescription *string
-	SalaryRange    *string
+	JobURL         Change[string]
+	JobDescription Change[string]
+	SalaryRange    Change[string]
 	Contacts       json.RawMessage
-	Notes          *string
-	AppliedAt      *time.Time
-	FollowUpAt     *time.Time
+	Notes          Change[string]
+	AppliedAt      Change[time.Time]
+	FollowUpAt     Change[time.Time]
 }
 
 func (a *JobApplication) ApplyPatch(p ApplicationPatch) error {
@@ -137,32 +163,16 @@ func (a *JobApplication) ApplyPatch(p ApplicationPatch) error {
 		}
 		a.Status = st
 	}
-	if p.ResumeID != nil {
-		a.ResumeID = p.ResumeID
-	}
-	if p.CoverLetterID != nil {
-		a.CoverLetterID = p.CoverLetterID
-	}
-	if p.JobURL != nil {
-		a.JobURL = p.JobURL
-	}
-	if p.JobDescription != nil {
-		a.JobDescription = p.JobDescription
-	}
-	if p.SalaryRange != nil {
-		a.SalaryRange = p.SalaryRange
-	}
+	p.ResumeID.apply(&a.ResumeID)
+	p.CoverLetterID.apply(&a.CoverLetterID)
+	p.JobURL.apply(&a.JobURL)
+	p.JobDescription.apply(&a.JobDescription)
+	p.SalaryRange.apply(&a.SalaryRange)
+	p.Notes.apply(&a.Notes)
+	p.AppliedAt.apply(&a.AppliedAt)
+	p.FollowUpAt.apply(&a.FollowUpAt)
 	if len(p.Contacts) > 0 {
 		a.Contacts = p.Contacts
-	}
-	if p.Notes != nil {
-		a.Notes = p.Notes
-	}
-	if p.AppliedAt != nil {
-		a.AppliedAt = p.AppliedAt
-	}
-	if p.FollowUpAt != nil {
-		a.FollowUpAt = p.FollowUpAt
 	}
 	return nil
 }

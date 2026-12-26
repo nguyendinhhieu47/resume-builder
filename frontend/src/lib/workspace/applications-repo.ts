@@ -3,7 +3,7 @@ import { ApiError, apiClient } from '@/lib/api-client';
 import { beforeSessionEnds } from '@/lib/auth/end-session';
 import { ensureSession } from '@/lib/auth/ensure-session';
 import { resolveMigratedDocumentId } from './document-moves';
-import { sendNewApplications, withEmptyTexts, type NewApplication } from './new-applications';
+import { sendNewApplications, type NewApplication } from './new-applications';
 import { isSampleApplication } from './seed-data';
 import { readScopeJson, readScopeRaw, writeScopeRaw } from './scope-storage';
 import { getWorkspaceScope, WORKSPACE_KEYS, type WorkspaceScope } from './storage';
@@ -289,7 +289,7 @@ export async function updateJobApplicationItem(
     return store(
       await apiClient<JobApplication>(`/applications/${encodeURIComponent(id)}`, {
         method: 'PATCH',
-        body: withEmptyTexts(withServerDocumentIds(patch)),
+        body: withServerDocumentIds(patch),
       })
     );
   } catch (err) {

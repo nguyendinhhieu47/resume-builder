@@ -5,10 +5,8 @@
 
 import type { CvContent, CvDetail, DesignConfig } from '@/contracts/cv.contract';
 
+import { changedDesign } from '../../../lib/pdf-engine/design-values.ts';
 import { withHiddenEndDates } from './ai-content.ts';
-
-/** The design of a CV that has none of its own yet. */
-export const DESIGN_BASE = { paperSize: 'a4', fontSize: 10.5, lineHeight: 0.62, marginMm: 16 } as const;
 
 export function applyContentPatchToCv(
   prev: CvDetail,
@@ -58,11 +56,7 @@ export function applyDesignPatchToCv(
       : prev.templateId;
 
   const nextDesignConfig: DesignConfig | undefined = payload.designConfig
-    ? {
-        ...DESIGN_BASE,
-        ...prev.designConfig,
-        ...payload.designConfig,
-      }
+    ? changedDesign({ templateId: nextTemplateId, designConfig: prev.designConfig }, payload.designConfig)
     : prev.designConfig;
 
   return {

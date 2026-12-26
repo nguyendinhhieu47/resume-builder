@@ -29,19 +29,51 @@ type CreateApplicationRequest struct {
 	FollowUpAt     *time.Time      `json:"followUpAt"`
 }
 
+// nullable tells null, which empties a field, from a field that is not in the
+// request and stays as it is.
+type nullable[T any] struct {
+	domain.Change[T]
+}
+
+func (n *nullable[T]) UnmarshalJSON(data []byte) error {
+	var value *T
+	if err := json.Unmarshal(data, &value); err != nil {
+		return err
+	}
+	n.Change = domain.To(value)
+	return nil
+}
+
 type UpdateApplicationRequest struct {
-	ResumeID       *uuid.UUID      `json:"resumeId"`
-	CoverLetterID  *uuid.UUID      `json:"coverLetterId"`
-	Company        *string         `json:"company"`
-	Position       *string         `json:"position"`
-	Status         *string         `json:"status"`
-	JobURL         *string         `json:"jobUrl"`
-	JobDescription *string         `json:"jobDescription"`
-	SalaryRange    *string         `json:"salaryRange"`
-	Contacts       json.RawMessage `json:"contacts"`
-	Notes          *string         `json:"notes"`
-	AppliedAt      *time.Time      `json:"appliedAt"`
-	FollowUpAt     *time.Time      `json:"followUpAt"`
+	ResumeID       nullable[uuid.UUID] `json:"resumeId"`
+	CoverLetterID  nullable[uuid.UUID] `json:"coverLetterId"`
+	Company        *string             `json:"company"`
+	Position       *string             `json:"position"`
+	Status         *string             `json:"status"`
+	JobURL         nullable[string]    `json:"jobUrl"`
+	JobDescription nullable[string]    `json:"jobDescription"`
+	SalaryRange    nullable[string]    `json:"salaryRange"`
+	Contacts       json.RawMessage     `json:"contacts"`
+	Notes          nullable[string]    `json:"notes"`
+	AppliedAt      nullable[time.Time] `json:"appliedAt"`
+	FollowUpAt     nullable[time.Time] `json:"followUpAt"`
+}
+
+func (req UpdateApplicationRequest) patch() domain.ApplicationPatch {
+	return domain.ApplicationPatch{
+		ResumeID:       req.ResumeID.Change,
+		CoverLetterID:  req.CoverLetterID.Change,
+		Company:        req.Company,
+		Position:       req.Position,
+		Status:         req.Status,
+		JobURL:         req.JobURL.Change,
+		JobDescription: req.JobDescription.Change,
+		SalaryRange:    req.SalaryRange.Change,
+		Contacts:       req.Contacts,
+		Notes:          req.Notes.Change,
+		AppliedAt:      req.AppliedAt.Change,
+		FollowUpAt:     req.FollowUpAt.Change,
+	}
 }
 
 type ApplicationDTO struct {
@@ -147,20 +179,7 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	updated, err := h.service.Update(r.Context(), uid, appID, domain.ApplicationPatch{
-		ResumeID:       req.ResumeID,
-		CoverLetterID:  req.CoverLetterID,
-		Company:        req.Company,
-		Position:       req.Position,
-		Status:         req.Status,
-		JobURL:         req.JobURL,
-		JobDescription: req.JobDescription,
-		SalaryRange:    req.SalaryRange,
-		Contacts:       req.Contacts,
-		Notes:          req.Notes,
-		AppliedAt:      req.AppliedAt,
-		FollowUpAt:     req.FollowUpAt,
-	})
+	updated, err := h.service.Update(r.Context(), uid, appID, req.patch())
 	if err != nil {
 		httpx.WriteError(w, r, err)
 		return

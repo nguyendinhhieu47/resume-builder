@@ -11,7 +11,7 @@ import type { CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import {
   detectCjkFontPack,
   renderElementToPdfBlob,
-  resolveCombinedPdfFonts,
+  combinedPdfFonts,
   type PdfFontCategory,
 } from './forme-client';
 import { packContactLines } from './contact-layout';
@@ -155,20 +155,21 @@ export function CoverLetterTree({ letter, fontCategory, fontFamily, fonts }: Cov
   );
 }
 
-export async function generateCoverLetterPdfBlob(letter: CoverLetterDetail): Promise<Blob> {
+export async function generateCoverLetterPdfBlob(letter: CoverLetterDetail, signal?: AbortSignal): Promise<Blob> {
   const fontCat: PdfFontCategory = letter.designConfig?.fontFamily || 'serif';
   const preferredLang =
     letter.designConfig?.documentLanguage && letter.designConfig.documentLanguage !== 'auto'
       ? letter.designConfig.documentLanguage
       : undefined;
   const cjkPack = detectCjkFontPack(JSON.stringify(letter.content), preferredLang);
-  const { fontFamily, fonts } = await resolveCombinedPdfFonts(fontCat, cjkPack);
+  const { fontFamily, fonts } = combinedPdfFonts(fontCat, cjkPack);
   return renderElementToPdfBlob(
     <CoverLetterTree
       letter={letter}
       fontCategory={fontCat}
       fontFamily={fontFamily}
       fonts={fonts}
-    />
+    />,
+    signal
   );
 }

@@ -227,7 +227,6 @@
     "saveUnavailable": "伺服器發生問題，無法儲存。請幾分鐘後再試一次。",
     "goneElsewhere": "{company} 已在其他地方刪除，不再顯示在清單中。",
     "undoTooLate": "無法復原：{company} 已在其他地方刪除。",
-    "unlinkFailed": "已儲存，但無法取消關聯的履歷或求職信。",
     "quotaReached": "訪客模式的應徵紀錄已滿。請登入後繼續新增。",
     "signedOut": "登入已過期，請重新登入。",
     "otherAccount": "未能儲存：開啟此頁面後，瀏覽器已切換到另一個帳號。",

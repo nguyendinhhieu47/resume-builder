@@ -245,11 +245,10 @@ test('a design change is compared with what the page looks like now, not with em
   const plain = { ...cv, designConfig: undefined };
   const { changes } = proposalView(patch({ designConfig: { fontSize: 9.5 } }, 'update_design'), plain);
   assert.deepEqual(changes[0].rows, [{ field: 'fontSize', kind: 'changed', before: 10.5, after: 9.5 }]);
-  // This template has narrower margins of its own, which the first setting replaces.
+  // This template has a size and margins of its own; the margins stay.
   const compact = { ...plain, templateId: 'compact-dense' };
   assert.deepEqual(proposalView(patch({ designConfig: { fontSize: 9 } }, 'update_design'), compact).changes[0].rows, [
     { field: 'fontSize', kind: 'changed', before: 9.5, after: 9 },
-    { field: 'marginMm', kind: 'changed', before: 12, after: 16 },
   ]);
 });
 

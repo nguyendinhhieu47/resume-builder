@@ -5,7 +5,8 @@
  */
 
 import type { DesignConfig } from '../../../contracts/cv.contract.ts';
-import { DESIGN_BASE } from './ai-proposal-applier.ts';
+import { templateValues } from '../../../lib/pdf-engine/design-values.ts';
+import { getTemplateSpec } from '../../../lib/pdf-engine/template-specs.ts';
 import type { CvPart } from './cv-changes.ts';
 import { isEqual, isObject, keysOf, type Obj } from './deep-equal.ts';
 import { mergeChange, type Difference } from './merge-change.ts';
@@ -60,8 +61,11 @@ export function undoProposal<T extends CvPart>(part: T, { before, after }: Propo
     const [from, to, now] = [set(after.designConfig), set(before.designConfig), set(part.designConfig)];
     // Settings chosen since then need the base ones around them. With none left the result is an
     // empty object: a save skips undefined and would leave the AI's design in place.
-    const config = isEqual(from, now) ? to : mergeChange<object>(from ?? DESIGN_BASE, to ?? DESIGN_BASE, now ?? DESIGN_BASE, 'undo');
-    result.designConfig = ((isEqual(config, now ?? DESIGN_BASE) ? now : config) ?? {}) as DesignConfig;
+    const own = (templateId = part.templateId) => templateValues(getTemplateSpec(templateId));
+    const config = isEqual(from, now)
+      ? to
+      : mergeChange<object>(from ?? own(after.templateId), to ?? own(before.templateId), now ?? own(), 'undo');
+    result.designConfig = ((isEqual(config, now ?? own()) ? now : config) ?? {}) as DesignConfig;
   }
   const [from, to, now] = [contentOf(after), contentOf(before), contentOf(part)];
   // Section by section, and personal details field by field: a record holds only those that changed.

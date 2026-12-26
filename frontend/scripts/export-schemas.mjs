@@ -68,3 +68,13 @@ writeFileSync(
   readFileSync(resolve(__dirname, '../src/lib/writing-rules/__tests__/fixtures/lint-cases.json')),
 );
 console.log('Exported writing-rules.json and lint fixtures');
+
+// The templates an AI may choose from, in the order of the gallery.
+const { RESUME_TEMPLATES } = require('../src/features/cv-workbench/lib/templates.ts');
+const beTemplatesDir = resolve(__dirname, '../../backend/internal/shared/templates');
+mkdirSync(beTemplatesDir, { recursive: true });
+const rows = RESUME_TEMPLATES.map(({ id, name, category, columns, atsSafe }) =>
+  JSON.stringify({ id, name, category, columns, atsSafe }),
+);
+writeFileSync(resolve(beTemplatesDir, 'templates.json'), `[\n  ${rows.join(',\n  ')}\n]\n`, 'utf8');
+console.log('Exported templates.json');

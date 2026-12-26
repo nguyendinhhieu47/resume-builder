@@ -319,6 +319,27 @@ func isAbsentJSON(raw json.RawMessage) bool {
 	return len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null"))
 }
 
+// MergeDesignPatch changes only the settings the patch names. Null removes one, and
+// the CV then takes it from its template again.
+func MergeDesignPatch(existing, patch json.RawMessage) (json.RawMessage, error) {
+	merged := make(map[string]json.RawMessage)
+	if err := json.Unmarshal(ensureJSONObject(existing), &merged); err != nil {
+		return nil, errs.Internal("INVALID_EXISTING_DESIGN", "Existing design settings are corrupted", err)
+	}
+	var changes map[string]json.RawMessage
+	if err := json.Unmarshal(patch, &changes); err != nil || changes == nil {
+		return nil, errs.Validation("INVALID_PATCH", "designConfig must be a JSON object")
+	}
+	for key, value := range changes {
+		if isAbsentJSON(value) {
+			delete(merged, key)
+			continue
+		}
+		merged[key] = value
+	}
+	return json.Marshal(merged)
+}
+
 // MergeContentPatch merges a partial JSON content patch onto existing document content.
 // Nested JSON objects (such as personalInfo) are merged field-by-field; top-level arrays or scalars replace that section.
 func MergeContentPatch(existing, patch json.RawMessage) (json.RawMessage, error) {
