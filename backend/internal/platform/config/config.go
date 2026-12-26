@@ -82,6 +82,13 @@ type Config struct {
 	// SalesPaused stops new orders, while money for orders already made is still
 	// taken in: removing the settings above would lose it.
 	SalesPaused bool `env:"EZCV_SALES_PAUSED" envDefault:"false"`
+
+	// The account for donations, shown while nothing is for sale: set all three
+	// or none. Not the payment account, where each donation would be a transfer
+	// without an order.
+	DonateBank    string `env:"DONATE_BANK"`
+	DonateAccount string `env:"DONATE_ACCOUNT"`
+	DonateHolder  string `env:"DONATE_HOLDER"`
 }
 
 // PaymentConfigured is whether buyers can pay by bank transfer.
@@ -130,6 +137,9 @@ func Load() (Config, error) {
 		return Config{}, err
 	}
 	if err := cfg.normalizePayment(); err != nil {
+		return Config{}, err
+	}
+	if err := cfg.normalizeDonation(); err != nil {
 		return Config{}, err
 	}
 
@@ -245,32 +255,54 @@ func (c Config) PaymentNeedsSEVQR() bool {
 	return false
 }
 
+type setting struct {
+	name  string
+	value *string
+}
+
+// allOrNone trims settings that only work together, and reports whether they
+// are set. Some of them without the others is an error that names the rest.
+func allOrNone(settings []setting) (bool, error) {
+	var names, missing []string
+	for _, s := range settings {
+		names = append(names, s.name)
+		if *s.value = strings.TrimSpace(*s.value); *s.value == "" {
+			missing = append(missing, s.name)
+		}
+	}
+	if len(missing) == 0 {
+		return true, nil
+	}
+	if len(missing) == len(settings) {
+		return false, nil
+	}
+	last := len(names) - 1
+	return false, fmt.Errorf("%s and %s must be set together; missing: %s", strings.Join(names[:last], ", "), names[last], strings.Join(missing, ", "))
+}
+
+func (c *Config) normalizeDonation() error {
+	c.DonateAccount = strings.ReplaceAll(c.DonateAccount, " ", "")
+	_, err := allOrNone([]setting{
+		{"DONATE_BANK", &c.DonateBank},
+		{"DONATE_ACCOUNT", &c.DonateAccount},
+		{"DONATE_HOLDER", &c.DonateHolder},
+	})
+	return err
+}
+
 // normalizePayment refuses half a set of payment settings: people could pay
 // without getting anything.
 func (c *Config) normalizePayment() error {
 	c.SePayAPIToken = strings.TrimSpace(c.SePayAPIToken)
 	c.PaymentAccount = strings.ReplaceAll(c.PaymentAccount, " ", "") // often written in groups
-	var missing []string
-	settings := []struct {
-		name  string
-		value *string
-	}{
+	isSet, err := allOrNone([]setting{
 		{"SEPAY_WEBHOOK_SECRET", &c.SePayWebhookSecret},
 		{"PAYMENT_BANK", &c.PaymentBank},
 		{"PAYMENT_ACCOUNT", &c.PaymentAccount},
 		{"PAYMENT_HOLDER", &c.PaymentHolder},
-	}
-	for _, s := range settings {
-		if *s.value = strings.TrimSpace(*s.value); *s.value == "" {
-			missing = append(missing, s.name)
-		}
-	}
-	switch len(missing) {
-	case len(settings):
-		return nil
-	case 0:
-	default:
-		return fmt.Errorf("SEPAY_WEBHOOK_SECRET, PAYMENT_BANK, PAYMENT_ACCOUNT and PAYMENT_HOLDER must be set together; missing: %s", strings.Join(missing, ", "))
+	})
+	if err != nil || !isSet {
+		return err
 	}
 	// Mails about money that needs attention go there.
 	if c.SupportEmail != "" {

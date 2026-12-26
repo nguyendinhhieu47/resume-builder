@@ -202,7 +202,7 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 
 | Endpoint | Gửi lên | Trả về | Xác thực |
 | :--- | :--- | :--- | :--- |
-| `GET /billing/packs` | | `configured` (có AI của EzCV), `unlimited`, `selling`, `resumesAt`, `supportEmail`, `packs[]` (`id`, `priceVnd`, `credits`) | Công khai |
+| `GET /billing/packs` | | `configured` (có AI của EzCV), `unlimited`, `selling`, `resumesAt`, `supportEmail`, `packs[]` (`id`, `priceVnd`, `credits`), `donation` (`bank`, `account`, `holder`, `qrUrl`; `null` khi chưa đặt `DONATE_*`) | Công khai |
 | `GET /billing/credits` | | `configured`, `unlimited`, `available`, `reason` (mã lỗi, nếu chưa dùng được), `free`, `paid`, `next`, `trialExhausted` (lượt miễn phí nghỉ tới tháng sau), `trialPending` (hôm nay mạng này đã đủ 3 người nhận, hôm khác vào lại sẽ có), `trialUsedBefore` (hộp thư đã nhận ở tài khoản khác, sẽ không có nữa), `resumesAt`. Lần đọc đầu sau khi xác nhận email cũng là lúc tặng lượt | Đăng nhập |
 | `GET /billing/history?cursor=` | | 30 dòng mỗi trang, mới nhất trước | Đăng nhập |
 | `POST /billing/orders` | `pack` (`small`, `medium`, `large`) | `201` đơn mới, `200` đơn đang mở của cùng gói | Đăng nhập, đã xác nhận email |

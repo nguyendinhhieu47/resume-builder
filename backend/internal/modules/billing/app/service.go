@@ -45,6 +45,9 @@ type Settings struct {
 	SalesPaused bool
 	// SupportEmail is shown to buyers; without one nothing is sold.
 	SupportEmail string
+	// Donation is an account for people who want to support the site; empty for
+	// none. Selling does not depend on it.
+	Donation domain.BankAccount
 }
 
 // Service runs on tables the user scope has no access to, so its transactions

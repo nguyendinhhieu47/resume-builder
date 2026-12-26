@@ -19,6 +19,8 @@ type Shop struct {
 	ResumesAt    *time.Time
 	SupportEmail string
 	Packs        []domain.Pack
+	// Donation is empty when the owner has not set an account.
+	Donation domain.BankAccount
 }
 
 func (s *Service) Shop(ctx context.Context) (Shop, error) {
@@ -33,6 +35,7 @@ func (s *Service) Shop(ctx context.Context) (Shop, error) {
 		ResumesAt:    resumesAt,
 		SupportEmail: s.settings.SupportEmail,
 		Packs:        domain.Packs(),
+		Donation:     s.settings.Donation,
 	}, nil
 }
 

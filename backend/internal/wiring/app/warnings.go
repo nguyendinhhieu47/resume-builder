@@ -35,6 +35,9 @@ func warnAboutSettings(logger *slog.Logger, cfg config.Config, hasEzCVAI, hasOwn
 	if cfg.PaymentConfigured() && cfg.PaymentNeedsSEVQR() {
 		logger.Warn("PAYMENT_BANK is VietinBank: it reports a transfer to SePay only when the text holds SEVQR, which EzCV does not add, so payments would not be seen")
 	}
+	if cfg.DonateAccount != "" && strings.EqualFold(cfg.DonateAccount, cfg.PaymentAccount) {
+		logger.Warn("DONATE_ACCOUNT is also PAYMENT_ACCOUNT: every donation will be reported as money that needs attention; use another account")
+	}
 }
 
 // siteForEmails is where a button in an email leads, or empty for none: on a real

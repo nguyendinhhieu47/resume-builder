@@ -145,3 +145,30 @@ func TestSiteForEmails(t *testing.T) {
 		}
 	}
 }
+
+// Each donation would then be a transfer without an order, for the owner to look at.
+func TestNewRouter_WarnsAboutOneAccountForBoth(t *testing.T) {
+	const account = "0123456789"
+	for name, tc := range map[string]struct {
+		payment, donation string
+		want              int
+	}{
+		"the same":       {account, account, 1},
+		"two accounts":   {account, "9876543210", 0},
+		"donations only": {"", account, 0},
+		"payments only":  {account, "", 0},
+	} {
+		t.Run(name, func(t *testing.T) {
+			logs := startupLogs(t, func(c *config.Config) {
+				c.SePayWebhookSecret, c.PaymentBank, c.PaymentAccount, c.PaymentHolder = "whsec", "MBBank", tc.payment, "A"
+				c.DonateBank, c.DonateAccount, c.DonateHolder = "MBBank", tc.donation, "A"
+			})
+			if got := strings.Count(logs, "DONATE_ACCOUNT is also PAYMENT_ACCOUNT"); got != tc.want {
+				t.Errorf("%d warnings, want %d: %s", got, tc.want, logs)
+			}
+			if strings.Contains(logs, account) {
+				t.Error("the log holds the account")
+			}
+		})
+	}
+}

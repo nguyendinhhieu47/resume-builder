@@ -105,6 +105,7 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credi
 | `PAYMENT_HOLDER` | *(trống)* | Tên chủ tài khoản, viết hoa không dấu. |
 | `SEPAY_API_TOKEN` | *(trống)* | Tuỳ chọn: cho job maintenance tìm giao dịch bị mất thông báo. Đọc bước 10 mục 6.12 trước khi đặt. |
 | `EZCV_SALES_PAUSED` | `false` | `true`: ngừng bán. Không tạo được đơn mới, nhưng tiền của các đơn đã có vẫn được ghi và cộng lượt. Xem cuối mục 6.12. |
+| `DONATE_BANK`, `DONATE_ACCOUNT`, `DONATE_HOLDER` | *(trống)* | Tài khoản nhận tiền ủng hộ, hiện trên bảng donate khi web chưa bán gói AI. Viết như ba biến `PAYMENT_*`. Đặt đủ ba hoặc không đặt cái nào; thiếu một cái thì app không khởi động. Dùng tài khoản **khác** `PAYMENT_ACCOUNT`: trùng nhau thì mỗi khoản ủng hộ thành một email "khoản tiền cần xem", và log lúc khởi động có cảnh báo. Xem cuối mục 6.12. |
 | `EMAIL_DRIVER` | *(trống)* | Ai gửi email: `resend` hoặc `smtp` (Gmail và mọi nhà cung cấp có SMTP). Phải đặt **cùng** `EMAIL_FROM`; đặt một trong hai, sai tên driver, hoặc thiếu biến của driver đã chọn thì app không khởi động. Biến của driver không được chọn thì bị bỏ qua. Trống ở `development`: email, kèm mã, được **in ra log backend**. Trống ở `staging`/`production`: app vẫn chạy, ghi một cảnh báo, tắt yêu cầu xác nhận email, quên mật khẩu và đổi email. |
 | `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Với Resend, domain phải đã được xác minh. Với Gmail, dùng chính địa chỉ Gmail đó. Sai định dạng địa chỉ thì app không khởi động. |
 | `RESEND_API_KEY` | *(trống)* | Cho `EMAIL_DRIVER=resend`: API key của Resend. |
@@ -412,6 +413,11 @@ Làm lần lượt từ trên xuống. Trước bước 7 thì chưa ai mua đư
 **Muốn ngừng bán:** đặt `EZCV_SALES_PAUSED=true` rồi Redeploy, và **giữ nguyên** bốn biến ở bước 6. Không ai tạo được đơn mới, còn webhook, job đối soát và các đơn đã có vẫn chạy: khách chuyển tiền muộn vẫn được cộng lượt. Lượt đã bán vẫn dùng được. Muốn bán lại thì xóa biến này.
 
 Chỉ xóa bốn biến ở bước 6 **sớm nhất 30 ngày sau khi ngừng bán**, vì đơn cũ nhận tiền tới 30 ngày. Xóa rồi thì webhook thành 404, và tiền đến sau đó không được ghi ở đâu cả.
+
+**Bảng donate:** đặt ba biến `DONATE_*` (mục 3) thì trang Bảng giá và trang Lượt AI hiện bảng xin ủng hộ, kèm mã QR, trong lúc không bán gì. Bảng tự ẩn khi đang bán, hoặc khi tạm nghỉ tới đầu tháng vì hết ngân sách AI.
+
+- Trước khi mở cho mọi người, **quét thử mã QR bằng một app ngân hàng thật**: phải ra đúng tên người nhận, nội dung `Ung ho EzCV`, và ô số tiền để trống.
+- Bảng nói rằng chưa bán được vì chưa có domain. Khi **đã có domain** mà chỉ tạm ngừng bán (`EZCV_SALES_PAUSED=true`), hãy **bỏ ba biến `DONATE_*`**, vì lý do đó không còn đúng.
 
 **Khôi phục backup cũ** cũng đưa số dư lượt về thời điểm đó: lượt mua sau bản sao lưu sẽ mất. So danh sách giao dịch trong SePay với `ezcv credits report` rồi cộng lại bằng `grant`.
 

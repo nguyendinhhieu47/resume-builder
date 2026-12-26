@@ -450,6 +450,30 @@ func TestLoadSalesPaused(t *testing.T) {
 	}
 }
 
+func TestLoadDonationSettings(t *testing.T) {
+	set := func(bank, account, holder string) {
+		t.Setenv("DONATE_BANK", bank)
+		t.Setenv("DONATE_ACCOUNT", account)
+		t.Setenv("DONATE_HOLDER", holder)
+	}
+	set("", " ", "")
+	if cfg, err := Load(); err != nil || cfg.DonateAccount != "" {
+		t.Fatalf("none = %q, %v", cfg.DonateAccount, err)
+	}
+	set(" MBBank ", " 0123 456 789 ", " NGUYEN VAN A ")
+	if cfg, err := Load(); err != nil || cfg.DonateBank != "MBBank" || cfg.DonateAccount != "0123456789" || cfg.DonateHolder != "NGUYEN VAN A" || cfg.PaymentConfigured() {
+		t.Fatalf("all = %q %q %q, %v", cfg.DonateBank, cfg.DonateAccount, cfg.DonateHolder, err)
+	}
+	for name, v := range map[string][3]string{
+		"DONATE_BANK": {"", "0123", "A"}, "DONATE_ACCOUNT": {"MBBank", " ", "A"}, "DONATE_HOLDER": {"MBBank", "0123", ""},
+	} {
+		set(v[0], v[1], v[2])
+		if _, err := Load(); err == nil || !strings.HasSuffix(err.Error(), "missing: "+name) {
+			t.Errorf("without %s: %v", name, err)
+		}
+	}
+}
+
 func TestLoadPaymentSettings(t *testing.T) {
 	set := func(secret, bank, account, holder, support string) {
 		t.Setenv("SEPAY_WEBHOOK_SECRET", secret)

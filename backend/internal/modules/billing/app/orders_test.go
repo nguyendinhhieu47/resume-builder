@@ -121,6 +121,25 @@ func TestCreateOrder_WhoMayBuy(t *testing.T) {
 	}
 }
 
+// The account for donations does not depend on whether anything is for sale.
+func TestShop_Donation(t *testing.T) {
+	account := domain.BankAccount{Bank: "MBBank", Number: "0123456789", Holder: "NGUYEN VAN A"}
+	for name, change := range map[string]func(*Settings){
+		"open":            func(*Settings) {},
+		"no bank account": func(s *Settings) { s.Payment = domain.BankAccount{} },
+		"no AI key":       func(s *Settings) { s.Configured = false },
+		"no address":      func(s *Settings) { s.SupportEmail = "" },
+	} {
+		with := newBench(t, change, func(s *Settings) { s.Donation = account })
+		if s, err := with.Shop(t.Context()); err != nil || s.Donation != account {
+			t.Errorf("%s: %+v, %v", name, s.Donation, err)
+		}
+		if s, err := newBench(t, change).Shop(t.Context()); err != nil || s.Donation != (domain.BankAccount{}) {
+			t.Errorf("%s, not set up: %+v, %v", name, s.Donation, err)
+		}
+	}
+}
+
 func TestSelling(t *testing.T) {
 	shop := func(b *bench) Shop {
 		t.Helper()

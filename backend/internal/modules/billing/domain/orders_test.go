@@ -126,6 +126,17 @@ func TestQRImageURL(t *testing.T) {
 	}
 }
 
+func TestQRImageURL_WithoutAmount(t *testing.T) {
+	u, err := url.Parse(BankAccount{Bank: "MBBank", Number: "0123456789"}.QRImageURL(0, DonationText))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := url.Values{"acc": {"0123456789"}, "bank": {"MBBank"}, "des": {"Ung ho EzCV"}, "template": {"qronly"}}
+	if got := u.Query(); got.Encode() != want.Encode() {
+		t.Fatalf("query = %v, want %v", got, want)
+	}
+}
+
 func TestTransferTo(t *testing.T) {
 	account := BankAccount{Number: "VCB0011ABC004"}
 	for name, tc := range map[string]struct {

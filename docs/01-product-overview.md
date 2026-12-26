@@ -35,6 +35,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 | | `/pricing` | Bảng giá: những gì miễn phí, ba gói lượt AI, câu hỏi thường gặp |
 | | `/blog`, `/blog/[slug]` | Các bài viết & hướng dẫn viết CV, kiến trúc hệ thống (`vi`/`en`; UI CJK hiển thị bản `en` kèm thông báo) |
 | **Xưởng soạn thảo (Workbench)** | `/cv-builder` | Trình soạn thảo CV chính: Form theo từng mục (hợp nhất Thông tin cá nhân + Mạng xã hội), chọn mẫu, Thiết kế, Trợ lý AI, Kiểm tra (điểm ATS và so với JD), Preview PDF tương tác 2 chiều |
+| | (trong `/cv-builder`) | **Linh vật hướng dẫn**: chào lần đầu, dẫn đi 4 chỗ chính, và khi bấm vào thì nói nên viết gì ở mục đang mở. Có thể cho nghỉ và gọi lại từ menu ⋯ |
 | | `/cover-letter-builder` | Soạn thảo Thư xin việc, đồng bộ thông tin người gửi & thiết kế từ CV đang mở, AI gợi ý nội dung từ JD, xuất PDF/Word/Markdown/JSON |
 | **Không gian quản lý (Workspace)** | `/dashboard` | Quản lý danh sách CV, Cover Letter, **Nhập CV có sẵn** (`PDF`, `DOCX`, `JSON`, `TXT`, `MD`) để sửa tiếp trong `/cv-builder`, tìm kiếm, đổi tên, nhân bản, link chia sẻ công khai và **Thùng rác 30 ngày** |
 | | `/dashboard/templates` | Chọn mẫu CV trực tiếp trong Workspace để khởi tạo tài liệu mới |
@@ -88,6 +89,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - **Một lượt = một yêu cầu**: một tin nhắn trong khung trò chuyện, một thư xin việc, hoặc một lần nhận xét CV. AI đề xuất nhiều hay ít chỗ sửa cũng là một lượt.
    - **Miễn phí 3 lượt**, một lần cho mỗi hộp thư, có sau khi xác nhận email. Lượt miễn phí được dùng trước lượt đã mua. Mỗi địa chỉ mạng chỉ có 3 tài khoản mỗi ngày nhận được; người đến sau được báo quay lại hôm khác. Xóa tài khoản rồi đăng ký lại cùng hộp thư thì không được tặng nữa.
    - **Ba gói**: Nhỏ 25.000đ / 30 lượt, Vừa 59.000đ / 80 lượt, Lớn 99.000đ / 150 lượt. Lượt không hết hạn, không tự gia hạn.
+   - **Khi chưa bán gói nào**: nếu chủ web đã đặt tài khoản ủng hộ (`DONATE_*`), linh vật cầm bảng xin donate ở chỗ mua gói, trên trang Bảng giá và trang Lượt AI.
    - **Trả lại lượt** khi AI lỗi, hoặc người dùng bấm Dừng khi chưa có câu trả lời nào. Khi AI đã bắt đầu trả lời thì lượt được tính.
    - Một tài khoản có **10 lượt được trả lại trong ngày** thì AI của EzCV nghỉ với tài khoản đó tới 0 giờ hôm sau. Số lượt vẫn giữ nguyên. Lần nào dịch vụ AI lỗi mà không tốn tiền thì không tính, để người mua không bị khóa vì sự cố.
    - **Ngân sách tháng của chủ dự án** (giờ Việt Nam): hết phần cho lượt miễn phí thì chỉ lượt miễn phí nghỉ; hết ngân sách tổng thì AI của EzCV và việc bán lượt cùng nghỉ tới đầu tháng sau.

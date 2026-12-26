@@ -226,6 +226,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 		SalesPaused:  cfg.SalesPaused,
 		Payment:      billingdomain.BankAccount{Bank: cfg.PaymentBank, Number: cfg.PaymentAccount, Holder: cfg.PaymentHolder},
 		SupportEmail: cfg.SupportEmail,
+		Donation:     billingdomain.BankAccount{Bank: cfg.DonateBank, Number: cfg.DonateAccount, Holder: cfg.DonateHolder},
 	})
 	aiSvc := aiapp.NewService(aiGateway, aiapp.ProviderDefaults{EzCV: ezcvAI, OllamaBaseURL: cfg.OllamaBaseURL}).
 		WithCredits(creditGuardAdapter{billing: billingSvc})

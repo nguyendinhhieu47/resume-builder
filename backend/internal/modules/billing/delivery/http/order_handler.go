@@ -33,6 +33,15 @@ type ShopDTO struct {
 	ResumesAt    *time.Time `json:"resumesAt"`
 	SupportEmail *string    `json:"supportEmail"`
 	Packs        []PackDTO  `json:"packs"`
+	// Donation is null when the owner has not set an account.
+	Donation *DonationDTO `json:"donation"`
+}
+
+type DonationDTO struct {
+	Bank    string `json:"bank"`
+	Account string `json:"account"`
+	Holder  string `json:"holder"`
+	QRURL   string `json:"qrUrl"`
 }
 
 type CreateOrderRequest struct {
@@ -104,6 +113,9 @@ func (h *Handler) Packs(w http.ResponseWriter, r *http.Request) {
 	if shop.ResumesAt != nil {
 		at := shop.ResumesAt.UTC()
 		dto.ResumesAt = &at
+	}
+	if d := shop.Donation; d.Number != "" {
+		dto.Donation = &DonationDTO{Bank: d.Bank, Account: d.Number, Holder: d.Holder, QRURL: d.QRImageURL(0, domain.DonationText)}
 	}
 	for i, p := range shop.Packs {
 		dto.Packs[i] = PackDTO{ID: string(p.ID), PriceVND: p.PriceVND, Credits: p.Credits}

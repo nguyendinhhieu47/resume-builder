@@ -118,7 +118,10 @@ func (o Order) Progress(received Received, now time.Time) (OrderState, int64) {
 	return OrderWaiting, missing
 }
 
-// BankAccount is where buyers send their money.
+// DonationText is what the transfer of a donation says.
+const DonationText = "Ung ho EzCV"
+
+// BankAccount is where buyers send their money, or others a donation.
 type BankAccount struct {
 	Bank, Number, Holder string
 }
@@ -130,14 +133,18 @@ func (a BankAccount) Receives(t Transfer) bool {
 }
 
 // QRImageURL is the picture that fills in the whole transfer in a banking app.
-func (a BankAccount) QRImageURL(amountVND int64, code string) string {
-	return "https://vietqr.app/img?" + url.Values{
+// With an amount of 0 the sender types it.
+func (a BankAccount) QRImageURL(amountVND int64, text string) string {
+	query := url.Values{
 		"acc":      {a.Number},
 		"bank":     {a.Bank},
-		"amount":   {strconv.FormatInt(amountVND, 10)},
-		"des":      {code},
+		"des":      {text},
 		"template": {"qronly"},
-	}.Encode()
+	}
+	if amountVND > 0 {
+		query.Set("amount", strconv.FormatInt(amountVND, 10))
+	}
+	return "https://vietqr.app/img?" + query.Encode()
 }
 
 // SalesClosed refuses an order. resumesAt is nil when nobody knows.

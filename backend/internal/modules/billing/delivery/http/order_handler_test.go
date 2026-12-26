@@ -60,7 +60,7 @@ func TestPacks(t *testing.T) {
 	packs := http.HandlerFunc(NewHandler(f).Packs)
 	got := ask(t, packs, http.MethodGet, "/packs", "", uuid.Nil, http.StatusOK)
 	if want := map[string]any{
-		"configured": true, "unlimited": false, "selling": true, "resumesAt": nil, "supportEmail": "help@ezcv.test",
+		"configured": true, "unlimited": false, "selling": true, "resumesAt": nil, "supportEmail": "help@ezcv.test", "donation": nil,
 		"packs": []any{
 			map[string]any{"id": "small", "priceVnd": 25000.0, "credits": 30.0},
 			map[string]any{"id": "medium", "priceVnd": 59000.0, "credits": 80.0},
@@ -75,6 +75,14 @@ func TestPacks(t *testing.T) {
 	if got["selling"] != false || got["resumesAt"] != "2026-12-31T17:00:00Z" || got["supportEmail"] != nil ||
 		got["configured"] != false || got["unlimited"] != true {
 		t.Fatalf("closed = %v", got)
+	}
+	account := domain.BankAccount{Bank: "MBBank", Number: "0123456789", Holder: "NGUYEN VAN A"}
+	f.shop = app.Shop{Donation: account}
+	got = ask(t, packs, http.MethodGet, "/packs", "", uuid.Nil, http.StatusOK)
+	if want := map[string]any{
+		"bank": "MBBank", "account": "0123456789", "holder": "NGUYEN VAN A", "qrUrl": account.QRImageURL(0, domain.DonationText),
+	}; !reflect.DeepEqual(got["donation"], want) {
+		t.Fatalf("donation = %v, want %v", got["donation"], want)
 	}
 }
 
