@@ -39,6 +39,13 @@ SELECT COUNT(*)
 FROM documents
 WHERE user_id = $1 AND deleted_at IS NULL;
 
+-- name: CountDocumentsByUser :one
+SELECT
+    COUNT(*) FILTER (WHERE deleted_at IS NULL) AS active,
+    COUNT(*) AS stored
+FROM documents
+WHERE user_id = $1;
+
 -- name: GetLatestActiveResume :one
 SELECT
     id, user_id, doc_type, linked_resume_id, title, slug, template_id, status, ats_score,

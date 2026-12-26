@@ -200,6 +200,7 @@ func TestForgot_AddressLimitStillAnswers202(t *testing.T) {
 	for _, l := range []RateLimiters{
 		{EmailResetHour: limit("email_reset_hour", 1)},
 		{EmailResetDay: limit("email_reset_day", 1)},
+		{EmailResetAll: limit("email_reset_all", 1)},
 	} {
 		l.Store = ratelimit.NewMemoryStore()
 		h, mail, repo := newEmailStack(l)
@@ -230,9 +231,10 @@ func TestForgot_IPLimitIs429ForEveryAddress(t *testing.T) {
 func TestVerificationSend_Limits(t *testing.T) {
 	token := accessToken(t)
 	for name, l := range map[string]RateLimiters{
-		"ip":   {EmailIP: limit("email_ip", 1)},
-		"hour": {EmailVerifyHour: limit("email_verify_hour", 1)},
-		"day":  {EmailVerifyDay: limit("email_verify_day", 1)},
+		"ip":                        {EmailIP: limit("email_ip", 1)},
+		"hour":                      {EmailVerifyHour: limit("email_verify_hour", 1)},
+		"day":                       {EmailVerifyDay: limit("email_verify_day", 1)},
+		"share of the daily budget": {EmailBudgetIP: limit("email_budget_ip", 1)},
 	} {
 		l.Store = ratelimit.NewMemoryStore()
 		h, _, repo := newEmailStack(l)
@@ -287,6 +289,8 @@ func allLimits(store ratelimit.Store) RateLimiters {
 		EmailVerifyDay:  limit("email_verify_day", 10),
 		EmailResetHour:  limit("email_reset_hour", 3),
 		EmailResetDay:   limit("email_reset_day", 10),
+		EmailResetAll:   limit("email_reset_all", 15),
+		EmailBudgetIP:   limit("email_budget_ip", 20),
 		EmailCodeIP:     limit("email_code_ip", 30),
 	}
 }
@@ -451,7 +455,7 @@ func TestRateLimitKeys_HoldNoAddress(t *testing.T) {
 		name, _, _ := strings.Cut(key, ":")
 		seen[name] = true
 	}
-	for _, name := range []string{"login_email", "email_reset_hour", "email_reset_day"} {
+	for _, name := range []string{"login_email", "email_reset_hour", "email_reset_day", "email_reset_all"} {
 		if !seen[name] {
 			t.Errorf("no key for %s in %v", name, first)
 		}

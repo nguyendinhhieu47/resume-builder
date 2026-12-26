@@ -25,6 +25,9 @@ type RegisterCommand struct {
 	Password      string
 	CurrentUserID *uuid.UUID
 	Locale        string
+	// PermitEmail is asked before the confirm code is emailed; nil permits it.
+	// Without the email the registration still succeeds.
+	PermitEmail func() bool
 }
 
 type LoginCommand struct {
@@ -199,7 +202,7 @@ func (s *Service) Register(ctx context.Context, cmd RegisterCommand) (AuthSessio
 	})
 	// Outside the transaction, and never a reason to fail the registration: a
 	// code that cannot be sent is logged by sendCode and can be asked for again.
-	if err == nil && s.EmailEnabled() {
+	if err == nil && s.EmailEnabled() && (cmd.PermitEmail == nil || cmd.PermitEmail()) {
 		session.VerificationSent = s.sendCode(ctx, session.User, domain.PurposeVerifyEmail, session.User.Email, cmd.Locale) == nil
 	}
 	return session, err
@@ -379,6 +382,13 @@ func (s *Service) GetProfile(ctx context.Context, userID uuid.UUID) (domain.User
 
 func (s *Service) Logout(ctx context.Context, userID uuid.UUID) error {
 	return s.tokens.RevokeAllByUser(ctx, userID)
+}
+
+// LogoutByRefreshToken is Logout for a browser whose access token has expired,
+// which is most of those left alone for a while. False when the token is unknown:
+// its session is already over.
+func (s *Service) LogoutByRefreshToken(ctx context.Context, rawRefreshToken string) (bool, error) {
+	return s.tokens.RevokeAllByToken(ctx, s.issuer.HashRefreshToken(strings.TrimSpace(rawRefreshToken)))
 }
 
 func (s *Service) CleanupInactiveGuests(ctx context.Context, olderThan time.Duration) (int64, error) {

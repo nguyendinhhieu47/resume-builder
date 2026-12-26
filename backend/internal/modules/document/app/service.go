@@ -12,7 +12,12 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
 
-const GuestMaxDocuments = 5
+const (
+	GuestMaxDocuments = 5
+	// GuestMaxStored also counts the trash, which has no other bound: a guest
+	// could create and delete forever.
+	GuestMaxStored = 30
+)
 
 type UpdateCommand struct {
 	Title             *string
@@ -107,17 +112,30 @@ func (s *Service) Create(ctx context.Context, params domain.NewDocumentParams, i
 			return domain.Document{}, err
 		}
 		if guest {
-			count, countErr := s.docs.CountActiveByUser(txCtx, params.UserID)
-			if countErr != nil {
-				return domain.Document{}, countErr
+			room, roomErr := s.guestRoom(txCtx, params.UserID)
+			if roomErr != nil {
+				return domain.Document{}, roomErr
 			}
-			if count >= GuestMaxDocuments {
-				return domain.Document{}, errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
-					"limit": GuestMaxDocuments,
-				})
+			if room == 0 {
+				return domain.Document{}, errGuestQuota()
 			}
 		}
 		return s.docs.Create(txCtx, doc)
+	})
+}
+
+// guestRoom is how many more documents a guest may create.
+func (s *Service) guestRoom(ctx context.Context, userID uuid.UUID) (int, error) {
+	active, stored, err := s.docs.CountByUser(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	return max(0, min(GuestMaxDocuments-active, GuestMaxStored-stored)), nil
+}
+
+func errGuestQuota() error {
+	return errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
+		"limit": GuestMaxDocuments,
 	})
 }
 
@@ -127,18 +145,18 @@ func (s *Service) BulkImport(ctx context.Context, userID uuid.UUID, isGuest bool
 	}
 	var imported []domain.Document
 	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
-		existingCount := 0
+		room := len(items)
 		if isGuest {
-			c, countErr := s.docs.CountActiveByUser(txCtx, userID)
-			if countErr != nil {
-				return countErr
+			left, roomErr := s.guestRoom(txCtx, userID)
+			if roomErr != nil {
+				return roomErr
 			}
-			existingCount = c
+			room = min(room, left)
 		}
 
 		imported = make([]domain.Document, 0, len(items))
 		for _, item := range items {
-			if isGuest && existingCount+len(imported) >= GuestMaxDocuments {
+			if len(imported) >= room {
 				break
 			}
 			item.UserID = userID
@@ -287,9 +305,7 @@ func (s *Service) Restore(ctx context.Context, userID, docID uuid.UUID, isGuest 
 				return domain.Document{}, countErr
 			}
 			if count >= GuestMaxDocuments {
-				return domain.Document{}, errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
-					"limit": GuestMaxDocuments,
-				})
+				return domain.Document{}, errGuestQuota()
 			}
 		}
 		return s.docs.Restore(txCtx, userID, docID)
@@ -301,14 +317,12 @@ func (s *Service) Duplicate(ctx context.Context, userID, docID uuid.UUID, isGues
 	var created domain.Document
 	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
 		if guest {
-			count, countErr := s.docs.CountActiveByUser(txCtx, userID)
-			if countErr != nil {
-				return countErr
+			room, roomErr := s.guestRoom(txCtx, userID)
+			if roomErr != nil {
+				return roomErr
 			}
-			if count >= GuestMaxDocuments {
-				return errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
-					"limit": GuestMaxDocuments,
-				})
+			if room == 0 {
+				return errGuestQuota()
 			}
 		}
 		orig, getErr := s.docs.GetByID(txCtx, userID, docID)

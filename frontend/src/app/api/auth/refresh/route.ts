@@ -1,17 +1,23 @@
 /**
  * @file route.ts
- * @description BFF Route Handler for Silent Token Refresh (POST /api/auth/refresh).
+ * @description BFF Route Handler for Silent Token Refresh (POST /api/auth/refresh) and signing out
+ * (DELETE), which needs the refresh token too: its cookie is sent to this path only.
  */
 
 import { cookies } from 'next/headers';
 import { NextResponse } from 'next/server';
 
 import { AuthResponseSchema } from '@/contracts/auth.contract';
+import { handleLogout } from '@/lib/auth/logout-request';
 import { refreshFailureOutcome } from '@/lib/auth/refresh-failure';
 import { backendClientIpHeaders, isSameOriginRequest } from '@/lib/auth/security-helpers';
 import { setAuthCookies, clearAuthCookies } from '@/lib/auth/session';
 import { ALLOW_OFFLINE_MOCK_AUTH, backendApiUrl } from '@/lib/env.server';
 import { loadMockAuth } from '@/mocks';
+
+export async function DELETE(request: Request) {
+  return handleLogout(request);
+}
 
 export async function POST(request: Request) {
   if (!isSameOriginRequest(request)) {

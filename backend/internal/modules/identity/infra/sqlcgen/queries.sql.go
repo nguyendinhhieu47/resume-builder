@@ -188,11 +188,24 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (User, e
 
 const deleteAnonymousInactiveUsers = `-- name: DeleteAnonymousInactiveUsers :execrows
 DELETE FROM users
-WHERE is_anonymous = TRUE AND last_seen_at < $1
+WHERE users.is_anonymous = TRUE AND users.last_seen_at < $1
+  AND users.id IN (
+    SELECT old.id FROM users AS old
+    WHERE old.is_anonymous = TRUE AND old.last_seen_at < $1
+    ORDER BY old.last_seen_at
+    LIMIT $2::int
+  )
 `
 
-func (q *Queries) DeleteAnonymousInactiveUsers(ctx context.Context, lastSeenAt time.Time) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteAnonymousInactiveUsers, lastSeenAt)
+type DeleteAnonymousInactiveUsersParams struct {
+	LastSeenAt time.Time
+	Batch      int32
+}
+
+// The outer conditions are checked again on the locked row: a guest who comes
+// back while this runs is kept.
+func (q *Queries) DeleteAnonymousInactiveUsers(ctx context.Context, arg DeleteAnonymousInactiveUsersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAnonymousInactiveUsers, arg.LastSeenAt, arg.Batch)
 	if err != nil {
 		return 0, err
 	}
@@ -480,6 +493,20 @@ func (q *Queries) ResetUserPassword(ctx context.Context, arg ResetUserPasswordPa
 		arg.At,
 		arg.Email,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeAllRefreshTokensByToken = `-- name: RevokeAllRefreshTokensByToken :execrows
+DELETE FROM refresh_tokens
+WHERE user_id = (SELECT owner.user_id FROM refresh_tokens AS owner WHERE owner.token_hash = $1)
+`
+
+// A consumed token still names its user.
+func (q *Queries) RevokeAllRefreshTokensByToken(ctx context.Context, tokenHash string) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeAllRefreshTokensByToken, tokenHash)
 	if err != nil {
 		return 0, err
 	}

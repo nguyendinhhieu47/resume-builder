@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -116,6 +117,14 @@ func NewDocument(p NewDocumentParams) (Document, error) {
 	if tpl == "" {
 		tpl = "harvard-ats-clean"
 	}
+	content, err := requireJSONObject("content", p.Content)
+	if err != nil {
+		return Document{}, err
+	}
+	design, err := requireJSONObject("designConfig", p.DesignConfig)
+	if err != nil {
+		return Document{}, err
+	}
 	return Document{
 		UserID:         p.UserID,
 		DocType:        dt,
@@ -124,8 +133,8 @@ func NewDocument(p NewDocumentParams) (Document, error) {
 		Slug:           slug,
 		TemplateID:     tpl,
 		Status:         StatusDraft,
-		DesignConfig:   ensureJSONObject(p.DesignConfig),
-		Content:        ensureJSONObject(p.Content),
+		DesignConfig:   ensureJSONObject(design),
+		Content:        ensureJSONObject(content),
 	}, nil
 }
 
@@ -177,11 +186,19 @@ func (d *Document) ApplyPatch(p DocumentPatch) error {
 		}
 		d.AtsScore = p.AtsScore
 	}
-	if len(p.DesignConfig) > 0 {
-		d.DesignConfig = p.DesignConfig
+	design, err := requireJSONObject("designConfig", p.DesignConfig)
+	if err != nil {
+		return err
 	}
-	if len(p.Content) > 0 {
-		d.Content = p.Content
+	if design != nil {
+		d.DesignConfig = design
+	}
+	content, err := requireJSONObject("content", p.Content)
+	if err != nil {
+		return err
+	}
+	if content != nil {
+		d.Content = content
 	}
 	if p.IsPublic != nil {
 		if *p.IsPublic && !d.IsPublic && p.EmailUnconfirmed {
@@ -277,21 +294,38 @@ func NewSnapshot(doc Document, label *string) DocumentVersion {
 	}
 }
 
+// requireJSONObject refuses arrays and scalars, which every reader of a document
+// would trip over. Nothing and null both mean "not given" and come back as nil.
+func requireJSONObject(field string, raw json.RawMessage) (json.RawMessage, error) {
+	if isAbsentJSON(raw) {
+		return nil, nil
+	}
+	if bytes.TrimSpace(raw)[0] != '{' {
+		return nil, errs.Validation("INVALID_JSON", field+" must be a JSON object")
+	}
+	return raw, nil
+}
+
+// ensureJSONObject also mends rows stored before null was refused.
 func ensureJSONObject(raw json.RawMessage) json.RawMessage {
-	if len(raw) == 0 {
+	if isAbsentJSON(raw) {
 		return json.RawMessage(`{}`)
 	}
 	return raw
+}
+
+func isAbsentJSON(raw json.RawMessage) bool {
+	trimmed := bytes.TrimSpace(raw)
+	return len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null"))
 }
 
 // MergeContentPatch merges a partial JSON content patch onto existing document content.
 // Nested JSON objects (such as personalInfo) are merged field-by-field; top-level arrays or scalars replace that section.
 func MergeContentPatch(existing, patch json.RawMessage) (json.RawMessage, error) {
 	base := make(map[string]any)
-	if len(existing) > 0 {
-		if err := json.Unmarshal(existing, &base); err != nil {
-			return nil, errs.Internal("INVALID_EXISTING_CONTENT", "Existing document content is corrupted", err)
-		}
+	// Decoding null would leave a nil map, which cannot be written to.
+	if err := json.Unmarshal(ensureJSONObject(existing), &base); err != nil {
+		return nil, errs.Internal("INVALID_EXISTING_CONTENT", "Existing document content is corrupted", err)
 	}
 
 	var patchMap map[string]any
@@ -341,6 +375,8 @@ type DocumentRepository interface {
 	// ListSummariesByUser is ListByUser without Content and DesignConfig (list views).
 	ListSummariesByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]Document, error)
 	CountActiveByUser(ctx context.Context, userID uuid.UUID) (int, error)
+	// CountByUser also counts what is in the trash, as stored.
+	CountByUser(ctx context.Context, userID uuid.UUID) (active, stored int, err error)
 	GetLatestActiveResume(ctx context.Context, userID uuid.UUID) (Document, error)
 	GetByID(ctx context.Context, userID, docID uuid.UUID) (Document, error)
 	GetByIDForUpdate(ctx context.Context, userID, docID uuid.UUID) (Document, error)

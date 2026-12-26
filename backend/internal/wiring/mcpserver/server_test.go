@@ -50,6 +50,18 @@ func (r *stubDocRepo) ListByUser(_ context.Context, uid uuid.UUID, _ bool) ([]do
 func (r *stubDocRepo) ListSummariesByUser(ctx context.Context, uid uuid.UUID, includeTrashed bool) ([]docdomain.Document, error) {
 	return r.ListByUser(ctx, uid, includeTrashed)
 }
+func (r *stubDocRepo) CountByUser(_ context.Context, userID uuid.UUID) (active, stored int, err error) {
+	for _, d := range r.docs {
+		if d.UserID != userID {
+			continue
+		}
+		stored++
+		if d.DeletedAt == nil {
+			active++
+		}
+	}
+	return active, stored, nil
+}
 func (r *stubDocRepo) CountActiveByUser(_ context.Context, uid uuid.UUID) (int, error) {
 	c := 0
 	for _, d := range r.docs {

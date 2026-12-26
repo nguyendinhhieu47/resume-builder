@@ -144,3 +144,21 @@ func TestRun_SkipsNilDependency(t *testing.T) {
 		t.Fatalf("report = %+v", rep)
 	}
 }
+
+type lateGuests struct{ seen *credits }
+
+func (g lateGuests) CleanupInactiveGuests(context.Context, time.Duration) (int64, error) {
+	g.seen.calls = append(g.seen.calls, "guests")
+	return 0, nil
+}
+
+// Guests can take the whole run, so what people paid for must be done by then.
+func TestRun_GuestsComeLast(t *testing.T) {
+	c := &credits{}
+	if _, err := Run(context.Background(), Deps{Guests: lateGuests{c}, Credits: c}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"stale", "reconcile", "notify", "budget", "guests"}; !slices.Equal(c.calls, want) {
+		t.Errorf("order = %v, want %v", c.calls, want)
+	}
+}

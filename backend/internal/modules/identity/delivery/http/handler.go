@@ -32,6 +32,11 @@ type RefreshRequest struct {
 	RefreshToken string `json:"refreshToken"`
 }
 
+type LogoutRequest struct {
+	// RefreshToken alone is enough: the access token may have expired.
+	RefreshToken string `json:"refreshToken"`
+}
+
 type UserDTO struct {
 	ID            uuid.UUID `json:"id"`
 	Email         string    `json:"email"`
@@ -107,11 +112,18 @@ type RateLimiters struct {
 	RegisterIP ratelimit.Policy
 	RefreshIP  ratelimit.Policy
 	// EmailIP limits the emails of every kind one address may ask for.
-	EmailIP         ratelimit.Policy
+	EmailIP ratelimit.Policy
+	// EmailBudgetIP limits one address's share of the emails the service may send
+	// in a day (app.WithDailyCodeLimit), those of registrations included.
+	EmailBudgetIP   ratelimit.Policy
 	EmailVerifyHour ratelimit.Policy
 	EmailVerifyDay  ratelimit.Policy
-	EmailResetHour  ratelimit.Policy
-	EmailResetDay   ratelimit.Policy
+	// EmailResetHour and EmailResetDay count an email address together with the IP
+	// that asks, so that nobody uses up the reset emails of someone else.
+	EmailResetHour ratelimit.Policy
+	EmailResetDay  ratelimit.Policy
+	// EmailResetAll counts an email address alone: what its inbox may get.
+	EmailResetAll ratelimit.Policy
 	// EmailCodeIP limits how many codes one address may try.
 	EmailCodeIP ratelimit.Policy
 	// CurrentPassword limits how often an account's password may be checked.
@@ -168,7 +180,7 @@ func (h *Handler) Routes() chi.Router {
 	r.With(middleware.OptionalAuth(h.jwtSecret)).Post("/register", h.Register)
 	r.With(middleware.OptionalAuth(h.jwtSecret)).Post("/login", h.Login)
 	r.Post("/refresh", h.Refresh)
-	r.With(requireAuth).Post("/logout", h.Logout)
+	r.Post("/logout", h.logout(requireAuth))
 	r.With(requireAuth).Get("/me", h.Me)
 	r.With(requireAuth).Get("/guest/summary", h.GuestSummary)
 	r.With(requireAuth).Post("/email/verification/send", h.SendVerification)
@@ -229,7 +241,8 @@ func (h *Handler) GuestSummary(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
-	if !h.limiters.RegisterIP.Permit(r.Context(), h.limiters.Store, ratelimit.ClientIP(r)) {
+	ip := ratelimit.ClientIP(r)
+	if !h.limiters.RegisterIP.Permit(r.Context(), h.limiters.Store, ip) {
 		httpx.WriteError(w, r, errs.TooManyRequests("RATE_LIMITED", "Too many registration attempts; please try again later"))
 		return
 	}
@@ -248,6 +261,9 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		Password:      req.Password,
 		CurrentUserID: currentUID,
 		Locale:        req.Locale,
+		PermitEmail: func() bool {
+			return h.limiters.EmailBudgetIP.Permit(r.Context(), h.limiters.Store, ip)
+		},
 	})
 	if err != nil {
 		httpx.WriteError(w, r, err)
@@ -353,7 +369,29 @@ func (h *Handler) writeMe(w http.ResponseWriter, r *http.Request, user domain.Us
 	httpx.WriteJSON(w, http.StatusOK, out)
 }
 
-func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
+// logout goes by the refresh token when there is one, else by the access token.
+func (h *Handler) logout(requireAuth func(http.Handler) http.Handler) http.HandlerFunc {
+	byAccessToken := requireAuth(http.HandlerFunc(h.logoutByAccessToken))
+	return func(w http.ResponseWriter, r *http.Request) {
+		var req LogoutRequest
+		if err := httpx.DecodeOptionalJSON(w, r, &req); err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		if strings.TrimSpace(req.RefreshToken) == "" {
+			byAccessToken.ServeHTTP(w, r)
+			return
+		}
+		// An unknown token is a session that is already over.
+		if _, err := h.service.LogoutByRefreshToken(r.Context(), req.RefreshToken); err != nil {
+			httpx.WriteError(w, r, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, map[string]any{"success": true})
+	}
+}
+
+func (h *Handler) logoutByAccessToken(w http.ResponseWriter, r *http.Request) {
 	uid, ok := middleware.UserIDFromContext(r.Context())
 	if !ok {
 		httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Authentication required"))

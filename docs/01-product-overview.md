@@ -18,7 +18,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 
 | Vai trò | Cách bắt đầu | Quyền hạn & giới hạn nghiệp vụ |
 | :--- | :--- | :--- |
-| **Khách (Guest / Anonymous)** | Truy cập `/cv-builder` hoặc `/dashboard` tự động khởi tạo phiên ẩn danh qua BFF `/api/auth/guest` (giới hạn tạo mới **5 phiên / giờ / IP**). | Tạo/sửa tối đa **5 tài liệu**, **20 đơn ứng tuyển** và **2 Pairing Token** cho AI Agent; chưa được mở liên kết chia sẻ công khai (`isPublic`) hoặc cấp PAT dài hạn. Tài khoản ẩn danh tự động bị dọn dẹp nếu **không hoạt động quá 90 ngày**. |
+| **Khách (Guest / Anonymous)** | Truy cập `/cv-builder` hoặc `/dashboard` tự động khởi tạo phiên ẩn danh qua BFF `/api/auth/guest` (giới hạn tạo mới **5 phiên / giờ / IP**). | Tạo/sửa tối đa **5 tài liệu** (tính cả thùng rác là **30**), **20 đơn ứng tuyển** và **2 Pairing Token** cho AI Agent; chưa được mở liên kết chia sẻ công khai (`isPublic`) hoặc cấp PAT dài hạn. Tài khoản ẩn danh tự động bị dọn dẹp nếu **không hoạt động quá 90 ngày**. |
 | **Người dùng đăng ký (User)** | Đăng ký tại `/register` hoặc đăng nhập `/login`. | Lưu tài liệu vĩnh viễn trên PostgreSQL, đồng bộ đa thiết bị, tạo link chia sẻ công khai `/r/{username}/{slug}` (phải xác nhận email trước khi bật, khi máy chủ có cấu hình email), cấp và thu hồi Personal Access Token (PAT) dài hạn cho MCP. |
 | **Nâng cấp từ Guest → User** | Khi Guest bấm **Lưu tài khoản** (đăng ký) hoặc đăng nhập tài khoản có sẵn (tùy chọn `mergeGuest`). | Hệ thống tự động chuyển quyền sở hữu toàn bộ `documents` và `job_applications` của phiên Guest sang tài khoản chính thức và thu hồi các token tạm cũ. |
 

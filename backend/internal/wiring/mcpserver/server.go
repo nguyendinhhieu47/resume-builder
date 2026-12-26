@@ -63,6 +63,8 @@ func NewHandler(deps Dependencies) http.Handler {
 			" Call get_writing_guidelines before writing CV text. Write tools return writingWarnings for text you changed: fix those with another patch, and leave [placeholders] for the user to fill.",
 	})
 
+	server.AddReceivingMiddleware(guard(deps.Logger))
+
 	// Leave the recorder a nil interface (not a typed nil) when no agent service is wired.
 	var auditor agentcontract.AuditRecorder
 	if deps.Agents != nil {
@@ -87,12 +89,7 @@ func NewHandler(deps Dependencies) http.Handler {
 		DisableLocalhostProtection: deps.AppEnv != "production",
 	})
 
-	limits := mcpLimits{
-		store: deps.RateLimitStore,
-		pat:   ratelimit.Policy{Name: "mcp_pat", Limit: 60, Window: time.Minute},
-		pair:  ratelimit.Policy{Name: "mcp_pair", Limit: 30, Window: time.Minute},
-		anon:  ratelimit.Policy{Name: "mcp_anon", Limit: 20, Window: time.Minute},
-	}
+	limits := newLimits(deps.RateLimitStore)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !isAllowedOrigin(r.Header.Get("Origin"), deps.FrontendOrigin, deps.AppEnv) {
@@ -132,16 +129,31 @@ func NewHandler(deps Dependencies) http.Handler {
 type mcpLimits struct {
 	store           ratelimit.Store
 	pat, pair, anon ratelimit.Policy
+	// user bounds all tokens of one person together: making more of them must
+	// not buy more calls.
+	user ratelimit.Policy
+}
+
+func newLimits(store ratelimit.Store) mcpLimits {
+	return mcpLimits{
+		store: store,
+		pat:   ratelimit.Policy{Name: "mcp_pat", Limit: 60, Window: time.Minute},
+		pair:  ratelimit.Policy{Name: "mcp_pair", Limit: 30, Window: time.Minute},
+		anon:  ratelimit.Policy{Name: "mcp_anon", Limit: 20, Window: time.Minute},
+		user:  ratelimit.Policy{Name: "mcp_user", Limit: 120, Window: time.Minute},
+	}
 }
 
 func (l mcpLimits) allow(p middleware.AuthPrincipal, r *http.Request) bool {
 	ctx := r.Context()
 	if p.TokenID != nil {
-		key := "tok:" + p.TokenID.String()
+		perToken := l.pat
 		if p.AuthType == "pair" {
-			return l.pair.Permit(ctx, l.store, key)
+			perToken = l.pair
 		}
-		return l.pat.Permit(ctx, l.store, key)
+		// The token first: a runaway agent must not use up the person's other ones.
+		return perToken.Permit(ctx, l.store, "tok:"+p.TokenID.String()) &&
+			l.user.Permit(ctx, l.store, "usr:"+p.UserID.String())
 	}
 	if p.UserID != [16]byte{} {
 		return l.pat.Permit(ctx, l.store, "usr:"+p.UserID.String())

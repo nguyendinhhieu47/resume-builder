@@ -26,6 +26,26 @@ func (q *Queries) CountActiveDocumentsByUser(ctx context.Context, userID uuid.UU
 	return count, err
 }
 
+const countDocumentsByUser = `-- name: CountDocumentsByUser :one
+SELECT
+    COUNT(*) FILTER (WHERE deleted_at IS NULL) AS active,
+    COUNT(*) AS stored
+FROM documents
+WHERE user_id = $1
+`
+
+type CountDocumentsByUserRow struct {
+	Active int64
+	Stored int64
+}
+
+func (q *Queries) CountDocumentsByUser(ctx context.Context, userID uuid.UUID) (CountDocumentsByUserRow, error) {
+	row := q.db.QueryRow(ctx, countDocumentsByUser, userID)
+	var i CountDocumentsByUserRow
+	err := row.Scan(&i.Active, &i.Stored)
+	return i, err
+}
+
 const createDocument = `-- name: CreateDocument :one
 INSERT INTO documents (
     user_id, doc_type, linked_resume_id, title, slug, template_id,

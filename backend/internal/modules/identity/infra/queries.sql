@@ -60,8 +60,16 @@ SET last_seen_at = NOW()
 WHERE id = $1;
 
 -- name: DeleteAnonymousInactiveUsers :execrows
+-- The outer conditions are checked again on the locked row: a guest who comes
+-- back while this runs is kept.
 DELETE FROM users
-WHERE is_anonymous = TRUE AND last_seen_at < $1;
+WHERE users.is_anonymous = TRUE AND users.last_seen_at < $1
+  AND users.id IN (
+    SELECT old.id FROM users AS old
+    WHERE old.is_anonymous = TRUE AND old.last_seen_at < $1
+    ORDER BY old.last_seen_at
+    LIMIT sqlc.arg(batch)::int
+  );
 
 -- name: InvalidateUserSessions :one
 UPDATE users
@@ -110,6 +118,11 @@ WHERE expires_at <= $1;
 -- name: RevokeAllRefreshTokensByUser :exec
 DELETE FROM refresh_tokens
 WHERE user_id = $1;
+
+-- name: RevokeAllRefreshTokensByToken :execrows
+-- A consumed token still names its user.
+DELETE FROM refresh_tokens
+WHERE user_id = (SELECT owner.user_id FROM refresh_tokens AS owner WHERE owner.token_hash = $1);
 
 -- name: StartEmailChallenge :execrows
 -- One statement, so that of two parallel requests only one gets past the cooldown.

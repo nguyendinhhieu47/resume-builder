@@ -251,6 +251,14 @@ func (r *memTokenRepo) RevokeAllByUser(_ context.Context, userID uuid.UUID) erro
 	return nil
 }
 
+func (r *memTokenRepo) RevokeAllByToken(ctx context.Context, hash string) (bool, error) {
+	uid, ok := r.tokens[hash]
+	if !ok {
+		return false, nil
+	}
+	return true, r.RevokeAllByUser(ctx, uid)
+}
+
 func (r *memTokenRepo) DeleteExpired(_ context.Context, _ time.Time) (int64, error) { return 0, nil }
 
 type stubTransfer struct {
