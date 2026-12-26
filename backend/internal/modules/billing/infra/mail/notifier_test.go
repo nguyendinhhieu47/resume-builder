@@ -60,7 +60,7 @@ func TestAttentionMail(t *testing.T) {
 			t.Fatal(err)
 		}
 		m := transport.sent[0]
-		contains(t, string(reason), m, "1.025.000đ", "Mã giao dịch EzCV: ", a.TransactionID.String(), "Mã giao dịch SePay: ", "92704", "EZCV7K2M9PQR", "01:05 ngày 01/01/2027")
+		contains(t, string(reason), m, "1.025.000đ", "Mã giao dịch EzCV", a.TransactionID.String(), "Mã giao dịch SePay", "92704", "EZCV7K2M9PQR", "01:05 ngày 01/01/2027")
 		if seen[m.Text] {
 			t.Errorf("%s has the text of another reason", reason)
 		}
@@ -81,7 +81,7 @@ func TestAttentionMail(t *testing.T) {
 	if err := n.SendAttention(t.Context(), odd); err != nil {
 		t.Fatal(err)
 	}
-	contains(t, "unreadable", transport.sent[1], "Số tiền: ", "Mã giao dịch SePay: ", "không đọc được")
+	contains(t, "unreadable", transport.sent[1], "Số tiền", "Mã giao dịch SePay", "không đọc được")
 	if m := transport.sent[1]; strings.Contains(m.Text, "abc") || strings.Contains(m.Text, "0đ") {
 		t.Errorf("mail = %s", m.Text)
 	}

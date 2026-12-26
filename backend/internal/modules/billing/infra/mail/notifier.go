@@ -5,7 +5,6 @@ package mail
 import (
 	"context"
 	"fmt"
-	"html/template"
 	"strconv"
 	"strings"
 	"time"
@@ -83,32 +82,37 @@ func (n *Notifier) SendAttention(ctx context.Context, a domain.Attention) error 
 	if domain.IsMadeUpID(id) {
 		id = unknown
 	}
-	facts := []fact{
-		{"Số tiền", amount},
+	facts := []platformmail.Fact{
+		{Name: "Số tiền", Value: amount},
 		// Ours is what `ezcv credits` takes; SePay's is for looking it up there.
-		{"Mã giao dịch EzCV", a.TransactionID.String()},
-		{"Mã giao dịch SePay", id},
-		{"Thời gian", clock(a.OccurredAt)},
+		{Name: "Mã giao dịch EzCV", Value: a.TransactionID.String()},
+		{Name: "Mã giao dịch SePay", Value: id},
+		{Name: "Thời gian", Value: clock(a.OccurredAt)},
 	}
 	if a.OrderCode != "" {
-		facts = append(facts, fact{"Mã đơn", a.OrderCode})
+		facts = append(facts, platformmail.Fact{Name: "Mã đơn", Value: a.OrderCode})
 	}
-	return n.send(ctx, "EzCV: một khoản tiền cần bạn xem", page{Intro: text[0], Facts: facts, After: text[1]})
+	return n.send(ctx, "EzCV: một khoản tiền cần bạn xem", platformmail.Page{
+		Tone: platformmail.ToneAttention, Title: "Một khoản tiền cần bạn xem", Intro: text[0], Facts: facts, Next: text[1],
+	})
 }
 
 func (n *Notifier) SendBudgetAlert(ctx context.Context, a domain.BudgetAlert) error {
 	month := a.Month.Format("01/2006")
-	p := page{
+	p := platformmail.Page{
+		Tone:  platformmail.ToneWarning,
+		Title: fmt.Sprintf("Chi phí AI đã tới %d%% ngân sách", a.Step),
 		Intro: fmt.Sprintf("Chi phí AI của EzCV trong tháng %s đã tới %d%% ngân sách.", month, a.Step),
-		After: "Khi hết ngân sách, AI của EzCV và việc bán lượt sẽ tạm dừng tới tháng sau. Nếu muốn chạy tiếp, bạn tăng EZCV_AI_TOTAL_BUDGET_USD.",
+		Next:  "Khi hết ngân sách, AI của EzCV và việc bán lượt sẽ tạm dừng tới tháng sau. Nếu muốn chạy tiếp, bạn tăng EZCV_AI_TOTAL_BUDGET_USD.",
 	}
 	subject := fmt.Sprintf("EzCV: chi phí AI đã tới %d%% ngân sách tháng", a.Step)
 	if a.Step >= 100 {
 		subject = "EzCV: AI đã tạm dừng vì hết ngân sách tháng"
+		p.Tone, p.Title = platformmail.ToneError, "AI đã tạm dừng"
 		p.Intro = fmt.Sprintf("Chi phí AI của EzCV đã dùng hết ngân sách tháng %s. AI của EzCV và việc bán lượt đang tạm dừng.", month)
-		p.After = fmt.Sprintf("Mọi thứ tự chạy lại lúc %s, lượt của khách vẫn còn nguyên. Nếu muốn chạy lại ngay, bạn tăng EZCV_AI_TOTAL_BUDGET_USD.", clock(a.ResumesAt))
+		p.Next = fmt.Sprintf("Mọi thứ tự chạy lại lúc %s, lượt của khách vẫn còn nguyên. Nếu muốn chạy lại ngay, bạn tăng EZCV_AI_TOTAL_BUDGET_USD.", clock(a.ResumesAt))
 	}
-	p.Facts = []fact{{"Đã dùng", usd(a.Used)}, {"Ngân sách tháng", usd(a.Limit)}}
+	p.Facts = []platformmail.Fact{{Name: "Đã dùng", Value: usd(a.Used)}, {Name: "Ngân sách tháng", Value: usd(a.Limit)}}
 	return n.send(ctx, subject, p)
 }
 
@@ -129,44 +133,11 @@ func clock(t time.Time) string {
 	return domain.InVietnam(t).Format("15:04 ngày 02/01/2006")
 }
 
-type fact struct{ Name, Value string }
-
-// page is one mail: what happened, the facts, and what to do.
-type page struct {
-	Intro string
-	Facts []fact
-	After string
-}
-
-// It looks like identity's mails; modules do not share code.
-var htmlPage = template.Must(template.New("mail").Parse(`<!DOCTYPE html>
-<html lang="vi">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0;padding:24px;background:#ffffff;color:#1f1f1f;font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:16px;line-height:1.5;">
-<div style="max-width:480px;margin:0 auto;">
-<p style="margin:0 0 24px;font-size:20px;font-weight:bold;">EzCV</p>
-<p style="margin:0 0 16px;">{{.Intro}}</p>
-<p style="margin:0 0 16px;">{{range $i, $f := .Facts}}{{if $i}}<br>{{end}}{{$f.Name}}: <strong>{{$f.Value}}</strong>{{end}}</p>
-<p style="margin:0 0 16px;">{{.After}}</p>
-</div>
-</body>
-</html>
-`))
-
-func (n *Notifier) send(ctx context.Context, subject string, p page) error {
-	var body strings.Builder
-	if err := htmlPage.Execute(&body, p); err != nil {
-		return fmt.Errorf("mail: render: %w", err)
+func (n *Notifier) send(ctx context.Context, subject string, p platformmail.Page) error {
+	p.Lang, p.Footer = "vi", "Email này chỉ gửi cho chủ EzCV."
+	m, err := p.Message(n.from, n.to, subject)
+	if err != nil {
+		return err
 	}
-	lines := make([]string, len(p.Facts))
-	for i, f := range p.Facts {
-		lines[i] = f.Name + ": " + f.Value
-	}
-	return n.transport.Send(ctx, platformmail.Message{
-		From:    n.from,
-		To:      n.to,
-		Subject: subject,
-		Text:    p.Intro + "\n\n" + strings.Join(lines, "\n") + "\n\n" + p.After + "\n",
-		HTML:    body.String(),
-	})
+	return n.transport.Send(ctx, m)
 }

@@ -24,6 +24,7 @@ backend/
 │   │   ├── buildinfo/                   # Version/Commit/BuiltAt injected with -ldflags -X
 │   │   ├── httpx/                       # DecodeJSON (2MB MaxBytesReader), WriteJSON, WriteError ({code,message,traceId}), TraceID
 │   │   ├── mcpx/                        # What the MCP tools of every module share: RequireScope, ClientName
+│   │   ├── mail/                        # Transports (Resend, SMTP) and mail.Page, the one look of every email; modules write only the words
 │   │   └── middleware/                  # JWT RequireAuth, StructuredLogger (log/slog, failures only), CORS
 │   ├── wiring/                          # Cross-module assembly outside cmd/ (app, mcpserver, maintenance)
 │   │   └── app/                         # Composition Root: app.New(ctx, cfg, logger) -> pool, repos, services, router
