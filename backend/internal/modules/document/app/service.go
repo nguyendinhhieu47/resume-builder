@@ -26,6 +26,7 @@ type UpdateCommand struct {
 	Status            *string
 	AtsScore          *int
 	DesignConfig      json.RawMessage
+	DesignPatch       json.RawMessage
 	Content           json.RawMessage
 	ContentPatch      json.RawMessage
 	ValidateContent   bool
@@ -269,6 +270,13 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 			if valErr := domain.ValidateContent(doc.DocType, cmd.Content); valErr != nil {
 				return valErr
 			}
+		}
+		if len(cmd.DesignPatch) > 0 {
+			merged, mergeErr := domain.MergeDesignPatch(doc.DesignConfig, cmd.DesignPatch)
+			if mergeErr != nil {
+				return mergeErr
+			}
+			patch.DesignConfig = merged
 		}
 		if cmd.AutoSnapshotLabel != nil {
 			snap, snapErr := s.snapshot(txCtx, doc, cmd.AutoSnapshotLabel)

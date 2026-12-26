@@ -62,7 +62,7 @@ func TestBuiltinHeuristicFallbackWorksWithoutKeys(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if res.Provider != "builtin-ats-xyz" || len(res.Variants) != 3 || !strings.Contains(res.Variants[1], "Golang") {
+	if res.Provider != "builtin-ats-xyz" || len(res.Variants) != 3 || !strings.Contains(res.Variants[1], "[Go, PostgreSQL:") {
 		t.Fatalf("unexpected heuristic result: %+v", res)
 	}
 }

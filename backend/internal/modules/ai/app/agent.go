@@ -514,44 +514,20 @@ func (s *Service) runBuiltinChatFallback(cmd ChatCommand, st *agentSessionState,
 
 	case cmd.Focus != nil && strings.TrimSpace(cmd.Focus.Text) != "":
 		emit(domain.ChatEvent{Type: "tool_start", ToolName: "patch_cv_content", Provider: "builtin"})
-		sugg := domain.SynthesizeHeuristic(domain.AssistSpec{
-			Action:         "improve_bullet",
-			Text:           cmd.Focus.Text,
-			JobDescription: cmd.TargetJD,
-			RoleTitle:      roleTitle,
-			CandidateName:  fullName,
-		})
-		if cmd.Focus.Section == "summary" || cmd.Focus.Section == "personalInfo" {
-			sumSugg := domain.SynthesizeHeuristic(domain.AssistSpec{
-				Action:         "tailor_summary",
-				Text:           cmd.Focus.Text,
-				JobDescription: cmd.TargetJD,
-				RoleTitle:      roleTitle,
-				CandidateName:  fullName,
-			})
-			patchArgs, _ := json.Marshal(map[string]any{
-				"summary": "Tailor professional summary to Target JD",
-				"patch": map[string]any{
-					"personalInfo": map[string]any{"summary": sumSugg.Result},
-				},
-			})
-			_, prop := st.executeTool(domain.ToolCall{ID: "builtin_patch", Name: "patch_cv_content", Arguments: patchArgs})
-			if prop != nil {
-				emit(domain.ChatEvent{Type: "proposal", Proposal: prop, Provider: "builtin"})
-			}
-		} else if !applyFocusedBulletPatch(st, cmd.Focus, sugg.Result, emit) {
-			// Fallback: tailor summary if focused item wasn't located by ID
-			patchArgs, _ := json.Marshal(map[string]any{
-				"summary": "Suggested XYZ rewrite: " + sugg.Result,
-				"patch":   map[string]any{"personalInfo": map[string]any{"summary": domainStr(pi["summary"])}},
-			})
-			_ = patchArgs
+		suggestion, prop := st.suggestForFocus(cmd.Focus, cmd.TargetJD)
+		if prop != nil {
+			emit(domain.ChatEvent{Type: "proposal", Proposal: prop, Provider: "builtin"})
 		}
 		emit(domain.ChatEvent{Type: "tool_done", ToolName: "patch_cv_content", Provider: "builtin"})
-		if isVi {
-			replyParts = append(replyParts, fmt.Sprintf("Gợi ý viết lại theo công thức Google XYZ cho mục đang chọn:\n> %s", sugg.Result))
-		} else {
-			replyParts = append(replyParts, fmt.Sprintf("Here is an XYZ-formula rewrite suggestion for your focused block:\n> %s", sugg.Result))
+		switch {
+		case suggestion == "" && isVi:
+			replyParts = append(replyParts, "**Gợi ý theo mẫu** chỉ viết lại được phần Tóm tắt và những gạch đầu dòng chưa có số liệu trong Kinh nghiệm hoặc Dự án, nên chưa có gì để đề xuất cho mục này.")
+		case suggestion == "":
+			replyParts = append(replyParts, "**Template suggestions** can only rewrite the Summary, and bullets without figures under Experience or Projects, so there is nothing to propose for this part.")
+		case isVi:
+			replyParts = append(replyParts, fmt.Sprintf("Gợi ý viết lại theo công thức Google XYZ cho mục đang chọn:\n> %s", suggestion))
+		default:
+			replyParts = append(replyParts, fmt.Sprintf("Here is an XYZ-formula rewrite suggestion for your focused block:\n> %s", suggestion))
 		}
 
 	default:
@@ -608,61 +584,78 @@ func (s *Service) runBuiltinChatFallback(cmd ChatCommand, st *agentSessionState,
 	}
 }
 
-func applyFocusedBulletPatch(st *agentSessionState, focus *domain.FocusContext, rewritten string, emit func(domain.ChatEvent)) bool {
-	if focus == nil || (focus.Section != "experience" && focus.Section != "projects") {
-		return false
+// suggestForFocus rewrites the part of the CV in focus. It starts from what the CV
+// says: focus.Text may as well be a hint about the part, or a whole entry as JSON.
+// The suggestion is empty when the templates have nothing for this part.
+func (st *agentSessionState) suggestForFocus(focus *domain.FocusContext, targetJD string) (string, *domain.ProposedChange) {
+	content := decodeToMap(st.workingContent)
+	pi, _ := content["personalInfo"].(map[string]any)
+	spec := domain.AssistSpec{
+		JobDescription: targetJD,
+		RoleTitle:      domainStr(pi["title"]),
+		CandidateName:  domainStr(pi["fullName"]),
 	}
-	contentMap := decodeToMap(st.workingContent)
-	rawItems, ok := contentMap[focus.Section].([]any)
-	if !ok || len(rawItems) == 0 {
-		return false
+
+	var summary string
+	var patchWith func(suggestion string) map[string]any
+	switch focus.Section {
+	case "summary", "personalInfo":
+		spec.Action, spec.Text = "tailor_summary", domainStr(pi["summary"])
+		summary = "Tailor professional summary to Target JD"
+		patchWith = func(suggestion string) map[string]any {
+			return map[string]any{"personalInfo": map[string]any{"summary": suggestion}}
+		}
+	case "experience", "projects":
+		bullet := findBullet(content[focus.Section], focus)
+		if bullet == nil {
+			return "", nil
+		}
+		spec.Action, spec.Text = "improve_bullet", domainStr(bullet.highlights[bullet.index])
+		summary = fmt.Sprintf("Rewrite bullet in %s with Google XYZ formula", focus.Section)
+		patchWith = func(suggestion string) map[string]any {
+			// content is a copy of its own.
+			bullet.highlights[bullet.index] = suggestion
+			return map[string]any{focus.Section: content[focus.Section]}
+		}
+	default:
+		return "", nil
 	}
-	updatedItems := make([]any, 0, len(rawItems))
-	replaced := false
-	for _, rawItem := range rawItems {
-		itemMap, ok := rawItem.(map[string]any)
-		if !ok {
-			updatedItems = append(updatedItems, rawItem)
+
+	suggestion := domain.SynthesizeHeuristic(spec).Result
+	args, _ := json.Marshal(map[string]any{"summary": summary, "patch": patchWith(suggestion)})
+	_, prop := st.executeTool(domain.ToolCall{ID: "builtin_patch", Name: "patch_cv_content", Arguments: args})
+	return suggestion, prop
+}
+
+type bulletRef struct {
+	highlights []any
+	index      int
+}
+
+// findBullet is the bullet with the focused text, or else the first one in focus
+// that gives no figure yet. Nil when there is neither.
+func findBullet(section any, focus *domain.FocusContext) *bulletRef {
+	entries, _ := section.([]any)
+	var weak *bulletRef
+	for _, entry := range entries {
+		item, _ := entry.(map[string]any)
+		if focus.ItemID != "" && domainStr(item["id"]) != focus.ItemID {
 			continue
 		}
-		cloned := make(map[string]any, len(itemMap))
-		for k, v := range itemMap {
-			cloned[k] = v
-		}
-		idStr, _ := cloned["id"].(string)
-		if focus.ItemID == "" || idStr == focus.ItemID {
-			if hl, ok := cloned["highlights"].([]any); ok {
-				newHL := make([]any, len(hl))
-				copy(newHL, hl)
-				for idx, h := range newHL {
-					if strings.TrimSpace(domainStr(h)) == strings.TrimSpace(focus.Text) {
-						newHL[idx] = rewritten
-						replaced = true
-						break
-					}
-				}
-				if !replaced && len(newHL) > 0 {
-					newHL[0] = rewritten
-					replaced = true
-				}
-				cloned["highlights"] = newHL
+		isHidden, _ := item["hidden"].(bool)
+		highlights, _ := item["highlights"].([]any)
+		for index, highlight := range highlights {
+			text := strings.TrimSpace(domainStr(highlight))
+			switch {
+			case text == "":
+			case text == strings.TrimSpace(focus.Text):
+				return &bulletRef{highlights, index}
+			case weak == nil && !isHidden && !domain.HasMetric(text):
+				weak = &bulletRef{highlights, index}
 			}
 		}
-		updatedItems = append(updatedItems, cloned)
 	}
-	if !replaced {
-		return false
-	}
-	patchArgs, _ := json.Marshal(map[string]any{
-		"summary": fmt.Sprintf("Rewrite bullet in %s with Google XYZ formula", focus.Section),
-		"patch":   map[string]any{focus.Section: updatedItems},
-	})
-	_, prop := st.executeTool(domain.ToolCall{ID: "builtin_bullet", Name: "patch_cv_content", Arguments: patchArgs})
-	if prop != nil {
-		emit(domain.ChatEvent{Type: "proposal", Proposal: prop, Provider: "builtin"})
-		return true
-	}
-	return false
+	return weak
 }
 
 func streamTextChunks(text, provider string, emit func(domain.ChatEvent)) {

@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"encoding/json"
 	"regexp"
 	"strings"
 
@@ -62,7 +61,7 @@ func EvaluateATSHeuristic(content map[string]any, jd string) ATSResult {
 						continue
 					}
 					totalBullets++
-					if metricRegex.MatchString(text) {
+					if HasMetric(text) {
 						metricBullets++
 					}
 				}
@@ -94,21 +93,15 @@ func EvaluateATSHeuristic(content map[string]any, jd string) ATSResult {
 	matched := make([]string, 0)
 	missing := make([]string, 0)
 	if strings.TrimSpace(jd) != "" {
-		rawBytes, _ := json.Marshal(content)
-		cvText := strings.ToLower(string(rawBytes))
-		jdLower := strings.ToLower(jd)
-		keywords := []string{
-			"go", "golang", "typescript", "react", "next.js", "postgresql", "docker",
-			"kubernetes", "aws", "gcp", "microservices", "rest", "graphql", "ci/cd",
-			"redis", "kafka", "python", "java", "distributed systems", "system design",
-		}
-		for _, kw := range keywords {
-			if strings.Contains(jdLower, kw) {
-				if strings.Contains(cvText, kw) {
-					matched = append(matched, kw)
-				} else {
-					missing = append(missing, kw)
-				}
+		cvText := textOf(content)
+		for _, skill := range knownSkills {
+			if !skill.inPost(jd) {
+				continue
+			}
+			if name := strings.ToLower(skill.name); skill.inCV(cvText) {
+				matched = append(matched, name)
+			} else {
+				missing = append(missing, name)
 			}
 		}
 		if len(missing) > 0 {
@@ -136,6 +129,11 @@ func writingFindings(content map[string]any) []writingrules.Finding {
 		return []writingrules.Finding{}
 	}
 	return findings
+}
+
+// HasMetric reports whether a bullet already gives a figure.
+func HasMetric(text string) bool {
+	return metricRegex.MatchString(text)
 }
 
 func strVal(v any) string {

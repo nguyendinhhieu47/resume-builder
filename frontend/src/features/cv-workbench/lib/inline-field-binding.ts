@@ -4,7 +4,8 @@
  * for inline PDF editing across all 12 CV sections, header, summary, and section titles.
  */
 
-import type { CvDetail, DesignConfig } from '../../../contracts/cv.contract.ts';
+import { changedDesign } from '../../../lib/pdf-engine/design-values.ts';
+import type { CvDetail } from '../../../contracts/cv.contract.ts';
 import type { PageMapFieldTarget } from '../../../lib/pdf-engine/page-map.ts';
 import {
   skillEntryId,
@@ -29,13 +30,6 @@ const LIST_SECTIONS = new Set<ListSectionId>([
   'volunteer',
   'references',
 ]);
-
-const DEFAULT_DESIGN_BASE: DesignConfig = {
-  paperSize: 'a4',
-  fontSize: 10.5,
-  lineHeight: 0.62,
-  marginMm: 16,
-};
 
 export function isHighlightSection(sectionId: string): sectionId is HighlightSectionId {
   return HIGHLIGHT_SECTIONS.has(sectionId);
@@ -264,11 +258,7 @@ export function applyInlineFieldValue(
     }
     return {
       ...cv,
-      designConfig: {
-        ...DEFAULT_DESIGN_BASE,
-        ...(cv.designConfig ?? {}),
-        sectionTitles: nextTitles,
-      },
+      designConfig: changedDesign(cv, { sectionTitles: nextTitles }),
     };
   }
 

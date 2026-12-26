@@ -33,25 +33,27 @@ export function LetterPreview({ letter }: { letter: CoverLetterDetail }) {
   });
   const { title, content, designConfig } = letter;
   useEffect(() => {
-    let isCancelled = false;
+    const change = new AbortController();
+    const { signal } = change;
     const timer = window.setTimeout(() => {
       setRendering(true);
-      generateCoverLetterPdfBlob(latest.current)
+      generateCoverLetterPdfBlob(latest.current, signal)
         .then(
           (next) => {
-            if (isCancelled) return;
+            if (signal.aborted) return;
             setBlob(next);
             setFailures(0);
           },
           (error) => {
+            if (signal.aborted) return;
             console.error('[LetterPreview] The PDF could not be made:', error);
-            if (!isCancelled) setFailures((count) => count + 1);
+            setFailures((count) => count + 1);
           },
         )
-        .finally(() => !isCancelled && setRendering(false));
+        .finally(() => !signal.aborted && setRendering(false));
     }, RENDER_DELAY_MS);
     return () => {
-      isCancelled = true;
+      change.abort();
       window.clearTimeout(timer);
     };
   }, [title, content, designConfig, attempt]);

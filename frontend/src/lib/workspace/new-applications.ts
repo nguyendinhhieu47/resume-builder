@@ -52,20 +52,11 @@ function isSame(key: keyof Body, a: unknown, b: unknown): boolean {
 }
 const fieldsOf = (body: Body) => Object.keys(body) as (keyof Body)[];
 
-const CLEARABLE_TEXTS = ['jobUrl', 'jobDescription', 'salaryRange', 'notes'] as const;
-
-/** The server reads null as "no change", so a text the person emptied goes as ''. */
-export function withEmptyTexts(patch: Partial<JobApplication>): Partial<JobApplication> {
-  const next = { ...patch };
-  for (const key of CLEARABLE_TEXTS) if (next[key] === null) next[key] = '';
-  return next;
-}
-
 /** What `now` says otherwise than `sent`; a field that is missing by now was emptied. */
 function difference(sent: Body, now: Body): Partial<JobApplication> | null {
   const changed = [...new Set([...fieldsOf(sent), ...fieldsOf(now)])].filter((key) => !isSame(key, sent[key], now[key]));
   if (changed.length === 0) return null;
-  return withEmptyTexts(Object.fromEntries(changed.map((key) => [key, now[key] ?? null])));
+  return Object.fromEntries(changed.map((key) => [key, now[key] ?? null]));
 }
 
 function readStored(owner: WorkOwner): NewApplication[] {

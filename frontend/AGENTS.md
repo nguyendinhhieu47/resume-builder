@@ -44,7 +44,7 @@ frontend/src/
 | A rule, calculation or text format | A pure `.ts` file in the feature's `lib/`, with a test |
 | State of a screen | A hook in the feature's `hooks/` that calls those files |
 | A control two screens use | `src/components/<name>/`, see section 2 |
-| A shape that is stored or sent | A Zod schema in `src/contracts/`. After a change of the CV or letter content run `node scripts/export-schemas.mjs` and commit the schemas it writes here and in `backend/`: CI compares them. |
+| A shape that is stored or sent | A Zod schema in `src/contracts/`. After a change of the CV or letter content, or of the list of templates, run `node scripts/export-schemas.mjs` and commit the schemas it writes here and in `backend/`: CI compares them. |
 
 Look for a helper before writing one: `cx`, `downloadFile`, `toFileSlug`, `relativeDate`, `formatLocalizedDate`, `useIsCompactLayout` (below 900px), `useDismiss`, `useShallowQueryParam`, `isSignedOut`.
 
@@ -122,6 +122,8 @@ Use a component from `src/components/` before styling a control by hand. The cat
 
 ## 3. PDF Engine (`@formepdf` WASM + `pdfjs-dist`)
 
+- **Drawing runs in a worker**: `forme-client.ts` serializes the React tree in the page, `pdf-worker-client.ts` queues it, `pdf.worker.ts` runs `render-job.ts`. Without a worker the page runs the same `render-job.ts`. Nothing of the page (`window`, React) may be used in `render-job.ts`, and font addresses need the page's origin.
+- **A design value that is not stored is the template's own.** Change a design with `changedDesign` or `pinDesign` (`design-values.ts`), never with fixed numbers.
 - **100% Client-Side PDF**: Resume & Cover Letter PDFs are compiled in-browser via `src/lib/pdf-engine/` (`@formepdf/core/worker` + `/forme_bg.wasm` + cached `/fonts/*.ttf` data URIs) and previewed via `<PdfLiveCanvas>` (`pdfjs-dist` `/pdf.worker.min.mjs`).
 - **Canvas Memory Safety**: Render PDF pages asynchronously via `canvas.toBlob` + `URL.createObjectURL` and ALWAYS `URL.revokeObjectURL` previous bitmaps on frame swap and unmount (never block the main thread with synchronous `toDataURL` Base64 strings).
 - **CSP is nonce-based and built per request** in `src/proxy.ts` via `buildCsp()` (`src/lib/security/csp.ts`); `next.config.ts` no longer sets it. The proxy generates a nonce, sets it on the request headers (`x-nonce` and `Content-Security-Policy`, so Next.js stamps its own framework scripts) and on the response CSP. `script-src` is `'self' 'nonce-...' 'strict-dynamic' 'wasm-unsafe-eval'`, plus `'unsafe-eval'` in development only. Never enable `'unsafe-eval'` in production, and keep `'wasm-unsafe-eval'`, `worker-src 'self' blob:` and `blob: data:` in `connect-src` (PDF engine).

@@ -124,19 +124,10 @@ func SynthesizeHeuristic(spec AssistSpec) Suggestion {
 }
 
 func extractTopKeywords(jd string, limit int) []string {
-	candidates := []string{
-		"Go", "Golang", "TypeScript", "React", "Next.js", "PostgreSQL", "Docker",
-		"Kubernetes", "AWS", "GCP", "Microservices", "REST API", "GraphQL", "CI/CD",
-		"Redis", "Kafka", "Python", "Java", "System Design", "Distributed Systems",
-	}
-	lowerJD := strings.ToLower(jd)
 	var found []string
-	for _, c := range candidates {
-		if strings.Contains(lowerJD, strings.ToLower(c)) {
-			found = append(found, c)
-			if len(found) >= limit {
-				break
-			}
+	for _, skill := range knownSkills {
+		if len(found) < limit && skill.inPost(jd) {
+			found = append(found, skill.name)
 		}
 	}
 	return found

@@ -18,7 +18,7 @@ import {
 import {
   detectCjkFontPack,
   renderElementToPdfWithPageMap,
-  resolveCombinedPdfFonts,
+  combinedPdfFonts,
   type PdfFontCategory,
 } from './forme-client';
 import { getDocumentPdfLabels } from './pdf-labels';
@@ -394,7 +394,7 @@ let lastCachedResult: { blob: Blob; pageMap: PageMap } | null = null;
 export async function generateResumePdfWithPageMap(
   cv: CvDetail,
   labels: ResumePdfLabels = {},
-  options?: { activeHighlight?: ActivePdfHighlight | null; showsPlaceholders?: boolean }
+  options?: { activeHighlight?: ActivePdfHighlight | null; showsPlaceholders?: boolean; signal?: AbortSignal }
 ): Promise<{ blob: Blob; pageMap: PageMap }> {
   const { activeHighlight = null, showsPlaceholders = false } = options ?? {};
   const key = JSON.stringify({
@@ -416,7 +416,7 @@ export async function generateResumePdfWithPageMap(
   const fontCat: PdfFontCategory =
     cv.designConfig?.fontFamily || defaultFontCategoryForTemplate(cv.templateId);
   const cjkPack = detectCjkFontPack(JSON.stringify(cv.content), docLang);
-  const { fontFamily, fonts } = await resolveCombinedPdfFonts(fontCat, cjkPack);
+  const { fontFamily, fonts } = combinedPdfFonts(fontCat, cjkPack);
 
   const result = await renderElementToPdfWithPageMap(
     buildResumeFormeDocument({
@@ -431,6 +431,7 @@ export async function generateResumePdfWithPageMap(
     }),
     {
       embedData: pdfAttachment(cv, docLang),
+      signal: options?.signal,
     }
   );
   lastCacheKey = key;

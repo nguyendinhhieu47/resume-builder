@@ -257,6 +257,10 @@ Endpoint `/mcp` chạy chuẩn Streamable HTTP (cần header Bearer token cho th
 | **Quản lý Tài liệu & AI** | `list_documents`, `get_document`, `export_document_pdf`, `create_document`, `update_document_content`, `patch_document_content`, `update_document_design`, `list_versions`, `restore_version`, `tailor_resume_to_jd`, `write_cover_letter` |
 | **Job Tracker** | `list_applications`, `create_application`, `update_application` |
 
+- `update_document_design` chỉ đổi những thiết lập được gửi; gửi `null` thì thiết lập đó trở về theo mẫu.
+- Mã mẫu không có trong danh sách bị từ chối (`UNKNOWN_TEMPLATE`). Danh sách ở `backend/internal/shared/templates/templates.json`, do `frontend/scripts/export-schemas.mjs` xuất ra.
+- Khi sửa một đơn ứng tuyển qua API, trường không gửi thì giữ nguyên, gửi `null` thì xóa. Với `update_application`, chuỗi rỗng gỡ CV hoặc thư đã gắn.
+
 ---
 
 ## 5. Tóm tắt Cơ chế Bảo mật & Xác thực (Security Hardening)

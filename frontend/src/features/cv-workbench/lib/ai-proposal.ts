@@ -8,8 +8,9 @@ import type { AiProposedChange } from '../../../contracts/ai.contract.ts';
 import { CoverLetterContentSchema, type CoverLetterContent } from '../../../contracts/cover-letter.contract.ts';
 import { CvContentSchema, DesignConfigSchema, type CvDetail, type DesignConfig } from '../../../contracts/cv.contract.ts';
 import { JobStatusSchema, type JobStatus } from '../../../contracts/job-tracker.contract.ts';
+import { pinDesign } from '../../../lib/pdf-engine/design-values.ts';
 import { getTemplateSpec } from '../../../lib/pdf-engine/template-specs.ts';
-import { applyContentPatchToCv, applyDesignPatchToCv, DESIGN_BASE } from './ai-proposal-applier.ts';
+import { applyContentPatchToCv, applyDesignPatchToCv } from './ai-proposal-applier.ts';
 import { changedRows, describeChanges, entryName, isBlank, type ChangeGroup, type ChangeRow, type CvPart } from './cv-changes.ts';
 import { isEqual, isObject, type Obj } from './deep-equal.ts';
 import { isEditOf } from './match-items.ts';
@@ -53,9 +54,7 @@ const partOf = ({ templateId, designConfig, content }: CvDetail): CvPart => ({
 /** The settings the page is drawn with: those that are not set come from the template. */
 function asDrawn(part: CvPart, templateId: string): CvPart {
   if (!part.designConfig && !part.templateId) return part;
-  const { defaultBaseFontSize, defaultMarginMm } = getTemplateSpec(part.templateId ?? templateId);
-  const fromTemplate = { ...DESIGN_BASE, fontSize: defaultBaseFontSize, marginMm: defaultMarginMm };
-  return { ...part, designConfig: { ...fromTemplate, ...part.designConfig } };
+  return { ...part, designConfig: pinDesign(part.designConfig, getTemplateSpec(part.templateId ?? templateId)) };
 }
 
 const changesBetween = (before: CvPart, after: CvPart, { templateId }: CvDetail) =>

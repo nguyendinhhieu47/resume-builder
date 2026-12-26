@@ -1,6 +1,10 @@
 'use client';
 
+import { useEffect } from 'react';
 import dynamic from 'next/dynamic';
+
+import { loadPdfJs } from '@/lib/load-pdfjs';
+import { warmPdfEngine } from '@/lib/pdf-engine/forme-client';
 
 import { usePublicCv } from '../hooks/use-public-cv';
 import { PublicCvSheet } from './public-cv-sheet';
@@ -20,6 +24,12 @@ interface PublicResumeViewProps {
 
 export function PublicResumeView({ username, slug }: PublicResumeViewProps) {
   const { state, isBusy, load } = usePublicCv(username, slug);
+
+  // Several MB that every shared page needs: next to the document, not after it.
+  useEffect(() => {
+    warmPdfEngine();
+    void loadPdfJs().catch(() => {});
+  }, []);
 
   switch (state.status) {
     case 'loading':

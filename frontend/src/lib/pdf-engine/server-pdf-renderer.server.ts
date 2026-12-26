@@ -26,6 +26,7 @@ import { CoverLetterTree } from './cover-letter-pdf-document';
 import {
   CJK_PACK_FAMILIES,
   LATIN_FONT_FILES,
+  cjkRegistrations,
   detectCjkFontPack,
   type CjkFontPackId,
   type PdfFontCategory,
@@ -109,12 +110,7 @@ async function resolveServerPdfFonts(
             const src = `data:font/ttf;base64,${Buffer.from(buf).toString('base64')}`;
             return {
               family,
-              fonts: [
-                { family, src, fontWeight: 'normal', fontStyle: 'normal' },
-                { family, src, fontWeight: 'bold', fontStyle: 'normal' },
-                { family, src, fontWeight: 'normal', fontStyle: 'italic' },
-                { family, src, fontWeight: 'bold', fontStyle: 'italic' },
-              ] satisfies FontRegistration[],
+              fonts: cjkRegistrations(cjkPack, src),
             };
           })
           .catch(() => null)
@@ -171,8 +167,11 @@ export async function renderDocumentPdfOnServer(
       : 'harvard-ats-clean';
 
   const designParsed = DesignConfigSchema.safeParse(input.designConfig);
-  const designConfig: DesignConfig | undefined = designParsed.success
-    ? designParsed.data
+  // Without the numbers the contract fills in: a value that is not stored is the template's own,
+  // here as in the editor.
+  const isStored = (key: string) => Object.hasOwn(input.designConfig as object, key);
+  const designConfig = designParsed.success
+    ? (Object.fromEntries(Object.entries(designParsed.data).filter(([key]) => isStored(key))) as DesignConfig)
     : undefined;
 
   const uiLocale: AppLocale = input.locale ? normalizeLocale(input.locale) : 'en';

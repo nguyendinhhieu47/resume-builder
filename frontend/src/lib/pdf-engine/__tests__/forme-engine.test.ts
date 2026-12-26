@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, it } from 'node:test';
 
-import { getFormeEngine } from '../forme-client.ts';
+import { getFormeEngine } from '../render-job.ts';
 
 // The real `init` of the engine: it is the one that remembers a failure for ever.
 const wasm = readFileSync(

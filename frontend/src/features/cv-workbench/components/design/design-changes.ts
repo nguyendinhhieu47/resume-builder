@@ -1,12 +1,11 @@
 /**
  * What the design panel changes in a CV's design.
  *
- * The PDF engine takes an absent size, margin or paper from the template, but the contract fills
- * absent ones with its own numbers when the server's copy is read. So a change writes what the
- * sheet shows for every such value, and the saved design looks the same when it is read again.
+ * A change also writes out every value the sheet shows and the design does not store (`pinDesign`).
  */
 
 import type { DesignConfig, ResumeSectionOrderKey } from '../../../../contracts/cv.contract.ts';
+import { pinDesign, templateValues } from '../../../../lib/pdf-engine/design-values.ts';
 import type { TemplateStyleSpec } from '../../../../lib/pdf-engine/template-specs.ts';
 import { isBuiltInDefaultSectionTitle } from '../../../../lib/resume-presets.ts';
 
@@ -21,20 +20,6 @@ const isKept = (key: string) => (KEPT_KEYS as readonly string[]).includes(key);
 /** The stored type calls some keys required, but a new CV is stored as `{}`. */
 const asDesign = (entries: [string, unknown][]) =>
   Object.fromEntries(entries.filter(([, value]) => value !== undefined)) as DesignConfig;
-
-/** What the engine draws when these are absent. */
-const templateValues = (spec: TemplateStyleSpec) => ({
-  paperSize: 'a4' as const,
-  fontSize: spec.defaultBaseFontSize,
-  marginMm: spec.defaultMarginMm,
-  // The engine takes the line height from the template whatever is stored.
-  lineHeight: spec.defaultLineHeight,
-});
-
-/** The design with every value the contract would otherwise fill in. */
-export function pinDesign(design: DesignConfig | undefined, spec: TemplateStyleSpec): DesignConfig {
-  return { ...templateValues(spec), ...asDesign(Object.entries(design ?? {})) };
-}
 
 /** The design with the patch applied, or the very same object when that changes nothing. */
 export function patchDesign(

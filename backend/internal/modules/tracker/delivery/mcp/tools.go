@@ -110,8 +110,8 @@ func Register(s *mcp.Server, deps Dependencies) {
 		Company        *string `json:"company,omitempty" jsonschema:"Updated company name"`
 		Position       *string `json:"position,omitempty" jsonschema:"Updated role title"`
 		Status         *string `json:"status,omitempty" jsonschema:"saved | applied | interviewing | offer | rejected"`
-		ResumeID       *string `json:"resumeId,omitempty" jsonschema:"Linked resume UUID"`
-		CoverLetterID  *string `json:"coverLetterId,omitempty" jsonschema:"Linked cover letter UUID"`
+		ResumeID       *string `json:"resumeId,omitempty" jsonschema:"Linked resume UUID; an empty string removes the link"`
+		CoverLetterID  *string `json:"coverLetterId,omitempty" jsonschema:"Linked cover letter UUID; an empty string removes the link"`
 		JobURL         *string `json:"jobUrl,omitempty" jsonschema:"Job posting URL"`
 		JobDescription *string `json:"jobDescription,omitempty" jsonschema:"Job description text"`
 		SalaryRange    *string `json:"salaryRange,omitempty" jsonschema:"Salary range"`
@@ -138,15 +138,15 @@ func Register(s *mcp.Server, deps Dependencies) {
 			return nil, ApplicationDTO{}, err
 		}
 		updated, err := deps.Tracker.Update(ctx, p.UserID, appID, domain.ApplicationPatch{
-			ResumeID:       resID,
-			CoverLetterID:  clID,
+			ResumeID:       changeOfLink(in.ResumeID, resID),
+			CoverLetterID:  changeOfLink(in.CoverLetterID, clID),
 			Company:        in.Company,
 			Position:       in.Position,
 			Status:         in.Status,
-			JobURL:         in.JobURL,
-			JobDescription: in.JobDescription,
-			SalaryRange:    in.SalaryRange,
-			Notes:          in.Notes,
+			JobURL:         domain.ToGiven(in.JobURL),
+			JobDescription: domain.ToGiven(in.JobDescription),
+			SalaryRange:    domain.ToGiven(in.SalaryRange),
+			Notes:          domain.ToGiven(in.Notes),
 		})
 		if err != nil {
 			recordAudit(ctx, deps.Agents, p, req, "update_application", &appID, "error")
@@ -189,6 +189,15 @@ func recordAudit(ctx context.Context, agents agentcontract.AuditRecorder, p auth
 		TargetID:   targetID,
 		Status:     status,
 	})
+}
+
+// changeOfLink leaves a link alone that is not in the request and removes one that
+// is given as an empty string.
+func changeOfLink(raw *string, id *uuid.UUID) domain.Change[uuid.UUID] {
+	if raw == nil {
+		return domain.Change[uuid.UUID]{}
+	}
+	return domain.To(id)
 }
 
 func parseOptUUID(raw *string) (*uuid.UUID, error) {

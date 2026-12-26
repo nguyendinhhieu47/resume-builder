@@ -8,30 +8,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 	doccontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/contract"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/templates"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 // writingNote tells the agent what to do with writingWarnings in a tool result.
 const writingNote = "Fix these in text you wrote with another patch_cv_content call. Leave [placeholders] for the user."
-
-type TemplateMeta struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	Category string `json:"category"`
-	Columns  int    `json:"columns"`
-	AtsScore int    `json:"atsScore"`
-}
-
-var CuratedTemplates = []TemplateMeta{
-	{ID: "harvard-ats-clean", Name: "Harvard ATS Standard", Category: "ats-standard", Columns: 1, AtsScore: 100},
-	{ID: "tech-minimal", Name: "Silicon Valley Minimal", Category: "engineering", Columns: 1, AtsScore: 98},
-	{ID: "terminal-noir", Name: "Terminal Noir Developer", Category: "engineering", Columns: 1, AtsScore: 97},
-	{ID: "executive-serif", Name: "Executive Leadership", Category: "executive", Columns: 1, AtsScore: 96},
-	{ID: "compact-dense", Name: "High-Density Systems", Category: "engineering", Columns: 1, AtsScore: 97},
-	{ID: "modern-split", Name: "Modern Dual-Column", Category: "modern", Columns: 2, AtsScore: 92},
-	{ID: "corporate-clean", Name: "Bronzor Corporate", Category: "modern", Columns: 2, AtsScore: 93},
-	{ID: "editorial-kicker", Name: "Smeargle Editorial", Category: "modern", Columns: 1, AtsScore: 95},
-}
 
 var uuidSections = map[string]bool{
 	"profiles":       true,
@@ -58,7 +40,7 @@ func AssistantToolDefinitions() []domain.ToolDefinition {
 		},
 		{
 			Name:        "list_templates",
-			Description: "List curated CV templates with column count and ATS score metadata.",
+			Description: "List the CV templates with their column count and whether applicant tracking systems read them well (atsSafe).",
 			Parameters: map[string]any{
 				"type":       "object",
 				"properties": map[string]any{},
@@ -196,7 +178,7 @@ func (st *agentSessionState) executeTool(call domain.ToolCall) (string, *domain.
 		return string(raw), nil
 
 	case "list_templates":
-		raw, _ := json.Marshal(CuratedTemplates)
+		raw, _ := json.Marshal(templates.All())
 		return string(raw), nil
 
 	case "generate_interview_prep":
@@ -281,6 +263,11 @@ func (st *agentSessionState) executeTool(call domain.ToolCall) (string, *domain.
 		if args.TemplateID == nil && len(args.DesignConfig) == 0 {
 			return `{"error":"provide templateId or designConfig"}`, nil
 		}
+		if args.TemplateID != nil {
+			if err := templates.Check(*args.TemplateID); err != nil {
+				return fmt.Sprintf(`{"error":%q}`, err.Error()), nil
+			}
+		}
 
 		beforeDesign := decodeToMap(st.workingDesign)
 		beforeObj := map[string]any{
@@ -345,6 +332,9 @@ func (st *agentSessionState) executeTool(call domain.ToolCall) (string, *domain.
 		contentRaw, _ := json.Marshal(args.Content)
 		if err := doccontract.ValidateContent(doccontract.DocTypeCoverLetter, contentRaw); err != nil {
 			return fmt.Sprintf(`{"error":%q,"hint":"Ensure sender.fullName and recipient objects are valid."}`, err.Error()), nil
+		}
+		if err := templates.Check(args.TemplateID); err != nil {
+			return fmt.Sprintf(`{"error":%q}`, err.Error()), nil
 		}
 		tpl := strings.TrimSpace(args.TemplateID)
 		if tpl == "" {

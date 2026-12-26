@@ -35,13 +35,14 @@ export function useCvPdf({ cv, labels, activeHighlight, showsPlaceholders, onDra
   const lastId = useRef(0);
 
   useEffect(() => {
-    let isCancelled = false;
+    const change = new AbortController();
+    const { signal } = change;
     const timer = window.setTimeout(() => {
       setRendering(true);
-      generateResumePdfWithPageMap(cv, labels, { activeHighlight, showsPlaceholders })
+      generateResumePdfWithPageMap(cv, labels, { activeHighlight, showsPlaceholders, signal })
         .then(
           ({ blob, pageMap }) => {
-            if (isCancelled) return;
+            if (signal.aborted) return;
             const id = ++lastId.current;
             maps.current.set(id, pageMap);
             maps.current.delete(id - KEPT_MAPS);
@@ -49,16 +50,17 @@ export function useCvPdf({ cv, labels, activeHighlight, showsPlaceholders, onDra
             setFailures(0);
           },
           (error) => {
+            if (signal.aborted) return;
             console.error('[useCvPdf] The PDF could not be made:', error);
-            if (!isCancelled) setFailures((count) => count + 1);
+            setFailures((count) => count + 1);
           }
         )
         .finally(() => {
-          if (!isCancelled) setRendering(false);
+          if (!signal.aborted) setRendering(false);
         });
     }, RENDER_DELAY_MS);
     return () => {
-      isCancelled = true;
+      change.abort();
       window.clearTimeout(timer);
     };
   }, [cv, labels, activeHighlight, showsPlaceholders, attempt]);

@@ -227,7 +227,6 @@
     "saveUnavailable": "Máy chủ đang gặp lỗi nên chưa lưu được. Hãy thử lại sau ít phút.",
     "goneElsewhere": "{company} đã bị xóa ở nơi khác nên không còn trong danh sách.",
     "undoTooLate": "Không hoàn tác được vì hồ sơ {company} đã bị xóa ở nơi khác.",
-    "unlinkFailed": "Đã lưu, nhưng chưa gỡ được CV hoặc thư đính kèm.",
     "quotaReached": "Chế độ khách đã hết chỗ cho hồ sơ mới. Hãy đăng nhập để thêm tiếp.",
     "signedOut": "Phiên đăng nhập đã hết. Hãy đăng nhập lại.",
     "otherAccount": "Chưa lưu được vì trình duyệt này đã chuyển sang tài khoản khác sau khi bạn mở trang này.",

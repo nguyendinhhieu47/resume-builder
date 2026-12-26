@@ -220,18 +220,14 @@ export function useApplications() {
       const patch = changedFields(application, values);
       if (Object.keys(patch).length === 0) return null;
       try {
-        const saved = await update(application.id, patch);
-        // The server cannot take a document off an application yet; say so rather than pretend.
-        const isStillAttached =
-          (patch.resumeId === null && saved.resumeId) || (patch.coverLetterId === null && saved.coverLetterId);
-        if (isStillAttached) tell(t('unlinkFailed'));
+        await update(application.id, patch);
         return null;
       } catch (error) {
         if (failureOf(error) === 'gone') return t('goneElsewhere', { company: application.company });
         return explainSave(error);
       }
     },
-    [explainSave, t, tell, update],
+    [explainSave, t, update],
   );
 
   // ── Deleting ───────────────────────────────────────────────

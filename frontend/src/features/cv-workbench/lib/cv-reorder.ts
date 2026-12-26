@@ -6,19 +6,12 @@
 
 import type {
   CvDetail,
-  DesignConfig,
   ResumeSectionOrderKey,
 } from '../../../contracts/cv.contract.ts';
+import { changedDesign } from '../../../lib/pdf-engine/design-values.ts';
 import { resolveEffectiveSectionOrder } from '../../../lib/resume-presets.ts';
 import { skillEntryId, type ListSectionId } from './editor-selection.ts';
 import type { HighlightSectionId } from './inline-field-binding.ts';
-
-const DEFAULT_DESIGN_BASE: DesignConfig = {
-  paperSize: 'a4',
-  fontSize: 10.5,
-  lineHeight: 0.62,
-  marginMm: 16,
-};
 
 /**
  * Moves an element within an array immutably. Returns the original array reference
@@ -106,11 +99,7 @@ export function reorderSectionOrderInCv(
   }
   return {
     ...prev,
-    designConfig: {
-      ...DEFAULT_DESIGN_BASE,
-      ...(prev.designConfig ?? {}),
-      sectionOrder: nextOrder,
-    },
+    designConfig: changedDesign(prev, { sectionOrder: nextOrder }),
   };
 }
 

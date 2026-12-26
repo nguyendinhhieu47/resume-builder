@@ -149,12 +149,12 @@ describe('updateJobApplicationItem', () => {
     assert.equal(local()[0].status, 'saved');
   });
 
-  it('sends an emptied text as empty, because the server reads null as "no change"', async () => {
+  it('sends an emptied field as null, which empties it on the server', async () => {
     signIn();
     storage.set('ezcv_local_migrated_v1', 'g1');
     answer = () => json(fromServer('s1', { notes: '' }));
-    await repo.updateJobApplicationItem('s1', { notes: null, salaryRange: null, jobUrl: null, company: 'VNG' });
-    assert.deepEqual(calls.at(-1)?.body, { notes: '', salaryRange: '', jobUrl: '', company: 'VNG' });
+    await repo.updateJobApplicationItem('s1', { notes: null, resumeId: null, jobUrl: null, company: 'VNG' });
+    assert.deepEqual(calls.at(-1)?.body, { notes: null, resumeId: null, jobUrl: null, company: 'VNG' });
   });
 
   it('changes an application that only this device has without asking the server', async () => {

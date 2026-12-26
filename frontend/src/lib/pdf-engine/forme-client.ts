@@ -1,10 +1,7 @@
 /**
  * @file forme-client.ts
- * @description Client-side Rust/WASM PDF engine powered by `@formepdf/core/worker` & `@formepdf/react`.
- *
- * Preloads & caches local Vietnamese-capable TTF fonts as `data:font/ttf;base64,...`, and
- * lazily fetches & caches CJK font packs (`/api/fonts/cjk-*`) only when CV content or
- * document language uses Chinese, Japanese, or Korean.
+ * @description PDFs in the browser with the Rust/WASM engine of `@formepdf`: which fonts a document
+ * needs, and React elements in, a PDF out. The drawing is done by `render-job.ts` in a worker.
  */
 
 import type { ReactElement } from 'react';
@@ -16,6 +13,7 @@ import {
   type FormeSourceLocation,
   type PageMap,
 } from './page-map.ts';
+import { drawPdf, warmPdfWorker } from './pdf-worker-client.ts';
 
 export type PdfFontCategory = 'serif' | 'sans' | 'mono';
 export type CjkFontPackId = 'cjk-sc' | 'cjk-tc' | 'cjk-jp' | 'cjk-kr';
@@ -84,10 +82,6 @@ const CJK_PACK_MAP: Record<
   },
 };
 
-const CJK_CACHE_NAME = 'ezcv-cjk-fonts-v2';
-const LEGACY_CJK_CACHE_NAME = 'ezcv-cjk-fonts-v1';
-const MIN_CJK_FONT_BYTES = 500_000;
-let purgedLegacyCache = false;
 const HANGUL_REGEX = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7AF]/;
 const KANA_REGEX = /[\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF]/;
 const HAN_REGEX = /[\u4E00-\u9FFF\u3400-\u4DBF]/;
@@ -111,171 +105,54 @@ export function detectCjkFontPack(
   return null;
 }
 
-const fontDataUriCache = new Map<string, Promise<string>>();
-let wasmReadyPromise: Promise<typeof import('@formepdf/core/worker')> | null = null;
-
-function arrayBufferToBase64(buffer: ArrayBuffer): string {
-  const bytes = new Uint8Array(buffer);
-  const chunkSize = 0x8000;
-  let binary = '';
-  for (let i = 0; i < bytes.length; i += chunkSize) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
-  }
-  return btoa(binary);
+/** Every file the engine registers; it loads them itself, so they never pass through the page. */
+function fontRegistrations(category: PdfFontCategory, cjkPack: CjkFontPackId | null): FontRegistration[] {
+  const latin = FONT_FILE_MAP[category];
+  const fonts: FontRegistration[] = latin.files.map((file) => ({ family: latin.family, ...file }));
+  return cjkPack ? [...fonts, ...cjkRegistrations(cjkPack, CJK_PACK_MAP[cjkPack].src)] : fonts;
 }
 
-async function fetchFontBufferWithBrowserCache(url: string): Promise<ArrayBuffer> {
-  const isCjkFontRequest = url.startsWith('/api/fonts/cjk-');
-  const validateBuffer = (buf: ArrayBuffer): ArrayBuffer => {
-    if (isCjkFontRequest && buf.byteLength < MIN_CJK_FONT_BYTES) {
-      throw new Error(`Invalid or truncated CJK font payload (${buf.byteLength} bytes) for ${url}`);
-    }
-    return buf;
-  };
-
-  if (typeof caches !== 'undefined' && url.startsWith('/api/fonts/')) {
-    try {
-      if (!purgedLegacyCache) {
-        purgedLegacyCache = true;
-        void caches.delete(LEGACY_CJK_CACHE_NAME).catch(() => {});
-      }
-      const cache = await caches.open(CJK_CACHE_NAME);
-      const cachedRes = await cache.match(url);
-      if (cachedRes && cachedRes.ok) {
-        const cachedBuf = await cachedRes.arrayBuffer();
-        if (!isCjkFontRequest || cachedBuf.byteLength >= MIN_CJK_FONT_BYTES) {
-          return cachedBuf;
-        }
-        await cache.delete(url);
-      }
-      const networkRes = await fetch(url);
-      if (!networkRes.ok) {
-        throw new Error(`Failed to load font ${url}`);
-      }
-      const cloneForCache = networkRes.clone();
-      const networkBuf = validateBuffer(await networkRes.arrayBuffer());
-      await cache.put(url, cloneForCache);
-      return networkBuf;
-    } catch {
-      // Fall through to plain fetch if CacheStorage is restricted
-    }
-  }
-
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Failed to load font ${url}`);
-  return validateBuffer(await res.arrayBuffer());
+/**
+ * A pack holds one weight, and the engine takes that for bold text by itself. For italic text it
+ * draws nothing unless the pack is registered for it too. Each registration costs a parse of 10 to
+ * 18 MB with every page, so there are no more than these.
+ */
+export function cjkRegistrations(pack: CjkFontPackId, src: string): FontRegistration[] {
+  const family = CJK_PACK_FAMILIES[pack];
+  return [
+    { family, src, fontWeight: 'normal', fontStyle: 'normal' },
+    { family, src, fontWeight: 'normal', fontStyle: 'italic' },
+  ];
 }
 
-function loadFontDataUri(url: string): Promise<string> {
-  const cached = fontDataUriCache.get(url);
-  if (cached) return cached;
-  const p = fetchFontBufferWithBrowserCache(url)
-    .then((buf) => `data:font/ttf;base64,${arrayBufferToBase64(buf)}`)
-    .catch((err) => {
-      fontDataUriCache.delete(url);
-      throw err;
-    });
-  fontDataUriCache.set(url, p);
-  return p;
-}
-
-export async function getFormeFontPack(
-  category: PdfFontCategory
-): Promise<{ family: string; fonts: FontRegistration[] }> {
-  const entry = FONT_FILE_MAP[category];
-  const fonts = await Promise.all(
-    entry.files.map(async (f) => ({
-      family: entry.family,
-      src: await loadFontDataUri(f.src),
-      fontWeight: f.fontWeight,
-      fontStyle: f.fontStyle,
-    }))
-  );
-  return { family: entry.family, fonts };
-}
-
-export async function getFormeCjkFontPack(
-  packId: CjkFontPackId
-): Promise<{ family: string; fonts: FontRegistration[] }> {
-  const entry = CJK_PACK_MAP[packId];
-  const src = await loadFontDataUri(entry.src);
-  return {
-    family: entry.family,
-    fonts: [
-      { family: entry.family, src, fontWeight: 'normal', fontStyle: 'normal' },
-      { family: entry.family, src, fontWeight: 'bold', fontStyle: 'normal' },
-      { family: entry.family, src, fontWeight: 'normal', fontStyle: 'italic' },
-      { family: entry.family, src, fontWeight: 'bold', fontStyle: 'italic' },
-    ],
-  };
-}
-
-export async function resolveCombinedPdfFonts(
+export function combinedPdfFonts(
   category: PdfFontCategory,
   cjkPack: CjkFontPackId | null
-): Promise<{ fontFamily: string; fonts: FontRegistration[] }> {
-  const latinPromise = getFormeFontPack(category);
-  const cjkPromise = cjkPack
-    ? getFormeCjkFontPack(cjkPack).catch(() => null)
-    : Promise.resolve(null);
-
-  const [latin, cjk] = await Promise.all([latinPromise, cjkPromise]);
-  if (!cjk) {
-    return { fontFamily: latin.family, fonts: latin.fonts };
-  }
+): { fontFamily: string; fonts: FontRegistration[] } {
+  const { family } = FONT_FILE_MAP[category];
   return {
-    fontFamily: `${latin.family}, ${cjk.family}`,
-    fonts: [...latin.fonts, ...cjk.fonts],
+    fontFamily: cjkPack ? `${family}, ${CJK_PACK_FAMILIES[cjkPack]}` : family,
+    fonts: fontRegistrations(category, cjkPack),
   };
 }
 
-async function loadEngineModule(): Promise<WebAssembly.Module> {
-  const response = await fetch('/forme_bg.wasm');
-  if (!response.ok) throw new Error(`Failed to load the PDF engine (${response.status})`);
-  // Compiling while it downloads needs the right type; `application/octet-stream` works too.
-  return response.headers.get('Content-Type')?.startsWith('application/wasm')
-    ? WebAssembly.compileStreaming(response)
-    : WebAssembly.compile(await response.arrayBuffer());
-}
+const pageOrigin = () => (typeof window === 'undefined' ? '' : (window.location?.origin ?? ''));
 
-/**
- * The engine, loaded once. Its `init` remembers a failure for ever, so it only gets a file that has
- * arrived and compiled; until then a failed attempt is forgotten and the next call tries again.
- */
-export async function getFormeEngine() {
-  if (!wasmReadyPromise) {
-    wasmReadyPromise = Promise.all([import('@formepdf/core/worker'), loadEngineModule()])
-      .then(async ([forme, module]) => {
-        await forme.init(module);
-        return forme;
-      })
-      .catch((err) => {
-        wasmReadyPromise = null;
-        throw err;
-      });
-  }
-  return wasmReadyPromise;
-}
-
-/**
- * Warms up the singleton WASM PDF engine and font pack in the background (best-effort).
- */
-export function warmPdfEngine(
-  fontCategory: PdfFontCategory = 'serif',
-  cjkPack?: CjkFontPackId | null
-): void {
+/** Loads the engine in the background, and the fonts once it is known which (best-effort). */
+export function warmPdfEngine(category?: PdfFontCategory, cjkPack: CjkFontPackId | null = null): void {
   if (typeof window === 'undefined') return;
-  void getFormeEngine().catch(() => {});
-  void getFormeFontPack(fontCategory).catch(() => {});
-  if (cjkPack) {
-    void getFormeCjkFontPack(cjkPack).catch(() => {});
-  }
+  const fonts = category ? fontRegistrations(category, cjkPack) : [];
+  warmPdfWorker(pageOrigin(), [...new Set(fonts.map(({ src }) => String(src)))]);
 }
 
-export async function renderElementToPdfBlob(element: ReactElement): Promise<Blob> {
-  const forme = await getFormeEngine();
-  const pdfBytes = await forme.renderDocument(element);
-  return new Blob([pdfBytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
+const toPdfBlob = (pdf: Uint8Array) => new Blob([pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' });
+
+/** `signal` drops a document that still waits for its turn. */
+export async function renderElementToPdfBlob(element: ReactElement, signal?: AbortSignal): Promise<Blob> {
+  const { serialize } = await import('@formepdf/react');
+  const doc = serialize(element) as unknown as Record<string, unknown>;
+  const { pdf } = await drawPdf({ doc, origin: pageOrigin(), hasLayout: false }, signal);
+  return toPdfBlob(pdf);
 }
 
 interface FormeSourceMapGlobal {
@@ -284,12 +161,9 @@ interface FormeSourceMapGlobal {
 
 export async function renderElementToPdfWithPageMap(
   element: ReactElement,
-  options?: { embedData?: unknown }
+  options: { embedData?: unknown; signal?: AbortSignal } = {}
 ): Promise<{ blob: Blob; pageMap: PageMap }> {
-  const [{ serialize }, forme] = await Promise.all([
-    import('@formepdf/react'),
-    getFormeEngine(),
-  ]);
+  const { serialize } = await import('@formepdf/react');
 
   const { sourceMap, fieldStyles } = collectFormeSourceAndFieldMap(element);
   const g = globalThis as FormeSourceMapGlobal;
@@ -303,14 +177,9 @@ export async function renderElementToPdfWithPageMap(
     g.__formeSourceMap = prevSourceMap;
   }
 
-  const renderOpts =
-    options?.embedData !== undefined ? { embedData: options.embedData } : undefined;
-  const result = await forme.renderSerializedDocWithLayout(
-    doc as Record<string, unknown>,
-    renderOpts
+  const { pdf, layout } = await drawPdf(
+    { doc: doc as Record<string, unknown>, origin: pageOrigin(), hasLayout: true, embedData: options.embedData },
+    options.signal
   );
-  return {
-    blob: new Blob([result.pdf as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }),
-    pageMap: extractPageMap(result.layout, fieldStyles),
-  };
+  return { blob: toPdfBlob(pdf), pageMap: extractPageMap(layout!, fieldStyles) };
 }

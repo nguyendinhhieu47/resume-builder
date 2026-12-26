@@ -1,3 +1,4 @@
+import { applyDesignPatchToCv } from '../ai-proposal-applier.ts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import React from 'react';
@@ -872,6 +873,19 @@ test('moveArrayItem moves elements immutably and returns same reference on no-op
   assert.equal(moveArrayItem(arr, 1, 1), arr);
   assert.equal(moveArrayItem(arr, -1, 2), arr);
   assert.equal(moveArrayItem(arr, 1, 9), arr);
+});
+
+test('a change of one setting leaves the size and margins of a CV that stores none', () => {
+  // As an agent writes it. This template has 9.5 pt and 12 mm of its own.
+  const cv = { ...BLANK_CV, templateId: 'compact-dense', designConfig: {} as never };
+  const changed = {
+    order: reorderSectionOrderInCv(cv, 'projects', 0),
+    title: applyInlineFieldValue(cv, { kind: 'sectionTitle', sectionKey: 'projects' }, 'Work'),
+    ai: applyDesignPatchToCv(cv, { designConfig: { primaryColor: '#111111' } }),
+  };
+  for (const [name, { designConfig }] of Object.entries(changed)) {
+    assert.deepEqual([designConfig?.fontSize, designConfig?.marginMm], [9.5, 12], name);
+  }
 });
 
 test('moveSectionOrderInCv and reorderSectionOrderInCv preserve non-visible slots like summary and other 2-col sections', () => {
