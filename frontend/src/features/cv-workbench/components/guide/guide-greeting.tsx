@@ -4,10 +4,10 @@ import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { DoodleButton } from '@/components/mascot';
-import { addressForms } from '@/lib/mascot/address';
 import type { Address } from '@/lib/mascot/memory';
 import { useAddress } from '@/lib/mascot/use-address';
 
+import { GuideAddress } from './guide-address';
 import styles from './guide.module.css';
 
 export interface GuideGreetingProps {
@@ -19,7 +19,6 @@ export interface GuideGreetingProps {
 
 export function GuideGreeting({ step, onAnswer, onStart, onSkip }: GuideGreetingProps) {
   const t = useTranslations('workbench.guide.greeting');
-  const tAddress = useTranslations('common.mascot.address');
   const address = useAddress();
   const startRef = useRef<HTMLButtonElement>(null);
   const hasAnswered = useRef(false);
@@ -38,14 +37,7 @@ export function GuideGreeting({ step, onAnswer, onStart, onSkip }: GuideGreeting
     <>
       <h2 className={styles.title}>{t('hello')}</h2>
       {step === 'address' ? (
-        <>
-          <p>{t('howToAddress')}</p>
-          <div className={styles.buttons}>
-            <DoodleButton onClick={() => answer('brother')}>{addressForms(tAddress('brother')).You}</DoodleButton>
-            <DoodleButton onClick={() => answer('sister')}>{addressForms(tAddress('sister')).You}</DoodleButton>
-            <DoodleButton onClick={() => answer('anyone')}>{t('anyone')}</DoodleButton>
-          </div>
-        </>
+        <GuideAddress onAnswer={answer} />
       ) : (
         <>
           <p>{t('invite', address)}</p>

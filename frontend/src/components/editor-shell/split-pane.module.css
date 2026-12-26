@@ -36,16 +36,13 @@
 }
 
 /* As large as the panel, so that what opens from the corner can be measured against it. It may
-   reach over the preview, so it is above all that the preview puts on its page (up to 25). */
+   reach over the preview, so it is above all that the preview puts on its page (up to 25). What can
+   be pressed there says so itself. */
 .corner {
   position: absolute;
   inset: 0;
   z-index: 30;
   pointer-events: none;
-}
-
-.corner > * {
-  pointer-events: auto;
 }
 
 /* The preview scrolls itself, or here if it does not. */

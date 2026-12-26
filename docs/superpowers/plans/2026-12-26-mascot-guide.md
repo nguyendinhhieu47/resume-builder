@@ -644,4 +644,4 @@ Screenshots at 360, 768, 900 and 1280px, light and dark, of: greeting, tip of Ki
 
 - [x] **Step 3: Size of `/pricing`**: the script of Task 2, without a board and with one, next to the number from before.
 
-- [ ] **Step 4: Report** to the owner, with the numbers, and what only they can do: set the three `DONATE_*` values on the server, scan the QR with a real banking app, have native readers look at zh-CN, zh-TW, ja and ko. Commit fixes as `fix(mascot): …`.
+- [x] **Step 4: Report** to the owner, with the numbers, and what only they can do: set the three `DONATE_*` values on the server, scan the QR with a real banking app, have native readers look at zh-CN, zh-TW, ja and ko. Commit fixes as `fix(mascot): …`.
