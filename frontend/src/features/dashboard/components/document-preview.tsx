@@ -16,7 +16,7 @@ export function DocumentPreview({ doc, className }: { doc: StoredDocumentRecord;
   const element = useRef<HTMLDivElement>(null);
   const [isNear, setNear] = useState(false);
   const whole = useMemo(() => withWholeContent(doc), [doc]);
-  const { dataUrl } = useDocumentThumbnail(whole, locale, isNear);
+  const thumbnail = useDocumentThumbnail(whole, locale, isNear);
 
   useEffect(() => {
     if (isNear || !element.current) return;
@@ -32,9 +32,9 @@ export function DocumentPreview({ doc, className }: { doc: StoredDocumentRecord;
 
   return (
     <div ref={element} className={cx(styles.preview, className)} aria-hidden="true">
-      {dataUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- a data URL made in this browser
-        <img src={dataUrl} alt="" draggable={false} />
+      {thumbnail ? (
+        // eslint-disable-next-line @next/next/no-img-element -- made in this browser
+        <img src={thumbnail} alt="" draggable={false} />
       ) : doc.docType === 'cover_letter' ? (
         <Mail />
       ) : (

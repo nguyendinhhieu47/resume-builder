@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { CvContent, IndustryPresetId } from '../../../../contracts/cv.contract.ts';
 import { SAMPLE_CV_DATA } from '../sample-data.ts';
-import { createStarterCvForIndustry, INDUSTRY_PRESET_IDS } from '../../../../lib/resume-presets.ts';
+import { INDUSTRY_PRESET_IDS } from '../../../../lib/resume-presets.ts';
+import { createStarterCvForIndustry } from '../../../../lib/starter-cv.ts';
 
 const EN: Record<IndustryPresetId, string> = {
   tech: 'Ada Lovelace',

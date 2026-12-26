@@ -5,6 +5,8 @@
  * in browser and Node 20+ without loading WASM.
  */
 
+import { inflate } from './inflate.ts';
+
 const OBJECT_START = (id: string) => new RegExp(`\\b${id}\\s+0\\s+obj\\b`);
 
 /**
@@ -64,33 +66,7 @@ export async function extractEmbeddedEzcvData(pdfBytes: Uint8Array): Promise<unk
 
     const isCompressed = objRegion.includes('/FlateDecode');
 
-    let jsonBytes: Uint8Array;
-    if (isCompressed) {
-      if (typeof DecompressionStream === 'undefined') return null;
-      const ds = new DecompressionStream('deflate');
-      const writer = ds.writable.getWriter();
-      // Broken data fails the reader as well, which is where it is handled.
-      void writer.write(rawBytes).then(() => writer.close()).catch(() => {});
-
-      const reader = ds.readable.getReader();
-      const chunks: Uint8Array[] = [];
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        if (value) chunks.push(value);
-      }
-
-      const total = chunks.reduce((acc, c) => acc + c.byteLength, 0);
-      jsonBytes = new Uint8Array(total);
-      let offset = 0;
-      for (const chunk of chunks) {
-        jsonBytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
-    } else {
-      jsonBytes = rawBytes;
-    }
-
+    const jsonBytes = isCompressed ? await inflate(rawBytes, 'deflate') : rawBytes;
     const decoded = new TextDecoder('utf-8').decode(jsonBytes);
     const parsed: unknown = JSON.parse(decoded);
     return parsed;

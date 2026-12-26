@@ -71,7 +71,7 @@ export function DashboardView() {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   /** The document of the dialog is gone: the list is somebody else's now. */
   const closeDocumentDialog = useCallback(() => setDialog((open) => (open && 'doc' in open ? null : open)), []);
-  const documents = useDashboardDocuments(closeDocumentDialog);
+  const documents = useDashboardDocuments(isTrash, closeDocumentDialog);
   const documentsRef = useRef<HTMLElement>(null);
 
   const { active, trashed, loadedAt, creating, busyIds, onlyHereIds } = documents;

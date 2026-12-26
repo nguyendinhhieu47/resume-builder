@@ -10,9 +10,7 @@ import {
   type CoverLetterDetail,
 } from '@/contracts/cover-letter.contract';
 import {
-  DesignConfigSchema,
   type CvDetail,
-  type DesignConfig,
 } from '@/contracts/cv.contract';
 import {
   normalizeLocale,
@@ -38,6 +36,7 @@ import {
 import { defaultFontCategoryForTemplate } from './pdf-theme';
 import { buildResumeFormeDocument } from './resume-pdf-document';
 import { pdfAttachment } from './shown-cv';
+import { readDesignConfig } from '../read-design-config';
 
 export interface ServerPdfRenderRequest {
   id?: string;
@@ -166,13 +165,9 @@ export async function renderDocumentPdfOnServer(
       ? input.templateId.trim()
       : 'harvard-ats-clean';
 
-  const designParsed = DesignConfigSchema.safeParse(input.designConfig);
   // Without the numbers the contract fills in: a value that is not stored is the template's own,
   // here as in the editor.
-  const isStored = (key: string) => Object.hasOwn(input.designConfig as object, key);
-  const designConfig = designParsed.success
-    ? (Object.fromEntries(Object.entries(designParsed.data).filter(([key]) => isStored(key))) as DesignConfig)
-    : undefined;
+  const designConfig = readDesignConfig(input.designConfig);
 
   const uiLocale: AppLocale = input.locale ? normalizeLocale(input.locale) : 'en';
   const nowIso = new Date().toISOString();

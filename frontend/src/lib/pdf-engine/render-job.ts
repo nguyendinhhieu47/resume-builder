@@ -6,6 +6,8 @@
 
 import type { LayoutInfo } from '@formepdf/core';
 
+import { PDF_ENGINE_PATH } from '../static-files.ts';
+
 export interface PdfJob {
   /** What `serialize` of `@formepdf/react` gives; the fonts in it are addresses on our site. */
   doc: Record<string, unknown>;
@@ -97,7 +99,7 @@ function loadFontDataUri(path: string, origin: string): Promise<string> {
 }
 
 async function loadEngineModule(origin: string): Promise<WebAssembly.Module> {
-  const response = await fetch(`${origin}/forme_bg.wasm`);
+  const response = await fetch(origin + PDF_ENGINE_PATH);
   if (!response.ok) throw new Error(`Failed to load the PDF engine (${response.status})`);
   // Compiling while it downloads needs the right type; `application/octet-stream` works too.
   return response.headers.get('Content-Type')?.startsWith('application/wasm')

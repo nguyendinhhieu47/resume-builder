@@ -7,7 +7,7 @@
  * queued sequentially during idle frames and cached in memory.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { CoverLetterContent, CoverLetterDetail } from '@/contracts/cover-letter.contract';
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage } from '@/i18n/locales';
@@ -21,6 +21,7 @@ import { generateCoverLetterPdfBlob } from './cover-letter-pdf-document';
 import { generateResumePdfBlob } from './resume-pdf-document';
 
 const THUMB_WIDTH = 380;
+const MAX_THUMBNAILS = 96;
 
 /** Fast FNV-1a hash over serializable input. */
 function fnv1aHash(payload: unknown): string {
@@ -38,6 +39,7 @@ const inflightCache = new Map<string, Promise<string>>();
 let renderQueue: Promise<unknown> = Promise.resolve();
 
 export function clearDocumentThumbnailCache(): void {
+  for (const url of thumbnailCache.values()) URL.revokeObjectURL(url);
   thumbnailCache.clear();
   inflightCache.clear();
 }
@@ -66,7 +68,7 @@ function enqueueRender<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function renderBlobFirstPageDataUrl(
+async function renderFirstPage(
   cacheKey: string,
   produceBlob: () => Promise<Blob>
 ): Promise<string> {
@@ -76,7 +78,7 @@ async function renderBlobFirstPageDataUrl(
   const existing = inflightCache.get(cacheKey);
   if (existing) return existing;
 
-  const job = enqueueRender(async () => {
+  const job: Promise<string> = enqueueRender(async () => {
     const blob = await produceBlob();
     const [pdfjs, arrayBuf] = await Promise.all([loadPdfJs(), blob.arrayBuffer()]);
     const loadingTask = pdfjs.getDocument({ data: new Uint8Array(arrayBuf) });
@@ -98,18 +100,23 @@ async function renderBlobFirstPageDataUrl(
       await page.render({ canvasContext: ctx, viewport: vp }).promise;
       page.cleanup();
 
-      const dataUrl = canvas.toDataURL('image/png');
-      if (thumbnailCache.size > 96) {
-        const oldestKey = thumbnailCache.keys().next().value;
-        if (oldestKey) thumbnailCache.delete(oldestKey);
+      const image = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (!image) throw new Error('The thumbnail could not be encoded');
+      if (inflightCache.get(cacheKey) !== job) throw new Error('The cache was cleared meanwhile');
+      const url = URL.createObjectURL(image);
+      if (thumbnailCache.size > MAX_THUMBNAILS) {
+        const [oldestKey, oldestUrl] = thumbnailCache.entries().next().value!;
+        thumbnailCache.delete(oldestKey);
+        // A picture on screen stays: only a new one could not be loaded from it.
+        URL.revokeObjectURL(oldestUrl);
       }
-      thumbnailCache.set(cacheKey, dataUrl);
-      return dataUrl;
+      thumbnailCache.set(cacheKey, url);
+      return url;
     } finally {
       void pdfDoc.destroy();
     }
   }).finally(() => {
-    inflightCache.delete(cacheKey);
+    if (inflightCache.get(cacheKey) === job) inflightCache.delete(cacheKey);
   });
 
   inflightCache.set(cacheKey, job);
@@ -174,23 +181,22 @@ export async function downloadStoredDocumentPdf(
   downloadFile(blob, `${doc.slug || 'document'}.pdf`);
 }
 
+/** The address of the picture, or null until it is made. */
 export function useDocumentThumbnail(
   doc: StoredDocumentRecord,
   uiLocale: string,
   enabled: boolean = true
-): { dataUrl: string | null; loading: boolean } {
+): string | null {
   const docLang = resolveDocumentLanguage(doc.designConfig?.documentLanguage, uiLocale);
-  const hash = fnv1aHash({
-    design: doc.designConfig,
-    content: doc.content,
-    docLang,
-  });
-  const cacheKey = `${doc.docType}:${doc.templateId}:${hash}`;
+  const { docType, templateId, designConfig, content } = doc;
+  const cacheKey = useMemo(
+    () => `${docType}:${templateId}:${fnv1aHash({ design: designConfig, content, docLang })}`,
+    [docType, templateId, designConfig, content, docLang],
+  );
   const [rendered, setRendered] = useState<{ key: string; url: string } | null>(() => {
     const hit = thumbnailCache.get(cacheKey);
     return hit ? { key: cacheKey, url: hit } : null;
   });
-  const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -200,7 +206,6 @@ export function useDocumentThumbnail(
       const raf = requestAnimationFrame(() => {
         if (!cancelled) {
           setRendered({ key: cacheKey, url: cached });
-          setLoading(false);
         }
       });
       return () => {
@@ -210,17 +215,12 @@ export function useDocumentThumbnail(
     }
 
     const timer = window.setTimeout(() => {
-      setLoading(true);
-      renderBlobFirstPageDataUrl(cacheKey, () => generateStoredDocumentPdfBlob(doc, uiLocale))
+      renderFirstPage(cacheKey, () => generateStoredDocumentPdfBlob(doc, uiLocale))
         .then((url) => {
-          if (!cancelled) {
-            setRendered({ key: cacheKey, url });
-            setLoading(false);
-          }
+          if (!cancelled) setRendered({ key: cacheKey, url });
         })
-        .catch(() => {
-          if (!cancelled) setLoading(false);
-        });
+        // The card shows an icon instead.
+        .catch(() => {});
     }, 60);
 
     return () => {
@@ -229,7 +229,5 @@ export function useDocumentThumbnail(
     };
   }, [cacheKey, doc, uiLocale, enabled]);
 
-  const dataUrl =
-    thumbnailCache.get(cacheKey) ?? (rendered?.key === cacheKey ? rendered.url : null);
-  return { dataUrl, loading };
+  return thumbnailCache.get(cacheKey) ?? (rendered?.key === cacheKey ? rendered.url : null);
 }

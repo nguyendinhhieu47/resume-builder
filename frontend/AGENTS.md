@@ -26,7 +26,7 @@ frontend/src/
 ├── styles/                  # Design tokens + global CSS (see section 2)
 ├── i18n/                    # next-intl dictionaries (vi / en / zh-CN / zh-TW / ja / ko), see section 6
 ├── mocks/                   # Starter data for mock mode
-└── proxy.ts                 # Next.js 16 Edge optimistic route guard (excludes /api, fonts, .wasm, .mjs)
+└── proxy.ts                 # Next.js 16 Edge optimistic route guard (skips the asset folders and files its matcher names)
 ```
 
 ### Strict Import Rules
@@ -124,9 +124,9 @@ Use a component from `src/components/` before styling a control by hand. The cat
 
 - **Drawing runs in a worker**: `forme-client.ts` serializes the React tree in the page, `pdf-worker-client.ts` queues it, `pdf.worker.ts` runs `render-job.ts`. Without a worker the page runs the same `render-job.ts`. Nothing of the page (`window`, React) may be used in `render-job.ts`, and font addresses need the page's origin.
 - **A design value that is not stored is the template's own.** Change a design with `changedDesign` or `pinDesign` (`design-values.ts`), never with fixed numbers.
-- **100% Client-Side PDF**: Resume & Cover Letter PDFs are compiled in-browser via `src/lib/pdf-engine/` (`@formepdf/core/worker` + `/forme_bg.wasm` + cached `/fonts/*.ttf` data URIs) and previewed via `<PdfLiveCanvas>` (`pdfjs-dist` `/pdf.worker.min.mjs`).
+- **100% Client-Side PDF**: Resume & Cover Letter PDFs are compiled in-browser via `src/lib/pdf-engine/` (`@formepdf/core/worker` + `PDF_ENGINE_PATH` of `src/lib/static-files.ts` + cached `/fonts/*.ttf` data URIs) and previewed via `<PdfLiveCanvas>` (`pdfjs-dist` `/pdf.worker.min.mjs`).
 - **Canvas Memory Safety**: Render PDF pages asynchronously via `canvas.toBlob` + `URL.createObjectURL` and ALWAYS `URL.revokeObjectURL` previous bitmaps on frame swap and unmount (never block the main thread with synchronous `toDataURL` Base64 strings).
-- **CSP is nonce-based and built per request** in `src/proxy.ts` via `buildCsp()` (`src/lib/security/csp.ts`); `next.config.ts` no longer sets it. The proxy generates a nonce, sets it on the request headers (`x-nonce` and `Content-Security-Policy`, so Next.js stamps its own framework scripts) and on the response CSP. `script-src` is `'self' 'nonce-...' 'strict-dynamic' 'wasm-unsafe-eval'`, plus `'unsafe-eval'` in development only. Never enable `'unsafe-eval'` in production, and keep `'wasm-unsafe-eval'`, `worker-src 'self' blob:` and `blob: data:` in `connect-src` (PDF engine).
+- **CSP is nonce-based and built per request** in `src/proxy.ts` via `buildCsp()` (`src/lib/security/csp.ts`); `next.config.ts` sets only the headers that are the same everywhere, for files the proxy skips. The proxy generates a nonce, sets it on the request headers (`x-nonce` and `Content-Security-Policy`, so Next.js stamps its own framework scripts) and on the response CSP. `script-src` is `'self' 'nonce-...' 'strict-dynamic' 'wasm-unsafe-eval'`, plus `'unsafe-eval'` in development only. Never enable `'unsafe-eval'` in production, and keep `'wasm-unsafe-eval'`, `worker-src 'self' blob:` and `blob: data:` in `connect-src` (PDF engine).
 - **Adding an inline script**: a plain `<script>` without the nonce is blocked. Read the nonce server-side with `(await headers()).get('x-nonce')` and pass `nonce={nonce}` to the tag or to `next/script`. This makes the route dynamic (not statically cached), so avoid it on pages that should stay static. Prefer a bundled module over an inline script.
 - **Adding a third-party origin**: the Go API is same-origin (`/api/v1`), so `connect-src 'self'` already covers it. For any other fetch/XHR/WebSocket origin, pass it in `connectOrigins` in `proxy.ts`; for images `img-src` already allows `https:`; fonts and styles are limited to `fonts.googleapis.com` / `fonts.gstatic.com` and need an edit in `csp.ts` for anything else. Do not add `'unsafe-inline'` to `script-src`; add a test in `src/lib/security/__tests__` for any `csp.ts` change.
 

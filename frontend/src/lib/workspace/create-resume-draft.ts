@@ -1,6 +1,6 @@
 import type { CvContent, DesignConfig, IndustryPresetId } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage, type DocumentLanguage } from '../../i18n/locales.ts';
-import { createBlankCv, createStarterCvForIndustry } from '../resume-presets.ts';
+import { createBlankCv, createStarterCvForIndustry } from '../starter-cv.ts';
 
 /** `blank` starts from empty fields; `sample` pre-fills industry example content to edit. */
 export type NewResumeStartMode = 'blank' | 'sample';

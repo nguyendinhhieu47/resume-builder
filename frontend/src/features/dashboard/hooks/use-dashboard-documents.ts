@@ -30,7 +30,7 @@ import { withServerDocument, type SharePatch } from '../lib/sharing';
 import { useNotify } from './use-notify';
 
 interface Lists {
-  /** `null` until they are loaded. */
+  /** `null` until they are loaded; the trash is once it is opened. */
   active: StoredDocumentRecord[] | null;
   trashed: StoredDocumentRecord[] | null;
   /** Those the server does not have, in both lists. */
@@ -66,7 +66,7 @@ const isElsewhere = (owner: WorkOwner | null) => {
  * `onOwnerChange` is called when the list becomes that of somebody else, who signed in in another
  * tab; it must not change between renders.
  */
-export function useDashboardDocuments(onOwnerChange: () => void) {
+export function useDashboardDocuments(isTrashShown: boolean, onOwnerChange: () => void) {
   const t = useTranslations('workspace.dashboard');
   const tWorkspace = useTranslations('common.workspace');
   const tLetter = useTranslations('workspace.coverLetter');
@@ -84,6 +84,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
   const [creating, setCreating] = useState<'resume' | 'letter' | null>(null);
   const [busyIds, setBusyIds] = useState<ReadonlySet<string>>(new Set());
   const lastLoad = useRef(0);
+  const wantsTrash = useRef(false);
   const isCreatingNow = useRef(false);
   /** Whose list is on screen. What is done in it is done for them, whoever is here by then. */
   const listOwner = useRef<WorkOwner>(null);
@@ -102,6 +103,7 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
     const idsHere = (docs: StoredDocumentRecord[]) => new Set(docs.filter(isOnlyHere).map((doc) => doc.id));
     const active = await fetchWorkspaceDocuments(false);
     show({ active, onlyHereIds: idsHere(active) });
+    if (!wantsTrash.current) return active;
     const trashed = await fetchWorkspaceDocuments(true);
     show({ trashed, onlyHereIds: idsHere([...active, ...trashed]) });
     return active;
@@ -152,6 +154,16 @@ export function useDashboardDocuments(onOwnerChange: () => void) {
       else setLoadFailed(true);
     }
   }, [load, leaveSignedOut, notify, t]);
+
+  // Ahead of the first load, which brings the trash too when the page opens with it.
+  useEffect(() => {
+    if (!isTrashShown || wantsTrash.current) return;
+    const frame = requestAnimationFrame(() => {
+      wantsTrash.current = true;
+      if (lastLoad.current > 0) void loadOrSay();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [isTrashShown, loadOrSay]);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => void loadOrSay());

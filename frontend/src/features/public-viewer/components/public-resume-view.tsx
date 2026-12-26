@@ -8,12 +8,16 @@ import { warmPdfEngine } from '@/lib/pdf-engine/forme-client';
 
 import { usePublicCv } from '../hooks/use-public-cv';
 import { PublicCvSheet } from './public-cv-sheet';
-import { PublicLetterSheet } from './public-letter-sheet';
 import { NetworkMessage, NotFoundMessage, UnreadableMessage } from './viewer-message';
 import { PublicViewerSkeleton } from './viewer-skeleton';
 
 // The only part of the page that needs React Aria, so it loads when a link turns out to be locked.
 const PasswordGate = dynamic(() => import('./password-gate').then((m) => m.PasswordGate), {
+  loading: () => <PublicViewerSkeleton />,
+});
+
+// Most links are to a CV.
+const PublicLetterSheet = dynamic(() => import('./public-letter-sheet').then((m) => m.PublicLetterSheet), {
   loading: () => <PublicViewerSkeleton />,
 });
 

@@ -7,12 +7,8 @@ import {
   packContactLines,
 } from '../../../../lib/pdf-engine/contact-layout.ts';
 import { detectCjkFontPack } from '../../../../lib/pdf-engine/forme-client.ts';
-import {
-  createStarterCvForIndustry,
-  getIndustryCopy,
-  isBuiltInDefaultSectionTitle,
-  resolveSectionHeading,
-} from '../../../../lib/resume-presets.ts';
+import { getIndustryCopy, isBuiltInDefaultSectionTitle, resolveSectionHeading } from '../../../../lib/resume-presets.ts';
+import { createStarterCvForIndustry } from '../../../../lib/starter-cv.ts';
 import {
   auditBulletPoint,
   evaluateAtsCompliance,

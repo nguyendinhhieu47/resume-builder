@@ -6,11 +6,9 @@
 import 'server-only';
 import { cookies } from 'next/headers';
 
-// COOKIE_SECURE=false lets the local Docker stack run over plain http; staging/production keep Secure cookies.
-const IS_PROD =
-  process.env.COOKIE_SECURE !== undefined && process.env.COOKIE_SECURE !== ''
-    ? process.env.COOKIE_SECURE === 'true'
-    : process.env.NODE_ENV === 'production';
+import { isServedOverHttps } from '../security/https.ts';
+
+const IS_HTTPS = isServedOverHttps();
 
 const REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 30;    // 30 days for registered accounts
 const GUEST_REFRESH_TOKEN_MAX_AGE = 60 * 60 * 24 * 90; // 90 days sliding for guest sessions
@@ -62,7 +60,7 @@ async function setUserCookie(user: SessionUserSummary, persist: boolean, maxAge:
     }),
     {
       httpOnly: false,
-      secure: IS_PROD,
+      secure: IS_HTTPS,
       sameSite: 'lax',
       path: '/',
       ...(persist ? { maxAge } : {}),
@@ -89,7 +87,7 @@ export async function setAuthCookies(
 
   cookieStore.set('access_token', accessToken, {
     httpOnly: true,
-    secure: IS_PROD,
+    secure: IS_HTTPS,
     sameSite: 'lax',
     path: '/',
     ...(persist ? { maxAge: refreshMaxAge } : {}),
@@ -97,7 +95,7 @@ export async function setAuthCookies(
 
   cookieStore.set('refresh_token', refreshToken, {
     httpOnly: true,
-    secure: IS_PROD,
+    secure: IS_HTTPS,
     sameSite: 'strict',
     path: REFRESH_TOKEN_PATH,
     ...(persist ? { maxAge: refreshMaxAge } : {}),
@@ -109,7 +107,7 @@ export async function setAuthCookies(
     if (!persist) {
       cookieStore.set(REMEMBER_COOKIE_NAME, '0', {
         httpOnly: true,
-        secure: IS_PROD,
+        secure: IS_HTTPS,
         sameSite: 'lax',
         path: '/',
       });
@@ -119,7 +117,7 @@ export async function setAuthCookies(
   } else if (persist) {
     cookieStore.set(REMEMBER_COOKIE_NAME, '1', {
       httpOnly: true,
-      secure: IS_PROD,
+      secure: IS_HTTPS,
       sameSite: 'lax',
       path: '/',
       maxAge: REFRESH_TOKEN_MAX_AGE,

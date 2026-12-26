@@ -12,7 +12,7 @@ import { loadPdfJs } from '@/lib/load-pdfjs';
 import { COMPACT_LAYOUT_QUERY, matchesMediaQuery } from '@/lib/use-media-query';
 
 import { A4DocumentSkeleton } from '../skeleton';
-import { drawPages, revokeBitmaps, type PageBitmap } from './draw-pages';
+import { createPageDrawer, revokeBitmaps, type PageBitmap } from './draw-pages';
 import { NO_FAILURE, afterCount, afterRetry } from './failure-alert';
 import { PAGE_CSS_WIDTH, computeFitZoom, minZoomFor } from './fit-zoom';
 import { PreviewFailure } from './preview-failure';
@@ -82,6 +82,7 @@ export function PdfLiveCanvas({
 }: PdfLiveCanvasProps) {
   const [pages, setPages] = useState<PageBitmap[]>([]);
   const activeBitmapsRef = useRef<PageBitmap[]>([]);
+  const [drawer] = useState(createPageDrawer);
   const onFrameCommittedRef = useRef(onFrameCommitted);
   const [viewportWidth, setViewportWidth] = useState(0);
   const fitZoom = computeFitZoom(viewportWidth);
@@ -136,13 +137,15 @@ export function PdfLiveCanvas({
     return () => {
       revokeBitmaps(activeBitmapsRef.current);
       activeBitmapsRef.current = [];
+      drawer.close();
     };
-  }, []);
+  }, [drawer]);
 
   useEffect(() => {
     if (!blob) return;
-    let isStale = false;
-    drawPages(blob, zoom, () => isStale)
+    const stop = new AbortController();
+    drawer
+      .draw(blob, zoom, stop.signal)
       .then((next) => {
         if (!next) return;
         const previous = activeBitmapsRef.current;
@@ -154,12 +157,10 @@ export function PdfLiveCanvas({
       })
       .catch((error) => {
         console.error('[PdfLiveCanvas] Failed to render PDF preview:', error);
-        if (!isStale) setDrawFailures((count) => count + 1);
+        if (!stop.signal.aborted) setDrawFailures((count) => count + 1);
       });
-    return () => {
-      isStale = true;
-    };
-  }, [blob, zoom, frameId, drawAttempt]);
+    return () => stop.abort();
+  }, [drawer, blob, zoom, frameId, drawAttempt]);
 
   const failureCount = failures + drawFailures;
   if (failureCount !== alert.count) setAlert(afterCount(alert, failureCount));

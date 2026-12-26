@@ -11,6 +11,7 @@ import { getJwtSecretBytes } from '@/lib/auth/jwt-secret';
 import { isProtectedPath } from '@/lib/auth/protected-paths';
 import { pathWhenSignedIn } from '@/lib/redirect';
 import { buildCsp, securityHeaders } from '@/lib/security/csp';
+import { isServedOverHttps } from '@/lib/security/https';
 
 const AUTH_PREFIXES = ['/login', '/register'];
 
@@ -45,7 +46,7 @@ function generateNonce(): string {
 }
 
 function applySecurityHeaders(response: NextResponse, csp: string): NextResponse {
-  const headers = securityHeaders({ csp, hsts: process.env.COOKIE_SECURE === 'true' });
+  const headers = securityHeaders({ csp, hsts: isServedOverHttps() });
   for (const [key, value] of Object.entries(headers)) {
     response.headers.set(key, value);
   }
@@ -95,7 +96,8 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  // By folder and file, not by ending: a page's address may end in .png too.
   matcher: [
-    '/((?!_next/static|_next/image|fonts|favicon.ico|forme_bg\\.wasm|pdf\\.worker\\.min\\.mjs|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ttf|woff2?)$).*)',
+    '/((?!_next/static/|_next/image|fonts/|templates/previews/|samples/avatars/|(?:favicon\\.ico|globe\\.svg|forme_bg\\.wasm|pdf\\.worker\\.min\\.mjs)$).*)',
   ],
 };

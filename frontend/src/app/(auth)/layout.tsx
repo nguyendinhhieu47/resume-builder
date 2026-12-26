@@ -23,7 +23,7 @@ export default async function AuthLayout({
   const t = await getTranslations('workspace.auth');
 
   return (
-    <ScopedIntlProvider namespaces={['workspace']}>
+    <ScopedIntlProvider namespaces={['workspace.auth']}>
       <div className={styles.auth}>
         <aside className={styles.aside}>
           <span className={styles.logo} aria-hidden="true">

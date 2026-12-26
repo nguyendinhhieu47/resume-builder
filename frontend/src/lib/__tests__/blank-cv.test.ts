@@ -3,7 +3,8 @@ import test from 'node:test';
 
 import { CvContentSchema } from '../../contracts/cv.contract.ts';
 import { SUPPORTED_LOCALES } from '../../i18n/locales.ts';
-import { createBlankCv, getIndustryPreset } from '../resume-presets.ts';
+import { getIndustryPreset } from '../resume-presets.ts';
+import { createBlankCv } from '../starter-cv.ts';
 
 test('createBlankCv returns a CV with no sample content', () => {
   const blank = createBlankCv('vi');

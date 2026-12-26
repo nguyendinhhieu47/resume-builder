@@ -8,7 +8,7 @@ export default function WorkspaceLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ScopedIntlProvider namespaces={['workspace', 'editorial']}>
+    <ScopedIntlProvider namespaces={['workspace', 'editorial.templates']}>
       <WorkspaceShell>{children}</WorkspaceShell>
     </ScopedIntlProvider>
   );

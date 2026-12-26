@@ -7,6 +7,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { PdfLiveCanvas } from '@/components/pdf-live-canvas';
@@ -17,12 +18,14 @@ import { matchesMediaQuery, useIsCompactLayout, useMediaQuery } from '@/lib/use-
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { getEntrySummaries } from '../../lib/editor-selection';
-import { CanvasEditLayer } from './canvas-edit-layer';
 import { moveLimits } from './canvas-sections';
-import { PdfPageOverlay } from './pdf-page-overlay';
 import { useBlockActions } from './use-block-actions';
 import { useCvPdf } from './use-cv-pdf';
 import { useInlineEditing } from './use-inline-editing';
+
+// Only where the CV can be edited: the public page shows it without them.
+const PdfPageOverlay = dynamic(() => import('./pdf-page-overlay').then((m) => m.PdfPageOverlay));
+const CanvasEditLayer = dynamic(() => import('./canvas-edit-layer').then((m) => m.CanvasEditLayer));
 
 type CanvasBuilderProp = Pick<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom'> &
   Partial<Omit<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom'>>;

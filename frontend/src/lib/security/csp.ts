@@ -32,8 +32,8 @@ export function buildCsp({ nonce, isDev, connectOrigins }: CspOptions): string {
     "default-src 'self'",
     scriptSrc,
     "worker-src 'self' blob:",
-    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-    "font-src 'self' data: https://fonts.gstatic.com",
+    "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     "img-src 'self' data: blob: https:",
     connectSrc,
     "frame-ancestors 'none'",
@@ -41,6 +41,17 @@ export function buildCsp({ nonce, isDev, connectOrigins }: CspOptions): string {
     "form-action 'self'",
   ].join('; ');
 }
+
+/** The same for every address, so `next.config.ts` sets them on what the proxy does not see, too. */
+export const STATIC_SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-DNS-Prefetch-Control': 'on',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'X-Permitted-Cross-Domain-Policies': 'none',
+};
 
 export function securityHeaders({
   csp,
@@ -51,13 +62,7 @@ export function securityHeaders({
 }): Record<string, string> {
   return {
     'Content-Security-Policy': csp,
-    'X-Content-Type-Options': 'nosniff',
-    'X-Frame-Options': 'DENY',
-    'Referrer-Policy': 'strict-origin-when-cross-origin',
-    'X-DNS-Prefetch-Control': 'on',
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-    'Cross-Origin-Opener-Policy': 'same-origin',
-    'X-Permitted-Cross-Domain-Policies': 'none',
+    ...STATIC_SECURITY_HEADERS,
     ...(hsts ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' } : {}),
   };
 }

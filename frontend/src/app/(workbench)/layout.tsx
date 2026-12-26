@@ -24,7 +24,7 @@ export default function WorkbenchLayout({
   children: React.ReactNode;
 }) {
   return (
-    <ScopedIntlProvider namespaces={['workbench', 'workspace', 'editorial', 'credits']}>
+    <ScopedIntlProvider namespaces={['workbench', 'workspace.coverLetter', 'workspace.integrations', 'editorial.templates', 'credits']}>
       <div
         className={styles.workbenchWrapper}
         data-density="compact"

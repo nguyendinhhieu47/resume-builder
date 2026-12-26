@@ -1,9 +1,11 @@
 /**
  * @file next.config.ts
- * @description Production-ready Next.js configuration with standalone output (CSP and security headers live in src/proxy.ts).
+ * @description Production-ready Next.js configuration with standalone output (src/proxy.ts adds the CSP and HSTS).
  */
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
+
+import { STATIC_SECURITY_HEADERS } from './src/lib/security/csp.ts';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
@@ -17,6 +19,25 @@ const backendRewriteOrigin = process.env.BACKEND_REWRITE_ORIGIN?.trim().replace(
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   output: 'standalone',
+
+  async headers() {
+    const keep = (source: string, value: string, versioned = false) => ({
+      source,
+      ...(versioned ? { has: [{ type: 'query' as const, key: 'v' }] } : {}),
+      headers: [{ key: 'Cache-Control', value }],
+    });
+    return [
+      {
+        source: '/:path*',
+        headers: Object.entries(STATIC_SECURITY_HEADERS).map(([key, value]) => ({ key, value })),
+      },
+      // Next's own answer for files in public/ is to ask again every time.
+      keep('/forme_bg.wasm', 'public, max-age=31536000, immutable', true),
+      keep('/pdf.worker.min.mjs', 'public, max-age=31536000, immutable', true),
+      // Without a version in their address, but these files do not change.
+      keep('/fonts/:file', 'public, max-age=2592000, stale-while-revalidate=31536000'),
+    ];
+  },
 
   async rewrites() {
     if (!backendRewriteOrigin) return [];

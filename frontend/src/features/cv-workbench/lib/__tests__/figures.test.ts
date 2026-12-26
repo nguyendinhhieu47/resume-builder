@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { SUPPORTED_LOCALES } from '../../../../i18n/locales.ts';
-import { createStarterCvForIndustry, INDUSTRY_PRESET_IDS } from '../../../../lib/resume-presets.ts';
+import { INDUSTRY_PRESET_IDS } from '../../../../lib/resume-presets.ts';
+import { createStarterCvForIndustry } from '../../../../lib/starter-cv.ts';
 import { auditBulletPoint } from '../ats-evaluator.ts';
 import { findFigure } from '../figures.ts';
 import { SAMPLE_CV_DATA } from '../sample-data.ts';

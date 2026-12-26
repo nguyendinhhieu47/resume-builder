@@ -5,6 +5,7 @@
 
 import type { DesignConfig } from '../../contracts/cv.contract.ts';
 import type { AppLocale } from '../../i18n/locales.ts';
+import { readDesignConfig } from '../read-design-config.ts';
 import {
   cleanText,
   CvImportError,
@@ -65,10 +66,7 @@ export function parseJsonResume(rawText: string, rawFallbackTitle?: string): Imp
     const inner = obj.content as Record<string, unknown>;
     if (inner.personalInfo && typeof inner.personalInfo === 'object') {
       const content = sanitizeImportedCvContent(inner);
-      const designConfig =
-        obj.designConfig && typeof obj.designConfig === 'object' && !Array.isArray(obj.designConfig)
-          ? (obj.designConfig as DesignConfig)
-          : undefined;
+      const designConfig = readDesignConfig(obj.designConfig);
       const detectedLanguage = resolveDocLangFromDesign(designConfig, trimmed);
       const title =
         asString(obj.title) ||

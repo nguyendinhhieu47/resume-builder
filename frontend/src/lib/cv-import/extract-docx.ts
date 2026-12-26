@@ -4,6 +4,7 @@
  * Works identically in modern browsers and Node 20+ unit tests.
  */
 
+import { inflate } from './inflate.ts';
 import { CvImportError } from './normalize-cv.ts';
 import { BULLET_PREFIX_RE } from './text-lines.ts';
 
@@ -23,34 +24,6 @@ function readUint32LE(bytes: Uint8Array, offset: number): number {
       (bytes[offset + 3] << 24)) >>>
     0
   );
-}
-
-async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
-  if (typeof DecompressionStream === 'undefined') {
-    throw new CvImportError('DOCX_INVALID', 'DecompressionStream is unavailable in this environment');
-  }
-  const stream = new DecompressionStream('deflate-raw');
-  const writer = stream.writable.getWriter();
-  const copy = new Uint8Array(compressed.byteLength);
-  copy.set(compressed);
-  void writer.write(copy).then(() => writer.close());
-
-  const chunks: Uint8Array[] = [];
-  const reader = stream.readable.getReader();
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) chunks.push(value);
-  }
-
-  const totalLen = chunks.reduce((acc, c) => acc + c.byteLength, 0);
-  const out = new Uint8Array(totalLen);
-  let pos = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, pos);
-    pos += chunk.byteLength;
-  }
-  return out;
 }
 
 function findEntryBytes(zipBytes: Uint8Array, targetName: string): {
@@ -184,7 +157,7 @@ export async function extractDocxText(buffer: ArrayBuffer | Uint8Array): Promise
     xmlBytes = entry.compressedData;
   } else if (entry.compressionMethod === 8) {
     try {
-      xmlBytes = await inflateRawBytes(entry.compressedData);
+      xmlBytes = await inflate(entry.compressedData, 'deflate-raw');
     } catch {
       throw new CvImportError('DOCX_INVALID', 'Failed to decompress DOCX document.xml');
     }

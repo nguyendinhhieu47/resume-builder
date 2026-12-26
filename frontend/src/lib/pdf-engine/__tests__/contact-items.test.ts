@@ -3,7 +3,8 @@ import test from 'node:test';
 
 import { CvContentSchema } from '../../../contracts/cv.contract.ts';
 import { sanitizeImportedCvContent } from '../../cv-import/normalize-cv.ts';
-import { buildUniqueHeaderContacts, createStarterCvForIndustry } from '../../resume-presets.ts';
+import { buildUniqueHeaderContacts } from '../../resume-presets.ts';
+import { createStarterCvForIndustry } from '../../starter-cv.ts';
 import { CONTACT_ICON_PATHS } from '../contact-icons.ts';
 import { buildContactItems, type ContactKind } from '../contact-items.ts';
 import { getDocumentPdfLabels } from '../pdf-labels.ts';
