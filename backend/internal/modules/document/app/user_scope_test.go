@@ -47,15 +47,11 @@ func TestService_UserMethodsRunInUserScope(t *testing.T) {
 		"List":          func(svc *Service, _, _ uuid.UUID) error { _, err := svc.List(ctx, uid, false); return err },
 		"ListSummaries": func(svc *Service, _, _ uuid.UUID) error { _, err := svc.ListSummaries(ctx, uid, true); return err },
 		"Create": func(svc *Service, _, _ uuid.UUID) error {
-			_, err := svc.Create(ctx, domain.NewDocumentParams{UserID: uid, Title: "New"})
+			_, err := svc.Create(ctx, domain.NewDocumentParams{UserID: uid, Title: "New"}, false)
 			return err
 		},
 		"Create as guest": func(svc *Service, _, _ uuid.UUID) error {
 			_, err := svc.Create(ctx, domain.NewDocumentParams{UserID: uid, Title: "New"}, true)
-			return err
-		},
-		"BulkImport": func(svc *Service, _, _ uuid.UUID) error {
-			_, err := svc.BulkImport(ctx, uid, false, []domain.NewDocumentParams{{Title: "Imported"}})
 			return err
 		},
 		"Get": func(svc *Service, docID, _ uuid.UUID) error { _, err := svc.Get(ctx, uid, docID); return err },
@@ -64,14 +60,24 @@ func TestService_UserMethodsRunInUserScope(t *testing.T) {
 			return err
 		},
 		"SoftDelete": func(svc *Service, docID, _ uuid.UUID) error { return svc.SoftDelete(ctx, uid, docID) },
-		"Restore":    func(svc *Service, docID, _ uuid.UUID) error { _, err := svc.Restore(ctx, uid, docID); return err },
+		"Restore": func(svc *Service, docID, _ uuid.UUID) error {
+			_, err := svc.Restore(ctx, uid, docID, false)
+			return err
+		},
 		"Restore as guest": func(svc *Service, docID, _ uuid.UUID) error {
 			_, err := svc.Restore(ctx, uid, docID, true)
 			return err
 		},
-		"Duplicate": func(svc *Service, docID, _ uuid.UUID) error { _, err := svc.Duplicate(ctx, uid, docID); return err },
+		"Duplicate": func(svc *Service, docID, _ uuid.UUID) error {
+			_, err := svc.Duplicate(ctx, uid, docID, false)
+			return err
+		},
 		"ListVersions": func(svc *Service, docID, _ uuid.UUID) error {
 			_, err := svc.ListVersions(ctx, uid, docID)
+			return err
+		},
+		"GetVersion": func(svc *Service, docID, versionID uuid.UUID) error {
+			_, err := svc.GetVersion(ctx, uid, docID, versionID)
 			return err
 		},
 		"CreateVersion": func(svc *Service, docID, _ uuid.UUID) error {

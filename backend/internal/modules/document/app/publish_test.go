@@ -29,7 +29,7 @@ func publishFixture(t *testing.T, confirmation domain.EmailConfirmation, public 
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
 	versions := &memVerRepo{}
 	svc := NewService(uow.Noop{}, repo, versions, stubHasher{}).WithEmailConfirmation(confirmation)
-	doc, err := svc.Create(context.Background(), domain.NewDocumentParams{UserID: uuid.New(), Title: "CV", Slug: "cv"})
+	doc, err := svc.Create(context.Background(), domain.NewDocumentParams{UserID: uuid.New(), Title: "CV", Slug: "cv"}, false)
 	if err != nil {
 		t.Fatalf("create: %v", err)
 	}
@@ -143,13 +143,9 @@ func TestNewDocumentsArePrivate(t *testing.T) {
 	ctx := context.Background()
 	svc, _, _, source := publishFixture(t, &stubConfirmation{required: true}, true)
 
-	duplicate, err := svc.Duplicate(ctx, source.UserID, source.ID)
+	duplicate, err := svc.Duplicate(ctx, source.UserID, source.ID, false)
 	if err != nil || duplicate.IsPublic {
 		t.Fatalf("duplicate of a public document: public=%v err=%v", duplicate.IsPublic, err)
-	}
-	imported, err := svc.BulkImport(ctx, source.UserID, false, []domain.NewDocumentParams{{Title: "Imported"}})
-	if err != nil || len(imported) != 1 || imported[0].IsPublic {
-		t.Fatalf("import = %+v, %v", imported, err)
 	}
 }
 

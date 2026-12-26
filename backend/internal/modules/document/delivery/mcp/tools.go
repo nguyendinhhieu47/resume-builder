@@ -40,6 +40,7 @@ type DocumentSummaryDTO struct {
 	Status     string `json:"status"`
 	AtsScore   *int   `json:"atsScore,omitempty"`
 	UpdatedAt  string `json:"updatedAt"`
+	Trashed    bool   `json:"trashed,omitempty"`
 }
 
 type DocumentDTO struct {
@@ -60,13 +61,28 @@ type DocumentDTO struct {
 	WritingWarnings []writingrules.Finding `json:"writingWarnings,omitempty"`
 }
 
+type VersionSummaryDTO struct {
+	ID         string  `json:"id"`
+	DocumentID string  `json:"documentId"`
+	Label      *string `json:"label,omitempty"`
+	TemplateID string  `json:"templateId"`
+	CreatedAt  string  `json:"createdAt"`
+}
+
 type VersionDTO struct {
-	ID         string         `json:"id"`
-	DocumentID string         `json:"documentId"`
-	Label      *string        `json:"label,omitempty"`
-	TemplateID string         `json:"templateId"`
-	Content    map[string]any `json:"content"`
-	CreatedAt  string         `json:"createdAt"`
+	VersionSummaryDTO
+	DesignConfig map[string]any `json:"designConfig"`
+	Content      map[string]any `json:"content"`
+}
+
+func toVersionSummaryDTO(v domain.DocumentVersion) VersionSummaryDTO {
+	return VersionSummaryDTO{
+		ID:         v.ID.String(),
+		DocumentID: v.DocumentID.String(),
+		Label:      v.Label,
+		TemplateID: v.TemplateID,
+		CreatedAt:  v.CreatedAt.UTC().Format(time.RFC3339Nano),
+	}
 }
 
 func Register(s *mcp.Server, deps Dependencies) {
@@ -141,7 +157,7 @@ func registerPublicTools(s *mcp.Server) {
 
 func registerReadTools(s *mcp.Server, deps Dependencies) {
 	type listIn struct {
-		IncludeTrashed bool `json:"includeTrashed,omitempty" jsonschema:"Include soft-deleted documents in trash"`
+		IncludeTrashed bool `json:"includeTrashed,omitempty" jsonschema:"Also list the documents in the trash, marked trashed"`
 	}
 	type listOut struct {
 		Items []DocumentSummaryDTO `json:"items"`
@@ -155,9 +171,16 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		if err != nil {
 			return nil, listOut{}, err
 		}
-		docs, err := deps.Docs.List(ctx, p.UserID, in.IncludeTrashed)
+		docs, err := deps.Docs.ListSummaries(ctx, p.UserID, false)
 		if err != nil {
 			return nil, listOut{}, err
+		}
+		if in.IncludeTrashed {
+			trashed, err := deps.Docs.ListSummaries(ctx, p.UserID, true)
+			if err != nil {
+				return nil, listOut{}, err
+			}
+			docs = append(docs, trashed...)
 		}
 		items := make([]DocumentSummaryDTO, 0, len(docs))
 		for _, d := range docs {
@@ -173,6 +196,7 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 				Status:     string(d.Status),
 				AtsScore:   d.AtsScore,
 				UpdatedAt:  d.UpdatedAt.UTC().Format(time.RFC3339Nano),
+				Trashed:    d.DeletedAt != nil,
 			})
 		}
 		return nil, listOut{Items: items}, nil
@@ -205,11 +229,11 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		DocumentID string `json:"documentId" jsonschema:"UUID of the document"`
 	}
 	type versionsOut struct {
-		Items []VersionDTO `json:"items"`
+		Items []VersionSummaryDTO `json:"items"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "list_versions",
-		Description: "List saved version snapshots for a document.",
+		Description: "List saved version snapshots for a document, without their content; get_version returns one with it.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionsIn) (*mcp.CallToolResult, versionsOut, error) {
 		docID, err := uuid.Parse(strings.TrimSpace(in.DocumentID))
@@ -224,18 +248,43 @@ func registerReadTools(s *mcp.Server, deps Dependencies) {
 		if err != nil {
 			return nil, versionsOut{}, err
 		}
-		items := make([]VersionDTO, 0, len(vers))
+		items := make([]VersionSummaryDTO, 0, len(vers))
 		for _, v := range vers {
-			items = append(items, VersionDTO{
-				ID:         v.ID.String(),
-				DocumentID: v.DocumentID.String(),
-				Label:      v.Label,
-				TemplateID: v.TemplateID,
-				Content:    rawToMap(v.Content),
-				CreatedAt:  v.CreatedAt.UTC().Format(time.RFC3339Nano),
-			})
+			items = append(items, toVersionSummaryDTO(v))
 		}
 		return nil, versionsOut{Items: items}, nil
+	})
+
+	type versionIn struct {
+		DocumentID string `json:"documentId" jsonschema:"UUID of the document"`
+		VersionID  string `json:"versionId" jsonschema:"UUID of the version, from list_versions"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_version",
+		Description: "Fetch one saved version snapshot of a document with its content and designConfig.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in versionIn) (*mcp.CallToolResult, VersionDTO, error) {
+		docID, err := uuid.Parse(strings.TrimSpace(in.DocumentID))
+		if err != nil || docID == uuid.Nil {
+			return nil, VersionDTO{}, errs.Validation("INVALID_ID", "documentId must be a valid UUID")
+		}
+		verID, err := uuid.Parse(strings.TrimSpace(in.VersionID))
+		if err != nil || verID == uuid.Nil {
+			return nil, VersionDTO{}, errs.Validation("INVALID_VERSION_ID", "versionId must be a valid UUID")
+		}
+		p, err := requireScope(ctx, agentcontract.ScopeDocsRead, &docID)
+		if err != nil {
+			return nil, VersionDTO{}, err
+		}
+		ver, err := deps.Docs.GetVersion(ctx, p.UserID, docID, verID)
+		if err != nil {
+			return nil, VersionDTO{}, err
+		}
+		return nil, VersionDTO{
+			VersionSummaryDTO: toVersionSummaryDTO(ver),
+			DesignConfig:      rawToMap(ver.DesignConfig),
+			Content:           rawToMap(ver.Content),
+		}, nil
 	})
 
 	type exportPdfIn struct {
@@ -440,10 +489,6 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		contentRaw, err := json.Marshal(in.Content)
 		if err != nil {
 			return nil, writeOut{}, errs.Validation("INVALID_JSON", "Invalid content object")
-		}
-		if err := domain.ValidateContent(existing.DocType, contentRaw); err != nil {
-			recordAudit(ctx, deps.Agents, p, req, "update_document_content", &docID, nil, "error")
-			return nil, writeOut{}, err
 		}
 		if strings.TrimSpace(in.ExpectedUpdatedAt) == "" {
 			return nil, writeOut{}, errs.Validation(

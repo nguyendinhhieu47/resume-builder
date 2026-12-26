@@ -167,7 +167,7 @@ VALUES ($1, $2, $3, $4, $5)
 RETURNING id, document_id, label, template_id, design_config, content, created_at;
 
 -- name: ListDocumentVersions :many
-SELECT id, document_id, label, template_id, design_config, content, created_at
+SELECT id, document_id, label, template_id, created_at
 FROM document_versions
 WHERE document_id = $1
 ORDER BY created_at DESC

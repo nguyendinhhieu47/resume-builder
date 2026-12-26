@@ -504,29 +504,35 @@ func (q *Queries) ListActiveDocumentsByUser(ctx context.Context, userID uuid.UUI
 }
 
 const listDocumentVersions = `-- name: ListDocumentVersions :many
-SELECT id, document_id, label, template_id, design_config, content, created_at
+SELECT id, document_id, label, template_id, created_at
 FROM document_versions
 WHERE document_id = $1
 ORDER BY created_at DESC
 LIMIT 50
 `
 
-func (q *Queries) ListDocumentVersions(ctx context.Context, documentID uuid.UUID) ([]DocumentVersion, error) {
+type ListDocumentVersionsRow struct {
+	ID         uuid.UUID
+	DocumentID uuid.UUID
+	Label      *string
+	TemplateID string
+	CreatedAt  time.Time
+}
+
+func (q *Queries) ListDocumentVersions(ctx context.Context, documentID uuid.UUID) ([]ListDocumentVersionsRow, error) {
 	rows, err := q.db.Query(ctx, listDocumentVersions, documentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DocumentVersion{}
+	items := []ListDocumentVersionsRow{}
 	for rows.Next() {
-		var i DocumentVersion
+		var i ListDocumentVersionsRow
 		if err := rows.Scan(
 			&i.ID,
 			&i.DocumentID,
 			&i.Label,
 			&i.TemplateID,
-			&i.DesignConfig,
-			&i.Content,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err

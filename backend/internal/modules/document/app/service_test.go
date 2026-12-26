@@ -160,7 +160,7 @@ func TestDocumentUpdateAndProtectedPublicShare(t *testing.T) {
 		UserID: uid,
 		Title:  "Principal Backend CV",
 		Slug:   "principal-backend-cv",
-	})
+	}, false)
 	if err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestGuestQuotaPublicForbiddenAndOptimisticSnapshot(t *testing.T) {
 	guestID := uuid.New()
 
 	var firstDoc domain.Document
-	for i := 0; i < GuestMaxDocuments; i++ {
+	for i := 0; i < domain.GuestMaxDocuments; i++ {
 		d, err := svc.Create(context.Background(), domain.NewDocumentParams{
 			UserID: guestID,
 			Title:  "Guest Resume",
@@ -296,7 +296,7 @@ func TestDocumentContentPatchMergesWithoutOverwritingManualEdits(t *testing.T) {
 		UserID:  uid,
 		Title:   "Hieu CV",
 		Content: initialContent,
-	})
+	}, false)
 	if err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
@@ -359,7 +359,7 @@ func TestDocumentLinkedResumeOwnershipAndSharePasswordLimit(t *testing.T) {
 	resumeA, err := svc.Create(context.Background(), domain.NewDocumentParams{
 		UserID: ownerA,
 		Title:  "Owner A CV",
-	})
+	}, false)
 	if err != nil {
 		t.Fatalf("create ownerA doc: %v", err)
 	}
@@ -369,7 +369,7 @@ func TestDocumentLinkedResumeOwnershipAndSharePasswordLimit(t *testing.T) {
 		DocType:        string(domain.DocTypeCoverLetter),
 		LinkedResumeID: &resumeA.ID,
 		Title:          "Cross-user Cover Letter",
-	}); !errs.IsKind(clErr, errs.KindNotFound) {
+	}, false); !errs.IsKind(clErr, errs.KindNotFound) {
 		t.Fatalf("expected KindNotFound when linking another user's resume, got %v", clErr)
 	}
 
@@ -386,7 +386,7 @@ func TestCreateVersion_PrunesBeyondLimit(t *testing.T) {
 	vers := &memVerRepo{}
 	svc := NewService(uow.Noop{}, repo, vers, stubHasher{})
 	uid := uuid.New()
-	doc, err := svc.Create(context.Background(), domain.NewDocumentParams{UserID: uid, Title: "CV"})
+	doc, err := svc.Create(context.Background(), domain.NewDocumentParams{UserID: uid, Title: "CV"}, false)
 	if err != nil {
 		t.Fatalf("create failed: %v", err)
 	}
@@ -420,7 +420,7 @@ func TestGuestQuota_CountsTheTrash(t *testing.T) {
 			repo.docs[id] = domain.Document{ID: id, UserID: guest, DeletedAt: &gone}
 		}
 	}
-	trash(GuestMaxStored - 1)
+	trash(domain.GuestMaxStored - 1)
 	first, err := svc.Create(t.Context(), domain.NewDocumentParams{UserID: guest}, true)
 	if err != nil {
 		t.Fatalf("with room for one: %v", err)
@@ -432,10 +432,7 @@ func TestGuestQuota_CountsTheTrash(t *testing.T) {
 			t.Errorf("%s over the limit: %v", name, err)
 		}
 	}
-	if got, err := svc.BulkImport(t.Context(), guest, true, make([]domain.NewDocumentParams, 2)); err != nil || len(got) != 0 {
-		t.Errorf("import over the limit = %d, %v", len(got), err)
-	}
-	if _, err := svc.Create(t.Context(), domain.NewDocumentParams{UserID: guest}); err != nil {
+	if _, err := svc.Create(t.Context(), domain.NewDocumentParams{UserID: guest}, false); err != nil {
 		t.Errorf("a registered user is limited: %v", err)
 	}
 }

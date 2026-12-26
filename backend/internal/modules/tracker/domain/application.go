@@ -1,14 +1,36 @@
 package domain
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
+
+// Longest values the job_applications table takes, in characters.
+const (
+	MaxCompanyLength     = 200
+	MaxPositionLength    = 200
+	MaxSalaryRangeLength = 120
+)
+
+const GuestMaxApplications = 20
+
+// CheckGuestRoom refuses one more application to a guest who has count.
+func CheckGuestRoom(count int) error {
+	if count < GuestMaxApplications {
+		return nil
+	}
+	return errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can track up to 20 applications. Create a free account for unlimited tracking.", map[string]any{
+		"limit": GuestMaxApplications,
+	})
+}
 
 type ApplicationStatus string
 
@@ -53,6 +75,40 @@ type JobApplication struct {
 	UpdatedAt      time.Time
 }
 
+// checkFields holds for every application that is saved.
+func (a *JobApplication) checkFields() error {
+	salary := ""
+	if a.SalaryRange != nil {
+		salary = *a.SalaryRange
+	}
+	for _, f := range []struct {
+		name, value string
+		limit       int
+	}{
+		{"company", a.Company, MaxCompanyLength},
+		{"position", a.Position, MaxPositionLength},
+		{"salaryRange", salary, MaxSalaryRangeLength},
+	} {
+		if utf8.RuneCountInString(f.value) > f.limit {
+			return errs.Validation("VALUE_TOO_LONG", fmt.Sprintf("%s must be at most %d characters", f.name, f.limit))
+		}
+	}
+	return nil
+}
+
+// contactList refuses anything but a list. Nothing and null both mean "not
+// given" and come back as nil.
+func contactList(raw json.RawMessage) (json.RawMessage, error) {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return nil, nil
+	}
+	if trimmed[0] != '[' {
+		return nil, errs.Validation("INVALID_JSON", "contacts must be a JSON array")
+	}
+	return raw, nil
+}
+
 type NewApplicationParams struct {
 	UserID         uuid.UUID
 	ResumeID       *uuid.UUID
@@ -79,11 +135,14 @@ func NewJobApplication(p NewApplicationParams) (JobApplication, error) {
 	if err != nil {
 		return JobApplication{}, err
 	}
-	contacts := p.Contacts
-	if len(contacts) == 0 {
+	contacts, err := contactList(p.Contacts)
+	if err != nil {
+		return JobApplication{}, err
+	}
+	if contacts == nil {
 		contacts = json.RawMessage(`[]`)
 	}
-	return JobApplication{
+	created := JobApplication{
 		UserID:         p.UserID,
 		ResumeID:       p.ResumeID,
 		CoverLetterID:  p.CoverLetterID,
@@ -97,7 +156,8 @@ func NewJobApplication(p NewApplicationParams) (JobApplication, error) {
 		Notes:          p.Notes,
 		AppliedAt:      p.AppliedAt,
 		FollowUpAt:     p.FollowUpAt,
-	}, nil
+	}
+	return created, created.checkFields()
 }
 
 // Change is the new value of a field that may be empty. The zero Change leaves the
@@ -171,10 +231,14 @@ func (a *JobApplication) ApplyPatch(p ApplicationPatch) error {
 	p.Notes.apply(&a.Notes)
 	p.AppliedAt.apply(&a.AppliedAt)
 	p.FollowUpAt.apply(&a.FollowUpAt)
-	if len(p.Contacts) > 0 {
-		a.Contacts = p.Contacts
+	contacts, err := contactList(p.Contacts)
+	if err != nil {
+		return err
 	}
-	return nil
+	if contacts != nil {
+		a.Contacts = contacts
+	}
+	return a.checkFields()
 }
 
 type ApplicationRepository interface {

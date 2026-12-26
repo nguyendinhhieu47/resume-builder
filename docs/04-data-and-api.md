@@ -6,7 +6,7 @@ Tài liệu này tóm tắt **18 bảng dữ liệu** trong PostgreSQL (7 bảng
 
 ## 1. Mô hình dữ liệu tổng quan (PostgreSQL)
 
-Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0011_refresh_token_user_index.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
+Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0012_cleanup_indexes.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
 
 ```mermaid
 erDiagram
@@ -121,10 +121,10 @@ Trạng thái của `bank_transactions`: `credited` (tự cộng), `attention` (
 | | `GET /auth/me`, `GET /auth/guest/summary` | Lấy thông tin user & đếm tài liệu Guest | JWT + DB User Check |
 | **Tài khoản (`identity`)** | xem mục 2.B | Xác nhận email, quên mật khẩu, đổi hồ sơ, email, mật khẩu, xóa tài khoản | tùy endpoint |
 | **Tài liệu (`document`)** | `GET /cv/active` | Lấy CV đang hoạt động gần nhất | JWT + DB User Check |
-| | `GET`, `POST /documents`, `POST /documents/import` | Liệt kê (còn hiệu lực hoặc Trash), tạo mới (kiểm tra sở hữu `linkedResumeId`), import JSON | JWT + DB User Check |
+| | `GET`, `POST /documents` | Liệt kê (còn hiệu lực hoặc Trash), tạo mới (kiểm tra sở hữu `linkedResumeId`) | JWT + DB User Check |
 | | `GET`, `PATCH`, `DELETE /documents/{id}` | Đọc, cập nhật (kiểm tra `expectedUpdatedAt`, `sharePassword` <= 72B), xóa mềm vào Trash | JWT + DB User Check |
 | | `POST /documents/{id}/restore`, `/duplicate` | Khôi phục từ Trash hoặc nhân bản tài liệu | JWT + DB User Check |
-| | `GET`, `POST /documents/{id}/versions`, `.../restore` | Xem danh sách, tạo mới và khôi phục snapshot lịch sử | JWT + DB User Check |
+| | `GET`, `POST /documents/{id}/versions`, `GET .../{versionId}`, `POST .../{versionId}/restore` | Xem danh sách (không kèm nội dung), tạo mới, đọc một bản và khôi phục snapshot lịch sử | JWT + DB User Check |
 | **Job Tracker (`tracker`)** | `GET`, `POST /applications`, `PATCH`, `DELETE /applications/{id}` | CRUD hồ sơ ứng tuyển theo 5 giai đoạn Kanban (kiểm tra sở hữu `resumeId` / `coverLetterId`) | JWT + DB User Check |
 | **AI (`ai`)** | `POST /ai/assist`, `/ai/chat`, `/ai/review` | Viết lại câu và thư xin việc (`30/phút/người`); trò chuyện (`15/phút/người`) và nhận xét CV (`15/phút/người`, đếm chung với trò chuyện), xem mục 2.C | JWT + DB User Check |
 | **Lượt AI (`billing`)** | xem mục 2.C | Số dư, lịch sử, đơn mua, webhook của SePay | tùy endpoint |
@@ -254,7 +254,7 @@ Endpoint `/mcp` chạy chuẩn Streamable HTTP (cần header Bearer token cho th
 | Nhóm Tool | Các Tool hiện có |
 | :--- | :--- |
 | **Công khai (Stateless)** | `get_content_schema`, `validate_cv_content`, `list_templates`, `analyze_ats`, `rewrite_bullet` |
-| **Quản lý Tài liệu & AI** | `list_documents`, `get_document`, `export_document_pdf`, `create_document`, `update_document_content`, `patch_document_content`, `update_document_design`, `list_versions`, `restore_version`, `tailor_resume_to_jd`, `write_cover_letter` |
+| **Quản lý Tài liệu & AI** | `list_documents`, `get_document`, `export_document_pdf`, `create_document`, `update_document_content`, `patch_document_content`, `update_document_design`, `list_versions`, `get_version`, `restore_version`, `tailor_resume_to_jd`, `write_cover_letter` |
 | **Job Tracker** | `list_applications`, `create_application`, `update_application` |
 
 - `update_document_design` chỉ đổi những thiết lập được gửi; gửi `null` thì thiết lập đó trở về theo mẫu.

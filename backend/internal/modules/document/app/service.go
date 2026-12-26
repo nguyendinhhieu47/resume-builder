@@ -12,13 +12,6 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
 
-const (
-	GuestMaxDocuments = 5
-	// GuestMaxStored also counts the trash, which has no other bound: a guest
-	// could create and delete forever.
-	GuestMaxStored = 30
-)
-
 type UpdateCommand struct {
 	Title             *string
 	Slug              *string
@@ -85,20 +78,19 @@ func (s *Service) GetActiveResume(ctx context.Context, userID uuid.UUID) (domain
 	return doc, nil
 }
 
-func (s *Service) List(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+func (s *Service) List(ctx context.Context, userID uuid.UUID, trashed bool) ([]domain.Document, error) {
 	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.Document, error) {
-		return s.docs.ListByUser(txCtx, userID, includeTrashed)
+		return s.docs.ListByUser(txCtx, userID, trashed)
 	})
 }
 
-func (s *Service) ListSummaries(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+func (s *Service) ListSummaries(ctx context.Context, userID uuid.UUID, trashed bool) ([]domain.Document, error) {
 	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.Document, error) {
-		return s.docs.ListSummariesByUser(txCtx, userID, includeTrashed)
+		return s.docs.ListSummariesByUser(txCtx, userID, trashed)
 	})
 }
 
-func (s *Service) Create(ctx context.Context, params domain.NewDocumentParams, isGuest ...bool) (domain.Document, error) {
-	guest := len(isGuest) > 0 && isGuest[0]
+func (s *Service) Create(ctx context.Context, params domain.NewDocumentParams, isGuest bool) (domain.Document, error) {
 	return uow.InUserTransaction(ctx, s.uow, params.UserID, func(txCtx context.Context) (domain.Document, error) {
 		if params.LinkedResumeID != nil && *params.LinkedResumeID != uuid.Nil {
 			if _, getErr := s.docs.GetByID(txCtx, params.UserID, *params.LinkedResumeID); getErr != nil {
@@ -112,72 +104,21 @@ func (s *Service) Create(ctx context.Context, params domain.NewDocumentParams, i
 		if err != nil {
 			return domain.Document{}, err
 		}
-		if guest {
-			room, roomErr := s.guestRoom(txCtx, params.UserID)
-			if roomErr != nil {
+		if isGuest {
+			if roomErr := s.checkGuestRoom(txCtx, params.UserID); roomErr != nil {
 				return domain.Document{}, roomErr
-			}
-			if room == 0 {
-				return domain.Document{}, errGuestQuota()
 			}
 		}
 		return s.docs.Create(txCtx, doc)
 	})
 }
 
-// guestRoom is how many more documents a guest may create.
-func (s *Service) guestRoom(ctx context.Context, userID uuid.UUID) (int, error) {
+func (s *Service) checkGuestRoom(ctx context.Context, userID uuid.UUID) error {
 	active, stored, err := s.docs.CountByUser(ctx, userID)
 	if err != nil {
-		return 0, err
+		return err
 	}
-	return max(0, min(GuestMaxDocuments-active, GuestMaxStored-stored)), nil
-}
-
-func errGuestQuota() error {
-	return errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can save up to 5 documents. Create a free account for unlimited documents.", map[string]any{
-		"limit": GuestMaxDocuments,
-	})
-}
-
-func (s *Service) BulkImport(ctx context.Context, userID uuid.UUID, isGuest bool, items []domain.NewDocumentParams) ([]domain.Document, error) {
-	if len(items) == 0 {
-		return make([]domain.Document, 0), nil
-	}
-	var imported []domain.Document
-	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
-		room := len(items)
-		if isGuest {
-			left, roomErr := s.guestRoom(txCtx, userID)
-			if roomErr != nil {
-				return roomErr
-			}
-			room = min(room, left)
-		}
-
-		imported = make([]domain.Document, 0, len(items))
-		for _, item := range items {
-			if len(imported) >= room {
-				break
-			}
-			item.UserID = userID
-			doc, docErr := domain.NewDocument(item)
-			if docErr != nil {
-				continue
-			}
-			created, createErr := s.docs.Create(txCtx, doc)
-			if createErr != nil && errs.IsKind(createErr, errs.KindConflict) {
-				doc.Slug = domain.GenerateSlug(doc.Title)
-				created, createErr = s.docs.Create(txCtx, doc)
-			}
-			if createErr != nil {
-				return createErr
-			}
-			imported = append(imported, created)
-		}
-		return nil
-	})
-	return imported, err
+	return domain.CheckGuestRoom(active, stored)
 }
 
 func (s *Service) Get(ctx context.Context, userID, docID uuid.UUID) (domain.Document, error) {
@@ -304,33 +245,28 @@ func (s *Service) SoftDelete(ctx context.Context, userID, docID uuid.UUID) error
 	})
 }
 
-func (s *Service) Restore(ctx context.Context, userID, docID uuid.UUID, isGuest ...bool) (domain.Document, error) {
-	guest := len(isGuest) > 0 && isGuest[0]
+func (s *Service) Restore(ctx context.Context, userID, docID uuid.UUID, isGuest bool) (domain.Document, error) {
 	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) (domain.Document, error) {
-		if guest {
-			count, countErr := s.docs.CountActiveByUser(txCtx, userID)
+		if isGuest {
+			active, countErr := s.docs.CountActiveByUser(txCtx, userID)
 			if countErr != nil {
 				return domain.Document{}, countErr
 			}
-			if count >= GuestMaxDocuments {
-				return domain.Document{}, errGuestQuota()
+			// Leaving the trash stores nothing more.
+			if roomErr := domain.CheckGuestRoom(active, 0); roomErr != nil {
+				return domain.Document{}, roomErr
 			}
 		}
 		return s.docs.Restore(txCtx, userID, docID)
 	})
 }
 
-func (s *Service) Duplicate(ctx context.Context, userID, docID uuid.UUID, isGuest ...bool) (domain.Document, error) {
-	guest := len(isGuest) > 0 && isGuest[0]
+func (s *Service) Duplicate(ctx context.Context, userID, docID uuid.UUID, isGuest bool) (domain.Document, error) {
 	var created domain.Document
 	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
-		if guest {
-			room, roomErr := s.guestRoom(txCtx, userID)
-			if roomErr != nil {
+		if isGuest {
+			if roomErr := s.checkGuestRoom(txCtx, userID); roomErr != nil {
 				return roomErr
-			}
-			if room == 0 {
-				return errGuestQuota()
 			}
 		}
 		orig, getErr := s.docs.GetByID(txCtx, userID, docID)
@@ -347,12 +283,22 @@ func (s *Service) Duplicate(ctx context.Context, userID, docID uuid.UUID, isGues
 	return created, err
 }
 
+// ListVersions returns the versions without their content; GetVersion has it.
 func (s *Service) ListVersions(ctx context.Context, userID, docID uuid.UUID) ([]domain.DocumentVersion, error) {
 	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) ([]domain.DocumentVersion, error) {
 		if _, err := s.docs.GetByID(txCtx, userID, docID); err != nil {
 			return nil, err
 		}
 		return s.versions.ListByDocument(txCtx, docID)
+	})
+}
+
+func (s *Service) GetVersion(ctx context.Context, userID, docID, versionID uuid.UUID) (domain.DocumentVersion, error) {
+	return uow.InUserTransaction(ctx, s.uow, userID, func(txCtx context.Context) (domain.DocumentVersion, error) {
+		if _, err := s.docs.GetByID(txCtx, userID, docID); err != nil {
+			return domain.DocumentVersion{}, err
+		}
+		return s.versions.GetByID(txCtx, docID, versionID)
 	})
 }
 

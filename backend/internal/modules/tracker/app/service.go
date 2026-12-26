@@ -9,8 +9,6 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/uow"
 )
 
-const GuestMaxApplications = 20
-
 type DocumentOwnerChecker interface {
 	IsDocumentOwnedBy(ctx context.Context, userID, docID uuid.UUID) (bool, error)
 }
@@ -51,8 +49,7 @@ func (s *Service) verifyOwnedDocument(ctx context.Context, userID uuid.UUID, doc
 	return nil
 }
 
-func (s *Service) Create(ctx context.Context, params domain.NewApplicationParams, isGuest ...bool) (domain.JobApplication, error) {
-	guest := len(isGuest) > 0 && isGuest[0]
+func (s *Service) Create(ctx context.Context, params domain.NewApplicationParams, isGuest bool) (domain.JobApplication, error) {
 	return uow.InUserTransaction(ctx, s.uow, params.UserID, func(txCtx context.Context) (domain.JobApplication, error) {
 		if err := s.verifyOwnedDocument(txCtx, params.UserID, params.ResumeID, "Referenced resume"); err != nil {
 			return domain.JobApplication{}, err
@@ -64,15 +61,13 @@ func (s *Service) Create(ctx context.Context, params domain.NewApplicationParams
 		if err != nil {
 			return domain.JobApplication{}, err
 		}
-		if guest {
+		if isGuest {
 			count, countErr := s.repo.CountByUser(txCtx, params.UserID)
 			if countErr != nil {
 				return domain.JobApplication{}, countErr
 			}
-			if count >= GuestMaxApplications {
-				return domain.JobApplication{}, errs.Forbidden("GUEST_QUOTA_EXCEEDED", "Guest accounts can track up to 20 applications. Create a free account for unlimited tracking.", map[string]any{
-					"limit": GuestMaxApplications,
-				})
+			if roomErr := domain.CheckGuestRoom(count); roomErr != nil {
+				return domain.JobApplication{}, roomErr
 			}
 		}
 		return s.repo.Create(txCtx, item)

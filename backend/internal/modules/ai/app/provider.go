@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -78,7 +79,7 @@ type resolvedProvider struct {
 // resolveProvider is the single place deciding the endpoint and key for Assist, Chat and Review.
 // The owner's key goes only with the provider "ezcv", to its fixed endpoint and with its fixed
 // model; whatever the client sends along is ignored then. Everything else needs the client's own key.
-func resolveProvider(defaults ProviderDefaults, providerRaw, apiKeyRaw, modelRaw, baseURLRaw string) (resolvedProvider, error) {
+func resolveProvider(ctx context.Context, defaults ProviderDefaults, providerRaw, apiKeyRaw, modelRaw, baseURLRaw string) (resolvedProvider, error) {
 	apiKey := strings.TrimSpace(apiKeyRaw)
 	model := strings.TrimSpace(modelRaw)
 	clientURL := strings.TrimRight(strings.TrimSpace(baseURLRaw), "/")
@@ -93,12 +94,12 @@ func resolveProvider(defaults ProviderDefaults, providerRaw, apiKeyRaw, modelRaw
 		return resolvedProvider{Name: providerEzCV, BaseURL: e.baseURL, APIKey: e.apiKey, Model: e.Model, Enabled: true}, nil
 
 	case "openai":
-		return resolveKeyedProvider("openai", openAIDefaultBaseURL, openAIDefaultModel, adminURL, apiKey, model, clientURL)
+		return resolveKeyedProvider(ctx, "openai", openAIDefaultBaseURL, openAIDefaultModel, adminURL, apiKey, model, clientURL)
 	case "gemini":
-		return resolveKeyedProvider("gemini", geminiDefaultBaseURL, geminiDefaultModel, adminURL, apiKey, model, clientURL)
+		return resolveKeyedProvider(ctx, "gemini", geminiDefaultBaseURL, geminiDefaultModel, adminURL, apiKey, model, clientURL)
 
 	case "ollama":
-		baseURL, err := resolveSafeBaseURL(clientURL, adminURL, adminURL)
+		baseURL, err := resolveSafeBaseURL(ctx, clientURL, adminURL, adminURL)
 		if err != nil {
 			return resolvedProvider{}, err
 		}
@@ -118,14 +119,14 @@ func resolveProvider(defaults ProviderDefaults, providerRaw, apiKeyRaw, modelRaw
 	}
 }
 
-func resolveKeyedProvider(name, defaultURL, defaultModel, adminURL, apiKey, model, clientURL string) (resolvedProvider, error) {
+func resolveKeyedProvider(ctx context.Context, name, defaultURL, defaultModel, adminURL, apiKey, model, clientURL string) (resolvedProvider, error) {
 	if apiKey == "" {
 		return resolvedProvider{}, errs.Unprocessable(domain.CodeAPIKeyRequired, "This provider needs your own API key")
 	}
 	if model == "" {
 		model = defaultModel
 	}
-	baseURL, err := resolveSafeBaseURL(clientURL, defaultURL, adminURL)
+	baseURL, err := resolveSafeBaseURL(ctx, clientURL, defaultURL, adminURL)
 	if err != nil {
 		return resolvedProvider{}, err
 	}

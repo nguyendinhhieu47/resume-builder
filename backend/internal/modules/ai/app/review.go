@@ -47,7 +47,7 @@ func (s *Service) Review(ctx context.Context, cmd ReviewCommand) (domain.ReviewR
 	contentMap := decodeToMap(cmd.Content)
 	ats := domain.EvaluateATSHeuristic(contentMap, cmd.TargetJD)
 
-	prov, err := resolveProvider(s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
+	prov, err := resolveProvider(ctx, s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
 	if err != nil {
 		return domain.ReviewResult{}, err
 	}

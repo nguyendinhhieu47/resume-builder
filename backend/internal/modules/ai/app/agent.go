@@ -54,7 +54,7 @@ type ChatResult struct {
 func (s *Service) Chat(ctx context.Context, cmd ChatCommand, emit func(domain.ChatEvent) error) (ChatResult, error) {
 	started := time.Now()
 
-	prov, err := resolveProvider(s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
+	prov, err := resolveProvider(ctx, s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
 	if err != nil {
 		return ChatResult{}, err
 	}

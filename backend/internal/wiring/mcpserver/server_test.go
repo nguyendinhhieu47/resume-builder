@@ -433,6 +433,18 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	if len(verRepo.versions) != 1 {
 		t.Fatalf("expected 1 auto-snapshot created, got %d", len(verRepo.versions))
 	}
+	versionArgs := map[string]any{"documentId": doc1.ID.String(), "versionId": verRepo.versions[0].ID.String()}
+	listed, listErr := agentSession.CallTool(t.Context(), &mcp.CallToolParams{Name: "list_versions", Arguments: map[string]any{"documentId": doc1.ID.String()}})
+	one, oneErr := agentSession.CallTool(t.Context(), &mcp.CallToolParams{Name: "get_version", Arguments: versionArgs})
+	if listErr != nil || oneErr != nil || listed.IsError || one.IsError {
+		t.Fatalf("versions: %v %+v, %v %+v", listErr, listed, oneErr, one)
+	}
+	if text := listed.Content[0].(*mcp.TextContent).Text; strings.Contains(text, "personalInfo") || !strings.Contains(text, verRepo.versions[0].ID.String()) {
+		t.Errorf("list_versions = %s, want the version without its content", text)
+	}
+	if text := one.Content[0].(*mcp.TextContent).Text; !strings.Contains(text, "personalInfo") || !strings.Contains(text, verRepo.versions[0].ID.String()) {
+		t.Errorf("get_version = %s, want the version with its content", text)
+	}
 	if !strings.Contains(*verRepo.versions[0].Label, "claude-code") {
 		t.Fatalf("expected snapshot label to mention claude-code, got %v", verRepo.versions[0].Label)
 	}

@@ -86,6 +86,10 @@ func TestDocumentRepo_ListActiveExcludesTrashed(t *testing.T) {
 	if len(summaries) != 1 || summaries[0].ID != keep.ID {
 		t.Fatalf("active summaries = %d, want only %s", len(summaries), keep.ID)
 	}
+	trashSummaries, err := repo.ListSummariesByUser(ctx, owner, true)
+	if err != nil || len(trashSummaries) != 1 || trashSummaries[0].ID != trashed.ID || trashSummaries[0].DeletedAt == nil {
+		t.Fatalf("trash summaries = %v, %v; want only %s", trashSummaries, err, trashed.ID)
+	}
 	n, err := repo.CountActiveByUser(ctx, owner)
 	if err != nil || n != 1 {
 		t.Fatalf("CountActiveByUser = %d, %v; want 1", n, err)

@@ -1,6 +1,6 @@
 // Package app is the composition root of the HTTP API: it connects to
 // Postgres and wires repositories, services and the router. `ezcv api` and the
-// Vercel entrypoint (backend/api) both build their handler with New, so they
+// function handler in backend/api both build their handler with New, so they
 // serve identical routes.
 package app
 
@@ -365,7 +365,6 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 
 			priv.Get("/documents", documentHandler.List)
 			priv.With(idem).Post("/documents", documentHandler.Create)
-			priv.With(idem).Post("/documents/import", documentHandler.Import)
 			priv.Get("/documents/{id}", documentHandler.Get)
 			priv.Patch("/documents/{id}", documentHandler.Update)
 			priv.Delete("/documents/{id}", documentHandler.Delete)
@@ -374,6 +373,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 
 			priv.Get("/documents/{id}/versions", documentHandler.ListVersions)
 			priv.Post("/documents/{id}/versions", documentHandler.CreateVersion)
+			priv.Get("/documents/{id}/versions/{versionId}", documentHandler.GetVersion)
 			priv.Post("/documents/{id}/versions/{versionId}/restore", documentHandler.RestoreVersion)
 
 			priv.Get("/applications", trackerHandler.List)

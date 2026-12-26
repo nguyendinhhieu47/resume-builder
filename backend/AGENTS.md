@@ -7,7 +7,7 @@ Dependencies point strictly inward: `delivery/http` -> `app` -> `domain` <- `inf
 ```text
 backend/
 ├── api/index.go                         # Go function handler (package handler) around app.New; NOT used by Vercel Services (see §7)
-├── cmd/ezcv/                            # Single binary: `ezcv api | migrate up | migrate status | healthcheck | version`
+├── cmd/ezcv/                            # Single binary: `ezcv api | migrate up | migrate status | credits | healthcheck | version`
 │   ├── main.go                          # Subcommand dispatch (unknown command -> exit 2 with usage)
 │   └── api.go                           # Process lifecycle ONLY (signals, http.Server, graceful shutdown) around app.New
 ├── sqlc.yaml                            # Per-module sqlc configuration (schema -> infra/sqlcgen)

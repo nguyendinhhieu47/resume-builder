@@ -176,7 +176,7 @@ func Load() (Config, error) {
 	}
 
 	if isStrictEnv(cfg.AppEnv) {
-		if cfg.JWTSecret == "" || cfg.JWTSecret == insecureDefaultJWTSecret || len(cfg.JWTSecret) < 32 {
+		if cfg.JWTSecret == insecureDefaultJWTSecret || len(cfg.JWTSecret) < 32 {
 			return Config{}, fmt.Errorf("JWT_SECRET must be explicitly set to at least 32 characters in %s", cfg.AppEnv)
 		}
 		if len(cfg.CronSecret) < 16 {

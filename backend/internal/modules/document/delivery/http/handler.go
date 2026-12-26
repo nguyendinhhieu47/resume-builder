@@ -113,6 +113,15 @@ type VersionDTO struct {
 	CreatedAt    time.Time       `json:"createdAt"`
 }
 
+// VersionSummaryDTO is a version in a list, without its content.
+type VersionSummaryDTO struct {
+	ID         uuid.UUID `json:"id"`
+	DocumentID uuid.UUID `json:"documentId"`
+	Label      *string   `json:"label"`
+	TemplateID string    `json:"templateId"`
+	CreatedAt  time.Time `json:"createdAt"`
+}
+
 func toDocumentDTO(d domain.Document) DocumentDTO {
 	return DocumentDTO{
 		ID:               d.ID,
@@ -286,42 +295,6 @@ func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	httpx.WriteJSON(w, http.StatusCreated, toDocumentDTO(doc))
 }
 
-type BulkImportRequest struct {
-	Items []CreateDocumentRequest `json:"items"`
-}
-
-func (h *Handler) Import(w http.ResponseWriter, r *http.Request) {
-	uid, _ := middleware.UserIDFromContext(r.Context())
-	var req BulkImportRequest
-	if err := httpx.DecodeJSON(w, r, &req); err != nil {
-		httpx.WriteError(w, r, err)
-		return
-	}
-	params := make([]domain.NewDocumentParams, 0, len(req.Items))
-	for _, item := range req.Items {
-		params = append(params, domain.NewDocumentParams{
-			UserID:         uid,
-			DocType:        item.DocType,
-			LinkedResumeID: item.LinkedResumeID,
-			Title:          item.Title,
-			Slug:           item.Slug,
-			TemplateID:     item.TemplateID,
-			DesignConfig:   item.DesignConfig,
-			Content:        item.Content,
-		})
-	}
-	docs, err := h.service.BulkImport(r.Context(), uid, middleware.IsAnonymousFromContext(r.Context()), params)
-	if err != nil {
-		httpx.WriteError(w, r, err)
-		return
-	}
-	items := make([]DocumentDTO, len(docs))
-	for i, d := range docs {
-		items[i] = toDocumentDTO(d)
-	}
-	httpx.WriteJSON(w, http.StatusCreated, map[string]any{"items": items})
-}
-
 func (h *Handler) Get(w http.ResponseWriter, r *http.Request) {
 	uid, _ := middleware.UserIDFromContext(r.Context())
 	docID, err := parseUUIDParam(r, "id")
@@ -437,11 +410,31 @@ func (h *Handler) ListVersions(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, r, err)
 		return
 	}
-	items := make([]VersionDTO, len(versions))
+	items := make([]VersionSummaryDTO, len(versions))
 	for i, v := range versions {
-		items[i] = toVersionDTO(v)
+		items[i] = VersionSummaryDTO{ID: v.ID, DocumentID: v.DocumentID, Label: v.Label, TemplateID: v.TemplateID, CreatedAt: v.CreatedAt}
 	}
 	httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items})
+}
+
+func (h *Handler) GetVersion(w http.ResponseWriter, r *http.Request) {
+	uid, _ := middleware.UserIDFromContext(r.Context())
+	docID, err := parseUUIDParam(r, "id")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	verID, err := parseUUIDParam(r, "versionId")
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	ver, err := h.service.GetVersion(r.Context(), uid, docID, verID)
+	if err != nil {
+		httpx.WriteError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, toVersionDTO(ver))
 }
 
 func (h *Handler) CreateVersion(w http.ResponseWriter, r *http.Request) {

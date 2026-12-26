@@ -49,7 +49,7 @@ func TestService_UserMethodsRunInUserScope(t *testing.T) {
 	cases := map[string]func(svc *Service, appID uuid.UUID) error{
 		"List": func(svc *Service, _ uuid.UUID) error { _, err := svc.List(ctx, uid); return err },
 		"Create": func(svc *Service, _ uuid.UUID) error {
-			_, err := svc.Create(ctx, domain.NewApplicationParams{UserID: uid, ResumeID: &resumeID, Company: "Acme", Position: "Dev"})
+			_, err := svc.Create(ctx, domain.NewApplicationParams{UserID: uid, ResumeID: &resumeID, Company: "Acme", Position: "Dev"}, false)
 			return err
 		},
 		"Create as guest": func(svc *Service, _ uuid.UUID) error {

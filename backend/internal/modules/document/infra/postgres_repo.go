@@ -104,13 +104,13 @@ func NewPostgresDocumentRepo(pool *pgxpool.Pool) *PostgresDocumentRepo {
 	return &PostgresDocumentRepo{pool: pool}
 }
 
-func (r *PostgresDocumentRepo) ListByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+func (r *PostgresDocumentRepo) ListByUser(ctx context.Context, userID uuid.UUID, trashed bool) ([]domain.Document, error) {
 	q := sqlcgen.New(postgres.Executor(ctx, r.pool))
 	var (
 		rows []sqlcgen.Document
 		err  error
 	)
-	if includeTrashed {
+	if trashed {
 		rows, err = q.ListTrashedDocumentsByUser(ctx, userID)
 	} else {
 		rows, err = q.ListActiveDocumentsByUser(ctx, userID)
@@ -125,10 +125,10 @@ func (r *PostgresDocumentRepo) ListByUser(ctx context.Context, userID uuid.UUID,
 	return out, nil
 }
 
-func (r *PostgresDocumentRepo) ListSummariesByUser(ctx context.Context, userID uuid.UUID, includeTrashed bool) ([]domain.Document, error) {
+func (r *PostgresDocumentRepo) ListSummariesByUser(ctx context.Context, userID uuid.UUID, trashed bool) ([]domain.Document, error) {
 	q := sqlcgen.New(postgres.Executor(ctx, r.pool))
 	out := make([]domain.Document, 0)
-	if includeTrashed {
+	if trashed {
 		rows, err := q.ListTrashedDocumentSummariesByUser(ctx, userID)
 		if err != nil {
 			return nil, errs.Internal("DB_LIST_DOCUMENTS", "Failed to list documents", err)
@@ -371,7 +371,9 @@ func (r *PostgresVersionRepo) ListByDocument(ctx context.Context, docID uuid.UUI
 	}
 	out := make([]domain.DocumentVersion, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, toDomainVersion(row))
+		out = append(out, domain.DocumentVersion{
+			ID: row.ID, DocumentID: row.DocumentID, Label: row.Label, TemplateID: row.TemplateID, CreatedAt: row.CreatedAt,
+		})
 	}
 	return out, nil
 }

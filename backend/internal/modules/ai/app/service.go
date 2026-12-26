@@ -58,7 +58,7 @@ func (s *Service) SetLogger(logger *slog.Logger) {
 }
 
 func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggestion, error) {
-	prov, err := resolveProvider(s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
+	prov, err := resolveProvider(ctx, s.defaults, cmd.Provider, cmd.APIKey, cmd.Model, cmd.BaseURL)
 	if err != nil {
 		return domain.Suggestion{}, err
 	}
@@ -79,6 +79,14 @@ func (s *Service) Assist(ctx context.Context, cmd AssistCommand) (domain.Suggest
 		if callErr == nil && strings.TrimSpace(out) != "" {
 			return domain.Suggestion{Result: strings.TrimSpace(out), Provider: prov.Name}, nil
 		}
+		if callErr == nil {
+			callErr = errEmptyAnswer
+		}
+		s.logger.WarnContext(ctx, "ai assist fell back to templates",
+			slog.String("provider", prov.Name),
+			slog.String("model", prov.Model),
+			slog.String("err", callErr.Error()),
+		)
 	}
 
 	return domain.SynthesizeHeuristic(cmd.Spec), nil
@@ -141,7 +149,7 @@ var (
 )
 
 // resolveSafeBaseURL prevents SSRF against internal Docker services, loopback, and cloud metadata IPs.
-func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string, error) {
+func resolveSafeBaseURL(ctx context.Context, clientURL, fallbackURL, trustedAdminURL string) (string, error) {
 	raw := strings.TrimRight(strings.TrimSpace(clientURL), "/")
 	if raw == "" {
 		return strings.TrimRight(fallbackURL, "/"), nil
@@ -167,7 +175,7 @@ func resolveSafeBaseURL(clientURL, fallbackURL, trustedAdminURL string) (string,
 		return raw, nil
 	}
 
-	lookupCtx, cancel := context.WithTimeout(context.Background(), baseURLLookupTimeout)
+	lookupCtx, cancel := context.WithTimeout(ctx, baseURLLookupTimeout)
 	defer cancel()
 	ips, lookupErr := net.DefaultResolver.LookupIPAddr(lookupCtx, host)
 	if lookupErr != nil || len(ips) == 0 {

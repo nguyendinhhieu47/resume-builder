@@ -67,7 +67,7 @@ func TestTrackerGuestQuota(t *testing.T) {
 	svc := NewService(uow.Noop{}, repo)
 	guestID := uuid.New()
 
-	for i := 0; i < GuestMaxApplications; i++ {
+	for i := 0; i < domain.GuestMaxApplications; i++ {
 		if _, err := svc.Create(context.Background(), domain.NewApplicationParams{
 			UserID:   guestID,
 			Company:  "Acme",

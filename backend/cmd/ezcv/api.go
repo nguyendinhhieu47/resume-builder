@@ -13,8 +13,8 @@ import (
 )
 
 // runAPI serves the HTTP API until ctx is cancelled and returns the process
-// exit code. The handler is built by app.New, shared with the Vercel
-// entrypoint (backend/api); this file owns only the process lifecycle.
+// exit code. The handler is built by app.New, shared with the
+// function handler in backend/api; this file owns only the process lifecycle.
 func runAPI(ctx context.Context) int {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	slog.SetDefault(logger)

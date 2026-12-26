@@ -1,5 +1,6 @@
-// Package handler is the Vercel Go runtime entrypoint. It serves the same
-// router as `ezcv api`, built by app.New once per function instance.
+// Package handler is a Vercel Go function entrypoint, which the deployment does
+// not use: Vercel runs `ezcv api` (see AGENTS.md §7). It serves the same router,
+// built by app.New once per function instance.
 package handler
 
 import (

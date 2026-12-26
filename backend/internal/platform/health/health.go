@@ -6,8 +6,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/go-chi/chi/v5"
-
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/httpx"
 )
 
@@ -16,15 +14,6 @@ const readyTimeout = 2 * time.Second
 // Pinger is the dependency readiness is gated on (the database pool).
 type Pinger interface {
 	Ping(context.Context) error
-}
-
-// Routes returns GET /healthz (liveness, never touches the database) and
-// GET /readyz (readiness, pings the database with a short timeout).
-func Routes(p interface{ Ping(context.Context) error }) chi.Router {
-	r := chi.NewRouter()
-	r.Get("/healthz", Healthz)
-	r.Get("/readyz", Readyz(p))
-	return r
 }
 
 // Healthz reports that the process is up.

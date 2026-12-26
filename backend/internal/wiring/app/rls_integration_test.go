@@ -101,16 +101,16 @@ func TestRLS_UserPathsWorkUnderScope(t *testing.T) {
 	bob := s.insertUser(t, "bob", false, now)
 
 	// Documents.
-	resume := must(s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: alice, Title: "CV", Slug: "cv"}))(t, "create resume")
+	resume := must(s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: alice, Title: "CV", Slug: "cv"}, false))(t, "create resume")
 	letter := must(s.docs.Create(ctx, docdomain.NewDocumentParams{
 		UserID: alice, DocType: "cover_letter", LinkedResumeID: &resume.ID, Title: "Letter",
 	}, true))(t, "create linked cover letter")
-	bobDoc := must(s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: bob, Title: "Bob CV", Slug: "cv"}))(t, "create bob's document")
+	bobDoc := must(s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: bob, Title: "Bob CV", Slug: "cv"}, false))(t, "create bob's document")
 
 	if _, err := s.docs.Get(ctx, alice, bobDoc.ID); !errs.IsKind(err, errs.KindNotFound) {
 		t.Fatalf("alice Get(bob's document) err = %v, want NotFound", err)
 	}
-	if _, err := s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: alice, LinkedResumeID: &bobDoc.ID}); !errs.IsKind(err, errs.KindNotFound) {
+	if _, err := s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: alice, LinkedResumeID: &bobDoc.ID}, false); !errs.IsKind(err, errs.KindNotFound) {
 		t.Fatalf("alice linking bob's resume err = %v, want NotFound", err)
 	}
 	must(s.docs.Get(ctx, alice, resume.ID))(t, "get")
@@ -142,9 +142,6 @@ func TestRLS_UserPathsWorkUnderScope(t *testing.T) {
 		t.Fatalf("SoftDelete: %v", err)
 	}
 	must(s.docs.Restore(ctx, alice, dup.ID, true))(t, "restore")
-	if imported := must(s.docs.BulkImport(ctx, alice, false, []docdomain.NewDocumentParams{{Title: "Imported", Slug: "imported"}}))(t, "bulk import"); len(imported) != 1 {
-		t.Fatalf("BulkImport = %d, want 1", len(imported))
-	}
 
 	// Tracker.
 	app := must(s.tracker.Create(ctx, trackerdomain.NewApplicationParams{
@@ -152,7 +149,7 @@ func TestRLS_UserPathsWorkUnderScope(t *testing.T) {
 	}, true))(t, "create application")
 	if _, err := s.tracker.Create(ctx, trackerdomain.NewApplicationParams{
 		UserID: alice, ResumeID: &bobDoc.ID, Company: "Acme", Position: "Dev",
-	}); !errs.IsKind(err, errs.KindNotFound) {
+	}, false); !errs.IsKind(err, errs.KindNotFound) {
 		t.Fatalf("alice application on bob's resume err = %v, want NotFound", err)
 	}
 	company := "Globex"
@@ -200,7 +197,7 @@ func TestRLS_SystemPathsThroughRepos(t *testing.T) {
 	alice := s.insertUser(t, "alice", false, now)
 
 	t.Run("public share lookup", func(t *testing.T) {
-		doc := must(s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: alice, Title: "Public", Slug: "public"}))(t, "create")
+		doc := must(s.docs.Create(ctx, docdomain.NewDocumentParams{UserID: alice, Title: "Public", Slug: "public"}, false))(t, "create")
 		public := true
 		must(s.docs.Update(ctx, alice, doc.ID, docapp.UpdateCommand{IsPublic: &public}))(t, "publish")
 		must(s.docs.GetPublic(ctx, "alice", "public", ""))(t, "first public read")
