@@ -146,6 +146,8 @@ export function A4CanvasPreview({ builder, onFailedChange }: A4CanvasPreviewProp
       zoom={zoom}
       onZoomChange={setZoom}
       viewportRef={viewportRef}
+      // In the builder a press on the page is for its text.
+      hasLinks={!setSelection}
       labels={{
         zoomOut: t('zoomOut'),
         zoomIn: t('zoomIn'),

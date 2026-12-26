@@ -19,7 +19,7 @@ import { PreviewFailure } from './preview-failure';
 import { ZoomBar } from './zoom-bar';
 import styles from './pdf-live-canvas.module.css';
 
-export type PdfCanvasPageMetric = Omit<PageBitmap, 'objectUrl'>;
+export type PdfCanvasPageMetric = Omit<PageBitmap, 'objectUrl' | 'links'>;
 
 export interface PdfLiveCanvasLabels {
   zoomOut: string;
@@ -57,6 +57,8 @@ interface PdfLiveCanvasProps {
     pages: ReadonlyArray<PdfCanvasPageMetric>;
   }) => React.ReactNode;
   viewportRef?: React.RefObject<HTMLDivElement | null>;
+  /** The links of the PDF can be pressed. Not where a press on the page edits it. */
+  hasLinks?: boolean;
 }
 
 /** Focusable only while it has the focus: otherwise a press beside the page would take it. */
@@ -79,6 +81,7 @@ export function PdfLiveCanvas({
   renderPageOverlay,
   renderCanvasOverlay,
   viewportRef,
+  hasLinks = false,
 }: PdfLiveCanvasProps) {
   const [pages, setPages] = useState<PageBitmap[]>([]);
   const activeBitmapsRef = useRef<PageBitmap[]>([]);
@@ -224,6 +227,21 @@ export function PdfLiveCanvas({
               height={pg.height}
               className={styles.canvasSheet}
             />
+            {hasLinks
+              ? pg.links.map(({ url, label, ...box }, index) => (
+                  <a
+                    key={index}
+                    href={url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={styles.link}
+                    style={box}
+                    aria-label={label}
+                    aria-hidden={label === undefined || undefined}
+                    tabIndex={label === undefined ? -1 : undefined}
+                  />
+                ))
+              : null}
             {renderPageOverlay?.({ pageIndex: pg.pageNumber - 1, width: pg.width, height: pg.height, viewportWidth })}
           </div>
         ))}

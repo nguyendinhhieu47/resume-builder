@@ -9,12 +9,14 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy } from 'pdfjs-dist';
 import { loadPdfJs } from '@/lib/load-pdfjs';
 
 import { PAGE_CSS_WIDTH } from './fit-zoom';
+import { pageLinks, type PageLink } from './page-links';
 
 export interface PageBitmap {
   pageNumber: number;
   width: number;
   height: number;
   objectUrl: string;
+  links: PageLink[];
 }
 
 /** Width of A4 in points. */
@@ -91,6 +93,7 @@ export function createPageDrawer() {
           width: Math.round(cssViewport.width),
           height: Math.round(cssViewport.height),
           objectUrl: await canvasToObjectUrl(canvas),
+          links: pageLinks(await page.getAnnotations(), cssViewport),
         });
       }
       if (signal.aborted) return null;

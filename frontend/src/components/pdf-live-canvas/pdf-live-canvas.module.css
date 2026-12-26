@@ -62,3 +62,13 @@
   /* As high as its frame, or the white of the frame is a line under a dark sheet. */
   height: 100%;
 }
+
+.link {
+  position: absolute;
+  border-radius: 2px;
+}
+
+.link:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 1px;
+}
