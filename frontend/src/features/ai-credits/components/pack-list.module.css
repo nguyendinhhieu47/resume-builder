@@ -5,85 +5,127 @@
 }
 
 .packs {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
-.packs > li {
+/* Lighter than both cards that it can be on. */
+.pack {
   display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 20px;
+  border: 2px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large-increased);
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+.option {
+  cursor: pointer;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.option:hover {
+  background-color: color-mix(in srgb, var(--md-sys-color-surface), var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.option:has(:checked) {
+  border-color: var(--md-sys-color-primary);
+}
+
+/* The whole row shows the focus, not only the small circle. */
+.option:has(:focus-visible) {
+  outline: var(--md-sys-focus-ring-width) solid var(--md-sys-focus-ring-color);
+  outline-offset: var(--md-sys-focus-ring-offset);
+}
+
+.radio {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--md-sys-color-primary);
+  cursor: inherit;
+  outline: none;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 16px;
   min-width: 0;
 }
 
-/* Doubled to win over the card's own colours. */
-.pack.pack {
-  --card-container-color: var(--md-sys-color-surface-container-low);
-
+.what {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  padding: 20px;
-}
-
-.chosen.chosen {
-  --card-outline-color: var(--md-sys-color-primary);
-
-  box-shadow: inset 0 0 0 1px var(--md-sys-color-primary);
-}
-
-.head {
-  display: flex;
+  flex: 1 1 130px;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  min-height: 24px;
+  align-items: baseline;
+  gap: 2px 10px;
+  min-width: 0;
 }
 
-.name {
-  color: inherit;
-  font-size: var(--md-sys-typescale-title-medium-size);
-  font-weight: var(--md-sys-typescale-title-medium-weight);
-  letter-spacing: normal;
-  line-height: var(--md-sys-typescale-title-medium-line-height);
-}
-
-.credits {
-  color: inherit;
-  font-size: var(--md-sys-typescale-headline-large-size);
-  font-weight: var(--md-sys-typescale-headline-large-weight);
-  letter-spacing: var(--md-sys-typescale-headline-large-tracking);
-  line-height: var(--md-sys-typescale-headline-large-line-height);
-}
-
-.cost {
-  margin-top: 8px;
-}
-
+.credits,
 .price {
-  color: inherit;
   font-size: var(--md-sys-typescale-title-large-size);
-  font-weight: var(--md-sys-typescale-title-large-weight);
+  font-weight: 800;
   line-height: var(--md-sys-typescale-title-large-line-height);
 }
 
-.per,
-.terms {
+.name {
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--md-sys-typescale-label-large-size);
+  font-weight: 600;
+  line-height: var(--md-sys-typescale-label-large-line-height);
+}
+
+.best {
+  align-self: center;
+}
+
+.cost {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: end;
+}
+
+.per {
+  color: var(--md-sys-color-on-surface-variant);
   font-size: var(--md-sys-typescale-body-medium-size);
   line-height: var(--md-sys-typescale-body-medium-line-height);
 }
 
-.terms {
-  max-width: 72ch;
-  text-wrap: pretty;
+/* The usual ground of a notice is that of the card on the pricing page. */
+.shop .closed {
+  background-color: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+}
+
+.buying {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .buy {
-  --button-height: 48px;
-  --button-radius: 24px;
-
   width: 100%;
-  margin-top: 16px;
+}
+
+.terms {
+  color: inherit;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+  text-align: center;
+  text-wrap: balance;
 }
 
 /* Waiting for something to announce: there for screen readers, but no gap for the eye. */
@@ -94,4 +136,27 @@
 .problem {
   outline: none;
   scroll-margin-block: 96px;
+}
+
+@media (max-width: 639px) {
+  .pack {
+    gap: 12px;
+    padding: 12px 14px;
+  }
+
+  /* Below the credits, so in line with them. */
+  .cost {
+    align-items: flex-start;
+    text-align: start;
+  }
+}
+
+@media (forced-colors: active) {
+  .pack {
+    border: 1px solid CanvasText;
+  }
+
+  .option:has(:checked) {
+    border: 3px solid Highlight;
+  }
 }

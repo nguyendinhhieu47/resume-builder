@@ -64,18 +64,24 @@ export function CreditsView() {
           <Notice>{t('shop.unlimited')}</Notice>
         </div>
       ) : (
-        <>
-          <Balance credits={credits} />
-          {overview?.configured === false ? null : (
-            <section className={styles.section} aria-labelledby="credits-buy">
-              <h2 id="credits-buy" className={styles.heading}>
-                {tCredits('buy')}
-              </h2>
-              <PackList page={CREDITS_PATH} headingLevel="h3" />
-            </section>
-          )}
-          <CreditHistory credits={credits} />
-        </>
+        <div className={styles.columns}>
+          <div className={styles.column}>
+            <Balance credits={credits} />
+            {overview?.configured === false ? null : (
+              <Card className={styles.card}>
+                <section className={styles.section} aria-labelledby="credits-buy">
+                  <h2 id="credits-buy" className={styles.heading}>
+                    {tCredits('buy')}
+                  </h2>
+                  <PackList page={CREDITS_PATH} />
+                </section>
+              </Card>
+            )}
+          </div>
+          <Card className={styles.card}>
+            <CreditHistory credits={credits} />
+          </Card>
+        </div>
       )}
     </div>
   );
@@ -91,7 +97,7 @@ function Balance({ credits }: { credits: Credits }) {
 
   if (!overview) {
     return (
-      <div className={styles.narrow}>
+      <div>
         <div role="alert">
           {status === 'unavailable' ? (
             <Notice
@@ -108,7 +114,7 @@ function Balance({ credits }: { credits: Credits }) {
         </div>
         {status === 'unavailable' ? null : (
           <DelayedSkeletonContainer ariaLabel={t('loading')}>
-            <Skeleton height={148} radius={28} />
+            <Skeleton height={220} radius={28} />
           </DelayedSkeletonContainer>
         )}
       </div>
@@ -118,7 +124,7 @@ function Balance({ credits }: { credits: Credits }) {
   const { configured, free, paid, next } = overview;
   if (!configured) {
     return (
-      <div className={styles.narrow}>
+      <div>
         <Notice>
           {t('off')} {free + paid > 0 ? tCredits('outcome.kept') : null}
         </Notice>
@@ -127,7 +133,7 @@ function Balance({ credits }: { credits: Credits }) {
   }
   if (access === 'unconfirmed') {
     return (
-      <div className={styles.narrow}>
+      <div>
         <Notice action={<CreditLink action="confirm" />}>{t('confirm', { count: FREE_CREDITS })}</Notice>
       </div>
     );
@@ -143,9 +149,22 @@ function Balance({ credits }: { credits: Credits }) {
           {t('balance')}
         </h2>
         <p className={styles.count}>{tBilling('amount', { count })}</p>
-        <p>
-          {t('free', { count: free })} · {t('paid', { count: paid })}
-        </p>
+        <div className={styles.kinds} data-status="success">
+          {free + paid > 0 ? (
+            <div className={styles.bar} aria-hidden="true">
+              {free > 0 ? <span className={styles.free} style={{ flexGrow: free }} /> : null}
+              {paid > 0 ? <span className={styles.paid} style={{ flexGrow: paid }} /> : null}
+            </div>
+          ) : null}
+          <p>
+            <span className={styles.free} aria-hidden="true" />
+            {t('free', { count: free })}
+          </p>
+          <p>
+            <span className={styles.paid} aria-hidden="true" />
+            {t('paid', { count: paid })}
+          </p>
+        </div>
         {note ? (
           <p>{tCredits(`errors.${note.key}` as never, { time: formatLocalizedDateTime(note.time ?? '', locale) } as never)}</p>
         ) : next ? (

@@ -1,0 +1,102 @@
+.questions {
+  display: grid;
+  gap: 24px 32px;
+}
+
+.heading {
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-headline-large-size);
+  font-weight: var(--md-sys-typescale-headline-large-weight);
+  letter-spacing: var(--md-sys-typescale-headline-large-tracking);
+  line-height: var(--md-sys-typescale-headline-large-line-height);
+}
+
+.help {
+  max-width: 44ch;
+  margin-top: 16px;
+  text-wrap: pretty;
+}
+
+.helpTitle,
+.title {
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  letter-spacing: normal;
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.question {
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-large-increased);
+  background-color: var(--md-sys-color-surface-container-low);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 60px;
+  padding: 16px 24px;
+  border-radius: inherit;
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+  list-style: none;
+  transition: background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+/* Safari's own triangle. */
+.summary::-webkit-details-marker {
+  display: none;
+}
+
+.summary:hover {
+  background-color: color-mix(in srgb, transparent, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity));
+}
+
+.summary svg {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  transition: transform var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+.question[open] .summary svg {
+  transform: rotate(180deg);
+}
+
+.answer {
+  max-width: 76ch;
+  padding: 4px 24px 20px;
+  text-wrap: pretty;
+}
+
+@media (min-width: 960px) {
+  .questions {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  }
+}
+
+@media (max-width: 639px) {
+  .summary {
+    padding-inline: 18px;
+  }
+
+  .answer {
+    padding-inline: 18px;
+  }
+}
+
+@media (forced-colors: active) {
+  .question {
+    border-color: CanvasText;
+  }
+}

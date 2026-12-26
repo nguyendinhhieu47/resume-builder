@@ -5,142 +5,72 @@
   min-width: 0;
 }
 
-.card {
+.back {
+  margin: 0 0 4px -20px;
+}
+
+.narrow {
   max-width: 760px;
 }
 
-/* Doubled to win over the card's own. */
-.card.card:not([role]) {
+/* ── While it can be paid, and after ──────────────────────── */
+.paying,
+.told {
+  display: grid;
+  gap: 16px;
+  max-width: 1360px;
+}
+
+.state {
+  grid-area: state;
+}
+
+/* Doubled to win over the card's own colours. */
+.details.details {
   --card-container-color: var(--md-sys-color-surface-container-low);
 
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  grid-area: details;
   padding: 24px;
 }
 
-.summary {
-  color: var(--md-sys-color-on-surface);
-  font-size: var(--md-sys-typescale-title-large-size);
-  font-weight: var(--md-sys-typescale-title-large-weight);
-  line-height: var(--md-sys-typescale-title-large-line-height);
+.qr.qr {
+  --card-container-color: var(--md-sys-color-primary-container);
+  --card-content-color: var(--md-sys-color-on-primary-container);
+
+  grid-area: qr;
+  padding: 24px;
 }
 
-/* ── What has happened ────────────────────────────────────── */
-.state {
-  display: flex;
-  gap: 12px;
-  padding: 16px;
-  border: 1px solid transparent;
-  border-radius: var(--md-sys-shape-corner-large-increased);
-  background-color: var(--status-container);
-  color: var(--on-status-container);
+.paying {
+  grid-template: 'state' 'details' 'qr' / minmax(0, 1fr);
 }
 
-.state > svg {
-  flex: none;
-  width: 24px;
-  height: 24px;
+.told {
+  grid-template: 'state' 'details' / minmax(0, 1fr);
 }
 
-.stateText {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.stateText p {
-  color: inherit;
-  line-height: 1.5;
+.help {
+  margin-top: 12px;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
   overflow-wrap: break-word;
 }
 
-.stateHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 12px;
-}
-
-.stateTitle {
-  color: inherit;
-  font-size: var(--md-sys-typescale-title-medium-size);
-  font-weight: var(--md-sys-typescale-title-medium-weight);
-  letter-spacing: normal;
-  line-height: var(--md-sys-typescale-title-medium-line-height);
-  outline: none;
-}
-
-.state[data-status='success'] .stateTitle {
-  font-size: var(--md-sys-typescale-headline-small-size);
-  line-height: var(--md-sys-typescale-headline-small-line-height);
-}
-
-/* Digits of one width, so that nothing moves each second. */
-.timeLeft {
-  font-variant-numeric: tabular-nums;
-}
-
-.spinner {
-  animation: spin 1.6s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
+@media (min-width: 1000px) {
+  .paying {
+    grid-template:
+      'qr state' auto
+      'qr details' 1fr / minmax(0, 5fr) minmax(0, 7fr);
   }
-}
 
-.check {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 12px;
-}
-
-.check:has(button) {
-  margin-top: 8px;
-}
-
-/* On a coloured ground, the button takes its colour from there. */
-button.onState {
-  --button-content-color: var(--on-status-container);
-  --button-outline-color: var(--on-status-container);
-}
-
-/* ── Ways on ──────────────────────────────────────────────── */
-.ways {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* In line with the text above it. */
-.back {
-  margin-inline-start: -20px;
-}
-
-.support {
-  overflow-wrap: break-word;
+  .told {
+    grid-template: 'state details' / minmax(0, 7fr) minmax(0, 5fr);
+  }
 }
 
 @media (max-width: 639px) {
-  .card.card:not([role]) {
-    gap: 16px;
-    padding: 16px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
-  }
-}
-
-@media (forced-colors: active) {
-  .state {
-    border-color: CanvasText;
+  .details.details,
+  .qr.qr {
+    padding: 20px 16px;
   }
 }

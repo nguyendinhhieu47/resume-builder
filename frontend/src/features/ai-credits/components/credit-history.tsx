@@ -14,6 +14,7 @@ import type { Credits } from '../hooks/use-credits';
 import { historyLine } from '../lib/history-text';
 import styles from './credit-history.module.css';
 import sectionStyles from './credits-view.module.css';
+import { HistoryIcon } from './history-icon';
 import { Notice } from './notice';
 import srOnly from './sr-only.module.css';
 
@@ -103,6 +104,9 @@ function HistoryRow({ item }: { item: CreditHistoryItem }) {
 
   return (
     <li className={styles.row} tabIndex={-1}>
+      <span className={styles.icon} data-status={item.delta > 0 && !isReturned ? 'success' : undefined}>
+        <HistoryIcon title={title} />
+      </span>
       <div className={styles.what}>
         <p className={styles.title}>{t(title, { pack: pack ? tPacks(pack) : '' })}</p>
         <p className={styles.detail}>

@@ -95,7 +95,7 @@ export function ProfileCard({ account }: { account: AuthUser }) {
           {t('profileTitle')}
         </h2>
         <div className={styles.profile}>
-          <Avatar name={account.name} size={72} />
+          <Avatar name={account.name} size={112} className={styles.avatar} />
           <div className={styles.fields}>
             <TextField
               inputRef={nameRef}

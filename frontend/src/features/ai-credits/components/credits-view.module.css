@@ -1,13 +1,33 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 20px;
   min-width: 0;
 }
 
-.narrow,
-.section {
+.narrow {
   max-width: 920px;
+}
+
+.columns {
+  display: grid;
+  align-items: start;
+  gap: 16px;
+  max-width: 1360px;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+/* Doubled to win over the card's own colour. */
+.card.card {
+  --card-container-color: var(--md-sys-color-surface-container-low);
+
+  padding: 24px;
 }
 
 .section {
@@ -34,7 +54,6 @@
   --card-container-color: var(--md-sys-color-primary-container);
   --card-content-color: var(--md-sys-color-on-primary-container);
 
-  max-width: 920px;
   padding: 24px;
 }
 
@@ -52,15 +71,72 @@
 }
 
 .balance .count {
-  margin-block: 4px 8px;
-  font-size: var(--md-sys-typescale-display-small-size);
-  font-weight: var(--md-sys-typescale-display-small-weight);
-  letter-spacing: var(--md-sys-typescale-display-small-tracking);
-  line-height: var(--md-sys-typescale-display-small-line-height);
+  margin-block: 4px 16px;
+  font-size: var(--md-sys-typescale-display-large-size);
+  font-weight: var(--md-sys-typescale-display-large-weight);
+  letter-spacing: var(--md-sys-typescale-display-large-tracking);
+  line-height: var(--md-sys-typescale-display-large-line-height);
+}
+
+/* ── Free and bought ──────────────────────────────────────── */
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 10px 24px;
+  margin-bottom: 12px;
+}
+
+.bar {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 4px;
+}
+
+/* One credit among many still shows. */
+.bar span {
+  flex: 0 1 0;
+  min-width: 12px;
+  height: 12px;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.kinds p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.kinds p span {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+.kinds .free {
+  background-color: var(--status-accent);
+}
+
+.kinds .paid {
+  background-color: var(--md-sys-color-primary);
+}
+
+@media (min-width: 1100px) {
+  .columns {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  }
 }
 
 @media (max-width: 639px) {
+  .card.card,
   .balance.balance {
-    padding: 20px;
+    padding: 20px 16px;
+  }
+}
+
+@media (forced-colors: active) {
+  .kinds span {
+    border: 1px solid CanvasText;
   }
 }

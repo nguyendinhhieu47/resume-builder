@@ -17,7 +17,6 @@ import { useAccount } from '@/lib/auth/use-account';
 
 import { ACCOUNT_PATH } from '../lib/paths';
 import { DeleteAccountCard } from './delete-account-card';
-import { EmailCard } from './email-card';
 import { ProfileCard } from './profile-card';
 import { SecurityCard } from './security-card';
 
@@ -41,9 +40,10 @@ export function AccountView({ isEditingEmail }: AccountViewProps) {
       // Keyed: another account signing in from another tab starts afresh.
       <div key={account.id} className={styles.cards}>
         <ProfileCard account={account} />
-        <EmailCard account={account} isEditing={isEditingEmail} />
-        <SecurityCard account={account} />
-        <DeleteAccountCard account={account} onDeleted={() => setLeaving(true)} />
+        <div className={styles.column}>
+          <SecurityCard account={account} isEditingEmail={isEditingEmail} />
+          <DeleteAccountCard account={account} onDeleted={() => setLeaving(true)} />
+        </div>
       </div>
     );
   } else if (status === 'unavailable') {
@@ -65,9 +65,11 @@ export function AccountView({ isEditingEmail }: AccountViewProps) {
   } else {
     content = (
       <DelayedSkeletonContainer className={styles.cards} ariaLabel={tAuth('loadingAccount')}>
-        <Skeleton height={300} radius={28} />
-        <Skeleton height={132} radius={28} />
-        <Skeleton height={180} radius={28} />
+        <Skeleton height={460} radius={28} />
+        <div className={styles.column}>
+          <Skeleton height={344} radius={28} />
+          <Skeleton height={100} radius={28} />
+        </div>
       </DelayedSkeletonContainer>
     );
   }

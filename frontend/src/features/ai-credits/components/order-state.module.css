@@ -1,0 +1,222 @@
+.state {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid transparent;
+  border-radius: var(--md-sys-shape-corner-extra-large);
+  background-color: var(--status-container);
+  color: var(--on-status-container);
+}
+
+.state > svg {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+}
+
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.text p {
+  max-width: 72ch;
+  color: inherit;
+  line-height: 1.5;
+  overflow-wrap: break-word;
+  text-wrap: pretty;
+}
+
+.title {
+  color: inherit;
+  font-size: var(--md-sys-typescale-headline-small-size);
+  font-weight: var(--md-sys-typescale-headline-small-weight);
+  letter-spacing: normal;
+  line-height: var(--md-sys-typescale-headline-small-line-height);
+  outline: none;
+}
+
+/* ── Waiting: one strip above the details ─────────────────── */
+.state[data-kind='waiting'] {
+  align-items: center;
+  padding: 18px 24px;
+}
+
+.state[data-kind='waiting'] > svg {
+  margin-top: 0;
+}
+
+.state[data-kind='waiting'] .text {
+  gap: 2px;
+}
+
+.state[data-kind='waiting'] .text p {
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.state[data-kind='waiting'] .title {
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: var(--md-sys-typescale-title-medium-weight);
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+/* Digits of one width, so that nothing moves each second. */
+.timeLeft {
+  flex: none;
+  color: inherit;
+  font-size: var(--md-sys-typescale-headline-large-size);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  line-height: var(--md-sys-typescale-headline-large-line-height);
+}
+
+.spinner {
+  animation: spin 1.6s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ── Paid ─────────────────────────────────────────────────── */
+.state[data-kind='paid'] {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-block: 40px;
+  text-align: center;
+}
+
+.state[data-kind='paid'] .text {
+  flex: none;
+  align-items: center;
+  max-width: 100%;
+}
+
+.state[data-kind='paid'] .title {
+  font-size: var(--md-sys-typescale-display-small-size);
+  line-height: var(--md-sys-typescale-display-small-line-height);
+}
+
+.state[data-kind='paid'] .ways {
+  justify-content: center;
+}
+
+.done {
+  background-color: var(--status-accent);
+  color: var(--on-status-accent);
+}
+
+.done svg {
+  width: 60px;
+  height: 60px;
+}
+
+/* ── Too little came ──────────────────────────────────────── */
+.received {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-block: 8px;
+}
+
+.bar {
+  display: flex;
+  flex: 1 0 100%;
+  gap: 4px;
+}
+
+.bar span {
+  flex: 0 1 0;
+  min-width: 16px;
+  height: 16px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background-color: var(--status-accent);
+}
+
+.bar .missing {
+  border: 2px dashed currentcolor;
+  background-color: transparent;
+}
+
+/* ── Ways on ──────────────────────────────────────────────── */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* Waiting for something to announce: there for screen readers, but no gap for the eye. */
+.ways p:empty {
+  position: absolute;
+}
+
+.ways:has(a, button) {
+  margin-top: 12px;
+}
+
+/* On a coloured ground, the button takes its colour from there. */
+button.onState {
+  --button-content-color: var(--on-status-container);
+  --button-outline-color: var(--on-status-container);
+}
+
+@media (max-width: 639px) {
+  .state,
+  .state[data-kind='waiting'] {
+    gap: 12px;
+    padding: 16px;
+  }
+
+  /* The time left goes below, in line with the text. */
+  .state[data-kind='waiting'] {
+    flex-wrap: wrap;
+  }
+
+  .state[data-kind='waiting'] > svg {
+    align-self: flex-start;
+  }
+
+  .timeLeft.timeLeft {
+    flex: 1 0 100%;
+    padding-inline-start: 40px;
+  }
+
+  .state[data-kind='paid'] {
+    padding-block: 32px;
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .state {
+    border-color: CanvasText;
+  }
+
+  .bar span {
+    background-color: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  .bar .missing {
+    border-color: CanvasText;
+    background-color: Canvas;
+  }
+}

@@ -12,12 +12,14 @@ import { useOneAtATime } from '@/features/auth';
 import { apiClient, refreshClientSession } from '@/lib/api-client';
 import { runWithFreshSession } from '@/lib/auth/fresh-session';
 import { signOutBrowser } from '@/lib/auth/sign-out';
+import { cx } from '@/lib/cx';
 
 import { deleteAccountAction } from '../actions/account-page.action';
 import { useNotice } from '../hooks/use-notice';
 import { checkSession, deleteForGood, isUnsureAfter, type Deletion } from '../lib/deletion';
 import { passwordRefused, type PasswordFormState } from '../lib/password-form';
 import { DeleteAccountDialog } from './delete-account-dialog';
+import { SettingRow } from './setting-row';
 
 import styles from '../account.module.css';
 
@@ -73,26 +75,29 @@ export function DeleteAccountCard({ account, onDeleted }: DeleteAccountCardProps
   };
 
   return (
-    <Card className={styles.card}>
-      <section className={styles.section} aria-labelledby="account-delete">
-        <h2 id="account-delete" className={styles.heading}>
-          {t('deleteTitle')}
-        </h2>
-        <div className={styles.row}>
-          <p className={styles.value}>{t('deleteText')}</p>
-          <Button variant="outlined" className={styles.dangerOutlined} icon={<Trash2 />} onPress={() => setOpen(true)}>
+    <Card className={cx(styles.card, styles.deletion)}>
+      <SettingRow
+        id="account-delete"
+        headingLevel="h2"
+        icon={<Trash2 />}
+        title={t('deleteTitle')}
+        isDangerous
+        action={
+          <Button variant="outlined" className={styles.dangerOutlined} onPress={() => setOpen(true)}>
             {t('deleteOpen')}
           </Button>
-        </div>
-        {isOpen ? (
-          <DeleteAccountDialog
-            email={account.email ?? ''}
-            isBusy={pending !== null}
-            onDelete={remove}
-            onClose={() => setOpen(false)}
-          />
-        ) : null}
-      </section>
+        }
+      >
+        <p className={styles.text}>{t('deleteText')}</p>
+      </SettingRow>
+      {isOpen ? (
+        <DeleteAccountDialog
+          email={account.email ?? ''}
+          isBusy={pending !== null}
+          onDelete={remove}
+          onClose={() => setOpen(false)}
+        />
+      ) : null}
     </Card>
   );
 }

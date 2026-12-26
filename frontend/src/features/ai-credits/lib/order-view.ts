@@ -41,6 +41,9 @@ function kindOf(order: Order, credits: number, now: number): OrderKind {
   }
 }
 
+/** Nothing more is expected to happen. */
+export const isFinal = (kind: OrderKind): boolean => kind === 'paid' || kind === 'paidElsewhere' || kind === 'refunded';
+
 /** `now` is the server's time. */
 export function orderView(order: Order, now: number): OrderView {
   const credits = order.creditsGranted - order.creditsRefunded;

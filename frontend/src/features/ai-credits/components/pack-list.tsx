@@ -5,12 +5,11 @@
 
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Badge } from '@/components/badge';
-import { Card } from '@/components/card';
 import { LinkButton } from '@/components/link-button';
 import { NativeButton } from '@/components/native-button';
 import { DelayedSkeletonContainer, Skeleton } from '@/components/skeleton';
@@ -22,20 +21,20 @@ import { usePurchase, type PurchaseState } from '../hooks/use-purchase';
 import { reloadShop, useShop } from '../hooks/use-shop';
 import { knownPack } from '../lib/history-text';
 import { formatVnd } from '../lib/money';
+import { bestValue, chosenPack } from '../lib/pack-choice';
 import type { PurchaseProblemKey } from '../lib/purchase';
-import { shopMode, type ShopMode } from '../lib/shop';
+import { shopMode } from '../lib/shop';
 import { returnPath, type ShopPage } from '../lib/shop-paths';
 import { Notice } from './notice';
 import styles from './pack-list.module.css';
+import srOnly from './sr-only.module.css';
 
 export interface PackListProps {
   /** The page it is on, which a person comes back to after signing up. */
   page: ShopPage;
-  /** The level of the packs' names. */
-  headingLevel: 'h2' | 'h3';
 }
 
-export function PackList({ page, headingLevel }: PackListProps) {
+export function PackList({ page }: PackListProps) {
   const { shop } = useShop();
   const purchase = usePurchase();
   const { problem } = purchase;
@@ -43,7 +42,7 @@ export function PackList({ page, headingLevel }: PackListProps) {
 
   useEffect(() => {
     if (!problem) return;
-    // The pack that was pressed can go away with the focus: with the problem, or with the packs
+    // The button that was pressed can go away with the focus: with the problem, or with the packs
     // that are read again because of it.
     if (document.activeElement === document.body) problemRef.current?.focus({ preventScroll: true });
     problemRef.current?.scrollIntoView({ block: 'nearest' });
@@ -51,7 +50,7 @@ export function PackList({ page, headingLevel }: PackListProps) {
 
   return (
     <div className={styles.shop}>
-      <Packs page={page} headingLevel={headingLevel} purchase={purchase} />
+      <Packs page={page} purchase={purchase} />
       {/* Always there, whatever became of the packs above. */}
       <div role="alert">
         {problem ? (
@@ -64,14 +63,11 @@ export function PackList({ page, headingLevel }: PackListProps) {
   );
 }
 
-function Packs({ page, headingLevel, purchase }: PackListProps & { purchase: PurchaseState }) {
+function Packs({ page, purchase }: PackListProps & { purchase: PurchaseState }) {
   const t = useTranslations('billing.shop');
   const tGeneral = useTranslations('common.general');
   const locale = useLocale();
   const { status, shop } = useShop();
-  const search = useSearchParams();
-  const chosen = search.get('pack');
-  const from = returnPath(search.get('from'));
 
   if (!shop) {
     return (
@@ -93,7 +89,7 @@ function Packs({ page, headingLevel, purchase }: PackListProps & { purchase: Pur
         {status === 'loading' ? (
           <DelayedSkeletonContainer className={styles.packs} ariaLabel={t('loading')}>
             {[0, 1, 2].map((index) => (
-              <Skeleton key={index} height={236} radius={28} />
+              <Skeleton key={index} height={80} radius={20} />
             ))}
           </DelayedSkeletonContainer>
         ) : null}
@@ -103,85 +99,107 @@ function Packs({ page, headingLevel, purchase }: PackListProps & { purchase: Pur
 
   const mode = shopMode(shop);
   if (mode === 'off' || mode === 'unlimited') return <Notice>{t(mode)}</Notice>;
+  if (mode === 'open') return <PackChoice page={page} packs={shop.packs} purchase={purchase} />;
 
+  const best = bestValue(shop.packs);
   return (
     <>
-      {mode === 'soon' ? <Notice>{t('soonText')}</Notice> : null}
-      {mode === 'paused' ? (
-        <Notice>{t('paused', { time: formatLocalizedDateTime(shop.resumesAt ?? '', locale) })}</Notice>
-      ) : null}
+      <Notice className={styles.closed}>
+        {mode === 'soon' ? t('soonText') : t('paused', { time: formatLocalizedDateTime(shop.resumesAt ?? '', locale) })}
+      </Notice>
       <ul className={styles.packs}>
         {shop.packs.map((pack) => (
-          <PackCard
-            key={pack.id}
-            pack={pack}
-            mode={mode}
-            isChosen={mode === 'open' && pack.id === chosen}
-            headingLevel={headingLevel}
-            purchase={purchase}
-            onBuy={() => purchase.buy(pack.id, { page, from })}
-          />
+          <li key={pack.id} className={styles.pack}>
+            <PackText pack={pack} isBest={pack.id === best} />
+          </li>
         ))}
       </ul>
-      {mode === 'open' ? (
-        <p className={styles.terms}>
-          {page === '/pricing' ? t('needsAccount') : null} {t('terms')}
-        </p>
-      ) : null}
     </>
   );
 }
 
-interface PackCardProps {
-  pack: Pack;
-  mode: ShopMode;
-  /** Pressed before signing up or confirming the email address. */
-  isChosen: boolean;
-  headingLevel: PackListProps['headingLevel'];
-  purchase: PurchaseState;
-  onBuy: () => void;
-}
-
-function PackCard({ pack, mode, isChosen, headingLevel: Heading, purchase, onBuy }: PackCardProps) {
+/** The packs to choose from, and one button that says what it buys. */
+function PackChoice({ page, packs, purchase }: PackListProps & { packs: Pack[]; purchase: PurchaseState }) {
   const t = useTranslations('billing.shop');
   const tBilling = useTranslations('billing');
   const locale = useLocale();
-  const ref = useRef<HTMLLIElement>(null);
-  const known = knownPack(pack.id);
-  const amount = tBilling('amount', { count: pack.credits });
-  const name = known ? tBilling(`packs.${known}`) : amount;
+  const name = useId();
+  const listRef = useRef<HTMLFieldSetElement>(null);
+  const search = useSearchParams();
+  const [picked, setPicked] = useState<string | null>(null);
+
+  // Chosen before signing up or confirming the email address.
+  const fromAddress = search.get('pack');
+  const { busyPack } = purchase;
+  const chosen = chosenPack(packs, [busyPack, picked, fromAddress]);
+  const best = bestValue(packs);
 
   useEffect(() => {
-    // The packs come after the page, so the browser could not scroll to it.
-    if (isChosen) ref.current?.scrollIntoView({ block: 'center' });
-  }, [isChosen]);
+    // The packs come after the page, so the browser could not scroll to them.
+    if (fromAddress) listRef.current?.scrollIntoView({ block: 'center' });
+  }, [fromAddress]);
+
+  if (!chosen) return null;
+  return (
+    <>
+      <fieldset ref={listRef} className={styles.packs}>
+        <legend className={srOnly.text}>{t('choose')}</legend>
+        {packs.map((pack) => (
+          <label key={pack.id} className={cx(styles.pack, styles.option)}>
+            <input
+              type="radio"
+              name={name}
+              value={pack.id}
+              className={styles.radio}
+              checked={pack.id === chosen.id}
+              onChange={() => setPicked(pack.id)}
+            />
+            <PackText pack={pack} isBest={pack.id === best} />
+          </label>
+        ))}
+      </fieldset>
+      <div className={styles.buying}>
+        <NativeButton
+          size="l"
+          className={styles.buy}
+          isLoading={busyPack !== null}
+          onClick={() => purchase.buy(chosen.id, { page, from: returnPath(search.get('from')) })}
+        >
+          {t('buyFor', {
+            amount: tBilling('amount', { count: chosen.credits }),
+            price: formatVnd(chosen.priceVnd, locale),
+          })}
+        </NativeButton>
+        <p className={styles.terms}>
+          {page === '/pricing' ? t('needsAccount') : null} {t('terms')}
+        </p>
+      </div>
+    </>
+  );
+}
+
+function PackText({ pack, isBest }: { pack: Pack; isBest: boolean }) {
+  const t = useTranslations('billing.shop');
+  const tBilling = useTranslations('billing');
+  const locale = useLocale();
+  const known = knownPack(pack.id);
 
   return (
-    <li ref={ref}>
-      <Card className={cx(styles.pack, isChosen && styles.chosen)}>
-        <div className={styles.head}>
-          <Heading className={styles.name}>{name}</Heading>
-          {isChosen ? <Badge>{t('chosen')}</Badge> : null}
-          {mode === 'soon' ? <Badge status="neutral">{t('soon')}</Badge> : null}
-        </div>
-        <p className={styles.credits}>{amount}</p>
-        <div className={styles.cost}>
-          <p className={styles.price}>{formatVnd(pack.priceVnd, locale)}</p>
-          <p className={styles.per}>{t('perCredit', { price: formatVnd(pack.priceVnd / pack.credits, locale) })}</p>
-        </div>
-        {mode === 'open' ? (
-          <NativeButton
-            variant={isChosen ? 'filled' : 'tonal'}
-            className={styles.buy}
-            aria-label={t('buyPack', { pack: name })}
-            isLoading={purchase.busyPack === pack.id}
-            onClick={onBuy}
-          >
-            {t('buy')}
-          </NativeButton>
+    <span className={styles.text}>
+      <span className={styles.what}>
+        <span className={styles.credits}>{tBilling('amount', { count: pack.credits })}</span>
+        {known ? <span className={styles.name}>{tBilling(`packs.${known}`)}</span> : null}
+        {isBest ? (
+          <Badge status="success" className={styles.best}>
+            {t('bestValue')}
+          </Badge>
         ) : null}
-      </Card>
-    </li>
+      </span>
+      <span className={styles.cost}>
+        <span className={styles.price}>{formatVnd(pack.priceVnd, locale)}</span>
+        <span className={styles.per}>{t('perCredit', { price: formatVnd(pack.priceVnd / pack.credits, locale) })}</span>
+      </span>
+    </span>
   );
 }
 

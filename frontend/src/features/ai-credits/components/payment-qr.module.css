@@ -1,0 +1,82 @@
+.payment {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-align: center;
+}
+
+.payment p {
+  color: inherit;
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 4px 16px;
+  width: 100%;
+  text-align: start;
+}
+
+.pack {
+  font-weight: 700;
+}
+
+.payment .price {
+  font-size: var(--md-sys-typescale-display-small-size);
+  font-weight: var(--md-sys-typescale-display-small-weight);
+  letter-spacing: var(--md-sys-typescale-display-small-tracking);
+  line-height: var(--md-sys-typescale-display-small-line-height);
+}
+
+.failed {
+  text-align: start;
+}
+
+.failed:empty {
+  display: none;
+}
+
+/* White around it in both themes, or a phone cannot read it. */
+.image {
+  width: min(100%, 300px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 16px;
+  border-radius: var(--md-sys-shape-corner-large-increased);
+  background-color: var(--ezcv-paper);
+  color: var(--ezcv-paper-ink);
+  font-size: var(--md-sys-typescale-body-small-size);
+  object-fit: contain;
+}
+
+.scan {
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+.scanTitle {
+  font-size: var(--md-sys-typescale-title-medium-size);
+  font-weight: 700;
+  line-height: var(--md-sys-typescale-title-medium-line-height);
+}
+
+.hint {
+  display: none;
+  max-width: 44ch;
+  font-size: var(--md-sys-typescale-body-medium-size);
+  line-height: var(--md-sys-typescale-body-medium-line-height);
+}
+
+/* A phone cannot scan its own screen. */
+@media (pointer: coarse) {
+  .scan {
+    display: none;
+  }
+
+  .hint {
+    display: block;
+  }
+}

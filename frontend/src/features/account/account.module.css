@@ -6,15 +6,37 @@
 }
 
 .cards {
+  display: grid;
+  gap: 16px;
+  max-width: 1360px;
+}
+
+.column {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 720px;
+  min-width: 0;
 }
 
 /* Doubled to win over the card's own colour. Lighter, so that the fields on it stand out. */
 .card.card {
   --card-container-color: var(--md-sys-color-surface-container-low);
+
+  padding: 24px;
+}
+
+/* As high as the profile beside it. */
+.security {
+  flex: 1;
+}
+
+.card.security {
+  padding-bottom: 6px;
+}
+
+/* Its only row brings its own space. */
+.card.deletion {
+  padding-block: 6px;
 }
 
 .notice {
@@ -28,8 +50,8 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 8px;
+  gap: 16px;
+  height: 100%;
 }
 
 .heading {
@@ -46,8 +68,13 @@
 
 .profile {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 16px;
+  gap: 24px;
+}
+
+.avatar {
+  align-self: center;
 }
 
 .fields {
@@ -61,20 +88,14 @@
 .end {
   display: flex;
   justify-content: flex-end;
+  margin-top: auto;
 }
 
-.row {
+.email {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-}
-
-.value {
-  color: inherit;
-  font-size: var(--md-sys-typescale-body-large-size);
-  line-height: var(--md-sys-typescale-body-large-line-height);
-  overflow-wrap: anywhere;
+  gap: 4px 12px;
 }
 
 .text {
@@ -121,7 +142,10 @@
 }
 
 .address {
-  font-weight: var(--md-sys-typescale-title-medium-weight);
+  color: var(--md-sys-color-on-surface);
+  font-size: var(--md-sys-typescale-body-large-size);
+  line-height: var(--md-sys-typescale-body-large-line-height);
+  overflow-wrap: anywhere;
 }
 
 /* An empty live region takes up no row: this undoes the gap. */
@@ -179,14 +203,14 @@ button.dangerOutlined {
   white-space: nowrap;
 }
 
-@media (min-width: 640px) {
-  .profile {
-    flex-direction: row;
-    gap: 24px;
+@media (min-width: 1100px) {
+  .cards {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   }
+}
 
-  /* What a row is about on the left, what can be done on the right. */
-  .row > .value:not(.address) {
-    flex: 1 1 200px;
+@media (max-width: 639px) {
+  .card.card {
+    padding-inline: 16px;
   }
 }
