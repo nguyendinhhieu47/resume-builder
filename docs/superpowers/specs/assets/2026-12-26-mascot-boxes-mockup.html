@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="vi"><meta charset="utf-8"><title>Mockup linh vật EzCV</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:system-ui,sans-serif;line-height:1.5;background:#1d1d1f;color:#f5f5f7;padding:2rem}h2{margin-bottom:.5rem}.subtitle{margin-bottom:1.5rem;opacity:.7}</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap">
+<style>
+  .z { display: grid; grid-template-columns: 560px 560px; gap: 1.25rem; align-items: start; }
+  .z > div { background: #fbf8fe; color: #1b1b20; border-radius: 28px; padding: 1.2rem 1.4rem 1.5rem; }
+  .cap { font-size: .8rem; color: #5f606b; margin-bottom: .8rem; }
+  .hand { font: 18px/1.32 'Patrick Hand', cursive; }
+  .hand h4 { font: 25px/1.15 'Patrick Hand', cursive; margin: 0 0 .3rem; }
+  [data-d] { position: relative; isolation: isolate; }
+  [data-d] > svg.box { position: absolute; inset: 0; z-index: -1; overflow: visible; pointer-events: none; }
+  .talkrow { display: grid; grid-template-columns: 104px 1fr; gap: 1.6rem; align-items: end; }
+  .talkrow .pet svg, .peek svg { display: block; width: 100%; }
+  .say { padding: 1rem 1.2rem 1.1rem; }
+  .btns { display: flex; flex-wrap: wrap; gap: .9rem; margin-top: .8rem; }
+  .btn { padding: .35rem 1.1rem .4rem; font-size: 19px; } .btn.go { color: #fff; }
+  .ex { padding: .55rem .9rem .6rem; margin-top: .75rem; } .ex b { font-weight: 400; font-size: 15px; display: flex; gap: .35rem; align-items: center; } .ex b svg { width: 17px; height: 17px; }
+  .say ul { list-style: none; margin: 0; padding: 0; } .say li { padding-left: 1.2rem; position: relative; } .say li::before { content: '✱'; position: absolute; left: 0; color: #8d55d6; font-size: 13px; top: 3px; }
+  .peek { width: 180px; margin: 0 auto -12px; position: relative; z-index: 2; }
+  .board { padding: 1.3rem 1.4rem 1.2rem; display: grid; grid-template-columns: 1fr 160px; gap: 1.2rem; align-items: center; }
+  .acc { display: flex; justify-content: space-between; align-items: center; padding: .55rem .9rem .6rem; margin-top: .7rem; } .acc strong { font: 700 17px system-ui; display: block; } .acc small { font-size: 15px; }
+  .qr { padding: 9px 9px 6px; text-align: center; font-size: 15px; } .qr svg:not(.box) { width: 100%; display: block; }
+  .serious { font: 13.5px/1.4 system-ui; margin-top: .7rem; }
+  .f { opacity: 0; animation: boil .66s steps(1) infinite; } .f1 { animation-delay: -.44s; } .f2 { animation-delay: -.22s; }
+  @keyframes boil { 0% { opacity: 1; } 33.34% { opacity: 0; } 100% { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .f { animation: none; } .f0 { opacity: 1; } }
+</style>
+<h2>Mọi ô của linh vật đều là doodle</h2>
+<p class="subtitle">Khung vẽ tay, màu tô lệch, chữ viết tay. Riêng mã QR và số tài khoản giữ rõ nét.</p>
+<div class="z">
+  <div><div class="cap">Lần đầu mở</div>
+    <div class="talkrow"><div class="pet" data-pet></div><div class="say hand" data-d="#fff,4" data-tail="1"><h4>Tiểu đệ xin ra mắt!</h4>Xưng hô sao cho phải phép đây?
+      <div class="btns"><span class="btn go" data-d="#1c3fe7,3">Đại ca</span><span class="btn go" data-d="#1c3fe7,3">Đại tỉ</span><span class="btn" data-d="#f6d9ff,3">Gì cũng được</span></div></div></div>
+    <div class="cap" style="margin-top:1.6rem">Bấm vào nó khi đang viết mục Kinh nghiệm</div>
+    <div class="talkrow"><div class="pet" data-pet></div><div class="say hand" data-d="#fff,4" data-tail="1"><h4>Đại ca khoe công trạng đi!</h4>Nhớ kèm con số, giang hồ giờ không tin lời nói suông.
+      <ul style="margin-top:.5rem"><li>Mở đầu bằng động từ: xử lý, thiết kế, bán.</li><li>Việc đã làm, rồi kết quả. Không có số thì ghi quy mô hoặc tần suất.</li></ul>
+      <div class="ex" data-d="#ffd3cb,2.6"><b><svg viewBox="0 0 20 20"><path d="M3 4 Q9 9 17 16 M16 3 Q10 10 4 17" fill="none" stroke="#c2374f" stroke-width="3" stroke-linecap="round"/></svg>Đừng viết</b>Chịu trách nhiệm chăm sóc khách hàng.</div>
+      <div class="ex" data-d="#c9ecd0,2.6"><b><svg viewBox="0 0 20 20"><path d="M3 11 Q6 13 8 17 Q12 8 18 3" fill="none" stroke="#2b7a40" stroke-width="3" stroke-linecap="round"/></svg>Nên viết</b>Xử lý trung bình 60 yêu cầu/ngày qua hotline và Zalo, giữ tỷ lệ hài lòng 95% trong 6 tháng.</div>
+      <div class="btns"><span class="btn" data-d="#f6d9ff,3">Tiểu đệ lui đi</span></div></div></div>
+  </div>
+  <div><div class="cap">Chỗ mua gói AI khi chưa bán</div>
+    <div class="peek" data-peek></div>
+    <div class="board hand" data-d="#fff0bd,5"><div><h4>Chủ quán nghèo quá, chưa có tiền mua domain!</h4>Gói AI chưa bán được. Đại ca thương tình thì bố thí ly trà đá, tiểu đệ đội ơn.
+      <div class="acc" data-d="#fff,2.6"><span><small>Ngân hàng ABC · NGUYEN VAN A</small><strong>0000 000 000</strong></span><span class="btn go" data-d="#1c3fe7,3">Chép</span></div>
+      <p class="serious">Đây là tiền ủng hộ, không đổi ra lượt AI.</p></div>
+      <div class="qr" data-d="#fff,3"><span data-qr></span>Quét bằng app ngân hàng</div></div>
+    <div class="cap" style="margin-top:1.8rem">Đi một vòng, chỗ thứ 3</div>
+    <div class="talkrow"><div class="pet" data-pet></div><div class="say hand" data-d="#fff,4" data-tail="1"><h4>Trạm kiểm tra đây!</h4>Viết xong đại ca ghé qua: có điểm ATS, lỗi cần sửa, và so CV với tin tuyển dụng.
+      <div class="btns" style="align-items:center"><span class="btn go" data-d="#1c3fe7,3">Đi tiếp</span><span class="btn" data-d="#f6d9ff,3">Thôi khỏi</span><span style="margin-left:auto">3/4</span></div></div></div>
+  </div>
+</div>
+<script>
+window.Mascot = (() => {
+  const rng = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const f1 = (n) => n.toFixed(1);
+  const INK = { pen: '#2b3f9f', marker: '#1b1b20', crayon: '#3a3340' };
+  const COLOR = { petal: '#c79bff', horn: '#ff7b63', disc: '#ffe07a', leaf: '#6cc07d', board: '#fff0bd', bubble: '#dee0ff', cheek: '#ff8fa3' };
+  const DARK = { petal: '#8d55d6', horn: '#d9452c', disc: '#d99a00', leaf: '#33864a', board: '#c08a1e', bubble: '#5b6ee0' };
+
+  function smooth(p, closed) {
+    const at = (i) => (closed ? p[(i + p.length) % p.length] : p[Math.max(0, Math.min(p.length - 1, i))]);
+    let d = `M${f1(p[0][0])} ${f1(p[0][1])}`;
+    for (let i = 0; i < p.length - (closed ? 0 : 1); i++) {
+      const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+      d += `C${f1(b[0] + (c[0] - a[0]) / 6)} ${f1(b[1] + (c[1] - a[1]) / 6)} ${f1(c[0] - (e[0] - b[0]) / 6)} ${f1(c[1] - (e[1] - b[1]) / 6)} ${f1(c[0])} ${f1(c[1])}`;
+    }
+    return d + (closed ? 'Z' : '');
+  }
+
+  function sketch(style, seed, frame) {
+    const base = rng(seed), boil = rng(seed * 31 + frame * 977);
+    const j = (a) => ((base() - .5) * 2 + (boil() - .5) * .8) * a;
+    const jig = (pts, a) => pts.map(([x, y]) => [x + j(a), y + j(a)]);
+    const ink = INK[style];
+    const width = { pen: 2.3, marker: 5.4, crayon: 5 }[style];
+    const pathOf = (d, color, w, more = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+
+    /** A line drawn by hand; a pen goes over it twice. */
+    const line = (pts, { color = ink, w = width, a = 1.3 } = {}) =>
+      pathOf(smooth(jig(pts, a)), color, w) + (style === 'pen' ? pathOf(smooth(jig(pts, a * 1.3)), color, w * .7, 'opacity=".75"') : '');
+
+    /** Back and forth over a shape, a little past its edge. */
+    const scribble = (poly, color, { gap = 5, angle = -.6, w = 4.6, over = 1.5 } = {}) => {
+      const [c, s] = [Math.cos(angle), Math.sin(angle)];
+      const r = poly.map(([x, y]) => [x * c + y * s, y * c - x * s]);
+      const ys = r.map((q) => q[1]); const out = []; let left = true;
+      for (let y = Math.min(...ys) + gap * .5; y < Math.max(...ys); y += gap) {
+        const xs = [];
+        r.forEach(([x0, y0], i) => { const [x1, y1] = r[(i + 1) % r.length]; if ((y0 <= y) !== (y1 <= y)) xs.push(x0 + ((y - y0) / (y1 - y0)) * (x1 - x0)); });
+        if (xs.length < 2) continue;
+        const [lo, hi] = [Math.min(...xs) - over + j(1.4), Math.max(...xs) + over + j(1.4)];
+        out.push(...(left ? [[lo, y], [hi, y + gap * .4]] : [[hi, y], [lo, y + gap * .4]])); left = !left;
+      }
+      if (out.length < 2) return '';
+      return pathOf('M' + out.map(([x, y]) => `${f1(x * c - y * s)} ${f1(x * s + y * c)}`).join('L'), color, w);
+    };
+
+    const paper = (poly) => `<path d="${smooth(poly, true)}" fill="#fff"/>`;
+    /** A filled shape: white below, colour that misses the lines, then its outline with open ends. */
+    const shape = (poly, name, { hatch = false, outline = true, gap } = {}) => {
+      const p = jig(poly, 1.2); let out = paper(p);
+      if (style === 'marker') out += `<path d="${smooth(p.map(([x, y]) => [x + 4, y + 3.5]), true)}" fill="${COLOR[name]}"/>`;
+      if (style === 'crayon') out += scribble(p, COLOR[name], { gap: gap ?? 5.2, w: 5 });
+      if (style === 'pen' && hatch) out += scribble(p, ink, { gap: 5, w: 1.5, over: -1 });
+      if (outline) out += line([...poly, poly[0], [poly[0][0] * .6 + poly[1][0] * .4, poly[0][1] * .6 + poly[1][1] * .4]], { color: style === 'crayon' ? DARK[name] : ink });
+      return out;
+    };
+    const ringPts = (x, y, rx, ry, n = 11, from = -1.9) => Array.from({ length: n }, (_, i) => [x + rx * Math.cos(from + (i / n) * 6.283), y + ry * Math.sin(from + (i / n) * 6.283)]);
+
+    function head(x, y, mood) {
+      const at = (r, a) => [x + r * Math.cos(a), y + r * Math.sin(a)];
+      const n = 11, half = Math.PI / n; const petals = [];
+      for (let i = 0; i < n; i++) {
+        const a = -1.45 + i * half * 2, L = 26 + j(3.5);
+        petals.push([at(27, a - half * .55), at(30 + L * .55, a - half * .95), at(30 + L, a - half * .3), at(30 + L, a + half * .35), at(30 + L * .5, a + half * .95), at(27, a + half * .5)]);
+      }
+      let out = petals.map((p) => shape(p, 'petal', { outline: false, gap: 5.6 })).join('');
+      // All petals in one go, without lifting the pen.
+      out += line([...petals.flat(), petals[0][0], petals[0][1]], { color: style === 'crayon' ? DARK.petal : ink, a: .9 });
+      for (const m of [-1, 1]) {
+        const h = [[-27, -13], [-41, -23], [-49, -39], [-45, -66], [-37, -50], [-26, -38], [-9, -31]].map(([hx, hy]) => [x + m * hx, y + hy]);
+        out += shape(h, 'horn', { hatch: true, gap: 4.6 });
+        if (style !== 'pen') out += line([[x - m * 0 + m * -43, y - 33], [x + m * -31, y - 42]], { w: 3, color: style === 'crayon' ? DARK.horn : ink, a: .8 });
+      }
+      out += shape(ringPts(x, y, 32, 31, 12), 'disc', { gap: 6 });
+      const dot = (dx, r) => `<ellipse cx="${f1(x + dx + j(.5))}" cy="${f1(y - 2 + j(.6))}" rx="${r}" ry="${r * 1.25}" fill="${ink}"/>`;
+      out += dot(-11, 3.5) + dot(12, 3.9);
+      const thin = style === 'pen' ? 2 : 3.2;
+      for (const m of [-1, 1]) for (const k of [0, 5]) out += line([[x + m * 21 + k - 4, y + 11], [x + m * 21 + k - 1, y + 5]], { color: style === 'pen' ? ink : '#f0657f', w: thin * .8, a: .5 });
+      if (mood === 'happy') out += line([[x - 8, y + 9], [x - 2, y + 14.5], [x + 5, y + 13], [x + 9, y + 7]], { w: thin, a: .6 });
+      if (mood === 'talk') out += `<path d="${smooth(jig([[x - 7, y + 7], [x + 8, y + 6], [x + 5, y + 16], [x - 2, y + 18]], .6), true)}" fill="${style === 'pen' ? '#fff' : '#e0506a'}" stroke="${ink}" stroke-width="${thin}" stroke-linejoin="round"/>`;
+      if (mood === 'sad') {
+        out += line([[x - 7, y + 14], [x - 3, y + 9.5], [x + 1, y + 13], [x + 4, y + 9.5], [x + 8, y + 13]], { w: thin, a: .5 });
+        out += line([[x - 18, y - 9], [x - 8, y - 14]], { w: thin, a: .6 }) + line([[x + 8, y - 14], [x + 19, y - 9]], { w: thin, a: .6 });
+        out += `<path d="${smooth(jig([[x + 17, y + 5], [x + 21, y + 14], [x + 17, y + 18], [x + 13, y + 14]], .5), true)}" fill="${style === 'pen' ? '#fff' : '#7cc0ff'}" stroke="${ink}" stroke-width="${thin * .7}"/>`;
+      }
+      return out;
+    }
+
+    const fingers = (x, y, a) => [-.6, 0, .6].map((k) => line([[x, y], [x + 9 * Math.cos(a + k), y + 9 * Math.sin(a + k)]], { w: width * .75, a: .7 })).join('');
+    const leaf = () => shape([[101, 176], [110, 162], [127, 160], [120, 174]], 'leaf', { gap: 4.5 });
+    const legs = (x, y, h = 36) => line([[x, y], [x - 8, y + h * .5], [x - 14, y + h], [x - 25, y + h - 1]]) + line([[x, y], [x + 7, y + h * .55], [x + 13, y + h + 1], [x + 24, y + h]]);
+    const body = () => line([[101, 116], [98, 140], [102, 160], [100, 180]]);
+
+    return {
+      wave: () => legs(100, 179) + body() + leaf() + line([[99, 150], [82, 153], [70, 170]]) + line([[100, 150], [128, 151], [150, 128 + frame * 2]]) + fingers(150, 128 + frame * 2, -1) + head(100, 78, 'happy'),
+      point: () => legs(100, 179) + body() + leaf() + line([[99, 150], [77, 154], [80, 170], [97, 172]]) + line([[100, 150], [128, 152], [156, 136]]) + line([[156, 136], [168, 131]], { w: width * .8, a: .6 }) + head(100, 78, 'talk')
+        + shape([[178, 32], [240, 29], [312, 33], [315, 80], [311, 132], [240, 135], [180, 131], [177, 100], [165, 92], [177, 84]], 'bubble', { gap: 7 }),
+      peek: () => line([[130, 118], [92, 108], [48, 132]]) + line([[130, 118], [168, 108], [212, 132]]) + head(130, 74, 'sad'),
+      sign: () => legs(130, 232, 34) + line([[130, 118], [92, 108], [48, 126]]) + line([[130, 118], [168, 108], [212, 126]])
+        + shape([[10, 130], [70, 127], [140, 131], [248, 128], [251, 180], [247, 236], [160, 239], [70, 235], [11, 238], [8, 180]], 'board', { gap: 7 })
+        + head(130, 74, 'sad') + line([[46, 122], [47, 136]], { w: width * 1.6, a: .4 }) + line([[212, 122], [211, 136]], { w: width * 1.6, a: .4 }),
+    };
+  }
+
+  const FRAMES = [0, 1, 2];
+  const draw = (style, pose, box, over = '', label = '') => `<svg viewBox="${box}" role="img" aria-label="${label}"><g ${style === 'crayon' ? 'filter="url(#grain)"' : ''}>${FRAMES.map((k) => `<g class="f f${k}">${sketch(style, 11, k)[pose]()}</g>`).join('')}</g>${over}</svg>`;
+
+  function qr(x, y, size) {
+    const n = 17, c = size / n; let cells = '';
+    const finder = (i, k) => (i < 6 && k < 6) || (i > 10 && k < 6) || (i < 6 && k > 10);
+    for (let i = 0; i < n; i++) for (let k = 0; k < n; k++) if (!finder(i, k) && (i * 7 + k * 11 + i * k * 3) % 5 < 2) cells += `<rect x="${x + i * c}" y="${y + k * c}" width="${c}" height="${c}"/>`;
+    const eye = (i, k) => `<rect x="${x + (i + .5) * c}" y="${y + (k + .5) * c}" width="${4 * c}" height="${4 * c}" fill="none" stroke="#1b1b20" stroke-width="${c}"/><rect x="${x + (i + 1.75) * c}" y="${y + (k + 1.75) * c}" width="${1.5 * c}" height="${1.5 * c}"/>`;
+    return `<rect x="${x - 6}" y="${y - 6}" width="${size + 12}" height="${size + 12}" rx="6" fill="#fff"/><g fill="#1b1b20">${cells}${eye(0, 0)}${eye(12, 0)}${eye(0, 12)}</g>`;
+  }
+
+
+  return { peek: () => draw('marker','peek','36 0 190 138','','Linh vật buồn'), qr, wave: () => draw('marker','wave','24 0 152 222','','Linh vật vẫy chào'), sign: () => draw('marker','sign','-4 0 268 274','','Linh vật cầm bảng'),
+    circle: (w,h) => { const r=rng(7), j=(a)=>(r()-.5)*2*a, p=[]; for(let i=0;i<=14;i++){const t=-2+i/12*6.283; p.push([w/2+(w/2-4)*Math.cos(t)+j(2.5), h/2+(h/2-4)*Math.sin(t)+j(2)]);} return `<svg viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><path d="${smooth(p)}" fill="none" stroke="#ff7b63" stroke-width="4" stroke-linecap="round"/></svg>`; } };
+})();
+</script>
+<script>
+(() => {
+  document.querySelectorAll('[data-pet]').forEach((e) => { e.innerHTML = Mascot.wave(); });
+  document.querySelectorAll('[data-peek]').forEach((e) => { e.innerHTML = Mascot.peek(); });
+  document.querySelectorAll('[data-qr]').forEach((e) => { e.innerHTML = `<svg viewBox="0 0 160 160">${Mascot.qr(8, 8, 144)}</svg>`; });
+  let seed = 5; const rand = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const j = (a) => (rand() - .5) * 2 * a, f = (n) => n.toFixed(1);
+  const smooth = (p) => { const at = (i) => p[(i + p.length) % p.length]; let d = `M${f(p[0][0])} ${f(p[0][1])}`;
+    p.forEach((_, i) => { const [a, b, c, e] = [at(i - 1), at(i), at(i + 1), at(i + 2)]; d += `C${f(b[0] + (c[0] - a[0]) / 6)} ${f(b[1] + (c[1] - a[1]) / 6)} ${f(c[0] - (e[0] - b[0]) / 6)} ${f(c[1] - (e[1] - b[1]) / 6)} ${f(c[0])} ${f(c[1])}`; }); return d + 'Z'; };
+  function box(el) {
+    const [color, stroke] = el.dataset.d.split(','); const w = el.offsetWidth, h = el.offsetHeight, r = Math.min(16, h * .3), a = Math.min(2.6, h / 26 + .7);
+    const edge = (x0, y0, x1, y1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, y1 - y0) / 95)); return Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n + j(a), y0 + ((y1 - y0) * i) / n + j(a)]); };
+    const left = el.dataset.tail ? [...edge(0, h - r, 0, h - 58), [-21, h - 66], ...edge(0, h - 82, 0, r)] : edge(0, h - r, 0, r);
+    const p = [...edge(r, 0, w - r, 0), ...edge(w, r, w, h - r), ...edge(w - r, h, r, h), ...left];
+    const off = Math.min(5, Number(stroke) + .8), d = smooth(p);
+    const tint = color === '#fff' ? (el.dataset.tail ? `<path d="${d}" transform="translate(6 6)" fill="#c79bff"/>` : '') + `<path d="${d}" fill="#fff"/>` : `<path d="${d}" fill="${color === '#1c3fe7' ? color : '#fff'}"/><path d="${d}" transform="translate(${off} ${off})" fill="${color}"/>`;
+    el.insertAdjacentHTML('afterbegin', `<svg class="box" width="${w}" height="${h}" aria-hidden="true">${tint}<path d="${d}" fill="none" stroke="#1b1b20" stroke-width="${stroke}" stroke-linejoin="round" stroke-linecap="round"/></svg>`);
+  }
+  document.fonts.load("18px 'Patrick Hand'", 'Đại tỉ').finally(() => document.querySelectorAll('[data-d]').forEach(box));
+})();
+</script>
