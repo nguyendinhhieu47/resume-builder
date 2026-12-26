@@ -3,7 +3,6 @@ import test from 'node:test';
 
 import { CvContentSchema } from '../../../contracts/cv.contract.ts';
 import { sanitizeImportedCvContent } from '../../cv-import/normalize-cv.ts';
-import { buildUniqueHeaderContacts } from '../../resume-presets.ts';
 import { createStarterCvForIndustry } from '../../starter-cv.ts';
 import { CONTACT_ICON_PATHS } from '../contact-icons.ts';
 import { buildContactItems, type ContactKind } from '../contact-items.ts';
@@ -48,8 +47,10 @@ test('buildContactItems legacy order appends date of birth and gender after prof
   assert.equal(items.at(-1)?.value, 'Female');
 });
 
-test('buildUniqueHeaderContacts output is unchanged for existing starter CVs', () => {
-  assert.deepEqual(buildUniqueHeaderContacts(createStarterCvForIndustry('business').content), [
+const texts = (content: Parameters<typeof buildContactItems>[0]) => buildContactItems(content, {}, 'legacy').map(({ value }) => value);
+
+test('the header contacts are unchanged for existing starter CVs', () => {
+  assert.deepEqual(texts(createStarterCvForIndustry('business').content), [
     'cleopatra@example.com',
     '+84 909 123 456',
     'Ho Chi Minh City, Vietnam',
@@ -63,7 +64,7 @@ test('buildUniqueHeaderContacts output is unchanged for existing starter CVs', (
     { id: '00000000-0000-4000-8000-000000000009', network: 'LinkedIn', username: 'x', url: 'https://www.linkedin.com/in/x/', hidden: false },
     { id: '00000000-0000-4000-8000-000000000010', network: 'Dribbble', url: 'https://dribbble.com/y', hidden: false },
   ];
-  assert.deepEqual(buildUniqueHeaderContacts(c), [
+  assert.deepEqual(texts(c), [
     'ada.lovelace@example.com',
     '+1 (555) 019-2834',
     'San Francisco, CA',

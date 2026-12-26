@@ -24,6 +24,9 @@ test('an e-mail address and a phone number', () => {
   assert.equal(telHref('+44 (0)20 7946 0000'), 'tel:+442079460000');
   assert.equal(telHref('0901 234 567 / 0902 345 678'), undefined);
   assert.equal(telHref('123'), undefined);
+  assert.equal(telHref('0901-234-567'), 'tel:0901234567');
+  // An extension, or a second number.
+  for (const text of ['(028) 3812 3456 - 101', '555-1234 - 555-5678', '(028) 3812 3456 (101)']) assert.equal(telHref(text), undefined, text);
 });
 
 test('a profile goes to its address, or to the usual one of its name', () => {
@@ -32,6 +35,10 @@ test('a profile goes to its address, or to the usual one of its name', () => {
   assert.equal(profileHref({ network: 'github', username: 'an' }), 'https://github.com/an');
   assert.equal(profileHref({ network: 'GitHub', username: 'github.com/an' }), 'https://github.com/an');
   assert.equal(profileHref({ network: 'Zalo', username: 'an' }), undefined);
+  // A name with a dot is a name.
+  assert.equal(profileHref({ network: 'LinkedIn', username: 'an.nguyen' }), 'https://www.linkedin.com/in/an.nguyen');
+  assert.equal(profileHref({ network: 'Facebook', username: 'nguyen.vana' }), undefined);
+  assert.equal(profileHref({ network: 'Facebook', username: 'https://facebook.com/nguyen.vana' }), 'https://facebook.com/nguyen.vana');
   assert.equal(profileHref({ network: 'GitHub', username: 'An Le' }), undefined);
 });
 

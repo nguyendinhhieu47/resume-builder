@@ -166,6 +166,18 @@ describe('the level of a skill', () => {
   }
 });
 
+it('a long e-mail address in the side column leaves the other column where it is', async () => {
+  const personalInfo = { ...CONTENT.personalInfo, email: 'alex.with.a.long.address@example.com' };
+  for (const marginMm of [16, 30]) {
+    const cv = { ...cvOn('glalie', { ...CONTENT, personalInfo }), designConfig: { marginMm } as CvDetail['designConfig'] };
+    const { pages } = await print(cv);
+    const right = pages[0].width - Math.round(marginMm * 2.83465);
+    const past = pages.flatMap(({ texts }) => texts).filter(({ x, width }) => x + width > right + 0.6);
+    assert.deepEqual(past.map(({ text }) => text), [], `${marginMm} mm`);
+    assert.ok(pages[0].links.includes(`mailto:${personalInfo.email}`));
+  }
+});
+
 it('the frame of a card stops above the page number', async () => {
   const cv = { ...createCoverCv('lapras'), id: id(99), docType: 'resume' } as unknown as CvDetail;
   const { pages, pageMap } = await print(cv);

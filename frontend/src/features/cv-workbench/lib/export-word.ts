@@ -14,6 +14,8 @@ const escaped = (text: string) =>
 /** `html` as a link. */
 const linked = (html: string, href: string | undefined) => (href ? `<a href="${escaped(href)}">${html}</a>` : html);
 const linkHtml = ({ text, href }: ExportLink) => linked(escaped(text), href);
+/** As the PDF prints it, without https://. */
+const addressHtml = ({ text, href }: ExportLink) => linkHtml({ text: shownAddress(text), href });
 const inLines = (text: string) => htmlLines(escaped(text));
 const list = (items: string[]) => (items.length > 0 ? `<ul>${items.map((item) => `<li>${item}</li>`).join('')}</ul>` : '');
 
@@ -23,7 +25,7 @@ function entryHtml(entry: ExportEntry): string {
     title: escaped(entry.title ?? ''),
     org: escaped(entry.org ?? ''),
     extras: entry.extras?.map(escaped),
-    address: entry.address && { text: linkHtml(entry.address) },
+    address: entry.address && { text: addressHtml(entry.address) },
     dates: escaped(entry.dates ?? ''),
   };
   const line = entryLine(safe, (text) => {
@@ -51,7 +53,7 @@ export function cvWordHtml(cv: CvDetail, labels: ResumePdfLabels): string {
   const body = [
     fullName ? `<h1>${escaped(fullName)}</h1>` : '',
     title ? `<div><strong>${escaped(title)}</strong></div>` : '',
-    `<div>${exportContacts(cv, labels).map(({ value, href }) => linkHtml({ text: shownAddress(value), href })).join(' | ')}</div>`,
+    `<div>${exportContacts(cv, labels).map(({ value, href }) => addressHtml({ text: value, href })).join(' | ')}</div>`,
     ...exportSections(cv, labels).map((section) => `<h2>${escaped(section.heading)}</h2>${sectionHtml(section)}`),
   ];
   return (

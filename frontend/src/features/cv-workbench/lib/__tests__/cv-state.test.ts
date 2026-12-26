@@ -19,7 +19,6 @@ import {
   extractDomainKeywordsFromJd,
 } from '../ats-evaluator.ts';
 import {
-  buildUniqueHeaderContacts,
   normalizeLegacyPersonalLinks,
   resolveEffectiveSectionOrder,
   resolveSectionHeading,
@@ -35,6 +34,7 @@ import {
   proficiencyToLevel,
   resolveSkillLevel,
 } from '../../../../lib/pdf-engine/template-specs.ts';
+import { buildContactItems } from '../../../../lib/pdf-engine/contact-items.ts';
 import { RESUME_TEMPLATES } from '../templates.ts';
 import {
   collectFormeSourceAndFieldMap,
@@ -164,7 +164,7 @@ test('normalizeLegacyPersonalLinks migrates linkedin/github into profiles withou
   // LinkedIn already existed -> not duplicated; GitHub migrated -> total 2 profiles
   assert.equal(migrated.content.profiles.length, 2);
 
-  const contacts = buildUniqueHeaderContacts(migrated.content);
+  const contacts = buildContactItems(migrated.content, {}, 'legacy').map(({ value }) => value);
   assert.deepEqual(contacts, [
     'minh@example.com',
     'https://minh.design',

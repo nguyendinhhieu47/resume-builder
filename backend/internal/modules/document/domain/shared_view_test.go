@@ -50,8 +50,12 @@ func TestSharedView_Cases(t *testing.T) {
 			`{"certifications":[{"title":"CKS"}],"projects":[{"name":"P","url":"U"}],"volunteer":[{"position":"M"}]}`, `{}`,
 		},
 		"the address behind a certificate": {
-			`{"certifications":[{"url":"https://a.example/7?x=1"},{"url":"a.example/7"},{"url":"https://a@b.example"},{"url":"javascript:alert(1)"},{"url":7}]}`, ``,
-			`{"certifications":[{"url":"https://a.example/7?x=1"},{"url":"a.example/7"},{},{},{}]}`, ``,
+			`{"certifications":[{"url":"https://a.example/7?x=1"},{"url":"a.example/7"},{"url":"https://a@b.example"},{"url":"javascript:alert(1)"},{"url":7},{"url":"https://a.example?u=b@c"},{"url":"https://a.example#b@c"}]}`, ``,
+			`{"certifications":[{"url":"https://a.example/7?x=1"},{"url":"a.example/7"},{},{},{},{"url":"https://a.example?u=b@c"},{"url":"https://a.example#b@c"}]}`, ``,
+		},
+		"the address behind the name of a profile": {
+			`{"profiles":[{"network":"Zalo","username":"an","url":"0912 345 678"},{"network":"GitHub","username":"an","url":"github.com/an"},{"network":"Zalo","username":" ","url":"0912 345 678"},{"url":"0912 345 678"}]}`, ``,
+			`{"profiles":[{"network":"Zalo","username":"an"},{"network":"GitHub","url":"github.com/an","username":"an"},{"network":"Zalo","url":"0912 345 678","username":" "},{"url":"0912 345 678"}]}`, ``,
 		},
 		"the own title of a section with nothing to show": {
 			`{"awards":[{"title":"A","hidden":true}],"skills":[{"name":"S"}]}`, `{"sectionTitles":{"awards":"T","skills":"U","summary":"V"}}`,

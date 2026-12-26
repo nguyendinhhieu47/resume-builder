@@ -6,7 +6,7 @@
 
 import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import { periodText, printedDate } from '../../../lib/cv-entries.ts';
-import { mailHref, shownAddress, telHref, webHref } from '../../../lib/link-targets.ts';
+import { mailHref, telHref, webHref } from '../../../lib/link-targets.ts';
 import { buildContactItems, type ContactItem } from '../../../lib/pdf-engine/contact-items.ts';
 import { getDocumentPdfLabels } from '../../../lib/pdf-engine/pdf-labels.ts';
 import type { ResumePdfLabels } from '../../../lib/pdf-engine/pdf-theme.ts';
@@ -28,7 +28,7 @@ export interface ExportEntry {
   org?: string;
   /** Small facts next to it: a place, a grade. */
   extras?: string[];
-  /** Its own address, printed after them. */
+  /** Its own address as it was typed, so that the import finds it again; printed after them. */
   address?: ExportLink;
   dates?: string;
   paragraphs?: string[];
@@ -49,7 +49,7 @@ const filled = (texts: (string | null | undefined)[]): string[] =>
   texts.flatMap((text) => (text?.trim() ? [text.trim()] : []));
 
 const addressOf = (url: string | undefined): ExportLink | undefined =>
-  url?.trim() ? { text: shownAddress(url.trim()), href: webHref(url) } : undefined;
+  url?.trim() ? { text: url.trim(), href: webHref(url) } : undefined;
 
 /** `labels` from `cvPdfLabels`, as for the PDF. */
 export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSection[] {

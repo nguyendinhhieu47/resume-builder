@@ -20,9 +20,10 @@ import {
 } from './forme-client';
 import { getDocumentPdfLabels } from './pdf-labels';
 import { shownEntries } from '../cv-entries';
+import { shownAddress } from '../link-targets';
 import { type PageMap } from './page-map';
 import { buildContactItems } from './contact-items';
-import { hasLongRun, hasWideText } from './contact-layout';
+import { estimatePdfTextWidthPt, hasLongRun, hasWideText } from './contact-layout';
 import { buildResumeHeader } from './pdf-headers';
 import { buildPhotoResumeHeader } from './pdf-headers-photo';
 import { buildResumePdfSections, type ActivePdfHighlight } from './pdf-sections';
@@ -111,6 +112,7 @@ export function buildResumeFormeDocument({
 
   const docLabels = getDocumentPdfLabels(docLang);
   const effectiveLabels: ResumePdfLabels = { ...docLabels, ...labels, docLang };
+  const pagePattern = effectiveLabels.pagePattern || 'Page {page} of {total}';
   const contacts = buildContactItems(cv.content, effectiveLabels, 'legacy');
 
   const sidebarBleed = Boolean(spec.sidebarBleed && isTwoCol);
@@ -154,8 +156,8 @@ export function buildResumeFormeDocument({
     .map((k) => <React.Fragment key={k}>{sections[k]}</React.Fragment>);
 
   // A run of Chinese, Japanese or Korean counts as one word when the engine sizes a row, and would
-  // push the main column off the paper. Fixed columns make it break the lines instead. Other CVs
-  // keep the widths they have always had: there a slightly long e-mail address just widens its column.
+  // push the main column off the paper. Fixed columns make it break the lines instead. So does a
+  // contact that is wider than the side column it stands in. Other CVs keep the widths they have always had.
   const { experience, education, volunteer, projects } = shownEntries(cv.content);
   const names = [
     ...experience.flatMap(({ position, company }) => [position, company]),
@@ -163,14 +165,18 @@ export function buildResumeFormeDocument({
     ...volunteer.flatMap(({ position, organization }) => [position, organization]),
     ...projects.map(({ name }) => name),
   ];
-  const hasFixedColumns =
-    isTwoCol && (hasWideText(JSON.stringify([cv.content, design?.sectionTitles])) || names.some(hasLongRun));
-  const columnWidth = (widthPt: number, widthPct: number) =>
-    hasFixedColumns ? { flex: widthPt, maxWidth: widthPt } : { width: `${widthPct}%` };
-
   const renderMainHeader = spec.headerPlacement === 'main-only' && isTwoCol;
   const renderSidebarHeader = spec.headerPlacement === 'sidebar-only' && isTwoCol;
   const renderFullWidthHeader = !isTwoCol || spec.headerPlacement === 'full-width';
+
+  const hasWideContact =
+    renderSidebarHeader &&
+    contacts.some(({ value }) => estimatePdfTextWidthPt(shownAddress(value), 8.8, fontCategory) > sidebarInnerWidthPt);
+  const hasFixedColumns =
+    isTwoCol &&
+    (hasWideText(JSON.stringify([cv.content, design?.sectionTitles])) || names.some(hasLongRun) || hasWideContact);
+  const columnWidth = (widthPt: number, widthPct: number) =>
+    hasFixedColumns ? { flex: widthPt, maxWidth: widthPt } : { width: `${widthPct}%` };
 
   // Only an image reaches the paper: the engine draws nothing for the `backgroundColor` of a page.
   const pageBackgroundImage = sidebarBleed
@@ -349,6 +355,8 @@ export function buildResumeFormeDocument({
           position="footer"
           style={{
             paddingTop: foot.paddingTop,
+            // The engine takes Chinese, Japanese and Korean words for narrower than they are here.
+            paddingRight: hasWideText(pagePattern) ? 5 : 0,
             flexDirection: 'row',
             // Off the colour of a full-height sidebar.
             justifyContent: sidebarBleed && sidebarRight ? 'flex-start' : 'flex-end',
@@ -363,7 +371,7 @@ export function buildResumeFormeDocument({
             }}
           >
             {look.showsPageNumbers
-              ? (effectiveLabels.pagePattern || 'Page {page} of {total}')
+              ? pagePattern
                   .replace('{page}', '{{pageNumber}}')
                   .replace('{total}', '{{totalPages}}')
               : ' '}

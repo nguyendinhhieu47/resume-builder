@@ -106,7 +106,10 @@ it('a CV with nothing in it has no headings', () => {
 
 for (const locale of LOCALES) {
   it(`${locale}: EzCV reads its own Markdown back`, () => {
-    const cv: CvDetail = { ...MOCK, designConfig: { ...CV.designConfig!, documentLanguage: locale, sectionTitles: {} } };
+    const projects = [{ ...CV.content.projects[0], name: 'Harbour', url: 'https://github.com/an/harbour' }];
+    const awards = [{ ...CV.content.awards![0], awarder: 'City', url: 'https://awards.example.com/7', description: '' }];
+    const designConfig = { ...CV.designConfig!, documentLanguage: locale, sectionTitles: {} };
+    const cv: CvDetail = { ...MOCK, designConfig, content: { ...MOCK.content, projects, awards } };
     const { content } = parseResumeText(cvMarkdown(cv, cvPdfLabels(cv, 'en')), { sourceFormat: 'markdown' });
     const shown = <T extends { hidden?: boolean }>(entries: T[] | undefined) => (entries ?? []).filter((item) => !item.hidden);
     // The import has no place of its own for the town: it stays next to the company.
@@ -116,7 +119,8 @@ for (const locale of LOCALES) {
     );
     assert.deepEqual(content.experience.map(({ highlights }) => highlights.length), shown(MOCK.content.experience).map(({ highlights }) => highlights.length));
     assert.deepEqual(content.education.map(({ institution }) => institution), shown(MOCK.content.education).map(({ institution }) => institution));
-    assert.equal(content.projects.length, shown(MOCK.content.projects).length);
+    assert.deepEqual(content.projects.map(({ name, url }) => [name, url]), [['Harbour', 'https://github.com/an/harbour']]);
+    assert.deepEqual(content.awards?.map(({ awarder, url }) => [awarder, url]), [['City', 'https://awards.example.com/7']]);
     assert.equal(content.skills.length, shown(MOCK.content.skills).length);
     assert.deepEqual(content.certifications?.map(({ title, date }) => [title, date]), shown(MOCK.content.certifications).map(({ title, date }) => [title, date]));
     assert.deepEqual(content.references?.map(({ name, email }) => [name, email]), shown(MOCK.content.references).map(({ name, email }) => [name, email]));

@@ -28,10 +28,13 @@ export function mailHref(raw: Typed): string | undefined {
   return text && /^[^\s@<>"?&#]+@[^\s@<>"?&#/]+\.[^\s@<>"?&#/.]+$/.test(text) ? `mailto:${text}` : undefined;
 }
 
-/** One number only: "0901 234 567 / 0902 345 678" cannot be called. */
+/**
+ * One number only: "0901 234 567 / 0902 345 678" cannot be called, and "3812 3456 - 101" or
+ * "3812 3456 (101)" would call a wrong one.
+ */
 export function telHref(raw: Typed): string | undefined {
   const text = raw?.trim() ?? '';
-  if (!/^\+?[\d\s().-]+$/.test(text)) return undefined;
+  if (!/^\+?[\d\s().-]+$/.test(text) || /\s-+\s|\(\d+\)$/.test(text)) return undefined;
   const isAbroad = text.startsWith('+');
   // "+44 (0)20": the zero is only for calls inside the country.
   const digits = (isAbroad ? text.replace('(0)', '') : text).replace(/\D/g, '');
@@ -45,7 +48,8 @@ const USUAL_ADDRESS: Record<string, string> = {
 
 /** The address of a profile, or the usual one of its name on LinkedIn and GitHub. */
 export function profileHref({ network, username, url }: { network?: string; username?: string; url?: string }): string | undefined {
-  const typed = webHref(url) ?? webHref(username);
+  // "an.nguyen" is a name, "github.com/an" an address.
+  const typed = webHref(url) ?? (username?.includes('/') ? webHref(username) : undefined);
   if (typed) return typed;
   const start = USUAL_ADDRESS[(network ?? '').trim().toLowerCase()];
   const handle = username?.trim().replace(/^@/, '');

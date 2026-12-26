@@ -9,7 +9,6 @@
  */
 
 import type {
-  CvContent,
   CvDetail,
   DesignConfig,
   IndustryPresetId,
@@ -18,8 +17,7 @@ import type {
 } from '@/contracts/cv.contract';
 import { normalizeLocale } from '../i18n/locales.ts';
 import { ALL_PDF_LABELS_BY_LOCALE } from './pdf-engine/pdf-labels.ts';
-import { buildContactItems, normalizeUrlKey } from './pdf-engine/contact-items.ts';
-import type { ResumePdfLabels } from './pdf-engine/pdf-theme.ts';
+import { normalizeUrlKey } from './pdf-engine/contact-items.ts';
 import { CJK_INDUSTRY_COPY_OVERRIDES } from './industry-copy-cjk.ts';
 
 export const ALL_RESUME_SECTION_KEYS: ResumeSectionOrderKey[] = [
@@ -609,9 +607,4 @@ export function normalizeLegacyPersonalLinks(cv: CvDetail): CvDetail {
       profiles: existingProfiles,
     },
   };
-}
-
-/** Header contacts as plain strings, in the order existing templates use. */
-export function buildUniqueHeaderContacts(content: CvContent, labels?: ResumePdfLabels): string[] {
-  return buildContactItems(content, labels ?? {}, 'legacy').map((item) => item.value);
 }
