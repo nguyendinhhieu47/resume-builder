@@ -1,0 +1,98 @@
+/* The border shows until the box is measured and drawn, and in forced colours, where a transparent
+   one gets the colour of the text. */
+.framed {
+  position: relative;
+  isolation: isolate;
+  border: 2px solid var(--ezcv-doodle-ink);
+  border-radius: 14px;
+  background-color: var(--ezcv-doodle-paper);
+  color: var(--ezcv-doodle-ink);
+  font-family: var(--font-doodle), var(--md-sys-typescale-font-plain);
+  font-size: 1.125rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Their own letters are larger at the same size. */
+.framed:lang(zh),
+.framed:lang(ja),
+.framed:lang(ko) {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.framed[data-tone='board'] {
+  background-color: var(--ezcv-doodle-board);
+}
+
+.framed[data-tone='soft'] {
+  background-color: var(--ezcv-doodle-soft);
+}
+
+.framed[data-tone='dont'] {
+  background-color: var(--ezcv-doodle-dont);
+}
+
+.framed[data-tone='do'] {
+  background-color: var(--ezcv-doodle-do);
+}
+
+.framed[data-tone='go'] {
+  background-color: var(--ezcv-doodle-go);
+  color: var(--ezcv-doodle-paper);
+}
+
+.framed:has(> .frame[data-drawn]) {
+  border-color: transparent;
+  background-color: transparent;
+}
+
+.frame {
+  position: absolute;
+  inset: -2px;
+  z-index: -1;
+  width: calc(100% + 4px);
+  height: calc(100% + 4px);
+  overflow: visible;
+  pointer-events: none;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 4px 16px 5px;
+  cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  transition: translate var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
+}
+
+@media (hover: hover) {
+  .button:hover {
+    translate: 0 -1px;
+  }
+}
+
+.button:active {
+  translate: 1px 2px;
+}
+
+@media (pointer: coarse) {
+  .button {
+    min-height: 48px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .frame {
+    display: none;
+  }
+}

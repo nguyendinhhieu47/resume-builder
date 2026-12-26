@@ -1,0 +1,42 @@
+.mascot {
+  display: block;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.frame:not(:first-child) {
+  opacity: 0;
+}
+
+/* Three drawings of the same pose in turn, six times around; then the first one stays. The two
+   that start later run on by as much, so that all of them end together. */
+.talking .frame {
+  animation: boil 0.66s step-end 6;
+}
+
+.talking .frame:nth-child(2) {
+  animation-delay: -0.44s;
+  animation-iteration-count: 6.6667;
+}
+
+.talking .frame:nth-child(3) {
+  animation-delay: -0.22s;
+  animation-iteration-count: 6.3333;
+}
+
+@keyframes boil {
+  0% {
+    opacity: 1;
+  }
+
+  33.33%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .talking .frame {
+    animation: none;
+  }
+}

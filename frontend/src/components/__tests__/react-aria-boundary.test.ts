@@ -25,6 +25,7 @@ const LIGHT = [
     'editor-notice',
     'page-header',
     'skeleton',
+    'mascot',
   ].map((name) => `components/${name}/index.ts`),
   // The snackbar region is on every page; its list is loaded on demand.
   'components/snackbar/index.ts',

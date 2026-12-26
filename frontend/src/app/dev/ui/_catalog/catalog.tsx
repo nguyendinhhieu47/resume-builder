@@ -12,6 +12,7 @@ import { ColorsSection } from './colors-section';
 import { EditorShellSection } from './editor-shell-section';
 import { FeedbackSection } from './feedback-section';
 import { FormsSection } from './forms-section';
+import { MascotSection } from './mascot-section';
 import { NavigationSection } from './navigation-section';
 import { OverlaysSection } from './overlays-section';
 import { SelectionSection } from './selection-section';
@@ -37,6 +38,7 @@ export function Catalog() {
       <OverlaysSection />
       <FeedbackSection />
       <NavigationSection />
+      <MascotSection />
       <EditorShellSection />
     </div>
   );

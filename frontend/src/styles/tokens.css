@@ -125,6 +125,23 @@
   --ezcv-paper-rule: #1e293b;
   --ezcv-paper-placeholder: #f1f5f9;
 
+  /* ── Mascot ─────────────────────────────────────────────────
+     Marker on paper: its drawing and its boxes are the same in both themes. */
+  --ezcv-doodle-paper: #ffffff;
+  --ezcv-doodle-ink: #1b1b20;
+  --ezcv-doodle-petal: #c79bff;
+  --ezcv-doodle-horn: #ff7b63;
+  --ezcv-doodle-disc: #ffe07a;
+  --ezcv-doodle-leaf: #6cc07d;
+  --ezcv-doodle-blush: #f0657f;
+  --ezcv-doodle-mouth: #e0506a;
+  --ezcv-doodle-tear: #7cc0ff;
+  --ezcv-doodle-board: #fff0bd;
+  --ezcv-doodle-go: #1c3fe7;
+  --ezcv-doodle-soft: #f6d9ff;
+  --ezcv-doodle-dont: #ffd3cb;
+  --ezcv-doodle-do: #c9ecd0;
+
   /* ── Stacking ───────────────────────────────────────────────
      Above the header (1000) and the features' own modals (up to 2500). React Aria's
      popovers, menus and tooltips set 100000 themselves. */

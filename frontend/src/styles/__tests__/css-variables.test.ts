@@ -10,6 +10,7 @@ const SRC = fileURLToPath(new URL('../../', import.meta.url));
 const RUNTIME_DEFINED = [
   '--font-ui', // next/font, app/layout.tsx
   '--font-code', // next/font, app/layout.tsx
+  '--font-doodle', // next/font, components/mascot/font.ts
   '--trigger-width', // React Aria, on popovers
   '--visual-viewport-height', // React Aria, on modal overlays
   '--viewer-top', // features/public-viewer, use-fill-below.ts

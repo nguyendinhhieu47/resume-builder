@@ -208,3 +208,13 @@
   background-color: var(--ezcv-paper);
   color: var(--ezcv-paper-ink);
 }
+
+.mascot {
+  height: 120px;
+}
+
+.doodle {
+  max-width: 300px;
+  margin: 8px 24px;
+  padding: 12px 18px 14px;
+}
