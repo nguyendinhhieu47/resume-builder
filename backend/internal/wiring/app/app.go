@@ -296,6 +296,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 		Agents:         agentSvc,
 		PDFRenderer:    pdfRenderer,
 		FrontendOrigin: cfg.FrontendOrigin,
+		AllowedOrigins: cfg.AllowedOrigins,
 		AppEnv:         cfg.AppEnv,
 		Logger:         logger,
 	})
@@ -328,6 +329,8 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 		Idempotency:     idemStore,
 		RateLimits:      rateStore,
 		EmailChallenges: challengeRepo,
+		AgentAudits:     agentAuditRepo,
+		AgentPairings:   agentTokenRepo,
 		Credits:         billingSvc,
 	}))
 

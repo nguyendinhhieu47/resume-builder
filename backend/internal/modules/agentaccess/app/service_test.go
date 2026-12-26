@@ -207,3 +207,20 @@ func TestAuthenticateToken_ThrottlesTouch(t *testing.T) {
 		t.Fatalf("expected touch after a minute, got %d", len(repo.touched))
 	}
 }
+
+// failingTokens answers as a repository does while the database is down.
+type failingTokens struct{ *memAgentTokenRepo }
+
+func (failingTokens) GetByHashWithOwner(context.Context, string) (domain.AgentToken, domain.TokenOwnerInfo, error) {
+	return domain.AgentToken{}, domain.TokenOwnerInfo{}, errs.Internal("DB_GET_TOKEN", "down", nil)
+}
+
+func TestAuthenticateToken_TellsAnOutageFromABadToken(t *testing.T) {
+	repo := newMemAgentTokenRepo()
+	if _, err := NewService(uow.Noop{}, repo, nil).AuthenticateToken(t.Context(), "ezcv_pat_unknown"); !errs.IsKind(err, errs.KindUnauthorized) {
+		t.Errorf("unknown token: %v, want unauthorized", err)
+	}
+	if _, err := NewService(uow.Noop{}, failingTokens{repo}, nil).AuthenticateToken(t.Context(), "ezcv_pat_any"); !errs.IsKind(err, errs.KindInternal) {
+		t.Errorf("database down: %v, want internal", err)
+	}
+}

@@ -78,10 +78,10 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credi
 
 | Biến | Mặc định (Dev) | Ý nghĩa & Lưu ý |
 | :--- | :--- | :--- |
-| `APP_ENV` | `development` | Nhận `development`, `staging`, hoặc `production` (2 môi trường sau bật thêm kiểm tra nghiêm ngặt khi boot). |
+| `APP_ENV` | `development` | Nhận `development`, `staging`, hoặc `production` (2 môi trường sau bật thêm kiểm tra nghiêm ngặt khi boot). Chỉ được bỏ trống khi `DATABASE_URL` là database ở máy; ngoài ra `ezcv api` từ chối khởi động, để một bản deploy quên đặt biến này không chạy bằng khóa JWT mặc định. |
 | `PORT` | `8080` | Cổng HTTP của Go API và `/mcp` (chỉ dùng khi chạy dạng container/compose). |
 | `DATABASE_URL` | `postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable` | Chuỗi kết nối PostgreSQL 17 (trên Supabase dùng **Transaction Pooler port `6543`**; `staging`/`production` cấm trỏ DB local). |
-| `DATABASE_DIRECT_URL` | *(trống)* | Chuỗi **Session Pooler port `5432`** dùng cho `ezcv migrate up` và `pg_dump` (cần kết nối giữ được session/advisory lock). Nếu trống, migrate dùng `DATABASE_URL`. |
+| `DATABASE_DIRECT_URL` | *(trống)* | Chuỗi **Session Pooler port `5432`** dùng cho `ezcv migrate up` và `pg_dump` (cần kết nối giữ được session/advisory lock). Nếu trống, migrate dùng `DATABASE_URL`, nhưng từ chối cổng `6543` (Transaction Pooler). |
 | `AUTO_MIGRATE` | `false` | Chỉ đặt `true` ở local để `ezcv api` tự áp migration. Staging/production luôn `false`; migration chạy qua `migrate.yml`. |
 | `DB_MAX_CONNS` / `DB_MIN_CONNS` | `3` / `0` | Giới hạn pool. Mỗi instance serverless có pool riêng, giữ số nhỏ để không vượt giới hạn của Supavisor. |
 | `DB_QUERY_EXEC_MODE` | `auto` | Với `auto`, backend tự chuyển sang `simple_protocol` khi thấy Supabase Pooler. Trên Vercel đặt tường minh `simple_protocol`. |
@@ -153,7 +153,7 @@ go build ./cmd/ezcv
 
 - **Migration & `sqlc`**: Migration dùng goose, nằm ở `backend/migrations/*.sql` và áp bằng `ezcv migrate up` (workflow `migrate.yml` chạy tay **trước khi merge** PR có migration, xem mục 6.5; service `migrate` trong compose). `ezcv migrate` chỉ đọc `APP_ENV`, `DATABASE_URL`, `DATABASE_DIRECT_URL`, không cần `JWT_SECRET`/`CRON_SECRET`. Khi sửa schema hoặc `queries.sql`, chạy lại `go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.29.0 generate` trong `backend/`.
 - **Tải font CJK lần đầu (`/api/fonts/[pack]`)**: Lần đầu mở/xuất CV tiếng Trung/Nhật/Hàn, Next.js server tải font từ **jsDelivr** (fallback **GitHub raw**), sau đó cache RAM server và `CacheStorage` của trình duyệt.
-- **Dọn dữ liệu định kỳ**: Không còn goroutine chạy nền. Việc dọn Guest không hoạt động, refresh token hết hạn, khoá idempotency, mã email hết hạn, bộ đếm rate limit, trả lại lượt AI bị treo, tìm giao dịch sót và gửi lại email cho chủ dự án nằm ở `POST /api/v1/internal/jobs/maintenance`, được Vercel Schedules gọi mỗi 6 giờ (mục 6.8).
+- **Dọn dữ liệu định kỳ**: Không còn goroutine chạy nền. Việc dọn Guest không hoạt động, refresh token hết hạn, khoá idempotency, mã email hết hạn, bộ đếm rate limit, nhật ký agent quá 90 ngày, pairing đã hết hạn quá 90 ngày, trả lại lượt AI bị treo, tìm giao dịch sót và gửi lại email cho chủ dự án nằm ở `POST /api/v1/internal/jobs/maintenance`, được Vercel Schedules gọi mỗi 6 giờ (mục 6.8).
 - **Thông báo từ AI Agent**: Luồng SSE `/events` đã bị thay bằng polling `GET /api/v1/agent/activity?since=` ở client.
 - **Health**: `GET /api/v1/health` (alias của `/readyz`), `/api/v1/healthz` (liveness), `/api/v1/readyz` (ping DB trong 2 giây). Body chỉ là `{"status":"ok"}` (HTTP 200) hoặc `{"status":"unavailable"}` (HTTP 503); trường `"db": true` cũ đã bị bỏ.
 

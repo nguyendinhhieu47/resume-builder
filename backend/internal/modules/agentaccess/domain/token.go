@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
@@ -31,6 +32,8 @@ const (
 	GuestMaxActivePairings = 2
 	PairSlidingTTL         = 2 * time.Hour
 	PairHardMaxTTL         = 24 * time.Hour
+	// MaxNameLength is in characters, for the name of a token and of its client.
+	MaxNameLength = 120
 )
 
 var allowedScopes = []string{
@@ -69,6 +72,12 @@ type AuditLog struct {
 	CreatedAt  time.Time
 }
 
+// CutName trims a name and shortens one that is too long.
+func CutName(raw string) string {
+	name := []rune(strings.ToValidUTF8(strings.TrimSpace(raw), ""))
+	return string(name[:min(len(name), MaxNameLength)])
+}
+
 func HashToken(raw string) string {
 	sum := sha256.Sum256([]byte(strings.TrimSpace(raw)))
 	return hex.EncodeToString(sum[:])
@@ -94,12 +103,9 @@ func NormalizeScopes(raw []string, fallback []string) ([]string, error) {
 }
 
 func NewPairToken(userID uuid.UUID, name string, rawScopes []string, documentID *uuid.UUID, now time.Time) (AgentToken, string, error) {
-	cleanName := strings.TrimSpace(name)
+	cleanName := CutName(name)
 	if cleanName == "" {
 		cleanName = "Workbench Agent Session"
-	}
-	if len(cleanName) > 120 {
-		cleanName = cleanName[:120]
 	}
 	scopes, err := NormalizeScopes(rawScopes, []string{ScopeDocsRead, ScopeDocsWrite})
 	if err != nil {
@@ -128,7 +134,7 @@ func NewPairToken(userID uuid.UUID, name string, rawScopes []string, documentID 
 
 func NewPAT(userID uuid.UUID, name string, rawScopes []string, expiresInDays *int, now time.Time) (AgentToken, string, error) {
 	cleanName := strings.TrimSpace(name)
-	if len(cleanName) < 2 || len(cleanName) > 120 {
+	if n := utf8.RuneCountInString(cleanName); n < 2 || n > MaxNameLength {
 		return AgentToken{}, "", errs.Validation("INVALID_TOKEN_NAME", "Token name must be between 2 and 120 characters")
 	}
 	scopes, err := NormalizeScopes(rawScopes, []string{ScopeDocsRead, ScopeDocsWrite, ScopeAppsRead, ScopeAppsWrite})

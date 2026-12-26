@@ -13,6 +13,9 @@ import (
 const (
 	guestInactivity = 90 * 24 * time.Hour
 	windowRetention = 24 * time.Hour
+	// How long what agents did stays in the activity list, and their ended
+	// pairings, which that list names.
+	agentHistory = 90 * 24 * time.Hour
 )
 
 // Deps are what the maintenance run works on. A nil dependency is skipped.
@@ -32,6 +35,12 @@ type Deps struct {
 	EmailChallenges interface {
 		DeleteExpired(context.Context, time.Time) (int64, error)
 	}
+	AgentAudits interface {
+		DeleteBefore(context.Context, time.Time) (int64, error)
+	}
+	AgentPairings interface {
+		DeleteEndedPairings(context.Context, time.Time) (int64, error)
+	}
 	Credits interface {
 		ReleaseStale(context.Context, time.Time) (int64, error)
 		Reconcile(context.Context, time.Time) (int, error)
@@ -47,6 +56,8 @@ type Report struct {
 	IdempotencyKeysDeleted  int64 `json:"idempotencyKeysDeleted"`
 	RateLimitWindowsDeleted int64 `json:"rateLimitWindowsDeleted"`
 	EmailChallengesDeleted  int64 `json:"emailChallengesDeleted"`
+	AgentAuditsDeleted      int64 `json:"agentAuditsDeleted"`
+	AgentPairingsDeleted    int64 `json:"agentPairingsDeleted"`
 	StaleHoldsReturned      int64 `json:"staleHoldsReturned"`
 	TransfersRecovered      int64 `json:"transfersRecovered"`
 	AttentionMailsSent      int64 `json:"attentionMailsSent"`
@@ -104,6 +115,16 @@ func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 		// Kept a day past expiry, so a late attempt is still told why it failed.
 		step("email challenges", &rep.EmailChallengesDeleted, func() (int64, error) {
 			return d.EmailChallenges.DeleteExpired(ctx, now.Add(-windowRetention))
+		})
+	}
+	if d.AgentAudits != nil {
+		step("agent audits", &rep.AgentAuditsDeleted, func() (int64, error) {
+			return d.AgentAudits.DeleteBefore(ctx, now.Add(-agentHistory))
+		})
+	}
+	if d.AgentPairings != nil {
+		step("agent pairings", &rep.AgentPairingsDeleted, func() (int64, error) {
+			return d.AgentPairings.DeleteEndedPairings(ctx, now.Add(-agentHistory))
 		})
 	}
 	if d.Guests != nil {

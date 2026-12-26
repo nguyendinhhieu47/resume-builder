@@ -31,6 +31,21 @@ func TestLoadRejectsInsecureJWTSecretInProduction(t *testing.T) {
 	}
 }
 
+func TestLoad_AppEnvMayBeMissingOnlyWithALocalDatabase(t *testing.T) {
+	t.Setenv("APP_ENV", " ")
+	for url, isFine := range map[string]bool{
+		"": true,
+		"postgres://ezcv:ezcv_secret@localhost:5432/ezcv":                       true,
+		"postgres://postgres.proj:pw@aws-0-x.pooler.supabase.com:6543/postgres": false,
+	} {
+		t.Setenv("DATABASE_URL", url)
+		cfg, err := Load()
+		if (err == nil) != isFine || (isFine && cfg.AppEnv != "development") {
+			t.Errorf("DATABASE_URL %q: APP_ENV = %q, err = %v", url, cfg.AppEnv, err)
+		}
+	}
+}
+
 func TestLoadAppEnvValidation(t *testing.T) {
 	t.Setenv("APP_ENV", "qa")
 	if _, err := Load(); err == nil {

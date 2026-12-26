@@ -41,6 +41,10 @@ func (c *cutoffStep) DeleteOlderThan(_ context.Context, t time.Time) (int64, err
 	return c.n, c.err
 }
 
+func (c *cutoffStep) DeleteEndedPairings(ctx context.Context, t time.Time) (int64, error) {
+	return c.DeleteExpired(ctx, t)
+}
+
 func (c *cutoffStep) DeleteBefore(_ context.Context, t time.Time) (int64, error) {
 	c.called, c.got = true, t
 	return c.n, c.err

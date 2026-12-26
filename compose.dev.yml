@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ezcv_secret
       POSTGRES_DB: ezcv
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - ezcv_dev_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -27,6 +27,7 @@ services:
     container_name: ezcv-dev-backend
     environment:
       PORT: "8080"
+      APP_ENV: development
       DATABASE_URL: ${DATABASE_URL:-postgres://ezcv:ezcv_secret@postgres:5432/ezcv?sslmode=disable}
       DATABASE_DIRECT_URL: ${DATABASE_DIRECT_URL:-}
       AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
@@ -36,6 +37,9 @@ services:
       JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-32-bytes-minimum-key}
       CRON_SECRET: ${CRON_SECRET:-}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
+      # `npm run dev` runs on the host, which draws the PDFs that agents ask for.
+      FRONTEND_INTERNAL_URL: http://host.docker.internal:3000
+      INTERNAL_RENDER_SECRET: ${INTERNAL_RENDER_SECRET:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
@@ -60,8 +64,10 @@ services:
       PAYMENT_HOLDER: ${PAYMENT_HOLDER:-}
       SEPAY_API_TOKEN: ${SEPAY_API_TOKEN:-}
       EZCV_SALES_PAUSED: ${EZCV_SALES_PAUSED:-}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
 
 volumes:
   ezcv_dev_pgdata:

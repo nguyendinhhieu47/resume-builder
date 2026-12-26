@@ -129,6 +129,32 @@ func (q *Queries) CreateAgentToken(ctx context.Context, arg CreateAgentTokenPara
 	return i, err
 }
 
+const deleteAgentAuditLogsBefore = `-- name: DeleteAgentAuditLogsBefore :execrows
+DELETE FROM agent_audit_logs
+WHERE created_at < $1
+`
+
+func (q *Queries) DeleteAgentAuditLogsBefore(ctx context.Context, createdAt time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteAgentAuditLogsBefore, createdAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteEndedPairings = `-- name: DeleteEndedPairings :execrows
+DELETE FROM agent_tokens
+WHERE kind = 'pair' AND hard_expires_at < $1
+`
+
+func (q *Queries) DeleteEndedPairings(ctx context.Context, hardExpiresAt *time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEndedPairings, hardExpiresAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getAgentTokenByHashWithOwner = `-- name: GetAgentTokenByHashWithOwner :one
 SELECT
     t.id, t.user_id, t.kind, t.name, t.token_prefix, t.token_hash, t.scopes, t.document_id,
@@ -276,6 +302,8 @@ SELECT
     client_name, last_used_at, expires_at, hard_expires_at, revoked_at, created_at
 FROM agent_tokens
 WHERE user_id = $1 AND kind = $2 AND revoked_at IS NULL
+  -- A pairing that ran out cannot come back. A token that did is still shown, so its owner sees why.
+  AND (kind <> 'pair' OR (expires_at > NOW() AND hard_expires_at > NOW()))
 ORDER BY created_at DESC
 `
 

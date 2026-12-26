@@ -202,8 +202,12 @@ func RequireAgentAuth(jwtSecret string, authenticator AgentTokenAuthenticator, s
 					return
 				}
 				p, err := authenticator.AuthenticateToken(r.Context(), raw)
-				if err != nil {
+				if errs.IsKind(err, errs.KindUnauthorized) {
 					httpx.WriteError(w, r, errs.Unauthorized("UNAUTHORIZED", "Invalid, expired, or revoked agent token"))
+					return
+				}
+				if err != nil {
+					httpx.WriteError(w, r, err)
 					return
 				}
 				next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))

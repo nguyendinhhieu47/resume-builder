@@ -33,6 +33,7 @@ type Dependencies struct {
 	Agents         *agentapp.Service
 	PDFRenderer    docmcp.PDFRenderer
 	FrontendOrigin string
+	AllowedOrigins []string // Besides FrontendOrigin.
 	AppEnv         string
 	Logger         *slog.Logger
 	// RateLimitStore backs the MCP rate limits; nil disables them.
@@ -94,7 +95,7 @@ func NewHandler(deps Dependencies) http.Handler {
 	limits := newLimits(deps.RateLimitStore)
 
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !isAllowedOrigin(r.Header.Get("Origin"), deps.FrontendOrigin, deps.AppEnv) {
+		if !isAllowedOrigin(r.Header.Get("Origin"), append([]string{deps.FrontendOrigin}, deps.AllowedOrigins...), deps.AppEnv) {
 			httpx.WriteError(w, r, errs.Forbidden("FORBIDDEN_ORIGIN", "Origin not allowed for MCP endpoint", nil))
 			return
 		}
@@ -163,14 +164,18 @@ func (l mcpLimits) allow(p middleware.AuthPrincipal, r *http.Request) bool {
 	return l.anon.Permit(ctx, l.store, "ip:"+ratelimit.ClientIP(r))
 }
 
-func isAllowedOrigin(origin, frontendOrigin, appEnv string) bool {
+// isAllowedOrigin goes by the configured origins only. Unlike OriginGuard it does
+// not accept the request's own host, which DNS rebinding makes agree.
+func isAllowedOrigin(origin string, allowed []string, appEnv string) bool {
 	clean := strings.TrimSpace(origin)
 	if clean == "" {
 		// CLI agents and non-browser MCP clients do not send Origin headers.
 		return true
 	}
-	if strings.EqualFold(clean, strings.TrimRight(frontendOrigin, "/")) {
-		return true
+	for _, site := range allowed {
+		if strings.EqualFold(clean, strings.TrimRight(site, "/")) {
+			return true
+		}
 	}
 	if appEnv != "production" {
 		if u, err := url.Parse(clean); err == nil {

@@ -29,6 +29,9 @@ func Handler(secret string, d Deps) http.Handler {
 			return
 		}
 
+		// Longer than the server gives other answers; without this a run that took
+		// its time would look failed to the scheduler.
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(runTimeout + 5*time.Second))
 		ctx, cancel := context.WithTimeout(r.Context(), runTimeout)
 		defer cancel()
 
@@ -39,6 +42,8 @@ func Handler(secret string, d Deps) http.Handler {
 			"idempotencyKeys", rep.IdempotencyKeysDeleted,
 			"rateLimitWindows", rep.RateLimitWindowsDeleted,
 			"emailChallenges", rep.EmailChallengesDeleted,
+			"agentAudits", rep.AgentAuditsDeleted,
+			"agentPairings", rep.AgentPairingsDeleted,
 			"staleHolds", rep.StaleHoldsReturned,
 			"transfersRecovered", rep.TransfersRecovered,
 			"attentionMails", rep.AttentionMailsSent,

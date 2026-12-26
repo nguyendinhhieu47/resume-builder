@@ -151,8 +151,11 @@ func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (auth.
 		return auth.Principal{}, errs.Unauthorized("UNAUTHORIZED", "Missing agent token")
 	}
 	tok, owner, err := s.tokens.GetByHashWithOwner(ctx, domain.HashToken(clean))
-	if err != nil {
+	if errs.IsKind(err, errs.KindNotFound) {
 		return auth.Principal{}, errs.Unauthorized("UNAUTHORIZED", "Invalid agent token")
+	}
+	if err != nil {
+		return auth.Principal{}, err // Not the token's fault: pairing again would not help.
 	}
 	now := s.nowFn()
 	if !tok.IsActive(now) {
@@ -160,7 +163,9 @@ func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (auth.
 	}
 	// Throttled: one usage write per token per minute is enough for last-used and sliding expiry.
 	if tok.LastUsedAt == nil || now.Sub(*tok.LastUsedAt) >= tokenTouchInterval {
-		_ = s.tokens.TouchUsage(ctx, tok.ID, now, tok.NextSlidingExpiry(now))
+		if err := s.tokens.TouchUsage(ctx, tok.ID, now, tok.NextSlidingExpiry(now)); err != nil {
+			slog.WarnContext(ctx, "agent token not extended; it may expire early", "tokenId", tok.ID, "err", err)
+		}
 	}
 
 	clientName := ""
@@ -181,12 +186,9 @@ func (s *Service) AuthenticateToken(ctx context.Context, rawToken string) (auth.
 }
 
 func (s *Service) RecordClientName(ctx context.Context, tokenID uuid.UUID, clientName string) {
-	clean := strings.TrimSpace(clientName)
+	clean := domain.CutName(clientName)
 	if clean == "" || tokenID == uuid.Nil {
 		return
-	}
-	if len(clean) > 120 {
-		clean = clean[:120]
 	}
 	_ = s.tokens.SetClientNameIfEmpty(ctx, tokenID, clean)
 }

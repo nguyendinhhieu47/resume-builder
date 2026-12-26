@@ -22,7 +22,7 @@ func runHealthcheck(ctx context.Context, stderr io.Writer) int {
 	return healthcheck(ctx, port, &http.Client{Timeout: healthcheckTimeout})
 }
 
-// healthcheck returns 0 when GET http://127.0.0.1:<port>/api/v1/health
+// healthcheck returns 0 when GET http://127.0.0.1:<port>/readyz
 // answers 200 and 1 otherwise.
 func healthcheck(ctx context.Context, port string, client *http.Client) int {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://127.0.0.1:"+port+"/readyz", nil)

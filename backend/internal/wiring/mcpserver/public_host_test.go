@@ -25,6 +25,7 @@ func TestMCPAnswersOnItsPublicHostInProduction(t *testing.T) {
 		Tracker:        trackerapp.NewService(uow.Noop{}, stubAppRepo{}),
 		AI:             aiapp.NewService(stubAIGateway{}, aiapp.ProviderDefaults{}),
 		FrontendOrigin: site,
+		AllowedOrigins: []string{"https://www.ezcv.app/"},
 		AppEnv:         "production",
 		Logger:         slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}))
@@ -36,6 +37,7 @@ func TestMCPAnswersOnItsPublicHostInProduction(t *testing.T) {
 	}{
 		{"agent without an Origin", "ezcv.app", "", http.StatusOK},
 		{"browser on the site itself", "ezcv.app", site, http.StatusOK},
+		{"browser on another host of the site", "www.ezcv.app", "https://www.ezcv.app", http.StatusOK},
 		{"browser on another site", "ezcv.app", "https://evil.example", http.StatusForbidden},
 		// DNS rebinding: the attacker's name resolves to this machine, so Host and Origin agree.
 		{"rebound host name", "evil.example", "https://evil.example", http.StatusForbidden},

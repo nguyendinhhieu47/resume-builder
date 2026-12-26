@@ -38,3 +38,15 @@ func TestNameRulesAreTheSameEverywhere(t *testing.T) {
 		}
 	}
 }
+
+func TestGeneratedUsernamesFitWhateverTheAddress(t *testing.T) {
+	for _, local := range []string{strings.Repeat("a", 90), strings.Repeat("a", 34) + "." + strings.Repeat("b", 40), "an"} {
+		name := GenerateUsername(local+"@example.com", "An", "1f2e")
+		if err := ValidateUsername(name); err != nil || !strings.HasSuffix(name, "-1f2e") {
+			t.Errorf("username for %q = %q: %v", local, name, err)
+		}
+	}
+	if _, err := NormalizeEmail(strings.Repeat("a", 250) + "@example.com"); err == nil {
+		t.Error("an address longer than the column was taken")
+	}
+}

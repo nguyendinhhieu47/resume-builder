@@ -22,7 +22,13 @@ SELECT
     client_name, last_used_at, expires_at, hard_expires_at, revoked_at, created_at
 FROM agent_tokens
 WHERE user_id = $1 AND kind = $2 AND revoked_at IS NULL
+  -- A pairing that ran out cannot come back. A token that did is still shown, so its owner sees why.
+  AND (kind <> 'pair' OR (expires_at > NOW() AND hard_expires_at > NOW()))
 ORDER BY created_at DESC;
+
+-- name: DeleteEndedPairings :execrows
+DELETE FROM agent_tokens
+WHERE kind = 'pair' AND hard_expires_at < $1;
 
 -- name: GetAgentTokenByHashWithOwner :one
 SELECT
@@ -73,3 +79,7 @@ FROM agent_audit_logs
 WHERE user_id = $1 AND created_at > $2
 ORDER BY created_at ASC
 LIMIT $3;
+
+-- name: DeleteAgentAuditLogsBefore :execrows
+DELETE FROM agent_audit_logs
+WHERE created_at < $1;

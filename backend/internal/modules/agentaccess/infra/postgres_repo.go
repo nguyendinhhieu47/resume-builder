@@ -177,6 +177,16 @@ func (r *PostgresTokenRepo) RevokeAllByUser(ctx context.Context, userID uuid.UUI
 	return nil
 }
 
+// DeleteEndedPairings removes the pairings whose longest possible life ended
+// before the given time.
+func (r *PostgresTokenRepo) DeleteEndedPairings(ctx context.Context, before time.Time) (int64, error) {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteEndedPairings(ctx, &before)
+	if err != nil {
+		return 0, errs.Internal("DB_DELETE_TOKENS", "Failed to delete ended pairings", err)
+	}
+	return n, nil
+}
+
 // ── Audit Repository ────────────────────────────────────────────────────────
 
 type PostgresAuditRepo struct {
@@ -234,4 +244,12 @@ func (r *PostgresAuditRepo) ListByUser(ctx context.Context, userID uuid.UUID, li
 		out = append(out, toDomainAuditLog(row))
 	}
 	return out, nil
+}
+
+func (r *PostgresAuditRepo) DeleteBefore(ctx context.Context, before time.Time) (int64, error) {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteAgentAuditLogsBefore(ctx, before)
+	if err != nil {
+		return 0, errs.Internal("DB_DELETE_AUDITS", "Failed to delete old audit logs", err)
+	}
+	return n, nil
 }

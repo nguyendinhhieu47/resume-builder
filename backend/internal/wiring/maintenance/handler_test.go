@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 const testSecret = "0123456789abcdef-cron"
@@ -52,7 +53,10 @@ func TestHandler_RejectsMissingOrWrongSecret(t *testing.T) {
 func TestHandler_ReturnsReport(t *testing.T) {
 	rl := &cutoffStep{fakeStep: fakeStep{n: 7}}
 	codes := &cutoffStep{fakeStep: fakeStep{n: 3}}
-	rec := do(Handler(testSecret, Deps{RateLimits: rl, EmailChallenges: codes, Credits: &credits{}}), "Bearer "+testSecret)
+	audits, pairings := &cutoffStep{fakeStep: fakeStep{n: 4}}, &cutoffStep{fakeStep: fakeStep{n: 5}}
+	rec := do(Handler(testSecret, Deps{
+		RateLimits: rl, EmailChallenges: codes, Credits: &credits{}, AgentAudits: audits, AgentPairings: pairings,
+	}), "Bearer "+testSecret)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, body %s", rec.Code, rec.Body)
 	}
@@ -61,7 +65,33 @@ func TestHandler_ReturnsReport(t *testing.T) {
 		t.Fatalf("decode: %v", err)
 	}
 	if got["rateLimitWindowsDeleted"] != 7 || got["emailChallengesDeleted"] != 3 ||
+		got["agentAuditsDeleted"] != 4 || got["agentPairingsDeleted"] != 5 ||
 		got["staleHoldsReturned"] != 6 || got["transfersRecovered"] != 7 || got["attentionMailsSent"] != 8 {
 		t.Fatalf("body = %v", got)
+	}
+}
+
+// slowCodes takes longer than the server gives an ordinary answer.
+type slowCodes struct{}
+
+func (slowCodes) DeleteExpired(context.Context, time.Time) (int64, error) {
+	time.Sleep(300 * time.Millisecond)
+	return 1, nil
+}
+
+func TestHandler_OutlastsTheServersWriteTimeout(t *testing.T) {
+	srv := httptest.NewUnstartedServer(Handler(testSecret, Deps{EmailChallenges: slowCodes{}}))
+	srv.Config.WriteTimeout = 100 * time.Millisecond
+	srv.Start()
+	defer srv.Close()
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL, http.NoBody)
+	req.Header.Set("Authorization", "Bearer "+testSecret)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		t.Errorf("status = %d, want 200", resp.StatusCode)
 	}
 }

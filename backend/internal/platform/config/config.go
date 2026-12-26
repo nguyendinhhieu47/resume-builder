@@ -21,7 +21,7 @@ const (
 )
 
 type Config struct {
-	AppEnv               string   `env:"APP_ENV" envDefault:"development"`
+	AppEnv               string   `env:"APP_ENV"`
 	Port                 string   `env:"PORT" envDefault:"8080"`
 	DatabaseURL          string   `env:"DATABASE_URL" envDefault:"postgres://ezcv:ezcv_secret@localhost:5432/ezcv?sslmode=disable"`
 	DatabaseDirectURL    string   `env:"DATABASE_DIRECT_URL"`
@@ -139,6 +139,11 @@ func Load() (Config, error) {
 	}
 	cfg.Port = port
 
+	// Without APP_ENV the strict checks below are skipped, and everyone knows the
+	// default JWT secret. That must not happen to a deployment that forgot it.
+	if strings.TrimSpace(cfg.AppEnv) == "" && cfg.DatabaseURL != "" && !isLocalDatabase(cfg.DatabaseURL) {
+		return Config{}, errors.New("APP_ENV must be set (development, staging or production) when DATABASE_URL is not a local database")
+	}
 	db := Database{AppEnv: cfg.AppEnv, DatabaseURL: cfg.DatabaseURL, DatabaseDirectURL: cfg.DatabaseDirectURL}
 	if err := db.normalize(); err != nil {
 		return Config{}, err
@@ -334,10 +339,19 @@ func (d *Database) normalize() error {
 	default:
 		return fmt.Errorf("invalid APP_ENV %q: must be one of development, staging, production", d.AppEnv)
 	}
-	if isStrictEnv(d.AppEnv) && (strings.Contains(d.DatabaseURL, "@localhost") || strings.Contains(d.DatabaseURL, "@postgres:")) {
+	if isStrictEnv(d.AppEnv) && isLocalDatabase(d.DatabaseURL) {
 		return fmt.Errorf("DATABASE_URL must not point to a local database in %s", d.AppEnv)
 	}
 	return nil
+}
+
+func isLocalDatabase(databaseURL string) bool {
+	for _, host := range []string{"@localhost", "@127.0.0.1", "@postgres:"} {
+		if strings.Contains(databaseURL, host) {
+			return true
+		}
+	}
+	return false
 }
 
 func isStrictEnv(appEnv string) bool {

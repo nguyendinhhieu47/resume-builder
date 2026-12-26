@@ -42,11 +42,14 @@ type GuestDataSummary struct {
 	ApplicationsCount int
 }
 
+// maxEmailLength is what the column holds, and more than any mail server takes.
+const maxEmailLength = 255
+
 // NormalizeEmail canonicalizes an email address and validates its RFC 5322 syntax.
 func NormalizeEmail(raw string) (string, error) {
 	clean := strings.TrimSpace(strings.ToLower(raw))
 	addr, err := mail.ParseAddress(clean)
-	if err != nil || addr.Address != clean || !strings.Contains(clean, "@") {
+	if err != nil || addr.Address != clean || !strings.Contains(clean, "@") || utf8.RuneCountInString(clean) > maxEmailLength {
 		return "", errs.Validation("VALIDATION_ERROR", "Valid email address is required")
 	}
 	return clean, nil
@@ -182,9 +185,11 @@ func usernameBase(email, name string) string {
 }
 
 // GenerateUsername is the name an account starts with: its address's local part
-// plus suffix.
+// plus suffix, no longer than a name someone may choose.
 func GenerateUsername(email, name, suffix string) string {
-	return usernameBase(email, name) + "-" + suffix
+	base := usernameBase(email, name)
+	base = strings.TrimRight(base[:min(len(base), MaxUsernameLength-len(suffix)-1)], "-")
+	return base + "-" + suffix
 }
 
 // NewUsernameSuffix is the random end of a generated username.

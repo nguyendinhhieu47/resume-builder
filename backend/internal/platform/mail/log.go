@@ -6,7 +6,7 @@ import (
 )
 
 // logTransport writes the whole message to the log, code and address included,
-// so that development works without a provider. Only Select creates it.
+// so that development works without a provider. Only New creates it.
 type logTransport struct{ logger *slog.Logger }
 
 func (t logTransport) Enabled() bool { return true }
