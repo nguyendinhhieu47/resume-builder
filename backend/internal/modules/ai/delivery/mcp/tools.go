@@ -2,10 +2,12 @@ package mcpdelivery
 
 import (
 	"context"
+	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	aiapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/app"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 func Register(s *mcp.Server, aiSvc *aiapp.Service) {
@@ -20,6 +22,8 @@ func Register(s *mcp.Server, aiSvc *aiapp.Service) {
 		MatchedKeywords []string `json:"matchedKeywords"`
 		MissingKeywords []string `json:"missingKeywords"`
 		Recommendations []string `json:"recommendations"`
+		// WritingFindings are wording hints (never part of the score).
+		WritingFindings []writingrules.Finding `json:"writingFindings"`
 	}
 	mcp.AddTool(s, &mcp.Tool{
 		Name:        "analyze_ats",
@@ -34,6 +38,31 @@ func Register(s *mcp.Server, aiSvc *aiapp.Service) {
 			MatchedKeywords: res.MatchedKeywords,
 			MissingKeywords: res.MissingKeywords,
 			Recommendations: res.Recommendations,
+			WritingFindings: res.WritingFindings,
+		}, nil
+	})
+
+	type guidelinesIn struct {
+		Language string `json:"language,omitempty" jsonschema:"'en' (default) or 'vi'. Use the CV's language."`
+	}
+	type guidelinesOut struct {
+		Language   string                         `json:"language"`
+		Guidelines string                         `json:"guidelines"`
+		Lexicon    map[string]map[string][]string `json:"lexicon"`
+	}
+	mcp.AddTool(s, &mcp.Tool{
+		Name:        "get_writing_guidelines",
+		Description: "Return EzCV's CV writing rules (honesty, XYZ bullets, no buzzwords, [placeholders] for unknown numbers) and the phrase lexicon. Call before writing or rewriting CV text.",
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
+	}, func(_ context.Context, _ *mcp.CallToolRequest, in guidelinesIn) (*mcp.CallToolResult, guidelinesOut, error) {
+		lang := "en"
+		if strings.EqualFold(strings.TrimSpace(in.Language), "vi") {
+			lang = "vi"
+		}
+		return nil, guidelinesOut{
+			Language:   lang,
+			Guidelines: writingrules.PromptFull(lang),
+			Lexicon:    writingrules.Lexicon(),
 		}, nil
 	})
 

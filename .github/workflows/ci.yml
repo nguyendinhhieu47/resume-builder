@@ -29,7 +29,7 @@ jobs:
       - name: Check exported JSON schemas are up to date
         run: |
           node scripts/export-schemas.mjs
-          git diff --exit-code -- ../backend/internal/modules/document/domain/schemas src/contracts
+          git diff --exit-code -- ../backend/internal/modules/document/domain/schemas ../backend/internal/shared/writingrules src/contracts
       - run: npm run build
 
   backend:

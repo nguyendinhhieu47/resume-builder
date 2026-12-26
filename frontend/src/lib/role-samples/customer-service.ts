@@ -34,7 +34,7 @@ export const CUSTOMER_SERVICE_SAMPLE: SampleProfile = {
       startDate: 'Một mùa cưới',
       endDate: 'Khi đủ trăm đốt',
       highlights: [
-        'Hỗ trợ khách ghép cây tre trăm đốt bằng hai câu lệnh: “Khắc nhập” và “Khắc xuất”.',
+        'Hướng dẫn khách ghép cây tre trăm đốt bằng hai câu lệnh: “Khắc nhập” và “Khắc xuất”.',
         'Tài liệu hướng dẫn dài bốn chữ, khách dùng được ngay.',
       ],
     },
@@ -46,7 +46,7 @@ export const CUSTOMER_SERVICE_SAMPLE: SampleProfile = {
       endDate: 'Ngày xửa ngày xưa',
       highlights: [
         'Phân biệt được khóc vì buồn, khóc vì đói và khóc để xin quà.',
-        'Chuyển đúng ca cần giúp cho tuyến đầu, tức là chính mình.',
+        'Chuyển đúng ca cần giúp cho tuyến đầu, tức là cùng một người.',
       ],
     },
   ],

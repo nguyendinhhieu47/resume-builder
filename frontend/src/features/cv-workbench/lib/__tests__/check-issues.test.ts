@@ -117,3 +117,22 @@ test('a missing summary costs no points, so what does is listed with it', () => 
 test('a good score with nothing listed stays that way', () => {
   assert.deepEqual(codes(gridCv(10, 9, 14)), []);
 });
+
+test('wording comes last, hides nothing that moves the score, and leaves hidden entries out', () => {
+  const plain = codes(cvWith(['Led a team', 'Built an app']));
+  const wordy = cvWith(['Led a team', 'Built an app, năng động']);
+  assert.deepEqual(codes(wordy), [...plain, 'wordingIssues']);
+  const issue = checkIssues(evaluateAtsCompliance(wordy)).at(-1);
+  assert.deepEqual(issue, {
+    code: 'wordingIssues',
+    section: 'experience',
+    items: [{ phrase: 'năng động', path: 'experience[0].highlights[1]' }],
+  });
+
+  // The path still counts the hidden entry in front, as it names a place in the CV itself.
+  const [shown] = wordy.content.experience;
+  wordy.content.experience = [{ ...shown, id: 'h', hidden: true }, shown];
+  const [only, ...others] = evaluateAtsCompliance(wordy).writingFindings;
+  assert.equal(only.path, 'experience[1].highlights[1]');
+  assert.equal(others.length, 0);
+});

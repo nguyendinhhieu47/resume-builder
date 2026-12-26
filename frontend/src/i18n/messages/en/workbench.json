@@ -48,7 +48,13 @@
     "splitter": "Resize the editing panel",
     "untitled": "Untitled CV",
     "loading": "Opening the CV",
-    "loadingPanel": "Opening"
+    "loadingPanel": "Opening",
+    "placeholderConfirm": {
+      "title": "Some numbers are still missing",
+      "body": "Your CV still has {count, plural, one {# gap} other {# gaps}} such as [X%] to fill in.",
+      "fixFirst": "Fix first",
+      "exportAnyway": "Export anyway"
+    }
   },
   "missing": {
     "title": "This CV could not be opened",
@@ -653,6 +659,8 @@
     "moreSkillsHint": "Add only what you can really use. With all of them the score goes up by {points}.",
     "missingSummary": "No summary yet",
     "missingSummaryHint": "Write 2–3 sentences about your experience and the job you want.",
+    "wordingIssues": "Wording to improve in {count, plural, one {# place} other {# places}}",
+    "wordingIssuesHint": "Say what you did and what came of it instead. This does not change the score.",
     "missingKeywords": "{count, plural, one {# keyword} other {# keywords}} from the job description missing",
     "missingKeywordsHint": "Press the ones you really know to add them to “{group}”.",
     "quote": "“{text}”",
@@ -802,5 +810,31 @@
     "check": "Check",
     "preview": "View CV",
     "closePreview": "Close preview"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "Buzzword",
+      "fix": "Replace it with what you did and the result."
+    },
+    "weakOpener": {
+      "label": "Weak opener",
+      "fix": "Start with a strong verb for what you did."
+    },
+    "firstPerson": {
+      "label": "First person",
+      "fix": "Drop \"I/my\"; start with the verb."
+    },
+    "placeholder": {
+      "label": "Needs a number",
+      "fix": "Fill in the real figure or remove the bracket."
+    },
+    "aiCliche": {
+      "label": "Overused word",
+      "fix": "Use a plainer, more specific word."
+    },
+    "tooLong": {
+      "label": "Too long: {count} words",
+      "fix": "Split it or cut to the key result (40 words max)."
+    }
   }
 }

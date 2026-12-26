@@ -7,6 +7,8 @@
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 import { saidOf, shownEntries } from '../../../lib/cv-entries.ts';
 import { atsScoreStatus } from '../../../lib/status-role.ts';
+import { lintCvContent } from '../../../lib/writing-rules/lint.ts';
+import type { WritingFinding } from '../../../lib/writing-rules/types.ts';
 import { saysAction } from './action-verbs.ts';
 import { findFigure } from './figures.ts';
 import { extractDomainKeywordsFromJd } from './jd-extract.ts';
@@ -49,7 +51,14 @@ export type AtsSuggestionCode =
   | { code: 'lowMetrics'; ratio: number }
   | { code: 'lowSkills' }
   | { code: 'missingSummary' }
-  | { code: 'missingJdKeywords'; keywords: string[] };
+  | { code: 'missingJdKeywords'; keywords: string[] }
+  | {
+      code: 'wordingIssues';
+      count: number;
+      /** Top-level CV section of the first one, e.g. `personalInfo` or `experience`. */
+      section: string;
+      items: { phrase: string; path: string }[];
+    };
 
 export interface AtsEvaluationResult {
   score: number;
@@ -78,6 +87,8 @@ export interface AtsEvaluationResult {
   bulletAudits: BulletAuditResult[];
   matchedKeywords: string[];
   missingKeywords: string[];
+  /** Hints of the shared writing rules. They never change a score. */
+  writingFindings: WritingFinding[];
   /** How many skills or languages more bring all the points for them. */
   skillsLeft: number;
   /** The points the score goes up when every bullet has it, or the skills are enough. */
@@ -202,6 +213,14 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     suggestionCodes.push({ code: 'missingSummary' });
   }
 
+  const writingFindings = lintCvContent(content, { shownOnly: true });
+  const items = writingFindings
+    .filter(({ severity }) => severity === 'warning')
+    .map(({ phrase, path = '' }) => ({ phrase, path }));
+  if (items.length > 0) {
+    suggestionCodes.push({ code: 'wordingIssues', count: items.length, section: items[0].path.split(/[.[]/)[0], items });
+  }
+
   const matchedKeywords: string[] = [];
   const missingKeywords: string[] = [];
 
@@ -282,6 +301,7 @@ export function evaluateAtsCompliance(cv: CvDetail, targetJd?: string): AtsEvalu
     bulletAudits,
     matchedKeywords,
     missingKeywords,
+    writingFindings,
     skillsLeft: Math.max(0, ENOUGH_SKILLS - totalSkillsCount),
     pointsLeft,
   };

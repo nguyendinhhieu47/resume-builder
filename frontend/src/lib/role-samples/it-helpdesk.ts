@@ -68,7 +68,7 @@ export const IT_HELPDESK_SAMPLE: SampleProfile = {
       startDate: 'Một chiều đốn củi',
       endDate: 'Khi có người thả dây',
       highlights: [
-        'Đưa công chúa ra khỏi hang đại bàng, xong việc mới xin dây cho mình.',
+        'Đưa công chúa ra khỏi hang đại bàng, xong việc mới xin dây kéo lên sau cùng.',
         'Tiện đường giải cứu thái tử con vua Thủy Tề.',
       ],
     },

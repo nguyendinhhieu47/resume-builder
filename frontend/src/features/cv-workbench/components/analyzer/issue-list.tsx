@@ -18,6 +18,7 @@ const SHOWN_BULLETS = 3;
 /** Enough for the AI to know which ones; it gets the whole CV anyway. */
 const PROMPT_BULLETS = 8;
 const SHOWN_KEYWORDS = 5;
+const SHOWN_PHRASES = 5;
 
 /** The part of the CV an issue is about, as the AI's focus names it. */
 const SECTION = {
@@ -28,13 +29,20 @@ const SECTION = {
   missingSummary: 'personalInfo',
 } as const;
 
-type AiFixable = Extract<CheckIssue, { code: keyof typeof SECTION }>;
+type AiFixable = Extract<CheckIssue, { code: keyof typeof SECTION | 'wordingIssues' }>;
+type Wording = Extract<CheckIssue, { code: 'wordingIssues' }>;
+
+const sectionOf = (issue: AiFixable) => (issue.code === 'wordingIssues' ? issue.section : SECTION[issue.code]);
+const phrasesOf = ({ items }: Wording) => [...new Set(items.map(({ phrase }) => phrase))];
+/** Each phrase with its field, so that the AI changes only those. */
+const placesOf = ({ items }: Wording) => items.map(({ path, phrase }) => `${path}: "${phrase}"`);
 
 /** Fields of the header, which only the person can fill in. */
 const CONTACT = new Set<string>(['missingName', 'missingEmail', 'missingPhone', 'missingLocation']);
 
 /** What only the person can fill in is not for the AI: it would have to make it up. */
-const isAiFixable = (issue: CheckIssue): issue is AiFixable => issue.code in SECTION;
+const isAiFixable = (issue: CheckIssue): issue is AiFixable =>
+  issue.code === 'wordingIssues' || issue.code in SECTION;
 
 interface IssueListProps {
   builder: UseCvBuilderReturn;
@@ -61,6 +69,7 @@ export function IssueList({ builder, issues, aiIssues, choice, groupName, onAddK
     if (issue.code === 'missingJdKeywords') return t('missingKeywords', { count: issue.keywords.length });
     if ('bullets' in issue) return t(issue.code, { count: issue.bullets.length });
     if (issue.code === 'moreSkills') return t(issue.code, { count: issue.count });
+    if (issue.code === 'wordingIssues') return t(issue.code, { count: issue.items.length });
     return t(issue.code);
   };
   const hintOf = (issue: CheckIssue) => {
@@ -77,12 +86,13 @@ export function IssueList({ builder, issues, aiIssues, choice, groupName, onAddK
   /** The issue's own details, for the AI. */
   const detailsOf = (issue: AiFixable): string[] => {
     if (issue.code === 'missingJdKeywords') return [issue.keywords.join(', ')];
+    if (issue.code === 'wordingIssues') return placesOf(issue).map((place) => `- ${place}`);
     return 'bullets' in issue ? issue.bullets.slice(0, PROMPT_BULLETS).map((bullet) => `- ${excerpt(bullet)}`) : [];
   };
   const fix = (issue: AiFixable) => {
     const title = titleOf(issue);
     ask(
-      { section: SECTION[issue.code], label: title, text: hintOf(issue) },
+      { section: sectionOf(issue), label: title, text: hintOf(issue) },
       [`${t('fixPrompt')} ${title}`, ...detailsOf(issue), t('fixRule')].join('\n'),
     );
   };
@@ -96,9 +106,11 @@ export function IssueList({ builder, issues, aiIssues, choice, groupName, onAddK
   const fixableCount = fixable.length + aiIssues.length;
   const fixAll = () => {
     const lines = [
-      ...fixable.map((issue) =>
-        issue.code === 'missingJdKeywords' ? `${titleOf(issue)}: ${issue.keywords.join(', ')}` : titleOf(issue),
-      ),
+      ...fixable.map((issue) => {
+        if (issue.code === 'missingJdKeywords') return `${titleOf(issue)}: ${issue.keywords.join(', ')}`;
+        if (issue.code === 'wordingIssues') return `${titleOf(issue)}: ${placesOf(issue).join('; ')}`;
+        return titleOf(issue);
+      }),
       ...aiIssues.map((issue) => `${issue.title}: ${excerpt(issue.message, 160)}`),
     ];
     ask(
@@ -156,6 +168,15 @@ export function IssueList({ builder, issues, aiIssues, choice, groupName, onAddK
                   {issue.bullets.length > SHOWN_BULLETS ? (
                     <li>{t('moreBullets', { count: issue.bullets.length - SHOWN_BULLETS })}</li>
                   ) : null}
+                </ul>
+              ) : null}
+              {issue.code === 'wordingIssues' ? (
+                <ul className={styles.quotes}>
+                  {phrasesOf(issue)
+                    .slice(0, SHOWN_PHRASES)
+                    .map((phrase) => (
+                      <li key={phrase}>{t('quote', { text: phrase })}</li>
+                    ))}
                 </ul>
               ) : null}
               {issue.code === 'missingJdKeywords' ? (

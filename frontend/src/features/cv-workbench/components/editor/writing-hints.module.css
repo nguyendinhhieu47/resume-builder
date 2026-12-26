@@ -1,0 +1,22 @@
+.hints {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+/* More classes than badge.module.css, which may load later. */
+.hint .badge.badge {
+  padding: 3px 10px;
+  font-size: var(--md-sys-typescale-label-medium-size);
+  line-height: var(--md-sys-typescale-label-medium-line-height);
+  text-align: start;
+  overflow-wrap: anywhere;
+}

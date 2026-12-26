@@ -13,6 +13,7 @@ import { FormField, FormSelect } from './form-field';
 import { FormGrid, wideField } from './form-grid';
 import { PhotoField } from './photo-field';
 import { ProfilesForm } from './profiles-form';
+import { useWritingHints } from './writing-hints';
 import styles from './basics-form.module.css';
 
 interface BasicsFormProps {
@@ -47,7 +48,16 @@ export function BasicsForm({ builder, focusProfiles = false }: BasicsFormProps) 
   const info = cv.content.personalInfo;
   const summary = info.summary ?? '';
   const objective = info.objective ?? '';
-  const summaryCount = useMemo(() => <WordCount text={summary} />, [summary]);
+  const summaryHints = useWritingHints(summary, 'summary');
+  const summarySupport = useMemo(
+    () => (
+      <>
+        <WordCount text={summary} />
+        {summaryHints}
+      </>
+    ),
+    [summary, summaryHints],
+  );
   const objectiveCount = useMemo(() => (objective.trim() ? <WordCount text={objective} /> : null), [objective]);
   const genders = useMemo(
     () => [
@@ -157,7 +167,7 @@ export function BasicsForm({ builder, focusProfiles = false }: BasicsFormProps) 
             rows={5}
             label={t('summary')}
             placeholder={copy.summaryPlaceholder}
-            supportingText={summaryCount}
+            supportingText={summarySupport}
             value={summary}
             onChange={updateSummary}
           />

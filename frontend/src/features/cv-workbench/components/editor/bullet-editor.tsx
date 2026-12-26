@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef } from 'react';
 import { Plus } from 'lucide-react';
 
 import { Button } from '@/components/button';
+import type { LintField } from '@/lib/writing-rules/types';
 
 import { usePointerReorder } from '../../hooks/use-pointer-reorder';
 import { BulletRow, type BulletActions } from './bullet-row';
@@ -19,6 +20,8 @@ interface BulletEditorProps {
   addLabel: string;
   /** Says below each bullet what the check of the CV finds in it. */
   hasAdvice?: boolean;
+  /** Which of the writing rules are for these bullets. */
+  lintField?: LintField;
   onChange: (bullets: string[]) => void;
   onReorder: (from: number, to: number) => void;
 }
@@ -31,6 +34,7 @@ export function BulletEditor({
   placeholder,
   addLabel,
   hasAdvice = false,
+  lintField = 'bullet',
   onChange,
   onReorder,
 }: BulletEditorProps) {
@@ -94,6 +98,7 @@ export function BulletEditor({
                 text={bullet}
                 placeholder={placeholder}
                 hasAdvice={hasAdvice}
+                lintField={lintField}
                 isDragged={activeDrag?.id === String(index)}
                 actions={actions}
                 getItemProps={getItemProps}

@@ -8,7 +8,11 @@ import (
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/ai/domain"
 	doccontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/document/contract"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
+
+// writingNote tells the agent what to do with writingWarnings in a tool result.
+const writingNote = "Fix these in text you wrote with another patch_cv_content call. Leave [placeholders] for the user."
 
 type TemplateMeta struct {
 	ID       string `json:"id"`
@@ -257,7 +261,13 @@ func (st *agentSessionState) executeTool(call domain.ToolCall) (string, *domain.
 			Payload:  patchRaw,
 		}
 		st.proposals = append(st.proposals, *prop)
-		return fmt.Sprintf(`{"status":"proposed_ok","proposalId":%q,"section":%q}`, prop.ID, prop.Section), prop
+		result := map[string]any{"status": "proposed_ok", "proposalId": prop.ID, "section": prop.Section}
+		if warnings := writingrules.LintChanges(prevMap, nextMap); len(warnings) > 0 {
+			result["writingWarnings"] = warnings
+			result["writingNote"] = writingNote
+		}
+		raw, _ := json.Marshal(result)
+		return string(raw), prop
 
 	case "update_cv_design":
 		var args struct {

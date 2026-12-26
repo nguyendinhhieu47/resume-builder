@@ -48,7 +48,13 @@
     "splitter": "編集パネルの幅を変更",
     "untitled": "名称未設定の履歴書",
     "loading": "履歴書を開いています",
-    "loadingPanel": "開いています"
+    "loadingPanel": "開いています",
+    "placeholderConfirm": {
+      "title": "未入力の数値があります",
+      "body": "CV に [X%] のような未入力の箇所が {count, plural, other {#}} 件残っています。",
+      "fixFirst": "先に修正",
+      "exportAnyway": "このまま出力"
+    }
   },
   "missing": {
     "title": "この履歴書を開けませんでした",
@@ -653,6 +659,8 @@
     "moreSkillsHint": "実際に使えるものだけを追加してください。すべて追加するとスコアが{points}点上がります。",
     "missingSummary": "職務要約がありません",
     "missingSummaryHint": "経験と希望する仕事を2〜3文で書きましょう。",
+    "wordingIssues": "表現を改善できる箇所が{count, plural, other {#}}件",
+    "wordingIssuesHint": "実際に行ったことと成果に置き換えましょう。スコアには影響しません。",
     "missingKeywords": "求人票のキーワードが{count, plural, other {#}}件ありません",
     "missingKeywordsHint": "本当に身についているものを押すと「{group}」に追加されます。",
     "quote": "「{text}」",
@@ -802,5 +810,31 @@
     "check": "チェック",
     "preview": "履歴書を見る",
     "closePreview": "プレビューを閉じる"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "決まり文句",
+      "fix": "実際に行ったことと成果に置き換えましょう。"
+    },
+    "weakOpener": {
+      "label": "弱い書き出し",
+      "fix": "何をしたかを示す力強い動詞から始めましょう。"
+    },
+    "firstPerson": {
+      "label": "一人称",
+      "fix": "「私」を省き、動詞から始めましょう。"
+    },
+    "placeholder": {
+      "label": "数値が必要",
+      "fix": "実際の数値を入れるか、括弧を削除しましょう。"
+    },
+    "aiCliche": {
+      "label": "使い古された語",
+      "fix": "より平易で具体的な言葉を使いましょう。"
+    },
+    "tooLong": {
+      "label": "長すぎます: {count} 語",
+      "fix": "分割するか、主要な成果に絞りましょう（最大 40 語）。"
+    }
   }
 }

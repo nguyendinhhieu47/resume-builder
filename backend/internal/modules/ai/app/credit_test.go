@@ -642,7 +642,7 @@ func TestInput_IsShortenedInOrder(t *testing.T) {
 	}{
 		"all fits":                 {2_000, 2_000, 2_000, 10_000, 2, 2, 2},
 		"old messages first":       {60_000, 2_000, 2_000, 10_000, 1, 2, 2},
-		"then attachments":         {4_000, 4_000, 2_000, 39_500, 0, 1, 2},
+		"then attachments":         {4_000, 4_000, 2_000, 38_000, 0, 1, 2},
 		"then the job description": {4_000, 1_000, 4_900, 39_500, 0, 0, 1},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -752,14 +752,14 @@ func TestInput_JobDescriptionIsShortened(t *testing.T) {
 		},
 		structuredFn: func(req domain.StructuredJSONRequest) (json.RawMessage, error) {
 			check(domain.CallSize(req.Model, []domain.ChatMessage{{Content: req.SystemPrompt}, {Content: req.UserPrompt}}, nil), req.UserPrompt)
-			if !strings.Contains(req.UserPrompt, strings.Repeat("b", 42_000)) {
+			if !strings.Contains(req.UserPrompt, strings.Repeat("b", 40_000)) {
 				t.Error("the CV was cut")
 			}
 			return json.RawMessage(`{"aiScore":1,"summary":"s"}`), nil
 		},
 	})
 	assist, review := ezcvAssist(), ezcvReview()
-	assist.Spec.JobDescription, review.TargetJD, review.Content = jd, jd, resumeOf(strings.Repeat("b", 42_000))
+	assist.Spec.JobDescription, review.TargetJD, review.Content = jd, jd, resumeOf(strings.Repeat("b", 40_000))
 	told := []domain.Notice{"INPUT_SHORTENED"}
 	if got, err := s.Assist(t.Context(), assist); err != nil || !reflect.DeepEqual(got.Notices, told) {
 		t.Errorf("assist = %+v, %v", got, err)
@@ -769,7 +769,7 @@ func TestInput_JobDescriptionIsShortened(t *testing.T) {
 	}
 
 	// The review's own limit for it.
-	review.Content, review.TargetJD = resumeOf(strings.Repeat("b", 42_000)), strings.Repeat("a", 4_000)
+	review.Content, review.TargetJD = resumeOf(strings.Repeat("b", 40_000)), strings.Repeat("a", 4_000)
 	if got, err := s.Review(t.Context(), review); err != nil || got.Notices != nil {
 		t.Errorf("review = %+v, %v", got, err)
 	}

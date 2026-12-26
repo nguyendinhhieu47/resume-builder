@@ -10,6 +10,7 @@ import { FormField } from './form-field';
 import { FormGrid, wideField } from './form-grid';
 import type { EntryFormProps } from './form-types';
 import { TagInput } from './tag-input';
+import { useWritingHints } from './writing-hints';
 
 /** Projects, campaigns, case studies or publications: the industry of the CV names the fields. */
 export function ProjectsForm({ builder, entryId }: EntryFormProps) {
@@ -17,6 +18,7 @@ export function ProjectsForm({ builder, entryId }: EntryFormProps) {
   const t = useTranslations('workbench.projects');
   const tExperience = useTranslations('workbench.experience');
   const entry = builder.cv.content.projects.find(({ id }) => id === entryId);
+  const descriptionHints = useWritingHints(entry?.description ?? '', 'projectDescription');
   if (!entry) return null;
   const copy = getIndustryCopy(builder.cv.designConfig?.industry, locale);
   const tags = entry.technologies ?? [];
@@ -43,6 +45,7 @@ export function ProjectsForm({ builder, entryId }: EntryFormProps) {
           className={wideField}
           label={t('description')}
           placeholder={t('descriptionPlaceholder')}
+          supportingText={descriptionHints}
           value={entry.description ?? ''}
           onChange={(description) => update({ description })}
         />

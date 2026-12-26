@@ -59,6 +59,7 @@ export function EducationForm({ builder, entryId }: EntryFormProps) {
         bullets={entry.highlights ?? []}
         placeholder={t('highlightPlaceholder')}
         addLabel={t('addHighlight')}
+        lintField="educationBullet"
         onChange={(highlights) => update({ highlights })}
         onReorder={(from, to) => builder.reorderEntryHighlights('education', entryId, from, to)}
       />

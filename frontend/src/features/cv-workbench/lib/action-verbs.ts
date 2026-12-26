@@ -30,9 +30,9 @@ const BASE_VERBS = new Set(
     execute expand facilitate forecast gather generate guide handle help host identify implement improve
     increase initiate inspect install instruct integrate interview introduce investigate launch liaise maintain
     manage market measure mentor migrate model moderate monitor motivate negotiate operate optimize optimise
-    orchestrate order organize organise own partner perform pilot plan prepare present process produce program promote
+    order organize organise own partner perform pilot plan prepare present process produce program promote
     propose prototype provide publish raise recommend record recruit reduce refactor repair report represent
-    research resolve respond restore restructure review scale schedule secure serve ship simplify solve spearhead standardize
+    research resolve respond restore restructure review scale schedule secure serve ship simplify solve standardize
     streamline strengthen supervise supply support teach test track train transform translate treat
     troubleshoot tutor pair update validate visualize welcome work
     advocate allocate bake book brief calculate clear compare compose connect decorate detect devise dispatch enforce
@@ -42,6 +42,8 @@ const BASE_VERBS = new Set(
     tailor tend transfer transport uphold use verify visit volunteer wash
     leverage sketch bid`),
 );
+/** Worn out by AI writers: the wording check (`lib/writing-rules`) asks for a plainer verb, so none is seen here. */
+const CLICHE_VERB = /^(?:spearhead|orchestrat|champion)/;
 const DOUBLED = new Set(words('run plan cut set win ship program begin get'));
 
 /** End in -ed and say what somebody is, or are no verbs at all. */
@@ -82,6 +84,7 @@ function opensWithVerb(line: string): boolean {
   const at = found.findIndex((word) => !BEFORE_VERB.has(word) && !word.endsWith('ly'));
   if (at < 0) return false;
   const word = found[at];
+  if (CLICHE_VERB.test(word)) return false;
   if (isPast(word)) return true;
   if (found.slice(0, at).some((before) => PERIODS.has(before))) return false;
   // `re-engineering`, but not `hard-working`

@@ -23,6 +23,7 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/middleware"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/ratelimit"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 type Dependencies struct {
@@ -54,10 +55,12 @@ func NewHandler(deps Dependencies) http.Handler {
 	}, &mcp.ServerOptions{
 		Logger: deps.Logger,
 		Instructions: "EzCV MCP server. Authenticated tokens can read/update resumes, cover letters, export PDFs (export_document_pdf), inspect version history, and manage job applications. " +
-			"Unauthenticated requests may use stateless tools (get_content_schema, validate_cv_content, list_templates, analyze_ats, rewrite_bullet). " +
+			"Unauthenticated requests may use stateless tools (get_content_schema, validate_cv_content, list_templates, analyze_ats, rewrite_bullet, get_writing_guidelines). " +
 			"IMPORTANT: Users can edit documents manually in the web editor between MCP calls. " +
 			"Always call get_document immediately before modifying a document to read the user's latest manual edits and current updatedAt. " +
-			"Prefer patch_document_content for section or personalInfo field updates; both patch_document_content and update_document_content require expectedUpdatedAt and reject stale writes with CONFLICT_STALE_DOCUMENT.",
+			"Prefer patch_document_content for section or personalInfo field updates; both patch_document_content and update_document_content require expectedUpdatedAt and reject stale writes with CONFLICT_STALE_DOCUMENT. " +
+			writingrules.PromptBrief("en") +
+			" Call get_writing_guidelines before writing CV text. Write tools return writingWarnings for text you changed: fix those with another patch, and leave [placeholders] for the user to fill.",
 	})
 
 	// Leave the recorder a nil interface (not a typed nil) when no agent service is wired.

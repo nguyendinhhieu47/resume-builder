@@ -48,7 +48,13 @@
     "splitter": "調整編輯欄寬度",
     "untitled": "未命名的履歷",
     "loading": "正在開啟履歷",
-    "loadingPanel": "正在開啟"
+    "loadingPanel": "正在開啟",
+    "placeholderConfirm": {
+      "title": "還有數據未填寫",
+      "body": "履歷中還有 {count, plural, other {#}} 處類似 [X%] 的佔位符尚未填寫。",
+      "fixFirst": "先去修改",
+      "exportAnyway": "仍然匯出"
+    }
   },
   "missing": {
     "title": "無法開啟這份履歷",
@@ -653,6 +659,8 @@
     "moreSkillsHint": "只填寫你真正會用的。補足後分數會增加 {points}。",
     "missingSummary": "還沒有個人簡介",
     "missingSummaryHint": "用 2–3 句話介紹你的經驗和求職方向。",
+    "wordingIssues": "{count, plural, other {#}} 處措辭可以改進",
+    "wordingIssuesHint": "換成你具體做了什麼以及結果。這一項不影響分數。",
     "missingKeywords": "缺少職缺內容中的 {count, plural, other {#}} 個關鍵字",
     "missingKeywordsHint": "按下你確實熟悉的關鍵字，即可加入「{group}」。",
     "quote": "「{text}」",
@@ -802,5 +810,31 @@
     "check": "檢查",
     "preview": "查看履歷",
     "closePreview": "關閉預覽"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "空泛套話",
+      "fix": "換成你具體做了什麼以及結果。"
+    },
+    "weakOpener": {
+      "label": "開頭無力",
+      "fix": "用一個有力的動詞開頭，說明你做了什麼。"
+    },
+    "firstPerson": {
+      "label": "第一人稱",
+      "fix": "去掉「我」，直接以動詞開頭。"
+    },
+    "placeholder": {
+      "label": "需要填寫數據",
+      "fix": "填入真實數據，或刪除方括號內容。"
+    },
+    "aiCliche": {
+      "label": "用詞過濫",
+      "fix": "換成更樸實、更具體的詞。"
+    },
+    "tooLong": {
+      "label": "過長：{count} 個詞",
+      "fix": "拆分或只保留核心結果（最多 40 個詞）。"
+    }
   }
 }

@@ -9,10 +9,12 @@ import { IconButton } from '@/components/icon-button';
 import { MenuButton } from '@/components/menu';
 import { TextField } from '@/components/text-field';
 import { cx } from '@/lib/cx';
+import type { LintField } from '@/lib/writing-rules/types';
 
 import type { usePointerReorder } from '../../hooks/use-pointer-reorder';
 import { bulletAdvice } from '../../lib/bullet-advice';
 import { DragHandle, dragRowData } from './drag-visuals';
+import { useWritingHints } from './writing-hints';
 import styles from './bullet-editor.module.css';
 
 export interface BulletActions {
@@ -27,6 +29,7 @@ interface BulletRowProps extends Pick<ReturnType<typeof usePointerReorder<string
   text: string;
   placeholder: string;
   hasAdvice: boolean;
+  lintField: LintField;
   isDragged: boolean;
   actions: BulletActions;
 }
@@ -100,6 +103,7 @@ export const BulletRow = memo(function BulletRow({
   text,
   placeholder,
   hasAdvice,
+  lintField,
   isDragged,
   actions,
   getItemProps,
@@ -110,6 +114,8 @@ export const BulletRow = memo(function BulletRow({
   const id = String(index);
   const name = t('bulletName', { number: index + 1 });
   const dragLabel = text.trim() || name;
+  const advice = hasAdvice && text.trim() ? <Advice text={text} /> : null;
+  const hints = useWritingHints(text, lintField);
 
   return (
     <li {...dragRowData(getItemProps(id, index, dragLabel))} className={cx(styles.row, isDragged && styles.dragged)}>
@@ -126,7 +132,14 @@ export const BulletRow = memo(function BulletRow({
         rows={1}
         placeholder={placeholder}
         // Read out with the field.
-        supportingText={hasAdvice && text.trim() ? <Advice text={text} /> : null}
+        supportingText={
+          advice || hints ? (
+            <>
+              {advice}
+              {hints}
+            </>
+          ) : null
+        }
         value={text}
         onChange={(next) => actions.edit(index, next)}
       />

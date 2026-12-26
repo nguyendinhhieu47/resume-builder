@@ -21,7 +21,7 @@ export const SALES_SAMPLE: SampleProfile = {
       startDate: 'Từ khi có quạt mo',
       endDate: null,
       highlights: [
-        'Phụ trách trọn vẹn một khách hàng lớn: Phú ông.',
+        'Chăm sóc trọn vẹn một khách hàng lớn: Phú ông.',
         'Từ chối ba bò chín trâu, ao sâu cá mè, bè gỗ lim và chim đồi mồi.',
         'Chốt đơn bằng nắm xôi: giao tại chỗ, không công nợ, không bảo hành.',
         'Giữ nụ cười đến phút cuối, thời điểm khách biết là đã đúng giá.',

@@ -48,7 +48,13 @@
     "splitter": "Đổi độ rộng khung soạn",
     "untitled": "CV chưa đặt tên",
     "loading": "Đang mở CV",
-    "loadingPanel": "Đang mở"
+    "loadingPanel": "Đang mở",
+    "placeholderConfirm": {
+      "title": "Còn số liệu chưa điền",
+      "body": "CV còn {count, plural, other {#}} chỗ trống như [X%] chưa điền số liệu.",
+      "fixFirst": "Sửa trước",
+      "exportAnyway": "Vẫn xuất"
+    }
   },
   "missing": {
     "title": "Không mở được CV này",
@@ -653,6 +659,8 @@
     "moreSkillsHint": "Chỉ thêm thứ bạn thật sự dùng được. Thêm đủ thì điểm tăng {points}.",
     "missingSummary": "Chưa có đoạn tóm tắt",
     "missingSummaryHint": "Viết 2–3 câu về kinh nghiệm và công việc bạn muốn làm.",
+    "wordingIssues": "Cách dùng từ: {count, plural, other {#}} chỗ nên sửa",
+    "wordingIssuesHint": "Thay bằng việc bạn đã làm và kết quả cụ thể. Mục này không ảnh hưởng đến điểm.",
     "missingKeywords": "Thiếu {count, plural, other {#}} từ khóa trong tin tuyển dụng",
     "missingKeywordsHint": "Bấm từ khóa bạn thật sự biết để thêm vào nhóm “{group}”.",
     "quote": "“{text}”",
@@ -802,5 +810,31 @@
     "check": "Kiểm tra",
     "preview": "Xem CV",
     "closePreview": "Đóng xem trước"
+  },
+  "writingLint": {
+    "buzzword": {
+      "label": "Từ sáo rỗng",
+      "fix": "Thay bằng việc bạn đã làm và kết quả cụ thể."
+    },
+    "weakOpener": {
+      "label": "Mở đầu yếu",
+      "fix": "Bắt đầu bằng một động từ mạnh nói rõ bạn đã làm gì."
+    },
+    "firstPerson": {
+      "label": "Ngôi thứ nhất",
+      "fix": "Bỏ \"tôi/mình\", bắt đầu bằng động từ."
+    },
+    "placeholder": {
+      "label": "Cần điền số liệu",
+      "fix": "Điền số liệu thật hoặc xoá phần trong ngoặc."
+    },
+    "aiCliche": {
+      "label": "Từ bị lạm dụng",
+      "fix": "Dùng từ đơn giản, cụ thể hơn."
+    },
+    "tooLong": {
+      "label": "Quá dài: {count} từ",
+      "fix": "Tách ý hoặc rút gọn còn kết quả chính (tối đa 40 từ)."
+    }
   }
 }

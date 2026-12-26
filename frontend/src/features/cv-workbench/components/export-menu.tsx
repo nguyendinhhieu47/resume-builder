@@ -5,11 +5,13 @@ import { ChevronDown, Download, FileCode2, FileText, FileType2, Printer } from '
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
+import { AlertDialog } from '@/components/dialog';
 import { IconButton } from '@/components/icon-button';
 import { MenuButton, type MenuEntry } from '@/components/menu';
 import { snackbars } from '@/components/snackbar';
 import type { CvDetail } from '@/contracts/cv.contract';
 import { cvPdfLabels } from '@/lib/cv-pdf-labels';
+import { countExportPlaceholders } from '@/lib/writing-rules/lint';
 
 import { downloadCvPdf, exportCvJson, exportCvMarkdown, exportCvWordDoc } from '../lib/export-utils';
 import styles from './export-menu.module.css';
@@ -17,6 +19,8 @@ import styles from './export-menu.module.css';
 export interface CvExports {
   isPdfLoading: boolean;
   downloadPdf: () => Promise<void>;
+  /** Gaps such as `[X%]` that are still on the pages. */
+  countGaps: () => number;
   /** Every other format, and printing. */
   formats: MenuEntry[];
 }
@@ -44,6 +48,7 @@ export function useCvExports(cv: CvDetail): CvExports {
   return {
     isPdfLoading,
     downloadPdf,
+    countGaps: () => countExportPlaceholders(cv.content),
     formats: [
       { id: 'word', label: t('exportWord'), icon: <FileText />, onAction: () => exportCvWordDoc(cv, labels) },
       { id: 'markdown', label: t('exportMarkdown'), icon: <FileType2 />, onAction: () => exportCvMarkdown(cv, labels) },
@@ -57,7 +62,16 @@ export function useCvExports(cv: CvDetail): CvExports {
 export function ExportMenu({ exports }: { exports: CvExports }) {
   const t = useTranslations('workbench.toolbar');
   const tCanvas = useTranslations('workbench.canvas');
-  const { isPdfLoading, downloadPdf, formats } = exports;
+  const { isPdfLoading, downloadPdf, countGaps, formats } = exports;
+  const [gaps, setGaps] = useState(0);
+  const [isAsking, setAsking] = useState(false);
+
+  const askOrDownload = () => {
+    const count = countGaps();
+    if (count === 0) return void downloadPdf();
+    setGaps(count);
+    setAsking(true);
+  };
 
   return (
     <>
@@ -66,7 +80,7 @@ export function ExportMenu({ exports }: { exports: CvExports }) {
           className={styles.main}
           icon={<Download />}
           isLoading={isPdfLoading}
-          onPress={() => void downloadPdf()}
+          onPress={askOrDownload}
         >
           {t('downloadPdf')}
         </Button>
@@ -81,13 +95,36 @@ export function ExportMenu({ exports }: { exports: CvExports }) {
           }
         />
       </span>
+      <AlertDialog
+        isOpen={isAsking}
+        onOpenChange={setAsking}
+        size="s"
+        title={t('placeholderConfirm.title')}
+        closeLabel={t('close')}
+        actions={
+          <>
+            <Button
+              variant="text"
+              onPress={() => {
+                setAsking(false);
+                void downloadPdf();
+              }}
+            >
+              {t('placeholderConfirm.exportAnyway')}
+            </Button>
+            <Button onPress={() => setAsking(false)}>{t('placeholderConfirm.fixFirst')}</Button>
+          </>
+        }
+      >
+        <p>{t('placeholderConfirm.body', { count: gaps })}</p>
+      </AlertDialog>
       <span className={styles.compact}>
         <IconButton
           variant="filled"
           aria-label={t('downloadPdf')}
           isLoading={isPdfLoading}
           loadingLabel={tCanvas('renderingStatus')}
-          onPress={() => void downloadPdf()}
+          onPress={askOrDownload}
         >
           <Download />
         </IconButton>

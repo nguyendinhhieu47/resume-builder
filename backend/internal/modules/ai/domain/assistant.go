@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/writingrules"
 )
 
 type AssistSpec struct {
@@ -41,7 +43,12 @@ type CompletionGateway interface {
 // inventNothing is the rule of the chat for what the AI writes in one go.
 const inventNothing = "Never fabricate companies, degrees, dates, results, or numbers. Where a figure is missing, leave a blank such as [X%] or [N users] for the candidate to fill in."
 
+// BuildPrompt returns the single-shot assist prompt, followed by the shared CV writing rules.
 func BuildPrompt(spec AssistSpec) string {
+	return buildAssistTask(spec) + "\n\n" + writingrules.PromptBrief("en")
+}
+
+func buildAssistTask(spec AssistSpec) string {
 	switch spec.Action {
 	case "draft_cover_letter":
 		return fmt.Sprintf(
