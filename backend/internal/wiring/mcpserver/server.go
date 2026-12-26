@@ -82,9 +82,11 @@ func NewHandler(deps Dependencies) http.Handler {
 	streamable := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server {
 		return server
 	}, &mcp.StreamableHTTPOptions{
-		Stateless:                  true,
-		Logger:                     deps.Logger,
-		DisableLocalhostProtection: deps.AppEnv != "production",
+		Stateless: true,
+		Logger:    deps.Logger,
+		// The SDK refuses a public Host header when the server listens on loopback, which is always
+		// the case on Vercel and behind a local proxy. isAllowedOrigin below stops DNS rebinding.
+		DisableLocalhostProtection: true,
 	})
 
 	limits := mcpLimits{
