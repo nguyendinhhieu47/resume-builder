@@ -28,7 +28,7 @@ func publishFixture(t *testing.T, confirmation domain.EmailConfirmation, public 
 	t.Helper()
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
 	versions := &memVerRepo{}
-	svc := NewService(uow.Noop{}, repo, versions, stubHasher{}).WithEmailConfirmation(confirmation)
+	svc := NewService(uow.Noop{}, repo, versions, stubHasher{}, confirmation)
 	doc, err := svc.Create(context.Background(), domain.NewDocumentParams{UserID: uuid.New(), Title: "CV", Slug: "cv"}, false)
 	if err != nil {
 		t.Fatalf("create: %v", err)

@@ -46,9 +46,9 @@ func newAccountFixture() *accountFixture {
 		agents:   &stubRevoker{},
 		now:      time.Now().UTC(),
 	}
-	f.svc = NewService(f.uow, f.users, f.tokens, stubHasher{}, &stubIssuer{}).
-		WithEmail(f.repo, &seqCodes{}, f.notifier).
-		WithAgentAccess(f.agents)
+	f.svc = NewService(Deps{UoW: f.uow, Users: f.users, Tokens: f.tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}}).
+		WithEmail(f.repo, &seqCodes{}, f.notifier)
+	f.svc.agents = f.agents
 	f.svc.now = func() time.Time { return f.now }
 	return f
 }

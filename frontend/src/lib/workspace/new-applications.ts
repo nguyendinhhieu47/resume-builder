@@ -8,6 +8,7 @@
 import type { JobApplication } from '@/contracts/job-tracker.contract';
 import { ApiError, apiClient } from '@/lib/api-client';
 import { canonicalJson } from '@/lib/payload-fingerprint';
+import { ApplicationAnswer } from './answers';
 import { resolveMigratedDocumentId } from './document-moves';
 import { getLocalDocuments } from './local-documents';
 import { isOnlyHere, isUnanswered, sendNewDocument } from './new-documents';
@@ -81,7 +82,7 @@ async function createOnServer(
     remember(item.id, { key, body }, owner);
     try {
       const headers = { 'Idempotency-Key': key };
-      const record = await apiClient<JobApplication>('/applications', { method: 'POST', headers, body });
+      const record = await apiClient('/applications', { schema: ApplicationAnswer, method: 'POST', headers, body });
       return { record, sent: body };
     } catch (error) {
       // The server keeps a refusal under its key, so the next try needs another one.
@@ -123,7 +124,11 @@ async function send(item: NewApplication, serverItems: JobApplication[], owner: 
   const isUnlinked = Boolean(item.resumeId || item.coverLetterId) && !sent.resumeId && !sent.coverLetterId;
   const patch = body && difference(sent, isUnlinked ? { ...body, resumeId: null, coverLetterId: null } : body);
   if (!patch) return record;
-  return apiClient<JobApplication>(`/applications/${encodeURIComponent(record.id)}`, { method: 'PATCH', body: patch });
+  return apiClient(`/applications/${encodeURIComponent(record.id)}`, {
+    schema: ApplicationAnswer,
+    method: 'PATCH',
+    body: patch,
+  });
 }
 
 /**

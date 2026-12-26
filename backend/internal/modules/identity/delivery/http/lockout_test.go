@@ -75,7 +75,7 @@ func TestLogout_NeedsNoLiveAccessToken(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			tokens := &logoutTokens{}
-			h := NewHandler(app.NewService(uow.Noop{}, oneUser{}, tokens, plainHasher{}, hashOnly{}), secret, nil)
+			h := NewHandler(app.NewService(app.Deps{UoW: uow.Noop{}, Users: oneUser{}, Tokens: tokens, Hasher: plainHasher{}, Issuer: hashOnly{}}), secret, nil)
 			rec := post(t.Context(), h, "/logout", tc.body, tc.token)
 			if rec.Code != tc.status || len(tokens.byUser) != tc.byUser || len(tokens.byToken) != tc.byToken {
 				t.Errorf("%d %s, by user %v, by token %v", rec.Code, rec.Body.String(), tokens.byUser, tokens.byToken)

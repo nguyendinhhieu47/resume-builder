@@ -13,6 +13,7 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 
 import { apiClient } from '@/lib/api-client';
+import { DocumentAnswer } from '@/lib/workspace/answers';
 import { documentTypeOf, toCvDetail } from '@/lib/workspace/seed-data';
 import type { StoredDocumentRecord } from '@/lib/workspace/types';
 import { loadMockCvDetail } from '@/mocks';
@@ -49,7 +50,8 @@ interface CvBuilderPageProps {
  */
 async function loadServerDocument(id: string): Promise<StoredDocumentRecord | undefined> {
   try {
-    const doc = await apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
+    const doc = await apiClient(`/documents/${encodeURIComponent(id)}`, {
+      schema: DocumentAnswer,
       mockData: async () => (await loadMockCvDetail()) as StoredDocumentRecord,
       next: { tags: ['cv-detail'] },
     });

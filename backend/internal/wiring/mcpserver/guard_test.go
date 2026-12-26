@@ -39,10 +39,10 @@ func (r *faultyDocRepo) GetByID(ctx context.Context, uid, id uuid.UUID) (docdoma
 
 func TestTools_SurvivePanicsAndKeepCausesPrivate(t *testing.T) {
 	repo := &faultyDocRepo{stubDocRepo: &stubDocRepo{docs: map[uuid.UUID]docdomain.Document{}}}
-	agents := agentapp.NewService(uow.Noop{}, &stubAgentTokenRepo{tokens: map[uuid.UUID]agentdomain.AgentToken{}}, &stubAuditRepo{})
+	agents := agentapp.NewService(uow.Noop{}, &stubAgentTokenRepo{tokens: map[uuid.UUID]agentdomain.AgentToken{}}, &stubAuditRepo{}, allowAll{})
 	srv := httptest.NewServer(middleware.RequireAgentAuth("test-secret-32-bytes-long-12345678", agents, nil)(NewHandler(Dependencies{
-		Docs:    docapp.NewService(uow.Noop{}, repo, &stubVerRepo{}, stubShareHasher{}),
-		Tracker: trackerapp.NewService(uow.Noop{}, stubAppRepo{}),
+		Docs:    docapp.NewService(uow.Noop{}, repo, &stubVerRepo{}, stubShareHasher{}, allowAll{}),
+		Tracker: trackerapp.NewService(uow.Noop{}, stubAppRepo{}, allowAll{}),
 		AI:      aiapp.NewService(stubAIGateway{}, aiapp.ProviderDefaults{}),
 		Agents:  agents,
 		AppEnv:  "test",

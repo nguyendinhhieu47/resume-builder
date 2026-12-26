@@ -31,7 +31,7 @@ func together(fns ...func() error) []error {
 }
 
 func accountService(h identitytest.Harness, mail *fakeNotifier) *Service {
-	return emailService(h, mail).WithUsernames(h.Usernames)
+	return emailService(h, mail)
 }
 
 func registerAs(t *testing.T, svc *Service, email string) AuthSession {

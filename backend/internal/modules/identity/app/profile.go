@@ -15,12 +15,6 @@ type UpdateProfileCommand struct {
 	Username *string
 }
 
-// WithUsernames lets usernames be changed.
-func (s *Service) WithUsernames(usernames domain.UsernameRepository) *Service {
-	s.usernames = usernames
-	return s
-}
-
 // maxUsernameTries bounds the search for a free generated username.
 const maxUsernameTries = 5
 
@@ -30,12 +24,8 @@ const maxUsernameTries = 5
 // account that does not exist yet.
 //
 // It holds the name's lock until the transaction ends. Lock order: a user row
-// the transaction locks comes before it, as in UpdateProfile. Without
-// WithUsernames the generated name is kept as it is.
+// the transaction locks comes before it, as in UpdateProfile.
 func (s *Service) freeUsername(txCtx context.Context, userID uuid.UUID, email, name, generated string) (string, error) {
-	if s.usernames == nil {
-		return generated, nil
-	}
 	for range maxUsernameTries {
 		candidate := domain.GenerateUsername(email, name, s.usernameSuffix())
 		if err := s.usernames.Lock(txCtx, candidate); err != nil {

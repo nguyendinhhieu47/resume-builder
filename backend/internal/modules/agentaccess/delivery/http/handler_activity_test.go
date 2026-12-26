@@ -77,7 +77,7 @@ func TestListActivity_SinceReturnsNewerOnly(t *testing.T) {
 		{UserID: uid, ToolName: "c", CreatedAt: base.Add(2 * time.Second).Add(123456789 * time.Nanosecond)},
 		{UserID: uuid.New(), ToolName: "other-user", CreatedAt: base.Add(3 * time.Second)},
 	}}
-	h := NewHandler(app.NewService(uow.Noop{}, nil, audits))
+	h := NewHandler(app.NewService(uow.Noop{}, nil, audits, nil))
 
 	since := base.Format(time.RFC3339Nano)
 	code, got := getActivity(t, h, uid, url.Values{"since": {since}})
@@ -107,7 +107,7 @@ func TestListActivity_SinceReturnsNewerOnly(t *testing.T) {
 func TestListActivity_WithoutSinceKeepsLegacyShape(t *testing.T) {
 	uid := uuid.New()
 	audits := &memAudits{logs: []domain.AuditLog{{UserID: uid, ToolName: "a", CreatedAt: time.Now()}}}
-	h := NewHandler(app.NewService(uow.Noop{}, nil, audits))
+	h := NewHandler(app.NewService(uow.Noop{}, nil, audits, nil))
 	code, got := getActivity(t, h, uid, url.Values{})
 	if code != http.StatusOK || len(got.Items) != 1 || got.NextSince != nil {
 		t.Fatalf("code=%d got=%+v", code, got)
@@ -121,7 +121,7 @@ func TestListActivity_CursorIsServerDerived(t *testing.T) {
 		{UserID: uid, ToolName: "old", CreatedAt: newest.Add(-time.Minute)},
 		{UserID: uid, ToolName: "new", CreatedAt: newest},
 	}}
-	h := NewHandler(app.NewService(uow.Noop{}, nil, audits))
+	h := NewHandler(app.NewService(uow.Noop{}, nil, audits, nil))
 
 	// Baseline with rows: newest entry's createdAt.
 	_, got := getActivity(t, h, uid, url.Values{"limit": {"1"}})
@@ -148,7 +148,7 @@ func TestListActivity_CursorIsServerDerived(t *testing.T) {
 }
 
 func TestListActivity_RejectsBadParams(t *testing.T) {
-	h := NewHandler(app.NewService(uow.Noop{}, nil, &memAudits{}))
+	h := NewHandler(app.NewService(uow.Noop{}, nil, &memAudits{}, nil))
 	for _, q := range []url.Values{{"since": {"yesterday"}}, {"limit": {"0"}}, {"limit": {"101"}}, {"limit": {"x"}}} {
 		if code, _ := getActivity(t, h, uuid.New(), q); code != http.StatusBadRequest {
 			t.Fatalf("query %v: status = %d, want 400", q, code)

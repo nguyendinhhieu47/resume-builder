@@ -134,7 +134,7 @@ func newCodeFixture() *codeFixture {
 		now:      time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC),
 		user:     domain.User{ID: uuid.New()},
 	}
-	f.svc = NewService(uow.Noop{}, nil, nil, nil, nil).WithEmail(f.repo, &seqCodes{}, f.notifier)
+	f.svc = NewService(Deps{UoW: uow.Noop{}}).WithEmail(f.repo, &seqCodes{}, f.notifier)
 	f.svc.now = func() time.Time { return f.now }
 	return f
 }
@@ -313,7 +313,7 @@ func TestSendCode_WithoutEmailConfigured(t *testing.T) {
 	if len(f.repo) != 0 {
 		t.Fatal("no challenge without email")
 	}
-	bare := NewService(uow.Noop{}, nil, nil, nil, nil)
+	bare := NewService(Deps{UoW: uow.Noop{}})
 	wantCode(t, bare.sendCode(context.Background(), f.user, domain.PurposeVerifyEmail, "an@example.com", "vi"), "EMAIL_NOT_CONFIGURED", nil)
 }
 

@@ -33,9 +33,8 @@ func TestDailyCodeLimit_ExactUnderParallelRequests(t *testing.T) {
 	h := identitytest.New(t)
 	const limit, people = 7, 12
 	mail := &countingNotifier{}
-	svc := NewService(h.UoW, h.Users, h.Tokens, h.Hasher, h.Issuer).
-		WithEmail(h.Challenges, h.Codes, mail).
-		WithUsernames(h.Usernames)
+	svc := NewService(Deps{UoW: h.UoW, Users: h.Users, Tokens: h.Tokens, Hasher: h.Hasher, Issuer: h.Issuer, Usernames: h.Usernames, GuestData: noGuestWork{}}).
+		WithEmail(h.Challenges, h.Codes, mail)
 	sessions := make([]AuthSession, people)
 	for i := range sessions {
 		sessions[i] = registerAs(t, svc, fmt.Sprintf("p%d@example.com", i))

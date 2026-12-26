@@ -47,12 +47,15 @@ type AuthSession struct {
 
 // Service implements application use cases for the Identity bounded context.
 type Service struct {
-	uow      uow.UnitOfWork
-	users    domain.UserRepository
-	tokens   domain.RefreshTokenRepository
-	hasher   domain.PasswordHasher
-	issuer   domain.TokenIssuer
-	transfer domain.GuestDataTransfer
+	uow       uow.UnitOfWork
+	users     domain.UserRepository
+	tokens    domain.RefreshTokenRepository
+	hasher    domain.PasswordHasher
+	issuer    domain.TokenIssuer
+	transfer  domain.GuestDataTransfer
+	agents    domain.AgentAccessRevoker
+	usernames domain.UsernameRepository
+	responses domain.StoredResponses
 	// Set by WithEmail.
 	challenges domain.ChallengeRepository
 	codes      domain.CodeHasher
@@ -60,36 +63,41 @@ type Service struct {
 	// Set by WithDailyCodeLimit.
 	codeCounter    domain.CodeCounter
 	dailyCodeLimit int
-	// Set by WithAgentAccess.
-	agents domain.AgentAccessRevoker
-	// Set by WithUsernames and WithStoredResponses.
-	usernames domain.UsernameRepository
-	responses domain.StoredResponses
-	now       func() time.Time
+	now            func() time.Time
 	// usernameSuffix ends generated usernames; tests fix it.
 	usernameSuffix func() string
 }
 
-func NewService(
-	uow uow.UnitOfWork,
-	users domain.UserRepository,
-	tokens domain.RefreshTokenRepository,
-	hasher domain.PasswordHasher,
-	issuer domain.TokenIssuer,
-	transfer ...domain.GuestDataTransfer,
-) *Service {
-	var tr domain.GuestDataTransfer
-	if len(transfer) > 0 {
-		tr = transfer[0]
-	}
+// Deps is what the service always needs. Everything in it takes part in who may
+// reach an account or its data, so none of it is optional: a use case that misses
+// one fails instead of skipping a step.
+type Deps struct {
+	UoW    uow.UnitOfWork
+	Users  domain.UserRepository
+	Tokens domain.RefreshTokenRepository
+	Hasher domain.PasswordHasher
+	Issuer domain.TokenIssuer
+	// GuestData moves a guest's work into the account they sign in to.
+	GuestData domain.GuestDataTransfer
+	// Agents ends the account's agent tokens when its password is reset.
+	Agents    domain.AgentAccessRevoker
+	Usernames domain.UsernameRepository
+	// Responses holds the stored answers of retried requests, which go with the account.
+	Responses domain.StoredResponses
+}
+
+func NewService(deps Deps) *Service {
 	return &Service{
-		uow:      uow,
-		users:    users,
-		tokens:   tokens,
-		hasher:   hasher,
-		issuer:   issuer,
-		transfer: tr,
-		now:      time.Now,
+		uow:       deps.UoW,
+		users:     deps.Users,
+		tokens:    deps.Tokens,
+		hasher:    deps.Hasher,
+		issuer:    deps.Issuer,
+		transfer:  deps.GuestData,
+		agents:    deps.Agents,
+		usernames: deps.Usernames,
+		responses: deps.Responses,
+		now:       time.Now,
 
 		usernameSuffix: domain.NewUsernameSuffix,
 	}
@@ -115,9 +123,6 @@ func (s *Service) StartGuest(ctx context.Context) (AuthSession, error) {
 }
 
 func (s *Service) GuestSummary(ctx context.Context, userID uuid.UUID) (domain.GuestDataSummary, error) {
-	if s.transfer == nil {
-		return domain.GuestDataSummary{}, nil
-	}
 	return s.transfer.Summarize(ctx, userID)
 }
 
@@ -239,7 +244,7 @@ func (s *Service) Login(ctx context.Context, cmd LoginCommand) (AuthSession, err
 				return getErr
 			}
 			if getErr == nil && guest.IsAnonymous {
-				if cmd.MergeGuest && s.transfer != nil {
+				if cmd.MergeGuest {
 					if trErr := s.transfer.TransferOwnership(txCtx, guest.ID, user.ID); trErr != nil {
 						return trErr
 					}

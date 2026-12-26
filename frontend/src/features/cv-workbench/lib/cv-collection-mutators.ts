@@ -1,10 +1,10 @@
 import type { CvContent, CvDetail } from '@/contracts/cv.contract';
 
-type ArraySectionKey = {
+export type ArraySectionKey = {
   [K in keyof CvContent]-?: NonNullable<CvContent[K]> extends unknown[] ? K : never;
 }[keyof CvContent];
 
-type SectionElement<K extends ArraySectionKey> = NonNullable<CvContent[K]>[number];
+export type SectionElement<K extends ArraySectionKey> = NonNullable<CvContent[K]>[number];
 
 export function prependSectionItem<K extends ArraySectionKey>(
   prev: CvDetail,

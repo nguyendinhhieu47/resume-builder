@@ -13,7 +13,7 @@ import (
 func TestRefresh_TokenOlderThanSessionCutoffIsSessionExpired(t *testing.T) {
 	users := newMemUserRepo()
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
-	svc := NewService(&recordingUoW{}, users, tokens, stubHasher{}, &stubIssuer{})
+	svc := NewService(Deps{UoW: &recordingUoW{}, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 	session, err := svc.Register(context.Background(), RegisterCommand{
 		Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
 	})
@@ -46,7 +46,7 @@ func TestRestartSessions(t *testing.T) {
 			users := newMemUserRepo()
 			tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 			issuer := &stubIssuer{}
-			svc := NewService(&recordingUoW{}, users, tokens, stubHasher{}, issuer)
+			svc := NewService(Deps{UoW: &recordingUoW{}, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: issuer, Usernames: freeNames{}, GuestData: noGuestWork{}})
 			old, err := svc.Register(ctx, RegisterCommand{
 				Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
 			})
@@ -89,7 +89,7 @@ func TestRefresh_TouchFailureIssuesNothing(t *testing.T) {
 	users := newMemUserRepo()
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 	uow := &recordingUoW{}
-	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+	svc := NewService(Deps{UoW: uow, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 	session, err := svc.Register(context.Background(), RegisterCommand{
 		Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
 	})
@@ -113,7 +113,7 @@ func TestLogin_TokenIsNotOlderThanTheCutoffItReads(t *testing.T) {
 	ctx := context.Background()
 	users := newMemUserRepo()
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
-	svc := NewService(&recordingUoW{}, users, tokens, stubHasher{}, &stubIssuer{})
+	svc := NewService(Deps{UoW: &recordingUoW{}, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 	if _, err := svc.Register(ctx, RegisterCommand{Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password"}); err != nil {
 		t.Fatal(err)
 	}

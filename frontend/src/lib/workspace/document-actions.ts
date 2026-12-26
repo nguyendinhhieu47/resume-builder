@@ -5,8 +5,11 @@
  * document the server does not have is changed in this browser, the only place it is.
  */
 
+import type { ZodType } from 'zod';
+
 import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { DocumentAnswer } from './answers';
 import { resolveMigratedDocumentId } from './document-moves';
 import {
   getLocalDocuments,
@@ -48,7 +51,11 @@ async function act<T>(listedId: string, owner: WorkOwner, action: (target: Targe
 }
 
 /** Asks the server and returns its answer, with whether that still belongs in this browser. */
-async function ask<T>(owner: WorkOwner, path: string, init: { method: string; body?: unknown; headers?: HeadersInit }) {
+async function ask<T>(
+  owner: WorkOwner,
+  path: string,
+  init: { method: string; body?: unknown; headers?: HeadersInit; schema?: ZodType<T> },
+) {
   const holder = holdDocuments(owner);
   const answer = await apiClient<T>(`/documents/${path}`, init);
   return { answer, isCurrent: holder.isCurrent() };
@@ -146,7 +153,11 @@ export function renameWorkspaceDocument(listedId: string, title: string, owner =
       }
       return trySend(id, owner);
     }
-    const { answer, isCurrent } = await ask<StoredDocumentRecord>(owner, pathOf(id), { method: 'PATCH', body: { title } });
+    const { answer, isCurrent } = await ask(owner, pathOf(id), {
+      method: 'PATCH',
+      body: { title },
+      schema: DocumentAnswer,
+    });
     if (isCurrent) refreshLocalDocument(answer, { title });
     return { id, isSent: true };
   });
@@ -156,7 +167,8 @@ export function duplicateWorkspaceDocument(listedId: string, owner = createWorkO
   return act(listedId, owner, async ({ id: localId, onlyHere }) => {
     if (onlyHere && !hasActiveClientSession()) return duplicateHere(onlyHere);
     const id = onlyHere ? ((await sendNewDocument(localId, owner))?.to ?? localId) : localId;
-    const { answer, isCurrent } = await ask<StoredDocumentRecord>(owner, `${pathOf(id)}/duplicate`, {
+    const { answer, isCurrent } = await ask(owner, `${pathOf(id)}/duplicate`, {
+      schema: DocumentAnswer,
       method: 'POST',
       headers: { 'Idempotency-Key': crypto.randomUUID() },
     });

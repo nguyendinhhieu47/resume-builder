@@ -250,12 +250,12 @@ func (b bearerRoundTripper) RoundTrip(req *http.Request) (*http.Response, error)
 func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 	docRepo := &stubDocRepo{docs: make(map[uuid.UUID]docdomain.Document)}
 	verRepo := &stubVerRepo{}
-	docSvc := docapp.NewService(uow.Noop{}, docRepo, verRepo, stubShareHasher{})
-	trackerSvc := trackerapp.NewService(uow.Noop{}, stubAppRepo{})
+	docSvc := docapp.NewService(uow.Noop{}, docRepo, verRepo, stubShareHasher{}, allowAll{})
+	trackerSvc := trackerapp.NewService(uow.Noop{}, stubAppRepo{}, allowAll{})
 	aiSvc := aiapp.NewService(stubAIGateway{}, aiapp.ProviderDefaults{})
 	tokRepo := &stubAgentTokenRepo{tokens: make(map[uuid.UUID]agentdomain.AgentToken)}
 	auditRepo := &stubAuditRepo{}
-	agentSvc := agentapp.NewService(uow.Noop{}, tokRepo, auditRepo)
+	agentSvc := agentapp.NewService(uow.Noop{}, tokRepo, auditRepo, allowAll{})
 
 	pdfRenderer := &stubPDFRenderer{pdfBytes: []byte("%PDF-1.7\n%ezcv-test\n%%EOF")}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))

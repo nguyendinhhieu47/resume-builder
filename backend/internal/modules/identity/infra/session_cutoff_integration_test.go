@@ -22,7 +22,7 @@ func TestInvalidateSessions_RefusesEarlierRefreshTokens(t *testing.T) {
 	tokens := NewPostgresRefreshTokenRepo(pool)
 	txManager := postgres.NewTxManager(pool)
 	issuer := NewJWTTokenIssuer("test-secret-with-at-least-32-characters-0001")
-	svc := app.NewService(txManager, users, tokens, NewBcryptHasher(), issuer)
+	svc := app.NewService(app.Deps{UoW: txManager, Users: users, Tokens: tokens, Hasher: NewBcryptHasher(), Issuer: issuer})
 
 	user, err := users.Create(ctx, domain.NewAnonymousUser())
 	if err != nil {

@@ -55,7 +55,7 @@ func newRLSStack(t *testing.T) rlsStack {
 		appRepo:  appRepo,
 		tokens:   tokens,
 		users:    idinfra.NewPostgresUserRepo(pool),
-		docs:     docapp.NewService(tx, docRepo, docinfra.NewPostgresVersionRepo(pool), idinfra.NewBcryptHasher()),
+		docs:     docapp.NewService(tx, docRepo, docinfra.NewPostgresVersionRepo(pool), idinfra.NewBcryptHasher(), confirmed{}),
 		tracker:  trackerapp.NewService(tx, appRepo, owner),
 		agents:   agentapp.NewService(tx, tokens, agentinfra.NewPostgresAuditRepo(pool), owner),
 		transfer: guestTransferAdapter{docs: docRepo, apps: appRepo, revokeAgent: tokens.RevokeAllByUser},
@@ -245,4 +245,11 @@ func TestRLS_SystemPathsThroughRepos(t *testing.T) {
 			t.Fatalf("AuthenticateToken = user %s, %v; want %s", p.UserID, err, alice)
 		}
 	})
+}
+
+// confirmed stands for users who have confirmed their address.
+type confirmed struct{}
+
+func (confirmed) EmailConfirmationRequired(context.Context, uuid.UUID) (bool, error) {
+	return false, nil
 }

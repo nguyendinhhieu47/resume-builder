@@ -102,7 +102,7 @@ test('after a 401 a signed-in CV is sent nowhere, and its author finds the text'
   const loaded = await loadBuilderDocument({ docId: 'doc-1' });
   assert.equal(loaded.cv?.content.personalInfo.fullName, 'năm');
   assert.equal(loaded.unsaved, true);
-  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', docType: 'resume', ...body, updatedAt: T1 } });
   assert.equal((await edit('sáu')).status, 'saved');
 });
 
@@ -211,7 +211,7 @@ async function heldFirst(t: Parameters<typeof stubBrowser>[0], before?: (browser
   assert.equal(local.getItem(DRAFT), null);
   local.removeItem = removeItem;
   const save = (one: ReturnType<typeof builder>, name: string) => {
-    all.browser.respond = (_method, path, body) => ({ status: 200, body: { id: path.split('/').at(-1), ...body, updatedAt: T1 } });
+    all.browser.respond = (_method, path, body) => ({ status: 200, body: { id: path.split('/').at(-1), docType: 'resume', ...body, updatedAt: T1 } });
     return one.edit(name);
   };
   const isAsked = () => !window.dispatchEvent(new Event('beforeunload', { cancelable: true }));
@@ -256,7 +256,7 @@ test('an earlier save that is answered late does not drop the newer text', async
   const { isAsked } = await heldFirst(t, (browser) => {
     const send = globalThis.fetch;
     globalThis.fetch = (...args) => isAnswered.then(() => send(...args));
-    browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+    browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', docType: 'resume', ...body, updatedAt: T1 } });
     t.mock.timers.enable({ apis: ['Date'], now: Date.now() - 60_000 });
     saving = builder('doc-1').edit('cũ hơn');
     t.mock.timers.reset();
@@ -352,7 +352,7 @@ test('a guest goes on as another guest', async (t) => {
   const { edit } = builder('doc-1');
   browser.signIn(null);
   browser.respond = (_method, path, body) => {
-    if (path !== '/api/auth/guest') return { status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } };
+    if (path !== '/api/auth/guest') return { status: 200, body: { id: 'doc-1', docType: 'resume', ...body, updatedAt: T1 } };
     browser.signIn({ id: 'guest-1', isAnonymous: true });
     return { status: 201, body: { user: { id: 'guest-1' } } };
   };
@@ -367,7 +367,7 @@ test('a guest\'s open CV after somebody signed in in another tab', async (t) => 
     noteGuestChoice(kept);
     browser.signIn(ANN);
     settleGuestWork();
-    browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+    browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', docType: 'resume', ...body, updatedAt: T1 } });
     const outcome = await edit('gõ sau');
     // Signing in would not bring back what was not kept.
     assert.deepEqual([outcome.status, outcome.errorKind], kept ? ['saved', null] : ['error', 'other']);
@@ -624,7 +624,7 @@ test('without "remember me", closing the tab asks once a save has not gone throu
     assert.equal(isOnlyOnPage(session, writeLog), isLost, `${status}`);
     session.cv = cvOf('gõ tiếp');
     assert.equal(isOnlyOnPage(session, writeLog), isLost, 'still');
-    browser.respond = (_method, path, body) => ({ status: 200, body: { id: path.split('/').at(-1), ...body, updatedAt: T1 } });
+    browser.respond = (_method, path, body) => ({ status: 200, body: { id: path.split('/').at(-1), docType: 'resume', ...body, updatedAt: T1 } });
     assert.equal((await edit('gửi được')).status, 'saved');
     session.cv = cvOf('gõ nữa');
     assert.equal(isOnlyOnPage(session, writeLog), false, 'the server had the last one');
@@ -665,7 +665,7 @@ test('without "remember me", a save that hangs counts as one that did not arrive
   let answer = () => {};
   const isAnswered = new Promise<void>((resolve) => (answer = resolve));
   globalThis.fetch = (...args) => isAnswered.then(() => send(...args));
-  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', ...body, updatedAt: T1 } });
+  browser.respond = (_method, _path, body) => ({ status: 200, body: { id: 'doc-1', docType: 'resume', ...body, updatedAt: T1 } });
   const saving = edit('treo');
   t.mock.timers.setTime(Date.now() + 1000);
   assert.equal(isOnlyOnPage(session, writeLog), false);

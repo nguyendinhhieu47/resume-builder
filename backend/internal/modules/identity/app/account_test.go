@@ -88,7 +88,7 @@ func newChangeFixture() *changeFixture {
 		names:          &memUsernames{users: f.users, released: map[string]releasedName{}},
 		responses:      &storedResponses{},
 	}
-	f.svc.WithUsernames(c.names).WithStoredResponses(c.responses)
+	f.svc.usernames, f.svc.responses = c.names, c.responses
 	return c
 }
 

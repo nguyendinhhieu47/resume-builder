@@ -15,13 +15,6 @@ type DeleteAccountCommand struct {
 	TokenIssuedAt time.Time
 }
 
-// WithStoredResponses lets account deletion remove the stored responses of
-// retried requests.
-func (s *Service) WithStoredResponses(responses domain.StoredResponses) *Service {
-	s.responses = responses
-	return s
-}
-
 // DeleteAccount removes the account and everything it owns, at once. The
 // database cascades from the user row.
 func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, cmd DeleteAccountCommand) error {
@@ -50,10 +43,8 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID, cmd Delet
 			return err
 		}
 		address = locked.Email
-		if s.responses != nil {
-			if err := s.responses.DeleteByUser(txCtx, userID); err != nil {
-				return err
-			}
+		if err := s.responses.DeleteByUser(txCtx, userID); err != nil {
+			return err
 		}
 		return s.users.DeleteByID(txCtx, userID)
 	})

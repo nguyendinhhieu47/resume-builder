@@ -42,6 +42,15 @@ type Challenge struct {
 	ConsumedAt *time.Time
 }
 
+// Live reports whether the code is unused and unexpired. SpendAttempt repeats it in SQL.
+func (c Challenge) Live(now time.Time) bool { return c.ConsumedAt == nil && c.ExpiresAt.After(now) }
+
+// AttemptsLeft is how many wrong codes may still follow.
+func (c Challenge) AttemptsLeft() int { return max(MaxCodeAttempts-c.Attempts, 0) }
+
+// ResendAt is when another email of this kind may be sent.
+func (c Challenge) ResendAt() time.Time { return c.SentAt.Add(CodeCooldown) }
+
 type ChallengeRepository interface {
 	// Start stores c unless one of the same kind was sent after cooldownBefore; then ok is false and prev is that one.
 	Start(ctx context.Context, c Challenge, cooldownBefore time.Time) (prev Challenge, ok bool, err error)

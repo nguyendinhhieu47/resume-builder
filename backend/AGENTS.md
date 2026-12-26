@@ -23,6 +23,7 @@ backend/
 │   │   │   └── pgtest/                  # Integration-test harness: pgtest.New(t) -> fresh migrated database
 │   │   ├── buildinfo/                   # Version/Commit/BuiltAt injected with -ldflags -X
 │   │   ├── httpx/                       # DecodeJSON (2MB MaxBytesReader), WriteJSON, WriteError ({code,message,traceId}), TraceID
+│   │   ├── mcpx/                        # What the MCP tools of every module share: RequireScope, ClientName
 │   │   └── middleware/                  # JWT RequireAuth, StructuredLogger (log/slog, failures only), CORS
 │   ├── wiring/                          # Cross-module assembly outside cmd/ (app, mcpserver, maintenance)
 │   │   └── app/                         # Composition Root: app.New(ctx, cfg, logger) -> pool, repos, services, router
@@ -43,6 +44,11 @@ backend/
 3. `internal/modules/*/{domain,app}` never import `internal/platform/**`, `net/http`, `github.com/jackc/pgx/**` or `github.com/go-chi/**` (read the caller via `shared/auth`, not `platform/middleware`).
 4. `internal/modules/*/contract` imports only its own module's `domain`, `internal/shared/**` and the standard library.
 5. `cmd/**`, `api/**` and `internal/wiring/**` are unrestricted.
+6. No module imports `internal/wiring/**`.
+7. Inside a module, `domain` imports no other layer, `app` and `infra` only `domain` and `contract`, and `delivery` never `infra`.
+8. `internal/modules/*/{domain,app}` never import `os`, `database/sql` or `net/smtp`.
+
+Rules 6 to 8 leave tests out.
 
 ### Serverless Entrypoint (Vercel Go runtime)
 - `cmd/ezcv api` (what Vercel runs) and `api/index.go` share `wiring/app.New`; add routes and dependencies there only, never in either entrypoint.

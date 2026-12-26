@@ -9,6 +9,7 @@
 
 import { ApiError, apiClient } from '@/lib/api-client';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { DocumentAnswer, DocumentListAnswer, DocumentSummaryListAnswer } from './answers';
 import { findDocumentMove, resolveMigratedDocumentId, waitForDocumentMove } from './document-moves';
 import { isSentElsewhere } from './handover-note';
 import {
@@ -85,11 +86,10 @@ async function listFromServer(includeTrash: boolean): Promise<StoredDocumentReco
   const holder = holdDocuments(createWorkOwner());
   // Another list may send a document while this one is on its way.
   const before = new Set(getLocalDocuments().map((d) => d.id));
-  const { items } = await apiClient<{ items: StoredDocumentRecord[] }>(
+  const { items } = await apiClient(
     `/documents${includeTrash ? '?trash=true' : ''}`,
-    { cache: 'no-store' }
+    { schema: DocumentListAnswer, cache: 'no-store' }
   );
-  if (!Array.isArray(items)) return null;
   if (!holder.isCurrent()) return items;
   return includeTrash ? joinWithLocalTrash(items) : joinWithLocal(items, before);
 }
@@ -121,7 +121,8 @@ export async function fetchWorkspaceDocuments(includeTrash = false): Promise<Sto
 export async function fetchWorkspaceDocumentSummaries(): Promise<StoredDocumentSummary[]> {
   if (hasActiveClientSession()) {
     try {
-      const data = await apiClient<{ items: StoredDocumentSummary[] }>('/documents?view=summary', {
+      const data = await apiClient('/documents?view=summary', {
+        schema: DocumentSummaryListAnswer,
         cache: 'no-store',
       });
       if (Array.isArray(data.items)) {
@@ -138,7 +139,8 @@ export async function fetchWorkspaceDocumentSummaries(): Promise<StoredDocumentS
 
 /** The server's copy, not written to the local mirror. Rejects when the server cannot give it. */
 export function fetchServerDocument(id: string): Promise<StoredDocumentRecord> {
-  return apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
+  return apiClient(`/documents/${encodeURIComponent(id)}`, {
+    schema: DocumentAnswer,
     cache: 'no-store',
   });
 }
@@ -248,9 +250,10 @@ export async function saveWorkspaceDocument(
   }
   if (hasSession) {
     try {
-      const updated = await apiClient<StoredDocumentRecord>(
+      const updated = await apiClient(
         `/documents/${encodeURIComponent(targetId)}`,
         {
+          schema: DocumentAnswer,
           method: 'PATCH',
           body:
             change.expectedUpdatedAt === null
@@ -306,7 +309,8 @@ export async function saveDocumentScore(
   expectedUpdatedAt: string
 ): Promise<string | null> {
   const holder = holdDocuments(createWorkOwner());
-  const answer = await apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(id)}`, {
+  const answer = await apiClient(`/documents/${encodeURIComponent(id)}`, {
+    schema: DocumentAnswer,
     method: 'PATCH',
     body: { atsScore, expectedUpdatedAt },
   });
@@ -319,9 +323,9 @@ export async function restoreDocumentVersionRemote(
   docId: string,
   versionId: string
 ): Promise<StoredDocumentRecord> {
-  const restored = await apiClient<StoredDocumentRecord>(
+  const restored = await apiClient(
     `/documents/${encodeURIComponent(docId)}/versions/${encodeURIComponent(versionId)}/restore`,
-    { method: 'POST' }
+    { schema: DocumentAnswer, method: 'POST' }
   );
   return refreshLocalDocument(restored);
 }

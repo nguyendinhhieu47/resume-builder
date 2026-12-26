@@ -27,7 +27,7 @@ func TestRecordAudit_LogsWriteFailure(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
-	svc := NewService(uow.Noop{}, newMemAgentTokenRepo(), failingAuditRepo{&memAuditRepo{}})
+	svc := NewService(uow.Noop{}, newMemAgentTokenRepo(), failingAuditRepo{&memAuditRepo{}}, nil)
 	svc.RecordAudit(context.Background(), domain.AuditLog{UserID: uuid.New(), ToolName: "update_resume"})
 
 	out := buf.String()
@@ -45,7 +45,7 @@ func TestRecordAudit_NoLogOnSuccess(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	audits := &memAuditRepo{}
-	svc := NewService(uow.Noop{}, newMemAgentTokenRepo(), audits)
+	svc := NewService(uow.Noop{}, newMemAgentTokenRepo(), audits, nil)
 	svc.RecordAudit(context.Background(), domain.AuditLog{UserID: uuid.New(), ToolName: "update_resume"})
 
 	if len(audits.logs) != 1 || buf.Len() != 0 {

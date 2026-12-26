@@ -51,11 +51,11 @@ type writingHarness struct {
 func newWritingHarness(t *testing.T) *writingHarness {
 	t.Helper()
 	repo := &flakyDocRepo{stubDocRepo: &stubDocRepo{docs: make(map[uuid.UUID]docdomain.Document)}}
-	docSvc := docapp.NewService(uow.Noop{}, repo, &stubVerRepo{}, stubShareHasher{})
-	agentSvc := agentapp.NewService(uow.Noop{}, &stubAgentTokenRepo{tokens: make(map[uuid.UUID]agentdomain.AgentToken)}, &stubAuditRepo{})
+	docSvc := docapp.NewService(uow.Noop{}, repo, &stubVerRepo{}, stubShareHasher{}, allowAll{})
+	agentSvc := agentapp.NewService(uow.Noop{}, &stubAgentTokenRepo{tokens: make(map[uuid.UUID]agentdomain.AgentToken)}, &stubAuditRepo{}, allowAll{})
 	handler := middleware.RequireAgentAuth("test-secret-32-bytes-long-12345678", agentSvc, nil)(NewHandler(Dependencies{
 		Docs:           docSvc,
-		Tracker:        trackerapp.NewService(uow.Noop{}, stubAppRepo{}),
+		Tracker:        trackerapp.NewService(uow.Noop{}, stubAppRepo{}, allowAll{}),
 		AI:             aiapp.NewService(stubAIGateway{}, aiapp.ProviderDefaults{}),
 		Agents:         agentSvc,
 		PDFRenderer:    &stubPDFRenderer{pdfBytes: []byte("%PDF-1.7\n%%EOF")},

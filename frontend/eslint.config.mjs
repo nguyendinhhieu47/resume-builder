@@ -27,43 +27,17 @@ const eslintConfig = defineConfig([
     },
     settings: {
       'boundaries/root-path': path.resolve(__dirname, 'src'),
+      // Each pattern names the folder of an element. One that names its files matches nothing,
+      // and then no rule below reports anything. Without `partialMatch: false`, `features/x/components`
+      // counts as `components`; `src/lib/__tests__/eslint-boundaries.test.ts` checks both.
       'boundaries/elements': [
-        {
-          type: 'app',
-          pattern: 'app/**/*',
-          partialMatch: false,
-        },
-        {
-          type: 'features',
-          pattern: 'features/*/**/*',
-          capture: ['feature'],
-          partialMatch: false,
-        },
-        {
-          type: 'components',
-          pattern: 'components/**/*',
-          partialMatch: false,
-        },
-        {
-          type: 'contracts',
-          pattern: 'contracts/**/*',
-          partialMatch: false,
-        },
-        {
-          type: 'lib',
-          pattern: 'lib/**/*',
-          partialMatch: false,
-        },
-        {
-          type: 'mocks',
-          pattern: 'mocks/**/*',
-          partialMatch: false,
-        },
-        {
-          type: 'styles',
-          pattern: 'styles/**/*',
-          partialMatch: false,
-        },
+        { type: 'app', pattern: 'app', partialMatch: false },
+        { type: 'features', pattern: 'features/*', capture: ['feature'], partialMatch: false },
+        { type: 'components', pattern: 'components', partialMatch: false },
+        { type: 'contracts', pattern: 'contracts', partialMatch: false },
+        { type: 'lib', pattern: 'lib', partialMatch: false },
+        { type: 'mocks', pattern: 'mocks', partialMatch: false },
+        { type: 'styles', pattern: 'styles', partialMatch: false },
       ],
     },
     rules: {
@@ -87,7 +61,7 @@ const eslintConfig = defineConfig([
               from: { element: { type: 'contracts' } },
               disallow: {
                 to: {
-                  element: { types: { anyOf: ['features', 'components', 'app', 'mocks'] } },
+                  element: { types: { anyOf: ['lib', 'features', 'components', 'app', 'mocks'] } },
                 },
               },
               message:
@@ -100,6 +74,29 @@ const eslintConfig = defineConfig([
               },
               message:
                 'Architecture Violation: Features cannot import from the app routing layer.',
+            },
+            {
+              from: { element: { type: 'features' } },
+              disallow: {
+                to: {
+                  element: {
+                    type: 'features',
+                    captured: { feature: '!{{ from.element.captured.feature }}' },
+                    fileInternalPath: '!index.ts',
+                  },
+                },
+              },
+              message:
+                'Architecture Violation: Features use one another only through "@/features/<name>" (its index.ts).',
+            },
+            {
+              // Public pages: the barrel of the editor would bring all of it, React Aria included.
+              from: {
+                element: { type: 'features', captured: { feature: ['public-viewer', 'portfolio'] } },
+              },
+              allow: {
+                to: { element: { type: 'features', captured: { feature: 'cv-workbench' } } },
+              },
             },
             {
               from: { element: { type: 'lib' } },

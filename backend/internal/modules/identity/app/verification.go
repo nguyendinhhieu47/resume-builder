@@ -156,7 +156,7 @@ func (s *Service) EmailRequests(ctx context.Context, user domain.User) (EmailReq
 	}
 	if live {
 		out.PendingEmail = change.Email
-		out.PendingEmailResendAvailableAt = change.SentAt.Add(domain.CodeCooldown)
+		out.PendingEmailResendAvailableAt = change.ResendAt()
 	}
 	if user.EmailVerifiedAt != nil {
 		return out, nil
@@ -166,7 +166,7 @@ func (s *Service) EmailRequests(ctx context.Context, user domain.User) (EmailReq
 		return EmailRequests{}, err
 	}
 	if live && confirm.Email == user.Email {
-		out.ResendAvailableAt = confirm.SentAt.Add(domain.CodeCooldown)
+		out.ResendAvailableAt = confirm.ResendAt()
 	}
 	return out, nil
 }
@@ -181,7 +181,7 @@ func (s *Service) liveChallenge(ctx context.Context, userID uuid.UUID, purpose d
 	if err != nil {
 		return domain.Challenge{}, false, err
 	}
-	return c, c.ConsumedAt == nil && c.ExpiresAt.After(s.now().UTC()), nil
+	return c, c.Live(s.now().UTC()), nil
 }
 
 // unconfirmedUser reads a registered user whose address is still to be confirmed.

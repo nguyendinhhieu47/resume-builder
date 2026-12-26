@@ -153,7 +153,7 @@ func (r *memVerRepo) GetByID(_ context.Context, docID, versionID uuid.UUID) (dom
 
 func TestDocumentUpdateAndProtectedPublicShare(t *testing.T) {
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
-	svc := NewService(uow.Noop{}, repo, &memVerRepo{}, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, &memVerRepo{}, stubHasher{}, confirmed)
 	uid := uuid.New()
 
 	created, err := svc.Create(context.Background(), domain.NewDocumentParams{
@@ -206,7 +206,7 @@ func TestDocumentUpdateAndProtectedPublicShare(t *testing.T) {
 func TestGuestQuotaPublicForbiddenAndOptimisticSnapshot(t *testing.T) {
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
 	vers := &memVerRepo{}
-	svc := NewService(uow.Noop{}, repo, vers, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, vers, stubHasher{}, confirmed)
 	guestID := uuid.New()
 
 	var firstDoc domain.Document
@@ -267,7 +267,7 @@ func TestGuestQuotaPublicForbiddenAndOptimisticSnapshot(t *testing.T) {
 func TestDocumentContentPatchMergesWithoutOverwritingManualEdits(t *testing.T) {
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
 	vers := &memVerRepo{}
-	svc := NewService(uow.Noop{}, repo, vers, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, vers, stubHasher{}, confirmed)
 	uid := uuid.New()
 
 	initialContent := json.RawMessage(`{
@@ -352,7 +352,7 @@ func TestDocumentContentPatchMergesWithoutOverwritingManualEdits(t *testing.T) {
 
 func TestDocumentLinkedResumeOwnershipAndSharePasswordLimit(t *testing.T) {
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
-	svc := NewService(uow.Noop{}, repo, &memVerRepo{}, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, &memVerRepo{}, stubHasher{}, confirmed)
 	ownerA := uuid.New()
 	ownerB := uuid.New()
 
@@ -384,7 +384,7 @@ func TestDocumentLinkedResumeOwnershipAndSharePasswordLimit(t *testing.T) {
 func TestCreateVersion_PrunesBeyondLimit(t *testing.T) {
 	repo := &memDocRepo{docs: make(map[uuid.UUID]domain.Document)}
 	vers := &memVerRepo{}
-	svc := NewService(uow.Noop{}, repo, vers, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, vers, stubHasher{}, confirmed)
 	uid := uuid.New()
 	doc, err := svc.Create(context.Background(), domain.NewDocumentParams{UserID: uid, Title: "CV"}, false)
 	if err != nil {
@@ -412,7 +412,7 @@ func TestCreateVersion_PrunesBeyondLimit(t *testing.T) {
 // What a guest deletes still takes up space.
 func TestGuestQuota_CountsTheTrash(t *testing.T) {
 	repo := &memDocRepo{docs: map[uuid.UUID]domain.Document{}}
-	svc := NewService(uow.Noop{}, repo, nil, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, nil, stubHasher{}, confirmed)
 	guest, gone := uuid.New(), time.Now()
 	trash := func(n int) {
 		for range n {
@@ -443,7 +443,7 @@ func TestDesignPatch_KeepsTheOtherSettings(t *testing.T) {
 		ID: id, UserID: user, TemplateID: "tech-minimal", Content: json.RawMessage(`{}`),
 		DesignConfig: json.RawMessage(`{"primaryColor":"#111111","sectionOrder":["skills"]}`),
 	}}}
-	svc := NewService(uow.Noop{}, repo, nil, stubHasher{})
+	svc := NewService(uow.Noop{}, repo, nil, stubHasher{}, confirmed)
 	updated, err := svc.Update(t.Context(), user, id, UpdateCommand{DesignPatch: json.RawMessage(`{"marginMm":12}`)})
 	if err != nil {
 		t.Fatal(err)

@@ -110,7 +110,7 @@ func (s *Service) startCode(ctx context.Context, c domain.Challenge) error {
 			return err
 		}
 		if !started {
-			return cooldownError(prev.SentAt.Add(domain.CodeCooldown).Sub(c.SentAt))
+			return cooldownError(prev.ResendAt().Sub(c.SentAt))
 		}
 		return nil
 	}
@@ -185,7 +185,7 @@ func (s *Service) cooldownLeft(ctx context.Context, userID uuid.UUID, p domain.C
 	if err != nil {
 		return 0, err
 	}
-	return c.SentAt.Add(domain.CodeCooldown).Sub(s.now().UTC()), nil
+	return c.ResendAt().Sub(s.now().UTC()), nil
 }
 
 // checkCode spends one attempt and compares. The attempt must survive a wrong
@@ -236,9 +236,9 @@ func (s *Service) checkCode(ctx context.Context, userID uuid.UUID, purpose domai
 // deadCodeError is nil while c can still be tried.
 func deadCodeError(c domain.Challenge, now time.Time) error {
 	switch {
-	case c.ConsumedAt != nil || !c.ExpiresAt.After(now):
+	case !c.Live(now):
 		return codeExpiredError()
-	case c.Attempts >= domain.MaxCodeAttempts:
+	case c.AttemptsLeft() == 0:
 		return errs.Validation("CODE_ATTEMPTS_EXCEEDED", "Too many wrong codes; ask for a new one")
 	}
 	return nil
@@ -257,6 +257,6 @@ func expiredIfMissing(err error) error {
 
 func wrongCodeError(c domain.Challenge) error {
 	err := errs.Validation("CODE_INVALID", "That code is not right")
-	err.Meta = map[string]any{"attemptsLeft": max(domain.MaxCodeAttempts-c.Attempts, 0)}
+	err.Meta = map[string]any{"attemptsLeft": c.AttemptsLeft()}
 	return err
 }

@@ -6,6 +6,8 @@
  */
 
 import type { AiAnswer, AiFailure } from '@/features/ai-credits';
+// The tests run this file in plain Node, which cannot load the components of the barrel.
+// eslint-disable-next-line boundaries/dependencies
 import { isTemplate } from '@/features/ai-credits/lib/ai-provider';
 import { resolveMigratedDocumentId } from '@/lib/workspace/document-moves';
 import { registerWorkspaceCleanupHook } from '@/lib/workspace/storage';

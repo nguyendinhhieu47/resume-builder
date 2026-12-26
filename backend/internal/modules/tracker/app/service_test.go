@@ -64,7 +64,7 @@ func (r *memAppRepo) TransferOwnership(_ context.Context, fromUserID, toUserID u
 
 func TestTrackerGuestQuota(t *testing.T) {
 	repo := &memAppRepo{apps: make(map[uuid.UUID]domain.JobApplication)}
-	svc := NewService(uow.Noop{}, repo)
+	svc := NewService(uow.Noop{}, repo, nil)
 	guestID := uuid.New()
 
 	for i := 0; i < domain.GuestMaxApplications; i++ {

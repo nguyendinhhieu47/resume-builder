@@ -35,7 +35,7 @@ func TestGetPublic_AnswersOnlyWithWhatAVisitorSees(t *testing.T) {
 		Content:      json.RawMessage(`{"personalInfo":{"fullName":"An"},"skills":[{"name":"Go"},{"name":"SECRET","hidden":true}]}`),
 		DesignConfig: json.RawMessage(`{"fontSize":11}`),
 		CreatedAt:    time.Now(), UpdatedAt: time.Now(),
-	}}, nil, nil))
+	}}, nil, nil, nil))
 
 	rec := httptest.NewRecorder()
 	h.GetPublic(rec, httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/public/an/cv", nil))

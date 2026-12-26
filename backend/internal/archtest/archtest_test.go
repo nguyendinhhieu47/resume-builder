@@ -1,4 +1,4 @@
-// Package archtest enforces the backend's package dependency rules (see backend/AGENTS.md §1).
+// Package archtest enforces the backend's package dependency rules (see backend/AGENTS.md NewService(Deps{UoW: 1}).
 package archtest
 
 import (
@@ -23,8 +23,11 @@ type listedPackage struct {
 }
 
 type pkg struct {
-	path    string
+	path string
+	// imports holds those of the tests too.
 	imports []string
+	// code holds only those of the shipped code: a test may set up what its layer must not know.
+	code []string
 }
 
 type violation struct {
@@ -73,7 +76,7 @@ func loadPackages(t *testing.T) (string, []pkg) {
 		}
 		imports := slices.Concat(lp.Imports, lp.TestImports, lp.XTestImports)
 		slices.Sort(imports)
-		pkgs = append(pkgs, pkg{path: lp.ImportPath, imports: slices.Compact(imports)})
+		pkgs = append(pkgs, pkg{path: lp.ImportPath, imports: slices.Compact(imports), code: lp.Imports})
 	}
 	if len(pkgs) == 0 || module == "" {
 		t.Fatalf("go list returned no packages (module %q): refusing to pass on an empty graph", module)
@@ -103,6 +106,18 @@ func moduleParts(path, modulesRoot string) (name, layer string, ok bool) {
 	}
 	return parts[0], layer, true
 }
+
+// inward lists, for each layer of a module, the layers of the same module its code may import.
+var inward = map[string][]string{
+	"domain":   {"domain"},
+	"contract": {"contract", "domain"},
+	"app":      {"app", "contract", "domain"},
+	"infra":    {"infra", "contract", "domain"},
+	"delivery": {"delivery", "app", "contract", "domain"},
+}
+
+// outside lists standard packages that reach the world around the process.
+var outside = []string{"os", "database/sql", "net/smtp"}
 
 func check(module string, pkgs []pkg) []violation {
 	internal := module + "/internal"
@@ -152,6 +167,31 @@ func check(module string, pkgs []pkg) []violation {
 			}
 		}
 	}
+	for _, p := range pkgs {
+		fromName, fromLayer, fromModule := moduleParts(p.path, modulesRoot)
+		if !fromModule {
+			continue
+		}
+		for _, imp := range p.code {
+			// Rule 6: only the composition root knows wiring.
+			if under(imp, wiring) {
+				out = append(out, violation{p.path, imp, 6})
+				continue
+			}
+			// Rule 7: inside a module dependencies point inwards.
+			toName, toLayer, toModule := moduleParts(imp, modulesRoot)
+			if allowed, known := inward[fromLayer]; known && toModule && toName == fromName && !slices.Contains(allowed, toLayer) {
+				out = append(out, violation{p.path, imp, 7})
+				continue
+			}
+			// Rule 8: domain and app reach files, processes and databases through ports.
+			if fromLayer == "domain" || fromLayer == "app" {
+				if slices.ContainsFunc(outside, func(std string) bool { return under(imp, std) }) {
+					out = append(out, violation{p.path, imp, 8})
+				}
+			}
+		}
+	}
 	return out
 }
 
@@ -169,14 +209,14 @@ func TestArchitectureRules(t *testing.T) {
 func TestCheck_DetectsEachRule(t *testing.T) {
 	const m = "example.com/app"
 	pkgs := []pkg{
-		{m + "/internal/platform/x", []string{m + "/internal/modules/a/app"}},
-		{m + "/internal/shared/y", []string{m + "/internal/wiring/z"}},
-		{m + "/internal/modules/a/app", []string{m + "/internal/modules/b/domain", m + "/internal/modules/b/contract"}},
-		{m + "/internal/modules/a/domain", []string{"net/http", "github.com/jackc/pgx/v5", m + "/internal/platform/httpx"}},
-		{m + "/internal/modules/a/contract", []string{m + "/internal/modules/a/domain", m + "/internal/shared/errs", "encoding/json", "github.com/google/uuid"}},
-		{m + "/internal/modules/a/delivery/http", []string{"net/http", m + "/internal/platform/httpx"}},
-		{m + "/internal/wiring/w", []string{m + "/internal/modules/a/infra"}},
-		{m + "/cmd/app", []string{m + "/internal/modules/b/infra"}},
+		{path: m + "/internal/platform/x", imports: []string{m + "/internal/modules/a/app"}},
+		{path: m + "/internal/shared/y", imports: []string{m + "/internal/wiring/z"}},
+		{path: m + "/internal/modules/a/app", imports: []string{m + "/internal/modules/b/domain", m + "/internal/modules/b/contract"}},
+		{path: m + "/internal/modules/a/domain", imports: []string{"net/http", "github.com/jackc/pgx/v5", m + "/internal/platform/httpx"}},
+		{path: m + "/internal/modules/a/contract", imports: []string{m + "/internal/modules/a/domain", m + "/internal/shared/errs", "encoding/json", "github.com/google/uuid"}},
+		{path: m + "/internal/modules/a/delivery/http", imports: []string{"net/http", m + "/internal/platform/httpx"}},
+		{path: m + "/internal/wiring/w", imports: []string{m + "/internal/modules/a/infra"}},
+		{path: m + "/cmd/app", imports: []string{m + "/internal/modules/b/infra"}},
 	}
 	got := check(m, pkgs)
 	want := []violation{
@@ -187,6 +227,33 @@ func TestCheck_DetectsEachRule(t *testing.T) {
 		{m + "/internal/modules/a/domain", "github.com/jackc/pgx/v5", 3},
 		{m + "/internal/modules/a/domain", m + "/internal/platform/httpx", 3},
 		{m + "/internal/modules/a/contract", "github.com/google/uuid", 4},
+	}
+	if !slices.Equal(got, want) {
+		t.Fatalf("violations mismatch\ngot:  %v\nwant: %v", got, want)
+	}
+}
+
+func TestCheck_DetectsEachCodeRule(t *testing.T) {
+	const m = "example.com/app"
+	const a = m + "/internal/modules/a"
+	pkgs := []pkg{
+		{path: a + "/app", code: []string{a + "/domain", a + "/infra", "net/url", "os"}},
+		{path: a + "/delivery/http", code: []string{a + "/app", a + "/infra", m + "/internal/wiring/app"}},
+		{path: a + "/domain", code: []string{a + "/app", "database/sql/driver"}},
+		{path: a + "/infra", code: []string{a + "/domain", a + "/delivery/http", "os"}},
+		{path: m + "/internal/wiring/app", code: []string{a + "/infra", "os"}},
+		// A test may use what its layer must not know.
+		{path: a + "/app", imports: []string{a + "/infra", "os"}},
+	}
+	got := check(m, pkgs)
+	want := []violation{
+		{a + "/app", a + "/infra", 7},
+		{a + "/app", "os", 8},
+		{a + "/delivery/http", a + "/infra", 7},
+		{a + "/delivery/http", m + "/internal/wiring/app", 6},
+		{a + "/domain", a + "/app", 7},
+		{a + "/domain", "database/sql/driver", 8},
+		{a + "/infra", a + "/delivery/http", 7},
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("violations mismatch\ngot:  %v\nwant: %v", got, want)

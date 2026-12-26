@@ -1,4 +1,5 @@
 import { apiClient } from '@/lib/api-client';
+import { DocumentAnswer } from '@/lib/workspace/answers';
 import {
   duplicateWorkspaceDocument,
   renameWorkspaceDocument,
@@ -17,7 +18,7 @@ import { sendSharing } from './sharing';
 /** A document as the server has it, for the `owner` of the list it is in. */
 export async function readServerDocument(listedId: string, owner: WorkOwner): Promise<StoredDocumentRecord> {
   const id = encodeURIComponent(await serverDocumentId(listedId, owner));
-  const doc = await apiClient<StoredDocumentRecord>(`/documents/${id}`, { cache: 'no-store' });
+  const doc = await apiClient(`/documents/${id}`, { schema: DocumentAnswer, cache: 'no-store' });
   checkAuthor(owner);
   return doc;
 }
@@ -43,7 +44,7 @@ export async function sendChange(id: string, change: StoredChange, owner: WorkOw
       // Not through the repository, which keeps a change to itself when the server does not answer.
       await sendSharing(change, {
         hasSession: hasActiveClientSession,
-        patch: (body) => apiClient<StoredDocumentRecord>(`/documents/${serverId}`, { method: 'PATCH', body }),
+        patch: (body) => apiClient(`/documents/${serverId}`, { schema: DocumentAnswer, method: 'PATCH', body }),
         mirror: (doc) => {
           if (owner.access() === 'open') mirrorServerDocument(doc);
         },

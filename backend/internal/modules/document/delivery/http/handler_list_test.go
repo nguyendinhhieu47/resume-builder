@@ -36,7 +36,7 @@ func TestList_SummaryViewOmitsContent(t *testing.T) {
 		full:    []domain.Document{{ID: id, UserID: uid, Title: "CV", Content: json.RawMessage(`{"a":1}`), DesignConfig: json.RawMessage(`{"b":2}`)}},
 		summary: []domain.Document{{ID: id, UserID: uid, Title: "CV"}},
 	}
-	h := NewHandler(app.NewService(uow.Noop{}, repo, nil, nil))
+	h := NewHandler(app.NewService(uow.Noop{}, repo, nil, nil, nil))
 
 	call := func(url string) map[string]any {
 		req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, url, nil)

@@ -14,7 +14,7 @@ func newRefreshFixture(t *testing.T) (*Service, *memTokenRepo, *recordingUoW, Au
 	users := newMemUserRepo()
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 	uow := &recordingUoW{}
-	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+	svc := NewService(Deps{UoW: uow, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 	session, err := svc.Register(context.Background(), RegisterCommand{
 		Name:     "Alex Mercer",
 		Email:    "alex@example.com",

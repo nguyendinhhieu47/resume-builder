@@ -170,14 +170,20 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 	rateStore := ratelimit.NewPGStore(pool)
 
 	// ── Application Services (DDD Use Cases) ─────────────────────────────────
-	identitySvc := idapp.NewService(txManager, userRepo, refreshTokenRepo, hasher, tokenIssuer, guestTransfer).
+	identitySvc := idapp.NewService(idapp.Deps{
+		UoW:       txManager,
+		Users:     userRepo,
+		Tokens:    refreshTokenRepo,
+		Hasher:    hasher,
+		Issuer:    tokenIssuer,
+		GuestData: guestTransfer,
+		Agents:    agentTokenRepo,
+		Usernames: idinfra.NewPostgresUsernameRepo(pool),
+		Responses: idemStore,
+	}).
 		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)).
-		WithDailyCodeLimit(idinfra.NewCodeCounter(rateStore), cfg.EmailDailyCodeLimit).
-		WithAgentAccess(agentTokenRepo).
-		WithUsernames(idinfra.NewPostgresUsernameRepo(pool)).
-		WithStoredResponses(idemStore)
-	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher).
-		WithEmailConfirmation(identitySvc)
+		WithDailyCodeLimit(idinfra.NewCodeCounter(rateStore), cfg.EmailDailyCodeLimit)
+	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher, identitySvc)
 	trackerSvc := trackerapp.NewService(txManager, appRepo, docOwnerCheck)
 	agentSvc := agentapp.NewService(txManager, agentTokenRepo, agentAuditRepo, docOwnerCheck)
 	// Decided once: ai calls this model, and billing writes it down.
@@ -188,33 +194,13 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 	if ezcvErr != nil {
 		logger.Error("EzCV AI is off: its model is too expensive for the cost limit of a request", "err", ezcvErr)
 	}
-	if ezcvAI.Configured() && cfg.GeminiAPIKey == "" {
-		logger.Warn("EzCV AI runs on OpenAI, because only OPENAI_API_KEY is set, but the texts of the site tell people that their CV goes to Google Gemini: set GEMINI_API_KEY or change those texts")
-	}
-	if cfg.EzCVAIUnlimited && (cfg.PaymentConfigured() || strings.EqualFold(cfg.AppEnv, "production")) {
-		logger.Warn("EZCV_AI_UNLIMITED=true: everyone can use EzCV AI on your key without credits, guests included, and no credits are sold; it is meant for a private copy")
-	}
-	if ezcvAI.Configured() {
-		// Too small for one request, so that none is ever started.
-		if config.MicroUSD(cfg.EzCVAITotalBudgetUSD) < billingdomain.ReserveMicros {
-			logger.Warn("EZCV_AI_TOTAL_BUDGET_USD is below 0.02 USD, the most one request may cost: EzCV AI is off")
-		}
-		if config.MicroUSD(cfg.EzCVAITrialBudgetUSD) < billingdomain.ReserveMicros {
-			logger.Warn("EZCV_AI_TRIAL_BUDGET_USD is below 0.02 USD, the most one request may cost: free credits cannot be used")
-		}
-	}
 	ownerMail := billingmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)
 	// An interface, so that it is nil without a token.
 	var transferList billingdomain.TransferList
 	if cfg.SePayAPIToken != "" {
 		transferList = sepay.NewClient(cfg.SePayAPIToken)
 	}
-	if cfg.PaymentConfigured() && (!ezcvAI.Configured() || !ownerMail.Enabled()) {
-		logger.Warn("credits are not on sale although payments are set up: that also needs an AI key, email (EMAIL_DRIVER, EMAIL_FROM) and SUPPORT_EMAIL")
-	}
-	if cfg.PaymentConfigured() && cfg.PaymentNeedsSEVQR() {
-		logger.Warn("PAYMENT_BANK is VietinBank: it reports a transfer to SePay only when the text holds SEVQR, which EzCV does not add, so payments would not be seen")
-	}
+	warnAboutSettings(logger, cfg, ezcvAI.Configured(), ownerMail.Enabled())
 	aiRequestRepo := billinginfra.NewPostgresRequestRepo(pool)
 	billingSvc := billingapp.NewService(billingapp.Deps{
 		UoW:       txManager,
@@ -246,38 +232,10 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 	aiSvc.SetLogger(logger)
 
 	// ── HTTP & MCP Transport Handlers ────────────────────────────────────────
-	aiLimiters := aihttp.Limiters{
-		Store:  rateStore,
-		Assist: ratelimit.Policy{Name: "ai_assist", Limit: 30, Window: time.Minute},
-		Chat:   ratelimit.Policy{Name: "ai_chat", Limit: 15, Window: time.Minute},
-	}
+	aiLimiters := aiLimits(rateStore)
 
-	identityHandler := idhttp.NewHandler(identitySvc, cfg.JWTSecret, checkSessions, idhttp.RateLimiters{
-		Store:   rateStore,
-		Guest:   ratelimit.Policy{Name: "guest", Limit: 5, Window: time.Hour},
-		LoginIP: ratelimit.Policy{Name: "login_ip", Limit: 10, Window: 15 * time.Minute},
-		// Far above login_ip: against guessing from many addresses, while one
-		// address alone cannot lock somebody out of their account.
-		LoginEmail: ratelimit.Policy{Name: "login_email", Limit: 60, Window: 15 * time.Minute},
-		RegisterIP: ratelimit.Policy{Name: "register_ip", Limit: 5, Window: 15 * time.Minute},
-		RefreshIP:  ratelimit.Policy{Name: "refresh_ip", Limit: 30, Window: 15 * time.Minute},
-
-		EmailIP:         ratelimit.Policy{Name: "email_ip", Limit: 10, Window: time.Hour},
-		EmailBudgetIP:   ratelimit.Policy{Name: "email_budget_ip", Limit: max(3, cfg.EmailDailyCodeLimit/4), Window: 24 * time.Hour},
-		EmailVerifyHour: ratelimit.Policy{Name: "email_verify_hour", Limit: 5, Window: time.Hour},
-		EmailVerifyDay:  ratelimit.Policy{Name: "email_verify_day", Limit: 10, Window: 24 * time.Hour},
-		EmailResetHour:  ratelimit.Policy{Name: "email_reset_hour", Limit: 3, Window: time.Hour},
-		EmailResetDay:   ratelimit.Policy{Name: "email_reset_day", Limit: 5, Window: 24 * time.Hour},
-		EmailResetAll:   ratelimit.Policy{Name: "email_reset_all", Limit: 15, Window: 24 * time.Hour},
-		EmailCodeIP:     ratelimit.Policy{Name: "email_code_ip", Limit: 30, Window: 15 * time.Minute},
-
-		CurrentPassword: ratelimit.Policy{Name: "current_password", Limit: 10, Window: 15 * time.Minute},
-	}).WithFreshSessionCheck(loadSessions)
-	documentHandler := dochttp.NewHandler(documentSvc, dochttp.PublicLimiters{
-		Store:         rateStore,
-		Read:          ratelimit.Policy{Name: "public_read", Limit: 60, Window: time.Minute},
-		SharePassword: ratelimit.Policy{Name: "share_password", Limit: 10, Window: 15 * time.Minute},
-	})
+	identityHandler := idhttp.NewHandler(identitySvc, cfg.JWTSecret, checkSessions, identityLimits(rateStore, cfg.EmailDailyCodeLimit)).WithFreshSessionCheck(loadSessions)
+	documentHandler := dochttp.NewHandler(documentSvc, publicLimits(rateStore))
 	trackerHandler := trackerhttp.NewHandler(trackerSvc)
 	agentHandler := agenthttp.NewHandler(agentSvc)
 	aiHandler := aihttp.NewHandler(aiSvc)
@@ -423,12 +381,7 @@ func (a guestTransferAdapter) TransferOwnership(ctx context.Context, fromUserID,
 	if err := a.apps.TransferOwnership(ctx, fromUserID, toUserID); err != nil {
 		return err
 	}
-	if a.revokeAgent != nil {
-		if err := a.revokeAgent(ctx, fromUserID); err != nil {
-			return err
-		}
-	}
-	return nil
+	return a.revokeAgent(ctx, fromUserID)
 }
 
 type docOwnerCheckerAdapter struct {

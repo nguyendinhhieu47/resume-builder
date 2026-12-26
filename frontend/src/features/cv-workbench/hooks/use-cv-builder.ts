@@ -13,17 +13,6 @@ import type {
   CvDetail,
   DesignConfig,
   CvVersionSnapshot,
-  ExperienceEntry,
-  EducationEntry,
-  ProjectEntry,
-  Skill,
-  LanguageEntry,
-  CertificationEntry,
-  ProfileEntry,
-  AwardEntry,
-  InterestEntry,
-  VolunteerEntry,
-  ReferenceEntry,
   IndustryPresetId,
   ResumeSectionOrderKey,
 } from '@/contracts/cv.contract';
@@ -33,8 +22,6 @@ import {
   normalizeLegacyPersonalLinks,
 } from '@/lib/resume-presets';
 import { SAMPLE_CV_DATA } from '../lib/sample-data';
-import { newEntry } from '../lib/new-entry';
-import { patchSkillGroup } from '../lib/skill-group';
 import type { SaveErrorKind, SaveStatus } from '../lib/save-outcome';
 import type { EditorSelection, ListSectionId } from '../lib/editor-selection';
 import type { HighlightSectionId } from '../lib/inline-field-binding';
@@ -58,14 +45,8 @@ import {
   createInitialHistoryState,
   cvHistoryReducer,
 } from '../lib/cv-history-reducer';
-import {
-  appendSectionItem,
-  patchSectionItemById,
-  prependSectionItem,
-  removeSectionItemById,
-  setPersonalInfoField,
-  toggleSectionItemHiddenById,
-} from '../lib/cv-collection-mutators';
+import { setPersonalInfoField } from '../lib/cv-collection-mutators';
+import { cvEntryActions, type CvEntryActions } from '../lib/cv-entry-actions';
 
 export type { BuilderViewMode, WorkbenchUrlParams } from '../lib/workbench-url-state';
 export type { PendingRemoteUpdate, RemoteAgentNotice } from './use-remote-updates';
@@ -76,7 +57,7 @@ export interface PendingAiPrompt {
   autoSend: boolean;
 }
 
-export interface UseCvBuilderReturn {
+export interface UseCvBuilderReturn extends CvEntryActions {
   documentId?: string;
   /** Who has the CV open. */
   getOwner: () => WorkOwner;
@@ -181,62 +162,6 @@ export interface UseCvBuilderReturn {
 
   updatePersonalInfo: (field: string, value: string) => void;
   updateSummary: (summary: string) => void;
-
-  addProfile: (network?: string) => void;
-  updateProfile: (id: string, updates: Partial<ProfileEntry>) => void;
-  removeProfile: (id: string) => void;
-  toggleProfileVisibility: (id: string) => void;
-
-  addExperience: () => void;
-  updateExperience: (id: string, updates: Partial<ExperienceEntry>) => void;
-  removeExperience: (id: string) => void;
-  toggleExperienceVisibility: (id: string) => void;
-
-  addEducation: () => void;
-  updateEducation: (id: string, updates: Partial<EducationEntry>) => void;
-  removeEducation: (id: string) => void;
-  toggleEducationVisibility: (id: string) => void;
-
-  addProject: () => void;
-  updateProject: (id: string, updates: Partial<ProjectEntry>) => void;
-  removeProject: (id: string) => void;
-  toggleProjectVisibility: (id: string) => void;
-
-  addSkill: () => void;
-  /** `entryId` as in `skillEntryId`: it finds a group that has no id, too. */
-  patchSkill: (entryId: string, change: (group: Skill) => Partial<Skill>) => void;
-  removeSkill: (nameOrId: string) => void;
-  toggleSkillVisibility: (nameOrId: string) => void;
-
-  addLanguage: () => void;
-  updateLanguage: (id: string, updates: Partial<LanguageEntry>) => void;
-  removeLanguage: (id: string) => void;
-  toggleLanguageVisibility: (id: string) => void;
-
-  addCertification: () => void;
-  updateCertification: (id: string, updates: Partial<CertificationEntry>) => void;
-  removeCertification: (id: string) => void;
-  toggleCertificationVisibility: (id: string) => void;
-
-  addAward: () => void;
-  updateAward: (id: string, updates: Partial<AwardEntry>) => void;
-  removeAward: (id: string) => void;
-  toggleAwardVisibility: (id: string) => void;
-
-  addInterest: () => void;
-  updateInterest: (id: string, updates: Partial<InterestEntry>) => void;
-  removeInterest: (id: string) => void;
-  toggleInterestVisibility: (id: string) => void;
-
-  addVolunteer: () => void;
-  updateVolunteer: (id: string, updates: Partial<VolunteerEntry>) => void;
-  removeVolunteer: (id: string) => void;
-  toggleVolunteerVisibility: (id: string) => void;
-
-  addReference: () => void;
-  updateReference: (id: string, updates: Partial<ReferenceEntry>) => void;
-  removeReference: (id: string) => void;
-  toggleReferenceVisibility: (id: string) => void;
 
   setTemplate: (templateId: string) => void;
 }
@@ -547,233 +472,8 @@ export function useCvBuilder(
     }));
   }, []);
 
-  const addExperience = useCallback(() => setCv((prev) => prependSectionItem(prev, 'experience', newEntry.experience())), []);
-  const updateExperience = useCallback(
-    (id: string, updates: Partial<ExperienceEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'experience', id, updates)),
-    []
-  );
-  const removeExperience = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'experience', id)),
-    []
-  );
-  const toggleExperienceVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'experience', id)),
-    []
-  );
-
-  const addEducation = useCallback(() => setCv((prev) => prependSectionItem(prev, 'education', newEntry.education())), []);
-  const updateEducation = useCallback(
-    (id: string, updates: Partial<EducationEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'education', id, updates)),
-    []
-  );
-  const removeEducation = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'education', id)),
-    []
-  );
-  const toggleEducationVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'education', id)),
-    []
-  );
-
-  const addProject = useCallback(() => setCv((prev) => prependSectionItem(prev, 'projects', newEntry.projects())), []);
-  const updateProject = useCallback(
-    (id: string, updates: Partial<ProjectEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'projects', id, updates)),
-    []
-  );
-  const removeProject = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'projects', id)),
-    []
-  );
-  const toggleProjectVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'projects', id)),
-    []
-  );
-
-  const addSkill = useCallback(() => setCv((prev) => appendSectionItem(prev, 'skills', newEntry.skills())), []);
-  const patchSkill = useCallback(
-    (entryId: string, change: (group: Skill) => Partial<Skill>) =>
-      setCv((prev) => patchSkillGroup(prev, entryId, change)),
-    []
-  );
-  const removeSkill = useCallback((nameOrId: string) => {
-    setCv((prev) => ({
-      ...prev,
-      content: {
-        ...prev.content,
-        skills: prev.content.skills.filter(
-          (item, idx) => item.id !== nameOrId && item.name !== nameOrId && `skill-${idx}` !== nameOrId
-        ),
-      },
-    }));
-  }, []);
-  const toggleSkillVisibility = useCallback((nameOrId: string) => {
-    setCv((prev) => ({
-      ...prev,
-      content: {
-        ...prev.content,
-        skills: prev.content.skills.map((item, idx) =>
-          item.id === nameOrId || item.name === nameOrId || `skill-${idx}` === nameOrId
-            ? { ...item, hidden: !item.hidden }
-            : item
-        ),
-      },
-    }));
-  }, []);
-
-  const addLanguage = useCallback(() => setCv((prev) => appendSectionItem(prev, 'languages', newEntry.languages())), []);
-  const updateLanguage = useCallback(
-    (id: string, updates: Partial<LanguageEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'languages', id, updates)),
-    []
-  );
-  const removeLanguage = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'languages', id)),
-    []
-  );
-  const toggleLanguageVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'languages', id)),
-    []
-  );
-
-  const addCertification = useCallback(() => setCv((prev) => appendSectionItem(prev, 'certifications', newEntry.certifications())), []);
-  const updateCertification = useCallback(
-    (id: string, updates: Partial<CertificationEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'certifications', id, updates)),
-    []
-  );
-  const removeCertification = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'certifications', id)),
-    []
-  );
-  const toggleCertificationVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'certifications', id)),
-    []
-  );
-
-  const addProfile = useCallback((network = 'LinkedIn') => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'profiles', {
-        id: crypto.randomUUID(),
-        network,
-        username: '',
-        url: '',
-        hidden: false,
-      })
-    );
-  }, []);
-  const updateProfile = useCallback(
-    (id: string, updates: Partial<ProfileEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'profiles', id, updates)),
-    []
-  );
-  const removeProfile = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'profiles', id)),
-    []
-  );
-  const toggleProfileVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'profiles', id)),
-    []
-  );
-
-  const addAward = useCallback(() => setCv((prev) => appendSectionItem(prev, 'awards', newEntry.awards())), []);
-  const updateAward = useCallback(
-    (id: string, updates: Partial<AwardEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'awards', id, updates)),
-    []
-  );
-  const removeAward = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'awards', id)),
-    []
-  );
-  const toggleAwardVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'awards', id)),
-    []
-  );
-
-  const addInterest = useCallback(() => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'interests', {
-        id: crypto.randomUUID(),
-        name: '',
-        keywords: [],
-        hidden: false,
-      })
-    );
-  }, []);
-  const updateInterest = useCallback(
-    (id: string, updates: Partial<InterestEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'interests', id, updates)),
-    []
-  );
-  const removeInterest = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'interests', id)),
-    []
-  );
-  const toggleInterestVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'interests', id)),
-    []
-  );
-
-  const addVolunteer = useCallback(() => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'volunteer', {
-        id: crypto.randomUUID(),
-        organization: '',
-        position: '',
-        location: '',
-        startDate: '',
-        endDate: null,
-        isCurrentRole: false,
-        url: '',
-        highlights: [''],
-        hidden: false,
-      })
-    );
-  }, []);
-  const updateVolunteer = useCallback(
-    (id: string, updates: Partial<VolunteerEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'volunteer', id, updates)),
-    []
-  );
-  const removeVolunteer = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'volunteer', id)),
-    []
-  );
-  const toggleVolunteerVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'volunteer', id)),
-    []
-  );
-
-  const addReference = useCallback(() => {
-    setCv((prev) =>
-      appendSectionItem(prev, 'references', {
-        id: crypto.randomUUID(),
-        name: '',
-        position: '',
-        company: '',
-        email: '',
-        phone: '',
-        description: '',
-        hidden: false,
-      })
-    );
-  }, []);
-  const updateReference = useCallback(
-    (id: string, updates: Partial<ReferenceEntry>) =>
-      setCv((prev) => patchSectionItemById(prev, 'references', id, updates)),
-    []
-  );
-  const removeReference = useCallback(
-    (id: string) => setCv((prev) => removeSectionItemById(prev, 'references', id)),
-    []
-  );
-  const toggleReferenceVisibility = useCallback(
-    (id: string) => setCv((prev) => toggleSectionItemHiddenById(prev, 'references', id)),
-    []
-  );
+  // `setCv` never changes, so neither do these.
+  const entryActions = useMemo(() => cvEntryActions(setCv), []);
 
   const setTemplate = useCallback((templateId: string) => {
     setCv((prev) => ({ ...prev, templateId }));
@@ -862,50 +562,7 @@ export function useCvBuilder(
     importCvData,
     updatePersonalInfo,
     updateSummary,
-    addProfile,
-    updateProfile,
-    removeProfile,
-    toggleProfileVisibility,
-    addExperience,
-    updateExperience,
-    removeExperience,
-    toggleExperienceVisibility,
-    addEducation,
-    updateEducation,
-    removeEducation,
-    toggleEducationVisibility,
-    addProject,
-    updateProject,
-    removeProject,
-    toggleProjectVisibility,
-    addSkill,
-    patchSkill,
-    removeSkill,
-    toggleSkillVisibility,
-    addLanguage,
-    updateLanguage,
-    removeLanguage,
-    toggleLanguageVisibility,
-    addCertification,
-    updateCertification,
-    removeCertification,
-    toggleCertificationVisibility,
-    addAward,
-    updateAward,
-    removeAward,
-    toggleAwardVisibility,
-    addInterest,
-    updateInterest,
-    removeInterest,
-    toggleInterestVisibility,
-    addVolunteer,
-    updateVolunteer,
-    removeVolunteer,
-    toggleVolunteerVisibility,
-    addReference,
-    updateReference,
-    removeReference,
-    toggleReferenceVisibility,
+    ...entryActions,
     setTemplate,
   };
 }

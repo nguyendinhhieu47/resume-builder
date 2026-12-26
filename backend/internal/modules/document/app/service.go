@@ -36,7 +36,7 @@ type Service struct {
 	docs     domain.DocumentRepository
 	versions domain.VersionRepository
 	hasher   domain.SharePasswordHasher
-	// confirmation is nil when publishing needs no confirmed email address.
+	// confirmation keeps users with an unconfirmed email address from publishing.
 	confirmation domain.EmailConfirmation
 }
 
@@ -45,20 +45,16 @@ func NewService(
 	docs domain.DocumentRepository,
 	versions domain.VersionRepository,
 	hasher domain.SharePasswordHasher,
+	confirmation domain.EmailConfirmation,
 ) *Service {
 	return &Service{
 		uow:      uow,
 		docs:     docs,
 		versions: versions,
 		hasher:   hasher,
-	}
-}
 
-// WithEmailConfirmation keeps users with an unconfirmed email address from
-// publishing.
-func (s *Service) WithEmailConfirmation(confirmation domain.EmailConfirmation) *Service {
-	s.confirmation = confirmation
-	return s
+		confirmation: confirmation,
+	}
 }
 
 // Every use case keyed by a user runs inside s.uow.WithinUserTransaction (reads
@@ -172,7 +168,7 @@ func (s *Service) UpdateWithSnapshot(ctx context.Context, userID, docID uuid.UUI
 	}
 
 	// Asked before the transaction; ApplyPatch decides against the locked row.
-	if s.confirmation != nil && cmd.IsPublic != nil && *cmd.IsPublic {
+	if cmd.IsPublic != nil && *cmd.IsPublic {
 		required, err := s.confirmation.EmailConfirmationRequired(ctx, userID)
 		if err != nil {
 			return domain.Document{}, nil, err

@@ -22,7 +22,7 @@ type revokerFunc func(context.Context, uuid.UUID) error
 func (f revokerFunc) RevokeAllByUser(ctx context.Context, id uuid.UUID) error { return f(ctx, id) }
 
 func emailService(h identitytest.Harness, mail *fakeNotifier) *Service {
-	return NewService(h.UoW, h.Users, h.Tokens, h.Hasher, h.Issuer).WithEmail(h.Challenges, h.Codes, mail)
+	return NewService(Deps{UoW: h.UoW, Users: h.Users, Tokens: h.Tokens, Hasher: h.Hasher, Issuer: h.Issuer, Usernames: h.Usernames, GuestData: noGuestWork{}, Agents: &stubRevoker{}}).WithEmail(h.Challenges, h.Codes, mail)
 }
 
 func errCode(err error) string {
@@ -132,12 +132,13 @@ func TestResetPassword_AllOrNothing(t *testing.T) {
 	h := identitytest.New(t)
 	mail := &fakeNotifier{}
 	fail := true
-	svc := emailService(h, mail).WithAgentAccess(revokerFunc(func(context.Context, uuid.UUID) error {
+	svc := emailService(h, mail)
+	svc.agents = revokerFunc(func(context.Context, uuid.UUID) error {
 		if fail {
 			return errors.New("agent store down")
 		}
 		return nil
-	}))
+	})
 	s, err := svc.Register(ctx, RegisterCommand{Name: "Alex Mercer", Email: "alex@example.com", Password: "old-password"})
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +204,7 @@ func TestLogin_OverlappingReset(t *testing.T) {
 	h.Hasher = comparedHasher{PasswordHasher: h.Hasher, once: &sync.Once{}, compared: compared}
 	svc := emailService(h, mail)
 	loggedIn := make(chan error, 1)
-	svc.WithAgentAccess(revokerFunc(func(context.Context, uuid.UUID) error {
+	svc.agents = revokerFunc(func(context.Context, uuid.UUID) error {
 		go func() {
 			_, err := svc.Login(ctx, LoginCommand{Email: "alex@example.com", Password: "old-password"})
 			loggedIn <- err
@@ -215,7 +216,7 @@ func TestLogin_OverlappingReset(t *testing.T) {
 		case <-time.After(30 * time.Second):
 			return errors.New("the login never compared the password")
 		}
-	}))
+	})
 	if _, err := svc.Register(ctx, RegisterCommand{Name: "Alex Mercer", Email: "alex@example.com", Password: "old-password"}); err != nil {
 		t.Fatal(err)
 	}

@@ -42,16 +42,12 @@ type Service struct {
 	nowFn    func() time.Time
 }
 
-func NewService(uow uow.UnitOfWork, tokens domain.TokenRepository, audits domain.AuditRepository, docOwner ...DocumentOwnerChecker) *Service {
-	var checker DocumentOwnerChecker
-	if len(docOwner) > 0 {
-		checker = docOwner[0]
-	}
+func NewService(uow uow.UnitOfWork, tokens domain.TokenRepository, audits domain.AuditRepository, docOwner DocumentOwnerChecker) *Service {
 	return &Service{
 		uow:      uow,
 		tokens:   tokens,
 		audits:   audits,
-		docOwner: checker,
+		docOwner: docOwner,
 		nowFn:    func() time.Time { return time.Now().UTC() },
 	}
 }
@@ -67,7 +63,7 @@ func (s *Service) CreatePairing(ctx context.Context, userID uuid.UUID, isGuest b
 		raw   string
 	)
 	err := s.uow.WithinUserTransaction(ctx, userID, func(txCtx context.Context) error {
-		if cmd.DocumentID != nil && *cmd.DocumentID != uuid.Nil && s.docOwner != nil {
+		if cmd.DocumentID != nil && *cmd.DocumentID != uuid.Nil {
 			owned, ownErr := s.docOwner.IsDocumentOwnedBy(txCtx, userID, *cmd.DocumentID)
 			if ownErr != nil {
 				return ownErr

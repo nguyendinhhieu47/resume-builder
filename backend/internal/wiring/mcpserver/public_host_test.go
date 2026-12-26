@@ -21,8 +21,8 @@ import (
 func TestMCPAnswersOnItsPublicHostInProduction(t *testing.T) {
 	const site = "https://ezcv.app"
 	srv := httptest.NewServer(NewHandler(Dependencies{
-		Docs:           docapp.NewService(uow.Noop{}, &stubDocRepo{}, &stubVerRepo{}, stubShareHasher{}),
-		Tracker:        trackerapp.NewService(uow.Noop{}, stubAppRepo{}),
+		Docs:           docapp.NewService(uow.Noop{}, &stubDocRepo{}, &stubVerRepo{}, stubShareHasher{}, allowAll{}),
+		Tracker:        trackerapp.NewService(uow.Noop{}, stubAppRepo{}, allowAll{}),
 		AI:             aiapp.NewService(stubAIGateway{}, aiapp.ProviderDefaults{}),
 		FrontendOrigin: site,
 		AllowedOrigins: []string{"https://www.ezcv.app/"},

@@ -34,7 +34,7 @@ func sessionExpired(err error) bool {
 func TestRestartSessions_ConcurrentRefresh(t *testing.T) {
 	ctx := context.Background()
 	h := identitytest.New(t)
-	svc := NewService(h.UoW, h.Users, h.Tokens, h.Hasher, h.Issuer)
+	svc := NewService(Deps{UoW: h.UoW, Users: h.Users, Tokens: h.Tokens, Hasher: h.Hasher, Issuer: h.Issuer, Usernames: h.Usernames, GuestData: noGuestWork{}})
 
 	current, err := svc.Register(ctx, RegisterCommand{
 		Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
@@ -122,7 +122,7 @@ func TestRestartSessions_ConcurrentRefresh(t *testing.T) {
 func TestRestartSessions_RefreshOfSurvivingTokenBeforeCommit(t *testing.T) {
 	ctx := context.Background()
 	h := identitytest.New(t)
-	svc := NewService(h.UoW, h.Users, h.Tokens, h.Hasher, h.Issuer)
+	svc := NewService(Deps{UoW: h.UoW, Users: h.Users, Tokens: h.Tokens, Hasher: h.Hasher, Issuer: h.Issuer, Usernames: h.Usernames, GuestData: noGuestWork{}})
 	session, err := svc.Register(ctx, RegisterCommand{
 		Name: "Alex Mercer", Email: "alex@example.com", Password: "super-secret-password",
 	})

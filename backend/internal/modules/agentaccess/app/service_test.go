@@ -133,7 +133,7 @@ func (r *memAuditRepo) ListByUserSince(_ context.Context, userID uuid.UUID, sinc
 func TestPairingGuestLimitsAndAuth(t *testing.T) {
 	repo := newMemAgentTokenRepo()
 	audits := &memAuditRepo{}
-	svc := NewService(uow.Noop{}, repo, audits)
+	svc := NewService(uow.Noop{}, repo, audits, ownsAll{})
 
 	guestID := uuid.New()
 	repo.isAnon[guestID] = true
@@ -180,7 +180,7 @@ func TestPairingGuestLimitsAndAuth(t *testing.T) {
 
 func TestAuthenticateToken_ThrottlesTouch(t *testing.T) {
 	repo := newMemAgentTokenRepo()
-	svc := NewService(uow.Noop{}, repo, &memAuditRepo{})
+	svc := NewService(uow.Noop{}, repo, &memAuditRepo{}, ownsAll{})
 	now := time.Now().UTC()
 	svc.nowFn = func() time.Time { return now }
 
@@ -217,10 +217,10 @@ func (failingTokens) GetByHashWithOwner(context.Context, string) (domain.AgentTo
 
 func TestAuthenticateToken_TellsAnOutageFromABadToken(t *testing.T) {
 	repo := newMemAgentTokenRepo()
-	if _, err := NewService(uow.Noop{}, repo, nil).AuthenticateToken(t.Context(), "ezcv_pat_unknown"); !errs.IsKind(err, errs.KindUnauthorized) {
+	if _, err := NewService(uow.Noop{}, repo, nil, nil).AuthenticateToken(t.Context(), "ezcv_pat_unknown"); !errs.IsKind(err, errs.KindUnauthorized) {
 		t.Errorf("unknown token: %v, want unauthorized", err)
 	}
-	if _, err := NewService(uow.Noop{}, failingTokens{repo}, nil).AuthenticateToken(t.Context(), "ezcv_pat_any"); !errs.IsKind(err, errs.KindInternal) {
+	if _, err := NewService(uow.Noop{}, failingTokens{repo}, nil, nil).AuthenticateToken(t.Context(), "ezcv_pat_any"); !errs.IsKind(err, errs.KindInternal) {
 		t.Errorf("database down: %v, want internal", err)
 	}
 }

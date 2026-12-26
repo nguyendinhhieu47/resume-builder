@@ -9,9 +9,12 @@ import type {
   CertificationEntry,
   EducationEntry,
   ExperienceEntry,
+  InterestEntry,
   LanguageEntry,
   ProjectEntry,
+  ReferenceEntry,
   Skill,
+  VolunteerEntry,
 } from '@/contracts/cv.contract';
 
 const blank = () => ({ id: crypto.randomUUID() as string, hidden: false });
@@ -30,4 +33,11 @@ export const newEntry = {
   languages: (): LanguageEntry => ({ ...blank(), language: '', fluency: 'professional', certification: '' }),
   certifications: (): CertificationEntry => ({ ...blank(), title: '', issuer: '', date: '', url: '', description: '' }),
   awards: (): AwardEntry => ({ ...blank(), title: '', awarder: '', date: '', url: '', description: '' }),
+  interests: (): InterestEntry => ({ ...blank(), name: '', keywords: [] }),
+  volunteer: (): VolunteerEntry => ({
+    ...blank(), organization: '', position: '', location: '', startDate: '', endDate: null, isCurrentRole: false, url: '', highlights: [''],
+  }),
+  references: (): ReferenceEntry => ({
+    ...blank(), name: '', position: '', company: '', email: '', phone: '', description: '',
+  }),
 };

@@ -122,7 +122,7 @@ func newEmailHandler(limiters RateLimiters) (*Handler, *mailbox) {
 func newEmailStack(limiters RateLimiters) (*Handler, *mailbox, *challenges) {
 	mail := &mailbox{}
 	repo := &challenges{sent: map[domain.ChallengePurpose]domain.Challenge{}}
-	svc := app.NewService(uow.Noop{}, oneUser{}, nil, plainHasher{}, nil).WithEmail(repo, codes{}, mail)
+	svc := app.NewService(app.Deps{UoW: uow.Noop{}, Users: oneUser{}, Hasher: plainHasher{}}).WithEmail(repo, codes{}, mail)
 	h := NewHandler(svc, secret, nil, limiters)
 	h.forgotMin, h.resetMin = 0, 0
 	return h, mail, repo

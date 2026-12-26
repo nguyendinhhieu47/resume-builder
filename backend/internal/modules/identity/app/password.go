@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
@@ -15,12 +16,6 @@ type ResetPasswordCommand struct {
 	Code        string
 	NewPassword string
 	Locale      string
-}
-
-// WithAgentAccess lets a password reset end the account's agent tokens.
-func (s *Service) WithAgentAccess(agents domain.AgentAccessRevoker) *Service {
-	s.agents = agents
-	return s
 }
 
 // ForgotPassword emails a reset code if the address has an account. The result
@@ -121,9 +116,6 @@ func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) e
 		}
 		if _, err := s.users.InvalidateSessions(txCtx, user.ID); err != nil {
 			return err
-		}
-		if s.agents == nil {
-			return nil
 		}
 		return s.agents.RevokeAllByUser(txCtx, user.ID)
 	})
@@ -237,8 +229,7 @@ func (s *Service) lockAccount(txCtx context.Context, userID uuid.UUID, checks ..
 // sessions ended by a parallel request cannot act any more.
 func sessionStillValid(tokenIssuedAt time.Time) func(domain.User) error {
 	return func(u domain.User) error {
-		// Token times have second precision, so the cutoff does too.
-		if u.SessionsValidAfter != nil && tokenIssuedAt.Before(u.SessionsValidAfter.Truncate(time.Second)) {
+		if u.SessionsValidAfter != nil && auth.EndedBefore(tokenIssuedAt, *u.SessionsValidAfter) {
 			return errSessionInvalid()
 		}
 		return nil

@@ -109,8 +109,8 @@ func TestService_TokenAuthStaysUnscoped(t *testing.T) {
 	ctx := context.Background()
 	repo := newMemAgentTokenRepo()
 	tx := &scopeUoW{}
-	svc := NewService(tx, repo, &memAuditRepo{})
-	issued, err := NewService(&scopeUoW{}, repo, &memAuditRepo{}).CreatePAT(ctx, uuid.New(), false, CreatePATCommand{Name: "Laptop"})
+	svc := NewService(tx, repo, &memAuditRepo{}, nil)
+	issued, err := NewService(&scopeUoW{}, repo, &memAuditRepo{}, nil).CreatePAT(ctx, uuid.New(), false, CreatePATCommand{Name: "Laptop"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -7,6 +7,7 @@
 
 import { ApiError, apiClient } from '@/lib/api-client';
 import { canonicalJson } from '@/lib/payload-fingerprint';
+import { DocumentAnswer, DocumentListAnswer } from './answers';
 import { findDocumentMove, recordDocumentMoves, resolveMigratedDocumentId, type DocumentMove } from './document-moves';
 import { getLocalDocuments, holdDocuments, saveLocalDocuments } from './local-documents';
 import { LOCAL_MIGRATED_KEY, moveDocumentScopedData } from './storage';
@@ -79,7 +80,8 @@ function bodyOf(doc: StoredDocumentRecord): NewDocumentBody {
 }
 
 export function postNewDocument(key: string, body: NewDocumentBody): Promise<StoredDocumentRecord> {
-  return apiClient<StoredDocumentRecord>('/documents', {
+  return apiClient('/documents', {
+    schema: DocumentAnswer,
     method: 'POST',
     headers: { 'Idempotency-Key': key },
     body,
@@ -99,7 +101,7 @@ function remember(id: string, create: { key: string; body?: NewDocumentBody }): 
  * answer was lost, and the key it would be asked for again with is another account's or too old.
  */
 async function findCreated(body: NewDocumentBody): Promise<StoredDocumentRecord | undefined> {
-  const { items } = await apiClient<{ items: StoredDocumentRecord[] }>('/documents', { cache: 'no-store' });
+  const { items } = await apiClient('/documents', { schema: DocumentListAnswer, cache: 'no-store' });
   const isIt = (doc: StoredDocumentRecord) => doc.slug === body.slug && doc.docType === body.docType;
   return items.find((doc) => isIt(doc) && isSameText({ ...body, title: body.title.trim() }, doc));
 }
@@ -181,7 +183,8 @@ async function send(id: string, owner: WorkOwner): Promise<DocumentMove | null> 
     const { title, ...texts } = textsOf(now);
     const patch = { ...texts, ...(title.trim() ? { title } : null), expectedUpdatedAt: record.updatedAt };
     try {
-      server = await apiClient<StoredDocumentRecord>(`/documents/${encodeURIComponent(record.id)}`, {
+      server = await apiClient(`/documents/${encodeURIComponent(record.id)}`, {
+        schema: DocumentAnswer,
         method: 'PATCH',
         body: patch,
       });

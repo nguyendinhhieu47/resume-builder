@@ -21,12 +21,8 @@ type Service struct {
 	docOwner DocumentOwnerChecker
 }
 
-func NewService(uow uow.UnitOfWork, repo domain.ApplicationRepository, docOwner ...DocumentOwnerChecker) *Service {
-	var checker DocumentOwnerChecker
-	if len(docOwner) > 0 {
-		checker = docOwner[0]
-	}
-	return &Service{uow: uow, repo: repo, docOwner: checker}
+func NewService(uow uow.UnitOfWork, repo domain.ApplicationRepository, docOwner DocumentOwnerChecker) *Service {
+	return &Service{uow: uow, repo: repo, docOwner: docOwner}
 }
 
 func (s *Service) List(ctx context.Context, userID uuid.UUID) ([]domain.JobApplication, error) {
@@ -36,7 +32,7 @@ func (s *Service) List(ctx context.Context, userID uuid.UUID) ([]domain.JobAppli
 }
 
 func (s *Service) verifyOwnedDocument(ctx context.Context, userID uuid.UUID, docID *uuid.UUID, label string) error {
-	if docID == nil || *docID == uuid.Nil || s.docOwner == nil {
+	if docID == nil || *docID == uuid.Nil {
 		return nil
 	}
 	owned, err := s.docOwner.IsDocumentOwnedBy(ctx, userID, *docID)

@@ -303,7 +303,7 @@ func TestRegisterAndRefreshAtomicRollback(t *testing.T) {
 	users := newMemUserRepo()
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 	uow := &recordingUoW{}
-	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+	svc := NewService(Deps{UoW: uow, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 
 	session, err := svc.Register(context.Background(), RegisterCommand{
 		Name:     "Alex Mercer",
@@ -345,7 +345,7 @@ func TestGuestStartAndInPlaceUpgrade(t *testing.T) {
 	users := newMemUserRepo()
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 	uow := &recordingUoW{}
-	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+	svc := NewService(Deps{UoW: uow, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 
 	guestSess, err := svc.StartGuest(context.Background())
 	if err != nil {
@@ -381,7 +381,7 @@ func TestLoginMergeAndDiscardGuest(t *testing.T) {
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 	uow := &recordingUoW{}
 	transfer := &stubTransfer{}
-	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{}, transfer)
+	svc := NewService(Deps{UoW: uow, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: transfer})
 
 	realSess, err := svc.Register(context.Background(), RegisterCommand{
 		Name:     "Real User",
@@ -433,7 +433,7 @@ func TestLogoutRevokesRefreshTokens(t *testing.T) {
 	users := newMemUserRepo()
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 	uow := &recordingUoW{}
-	svc := NewService(uow, users, tokens, stubHasher{}, &stubIssuer{})
+	svc := NewService(Deps{UoW: uow, Users: users, Tokens: tokens, Hasher: stubHasher{}, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 
 	sess, err := svc.Register(context.Background(), RegisterCommand{
 		Name:     "Logout User",
@@ -470,7 +470,7 @@ func TestLoginConstantTimeCompareAndPasswordByteLimit(t *testing.T) {
 	tokens := &memTokenRepo{tokens: make(map[string]uuid.UUID)}
 	uow := &recordingUoW{}
 	hasher := &countingHasher{}
-	svc := NewService(uow, users, tokens, hasher, &stubIssuer{})
+	svc := NewService(Deps{UoW: uow, Users: users, Tokens: tokens, Hasher: hasher, Issuer: &stubIssuer{}, Usernames: freeNames{}, GuestData: noGuestWork{}})
 
 	if _, err := svc.Login(context.Background(), LoginCommand{
 		Email:    "unknown@example.com",

@@ -2,6 +2,7 @@ import type { JobApplication, JobContact } from '@/contracts/job-tracker.contrac
 import { ApiError, apiClient } from '@/lib/api-client';
 import { beforeSessionEnds } from '@/lib/auth/end-session';
 import { ensureSession } from '@/lib/auth/ensure-session';
+import { ApplicationAnswer, ApplicationListAnswer } from './answers';
 import { resolveMigratedDocumentId } from './document-moves';
 import { sendNewApplications, type NewApplication } from './new-applications';
 import { isSampleApplication } from './seed-data';
@@ -172,7 +173,8 @@ export async function loadJobApplications(
 
   if (hasActiveClientSession()) {
     try {
-      const data = await apiClient<{ items: JobApplication[] }>('/applications', {
+      const data = await apiClient('/applications', {
+        schema: ApplicationListAnswer,
         cache: 'no-store',
       });
       if (Array.isArray(data.items) && owner.access() !== 'open') return { items: data.items, error };
@@ -220,7 +222,8 @@ export async function createJobApplication(
   const contacts = input.contacts ?? [];
 
   const send = async () => {
-    const created = await apiClient<JobApplication>('/applications', {
+    const created = await apiClient('/applications', {
+      schema: ApplicationAnswer,
       method: 'POST',
       headers: { 'Idempotency-Key': idempotencyKey },
       body: { ...withServerDocumentIds(input), contacts },
@@ -287,7 +290,8 @@ export async function updateJobApplicationItem(
   if (!hasActiveClientSession()) return null;
   try {
     return store(
-      await apiClient<JobApplication>(`/applications/${encodeURIComponent(id)}`, {
+      await apiClient(`/applications/${encodeURIComponent(id)}`, {
+        schema: ApplicationAnswer,
         method: 'PATCH',
         body: withServerDocumentIds(patch),
       })

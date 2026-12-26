@@ -59,7 +59,7 @@ func (s *Service) ResendEmailChange(ctx context.Context, userID uuid.UUID, local
 	if err != nil {
 		return expiredIfMissing(err)
 	}
-	if pending.ConsumedAt != nil || !pending.ExpiresAt.After(s.now().UTC()) {
+	if !pending.Live(s.now().UTC()) {
 		return codeExpiredError()
 	}
 	if err := s.addressFree(ctx, pending.Email); err != nil {

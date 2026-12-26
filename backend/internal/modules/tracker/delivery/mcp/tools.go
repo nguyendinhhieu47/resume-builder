@@ -10,6 +10,7 @@ import (
 	agentcontract "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/agentaccess/contract"
 	trackerapp "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/app"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/tracker/domain"
+	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/mcpx"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/auth"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
@@ -43,7 +44,7 @@ func Register(s *mcp.Server, deps Dependencies) {
 		Description: "List tracked job applications for the current user.",
 		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true},
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ listIn) (*mcp.CallToolResult, listOut, error) {
-		p, err := requireScope(ctx, agentcontract.ScopeAppsRead)
+		p, err := mcpx.RequireScope(ctx, agentcontract.ScopeAppsRead)
 		if err != nil {
 			return nil, listOut{}, err
 		}
@@ -73,7 +74,7 @@ func Register(s *mcp.Server, deps Dependencies) {
 		Name:        "create_application",
 		Description: "Add a job application to the EzCV job tracker.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in createIn) (*mcp.CallToolResult, ApplicationDTO, error) {
-		p, err := requireScope(ctx, agentcontract.ScopeAppsWrite)
+		p, err := mcpx.RequireScope(ctx, agentcontract.ScopeAppsWrite)
 		if err != nil {
 			return nil, ApplicationDTO{}, err
 		}
@@ -125,7 +126,7 @@ func Register(s *mcp.Server, deps Dependencies) {
 		if err != nil || appID == uuid.Nil {
 			return nil, ApplicationDTO{}, errs.Validation("INVALID_ID", "id must be a valid UUID")
 		}
-		p, err := requireScope(ctx, agentcontract.ScopeAppsWrite)
+		p, err := mcpx.RequireScope(ctx, agentcontract.ScopeAppsWrite)
 		if err != nil {
 			return nil, ApplicationDTO{}, err
 		}
@@ -157,30 +158,8 @@ func Register(s *mcp.Server, deps Dependencies) {
 	})
 }
 
-func requireScope(ctx context.Context, scope string) (auth.Principal, error) {
-	p, ok := auth.PrincipalFromContext(ctx)
-	if !ok || p.UserID == uuid.Nil {
-		return auth.Principal{}, errs.Unauthorized("AUTH_REQUIRED", "Authentication token is required for this tool")
-	}
-	if !auth.HasScope(ctx, scope) {
-		return auth.Principal{}, errs.Forbidden("INSUFFICIENT_SCOPE", "Token lacks required scope: "+scope, nil)
-	}
-	return p, nil
-}
-
 func recordAudit(ctx context.Context, agents agentcontract.AuditRecorder, p auth.Principal, req *mcp.CallToolRequest, toolName string, targetID *uuid.UUID, status string) {
-	if agents == nil {
-		return
-	}
-	client := p.ClientName
-	if req != nil && req.Session != nil {
-		if initParams := req.Session.InitializeParams(); initParams != nil && initParams.ClientInfo != nil && strings.TrimSpace(initParams.ClientInfo.Name) != "" {
-			client = strings.TrimSpace(initParams.ClientInfo.Name)
-		}
-	}
-	if client == "" {
-		client = "MCP Agent"
-	}
+	client := mcpx.ClientName(p, req)
 	agents.RecordAudit(ctx, agentcontract.AuditLog{
 		UserID:     p.UserID,
 		TokenID:    p.TokenID,
