@@ -66,10 +66,24 @@ func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 		*out = n
 	}
 
-	if d.Guests != nil {
-		step("guests", &rep.GuestsDeleted, func() (int64, error) {
-			return d.Guests.CleanupInactiveGuests(ctx, guestInactivity)
+	// All steps share one deadline. What people paid for comes first, and guests
+	// last: deleting them can take the longest and may as well go on next time.
+	if d.Credits != nil {
+		step("stale holds", &rep.StaleHoldsReturned, func() (int64, error) {
+			return d.Credits.ReleaseStale(ctx, now)
 		})
+		step("bank transfers", &rep.TransfersRecovered, func() (int64, error) {
+			n, err := d.Credits.Reconcile(ctx, now)
+			return int64(n), err
+		})
+		// After the transfers, since a recovered one may need a mail.
+		step("attention mails", &rep.AttentionMailsSent, func() (int64, error) {
+			n, err := d.Credits.NotifyAttention(ctx)
+			return int64(n), err
+		})
+		if err := d.Credits.AlertBudget(ctx, now); err != nil {
+			errList = append(errList, fmt.Errorf("budget alert: %w", err))
+		}
 	}
 	if d.RefreshTokens != nil {
 		step("refresh tokens", &rep.RefreshTokensDeleted, func() (int64, error) {
@@ -92,22 +106,10 @@ func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 			return d.EmailChallenges.DeleteExpired(ctx, now.Add(-windowRetention))
 		})
 	}
-	if d.Credits != nil {
-		step("stale holds", &rep.StaleHoldsReturned, func() (int64, error) {
-			return d.Credits.ReleaseStale(ctx, now)
+	if d.Guests != nil {
+		step("guests", &rep.GuestsDeleted, func() (int64, error) {
+			return d.Guests.CleanupInactiveGuests(ctx, guestInactivity)
 		})
-		step("bank transfers", &rep.TransfersRecovered, func() (int64, error) {
-			n, err := d.Credits.Reconcile(ctx, now)
-			return int64(n), err
-		})
-		// After the transfers, since a recovered one may need a mail.
-		step("attention mails", &rep.AttentionMailsSent, func() (int64, error) {
-			n, err := d.Credits.NotifyAttention(ctx)
-			return int64(n), err
-		})
-		if err := d.Credits.AlertBudget(ctx, now); err != nil {
-			errList = append(errList, fmt.Errorf("budget alert: %w", err))
-		}
 	}
 
 	return rep, errors.Join(errList...)

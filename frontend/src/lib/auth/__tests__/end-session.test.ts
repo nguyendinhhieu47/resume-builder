@@ -30,13 +30,13 @@ describe('endSession', () => {
       }),
     );
     await endSession();
-    assert.deepEqual(log, ['deleted', 'POST /api/auth/logout']);
+    assert.deepEqual(log, ['deleted', 'DELETE /api/auth/refresh']);
   });
 
   it('does not wait longer than the limit', async () => {
     remove.push(beforeSessionEnds(() => new Promise(() => {})));
     await endSession(20);
-    assert.deepEqual(log, ['POST /api/auth/logout']);
+    assert.deepEqual(log, ['DELETE /api/auth/refresh']);
   });
 
   it('signs out when a task fails, and still runs the others', async () => {
@@ -48,17 +48,27 @@ describe('endSession', () => {
       beforeSessionEnds(async () => void log.push('other')),
     );
     await endSession();
-    assert.deepEqual(log, ['other', 'POST /api/auth/logout']);
+    assert.deepEqual(log, ['other', 'DELETE /api/auth/refresh']);
   });
 
   it('forgets a task that was taken off', async () => {
     beforeSessionEnds(async () => void log.push('gone'))();
     await endSession();
-    assert.deepEqual(log, ['POST /api/auth/logout']);
+    assert.deepEqual(log, ['DELETE /api/auth/refresh']);
   });
 
   it('does not reject when the server cannot be reached', async () => {
     globalThis.fetch = () => Promise.reject(new TypeError('Failed to fetch'));
     await endSession();
+  });
+
+  it('gives up on a server that never answers', async () => {
+    let signal: AbortSignal | null | undefined;
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      signal = init?.signal;
+      return new Response('{}');
+    }) as typeof fetch;
+    await endSession();
+    assert.ok(signal instanceof AbortSignal);
   });
 });

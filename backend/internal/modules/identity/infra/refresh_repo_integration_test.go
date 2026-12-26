@@ -103,3 +103,61 @@ func TestDeleteExpired(t *testing.T) {
 		t.Fatalf("live token must survive: %v", err)
 	}
 }
+
+func TestRevokeAllByToken_EndsEverySessionOfItsUserOnly(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	users, tokens := NewPostgresUserRepo(pool), NewPostgresRefreshTokenRepo(pool)
+	now := time.Now().UTC()
+	save := func(hashes ...string) {
+		t.Helper()
+		user, err := users.Create(ctx, domain.NewAnonymousUser())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, hash := range hashes {
+			if err := tokens.Save(ctx, user.ID, uuid.New(), hash, now.Add(time.Hour)); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	save("mine-1", "mine-2")
+	save("theirs")
+	// A token that was already exchanged still ends the session.
+	if _, err := tokens.Consume(ctx, "mine-1", now); err != nil {
+		t.Fatal(err)
+	}
+	for i, want := range []bool{true, false} {
+		if ok, err := tokens.RevokeAllByToken(ctx, "mine-1"); err != nil || ok != want {
+			t.Fatalf("call %d = %v, %v; want %v", i, ok, err, want)
+		}
+	}
+	if _, err := tokens.Consume(ctx, "mine-2", now); !errs.IsKind(err, errs.KindNotFound) {
+		t.Errorf("the other session still works: %v", err)
+	}
+	if _, err := tokens.Consume(ctx, "theirs", now); err != nil {
+		t.Errorf("another user was signed out: %v", err)
+	}
+}
+
+func TestDeleteAnonymousInactive_GoesOnPastOneBatch(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	users := NewPostgresUserRepo(pool)
+	const stale = guestCleanupBatch + 5
+	if _, err := pool.Exec(ctx, `INSERT INTO users (email, username, password_hash, name, role, is_anonymous, last_seen_at)
+		SELECT 'g' || n || '@guest.invalid', 'guest-' || n, '', 'Guest', 'guest', TRUE, now() - interval '100 days'
+		FROM generate_series(1, $1::int) AS n`, stale); err != nil {
+		t.Fatal(err)
+	}
+	fresh, err := users.Create(ctx, domain.NewAnonymousUser())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := users.DeleteAnonymousInactive(ctx, time.Now().Add(-90*24*time.Hour)); err != nil || n != stale {
+		t.Fatalf("deleted %d, %v; want %d", n, err, stale)
+	}
+	if _, err := users.GetByID(ctx, fresh.ID); err != nil {
+		t.Errorf("an active guest is gone: %v", err)
+	}
+}

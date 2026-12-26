@@ -52,6 +52,18 @@ func (r *memDocRepo) CountActiveByUser(_ context.Context, userID uuid.UUID) (int
 	}
 	return c, nil
 }
+func (r *memDocRepo) CountByUser(_ context.Context, userID uuid.UUID) (active, stored int, err error) {
+	for _, d := range r.docs {
+		if d.UserID != userID {
+			continue
+		}
+		stored++
+		if d.DeletedAt == nil {
+			active++
+		}
+	}
+	return active, stored, nil
+}
 func (r *memDocRepo) GetLatestActiveResume(context.Context, uuid.UUID) (domain.Document, error) {
 	return domain.Document{}, errs.NotFound("NOT_FOUND", "none")
 }
@@ -394,5 +406,36 @@ func TestCreateVersion_PrunesBeyondLimit(t *testing.T) {
 	}
 	if len(vers.pruned) != 2 {
 		t.Fatalf("auto snapshot must prune too, prune calls = %d, want 2", len(vers.pruned))
+	}
+}
+
+// What a guest deletes still takes up space.
+func TestGuestQuota_CountsTheTrash(t *testing.T) {
+	repo := &memDocRepo{docs: map[uuid.UUID]domain.Document{}}
+	svc := NewService(uow.Noop{}, repo, nil, stubHasher{})
+	guest, gone := uuid.New(), time.Now()
+	trash := func(n int) {
+		for range n {
+			id := uuid.New()
+			repo.docs[id] = domain.Document{ID: id, UserID: guest, DeletedAt: &gone}
+		}
+	}
+	trash(GuestMaxStored - 1)
+	first, err := svc.Create(t.Context(), domain.NewDocumentParams{UserID: guest}, true)
+	if err != nil {
+		t.Fatalf("with room for one: %v", err)
+	}
+	_, createErr := svc.Create(t.Context(), domain.NewDocumentParams{UserID: guest}, true)
+	_, copyErr := svc.Duplicate(t.Context(), guest, first.ID, true)
+	for name, err := range map[string]error{"create": createErr, "duplicate": copyErr} {
+		if e, ok := errs.As(err); !ok || e.Code != "GUEST_QUOTA_EXCEEDED" {
+			t.Errorf("%s over the limit: %v", name, err)
+		}
+	}
+	if got, err := svc.BulkImport(t.Context(), guest, true, make([]domain.NewDocumentParams, 2)); err != nil || len(got) != 0 {
+		t.Errorf("import over the limit = %d, %v", len(got), err)
+	}
+	if _, err := svc.Create(t.Context(), domain.NewDocumentParams{UserID: guest}); err != nil {
+		t.Errorf("a registered user is limited: %v", err)
 	}
 }

@@ -33,7 +33,8 @@ sequenceDiagram
 - **Điểm cần biết**:
   - Nếu người dùng đăng nhập qua `/login` khi đang có bản nháp Guest, màn hình sẽ hỏi có giữ và gộp dữ liệu Guest hiện tại vào tài khoản hay không (dựa vào `GET /api/v1/auth/guest/summary`).
   - Access Token JWT có thời hạn ngắn **30 phút** (`iss: ezcv-api`, `aud: ezcv-web`, có `jti`), trong khi cookie `access_token` và `ezcv_user` giữ thời hạn theo phiên `refresh_token` khi bật Remember Me để `apiClient` tự động silent-refresh qua `POST /api/auth/refresh`.
-  - Mọi route bảo vệ và `/auth/{logout,me,guest/summary}` đều dùng `RequireAuthWithUserCheck`: nếu DB không còn `user_id` (stale session sau reset DB), API trả `401 SESSION_INVALID`, frontend tự động xóa phiên cũ và khởi tạo phiên mới thay vì lưu dữ liệu vào UUID ma cục bộ.
+  - Đăng xuất gọi `DELETE /api/auth/refresh`, vì cookie `refresh_token` chỉ được gửi tới đường dẫn đó; nhờ vậy phiên vẫn bị thu hồi khi access token đã hết hạn.
+  - Mọi route bảo vệ và `/auth/{me,guest/summary}` đều dùng `RequireAuthWithUserCheck`: nếu DB không còn `user_id` (stale session sau reset DB), API trả `401 SESSION_INVALID`, frontend tự động xóa phiên cũ và khởi tạo phiên mới thay vì lưu dữ liệu vào UUID ma cục bộ.
   - Các route BFF còn lại (`/api/auth/{guest,logout,refresh}`) và mọi request ghi dùng cookie tới `/api/v1/*` đều bị kiểm tra Origin (phải cùng host với request hoặc nằm trong `ALLOWED_ORIGINS`, middleware `OriginGuard` ở Go; request mang Bearer token được bỏ qua). Đăng nhập/đăng ký là Server Action gọi thẳng Go, có chống brute-force theo IP & email và kiểm tra bcrypt thời gian hằng số cho email không tồn tại.
 
 ---

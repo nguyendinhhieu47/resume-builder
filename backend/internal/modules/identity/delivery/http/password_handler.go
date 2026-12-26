@@ -55,7 +55,8 @@ func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	if err := h.service.EmailAvailable(); err != nil {
 		return err
 	}
-	if !l.EmailIP.Permit(ctx, l.Store, ratelimit.ClientIP(r)) {
+	ip := ratelimit.ClientIP(r)
+	if !l.EmailIP.Permit(ctx, l.Store, ip) {
 		return errEmailLimit()
 	}
 	var req ForgotPasswordRequest
@@ -66,7 +67,9 @@ func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) error {
 	// one is left for the service to refuse.
 	if email, err := domain.NormalizeEmail(req.Email); err == nil && !h.service.ResetCoolingDown(ctx, email) {
 		key := h.emailKey(email)
-		if !l.EmailResetHour.Permit(ctx, l.Store, key) || !l.EmailResetDay.Permit(ctx, l.Store, key) {
+		asked := key + "|" + ip
+		if !l.EmailResetHour.Permit(ctx, l.Store, asked) || !l.EmailResetDay.Permit(ctx, l.Store, asked) ||
+			!l.EmailResetAll.Permit(ctx, l.Store, key) {
 			// Answered like any other request: a 429 here would be a second answer.
 			slog.WarnContext(ctx, "password reset email limit reached", "traceId", httpx.TraceID(r))
 			return nil

@@ -436,7 +436,7 @@ describe('a delete that can still be undone when the page is hidden', () => {
     // A set: each "page" loaded by the tests above asks as well.
     assert.deepEqual([...new Set(calls.map((call) => `${call.method} ${call.url}`))], [
       'DELETE /api/v1/applications/s1',
-      'POST /api/auth/logout',
+      'DELETE /api/auth/refresh',
     ]);
   });
 });
@@ -447,15 +447,16 @@ describe('the end of the session', () => {
     storage.set(KEY, JSON.stringify([fromServer('s1')]));
     const log: string[] = [];
     answer = async (call) => {
-      if (call.method === 'DELETE') await settle();
-      log.push(call.method);
+      const isSignOut = call.url === '/api/auth/refresh';
+      if (!isSignOut) await settle();
+      log.push(isSignOut ? 'sign out' : call.method);
       return json({ success: true });
     };
     const deleting = repo.deleteJobApplicationItem('s1');
     await endSession();
     await deleting;
     // The other "pages" of these tests ask as well; signing out comes once, after them all.
-    assert.equal(log.indexOf('POST'), log.length - 1);
+    assert.equal(log.indexOf('sign out'), log.length - 1);
     assert.ok(log.length > 1);
   });
 });

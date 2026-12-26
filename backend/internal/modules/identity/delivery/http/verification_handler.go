@@ -78,7 +78,8 @@ func (h *Handler) permitVerifyEmail(ctx context.Context, ip string, uid uuid.UUI
 	l := h.limiters
 	return l.EmailIP.Permit(ctx, l.Store, ip) &&
 		l.EmailVerifyHour.Permit(ctx, l.Store, uid.String()) &&
-		l.EmailVerifyDay.Permit(ctx, l.Store, uid.String())
+		l.EmailVerifyDay.Permit(ctx, l.Store, uid.String()) &&
+		l.EmailBudgetIP.Permit(ctx, l.Store, ip)
 }
 
 func errEmailLimit() error {

@@ -43,3 +43,22 @@ func TestClientIP_UntrustedIgnoresHeaders(t *testing.T) {
 		t.Fatalf("expected 10.0.0.5, got %s", got)
 	}
 }
+
+func TestClientIP_CountsAnIPv6NetworkOnce(t *testing.T) {
+	key := func(remote string) string {
+		req := httptest.NewRequestWithContext(context.Background(), "GET", "/", nil)
+		req.RemoteAddr = remote
+		return ClientIP(req)
+	}
+	if a, b := key("[2001:db8:1:2::1]:443"), key("[2001:db8:1:2:ffff::9]:443"); a != b || a != "2001:db8:1:2::/64" {
+		t.Errorf("one network: %q and %q", a, b)
+	}
+	if key("[2001:db8:1:2::1]:443") == key("[2001:db8:1:3::1]:443") {
+		t.Error("two networks share a key")
+	}
+	for remote, want := range map[string]string{"203.0.113.10:443": "203.0.113.10", "[::ffff:203.0.113.10]:443": "203.0.113.10", "": "unknown"} {
+		if got := key(remote); got != want {
+			t.Errorf("%q = %q, want %q", remote, got, want)
+		}
+	}
+}

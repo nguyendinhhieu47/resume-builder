@@ -162,12 +162,25 @@ func (r *PostgresUserRepo) InvalidateSessions(ctx context.Context, userID uuid.U
 }
 
 func (r *PostgresUserRepo) DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error) {
-	rows, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteAnonymousInactiveUsers(ctx, before)
-	if err != nil {
-		return 0, errs.Internal("DB_CLEANUP_GUESTS", "Failed to delete inactive guest accounts", err)
+	var total int64
+	for {
+		n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteAnonymousInactiveUsers(ctx, sqlcgen.DeleteAnonymousInactiveUsersParams{
+			LastSeenAt: before,
+			Batch:      guestCleanupBatch,
+		})
+		if err != nil {
+			return total, errs.Internal("DB_CLEANUP_GUESTS", "Failed to delete inactive guest accounts", err)
+		}
+		total += n
+		if n == 0 {
+			return total, nil
+		}
 	}
-	return rows, nil
 }
+
+// guestCleanupBatch is small enough for one statement to finish well within a
+// maintenance run, so that a large backlog shrinks instead of rolling back.
+const guestCleanupBatch = 200
 
 func (r *PostgresUserRepo) MarkEmailVerified(ctx context.Context, userID uuid.UUID, email string, at time.Time) (bool, error) {
 	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).MarkUserEmailVerified(ctx, sqlcgen.MarkUserEmailVerifiedParams{
@@ -306,6 +319,14 @@ func (r *PostgresRefreshTokenRepo) DeleteExpired(ctx context.Context, now time.T
 		return 0, errs.Internal("DB_DELETE_EXPIRED_REFRESH_TOKENS", "Failed to delete expired refresh tokens", err)
 	}
 	return n, nil
+}
+
+func (r *PostgresRefreshTokenRepo) RevokeAllByToken(ctx context.Context, tokenHash string) (bool, error) {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).RevokeAllRefreshTokensByToken(ctx, tokenHash)
+	if err != nil {
+		return false, errs.Internal("DB_REVOKE_REFRESH_TOKENS", "Failed to revoke user refresh tokens", err)
+	}
+	return n > 0, nil
 }
 
 func (r *PostgresRefreshTokenRepo) RevokeAllByUser(ctx context.Context, userID uuid.UUID) error {

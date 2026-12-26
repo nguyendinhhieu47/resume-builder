@@ -6,7 +6,7 @@ Tài liệu này tóm tắt **18 bảng dữ liệu** trong PostgreSQL (7 bảng
 
 ## 1. Mô hình dữ liệu tổng quan (PostgreSQL)
 
-Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0010_ai_credits.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
+Schema được quản lý bằng goose migrations trong `backend/migrations/` (`0001_init.sql` đến `0011_refresh_token_user_index.sql`), áp bằng `ezcv migrate up` (backend chỉ tự áp khi `AUTO_MIGRATE=true`, xem `docs/05-dev-and-deploy.md`):
 
 ```mermaid
 erDiagram
@@ -117,7 +117,8 @@ Trạng thái của `bank_transactions`: `credited` (tự cộng), `attention` (
 | **Xác thực (`identity`)** | `POST /auth/guest` | Khởi tạo phiên Guest ẩn danh | Công khai (`5 req/giờ/IP`) |
 | | `POST /auth/register`, `POST /auth/login` | Đăng ký (`5/15m/IP`, pass <= 72B) / Đăng nhập (`10/15m/IP`, `8/15m/email`, timing-safe, hỗ trợ gộp Guest) | Công khai / Guest |
 | | `POST /auth/refresh` | Cấp lại access token ngắn hạn (`30 phút`) & xoay vòng refresh token (`30 req/15m/IP`) | Refresh token |
-| | `POST /auth/logout`, `GET /auth/me`, `GET /auth/guest/summary` | Đăng xuất (thu hồi refresh token), lấy thông tin user & đếm tài liệu Guest | JWT + DB User Check |
+| | `POST /auth/logout` | Đăng xuất: thu hồi mọi refresh token của người đó. Chỉ cần `refreshToken` trong body, nên vẫn chạy khi access token đã hết hạn | Refresh token, hoặc JWT + DB User Check |
+| | `GET /auth/me`, `GET /auth/guest/summary` | Lấy thông tin user & đếm tài liệu Guest | JWT + DB User Check |
 | **Tài khoản (`identity`)** | xem mục 2.B | Xác nhận email, quên mật khẩu, đổi hồ sơ, email, mật khẩu, xóa tài khoản | tùy endpoint |
 | **Tài liệu (`document`)** | `GET /cv/active` | Lấy CV đang hoạt động gần nhất | JWT + DB User Check |
 | | `GET`, `POST /documents`, `POST /documents/import` | Liệt kê (còn hiệu lực hoặc Trash), tạo mới (kiểm tra sở hữu `linkedResumeId`), import JSON | JWT + DB User Check |
@@ -185,8 +186,11 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | Việc | Hạn mức |
 | :--- | :--- |
 | Email xác nhận và đổi email | 5 mỗi giờ, 10 mỗi ngày cho mỗi tài khoản |
-| Email đặt lại mật khẩu | 3 mỗi giờ, 10 mỗi ngày cho mỗi địa chỉ (vượt thì vẫn trả `202`, không gửi) |
+| Email đặt lại mật khẩu | 3 mỗi giờ, 5 mỗi ngày cho mỗi cặp địa chỉ email + IP, và 15 mỗi ngày cho mỗi địa chỉ email (vượt thì vẫn trả `202`, không gửi). Tính theo cặp để một người không dùng hết lượt của người khác |
+| Đăng nhập | 10 lần / 15 phút / IP, và 60 lần / 15 phút cho mỗi địa chỉ email. Mức theo email cao hơn hẳn để một IP không khóa được tài khoản người khác |
 | Mọi yêu cầu gửi email | 10 mỗi giờ cho mỗi IP; **mỗi lần bấm "quên mật khẩu" đều tính**. Email gửi lúc đăng ký không tính vào đây (đăng ký đã giới hạn 5 lần / 15 phút / IP) |
+| Phần của một IP trong hạn mức email cả hệ thống | 1/4 `EMAIL_DAILY_CODE_LIMIT` mỗi ngày (mặc định 20, ít nhất 3), gồm cả email lúc đăng ký. Hết thì đăng ký vẫn thành công với `verificationSent: false` |
+| MCP | 60 mỗi phút cho mỗi PAT, 30 cho mỗi pairing token, 20 cho mỗi IP khi không có token, và 120 cho mỗi người cộng mọi token |
 | Email chứa mã của cả hệ thống | `EMAIL_DAILY_CODE_LIMIT` mỗi ngày (mặc định 80), đếm chung cho đăng ký, xác nhận và đổi email; gửi lỗi cũng tính. Hết thì đăng ký vẫn thành công với `verificationSent: false`. Mã đặt lại mật khẩu và email báo không tính và không bao giờ bị chặn ở đây |
 | Thử mã | 30 lần / 15 phút / IP, và 5 lần sai cho mỗi mã |
 | Kiểm tra mật khẩu hiện tại | 10 lần / 15 phút / tài khoản (chung cho đổi email, đổi mật khẩu, xóa) |
@@ -260,6 +264,6 @@ Endpoint `/mcp` chạy chuẩn Streamable HTTP (cần header Bearer token cho th
 - **JWT & Edge/Server Verification**: Backend phát hành access token **30 phút** (`HS256`, `iss: ezcv-api`, `aud: ezcv-web`, có `jti`). Cả Go middleware, Next.js Edge Proxy (`proxy.ts`) và `dal.ts` đều xác thực chữ ký và đầy đủ claims thay vì tin cookie `ezcv_user`.
 - **Cắt phiên**: token cấp trước `users.sessions_valid_after` bị từ chối ở `/api/v1` và `/mcp` (cache kiểm tra phiên tối đa 30 giây mỗi instance; endpoint đổi tài khoản và tạo token không dùng cache).
 - **Chống CSRF**: Request ghi (`POST/PUT/PATCH/DELETE`) tới `/api/v1/*` xác thực bằng cookie bị Go từ chối nếu `Origin` (hoặc `Referer`) không cùng host với chính request (`X-Forwarded-Host` khi `TRUST_PROXY_HEADERS=true`, ngược lại `Host`) và không nằm trong `ALLOWED_ORIGINS`; route `/api/auth/*` kiểm tra same-origin phía Next.
-- **Trusted Proxy IP & Bounded Rate Limiting**: Middleware `TrustedRealIP` chỉ tin header forwarding khi `TRUST_PROXY_HEADERS=true` (bật trên Vercel cho cả backend và frontend: server Next.js chuyển `X-Real-IP` của người dùng sang Go trên các lời gọi server-side). Bộ đếm rate limit lưu trong Postgres nên dùng chung giữa các instance serverless. Bộ đếm theo email lưu HMAC của địa chỉ (khóa suy ra từ `JWT_SECRET`), không lưu địa chỉ.
+- **Trusted Proxy IP & Bounded Rate Limiting**: Middleware `TrustedRealIP` chỉ tin header forwarding khi `TRUST_PROXY_HEADERS=true` (bật trên Vercel cho cả backend và frontend: server Next.js chuyển `X-Real-IP` của người dùng sang Go trên các lời gọi server-side). Bộ đếm rate limit lưu trong Postgres nên dùng chung giữa các instance serverless. Bộ đếm theo email lưu HMAC của địa chỉ (khóa suy ra từ `JWT_SECRET`), không lưu địa chỉ. Với IPv6, mọi giới hạn theo IP đếm theo mạng `/64`, vì một khách hàng thường có cả dải đó.
 - **Chống IDOR & Bảo vệ bí mật**: Xác minh quyền sở hữu tài liệu trên `linkedResumeId` (`document`), `documentId` (`agentaccess`), `resumeId`/`coverLetterId` (`tracker`); không truyền mật khẩu chia sẻ qua URL query hay lưu plaintext trên Web Storage.
 - **Security Headers**: Cả Go backend và `next.config.ts` gắn `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Content-Security-Policy` và bật `Strict-Transport-Security` trên môi trường HTTPS/production.

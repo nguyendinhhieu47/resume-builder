@@ -166,6 +166,14 @@ func (r *PostgresDocumentRepo) CountActiveByUser(ctx context.Context, userID uui
 	return int(count), nil
 }
 
+func (r *PostgresDocumentRepo) CountByUser(ctx context.Context, userID uuid.UUID) (active, stored int, err error) {
+	row, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).CountDocumentsByUser(ctx, userID)
+	if err != nil {
+		return 0, 0, errs.Internal("DB_COUNT_DOCUMENTS", "Failed to count documents", err)
+	}
+	return int(row.Active), int(row.Stored), nil
+}
+
 func (r *PostgresDocumentRepo) GetLatestActiveResume(ctx context.Context, userID uuid.UUID) (domain.Document, error) {
 	row, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).GetLatestActiveResume(ctx, userID)
 	if err != nil {

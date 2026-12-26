@@ -222,6 +222,8 @@ type UserRepository interface {
 	// transaction call RefreshTokenRepository.RevokeAllByUser before this, and do
 	// not lock or update the user row before that revocation.
 	InvalidateSessions(ctx context.Context, userID uuid.UUID) (time.Time, error)
+	// DeleteAnonymousInactive works in batches and returns how many are gone, also
+	// when it was cut short; the next run goes on from there.
 	DeleteAnonymousInactive(ctx context.Context, before time.Time) (int64, error)
 	// MarkEmailVerified confirms email if it still is the user's address and is
 	// unconfirmed; false otherwise.
@@ -270,6 +272,9 @@ type RefreshTokenRepository interface {
 	// updates the user row (GetByIDForUpdate, InvalidateSessions, a password
 	// change) must do so after this call, or it can deadlock with a refresh.
 	RevokeAllByUser(ctx context.Context, userID uuid.UUID) error
+	// RevokeAllByToken is RevokeAllByUser for the user this token was issued to,
+	// also when it has been used. False when the token is unknown.
+	RevokeAllByToken(ctx context.Context, tokenHash string) (bool, error)
 	DeleteExpired(ctx context.Context, now time.Time) (int64, error)
 }
 

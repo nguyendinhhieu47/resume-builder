@@ -59,9 +59,16 @@ func (m *memoryStore) Hit(_ context.Context, key string, window time.Duration, n
 	return e.count, nil
 }
 
-// ClientIP extracts the normalized client IP from r.RemoteAddr (populated by TrustedRealIP middleware).
+// ClientIP is what limits count a client by: the IP in r.RemoteAddr (populated by
+// the TrustedRealIP middleware), and for IPv6 its /64 network. One customer gets at
+// least that many addresses, so a single one would limit nothing.
 func ClientIP(r *http.Request) string {
-	return normalizeHostIP(r.RemoteAddr)
+	host := normalizeHostIP(r.RemoteAddr)
+	ip := net.ParseIP(host)
+	if ip == nil || ip.To4() != nil {
+		return host
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
 }
 
 // ClientIPFromRequest resolves the client IP. Forwarding headers are honored only when
