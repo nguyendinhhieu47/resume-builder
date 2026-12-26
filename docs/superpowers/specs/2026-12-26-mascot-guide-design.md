@@ -148,12 +148,12 @@ Mỗi mục có: câu đùa, hai hoặc ba quy tắc, một câu "Đừng viết
 
 | Tình trạng của cửa hàng | Hiện gì |
 |---|---|
-| Không bán và không có ngày bán lại (`soon`) | Bảng donate thay câu "Hiện chưa mua được lượt". Danh sách gói vẫn ở dưới. Gồm cả lúc chủ dự án tự tắt bán (`EZCV_SALES_PAUSED`); muốn ẩn bảng thì bỏ các biến `DONATE_*`. |
+| Không bán và không có ngày bán lại (`soon`) | Bảng donate thay câu "Hiện chưa mua được lượt". Danh sách gói vẫn ở dưới. Gồm cả lúc chủ dự án tự tắt bán (`EZCV_SALES_PAUSED`); muốn ẩn bảng thì bỏ các biến `DONATE_*`. Khi đã có domain mà vẫn tắt bán thì nên ẩn, vì lý do ghi trên bảng không còn đúng; ghi điều này vào `docs/05`. |
 | Máy chủ chưa có AI của EzCV (`off`) | Bảng donate thay câu báo. Trang Lượt AI hiện đang giấu ô mua gói trong trường hợp này: hiện ô đó với bảng, không có danh sách gói, tiêu đề là "Ủng hộ EzCV" thay cho "Mua thêm lượt". |
 | Tạm nghỉ vì hết ngân sách (`paused`), không tính lượt (`unlimited`), đang bán (`open`) | Như hiện nay, không có bảng. |
 | Chưa cài đặt tài khoản donate | Như hiện nay ở mọi tình trạng. |
 
-- Lời trên bảng: **"Chủ quán nghèo quá, chưa có tiền mua domain!"** "Gói AI hiện chưa mua được. {Đại ca} thương tình thì bố thí ly trà đá, tiểu đệ đội ơn." Dưới số tài khoản, kiểu chữ thường: "Đây là tiền ủng hộ, không đổi ra lượt AI."
+- Lời trên bảng: **"Chủ quán nghèo quá, chưa có tiền mua domain!"** "Không có domain nên chưa có chức năng thanh toán, gói AI vì vậy chưa mua được. {Đại ca} thương tình thì bố thí ly trà đá, tiểu đệ đội ơn." **[Chủ]** Câu nói lý do này luôn có trên bảng, ở cả hai tình trạng `soon` và `off`. Dưới số tài khoản, kiểu chữ thường: "Đây là tiền ủng hộ, không đổi ra lượt AI."
 - Có tên ngân hàng, tên chủ tài khoản, số tài khoản với nút **Chép**, và QR rộng ít nhất 160px. Người chuyển tự nhập số tiền; nội dung điền sẵn "Ung ho EzCV".
 - Điện thoại: số tài khoản trước, QR sau.
 - Ngôn ngữ khác tiếng Việt: thêm một dòng nói đây là tài khoản ngân hàng ở Việt Nam.
