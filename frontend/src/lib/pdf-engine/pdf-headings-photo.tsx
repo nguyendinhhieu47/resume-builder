@@ -23,6 +23,7 @@ export interface PhotoHeadingInput {
   headingFill: string;
   bgColor: string;
   topMargin: number;
+  bottomMargin: number;
   secondAccent?: string;
   /** Builds the tagged title text with the given text style and field background. */
   renderTitle: (
@@ -32,7 +33,7 @@ export interface PhotoHeadingInput {
 }
 
 export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement {
-  const { style, secFs, secRule, secTitleInk, headingFill, bgColor, topMargin, renderTitle } = input;
+  const { style, secFs, secRule, secTitleInk, headingFill, bgColor, topMargin, bottomMargin, renderTitle } = input;
   // Wide tracking would make extracted text read letter by letter (see readableTracking).
   const title: PhotoHeadingInput['renderTitle'] = (textStyle, fieldBg) =>
     renderTitle({ ...textStyle, letterSpacing: readableTracking(textStyle.fontSize, textStyle.letterSpacing) }, fieldBg);
@@ -40,7 +41,7 @@ export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement
   if (style === 'pill-rule') {
     const pillInk = headingInkOn(headingFill, '#111827');
     return (
-      <View wrap={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: topMargin, marginBottom: 6 }}>
+      <View wrap={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 7, marginTop: topMargin, marginBottom: bottomMargin }}>
         <View style={{ backgroundColor: headingFill, borderRadius: 99, paddingHorizontal: 9, paddingVertical: 2.5 }}>
           {title({ fontSize: secFs - 0.8, fontWeight: 'bold', color: pillInk, letterSpacing: 0.8 }, headingFill)}
         </View>
@@ -59,7 +60,7 @@ export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement
           alignItems: 'center',
           gap: 7,
           marginTop: topMargin,
-          marginBottom: 6,
+          marginBottom: bottomMargin,
           paddingBottom: 3,
           borderBottomWidth: 0.8,
           borderColor: secRule,
@@ -73,7 +74,7 @@ export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement
 
   if (style === 'trailing-rule') {
     return (
-      <View wrap={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: topMargin, marginBottom: 6 }}>
+      <View wrap={false} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: topMargin, marginBottom: bottomMargin }}>
         {title({ fontSize: secFs, fontWeight: 'bold', color: secTitleInk, letterSpacing: 1.4 }, bgColor)}
         <View style={{ flex: 1, height: 0.7, backgroundColor: secRule }} />
       </View>
@@ -81,7 +82,7 @@ export function renderPhotoHeading(input: PhotoHeadingInput): React.ReactElement
   }
 
   return (
-    <View wrap={false} style={{ marginTop: topMargin, marginBottom: 6 }}>
+    <View wrap={false} style={{ marginTop: topMargin, marginBottom: bottomMargin }}>
       {title({ fontSize: secFs, fontWeight: 'bold', color: secTitleInk, letterSpacing: 1 }, bgColor)}
       <View style={{ width: 30, height: 2.4, marginTop: 2.5, backgroundColor: input.secondAccent || headingFill }} />
     </View>

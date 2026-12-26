@@ -1,4 +1,5 @@
 import type { CvContent, ProfileEntry } from '@/contracts/cv.contract';
+import { mailHref, profileHref, telHref, webHref } from '../link-targets.ts';
 import { hasWideText, type LineRoom } from './contact-layout.ts';
 import type { ResumePdfLabels } from './pdf-theme.ts';
 
@@ -18,6 +19,8 @@ export interface ContactItem {
   value: string;
   /** Localised field label, used by labelled-block contact layouts ("Điện thoại"). */
   label: string;
+  /** Where it goes when it is pressed. */
+  href?: string;
 }
 
 export function normalizeUrlKey(raw: string): string {
@@ -89,15 +92,15 @@ export function buildContactItems(
   order: 'photo' | 'legacy' = 'legacy'
 ): ContactItem[] {
   const pi = content.personalInfo;
-  const basic = (kind: ContactKind, raw: string | undefined, label: string): ContactItem | null => {
+  const basic = (kind: ContactKind, raw: string | undefined, label: string, href?: string): ContactItem | null => {
     const value = raw?.trim();
-    return value ? { kind, value, label } : null;
+    return value ? { kind, value, label, href } : null;
   };
 
-  const phone = () => basic('phone', pi.phone, labels.phoneLabel ?? 'Phone');
-  const email = () => basic('email', pi.email, labels.emailLabel ?? 'Email');
+  const phone = () => basic('phone', pi.phone, labels.phoneLabel ?? 'Phone', telHref(pi.phone));
+  const email = () => basic('email', pi.email, labels.emailLabel ?? 'Email', mailHref(pi.email));
   const location = () => basic('location', pi.location, labels.addressLabel ?? 'Address');
-  const website = () => basic('website', pi.website, labels.websiteLabel ?? 'Website');
+  const website = () => basic('website', pi.website, labels.websiteLabel ?? 'Website', webHref(pi.website));
   const dob = (): ContactItem | null => {
     const value = pi.dateOfBirth?.trim();
     return value ? { kind: 'dob', value, label: labels.dobLabel ?? 'Date of birth' } : null;
@@ -113,12 +116,18 @@ export function buildContactItems(
       kind,
       value,
       label: kind === 'linkedin' ? 'LinkedIn' : 'GitHub',
+      href: profileHref({ network: kind, username: value }),
     }));
     for (const p of profiles) {
       const formatted =
         p.username && p.network ? `${p.network}: @${p.username.replace(/^@/, '')}` : p.url || p.network;
       if (formatted?.trim()) {
-        out.push({ kind: kindForNetwork(p.network), value: formatted.trim(), label: p.network || 'Profile' });
+        out.push({
+          kind: kindForNetwork(p.network),
+          value: formatted.trim(),
+          label: p.network || 'Profile',
+          href: profileHref(p),
+        });
       }
     }
     return out;

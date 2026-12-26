@@ -101,8 +101,10 @@ function markedCv(): { cv: CvDetail; secrets: string[] } {
       },
       profiles: [
         { id: id(), network: 'LinkedIn', username: 'seenhandle', url: 'https://www.linkedin.com/in/seenhandle', icon: secret('Icon'), hidden: false },
-        // The page has the network and the name on it, not the address.
-        { id: id(), network: 'SeenNetwork', username: 'seenuser', url: `https://${secret('Address')}.example.com`, hidden: false },
+        // The name leads to the address.
+        { id: id(), network: 'SeenNetwork', username: 'seenuser', url: 'https://seenaddress.example.com', hidden: false },
+        // What is no address leads nowhere.
+        { id: id(), network: 'SeenOther', username: 'seenother', url: secret('NoAddress'), hidden: false },
         // Here it has the address, not the network.
         { id: id(), network: secret('Network'), url: 'https://seenlink.example.com', hidden: false },
         // The same address twice is printed once.
@@ -117,7 +119,7 @@ function markedCv(): { cv: CvDetail; secrets: string[] } {
       skills: both({ name: 'SeenSkill', category: secret('Category'), keywords: ['SeenKeyword'] }, 'Skill'),
       projects: both({ name: 'SeenProject', description: 'SeenAbout', url: 'seenproject.example.com', technologies: ['SeenTool'], highlights: ['SeenResult'] }, 'Project'),
       languages: both({ language: 'SeenLanguage', fluency: 'fluent', certification: 'SeenIelts' }, 'Language'),
-      certifications: both({ title: 'SeenCertificate', issuer: 'SeenIssuer', date: '2021', url: secret('CertificateAddress'), description: 'SeenProof' }, 'Certificate'),
+      certifications: both({ title: 'SeenCertificate', issuer: 'SeenIssuer', date: '2021', url: secret('CertificateNote'), description: 'SeenProof' }, 'Certificate'),
       awards: [hidden({ title: '', awarder: '', date: '', url: '', description: '' }, 'Award')],
       volunteer: both({ organization: 'SeenCharity', position: 'SeenHelper', location: 'SeenTown', startDate: '2018', endDate: '2019', url: secret('CharityAddress'), highlights: ['SeenHelp'] }, 'Charity'),
       interests: both({ name: 'SeenInterest', keywords: ['SeenHobby'] }, 'Interest'),
@@ -178,11 +180,21 @@ describe('a PDF tells no more than its pages', () => {
       assert.deepEqual(extra, [], 'attached, but on no page');
       assert.deepEqual(profiles, [
         { network: 'LinkedIn', username: 'seenhandle', url: 'https://www.linkedin.com/in/seenhandle' },
-        { network: 'SeenNetwork', username: 'seenuser', url: '' },
+        { network: 'SeenNetwork', username: 'seenuser', url: 'https://seenaddress.example.com' },
+        { network: 'SeenOther', username: 'seenother', url: '' },
         { network: isLabelled ? 'SecretNetwork' : '', url: 'https://seenlink.example.com' },
       ]);
     });
   }
+
+  it('the address of a certificate is attached where its title leads to it', async () => {
+    const url = 'https://certificates.example.com/7';
+    const certifications = MARKED.content.certifications?.map((entry) => ({ ...entry, url }));
+    const cv = { ...MARKED, content: { ...MARKED.content, certifications } };
+    const { blob } = await generateResumePdfWithPageMap(cv, cvPdfLabels(cv, 'en'));
+    const { content } = await attached(await bytesOf(blob));
+    assert.deepEqual((content.certifications as { url?: string }[]).map((entry) => entry.url), [url]);
+  });
 
   it('the file made on the server', async () => {
     const { pdf } = await renderDocumentPdfOnServer({ ...MARKED, locale: 'en' });

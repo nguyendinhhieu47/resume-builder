@@ -3,15 +3,18 @@ package domain
 import (
 	"bytes"
 	"encoding/json"
+	"regexp"
 )
 
 type fields = map[string]json.RawMessage
 
 // cvSections are the lists of a CV. Of each, notPrinted names what the editor asks for and no page
-// shows: whoever shares a CV cannot see that it would go along.
+// shows: whoever shares a CV cannot see that it would go along. onlyLink names an address that is
+// not printed either, but is where a text leads: it goes along only if it can be a link.
 var cvSections = []struct {
 	name       string
 	notPrinted string
+	onlyLink   string
 }{
 	{name: "profiles"},
 	{name: "experience"},
@@ -19,12 +22,15 @@ var cvSections = []struct {
 	{name: "skills"},
 	{name: "projects"},
 	{name: "languages"},
-	{name: "certifications", notPrinted: "url"},
+	{name: "certifications", onlyLink: "url"},
 	{name: "awards"},
 	{name: "interests"},
 	{name: "volunteer", notPrinted: "url"},
 	{name: "references"},
 }
+
+// webAddress is what the pages make a link of (webHref in frontend/src/lib/link-targets.ts).
+var webAddress = regexp.MustCompile(`^\s*(?i:https?://[^\s/@]+(/\S*)?|[\p{L}\d-]+(\.[\p{L}\d-]+)*\.\p{L}{2,}(:\d+)?([/?#]\S*)?)\s*$`)
 
 // SharedView returns the content and design of a document as a visitor of its public link may have
 // them: without hidden entries, a photo that is switched off, the end date behind "Present" and own
@@ -51,7 +57,7 @@ func SharedView(content, design json.RawMessage) (json.RawMessage, json.RawMessa
 			delete(shown, section.name)
 			continue
 		}
-		visible := visibleEntries(entries, section.notPrinted)
+		visible := visibleEntries(entries, section.notPrinted, section.onlyLink)
 		shown[section.name] = write(visible)
 		if len(visible) == 0 {
 			delete(titles, section.name)
@@ -72,7 +78,7 @@ func SharedView(content, design json.RawMessage) (json.RawMessage, json.RawMessa
 	return write(shown), write(look)
 }
 
-func visibleEntries(entries []json.RawMessage, notPrinted string) []json.RawMessage {
+func visibleEntries(entries []json.RawMessage, notPrinted, onlyLink string) []json.RawMessage {
 	visible := make([]json.RawMessage, 0, len(entries))
 	for _, raw := range entries {
 		entry, ok := readFields(raw)
@@ -85,12 +91,20 @@ func visibleEntries(entries []json.RawMessage, notPrinted string) []json.RawMess
 			continue
 		}
 		delete(entry, notPrinted)
+		if address, ok := entry[onlyLink]; ok && !isWebAddress(address) {
+			delete(entry, onlyLink)
+		}
 		if _, hasEnd := entry["endDate"]; hasEnd && isTrue(entry["isCurrentRole"]) {
 			entry["endDate"] = json.RawMessage("null")
 		}
 		visible = append(visible, write(entry))
 	}
 	return visible
+}
+
+func isWebAddress(raw json.RawMessage) bool {
+	var text string
+	return json.Unmarshal(raw, &text) == nil && webAddress.MatchString(text)
 }
 
 func readFields(raw json.RawMessage) (fields, bool) {

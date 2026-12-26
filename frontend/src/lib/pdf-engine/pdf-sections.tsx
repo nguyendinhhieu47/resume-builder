@@ -1,10 +1,12 @@
 import React from 'react';
 import { View, Text } from '@formepdf/react';
 import type { CvContent, ResumeSectionOrderKey } from '@/contracts/cv.contract';
-import { periodText, saidOf, shownEntries } from '../cv-entries';
+import { periodText, printedDate, saidOf, shownEntries } from '../cv-entries';
+import { mailHref, shownAddress, telHref, webHref } from '../link-targets';
 import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
-import { hasLongRun, hasWideText } from './contact-layout';
+import { hasLongRun, hasWideText, keepContactItemTogether, lineRoom } from './contact-layout';
+import { TITLE_ROW, breakableText, entryWidthPt, fitsBeside, linkTo } from './pdf-address';
 import { buildDetailLine } from './pdf-detail-line';
 import {
   BulletRows,
@@ -22,6 +24,7 @@ import {
   type TemplateSkillStyle,
   type TemplateStyleSpec,
 } from './template-specs';
+import type { PageSpacing } from './spacing';
 import { ensureContrast, readableInk } from './template-colors';
 
 export interface ActivePdfHighlight {
@@ -33,6 +36,7 @@ export interface ActivePdfHighlight {
 export interface BuildPdfSectionsInput {
   content: CvContent;
   spec: TemplateStyleSpec;
+  spacing: PageSpacing;
   skillStyleOverride?: TemplateSkillStyle;
   isTwoCol: boolean;
   /** Room for text in the main or only column, and in the side column. */
@@ -308,6 +312,7 @@ function buildEntryFragments({
 export function buildResumePdfSections({
   content,
   spec,
+  spacing,
   skillStyleOverride,
   isTwoCol,
   mainWidthPt,
@@ -325,7 +330,6 @@ export function buildResumePdfSections({
   activeHighlight,
 }: BuildPdfSectionsInput): Record<ResumeSectionOrderKey, React.ReactNode> {
   const tpl = spec.id;
-  const isCompact = spec.defaultMarginMm <= 13 || tpl === 'compact-dense';
   const { personalInfo } = content;
   const presentLabel = labels.present || 'Present';
   const techPrefix = labels.technologies || 'Tools & Tags:';
@@ -444,7 +448,8 @@ export function buildResumePdfSections({
       accentSoft: palette.accentSoft,
       pillBg: theme.pillBg,
       pillInk: theme.pillInk,
-      isCompact,
+      spacing,
+      insideGrid: spec.layoutMode === 'ruled-grid',
       insideCard: spec.sectionDecoration === 'card',
       fieldKey: titleFieldKey,
       fontCategory,
@@ -543,7 +548,7 @@ export function buildResumePdfSections({
     fieldKind: 'summary' | 'objective'
   ): React.ReactElement => {
     const fieldKey = pdfFieldKeys.headerField(fieldKind);
-    const tagNarrativeText = (el: React.ReactElement, bgColor: string, extra?: { fontSizePt?: number; fontStyle?: 'normal' | 'italic'; lineHeight?: number; textAlign?: 'left' | 'justify' }) =>
+    const tagNarrativeText = (el: React.ReactElement, bgColor: string, extra?: { fontSizePt?: number; fontStyle?: 'normal' | 'italic'; lineHeight?: number; textAlign?: 'left' }) =>
       tagPdfField(
         fieldKey,
         {
@@ -553,7 +558,7 @@ export function buildResumePdfSections({
           color: summaryTheme.bodyInk,
           bgColor,
           lineHeight: extra?.lineHeight ?? lineH,
-          textAlign: extra?.textAlign ?? 'justify',
+          textAlign: 'left',
           multiline: true,
           editorKind: 'inline',
         },
@@ -627,7 +632,7 @@ export function buildResumePdfSections({
                       fontSize: sumFs,
                       lineHeight: lineH,
                       color: summaryTheme.bodyInk,
-                      textAlign: 'justify',
+                      textAlign: 'left',
                     }}
                   >
                     {leadParagraph}
@@ -662,7 +667,7 @@ export function buildResumePdfSections({
                     fontSize: sumFs,
                     lineHeight: lineH,
                     color: summaryTheme.bodyInk,
-                    textAlign: 'justify',
+                    textAlign: 'left',
                   }}
                 >
                   {leadParagraph}
@@ -689,7 +694,7 @@ export function buildResumePdfSections({
                     fontSize: sumFs,
                     lineHeight: lineH,
                     color: summaryTheme.bodyInk,
-                    textAlign: 'justify',
+                    textAlign: 'left',
                   }}
                 >
                   {p}
@@ -722,7 +727,7 @@ export function buildResumePdfSections({
                     fontSize: sumFs,
                     lineHeight: lineH,
                     color: summaryTheme.bodyInk,
-                    textAlign: 'justify',
+                    textAlign: 'left',
                   }}
                 >
                   {leadParagraph}
@@ -747,7 +752,7 @@ export function buildResumePdfSections({
                     fontSize: sumFs,
                     lineHeight: lineH,
                     color: summaryTheme.bodyInk,
-                    textAlign: 'justify',
+                    textAlign: 'left',
                   }}
                 >
                   {p}
@@ -771,7 +776,7 @@ export function buildResumePdfSections({
               fontSize: sumFs,
               lineHeight: lineH,
               color: summaryTheme.bodyInk,
-              textAlign: 'justify',
+              textAlign: 'left',
             }}
           >
             {leadParagraph}
@@ -786,7 +791,7 @@ export function buildResumePdfSections({
                 fontSize: sumFs,
                 lineHeight: lineH,
                 color: summaryTheme.bodyInk,
-                textAlign: 'justify',
+                textAlign: 'left',
                 marginTop: 4,
               }}
             >
@@ -818,7 +823,6 @@ export function buildResumePdfSections({
 
   const expTheme = resolveSectionTheme('experience', spec, palette, sidebarKeys);
   const useTimeline = spec.sectionDecoration === 'timeline';
-  const expMarginBottom = isCompact ? 5 : 7;
   const expFragments = visibleExp.flatMap((exp, idx) => {
     const expId = exp.id || String(idx);
     return buildEntryFragments({
@@ -827,7 +831,7 @@ export function buildResumePdfSections({
       keySuffix: expId,
       header: (
         <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          <View style={TITLE_ROW}>
             {tagPdfField(
               pdfFieldKeys.itemField('experience', expId, 'position'),
               {
@@ -861,7 +865,7 @@ export function buildResumePdfSections({
                 popoverKind: 'dates',
               },
               <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: expTheme.bodyInk }}>
-                {periodText(exp, presentLabel)}
+                {periodText(exp, presentLabel, labels.docLang)}
               </Text>
             )}
           </View>
@@ -911,7 +915,7 @@ export function buildResumePdfSections({
       bgColor: expTheme.bgColor,
       fontCategory,
       activeHighlightIndex: activeHighlightFor('experience', expId),
-      marginBottom: idx < visibleExp.length - 1 ? expMarginBottom : 0,
+      marginBottom: idx < visibleExp.length - 1 ? spacing.entry : 0,
       useTimeline,
       timelineAccent: expTheme.headingFill,
     });
@@ -939,9 +943,8 @@ export function buildResumePdfSections({
         <>
           <View
             style={{
-              flexDirection: eduInSidebar ? 'column' : 'row',
-              justifyContent: 'space-between',
-              gap: eduInSidebar ? 1 : 8,
+              ...TITLE_ROW,
+              ...(eduInSidebar ? { flexDirection: 'column', alignItems: 'stretch', gap: 1 } : {}),
             }}
           >
             {tagPdfField(
@@ -978,7 +981,7 @@ export function buildResumePdfSections({
                 popoverKind: 'dates',
               },
               <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: eduTheme.bodyInk }}>
-                {periodText(edu, presentLabel)}
+                {periodText(edu, presentLabel, labels.docLang)}
               </Text>
             )}
           </View>
@@ -1035,7 +1038,7 @@ export function buildResumePdfSections({
       bgColor: eduTheme.bgColor,
       fontCategory,
       activeHighlightIndex: activeHighlightFor('education', eduId),
-      marginBottom: idx < visibleEdu.length - 1 ? 6 : 0,
+      marginBottom: idx < visibleEdu.length - 1 ? spacing.entry : 0,
       useTimeline: useTimeline && !eduInSidebar,
       timelineAccent: eduTheme.headingFill,
     });
@@ -1070,8 +1073,8 @@ export function buildResumePdfSections({
           ? renderSkillBar({
               name: sk.name,
               keywords: cleanKeywords,
-              level: resolved.level,
-              levelLabel: resolved.label,
+              level: resolved?.level,
+              levelLabel: resolved ? labels.skillLevels?.[resolved.proficiency] : undefined,
               subFs,
               lineH,
               bodyInk: skillTheme.bodyInk,
@@ -1082,7 +1085,7 @@ export function buildResumePdfSections({
           : renderSkillDots({
               name: sk.name,
               keywords: cleanKeywords,
-              level: resolved.level,
+              level: resolved?.level,
               subFs,
               lineH,
               bodyInk: skillTheme.bodyInk,
@@ -1234,16 +1237,40 @@ export function buildResumePdfSections({
       : null;
 
   const projTheme = resolveSectionTheme('projects', spec, palette, sidebarKeys);
-  const projMarginBottom = isCompact ? 5 : 7;
+  const projWidthPt = entryWidthPt({
+    spec,
+    columnWidthPt: isTwoCol && sidebarKeys.has('projects') ? sidebarInnerWidthPt : mainWidthPt,
+  });
   const projectFragments = visibleProjects.flatMap((prj, idx) => {
     const prjId = prj.id || String(idx);
+    const address = shownAddress(prj.url?.trim() ?? '');
+    const isBeside = fitsBeside({
+      name: prj.name, nameFs: baseFs, address, addressFs: subFs, fontCategory, widthPt: projWidthPt,
+    });
+    const addressStyle = { fontSize: subFs, color: projTheme.subInk };
+    const addressEl = address
+      ? tagPdfField(
+          pdfFieldKeys.itemField('projects', prjId, 'url'),
+          {
+            fontCategory,
+            fontSizePt: subFs,
+            color: projTheme.subInk,
+            bgColor: projTheme.bgColor,
+            textAlign: isBeside ? 'right' : 'left',
+            editorKind: 'inline',
+          },
+          isBeside
+            ? <Text style={addressStyle} {...linkTo(webHref(prj.url))}>{address}</Text>
+            : breakableText(address, lineRoom(projWidthPt, subFs, fontCategory), addressStyle, webHref(prj.url))
+        )
+      : null;
     return buildEntryFragments({
       sectionKey: 'projects',
       itemId: prjId,
       keySuffix: prjId,
       header: (
         <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          <View style={TITLE_ROW}>
             {tagPdfField(
               pdfFieldKeys.itemField('projects', prjId, 'name'),
               {
@@ -1265,21 +1292,9 @@ export function buildResumePdfSections({
                 {prj.name}
               </Text>
             )}
-            {prj.url
-              ? tagPdfField(
-                  pdfFieldKeys.itemField('projects', prjId, 'url'),
-                  {
-                    fontCategory,
-                    fontSizePt: subFs,
-                    color: projTheme.subInk,
-                    bgColor: projTheme.bgColor,
-                    textAlign: 'right',
-                    editorKind: 'inline',
-                  },
-                  <Text style={{ fontSize: subFs, color: projTheme.subInk }}>{prj.url}</Text>
-                )
-              : null}
+            {isBeside ? addressEl : null}
           </View>
+          {isBeside ? null : addressEl}
           {prj.technologies && prj.technologies.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', marginTop: 1 }}>
               <Text style={{ fontSize: subFs, fontStyle: 'italic', color: projTheme.subInk }}>
@@ -1311,7 +1326,7 @@ export function buildResumePdfSections({
                   lineHeight: lineH,
                   color: projTheme.bodyInk,
                   bgColor: projTheme.bgColor,
-                  textAlign: 'justify',
+                  textAlign: 'left',
                   multiline: true,
                   editorKind: 'inline',
                 },
@@ -1321,7 +1336,7 @@ export function buildResumePdfSections({
                     lineHeight: lineH,
                     color: projTheme.bodyInk,
                     marginTop: 2,
-                    textAlign: 'justify',
+                    textAlign: 'left',
                   }}
                 >
                   {prj.description}
@@ -1337,7 +1352,7 @@ export function buildResumePdfSections({
       bgColor: projTheme.bgColor,
       fontCategory,
       activeHighlightIndex: activeHighlightFor('projects', prjId),
-      marginBottom: idx < visibleProjects.length - 1 ? projMarginBottom : 0,
+      marginBottom: idx < visibleProjects.length - 1 ? spacing.entry : 0,
       useTimeline,
       timelineAccent: projTheme.headingFill,
     });
@@ -1415,9 +1430,9 @@ export function buildResumePdfSections({
       <View
         key={certId}
         wrap={false}
-        style={{ marginBottom: idx < visibleCerts.length - 1 ? 4.5 : 0 }}
+        style={{ marginBottom: idx < visibleCerts.length - 1 ? spacing.shortEntry : 0 }}
       >
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+        <View style={TITLE_ROW}>
           {tagPdfField(
             pdfFieldKeys.itemField('certifications', certId, 'title'),
             {
@@ -1435,6 +1450,7 @@ export function buildResumePdfSections({
                 color: certTheme.bodyInk,
                 flex: 1,
               }}
+              {...linkTo(webHref(c.url))}
             >
               {c.title}
             </Text>
@@ -1452,7 +1468,7 @@ export function buildResumePdfSections({
                   editorKind: 'inline',
                 },
                 <Text style={{ fontSize: subFs, fontWeight: 'bold', color: certTheme.bodyInk }}>
-                  {c.date}
+                  {printedDate(c.date, labels.docLang)}
                 </Text>
               )
             : null}
@@ -1491,9 +1507,9 @@ export function buildResumePdfSections({
       <View
         key={awardId}
         wrap={false}
-        style={{ marginBottom: idx < visibleAwards.length - 1 ? 4.5 : 0 }}
+        style={{ marginBottom: idx < visibleAwards.length - 1 ? spacing.shortEntry : 0 }}
       >
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 6 }}>
+        <View style={TITLE_ROW}>
           {tagPdfField(
             pdfFieldKeys.itemField('awards', awardId, 'title'),
             {
@@ -1528,7 +1544,7 @@ export function buildResumePdfSections({
                   editorKind: 'inline',
                 },
                 <Text style={{ fontSize: subFs, fontWeight: 'bold', color: awardTheme.bodyInk }}>
-                  {a.date}
+                  {printedDate(a.date, labels.docLang)}
                 </Text>
               )
             : null}
@@ -1537,7 +1553,7 @@ export function buildResumePdfSections({
           sectionKey: 'awards',
           itemId: awardId,
           first: { field: 'awarder', value: a.awarder },
-          second: { field: 'url', value: a.url },
+          second: { field: 'url', value: shownAddress(a.url ?? ''), href: webHref(a.url) },
           widthPt: isTwoCol && sidebarKeys.has('awards') ? sidebarInnerWidthPt : mainWidthPt,
           isNarrow: isTwoCol && sidebarKeys.has('awards'),
           fontSize: subFs,
@@ -1584,7 +1600,7 @@ export function buildResumePdfSections({
       keySuffix: volId,
       header: (
         <>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+          <View style={TITLE_ROW}>
             {tagPdfField(
               pdfFieldKeys.itemField('volunteer', volId, 'position'),
               {
@@ -1618,7 +1634,7 @@ export function buildResumePdfSections({
                 popoverKind: 'dates',
               },
               <Text style={{ fontSize: baseFs, fontWeight: 'bold', color: volTheme.bodyInk }}>
-                {periodText(v, presentLabel)}
+                {periodText(v, presentLabel, labels.docLang)}
               </Text>
             )}
           </View>
@@ -1666,7 +1682,7 @@ export function buildResumePdfSections({
       bgColor: volTheme.bgColor,
       fontCategory,
       activeHighlightIndex: activeHighlightFor('volunteer', volId),
-      marginBottom: idx < visibleVolunteer.length - 1 ? 5 : 0,
+      marginBottom: idx < visibleVolunteer.length - 1 ? spacing.entry : 0,
       useTimeline,
       timelineAccent: volTheme.headingFill,
     });
@@ -1785,7 +1801,9 @@ export function buildResumePdfSections({
                 popoverKind: 'ref-contact',
               },
               <Text style={{ fontSize: 9, color: refTheme.subInk }}>
-                {[rf.email, rf.phone].filter(Boolean).join(' · ')}
+                {rf.email ? <Text {...linkTo(mailHref(rf.email))}>{rf.email}</Text> : ''}
+                {rf.email && rf.phone ? ' · ' : ''}
+                {rf.phone ? <Text {...linkTo(telHref(rf.phone))}>{keepContactItemTogether(rf.phone)}</Text> : ''}
               </Text>
             )
           : null}

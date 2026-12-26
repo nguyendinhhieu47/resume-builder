@@ -75,19 +75,20 @@ export function SkillFields({ builder, itemId }: SkillFieldProps) {
 
   if (!skill) return null;
   const keywords = skill.keywords ?? [];
-  const { level } = resolveSkillLevel(skill);
+  const level = resolveSkillLevel(skill)?.level;
 
   return (
     <>
       <SkillNameField builder={builder} itemId={itemId} />
       <div className={styles.group}>
         <span className={styles.groupLabel}>
-          {t('skillLevel')} ({level}/5)
+          {t('skillLevel')}
+          {level ? ` (${level}/5)` : null}
         </span>
         <SegmentedButton
           aria-label={t('skillLevel')}
           items={LEVELS}
-          selectedKeys={[String(level)]}
+          selectedKeys={level ? [String(level)] : []}
           onSelectionChange={([key]) =>
             patchSkill(builder, itemId, `skill-lvl:${key}`, (entry) => ({
               ...entry,

@@ -13,6 +13,7 @@ import { pdfFieldKeys, tagPdfField, type PdfFieldStyleMeta } from './page-map';
 import { isPhotoHeadingStyle, renderPhotoHeading } from './pdf-headings-photo';
 import { isLightHex, type TemplateHeadingStyle } from './template-specs';
 import { starPolygonPoints } from './photo-shapes';
+import type { PageSpacing } from './spacing';
 import { headingInkOn, readableShade } from './template-colors';
 
 export interface SectionHeadingProps {
@@ -27,8 +28,10 @@ export interface SectionHeadingProps {
   accentSoft?: string;
   pillBg?: string;
   pillInk?: string;
-  isCompact?: boolean;
+  spacing: Pick<PageSpacing, 'section' | 'heading'>;
   insideCard?: boolean;
+  /** A ruled frame follows, which touches a solid bar. */
+  insideGrid?: boolean;
   fieldKey?: string;
   fontCategory?: PdfFontCategory;
   bgColor?: string;
@@ -49,15 +52,17 @@ export function SectionHeading({
   sectionIndex = 1,
   pillBg = '#f4f4f5',
   pillInk = '#111827',
-  isCompact = false,
+  spacing,
   insideCard = false,
+  insideGrid = false,
   fieldKey,
   fontCategory = 'sans',
   bgColor = '#ffffff',
   secondAccent,
   headingFill = secTitleInk,
 }: SectionHeadingProps): React.ReactElement {
-  const topMargin = insideCard ? 0 : isCompact ? 6 : 9;
+  const topMargin = insideCard ? 0 : spacing.section;
+  const bottomMargin = spacing.heading;
   const isTerminal = headingStyle === 'terminal' || tpl === 'terminal-noir';
   const formatted = title.toUpperCase();
 
@@ -130,6 +135,7 @@ export function SectionHeading({
       headingFill,
       bgColor: bgColor ?? '#ffffff',
       topMargin,
+      bottomMargin,
       secondAccent,
       renderTitle: renderFormattedTitle,
     });
@@ -143,7 +149,7 @@ export function SectionHeading({
         wrap={false}
         style={{
           marginTop: topMargin,
-          marginBottom: 0,
+          marginBottom: insideGrid ? 0 : bottomMargin,
           backgroundColor: barBg,
           paddingHorizontal: 7,
           paddingVertical: 3.5,
@@ -167,7 +173,7 @@ export function SectionHeading({
     const badgeBg = isPaleBadge ? pillBg : headingFill;
     const textColor = isPaleBadge ? readableShade(secTitleInk, badgeBg, 3) : headingInkOn(badgeBg, '#ffffff');
     return (
-      <View wrap={false} style={{ flexDirection: 'row', marginBottom: 5 }}>
+      <View wrap={false} style={{ flexDirection: 'row', marginBottom: bottomMargin }}>
         <View
           style={{
             backgroundColor: badgeBg,
@@ -192,7 +198,7 @@ export function SectionHeading({
 
   if (headingStyle === 'pill-badge') {
     return (
-      <View wrap={false} style={{ flexDirection: 'row', marginTop: topMargin, marginBottom: 5 }}>
+      <View wrap={false} style={{ flexDirection: 'row', marginTop: topMargin, marginBottom: bottomMargin }}>
         <View
           style={{
             backgroundColor: pillBg,
@@ -221,7 +227,7 @@ export function SectionHeading({
         wrap={false}
         style={{
           marginTop: topMargin,
-          marginBottom: 5,
+          marginBottom: bottomMargin,
           borderLeftWidth: 2.5,
           borderColor: headingFill,
           paddingLeft: 6,
@@ -247,7 +253,7 @@ export function SectionHeading({
         wrap={false}
         style={{
           marginTop: topMargin,
-          marginBottom: 5,
+          marginBottom: bottomMargin,
           paddingBottom: 2,
           borderBottomWidth: 1,
           borderColor: secRule,
@@ -271,7 +277,7 @@ export function SectionHeading({
 
   if (headingStyle === 'double-underline') {
     return (
-      <View wrap={false} style={{ marginTop: topMargin, marginBottom: 5 }}>
+      <View wrap={false} style={{ marginTop: topMargin, marginBottom: bottomMargin }}>
         <View style={{ paddingBottom: 2, borderBottomWidth: 1.4, borderColor: secRule }}>
           {renderFormattedTitle(
             {
@@ -294,7 +300,7 @@ export function SectionHeading({
         wrap={false}
         style={{
           marginTop: topMargin,
-          marginBottom: 5,
+          marginBottom: bottomMargin,
           paddingBottom: 2,
           borderBottomWidth: 0.9,
           borderColor: secRule,
@@ -320,7 +326,7 @@ export function SectionHeading({
         wrap={false}
         style={{
           marginTop: topMargin,
-          marginBottom: 5,
+          marginBottom: bottomMargin,
           paddingTop: 4,
           borderTopWidth: 1,
           borderColor: secRule,
@@ -341,7 +347,7 @@ export function SectionHeading({
 
   if (headingStyle === 'clean') {
     return (
-      <View wrap={false} style={{ marginTop: topMargin, marginBottom: 4 }}>
+      <View wrap={false} style={{ marginTop: topMargin, marginBottom: bottomMargin }}>
         {renderFormattedTitle(
           {
             fontSize: secFs,
@@ -360,7 +366,7 @@ export function SectionHeading({
       wrap={false}
       style={{
         marginTop: topMargin,
-        marginBottom: 5,
+        marginBottom: bottomMargin,
         paddingBottom: 2,
         borderBottomWidth: tpl === 'tech-minimal' || isTwoCol ? 1.2 : 0.8,
         borderColor: secRule,
@@ -433,7 +439,7 @@ export function BulletRows({
               fontSize: subFs,
               lineHeight: lineH,
               color: bodyInk,
-              textAlign: 'justify',
+              textAlign: 'left',
               minOrphanLines: 2,
               minWidowLines: 2,
             }}
@@ -456,7 +462,7 @@ export function BulletRows({
                     fontSizePt: subFs,
                     color: bodyInk,
                     bgColor,
-                    textAlign: 'justify',
+                    textAlign: 'left',
                     lineHeight: lineH,
                     multiline: true,
                     editorKind: 'inline',
@@ -515,8 +521,9 @@ export function renderSkillBar({
 }: {
   name: string;
   keywords: string[];
-  level: number;
-  levelLabel: string;
+  /** Without one there is no bar: nobody said how good the person is at it. */
+  level?: number;
+  levelLabel?: string;
   subFs: number;
   lineH: number;
   bodyInk: string;
@@ -524,7 +531,7 @@ export function renderSkillBar({
   barFill: string;
   barTrack: string;
 }): React.ReactElement {
-  const fillPct = `${Math.max(15, Math.min(100, level * 20))}%`;
+  const fillPct = `${Math.max(15, Math.min(100, (level ?? 0) * 20))}%`;
   const headingLabel = name || keywords[0] || 'Competency';
   const subText = keywords.join(', ');
 
@@ -534,7 +541,7 @@ export function renderSkillBar({
         style={{
           flexDirection: 'row',
           justifyContent: 'space-between',
-          alignItems: 'center',
+          alignItems: 'baseline',
           gap: 6,
         }}
       >
@@ -554,27 +561,29 @@ export function renderSkillBar({
             color: subInk,
           }}
         >
-          {levelLabel}
+          {level === undefined ? '' : levelLabel}
         </Text>
       </View>
-      <View
-        style={{
-          height: 4,
-          borderRadius: 2,
-          backgroundColor: barTrack,
-          marginTop: 2.5,
-          overflow: 'hidden',
-        }}
-      >
+      {level === undefined ? null : (
         <View
           style={{
             height: 4,
-            width: fillPct,
             borderRadius: 2,
-            backgroundColor: barFill,
+            backgroundColor: barTrack,
+            marginTop: 2.5,
+            overflow: 'hidden',
           }}
-        />
-      </View>
+        >
+          <View
+            style={{
+              height: 4,
+              width: fillPct,
+              borderRadius: 2,
+              backgroundColor: barFill,
+            }}
+          />
+        </View>
+      )}
       {subText ? (
         <Text
           style={{
@@ -605,7 +614,8 @@ export function renderSkillDots({
 }: {
   name: string;
   keywords: string[];
-  level: number;
+  /** Without one there are no dots. */
+  level?: number;
   subFs: number;
   lineH: number;
   bodyInk: string;
@@ -639,10 +649,10 @@ export function renderSkillDots({
           {headingLabel}
         </Text>
         <View style={{ flexDirection: 'row', gap: shape === 'star' ? 1.5 : 2.5, alignItems: 'center' }}>
-          {[0, 1, 2, 3, 4].map((dotIdx) =>
+          {(level === undefined ? [] : [0, 1, 2, 3, 4]).map((dotIdx) =>
             shape === 'star' ? (
               <Svg key={dotIdx} width={starSize} height={starSize} viewBox="0 0 20 20">
-                <polygon points={starPolygonPoints(10, 10, 10)} fill={dotIdx < level ? barFill : barTrack} />
+                <polygon points={starPolygonPoints(10, 10, 10)} fill={dotIdx < (level ?? 0) ? barFill : barTrack} />
               </Svg>
             ) : (
             <View
@@ -651,7 +661,7 @@ export function renderSkillDots({
                 width: 5.5,
                 height: 5.5,
                 borderRadius: 99,
-                backgroundColor: dotIdx < level ? barFill : barTrack,
+                backgroundColor: dotIdx < (level ?? 0) ? barFill : barTrack,
               }}
             />
             )

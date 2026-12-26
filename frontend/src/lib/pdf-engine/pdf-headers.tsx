@@ -9,8 +9,10 @@ import React from 'react';
 import { Image, View, Text } from '@formepdf/react';
 import type { CvDetail } from '@/contracts/cv.contract';
 import type { PdfFontCategory } from './forme-client';
-import { splitBreakableChunks } from './contact-items';
+import { shownAddress } from '../link-targets';
+import { splitBreakableChunks, type ContactItem } from './contact-items';
 import { lineRoom, packContactLines } from './contact-layout';
+import { linkTo } from './pdf-address';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
 import type { PdfPalette } from './pdf-theme';
 import type { TemplateStyleSpec } from './template-specs';
@@ -19,7 +21,7 @@ export interface BuildResumeHeaderInput {
   cv: CvDetail;
   spec: TemplateStyleSpec;
   palette: PdfPalette;
-  contacts: string[];
+  contacts: ContactItem[];
   baseFs: number;
   fontCategory: PdfFontCategory;
   isSidebar?: boolean;
@@ -88,13 +90,16 @@ export function buildResumeHeader({
     separator = '  •  ',
     marginTop = 4
   ) => {
-    const contactLines = packContactLines(contacts, {
+    const contactLines = packContactLines(contacts.map(({ value }) => shownAddress(value)), {
       maxWidthPt,
       fontSize,
       fontCategory,
       separator,
     });
     if (contactLines.length === 0) return null;
+    // The lines hold the contacts in their order, one text each.
+    let shown = 0;
+    const linkedLines = contactLines.map((texts) => texts.map((text) => ({ text, link: linkTo(contacts[shown++].href) })));
 
     return tagPdfNode(
       pdfNodeKeys.section('profiles'),
@@ -111,16 +116,23 @@ export function buildResumeHeader({
           popoverKind: 'contacts',
         },
         <View style={{ marginTop }}>
-          {contactLines.map((lineItems, idx) => {
-            const line = lineItems.join(separator);
-            const pieces = breakLongContacts
-              ? splitBreakableChunks(line, lineRoom(maxWidthPt, fontSize, fontCategory))
-              : [line];
+          {linkedLines.map((items, idx) => {
+            const [first] = items;
+            // Only a contact with a line of its own can be too long for it.
+            const pieces =
+              breakLongContacts && items.length === 1
+                ? splitBreakableChunks(first.text, lineRoom(maxWidthPt, fontSize, fontCategory))
+                : [first.text];
             const textStyle = { fontSize, color, textAlign, lineHeight: 1.35 };
             if (pieces.length === 1) {
               return (
                 <Text key={idx} style={textStyle}>
-                  {line}
+                  {items.map(({ text, link }, itemIdx) => (
+                    <React.Fragment key={itemIdx}>
+                      {itemIdx > 0 ? separator : ''}
+                      <Text {...link}>{text}</Text>
+                    </React.Fragment>
+                  ))}
                 </Text>
               );
             }
@@ -128,7 +140,7 @@ export function buildResumeHeader({
             return (
               <View key={idx} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent }}>
                 {pieces.map((piece, pieceIdx) => (
-                  <Text key={pieceIdx} style={textStyle}>
+                  <Text key={pieceIdx} style={textStyle} {...first.link}>
                     {piece}
                   </Text>
                 ))}

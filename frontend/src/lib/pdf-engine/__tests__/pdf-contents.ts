@@ -49,3 +49,31 @@ export async function readPdf(file: Uint8Array): Promise<{ text: string; info: s
 
 /** For comparing texts whatever the line breaks and capitals. */
 export const squash = (text: string) => text.replace(/\s+/g, '').toLowerCase();
+
+export interface PrintedPage {
+  width: number;
+  /** Baselines, measured down from the top of the page, in points. */
+  texts: { text: string; x: number; y: number; width: number }[];
+  links: string[];
+}
+
+/** Where the words of each page stand, and where its links go. */
+export async function printedPages(file: Uint8Array): Promise<PrintedPage[]> {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdf = await getDocument({ data: new Uint8Array(file), verbosity: 0 }).promise;
+  const pages: PrintedPage[] = [];
+  for (let number = 1; number <= pdf.numPages; number++) {
+    const page = await pdf.getPage(number);
+    const { width, height } = page.getViewport({ scale: 1 });
+    const { items } = await page.getTextContent();
+    pages.push({
+      width,
+      texts: items.flatMap((item) =>
+        'str' in item && item.str.trim() ? [{ text: item.str, x: item.transform[4], y: height - item.transform[5], width: item.width }] : []
+      ),
+      links: (await page.getAnnotations()).flatMap(({ url }) => (url ? [url as string] : [])),
+    });
+  }
+  await pdf.destroy();
+  return pages;
+}

@@ -38,6 +38,7 @@ export function cvPdfLabels({ designConfig: design }: Pick<CvDetail, 'designConf
     pagePattern: base.pagePattern,
     candidateFallback: base.candidateFallback,
     fluency: base.fluency,
+    skillLevels: base.skillLevels,
   } satisfies ResumePdfLabels;
 }
 

@@ -449,7 +449,6 @@ test('skill level helpers normalize levels and visual template defaults cleanly'
   assert.equal(proficiencyToLevel('intermediate'), 3);
   assert.equal(proficiencyToLevel('advanced'), 4);
   assert.equal(proficiencyToLevel('expert'), 5);
-  assert.equal(proficiencyToLevel(undefined), 4);
 
   assert.equal(levelToProficiency(1), 'beginner');
   assert.equal(levelToProficiency(2), 'beginner');
@@ -460,28 +459,26 @@ test('skill level helpers normalize levels and visual template defaults cleanly'
   assert.deepEqual(resolveSkillLevel({ level: 5, proficiency: 'beginner' }), {
     level: 5,
     percent: 100,
-    label: 'Expert',
+    proficiency: 'expert',
   });
   assert.deepEqual(resolveSkillLevel({ proficiency: 'intermediate' }), {
     level: 3,
     percent: 60,
-    label: 'Intermediate',
+    proficiency: 'intermediate',
   });
   assert.deepEqual(resolveSkillLevel({ level: 9 }), {
     level: 5,
     percent: 100,
-    label: 'Expert',
+    proficiency: 'expert',
   });
   assert.deepEqual(resolveSkillLevel({ level: 0, proficiency: 'beginner' }), {
     level: 2,
     percent: 40,
-    label: 'Beginner',
+    proficiency: 'beginner',
   });
-  assert.deepEqual(resolveSkillLevel({}), {
-    level: 4,
-    percent: 80,
-    label: 'Advanced',
-  });
+  // Nobody chose one, so none is made up.
+  assert.equal(resolveSkillLevel({}), null);
+  assert.equal(resolveSkillLevel({ level: 0 }), null);
 
   assert.equal(TEMPLATE_SPECS['modern-split']?.skillStyle, 'bars');
   assert.equal(TEMPLATE_SPECS['chikorita']?.skillStyle, 'bars');

@@ -5,14 +5,15 @@
 
 import React from 'react';
 import { Text, View } from '@formepdf/react';
-import { splitDetailLines } from './contact-items';
 import { hasWideText, lineRoom } from './contact-layout';
 import type { PdfFontCategory } from './forme-client';
+import { breakableText, linkTo } from './pdf-address';
 import { pdfFieldKeys, tagPdfField } from './page-map';
 
 interface DetailPart {
   field: string;
   value: string | undefined;
+  href?: string;
 }
 
 export interface DetailLineInput {
@@ -50,43 +51,26 @@ export function buildDetailLine(input: DetailLineInput): React.ReactElement | nu
     return (
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 1 }}>
         {tag(first.field, <Text style={textStyle}>{first.value}</Text>)}
-        {second.value ? tag(second.field, <Text style={textStyle}>{second.value}</Text>, 'right') : null}
+        {second.value ? tag(second.field, <Text style={textStyle} {...linkTo(second.href)}>{second.value}</Text>, 'right') : null}
       </View>
     );
   }
 
-  // The engine widens a column to its longest word, which would push the main column off the paper.
-  const breakable = (value: string) => {
-    const lines = splitDetailLines(value, room);
-    if (lines.length === 1 && lines[0].length === 1) return <Text style={textStyle}>{value}</Text>;
-    return (
-      <View>
-        {lines.map((pieces, lineIndex) => (
-          <View key={lineIndex} style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-            {pieces.map((piece, index) => (
-              <Text key={index} style={textStyle}>
-                {piece}
-              </Text>
-            ))}
-          </View>
-        ))}
-      </View>
-    );
-  };
+  const breakable = (value: string, href?: string) => breakableText(value, room, textStyle, href);
   if (!second.value) return <View style={{ marginTop: 1 }}>{tag(first.field, breakable(first.value ?? ''))}</View>;
   if (!first.value) {
     // The empty first text takes no room, but keeps its tag.
     return (
       <View style={{ flexDirection: 'row', marginTop: 1 }}>
         {tag(first.field, <Text style={textStyle}>{first.value}</Text>)}
-        {tag(second.field, <View style={{ flex: 1 }}>{breakable(second.value)}</View>)}
+        {tag(second.field, <View style={{ flex: 1 }}>{breakable(second.value, second.href)}</View>)}
       </View>
     );
   }
   return (
     <View style={{ marginTop: 1 }}>
       {tag(first.field, breakable(first.value))}
-      {tag(second.field, breakable(second.value))}
+      {tag(second.field, breakable(second.value, second.href))}
     </View>
   );
 }

@@ -49,6 +49,7 @@ const LABELS_BY_LOCALE: Record<AppLocale, DocumentPdfLabelPack> = {
       intermediate: 'Trung cấp',
       elementary: 'Cơ bản',
     },
+    skillLevels: { beginner: 'Cơ bản', intermediate: 'Trung cấp', advanced: 'Thành thạo', expert: 'Chuyên gia' },
   },
   en: {
     summary: 'Summary',
@@ -86,6 +87,7 @@ const LABELS_BY_LOCALE: Record<AppLocale, DocumentPdfLabelPack> = {
       intermediate: 'Intermediate',
       elementary: 'Elementary',
     },
+    skillLevels: { beginner: 'Basic', intermediate: 'Intermediate', advanced: 'Advanced', expert: 'Expert' },
   },
   'zh-CN': {
     summary: '个人简介',
@@ -123,6 +125,7 @@ const LABELS_BY_LOCALE: Record<AppLocale, DocumentPdfLabelPack> = {
       intermediate: '中级',
       elementary: '初级',
     },
+    skillLevels: { beginner: '基础', intermediate: '良好', advanced: '熟练', expert: '精通' },
   },
   'zh-TW': {
     summary: '個人簡介',
@@ -160,6 +163,7 @@ const LABELS_BY_LOCALE: Record<AppLocale, DocumentPdfLabelPack> = {
       intermediate: '中級',
       elementary: '初級',
     },
+    skillLevels: { beginner: '基礎', intermediate: '中等', advanced: '熟練', expert: '精通' },
   },
   ja: {
     summary: '職務要約',
@@ -197,6 +201,7 @@ const LABELS_BY_LOCALE: Record<AppLocale, DocumentPdfLabelPack> = {
       intermediate: '日常会話',
       elementary: '初級',
     },
+    skillLevels: { beginner: '基礎', intermediate: '中級', advanced: '上級', expert: 'エキスパート' },
   },
   ko: {
     summary: '직무 요약',
@@ -234,6 +239,7 @@ const LABELS_BY_LOCALE: Record<AppLocale, DocumentPdfLabelPack> = {
       intermediate: '중급',
       elementary: '초급',
     },
+    skillLevels: { beginner: '기초', intermediate: '중급', advanced: '상급', expert: '전문가' },
   },
 };
 

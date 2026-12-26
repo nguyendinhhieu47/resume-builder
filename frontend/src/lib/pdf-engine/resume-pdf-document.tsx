@@ -11,10 +11,7 @@ import { Document, Page, View, Text, Fixed } from '@formepdf/react';
 import type { FontRegistration } from '@formepdf/react';
 import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import { resolveDocumentLanguage, type AppLocale } from '@/i18n/locales';
-import {
-  buildUniqueHeaderContacts,
-  resolveEffectiveSectionOrder,
-} from '@/lib/resume-presets';
+import { resolveEffectiveSectionOrder } from '@/lib/resume-presets';
 import {
   detectCjkFontPack,
   renderElementToPdfWithPageMap,
@@ -34,8 +31,10 @@ import {
   resolvePdfPalette,
   type ResumePdfLabels,
 } from './pdf-theme';
+import { PAGE_NUMBER_STYLE, fitPages, pageFoot, type Look } from './fit-pages';
 import { pdfAttachment } from './shown-cv';
 import { computeSidebarStripe, encodePlainPng, encodeStripePng } from './sidebar-stripe';
+import { spacingOf } from './spacing';
 import { getTemplateSpec } from './template-specs';
 import { isPhotoHeaderStyle, resolveTwoColGapPt, templateSidebarKeys } from './photo-layout';
 
@@ -54,6 +53,8 @@ export interface ResumeFormeTreeProps {
   activeHighlight?: ActivePdfHighlight | null;
   /** For the person who is writing the CV: says where the name goes. Never for a file that is sent. */
   showsPlaceholders?: boolean;
+  /** From `fitPages`. */
+  look?: Look;
 }
 
 /**
@@ -69,10 +70,12 @@ export function buildResumeFormeDocument({
   labels,
   activeHighlight,
   showsPlaceholders = false,
+  look = { showsPageNumbers: true, isTight: false },
 }: ResumeFormeTreeProps): React.ReactElement {
   const tpl = cv.templateId || 'harvard-ats-clean';
   const design = cv.designConfig;
   const spec = getTemplateSpec(tpl);
+  const spacing = spacingOf(spec, look.isTight);
   const palette = resolvePdfPalette(tpl, design?.primaryColor);
 
   const isTwoCol = spec.columns === 2;
@@ -84,6 +87,7 @@ export function buildResumeFormeDocument({
   const pageWidthPt = paperSize === 'Letter' ? 612 : 595.28;
   const marginMm = design?.marginMm ?? spec.defaultMarginMm;
   const marginPt = Math.round(marginMm * 2.83465);
+  const foot = pageFoot(marginPt, spec.sectionDecoration === 'card');
   const fullContentWidthPt = pageWidthPt - marginPt * 2;
   const twoColGapPt = resolveTwoColGapPt(spec);
   const mainWidthPt =
@@ -106,8 +110,8 @@ export function buildResumeFormeDocument({
   orderedKeys.forEach((k, idx) => sectionIndexMap.set(k, idx + 1));
 
   const docLabels = getDocumentPdfLabels(docLang);
-  const effectiveLabels: ResumePdfLabels = { ...docLabels, ...labels };
-  const contacts = buildUniqueHeaderContacts(cv.content, effectiveLabels);
+  const effectiveLabels: ResumePdfLabels = { ...docLabels, ...labels, docLang };
+  const contacts = buildContactItems(cv.content, effectiveLabels, 'legacy');
 
   const sidebarBleed = Boolean(spec.sidebarBleed && isTwoCol);
   const hasSidebarBox =
@@ -123,6 +127,7 @@ export function buildResumeFormeDocument({
   const sections = buildResumePdfSections({
     content: cv.content,
     spec,
+    spacing,
     skillStyleOverride: design?.skillStyle,
     isTwoCol,
     mainWidthPt: isTwoCol ? mainWidthPt : fullContentWidthPt,
@@ -237,8 +242,16 @@ export function buildResumeFormeDocument({
         })
       : null;
 
+  // Beside a coloured box the headings of both columns start at one height. The box has its padding
+  // from the space above its first heading, unless its first thing is the header of the CV.
+  const boxPaddingPt = 11;
+  const columnTopPt =
+    hasSidebarBox && !isPhotoHeader && !renderSidebarHeader && !renderMainHeader
+      ? Math.max(0, boxPaddingPt - spacing.section)
+      : undefined;
+
   const mainColumn = (
-    <View style={columnWidth(mainWidthPt, 100 - spec.sidebarWidthPct)}>
+    <View style={{ ...columnWidth(mainWidthPt, 100 - spec.sidebarWidthPct), paddingTop: columnTopPt ?? 0 }}>
       {isPhotoHeader ? photoMainHeader : null}
       {!isPhotoHeader && renderMainHeader
         ? buildResumeHeader({
@@ -263,7 +276,8 @@ export function buildResumeFormeDocument({
         ...(hasSidebarBox
           ? {
               backgroundColor: palette.sidebarBg,
-              padding: 11,
+              padding: boxPaddingPt,
+              paddingTop: columnTopPt ?? boxPaddingPt,
               borderRadius: spec.id === 'brutalist-mono' ? 0 : 4,
             }
           : {}),
@@ -310,7 +324,7 @@ export function buildResumeFormeDocument({
         margin={{
           top: topMarginPt,
           right: marginPt,
-          bottom: marginPt + 14,
+          bottom: foot.marginBottom,
           left: marginPt,
         }}
         style={pageBackgroundImage ? undefined : { backgroundColor: palette.pageBg }}
@@ -329,6 +343,32 @@ export function buildResumeFormeDocument({
             <Text style={{ fontSize: 1, color: palette.hdrRule }}> </Text>
           </Fixed>
         ) : null}
+
+        {/* Before the text: what comes last is only on the last page. */}
+        <Fixed
+          position="footer"
+          style={{
+            paddingTop: foot.paddingTop,
+            flexDirection: 'row',
+            // Off the colour of a full-height sidebar.
+            justifyContent: sidebarBleed && sidebarRight ? 'flex-start' : 'flex-end',
+          }}
+        >
+          <Text
+            style={{
+              fontSize: PAGE_NUMBER_STYLE.fontSize,
+              lineHeight: PAGE_NUMBER_STYLE.lineHeight,
+              fontStyle: 'italic',
+              color: palette.chromeInk,
+            }}
+          >
+            {look.showsPageNumbers
+              ? (effectiveLabels.pagePattern || 'Page {page} of {total}')
+                  .replace('{page}', '{{pageNumber}}')
+                  .replace('{total}', '{{totalPages}}')
+              : ' '}
+          </Text>
+        </Fixed>
 
         {isPhotoHeader ? photoTopHeader : null}
         {!isPhotoHeader && renderFullWidthHeader
@@ -365,24 +405,6 @@ export function buildResumeFormeDocument({
             ))}
           </View>
         )}
-
-        <Fixed
-          position="footer"
-          style={{
-            paddingTop: 6,
-            // A rule would cut across a full-height sidebar; keep the number off its colour.
-            borderTopWidth: sidebarBleed ? 0 : 0.6,
-            borderColor: palette.chromeRule,
-            flexDirection: 'row',
-            justifyContent: sidebarBleed && sidebarRight ? 'flex-start' : 'flex-end',
-          }}
-        >
-          <Text style={{ fontSize: 8.5, fontStyle: 'italic', color: palette.chromeInk }}>
-            {(effectiveLabels.pagePattern || 'Page {page} of {total}')
-              .replace('{page}', '{{pageNumber}}')
-              .replace('{total}', '{{totalPages}}')}
-          </Text>
-        </Fixed>
       </Page>
     </Document>
   );
@@ -418,21 +440,26 @@ export async function generateResumePdfWithPageMap(
   const cjkPack = detectCjkFontPack(JSON.stringify(cv.content), docLang);
   const { fontFamily, fonts } = combinedPdfFonts(fontCat, cjkPack);
 
-  const result = await renderElementToPdfWithPageMap(
-    buildResumeFormeDocument({
-      cv,
-      docLang,
-      fontCategory: fontCat,
-      fontFamily,
-      fonts,
-      labels,
-      activeHighlight,
-      showsPlaceholders,
-    }),
-    {
-      embedData: pdfAttachment(cv, docLang),
-      signal: options?.signal,
-    }
+  const result = await fitPages(
+    (look) =>
+      renderElementToPdfWithPageMap(
+        buildResumeFormeDocument({
+          cv,
+          docLang,
+          fontCategory: fontCat,
+          fontFamily,
+          fonts,
+          labels,
+          activeHighlight,
+          showsPlaceholders,
+          look,
+        }),
+        {
+          embedData: pdfAttachment(cv, docLang),
+          signal: options?.signal,
+        }
+      ),
+    ({ use }) => use
   );
   lastCacheKey = key;
   lastCachedResult = result;

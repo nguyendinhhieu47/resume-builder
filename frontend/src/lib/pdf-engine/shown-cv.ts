@@ -9,6 +9,7 @@ import type { CvDetail, DesignConfig, ProfileEntry, ResumeSectionOrderKey } from
 import type { AppLocale } from '../../i18n/locales.ts';
 import { saidOf, shownEntries } from '../cv-entries.ts';
 import { getIndustryCopy, resolveEffectiveSectionOrder, resolveSectionHeading } from '../resume-presets.ts';
+import { webHref } from '../link-targets.ts';
 import { normalizeUrlKey, printedLinks } from './contact-items.ts';
 import { getTemplateSpec, resolveSkillLevel, type TemplateStyleSpec } from './template-specs.ts';
 
@@ -21,18 +22,13 @@ export function drawsPhoto({ content, designConfig }: CvDetail, spec: TemplateSt
   );
 }
 
-/** True for the usual address of a name, "linkedin.com/in/name": it tells no more than "LinkedIn: @name". */
-function isUsualAddress(url: string, network: string, handle: string): boolean {
-  const key = normalizeUrlKey(url);
-  const site = network.replace(/\s+/g, '').toLowerCase();
-  if (!key.startsWith(site) || !key.endsWith(handle.toLowerCase())) return false;
-  return /^\.(com|net|org|io|dev)\/(in\/|@)?$/.test(key.slice(site.length, key.length - handle.length));
-}
+/** An address that a text on the page leads to. One that is no link is nowhere in the file. */
+const linked = (url: string | undefined) => (webHref(url) ? url : undefined);
 
-/** The page has either "Network: @name" on it or the address. */
+/** The page has either "Network: @name" on it, which leads to the address, or the address itself. */
 function shownProfile({ network, username, url }: ProfileEntry, spec: TemplateStyleSpec) {
   const handle = username?.replace(/^@/, '');
-  if (handle && network) return { network, username, url: isUsualAddress(url, network, handle) ? url : '' };
+  if (handle && network) return { network, username, url: linked(url) ?? '' };
   if (!url) return { network, url: '' };
   const isNetworkSaid =
     spec.contactStyle === 'labelled' ||
@@ -86,7 +82,7 @@ export function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
     skills: entries.skills.map((skill) => ({
       name: skill.name,
       keywords: saidOf(skill.keywords),
-      level: showsLevels ? resolveSkillLevel(skill).level : undefined,
+      level: showsLevels ? resolveSkillLevel(skill)?.level : undefined,
     })),
     projects: entries.projects.map((project) => ({
       name: project.name,
@@ -100,11 +96,12 @@ export function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
       fluency: entry.fluency,
       certification: entry.certification,
     })),
-    // The address of a certificate and of a charity is not printed.
+    // The title of a certificate is a link. The address of a charity is not on the page.
     certifications: entries.certifications.map((entry) => ({
       title: entry.title,
       issuer: entry.issuer,
       date: entry.date,
+      url: linked(entry.url),
       description: entry.description,
     })),
     awards: entries.awards.map((entry) => ({

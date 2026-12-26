@@ -7,6 +7,7 @@
 import type { ReactElement } from 'react';
 import type { FontRegistration } from '@formepdf/react';
 import type { AppLocale } from '../../i18n/locales.ts';
+import { pageUse, type PageUse } from './fit-pages.ts';
 import {
   collectFormeSourceAndFieldMap,
   extractPageMap,
@@ -142,7 +143,7 @@ interface FormeSourceMapGlobal {
 export async function renderElementToPdfWithPageMap(
   element: ReactElement,
   options: { embedData?: unknown; signal?: AbortSignal } = {}
-): Promise<{ blob: Blob; pageMap: PageMap }> {
+): Promise<{ blob: Blob; pageMap: PageMap; use: PageUse }> {
   const { serialize } = await import('@formepdf/react');
 
   const { sourceMap, fieldStyles } = collectFormeSourceAndFieldMap(element);
@@ -161,5 +162,5 @@ export async function renderElementToPdfWithPageMap(
     { doc: doc as Record<string, unknown>, origin: pageOrigin(), hasLayout: true, embedData: options.embedData },
     options.signal
   );
-  return { blob: toPdfBlob(pdf), pageMap: extractPageMap(layout!, fieldStyles) };
+  return { blob: toPdfBlob(pdf), pageMap: extractPageMap(layout!, fieldStyles), use: pageUse(layout!) };
 }

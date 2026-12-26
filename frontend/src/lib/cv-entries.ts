@@ -34,7 +34,7 @@ export function shownEntries(content: CvContent) {
     projects: shown(content.projects, hasContent),
     skills: shown(content.skills, (skill) => said(skill.name) || saidOf(skill.keywords).length > 0),
     languages: shown(content.languages, (entry) => said(entry.language)),
-    // The address of a certificate is not printed.
+    // The address of a certificate is only a link on its title.
     certifications: shown(content.certifications, (entry) => hasContent({ ...entry, url: '' })),
     awards: shown(content.awards, (entry) => said(entry.title)),
     volunteer: shown(content.volunteer, (entry) => said(entry.position) || said(entry.organization)),
@@ -49,9 +49,21 @@ interface Period {
   isCurrentRole?: boolean;
 }
 
+/** Where a year comes before its month in writing too. */
+const YEAR_FIRST = /^(ja|ko|zh)\b/;
+
+/** A date as it is printed: one that is stored as "2021-09-01" by its month and year, any other as it was typed. */
+export function printedDate(raw: string | null | undefined, docLang = 'en'): string {
+  const text = raw?.trim() ?? '';
+  const [, year, month] = /^(\d{4})-(\d{1,2})(?:-\d{1,2})?$/.exec(text) ?? [];
+  if (!month || Number(month) < 1 || Number(month) > 12) return text;
+  const digits = month.padStart(2, '0');
+  return YEAR_FIRST.test(docLang) ? `${year}/${digits}` : `${digits}/${year}`;
+}
+
 /** "2020 – 2022". What has a start and no end is still going on; without any date there is nothing to print. */
-export function periodText({ startDate, endDate, isCurrentRole }: Period, present: string): string {
-  const start = startDate?.trim();
-  const end = isCurrentRole ? '' : endDate?.trim();
-  return start ? `${start} – ${end || present}` : (end ?? '');
+export function periodText({ startDate, endDate, isCurrentRole }: Period, present: string, docLang?: string): string {
+  const start = printedDate(startDate, docLang);
+  const end = isCurrentRole ? '' : printedDate(endDate, docLang);
+  return start ? `${start} – ${end || present}` : end;
 }

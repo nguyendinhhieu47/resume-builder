@@ -35,6 +35,7 @@ import {
 } from './internal-render-helpers';
 import { defaultFontCategoryForTemplate } from './pdf-theme';
 import { buildResumeFormeDocument } from './resume-pdf-document';
+import { fitPages, pageUse } from './fit-pages';
 import { pdfAttachment } from './shown-cv';
 import { readDesignConfig } from '../read-design-config';
 
@@ -236,19 +237,23 @@ export async function renderDocumentPdfOnServer(
   const cjkPack = detectCjkFontPack(JSON.stringify(sanitizedContent), docLang);
   const { fontFamily, fonts } = await resolveServerPdfFonts(fontCat, cjkPack);
 
-  const element = buildResumeFormeDocument({
-    cv,
-    docLang,
-    fontCategory: fontCat,
-    fontFamily,
-    fonts,
-    labels: cvPdfLabels(cv, uiLocale),
-    activeHighlight: null,
-  });
-
-  const pdf = await forme.renderDocument(element, {
-    embedData: pdfAttachment(cv, docLang),
-  });
+  const { pdf } = await fitPages(
+    (look) =>
+      forme.renderDocumentWithLayout(
+        buildResumeFormeDocument({
+          cv,
+          docLang,
+          fontCategory: fontCat,
+          fontFamily,
+          fonts,
+          labels: cvPdfLabels(cv, uiLocale),
+          activeHighlight: null,
+          look,
+        }),
+        { embedData: pdfAttachment(cv, docLang) }
+      ),
+    ({ layout }) => pageUse(layout)
+  );
 
   return { pdf, filename: buildSafePdfFilename(slug, 'resume') };
 }

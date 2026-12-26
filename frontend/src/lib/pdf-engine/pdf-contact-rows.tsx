@@ -5,9 +5,11 @@
 
 import React from 'react';
 import { Svg, Text, View } from '@formepdf/react';
+import { shownAddress } from '../link-targets';
 import { CONTACT_ICON_PATHS } from './contact-icons';
 import { splitBreakableChunks, type ContactItem, type ContactKind } from './contact-items';
 import type { PdfFontCategory } from './forme-client';
+import { linkTo } from './pdf-address';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
 
 export type PhotoContactLayout = 'icon-rows' | 'labelled' | 'icon-inline';
@@ -44,14 +46,16 @@ export function ContactIcon({ kind, size, color }: { kind: ContactKind; size: nu
 }
 
 /** A contact value; long URLs become a wrapping row of pieces (see splitBreakableChunks). */
-function ContactValue({ value, fontSize, color, flex }: { value: string; fontSize: number; color: string; flex?: number }) {
+function ContactValue({ item, fontSize, color, flex }: { item: ContactItem; fontSize: number; color: string; flex?: number }) {
+  const value = shownAddress(item.value);
+  const link = linkTo(item.href);
   const chunks = splitBreakableChunks(value);
   const style = { fontSize, color, lineHeight: 1.3 };
-  if (chunks.length === 1) return <Text style={flex ? { flex, ...style } : style}>{value}</Text>;
+  if (chunks.length === 1) return <Text style={flex ? { flex, ...style } : style} {...link}>{value}</Text>;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', ...(flex ? { flex } : {}) }}>
       {chunks.map((chunk, i) => (
-        <Text key={i} style={style}>
+        <Text key={i} style={style} {...link}>
           {chunk}
         </Text>
       ))}
@@ -72,7 +76,7 @@ function renderRows(input: PhotoContactBlockInput): React.ReactElement {
           <View style={{ paddingTop: 1 }}>
             <ContactIcon kind={item.kind} size={iconSize} color={iconColor} />
           </View>
-          <ContactValue value={item.value} fontSize={fontSize} color={ink} flex={1} />
+          <ContactValue item={item} fontSize={fontSize} color={ink} flex={1} />
         </View>
       ))}
     </View>
@@ -95,7 +99,7 @@ function renderLabelled(input: PhotoContactBlockInput): React.ReactElement {
           >
             {item.label.toUpperCase()}
           </Text>
-          <ContactValue value={item.value} fontSize={fontSize} color={ink} />
+          <ContactValue item={item} fontSize={fontSize} color={ink} />
         </View>
       ))}
     </View>
@@ -117,7 +121,7 @@ function renderInline(input: PhotoContactBlockInput): React.ReactElement {
       {items.map((item, idx) => (
         <View key={`${item.kind}-${idx}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 3.5 }}>
           <ContactIcon kind={item.kind} size={fontSize} color={iconColor} />
-          <Text style={{ fontSize, color: ink }}>{item.value}</Text>
+          <Text style={{ fontSize, color: ink }} {...linkTo(item.href)}>{shownAddress(item.value)}</Text>
         </View>
       ))}
     </View>

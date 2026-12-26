@@ -40,7 +40,7 @@ export function SkillsForm({ builder, entryId }: EntryFormProps) {
         label={t('proficiency')}
         placeholder={t('proficiency')}
         items={levels}
-        selectedKey={String(resolveSkillLevel(group).level) as (typeof LEVELS)[number]['id']}
+        selectedKey={(resolveSkillLevel(group)?.level.toString() as (typeof LEVELS)[number]['id'] | undefined) ?? null}
         onSelectionChange={(id) => update(() => ({ level: Number(id), proficiency: levelToProficiency(Number(id)) }))}
       />
       <TagInput

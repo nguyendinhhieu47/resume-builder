@@ -77,17 +77,8 @@ const PROFICIENCY_LEVEL_MAP: Record<SkillProficiencyKey, number> = {
   expert: 5,
 };
 
-const LEVEL_LABEL_MAP: Record<number, string> = {
-  1: 'Beginner',
-  2: 'Beginner',
-  3: 'Intermediate',
-  4: 'Advanced',
-  5: 'Expert',
-};
-
 /** Maps a named skill proficiency level to a 1–5 numeric scale. */
-export function proficiencyToLevel(proficiency?: SkillProficiencyKey): number {
-  if (!proficiency) return 4;
+export function proficiencyToLevel(proficiency: SkillProficiencyKey): number {
   return PROFICIENCY_LEVEL_MAP[proficiency] ?? 4;
 }
 
@@ -100,22 +91,24 @@ export function levelToProficiency(level: number): SkillProficiencyKey {
 }
 
 /**
- * Resolves a skill's normalized 1–5 level, percentage (20–100), and display label,
- * preferring an explicit positive `level` and falling back to `proficiency`.
+ * Resolves a skill's normalized 1–5 level, percentage (20–100), and name,
+ * preferring an explicit positive `level` and falling back to `proficiency`. Null when neither was
+ * chosen: nothing may then be said about how good somebody is.
  */
 export function resolveSkillLevel(skill: {
   level?: number;
   proficiency?: SkillProficiencyKey;
-}): { level: number; percent: number; label: string } {
+}): { level: number; percent: number; proficiency: SkillProficiencyKey } | null {
   const rawLevel =
     typeof skill.level === 'number' && Number.isFinite(skill.level) && skill.level > 0
       ? Math.round(skill.level)
-      : proficiencyToLevel(skill.proficiency);
+      : skill.proficiency && proficiencyToLevel(skill.proficiency);
+  if (!rawLevel) return null;
   const level = Math.max(1, Math.min(5, rawLevel));
   return {
     level,
     percent: level * 20,
-    label: LEVEL_LABEL_MAP[level] ?? 'Advanced',
+    proficiency: levelToProficiency(level),
   };
 }
 

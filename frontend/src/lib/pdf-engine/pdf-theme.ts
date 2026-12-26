@@ -6,7 +6,7 @@
 
 import type { AppLocale } from '../../i18n/locales.ts';
 import type { PdfFontCategory } from './forme-client';
-import { getTemplateSpec, isLightHex, mixHex } from './template-specs.ts';
+import { getTemplateSpec, isLightHex, mixHex, type SkillProficiencyKey } from './template-specs.ts';
 import { bestInk, channelDistance, contrastRatio, ensureContrast, readableInk, readableShade } from './template-colors.ts';
 import { isPhotoTemplate } from './template-specs-photo.ts';
 
@@ -43,6 +43,7 @@ export interface ResumePdfLabels {
   addressLabel?: string;
   websiteLabel?: string;
   fluency?: Partial<Record<'native' | 'fluent' | 'professional' | 'intermediate' | 'elementary', string>>;
+  skillLevels?: Record<SkillProficiencyKey, string>;
 }
 
 export interface PdfPalette {
