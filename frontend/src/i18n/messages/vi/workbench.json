@@ -836,5 +836,100 @@
       "label": "Quá dài: {count} từ",
       "fix": "Tách ý hoặc rút gọn còn kết quả chính (tối đa 40 từ)."
     }
+  },
+  "guide": {
+    "tips": {
+      "basics": {
+        "joke": "Xưng danh cho giang hồ biết mặt!",
+        "rule1": "Tóm tắt 2 đến 4 câu, khoảng 35 đến 60 từ: vị trí nhắm tới, số năm kinh nghiệm, hai ba thế mạnh có bằng chứng.",
+        "rule2": "Email nghiêm túc, số điện thoại đang dùng.",
+        "dont": "Năng động, nhiệt huyết, chịu được áp lực cao.",
+        "do": "Kế toán thuế, 3 năm trong ngành bán lẻ. Nộp tờ khai đúng hạn 12 quý liền cho 5 cửa hàng, giảm thời gian chốt sổ từ 10 còn 6 ngày nhờ đối chiếu bằng Excel. Muốn phát triển lên kế toán tổng hợp."
+      },
+      "experience": {
+        "joke": "{You} khoe công trạng đi! Nhớ kèm con số, giang hồ giờ không tin lời nói suông.",
+        "rule1": "Mở đầu bằng động từ: xử lý, thiết kế, bán.",
+        "rule2": "Việc đã làm, rồi kết quả. Không có số thì ghi quy mô hoặc tần suất.",
+        "rule3": "Công việc mới nhất để trên cùng.",
+        "dont": "Chịu trách nhiệm chăm sóc khách hàng.",
+        "do": "Xử lý trung bình 60 yêu cầu/ngày qua hotline và Zalo, giữ tỷ lệ hài lòng 95% trong 6 tháng."
+      },
+      "education": {
+        "joke": "{You} xuất thân môn phái nào?",
+        "rule1": "Ngành, trường, năm học.",
+        "rule2": "Mới ra trường: thêm GPA nếu cao, đồ án, học bổng. Đi làm lâu rồi thì một dòng là đủ.",
+        "dont": "Tốt nghiệp đại học loại khá.",
+        "do": "Cử nhân Kế toán, 2018–2022. GPA 3.4/4. Học bổng khuyến khích 3 kỳ."
+      },
+      "skills": {
+        "joke": "Bày binh khí ra nào!",
+        "rule1": "Ghi tên công cụ cụ thể, gom theo nhóm.",
+        "rule2": "Chỉ thêm từ khóa trong tin tuyển dụng khi thật sự biết.",
+        "dont": "Tin học văn phòng, giao tiếp tốt.",
+        "do": "Excel (PivotTable, VLOOKUP), MISA, Power BI."
+      },
+      "projects": {
+        "joke": "Kể trận đánh oai nhất đi!",
+        "rule1": "Dự án làm gì, cho ai.",
+        "rule2": "Phần {you} tự làm, rồi kết quả.",
+        "rule3": "Có link thì gắn link.",
+        "dont": "Tham gia dự án website của trường.",
+        "do": "Viết phần đăng ký môn học cho website khoa, 800 sinh viên dùng trong học kỳ 1."
+      },
+      "languages": {
+        "joke": "Biết mấy thứ tiếng giang hồ?",
+        "rule1": "Chọn đúng mức đang dùng được, vì phỏng vấn là lộ ngay.",
+        "rule2": "Có chứng chỉ thì ghi điểm và năm thi.",
+        "dont": "Tiếng Anh khá.",
+        "do": "Tiếng Anh, TOEIC 785 (2025)."
+      },
+      "certifications": {
+        "joke": "Có lệnh bài thì trình ra!",
+        "rule1": "Tên chứng chỉ, nơi cấp, năm.",
+        "rule2": "Còn hạn và liên quan tới công việc thì để lên trước.",
+        "dont": "Nhiều chứng chỉ tin học.",
+        "do": "MOS Excel Expert, Microsoft, 2024."
+      },
+      "awards": {
+        "joke": "Bảng vàng đâu, treo lên!",
+        "rule1": "Tên giải, nơi trao, năm.",
+        "rule2": "Ghi quy mô để người đọc biết khó cỡ nào.",
+        "dont": "Đạt nhiều giải thưởng.",
+        "do": "Giải Nhì cuộc thi Khởi nghiệp sinh viên 2024, trong 120 đội."
+      },
+      "volunteer": {
+        "joke": "Hành hiệp trượng nghĩa cũng tính công!",
+        "rule1": "Vai trò, tổ chức, thời gian.",
+        "rule2": "Viết như kinh nghiệm: việc đã làm và kết quả.",
+        "dont": "Hay đi tình nguyện.",
+        "do": "Điều phối 25 tình nguyện viên, phát 400 phần quà Tết tại 3 xã, tháng 1/2025."
+      },
+      "interests": {
+        "joke": "Lúc rảnh {you} luyện công gì?",
+        "rule1": "Không bắt buộc. Chật chỗ thì bỏ mục này trước.",
+        "rule2": "Ghi cụ thể, tốt nhất là có liên quan tới công việc.",
+        "dont": "Đọc sách, nghe nhạc, xem phim.",
+        "do": "Chạy bộ đường dài, hoàn thành 21 km năm 2025."
+      },
+      "references": {
+        "joke": "Ai đứng ra bảo lãnh cho {you}?",
+        "rule1": "Xin phép trước khi ghi tên và số điện thoại.",
+        "rule2": "Tin tuyển dụng không hỏi thì có thể để trống.",
+        "dont": "Sẽ cung cấp khi được yêu cầu.",
+        "do": "Trần Minh An, Trưởng phòng Kế toán, quản lý trực tiếp 2022–2024."
+      },
+      "templates": {
+        "joke": "Nộp qua cổng tuyển dụng thì chọn mẫu 1 cột cho máy dễ đọc.",
+        "text": "Mẫu có ảnh để dành cho nơi yêu cầu ảnh."
+      },
+      "design": {
+        "joke": "Chỉnh vừa đủ cho dễ đọc.",
+        "text": "Chữ nhỏ quá thì nhà tuyển dụng phải nheo mắt."
+      },
+      "check": {
+        "joke": "Sửa lỗi trước, góp ý câu chữ sau.",
+        "text": "Dán tin tuyển dụng vào để xem còn thiếu từ khóa nào, có thật thì mới thêm."
+      }
+    }
   }
 }

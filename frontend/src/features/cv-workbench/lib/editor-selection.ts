@@ -25,6 +25,15 @@ export type EditorSelection =
   | { kind: 'section'; sectionId: ListSectionId }
   | { kind: 'item'; sectionId: ListSectionId; itemId: string };
 
+/** What the editor shows: the list of sections, or one of them. The profiles are among the basics. */
+export type EditorView = 'overview' | 'basics' | Exclude<ListSectionId, 'profiles'>;
+
+export function editorView(selection: EditorSelection | null): EditorView {
+  if (!selection) return 'overview';
+  if (selection.kind === 'header' || selection.sectionId === 'profiles') return 'basics';
+  return selection.sectionId;
+}
+
 export function isSameSelection(a: EditorSelection | null, b: EditorSelection | null): boolean {
   if (!a || !b) return a === b;
   if (a.kind !== b.kind) return false;

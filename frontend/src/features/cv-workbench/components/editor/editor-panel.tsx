@@ -10,6 +10,7 @@ import { getIndustryCopy } from '@/lib/resume-presets';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { useFluencyLevels } from '../../hooks/use-fluency-levels';
+import { editorView } from '../../lib/editor-selection';
 import { getEntryRows, rowAfterRemoval, type EntryRow } from '../../lib/entry-rows';
 import { AwardsForm } from './awards-form';
 import { BasicsForm } from './basics-form';
@@ -50,8 +51,6 @@ const FORMS: Record<BodySectionId, ComponentType<EntryFormProps>> = {
   references: ReferencesForm,
 };
 
-type View = 'overview' | 'basics' | BodySectionId;
-
 /** The "Soạn" tool: the CV's sections, then the entries of one, each with its form. */
 export function EditorPanel({ builder }: EditorPanelProps) {
   const { cv, selection, setSelection } = builder;
@@ -72,11 +71,7 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   /** The place of the entry being deleted, and the CV that still has it. */
   const removing = useRef<{ sectionId: BodySectionId; index: number; before: typeof cv } | null>(null);
 
-  const view: View = !selection
-    ? 'overview'
-    : selection.kind === 'header' || selection.sectionId === 'profiles'
-      ? 'basics'
-      : selection.sectionId;
+  const view = editorView(selection);
 
   useLayoutEffect(() => {
     // The editor's frame scrolls the panel, and keeps its place when only the view changes.

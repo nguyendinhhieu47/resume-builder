@@ -836,5 +836,100 @@
       "label": "Too long: {count} words",
       "fix": "Split it or cut to the key result (40 words max)."
     }
+  },
+  "guide": {
+    "tips": {
+      "basics": {
+        "joke": "Time to tell the world who you are!",
+        "rule1": "Summary: 2 to 4 sentences, about 35 to 60 words. The job you want, years of experience, and two or three strengths with proof.",
+        "rule2": "A serious email address, and a phone number you answer.",
+        "dont": "Dynamic, passionate and works well under pressure.",
+        "do": "Tax accountant with 3 years in retail. Filed returns on time for 5 stores 12 quarters in a row, and cut month-end closing from 10 to 6 days by reconciling in Excel. Looking to grow into a general accountant role."
+      },
+      "experience": {
+        "joke": "{You}, show off! But bring numbers: nobody believes a hero without receipts.",
+        "rule1": "Start with a verb: handled, designed, sold.",
+        "rule2": "What you did, then the result. No number? Give the scale or how often.",
+        "rule3": "Newest job on top.",
+        "dont": "Responsible for customer support.",
+        "do": "Resolved an average of 60 tickets a day by phone and chat, keeping satisfaction at 95% for 6 months."
+      },
+      "education": {
+        "joke": "{You}, which legendary academy trained you?",
+        "rule1": "Degree, school, years.",
+        "rule2": "Just graduated? Add a high GPA, your final project or a scholarship. Years into work? One line is enough.",
+        "dont": "Graduated with good results.",
+        "do": "BSc in Accounting, 2018–2022. GPA 3.6/4. Dean's List for 3 semesters."
+      },
+      "skills": {
+        "joke": "Lay out your weapons!",
+        "rule1": "Name the exact tools, in groups.",
+        "rule2": "Add a keyword from the job ad only if you really know it.",
+        "dont": "Computer skills, good communication.",
+        "do": "Excel (PivotTable, XLOOKUP), QuickBooks, Power BI."
+      },
+      "projects": {
+        "joke": "Tell the tale of your finest battle!",
+        "rule1": "What the project does, and for whom.",
+        "rule2": "The part that was yours, {you}, then the result.",
+        "rule3": "Have a link? Add it.",
+        "dont": "Took part in the school website project.",
+        "do": "Built the course sign-up for the faculty website, used by 800 students in the first term."
+      },
+      "languages": {
+        "joke": "How many tongues do you speak?",
+        "rule1": "Pick the level you can really use. The interview finds out fast.",
+        "rule2": "Have a certificate? Give the score and the year.",
+        "dont": "Good Spanish.",
+        "do": "Spanish, DELE B2 (2025)."
+      },
+      "certifications": {
+        "joke": "Got a badge? Flash it!",
+        "rule1": "Name, issuer, year.",
+        "rule2": "Still valid and useful for the job? Put it first.",
+        "dont": "Several IT certificates.",
+        "do": "MOS Excel Expert, Microsoft, 2024."
+      },
+      "awards": {
+        "joke": "Trophies out of the closet!",
+        "rule1": "Name of the award, who gave it, the year.",
+        "rule2": "Give the scale, so people see how hard it was.",
+        "dont": "Won many awards.",
+        "do": "2nd place, 2024 Student Startup Challenge, out of 120 teams."
+      },
+      "volunteer": {
+        "joke": "Good deeds count as experience too!",
+        "rule1": "Role, organization, dates.",
+        "rule2": "Write it like a job: what you did and what came of it.",
+        "dont": "Often volunteer.",
+        "do": "Coordinated 25 volunteers who handed out 400 food parcels in 3 towns in December 2024."
+      },
+      "interests": {
+        "joke": "And what do you do off duty, {you}?",
+        "rule1": "Optional. Short on space? Drop this section first.",
+        "rule2": "Be specific. Best if it relates to the job.",
+        "dont": "Reading, music, movies.",
+        "do": "Long-distance running, finished a half marathon in 2025."
+      },
+      "references": {
+        "joke": "Who will vouch for you, {you}?",
+        "rule1": "Ask before you give someone's name and phone number.",
+        "rule2": "The job ad does not ask? You can leave this empty.",
+        "dont": "Available on request.",
+        "do": "Daniel Reed, Accounting Manager, direct supervisor 2022–2024."
+      },
+      "templates": {
+        "joke": "Applying through a job portal? Pick a one-column template, which machines read best.",
+        "text": "Keep the templates with a photo for places that ask for one."
+      },
+      "design": {
+        "joke": "Adjust just enough to make it easy to read.",
+        "text": "If the text is too small, the recruiter has to squint."
+      },
+      "check": {
+        "joke": "Fix the errors first, then the wording.",
+        "text": "Paste the job ad to see which keywords are missing, and add only those that are true."
+      }
+    }
   }
 }
