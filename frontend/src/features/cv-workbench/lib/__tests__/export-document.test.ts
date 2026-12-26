@@ -38,7 +38,7 @@ const CV: CvDetail = {
     skills: [{ ...entry, name: 'Phần mềm', category: 'x', keywords: ['MISA', 'Excel'] }, { ...hidden, name: 'SECRET', category: '', keywords: [] }],
     projects: [{ ...entry, name: 'Số hóa', description: 'Lưu chứng từ', url: 'sohoa.vn', technologies: ['OCR'], highlights: ['Xong sớm'] }],
     languages: [{ ...entry, language: 'Tiếng Anh', fluency: 'fluent', certification: 'IELTS 7.0' }],
-    certifications: [{ ...entry, title: 'CPA', issuer: 'Bộ Tài chính', date: '2021', url: 'https://SECRET.example.com', description: 'Loại giỏi' }],
+    certifications: [{ ...entry, title: 'CPA', issuer: 'Bộ Tài chính', date: '2021', url: 'https://chungchi.example.com/7', description: 'Loại giỏi' }],
     awards: [{ ...entry, title: 'Nhân viên của năm', awarder: 'Hoa Sen', date: '2022', url: 'giai.vn', description: 'Toàn quốc' }],
     volunteer: [{ ...entry, organization: 'Áo ấm', position: 'Thủ quỹ', startDate: '2018', endDate: '2019', isCurrentRole: false, highlights: ['Quyên góp'] }],
     interests: [{ ...entry, name: 'Thể thao', keywords: ['Bơi'] }],
@@ -81,6 +81,21 @@ it('the Word document escapes what the person wrote, and keeps lines apart', () 
   assert.match(word, /<h1>Lê &lt;Hà&gt;<\/h1>/);
   assert.match(word, /Dòng một<br>Dòng hai/);
   assert.match(word, /<html lang="vi">/);
+});
+
+it('what can be pressed in the PDF can be pressed in the Word document', () => {
+  const links = [...word.matchAll(/<a href="([^"]*)">(.*?)<\/a>/g)].map(([, href, text]) => `${text} > ${href}`);
+  assert.deepEqual(links, [
+    'ha@example.com > mailto:ha@example.com',
+    'sohoa.vn > https://sohoa.vn/',
+    'CPA > https://chungchi.example.com/7',
+    'giai.vn > https://giai.vn/',
+    '0900000002 > tel:0900000002',
+    'an@example.com > mailto:an@example.com',
+  ]);
+  const odd = { ...CV, content: { ...CV.content, projects: [{ ...CV.content.projects[0], url: 'javascript:alert(1)' }, { ...CV.content.projects[0], url: 'https://a.vn/?x="><b>' }] } };
+  const html = cvWordHtml(odd, labels);
+  assert.doesNotMatch(html, /href="javascript|"><b>/);
 });
 
 it('a CV with nothing in it has no headings', () => {

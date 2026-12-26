@@ -5,22 +5,35 @@
  */
 
 import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
-import { periodText } from '../../../lib/cv-entries.ts';
-import { buildContactItems } from '../../../lib/pdf-engine/contact-items.ts';
+import { periodText, printedDate } from '../../../lib/cv-entries.ts';
+import { mailHref, shownAddress, telHref, webHref } from '../../../lib/link-targets.ts';
+import { buildContactItems, type ContactItem } from '../../../lib/pdf-engine/contact-items.ts';
 import { getDocumentPdfLabels } from '../../../lib/pdf-engine/pdf-labels.ts';
 import type { ResumePdfLabels } from '../../../lib/pdf-engine/pdf-theme.ts';
 import { shownContent } from '../../../lib/pdf-engine/shown-cv.ts';
 import { getTemplateSpec } from '../../../lib/pdf-engine/template-specs.ts';
 import { resolveEffectiveSectionOrder } from '../../../lib/resume-presets.ts';
 
+/** A text, and where it goes when it is pressed. */
+export interface ExportLink {
+  text: string;
+  href?: string;
+}
+
 export interface ExportEntry {
   title: string;
+  /** The title is a link; the address itself is not printed. */
+  titleHref?: string;
   /** Where it was, or who gave it. */
   org?: string;
-  /** Small facts next to it: a place, an address. */
+  /** Small facts next to it: a place, a grade. */
   extras?: string[];
+  /** Its own address, printed after them. */
+  address?: ExportLink;
   dates?: string;
   paragraphs?: string[];
+  /** The last paragraph: how to reach a person. */
+  contacts?: ExportLink[];
   bullets?: string[];
 }
 
@@ -34,6 +47,9 @@ export type ExportSection = { heading: string } & (
 
 const filled = (texts: (string | null | undefined)[]): string[] =>
   texts.flatMap((text) => (text?.trim() ? [text.trim()] : []));
+
+const addressOf = (url: string | undefined): ExportLink | undefined =>
+  url?.trim() ? { text: shownAddress(url.trim()), href: webHref(url) } : undefined;
 
 /** `labels` from `cvPdfLabels`, as for the PDF. */
 export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSection[] {
@@ -50,19 +66,19 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
       title: job.position,
       org: job.company,
       extras: filled([job.location]),
-      dates: periodText(job, words.present),
+      dates: periodText(job, words.present, words.docLang),
       bullets: job.highlights,
     }))),
     education: () => entries('education', content.education.map((school) => ({
       title: school.institution,
       org: filled([school.degree, school.field]).join(', '),
       extras: school.gpa ? [`GPA: ${school.gpa}`] : [],
-      dates: periodText(school, words.present),
+      dates: periodText(school, words.present, words.docLang),
       bullets: school.highlights,
     }))),
     projects: () => entries('projects', content.projects.map((project) => ({
       title: project.name,
-      extras: filled([project.url]),
+      address: addressOf(project.url),
       paragraphs: filled([
         project.technologies?.length ? `${words.technologies} ${project.technologies.join(', ')}` : '',
         project.description,
@@ -76,29 +92,34 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
     })),
     certifications: () => entries('certifications', content.certifications.map((entry) => ({
       title: entry.title,
+      titleHref: webHref(entry.url),
       org: entry.issuer,
-      dates: entry.date,
+      dates: printedDate(entry.date, words.docLang),
       paragraphs: filled([entry.description]),
     })), true),
     awards: () => entries('awards', content.awards.map((entry) => ({
       title: entry.title,
       org: entry.awarder,
-      extras: filled([entry.url]),
-      dates: entry.date,
+      address: addressOf(entry.url),
+      dates: printedDate(entry.date, words.docLang),
       paragraphs: filled([entry.description]),
     })), true),
     volunteer: () => entries('volunteer', content.volunteer.map((entry) => ({
       title: entry.position,
       org: entry.organization,
       extras: filled([entry.location]),
-      dates: periodText(entry, words.present),
+      dates: periodText(entry, words.present, words.docLang),
       bullets: entry.highlights,
     }))),
     interests: () => pairs('interests', content.interests.map(({ name, keywords }) => ({ label: name, value: keywords.join(', ') }))),
     references: () => entries('references', content.references.map((entry) => ({
       title: entry.name,
       org: filled([entry.position, entry.company]).join(', '),
-      paragraphs: filled([entry.description, filled([entry.phone, entry.email]).join(' · ')]),
+      paragraphs: filled([entry.description]),
+      contacts: [
+        ...filled([entry.phone]).map((text) => ({ text, href: telHref(text) })),
+        ...filled([entry.email]).map((text) => ({ text, href: mailHref(text) })),
+      ],
     })), true),
   };
 
@@ -113,13 +134,13 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
 }
 
 /** E-mail, phone and the rest of the header, in the words of the CV's language. */
-export const exportContacts = (cv: CvDetail, labels: ResumePdfLabels): string[] =>
-  buildContactItems(cv.content, { ...getDocumentPdfLabels(labels.docLang ?? 'en'), ...labels }).map(({ value }) => value);
+export const exportContacts = (cv: CvDetail, labels: ResumePdfLabels): ContactItem[] =>
+  buildContactItems(cv.content, { ...getDocumentPdfLabels(labels.docLang ?? 'en'), ...labels });
 
 /** "Accountant — Lotus | Hanoi (2020 – 2024)" */
-export function entryLine({ title, org, extras = [], dates }: ExportEntry, asTitle = (text: string) => text): string {
+export function entryLine({ title, org, extras = [], address, dates }: ExportEntry, asTitle = (text: string) => text): string {
   const [first, ...rest] = filled([title, org]);
   const name = [first ? asTitle(first) : '', ...rest].filter(Boolean).join(' — ');
-  const line = [name, ...extras].filter(Boolean).join(' | ');
+  const line = [name, ...extras, address?.text].filter(Boolean).join(' | ');
   return dates?.trim() ? `${line} (${dates.trim()})`.trim() : line;
 }
