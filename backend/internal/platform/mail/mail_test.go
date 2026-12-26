@@ -21,27 +21,52 @@ var testMessage = Message{
 	HTML:    "<p>483920</p>",
 }
 
-func selectWith(appEnv, key, from string) (Transport, *bytes.Buffer) {
+func newWith(o Options) (Transport, *bytes.Buffer, error) {
 	logs := &bytes.Buffer{}
-	return Select(Options{AppEnv: appEnv, APIKey: key, From: from}, slog.New(slog.NewTextHandler(logs, nil))), logs
+	got, err := New(o, slog.New(slog.NewTextHandler(logs, nil)))
+	return got, logs, err
 }
 
-func TestSelect_ResendWhenKeyAndSenderAreSet(t *testing.T) {
+func TestNew_DriverDecidesTheTransport(t *testing.T) {
+	settings := Options{ResendAPIKey: "re_key", SMTP: SMTPSettings{Host: "smtp.example.com", Port: 587, Username: "u", Password: "p"}}
 	for _, env := range []string{"development", "staging", "production"} {
-		got, logs := selectWith(env, "re_key", "no-reply@ezcv.test")
-		if _, ok := got.(*Resend); !ok || !got.Enabled() {
-			t.Errorf("%s: got %T", env, got)
+		settings.AppEnv = env
+
+		settings.Driver = "resend"
+		got, logs, err := newWith(settings)
+		if _, ok := got.(*Resend); !ok || err != nil || !got.Enabled() || logs.Len() != 0 {
+			t.Errorf("%s resend: got %T, %v, log %s", env, got, err, logs)
 		}
-		if logs.Len() != 0 {
-			t.Errorf("%s: unexpected log %s", env, logs)
+		settings.Driver = "smtp"
+		got, logs, err = newWith(settings)
+		if _, ok := got.(*SMTP); !ok || err != nil || !got.Enabled() || logs.Len() != 0 {
+			t.Errorf("%s smtp: got %T, %v, log %s", env, got, err, logs)
 		}
 	}
 }
 
-func TestSelect_DevelopmentWithoutKeyLogsTheMessage(t *testing.T) {
-	got, logs := selectWith("development", "", "")
-	if !got.Enabled() {
-		t.Fatal("the development log transport must be enabled")
+func TestNew_RefusesADriverItCannotRun(t *testing.T) {
+	full := SMTPSettings{Host: "smtp.example.com", Port: 587, Username: "user", Password: "hidden"}
+	without := func(change func(*SMTPSettings)) SMTPSettings { s := full; change(&s); return s }
+	for want, o := range map[string]Options{
+		"EMAIL_DRIVER":   {Driver: "pigeon"},
+		"RESEND_API_KEY": {Driver: "resend", SMTP: full},
+		"SMTP_HOST":      {Driver: "smtp", SMTP: without(func(s *SMTPSettings) { s.Host = "" })},
+		"SMTP_PORT":      {Driver: "smtp", SMTP: without(func(s *SMTPSettings) { s.Port = 70000 })},
+		"SMTP_USERNAME":  {Driver: "smtp", SMTP: without(func(s *SMTPSettings) { s.Username = "" })},
+		"SMTP_PASSWORD":  {Driver: "smtp", SMTP: without(func(s *SMTPSettings) { s.Password = "" })},
+	} {
+		got, _, err := newWith(o)
+		if got != nil || err == nil || !strings.Contains(err.Error(), want) || strings.Contains(err.Error(), "hidden") {
+			t.Errorf("%s: got %T, err = %v", want, got, err)
+		}
+	}
+}
+
+func TestNew_DevelopmentWithoutDriverLogsTheMessage(t *testing.T) {
+	got, logs, err := newWith(Options{AppEnv: "development"})
+	if err != nil || !got.Enabled() {
+		t.Fatalf("the development log transport must be enabled: %v", err)
 	}
 	if err := got.Send(context.Background(), testMessage); err != nil {
 		t.Fatalf("send: %v", err)
@@ -54,23 +79,21 @@ func TestSelect_DevelopmentWithoutKeyLogsTheMessage(t *testing.T) {
 }
 
 // Nothing but the exact development environment may ever put a code or an address in a log.
-func TestSelect_OutsideDevelopmentNeverLogsAMessage(t *testing.T) {
+func TestNew_OutsideDevelopmentNeverLogsAMessage(t *testing.T) {
 	for _, env := range []string{"staging", "production", "", "Development", "dev", "test"} {
-		for _, half := range [][2]string{{"", ""}, {"re_key", ""}, {"", "no-reply@ezcv.test"}} {
-			got, logs := selectWith(env, half[0], half[1])
-			if got.Enabled() {
-				t.Errorf("env %q %v: must be disabled, got %T", env, half, got)
-			}
-			if strings.Count(logs.String(), "level=WARN") != 1 {
-				t.Errorf("env %q: want one startup warning, got %s", env, logs)
-			}
-			if err := got.Send(context.Background(), testMessage); err == nil {
-				t.Errorf("env %q: a disabled transport must refuse to send", env)
-			}
-			for _, secret := range []string{testMessage.To, "483920", "re_key"} {
-				if strings.Contains(logs.String(), secret) {
-					t.Errorf("env %q: log leaks %q: %s", env, secret, logs)
-				}
+		got, logs, err := newWith(Options{AppEnv: env, ResendAPIKey: "re_key"})
+		if err != nil || got.Enabled() {
+			t.Fatalf("env %q: must be disabled, got %T, %v", env, got, err)
+		}
+		if strings.Count(logs.String(), "level=WARN") != 1 {
+			t.Errorf("env %q: want one startup warning, got %s", env, logs)
+		}
+		if err := got.Send(context.Background(), testMessage); err == nil {
+			t.Errorf("env %q: a disabled transport must refuse to send", env)
+		}
+		for _, secret := range []string{testMessage.To, "483920", "re_key"} {
+			if strings.Contains(logs.String(), secret) {
+				t.Errorf("env %q: log leaks %q: %s", env, secret, logs)
 			}
 		}
 	}
@@ -80,7 +103,10 @@ func resendAt(t *testing.T, h http.HandlerFunc) *Resend {
 	t.Helper()
 	server := httptest.NewServer(h)
 	t.Cleanup(server.Close)
-	r := NewResend("re_secret_key")
+	r, err := NewResend("re_secret_key")
+	if err != nil {
+		t.Fatal(err)
+	}
 	r.url = server.URL + "/emails"
 	return r
 }
@@ -116,8 +142,8 @@ func TestResend_Request(t *testing.T) {
 }
 
 func TestResend_Endpoint(t *testing.T) {
-	r := NewResend("k")
-	if r.url != "https://api.resend.com/emails" || r.client.Timeout != 8*time.Second {
+	r, err := NewResend("k")
+	if err != nil || r.url != "https://api.resend.com/emails" || r.client.Timeout != 8*time.Second {
 		t.Fatalf("url %q, timeout %v", r.url, r.client.Timeout)
 	}
 }

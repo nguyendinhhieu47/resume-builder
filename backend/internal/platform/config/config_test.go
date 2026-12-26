@@ -303,7 +303,11 @@ func TestLoadVercelAutomationBypassSecret(t *testing.T) {
 }
 
 func TestLoadEmailSettings(t *testing.T) {
+	t.Setenv("EMAIL_DRIVER", " SMTP ")
 	t.Setenv("RESEND_API_KEY", " re_key ")
+	t.Setenv("SMTP_HOST", " smtp.ezcv.test ")
+	t.Setenv("SMTP_USERNAME", " user ")
+	t.Setenv("SMTP_PASSWORD", " abcd efgh ")
 	t.Setenv("EMAIL_FROM", " EzCV <no-reply@ezcv.test> ")
 	t.Setenv("SUPPORT_EMAIL", " help@ezcv.test ")
 	cfg, err := Load()
@@ -313,28 +317,32 @@ func TestLoadEmailSettings(t *testing.T) {
 	if cfg.ResendAPIKey != "re_key" || cfg.EmailFrom != "EzCV <no-reply@ezcv.test>" || cfg.SupportEmail != "help@ezcv.test" {
 		t.Fatalf("got %q %q %q", cfg.ResendAPIKey, cfg.EmailFrom, cfg.SupportEmail)
 	}
+	if cfg.EmailDriver != "smtp" || cfg.SMTPHost != "smtp.ezcv.test" || cfg.SMTPPort != 587 || cfg.SMTPUsername != "user" || cfg.SMTPPassword != "abcd efgh" {
+		t.Fatalf("got %q %q %d %q", cfg.EmailDriver, cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername)
+	}
 
 	// Blank values (compose passes "${VAR:-}") mean "not configured".
-	t.Setenv("RESEND_API_KEY", " ")
+	t.Setenv("EMAIL_DRIVER", " ")
+	t.Setenv("SMTP_PORT", "")
 	t.Setenv("EMAIL_FROM", "")
-	if cfg, err = Load(); err != nil || cfg.ResendAPIKey != "" || cfg.EmailFrom != "" {
+	if cfg, err = Load(); err != nil || cfg.EmailDriver != "" || cfg.SMTPPort != 587 || cfg.EmailFrom != "" {
 		t.Fatalf("blank settings: %+v, %v", cfg, err)
 	}
 }
 
-func TestLoadEmailKeyAndSenderGoTogether(t *testing.T) {
-	for _, half := range [][2]string{{"re_key", ""}, {"", "no-reply@ezcv.test"}} {
-		t.Setenv("RESEND_API_KEY", half[0])
+func TestLoadEmailDriverAndSenderGoTogether(t *testing.T) {
+	for _, half := range [][2]string{{"resend", ""}, {"", "no-reply@ezcv.test"}} {
+		t.Setenv("EMAIL_DRIVER", half[0])
 		t.Setenv("EMAIL_FROM", half[1])
 		_, err := Load()
-		if err == nil || !strings.Contains(err.Error(), "EMAIL_FROM") || strings.Contains(err.Error(), "re_key") {
+		if err == nil || !strings.Contains(err.Error(), "EMAIL_DRIVER") || !strings.Contains(err.Error(), "EMAIL_FROM") {
 			t.Fatalf("%v: err = %v", half, err)
 		}
 	}
 }
 
 func TestLoadEmailFromMustBeASender(t *testing.T) {
-	t.Setenv("RESEND_API_KEY", "re_key")
+	t.Setenv("EMAIL_DRIVER", "resend")
 	for _, ok := range []string{"no-reply@ezcv.test", "EzCV <no-reply@ezcv.test>", `"EzCV, Hỗ trợ" <no-reply@ezcv.test>`} {
 		t.Setenv("EMAIL_FROM", ok)
 		if _, err := Load(); err != nil {

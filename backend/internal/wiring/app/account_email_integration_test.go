@@ -20,12 +20,12 @@ var mailedCode = regexp.MustCompile(`(?m)^\d{6}$`)
 // Register, confirm and reset through the real router. Email goes to the
 // development log transport, where the test reads the codes.
 func TestRouter_ConfirmEmailAndResetPassword(t *testing.T) {
-	t.Setenv("RESEND_API_KEY", "")
+	t.Setenv("EMAIL_DRIVER", "")
 	t.Setenv("EMAIL_FROM", "")
 	pool := pgtest.New(t)
 	cfg := testConfig(t, pool.Config().ConnString(), false)
 	var logs bytes.Buffer
-	router := newRouter(cfg, slog.New(slog.NewJSONHandler(&logs, nil)), pool)
+	router := newTestRouter(t, cfg, slog.New(slog.NewJSONHandler(&logs, nil)), pool)
 
 	call := func(h http.Handler, method, path, token, body string, want int) map[string]any {
 		t.Helper()
@@ -101,7 +101,7 @@ func TestRouter_ConfirmEmailAndResetPassword(t *testing.T) {
 		`{"email":"an@example.com","code":"`+lastCode()+`","newPassword":"new-password","locale":"vi"}`, http.StatusNoContent)
 
 	// A second instance, so that no session state is cached from before.
-	fresh := newRouter(cfg, slog.New(slog.DiscardHandler), pool)
+	fresh := newTestRouter(t, cfg, slog.New(slog.DiscardHandler), pool)
 	refused := call(fresh, http.MethodGet, api+"/me", access, "", http.StatusUnauthorized)
 	if refused["code"] != "SESSION_INVALID" {
 		t.Fatalf("old access token = %v", refused)

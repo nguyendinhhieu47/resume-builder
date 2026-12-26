@@ -3,11 +3,38 @@ package app
 import (
 	"bytes"
 	"log/slog"
+	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/platform/config"
 )
+
+// newTestRouter is the router New builds, without connecting to pool.
+func newTestRouter(t *testing.T, cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.Handler {
+	t.Helper()
+	mailer, err := newMailer(cfg, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newRouter(cfg, logger, pool, mailer)
+}
+
+// A server that cannot send as told must not start, and says so before it needs the database.
+func TestNew_RefusesAnIncompleteEmailDriver(t *testing.T) {
+	t.Setenv("EMAIL_DRIVER", "smtp")
+	t.Setenv("EMAIL_FROM", "EzCV <ezcv@example.com>")
+	t.Setenv("SMTP_HOST", "")
+	cfg, err := config.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := New(t.Context(), cfg, slog.New(slog.DiscardHandler)); err == nil || !strings.Contains(err.Error(), "SMTP_HOST") {
+		t.Fatalf("err = %v, want one that names SMTP_HOST", err)
+	}
+}
 
 // startupLogs is what a server with these settings logs when it starts.
 func startupLogs(t *testing.T, change func(*config.Config)) string {
@@ -19,7 +46,7 @@ func startupLogs(t *testing.T, change func(*config.Config)) string {
 	cfg.GeminiAPIKey = "owner-key"
 	change(&cfg)
 	var logs bytes.Buffer
-	newRouter(cfg, slog.New(slog.NewTextHandler(&logs, nil)), nil)
+	newTestRouter(t, cfg, slog.New(slog.NewTextHandler(&logs, nil)), nil)
 	return logs.String()
 }
 
@@ -41,7 +68,7 @@ func TestNewRouter_WarnsWhenEzCVAIDoesNotRunOnGemini(t *testing.T) {
 			}
 			cfg.GeminiAPIKey, cfg.OpenAIAPIKey = tc.gemini, tc.openAI
 			var logs bytes.Buffer
-			newRouter(cfg, slog.New(slog.NewTextHandler(&logs, nil)), nil)
+			newTestRouter(t, cfg, slog.New(slog.NewTextHandler(&logs, nil)), nil)
 			if got := strings.Count(logs.String(), "runs on OpenAI"); got != tc.want {
 				t.Errorf("%d warnings, want %d: %s", got, tc.want, logs.String())
 			}

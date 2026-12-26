@@ -74,6 +74,10 @@ const connectAttempts = 0
 // applied out of band with `ezcv migrate up`. New starts no background work of
 // its own, so it is safe to call from a serverless function's cold start.
 func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Handler, func(), error) {
+	mailer, err := newMailer(cfg, logger)
+	if err != nil {
+		return nil, nil, fmt.Errorf("email: %w", err)
+	}
 	pool, err := postgres.ConnectWithRetry(ctx, cfg.DatabaseURL, connectAttempts, postgres.PoolOptions{
 		MaxConns:      cfg.DBMaxConns,
 		MinConns:      cfg.DBMinConns,
@@ -91,7 +95,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (http.Hand
 	} else {
 		logger.Info("database connected (auto-migrate disabled)")
 	}
-	return newRouter(cfg, logger, pool), pool.Close, nil
+	return newRouter(cfg, logger, pool, mailer), pool.Close, nil
 }
 
 // migrateUp applies pending migrations on dsn.
@@ -104,7 +108,17 @@ func migrateUp(ctx context.Context, dsn string) error {
 	return migrations.Up(ctx, db)
 }
 
-func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.Handler {
+// newMailer returns the one transport of every module that sends mail.
+func newMailer(cfg config.Config, logger *slog.Logger) (mail.Transport, error) {
+	return mail.New(mail.Options{
+		AppEnv:       cfg.AppEnv,
+		Driver:       cfg.EmailDriver,
+		ResendAPIKey: cfg.ResendAPIKey,
+		SMTP:         mail.SMTPSettings{Host: cfg.SMTPHost, Port: cfg.SMTPPort, Username: cfg.SMTPUsername, Password: cfg.SMTPPassword},
+	}, logger)
+}
+
+func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, mailer mail.Transport) http.Handler {
 	// ── Infrastructure & Unit of Work Composition Root ───────────────────────
 	txManager := postgres.NewTxManager(pool)
 	hasher := idinfra.NewBcryptHasher()
@@ -113,8 +127,6 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 	userRepo := idinfra.NewPostgresUserRepo(pool)
 	refreshTokenRepo := idinfra.NewPostgresRefreshTokenRepo(pool)
 	challengeRepo := idinfra.NewPostgresChallengeRepo(pool)
-	// One transport for every module that sends mail.
-	mailer := mail.Select(mail.Options{AppEnv: cfg.AppEnv, APIKey: cfg.ResendAPIKey, From: cfg.EmailFrom}, logger)
 	docRepo := docinfra.NewPostgresDocumentRepo(pool)
 	versionRepo := docinfra.NewPostgresVersionRepo(pool)
 	appRepo := trackerinfra.NewPostgresApplicationRepo(pool)
@@ -198,7 +210,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool) http.
 		transferList = sepay.NewClient(cfg.SePayAPIToken)
 	}
 	if cfg.PaymentConfigured() && (!ezcvAI.Configured() || !ownerMail.Enabled()) {
-		logger.Warn("credits are not on sale although payments are set up: that also needs an AI key, email (RESEND_API_KEY, EMAIL_FROM) and SUPPORT_EMAIL")
+		logger.Warn("credits are not on sale although payments are set up: that also needs an AI key, email (EMAIL_DRIVER, EMAIL_FROM) and SUPPORT_EMAIL")
 	}
 	if cfg.PaymentConfigured() && cfg.PaymentNeedsSEVQR() {
 		logger.Warn("PAYMENT_BANK is VietinBank: it reports a transfer to SePay only when the text holds SEVQR, which EzCV does not add, so payments would not be seen")

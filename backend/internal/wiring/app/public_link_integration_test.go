@@ -16,11 +16,11 @@ import (
 // points at the current one.
 func TestRouter_PublicLinks(t *testing.T) {
 	// The development log transport counts as email being on.
-	t.Setenv("RESEND_API_KEY", "")
+	t.Setenv("EMAIL_DRIVER", "")
 	t.Setenv("EMAIL_FROM", "")
 	pool := pgtest.New(t)
 	cfg := testConfig(t, pool.Config().ConnString(), false)
-	c := apiClient{t: t, router: newRouter(cfg, slog.New(slog.DiscardHandler), pool)}
+	c := apiClient{t: t, router: newTestRouter(t, cfg, slog.New(slog.DiscardHandler), pool)}
 
 	registered := c.call(http.MethodPost, authAPI+"/register", "",
 		`{"name":"An Nguyen","email":"an@example.com","password":"old-password"}`, http.StatusCreated)

@@ -42,11 +42,11 @@ func (c apiClient) call(method, path, token, body string, want int, header ...st
 
 func newAPIClient(t *testing.T) (apiClient, *pgxpool.Pool) {
 	t.Helper()
-	t.Setenv("RESEND_API_KEY", "")
+	t.Setenv("EMAIL_DRIVER", "")
 	t.Setenv("EMAIL_FROM", "")
 	pool := pgtest.New(t)
 	cfg := testConfig(t, pool.Config().ConnString(), false)
-	return apiClient{t: t, router: newRouter(cfg, slog.New(slog.DiscardHandler), pool)}, pool
+	return apiClient{t: t, router: newTestRouter(t, cfg, slog.New(slog.DiscardHandler), pool)}, pool
 }
 
 const authAPI = "/api/v1/auth"

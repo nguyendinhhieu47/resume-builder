@@ -83,7 +83,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - **Email**: cần mật khẩu hiện tại; mã gửi tới địa chỉ **mới**; địa chỉ cũ vẫn dùng cho tới khi xác nhận xong.
    - **Mật khẩu**: 8 ký tự trở lên, tối đa 72 byte. Đổi xong, thiết bị khác bị đăng xuất, token AI Agent vẫn giữ.
 10. **Xóa tài khoản**: cần mật khẩu; xóa ngay CV, thư, lịch sử phiên bản, đơn ứng tuyển, link công khai, token và **lượt AI còn lại** (hộp thoại nói rõ mất bao nhiêu lượt đã mua), **không có thùng rác 30 ngày**. Bản sao lưu database còn giữ dữ liệu một thời gian (xem `docs/05`, mục 8).
-11. **Máy chủ chưa cấu hình email** (staging/production thiếu `RESEND_API_KEY`): không đòi xác nhận, không hiện dòng nhắc; màn quên mật khẩu và đổi email báo là máy chủ chưa bật email.
+11. **Máy chủ chưa cấu hình email** (staging/production thiếu `EMAIL_DRIVER`): không đòi xác nhận, không hiện dòng nhắc; màn quên mật khẩu và đổi email báo là máy chủ chưa bật email.
 12. **Lượt dùng AI của EzCV**: EzCV miễn phí; thứ duy nhất thu tiền là lượt dùng AI của EzCV.
    - **Một lượt = một yêu cầu**: một tin nhắn trong khung trò chuyện, một thư xin việc, hoặc một lần nhận xét CV. AI đề xuất nhiều hay ít chỗ sửa cũng là một lượt.
    - **Miễn phí 3 lượt**, một lần cho mỗi hộp thư, có sau khi xác nhận email. Lượt miễn phí được dùng trước lượt đã mua. Mỗi địa chỉ mạng chỉ có 3 tài khoản mỗi ngày nhận được; người đến sau được báo quay lại hôm khác. Xóa tài khoản rồi đăng ký lại cùng hộp thư thì không được tặng nữa.

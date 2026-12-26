@@ -12,6 +12,6 @@ type logTransport struct{ logger *slog.Logger }
 func (t logTransport) Enabled() bool { return true }
 
 func (t logTransport) Send(ctx context.Context, m Message) error {
-	t.logger.InfoContext(ctx, "email not sent (development, no RESEND_API_KEY)", "to", m.To, "subject", m.Subject, "text", m.Text)
+	t.logger.InfoContext(ctx, "email not sent (development, no EMAIL_DRIVER)", "to", m.To, "subject", m.Subject, "text", m.Text)
 	return nil
 }

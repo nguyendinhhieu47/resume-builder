@@ -105,10 +105,12 @@ Binary `ezcv` có các lệnh con: `api`, `migrate up`, `migrate status`, `credi
 | `PAYMENT_HOLDER` | *(trống)* | Tên chủ tài khoản, viết hoa không dấu. |
 | `SEPAY_API_TOKEN` | *(trống)* | Tuỳ chọn: cho job maintenance tìm giao dịch bị mất thông báo. Đọc bước 10 mục 6.12 trước khi đặt. |
 | `EZCV_SALES_PAUSED` | `false` | `true`: ngừng bán. Không tạo được đơn mới, nhưng tiền của các đơn đã có vẫn được ghi và cộng lượt. Xem cuối mục 6.12. |
-| `RESEND_API_KEY` | *(trống)* | API key của Resend để gửi email tài khoản. Phải đặt **cùng** `EMAIL_FROM` (đặt một trong hai thì app không khởi động). Trống ở `development`: email, kèm mã, được **in ra log backend**. Trống ở `staging`/`production`: app vẫn chạy, ghi một cảnh báo, tắt yêu cầu xác nhận email, quên mật khẩu và đổi email. |
-| `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Domain phải đã được Resend xác minh. Sai định dạng địa chỉ thì app không khởi động. |
+| `EMAIL_DRIVER` | *(trống)* | Ai gửi email: `resend` hoặc `smtp` (Gmail và mọi nhà cung cấp có SMTP). Phải đặt **cùng** `EMAIL_FROM`; đặt một trong hai, sai tên driver, hoặc thiếu biến của driver đã chọn thì app không khởi động. Biến của driver không được chọn thì bị bỏ qua. Trống ở `development`: email, kèm mã, được **in ra log backend**. Trống ở `staging`/`production`: app vẫn chạy, ghi một cảnh báo, tắt yêu cầu xác nhận email, quên mật khẩu và đổi email. |
+| `EMAIL_FROM` | *(trống)* | Người gửi, ví dụ `EzCV <no-reply@<domain-cua-ban>>`. Với Resend, domain phải đã được xác minh. Với Gmail, dùng chính địa chỉ Gmail đó. Sai định dạng địa chỉ thì app không khởi động. |
+| `RESEND_API_KEY` | *(trống)* | Cho `EMAIL_DRIVER=resend`: API key của Resend. |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD` | *(trống)*, cổng `587` | Cho `EMAIL_DRIVER=smtp`: máy chủ và tài khoản đăng nhập. Luôn mã hóa: cổng `465` mã hóa từ đầu, cổng khác bắt buộc `STARTTLS`. Vercel chặn cổng `25`. |
 | `SUPPORT_EMAIL` | *(trống)* | Địa chỉ hỗ trợ ghi trong các email báo và trang mua lượt, và là nơi chủ dự án nhận email về tiền và ngân sách. Tuỳ chọn, nhưng **bắt buộc để bán lượt**. |
-| `EMAIL_DAILY_CODE_LIMIT` | `80` | Số email chứa mã gửi mỗi ngày (tính theo giờ UTC) cho **cả hệ thống**: đăng ký, xác nhận và đổi email. Mã đặt lại mật khẩu và email báo không tính. Số nguyên từ 1; giá trị khác thì app không khởi động. Dùng gói Resend trả phí thì tăng số này. |
+| `EMAIL_DAILY_CODE_LIMIT` | `80` | Số email chứa mã gửi mỗi ngày (tính theo giờ UTC) cho **cả hệ thống**: đăng ký, xác nhận và đổi email. Mã đặt lại mật khẩu và email báo không tính. Số nguyên từ 1; giá trị khác thì app không khởi động. Nhà cung cấp cho gửi nhiều hơn thì tăng số này. |
 
 ### Frontend Next.js
 
@@ -200,7 +202,7 @@ Trong Cloudflare, tạo bản ghi cho domain theo đúng giá trị Vercel hiể
 | `NEXT_PUBLIC_USE_MOCK` | `false` |
 | `GEMINI_API_KEY`, `EZCV_AI_*`, `SEPAY_*`, `PAYMENT_*` | AI của EzCV và bán lượt, xem mục 6.12. Chỉ service backend dùng |
 | `OPENAI_API_KEY`, `OLLAMA_BASE_URL` | Tuỳ chọn |
-| `RESEND_API_KEY`, `EMAIL_FROM`, `SUPPORT_EMAIL`, `EMAIL_DAILY_CODE_LIMIT` | Gửi email tài khoản, xem mục 6.11. Chỉ service backend dùng |
+| `EMAIL_DRIVER`, `EMAIL_FROM`, `RESEND_API_KEY` hoặc `SMTP_*`, `SUPPORT_EMAIL`, `EMAIL_DAILY_CODE_LIMIT` | Gửi email tài khoản, xem mục 6.11. Chỉ service backend dùng |
 
 Không đặt `AUTO_MIGRATE` (mặc định `false`), `PORT`, `BACKEND_REWRITE_ORIGIN` hay `BACKEND_ORIGIN` (binding tự cấp) trên Vercel. Xác nhận trong dashboard rằng biến cấp project được cả hai service nhìn thấy: frontend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, `COOKIE_SECURE`, `NEXT_PUBLIC_USE_MOCK` và **`TRUST_PROXY_HEADERS`**; backend cần `JWT_SECRET`, `INTERNAL_RENDER_SECRET`, **`TRUST_PROXY_HEADERS`** và phần còn lại. Thiếu `TRUST_PROXY_HEADERS` ở frontend thì đăng nhập, đăng ký, tạo guest và refresh token đều bị rate limit theo IP của server Next.js (chung cho mọi người dùng): chỉ khoảng 5 phiên guest mỗi giờ cho cả site và 30 lần refresh mỗi 15 phút. Kiểm tra bằng bước 3 của mục 6.9.
 
@@ -309,6 +311,38 @@ Services và Schedules đều ở trạng thái **beta**. Hãy làm theo thứ t
 
 ### 6.11 Bật email tài khoản (việc của chủ dự án)
 
+Có hai cách gửi, chọn bằng `EMAIL_DRIVER`. Đổi cách sau này chỉ là đổi biến môi trường rồi **Redeploy**, không sửa code.
+
+| | `smtp` với Gmail | `resend` |
+| :--- | :--- | :--- |
+| Cần domain riêng | Không | Có |
+| Khách thấy người gửi | Địa chỉ Gmail | `no-reply@<domain-cua-ban>` |
+| Hợp với | Lúc mới chạy, chưa có domain | Lâu dài |
+
+#### Cách A: Gmail, khi chưa có domain
+
+1. **Tạo một Gmail riêng cho EzCV**, đừng dùng Gmail cá nhân: khách nhìn thấy địa chỉ này, và mật khẩu ở bước 3 mở được cả hộp thư.
+2. Vào `myaccount.google.com` > **Bảo mật**, bật **Xác minh 2 bước**.
+3. Mở `myaccount.google.com/apppasswords`, tạo **Mật khẩu ứng dụng** tên `EzCV`. Google hiện 16 chữ cái, chia nhóm bằng dấu cách: **gõ liền, bỏ dấu cách**. Mã chỉ hiện một lần; không gửi qua chat, không commit.
+4. Đặt biến, trong `.env.local` để thử ở máy bạn, hoặc trong Vercel (scope **Production**):
+
+   ```bash
+   EMAIL_DRIVER=smtp
+   EMAIL_FROM=EzCV <dia-chi-gmail>
+   SUPPORT_EMAIL=dia-chi-gmail
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=587
+   SMTP_USERNAME=dia-chi-gmail
+   SMTP_PASSWORD=16 chữ cái ở bước 3
+   ```
+5. Làm tiếp từ **bước 7 của Cách B** (migration, deploy, gửi thử một email thật).
+
+Gmail cá nhân có hạn mức gửi mỗi ngày (thường được nêu là 500 thư) và Google có thể tạm khóa gửi nếu thấy bất thường, nên đây là cách cho lúc mới chạy. Log `email code send failed` kèm `smtp: log in: status 535` nghĩa là sai địa chỉ hoặc sai mật khẩu ứng dụng. Đổi mật khẩu tài khoản Google thì các mật khẩu ứng dụng bị thu hồi: phải tạo cái mới.
+
+Nhà cung cấp khác có SMTP (Brevo, Zoho, Amazon SES...) cũng dùng cách này: chỉ thay bốn biến `SMTP_*` và `EMAIL_FROM`.
+
+#### Cách B: Resend, khi đã có domain
+
 Làm theo đúng thứ tự. `<domain-cua-ban>` là domain thật của bạn. Giao diện Resend, Cloudflare, Vercel có thể đổi tên nút; nếu không thấy, tìm mục có nghĩa tương đương.
 
 1. **Có domain** đang quản lý DNS ở Cloudflare (mục 6.2).
@@ -322,12 +356,13 @@ Làm theo đúng thứ tự. `<domain-cua-ban>` là domain thật của bạn. G
 4. **Địa chỉ hỗ trợ `hotro@<domain-cua-ban>`** chuyển tiếp về hộp thư của bạn: trong Cloudflare vào **Email Routing** (menu **Compute > Email Service**), bấm **Onboard Domain**, chọn domain, **Done**. Vào **Destination Addresses**, nhập email cá nhân, mở thư Cloudflare gửi tới và bấm **Verify email address**. Vào tab **Routing Rules**, **Create routing rule**: phần trước @ là `hotro`, hành động **Send to an email**, đích là email vừa xác minh, **Save**. Thử gửi một thư tới `hotro@<domain-cua-ban>` từ địa chỉ khác: thư phải về hộp của bạn (xem cả spam). Bản ghi MX của bước này nằm ở domain gốc, không đụng bản ghi `send` của Resend. Nếu domain đã có dịch vụ email khác thì đừng bật Email Routing, hãy tạo `hotro` ở dịch vụ đó.
 5. **Tạo API key:** Resend > **API Keys** > **Create API Key**, đặt tên, **Permission = Sending access**, chọn domain của bạn. Key chỉ hiện **một lần**: chép ngay, không gửi qua chat, không commit vào git.
 6. **Đặt biến trong Vercel:** project > **Settings > Environment Variables**, scope **Production**:
+   - `EMAIL_DRIVER` = `resend`;
    - `RESEND_API_KEY` = key vừa chép (đánh dấu Sensitive nếu có);
    - `EMAIL_FROM` = `EzCV <no-reply@<domain-cua-ban>>` (không thêm dấu nháy);
    - `SUPPORT_EMAIL` = `hotro@<domain-cua-ban>`;
    - `EMAIL_DAILY_CODE_LIMIT`: để trống nếu dùng gói Resend miễn phí (mặc định 80); gói trả phí thì đặt số lớn hơn.
 
-   Đặt đủ cả `RESEND_API_KEY` và `EMAIL_FROM`, thiếu một cái backend sẽ không khởi động. Preview không cần đặt, trừ khi bạn muốn staging gửi email thật.
+   Đặt đủ cả ba biến đầu, thiếu một cái backend sẽ không khởi động. Đang dùng Gmail thì cứ để nguyên các biến `SMTP_*`: chúng bị bỏ qua. Preview không cần đặt, trừ khi bạn muốn staging gửi email thật.
 7. **Áp migration `0009` trước khi deploy** (quy trình ở mục 6.5): GitHub > **Actions > Migrate > Run workflow**, chọn nhánh của PR, đợi job xanh, bước *Migration status* phải có dòng `applied 0009_account_identity.sql <thời điểm>`. Migration chỉ thêm cột và bảng, bản đang chạy không bị ảnh hưởng.
    - **Đừng chạy lúc đang sao lưu** (workflow backup chạy 2 giờ sáng thứ Hai giờ Việt Nam): bản sao lưu giữ bảng `users`, migration chỉ chờ 5 giây rồi dừng.
    - Lỗi `lock timeout` nghĩa là bảng đang bận: database **chưa đổi gì**, đợi vài phút rồi chạy lại.
@@ -337,14 +372,14 @@ Làm theo đúng thứ tự. `<domain-cua-ban>` là domain thật của bạn. G
 
 Tài khoản đã có từ trước sẽ ở trạng thái chưa xác nhận: họ thấy dòng nhắc, link công khai đang bật vẫn chạy. Gói miễn phí của Resend có hạn mức theo ngày và tháng; xem trang giá của Resend trước khi quảng bá rộng. App tự dừng ở 80 email chứa mã mỗi ngày để còn chỗ cho mã đặt lại mật khẩu và email báo; log backend ghi một cảnh báo `daily limit of code emails reached`. Lên gói trả phí thì tăng `EMAIL_DAILY_CODE_LIMIT` rồi **Redeploy**, nếu không app vẫn dừng ở 80. Đổi `JWT_SECRET` sẽ làm mọi mã đang chờ mất hiệu lực (cùng với việc đăng xuất mọi người).
 
-Khi chạy thử ở máy bạn (`APP_ENV=development`, không đặt key), không có email nào được gửi; lấy mã bằng `docker compose --env-file .env.local logs backend` và tìm dòng `email not sent`.
+Khi chạy thử ở máy bạn (`APP_ENV=development`, không đặt `EMAIL_DRIVER`), không có email nào được gửi; lấy mã bằng `docker compose --env-file .env.local logs backend` và tìm dòng `email not sent`.
 
 ### 6.12 Trước khi bán lượt AI (việc của chủ dự án)
 
 Làm lần lượt từ trên xuống. Trước bước 7 thì chưa ai mua được gì: trang `/pricing` hiện giá kèm "Hiện chưa mua được lượt."
 
 1. **Vercel Pro.** Gói Hobby miễn phí chỉ dành cho mục đích phi thương mại, nên bán hàng thì phải lên Pro.
-2. **Domain và email.** Làm xong mục 6.11 (domain, Resend với SPF và DKIM, `RESEND_API_KEY`, `EMAIL_FROM`). Lần này **`SUPPORT_EMAIL` là bắt buộc**, và là một địa chỉ trần như `hotro@<domain-cua-ban>`: người mua thấy nó khi cần hỗ trợ, còn bạn nhận ở đó email về khoản tiền cần xem và ngân sách AI.
+2. **Email.** Làm xong mục 6.11 (`EMAIL_DRIVER`, `EMAIL_FROM` và các biến của driver). Khi đã có khách trả tiền thì nên dùng domain riêng. Lần này **`SUPPORT_EMAIL` là bắt buộc**, và là một địa chỉ trần như `hotro@<domain-cua-ban>`: người mua thấy nó khi cần hỗ trợ, còn bạn nhận ở đó email về khoản tiền cần xem và ngân sách AI.
 3. **Khóa Gemini có trả phí.** Trong Google AI Studio, bật thanh toán cho project của khóa rồi đặt `GEMINI_API_KEY`. Không dùng khóa miễn phí khi có khách thật: Google có thể dùng nội dung gửi qua gói miễn phí, ở đây là CV của khách, để cải thiện sản phẩm của họ.
    - Chỉ đặt `OPENAI_API_KEY` mà không có khóa Gemini thì AI của EzCV vẫn chạy, bằng OpenAI. Nhưng chữ trên trang nói với khách là CV được gửi tới **Gemini của Google**, tức là nói sai. Log lúc khởi động có cảnh báo `EzCV AI runs on OpenAI`. Hãy đặt khóa Gemini, hoặc sửa các câu đó trước.
 4. **Ngân sách AI.** Mặc định mỗi tháng tối đa 5 USD cho lượt miễn phí và 50 USD tổng cộng. Muốn khác thì đặt `EZCV_AI_TRIAL_BUDGET_USD`, `EZCV_AI_TOTAL_BUDGET_USD`. Hết ngân sách tổng thì cả AI của EzCV lẫn việc bán lượt dừng tới đầu tháng sau, khách đã mua cũng phải chờ, nên đừng đặt quá sát. Đổi `EZCV_AI_MODEL` thì đổi luôn hai biến giá token.
@@ -427,7 +462,7 @@ cd backend && DATABASE_DIRECT_URL='<Session pooler URI>' go run ./cmd/ezcv credi
 `backend/scripts/sepay-notify` đóng vai SePay: nó gửi cho backend **trên chính máy bạn** một thông báo có chữ ký đúng. Nó từ chối mọi địa chỉ khác `localhost`, `127.0.0.1` và `::1`.
 
 1. Trong `.env.local`, đặt giá trị tự nghĩ ra cho `SEPAY_WEBHOOK_SECRET`, `PAYMENT_BANK=MBBank`, `PAYMENT_ACCOUNT=0123456789`, `PAYMENT_HOLDER=NGUYEN VAN A`, `SUPPORT_EMAIL`, và `CRON_SECRET` nếu muốn chạy maintenance.
-2. Việc bán chỉ mở khi có cả khóa AI, `RESEND_API_KEY` và `EMAIL_FROM`. Khóa AI giả là đủ để mua (gọi AI thì sẽ lỗi, và lượt được trả lại). Nhưng khi đã đặt `RESEND_API_KEY` thì email, kể cả mã xác nhận, đi qua Resend thật chứ không in ra log nữa: hãy **xác nhận email của tài khoản thử trước**, rồi mới đặt hai biến này.
+2. Việc bán chỉ mở khi có cả khóa AI, `EMAIL_DRIVER` và `EMAIL_FROM`. Khóa AI giả là đủ để mua (gọi AI thì sẽ lỗi, và lượt được trả lại). Nhưng khi đã đặt `EMAIL_DRIVER` thì email, kể cả mã xác nhận, được gửi thật chứ không in ra log nữa: hãy **xác nhận email của tài khoản thử trước**, rồi mới đặt các biến email.
 3. Khởi động lại, bấm mua một gói, chép mã đơn trên trang, rồi:
 
 ```powershell

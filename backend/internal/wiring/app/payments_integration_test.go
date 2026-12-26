@@ -65,12 +65,12 @@ func buyer(t *testing.T, c apiClient, pool *pgxpool.Pool, email string) string {
 func TestRouter_BuyCredits(t *testing.T) {
 	paymentEnv(t)
 	t.Setenv("PAYMENT_BANK", "VietinBank")
-	t.Setenv("RESEND_API_KEY", "")
+	t.Setenv("EMAIL_DRIVER", "")
 	t.Setenv("EMAIL_FROM", "")
 	pool := pgtest.New(t)
 	logs := &bytes.Buffer{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	c := apiClient{t: t, router: newRouter(testConfig(t, pool.Config().ConnString(), false), logger, pool)}
+	c := apiClient{t: t, router: newTestRouter(t, testConfig(t, pool.Config().ConnString(), false), logger, pool)}
 
 	shop := c.call(http.MethodGet, billingAPI+"/packs", "", "", http.StatusOK)
 	if packs, _ := shop["packs"].([]any); shop["selling"] != true || len(packs) != 3 || shop["supportEmail"] != "help@ezcv.test" {

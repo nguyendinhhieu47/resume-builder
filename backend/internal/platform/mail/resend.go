@@ -4,16 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"time"
 )
 
-const (
-	resendURL   = "https://api.resend.com/emails"
-	sendTimeout = 8 * time.Second
-)
+const resendURL = "https://api.resend.com/emails"
 
 // Resend sends through Resend's HTTP API.
 type Resend struct {
@@ -24,7 +21,10 @@ type Resend struct {
 
 var _ Transport = (*Resend)(nil)
 
-func NewResend(apiKey string) *Resend {
+func NewResend(apiKey string) (*Resend, error) {
+	if apiKey == "" {
+		return nil, errors.New("RESEND_API_KEY must be set for EMAIL_DRIVER=resend")
+	}
 	return &Resend{
 		apiKey: apiKey,
 		url:    resendURL,
@@ -33,7 +33,7 @@ func NewResend(apiKey string) *Resend {
 			// The API does not redirect; following one would not be a send.
 			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		},
-	}
+	}, nil
 }
 
 func (r *Resend) Enabled() bool { return true }

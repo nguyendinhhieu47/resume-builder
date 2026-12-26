@@ -151,7 +151,7 @@ sequenceDiagram
     participant N as Next.js (Server Action)
     participant API as Go Backend
     participant DB as PostgreSQL
-    participant M as Resend
+    participant M as Nhà cung cấp email
 
     U->>N: Đăng ký
     N->>API: POST /api/v1/auth/register (kèm locale)
@@ -169,7 +169,7 @@ sequenceDiagram
 - Gửi email lỗi thì đăng ký **vẫn thành công**; màn hình báo chưa gửi được và cho bấm gửi lại.
 - Hết số email chứa mã của ngày (`EMAIL_DAILY_CODE_LIMIT`, mặc định 80 cho cả hệ thống) thì cũng vậy: đăng ký vẫn thành công, bấm gửi lại sẽ thấy hệ thống tạm hết lượt gửi và khoảng mấy giờ nữa thử lại. Quên mật khẩu không bị ảnh hưởng.
 - Máy chủ không trả lời trong 20 giây thì form đăng nhập và đăng ký dừng chờ. Riêng đăng ký, thông báo nói tài khoản có thể đã được tạo và nên thử đăng nhập trước.
-- Email được gửi ngay trong request (không có tiến trình chạy nền), mỗi lần gọi Resend có giới hạn thời gian.
+- Email được gửi ngay trong request (không có tiến trình chạy nền), mỗi lần gửi có giới hạn thời gian.
 - Tải lại trang không gửi thêm email. Bấm đúp hay mở hai tab chỉ tạo một email và một lần xác nhận.
 - Bấm **Để sau** rồi bật link công khai: hộp thoại chia sẻ khóa công tắc và dẫn tới màn xác nhận. Server cũng từ chối (`403 EMAIL_NOT_VERIFIED`), nên gọi thẳng API không lách được.
 

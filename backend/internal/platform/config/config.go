@@ -43,9 +43,16 @@ type Config struct {
 	OpenAIAPIKey                 string `env:"OPENAI_API_KEY"`
 	GeminiAPIKey                 string `env:"GEMINI_API_KEY"`
 	OllamaBaseURL                string `env:"OLLAMA_BASE_URL"`
-	// ResendAPIKey and EmailFrom turn email on; set both or neither.
-	ResendAPIKey string `env:"RESEND_API_KEY"`
+	// EmailDriver picks who sends the emails: resend or smtp. Together with
+	// EmailFrom it turns email on; set both or neither. The settings of a driver
+	// that is not picked are ignored; platform/mail checks those of the one that is.
+	EmailDriver  string `env:"EMAIL_DRIVER"`
 	EmailFrom    string `env:"EMAIL_FROM"`
+	ResendAPIKey string `env:"RESEND_API_KEY"`
+	SMTPHost     string `env:"SMTP_HOST"`
+	SMTPPort     int    `env:"SMTP_PORT" envDefault:"587"`
+	SMTPUsername string `env:"SMTP_USERNAME"`
+	SMTPPassword string `env:"SMTP_PASSWORD"`
 	// EmailDailyCodeLimit is how many code emails the service sends per UTC day.
 	EmailDailyCodeLimit int `env:"EMAIL_DAILY_CODE_LIMIT" envDefault:"80"`
 	// SupportEmail is named in notice emails when set. Billing shows it to
@@ -113,20 +120,8 @@ func Load() (Config, error) {
 	cfg.OpenAIAPIKey = strings.TrimSpace(cfg.OpenAIAPIKey)
 	cfg.GeminiAPIKey = strings.TrimSpace(cfg.GeminiAPIKey)
 	cfg.OllamaBaseURL = strings.TrimSpace(cfg.OllamaBaseURL)
-	cfg.ResendAPIKey = strings.TrimSpace(cfg.ResendAPIKey)
-	cfg.EmailFrom = strings.TrimSpace(cfg.EmailFrom)
-	cfg.SupportEmail = strings.TrimSpace(cfg.SupportEmail)
-	if (cfg.ResendAPIKey == "") != (cfg.EmailFrom == "") {
-		return Config{}, fmt.Errorf("RESEND_API_KEY and EMAIL_FROM must be set together")
-	}
-	if cfg.EmailFrom != "" {
-		// The parser's own message quotes the value, so it is left out.
-		if _, err := mail.ParseAddress(cfg.EmailFrom); err != nil {
-			return Config{}, errors.New("EMAIL_FROM must be one address, or a name and an address: Name <address>")
-		}
-	}
-	if cfg.EmailDailyCodeLimit < 1 {
-		return Config{}, fmt.Errorf("EMAIL_DAILY_CODE_LIMIT must be at least 1, got %d", cfg.EmailDailyCodeLimit)
+	if err := cfg.normalizeEmail(); err != nil {
+		return Config{}, err
 	}
 	if cfg.EzCVAIModel = strings.TrimSpace(cfg.EzCVAIModel); cfg.EzCVAIModel == "" {
 		cfg.EzCVAIModel = "gemini-3.5-flash-lite"
@@ -185,6 +180,26 @@ func Load() (Config, error) {
 	}
 
 	return cfg, nil
+}
+
+func (c *Config) normalizeEmail() error {
+	c.EmailDriver = strings.ToLower(strings.TrimSpace(c.EmailDriver))
+	for _, s := range []*string{&c.EmailFrom, &c.SupportEmail, &c.ResendAPIKey, &c.SMTPHost, &c.SMTPUsername, &c.SMTPPassword} {
+		*s = strings.TrimSpace(*s)
+	}
+	if (c.EmailDriver == "") != (c.EmailFrom == "") {
+		return errors.New("EMAIL_DRIVER and EMAIL_FROM must be set together")
+	}
+	if c.EmailFrom != "" {
+		// The parser's own message quotes the value, so it is left out.
+		if _, err := mail.ParseAddress(c.EmailFrom); err != nil {
+			return errors.New("EMAIL_FROM must be one address, or a name and an address: Name <address>")
+		}
+	}
+	if c.EmailDailyCodeLimit < 1 {
+		return fmt.Errorf("EMAIL_DAILY_CODE_LIMIT must be at least 1, got %d", c.EmailDailyCodeLimit)
+	}
+	return nil
 }
 
 // validateEzCVAI refuses what would switch the budgets off: a price below one

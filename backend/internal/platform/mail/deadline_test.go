@@ -16,7 +16,10 @@ func TestResend_CallerDeadlineIsRecognisable(t *testing.T) {
 	defer srv.Close()
 	defer close(release)
 
-	r := NewResend("key")
+	r, err := NewResend("key")
+	if err != nil {
+		t.Fatal(err)
+	}
 	r.url = srv.URL
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
