@@ -47,7 +47,7 @@ Quy định:
 
 - **[Chủ]** Nhân vật: người que, đầu hoa đồng tiền cánh tím, sừng cam, nhụy vàng, có lá. Nét bút dạ run tay, màu tô lệch khỏi nét.
 - **[Chủ]** Mọi ô thuộc về linh vật đều là doodle: bong bóng, nút, ô "Đừng viết / Nên viết", bảng, khung QR.
-- **[Đề xuất]** Mã QR, số tài khoản và câu "không đổi ra lượt AI" giữ kiểu chữ thường, rõ nét.
+- **[Đề xuất]** Mã QR và số tài khoản giữ rõ nét, số tài khoản dùng kiểu chữ thường.
 - **[Đề xuất]** Chữ trong khung dùng phông Patrick Hand (có tiếng Việt). Tiếng Trung, Nhật, Hàn dùng phông thường của web. Phông chỉ tải ở trang có linh vật.
 - **[Đề xuất]** Khung đứng yên. Chỉ nhân vật rung nét, và chỉ khi đang nói. **[Tự chọn]** Rung khoảng 4 giây rồi dừng. Máy bật "giảm chuyển động" thì không rung, không trượt.
 - **[Tự chọn]** Nền tối: khung vẫn là giấy sáng mực đen, nhân vật có viền trắng quanh nét, như dán sticker.
@@ -57,7 +57,7 @@ Quy định:
 
 - **[Chủ]** Tiếu lâm. Nó xưng "tiểu đệ", gọi người dùng là đại ca hoặc đại tỉ. Ngôn ngữ khác cũng phải hài hước.
 - **[Đề xuất]** Hỏi xưng hô một lần rồi nhớ: **Đại ca / Đại tỉ / Gì cũng được**. "Gì cũng được", hoặc chưa trả lời, thì gọi là "đại hiệp". Không đoán theo tên hay ô Giới tính trong CV.
-- **[Đề xuất]** Chỉ lời dẫn là đùa. Quy tắc, câu "Nên viết" và mọi câu về tiền đều nghiêm túc.
+- **[Đề xuất]** Chỉ lời dẫn là đùa. Quy tắc, câu "Nên viết" và thông tin chuyển khoản đều nghiêm túc.
 - **[Đề xuất]** Ngôn ngữ khác đùa theo kiểu của họ, không dịch từng chữ:
 
 | Ngôn ngữ | Tự xưng | Gọi người dùng | Hỏi xưng hô? |
@@ -153,7 +153,7 @@ Mỗi mục có: câu đùa, hai hoặc ba quy tắc, một câu "Đừng viết
 | Tạm nghỉ vì hết ngân sách (`paused`), không tính lượt (`unlimited`), đang bán (`open`) | Như hiện nay, không có bảng. |
 | Chưa cài đặt tài khoản donate | Như hiện nay ở mọi tình trạng. |
 
-- Lời trên bảng: **"Chủ quán nghèo quá, chưa có tiền mua domain!"** "Không có domain nên chưa có chức năng thanh toán, gói AI vì vậy chưa mua được. {Đại ca} thương tình thì bố thí ly trà đá, tiểu đệ đội ơn." **[Chủ]** Câu nói lý do này luôn có trên bảng, ở cả hai tình trạng `soon` và `off`. Dưới số tài khoản, kiểu chữ thường: "Đây là tiền ủng hộ, không đổi ra lượt AI."
+- Lời trên bảng: **"Chủ quán nghèo quá, chưa có tiền mua domain!"** "Không có domain nên chưa có chức năng thanh toán, gói AI vì vậy chưa mua được. {Đại ca} thương tình thì bố thí ly trà đá, tiểu đệ đội ơn." **[Chủ]** Câu nói lý do này luôn có trên bảng, ở cả hai tình trạng `soon` và `off`. **[Chủ]** Không có câu "không đổi ra lượt AI" (file mẫu vẫn còn câu này): đã gọi là donate thì người ta hiểu.
 - Có tên ngân hàng, tên chủ tài khoản, số tài khoản với nút **Chép**, và QR rộng ít nhất 160px. Người chuyển tự nhập số tiền; nội dung điền sẵn "Ung ho EzCV".
 - Điện thoại: số tài khoản trước, QR sau.
 - Ngôn ngữ khác tiếng Việt: thêm một dòng nói đây là tài khoản ngân hàng ở Việt Nam.
