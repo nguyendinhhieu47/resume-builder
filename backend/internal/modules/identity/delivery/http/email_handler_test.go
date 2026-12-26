@@ -188,7 +188,7 @@ func TestReset_ReadsTheTokenOfALink(t *testing.T) {
 
 func TestForgotAndReset_DefaultMinimums(t *testing.T) {
 	h := NewHandler(nil, secret, nil)
-	if h.forgotMin != 2500*time.Millisecond || h.resetMin != time.Second {
+	if h.forgotMin != 6500*time.Millisecond || h.resetMin != time.Second {
 		t.Fatalf("minimums = %v and %v", h.forgotMin, h.resetMin)
 	}
 }

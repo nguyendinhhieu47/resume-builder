@@ -141,7 +141,7 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | `POST /register` | `name, email, password, locale` | `201`, phiên đăng nhập + `verificationSent` | Công khai / Guest |
 | `POST /email/verification/send` | `locale` | `204` | Đăng nhập |
 | `POST /email/verification/confirm` | `code` | `200`, user | Đăng nhập |
-| `POST /password/forgot` | `email, locale` | `202 {}` (sau ít nhất 2,5 giây) | Công khai |
+| `POST /password/forgot` | `email, locale` | `202 {}` (sau ít nhất 6,5 giây) | Công khai |
 | `POST /password/reset` | `email, code` hoặc `token`, cùng `newPassword, locale` | `204` (sau ít nhất 1 giây) | Công khai |
 | `PATCH /profile` | `name?, username?` | `200`, như `/me` | Đăng nhập, kiểm tra phiên không cache |
 | `POST /email/change` | `newEmail, currentPassword, locale` | `200`, như `/me` | như trên |

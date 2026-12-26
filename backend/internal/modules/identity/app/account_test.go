@@ -603,7 +603,7 @@ func (n *slowNotifier) SendNotice(ctx context.Context, _ string, _ domain.Notice
 
 // The change is done and the old sessions are dead; only the answer with the new
 // one is still missing.
-func TestNotices_ASlowProviderHoldsTheAnswerForTwoSecondsAtMost(t *testing.T) {
+func TestNotices_ASlowProviderHoldsTheAnswerForSixSecondsAtMost(t *testing.T) {
 	ctx := context.Background()
 	for name, act := range map[string]func(f *changeFixture, id uuid.UUID) error{
 		"password change": func(f *changeFixture, id uuid.UUID) error {
@@ -635,7 +635,7 @@ func TestNotices_ASlowProviderHoldsTheAnswerForTwoSecondsAtMost(t *testing.T) {
 				if err := act(f, s.User.ID); err != nil {
 					t.Fatal(err)
 				}
-				if took := time.Since(start); took > 2*time.Second {
+				if took := time.Since(start); took > 6*time.Second {
 					t.Fatalf("the answer took %v", took)
 				}
 			})

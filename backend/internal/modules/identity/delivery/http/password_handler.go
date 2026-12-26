@@ -15,9 +15,9 @@ import (
 // Forgot and reset answer no sooner than this, so that their timing does not say
 // whether an address has an account. Sending is synchronous (nothing may run
 // after the response), so forgot's minimum is longer than the deadline the app
-// gives a reset send (2 s).
+// gives a reset send (6 s).
 const (
-	forgotMinDuration = 2500 * time.Millisecond
+	forgotMinDuration = 6500 * time.Millisecond
 	resetMinDuration  = time.Second
 )
 
