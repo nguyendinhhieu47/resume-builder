@@ -13,6 +13,7 @@ import { subscribeAuthBroadcast } from '@/lib/auth/client-session';
 import { clearWorkspaceFor, type StoredDocumentRecord } from '@/lib/workspace-store';
 
 import { useCvBuilder, type UseCvBuilderReturn, type WorkbenchUrlParams } from '../hooks/use-cv-builder';
+import { useGuide } from '../hooks/use-guide';
 import { toolModeAfter, type ToolMode } from './builder-frame';
 import { BuilderMissing } from './builder-missing';
 import { BuilderToolbar } from './builder-toolbar';
@@ -20,6 +21,7 @@ import { A4CanvasPreview } from './canvas/a4-canvas-preview';
 import { ConflictBanner } from './conflict-banner';
 import { useJdClearCleanup } from './analyzer/use-jd-clear';
 import { useRemovalMessageCleanup } from './editor/use-entry-removal';
+import { MascotGuide } from './guide/mascot-guide';
 import { WorkPanel } from './work-panel';
 
 export interface WorkbenchShellProps {
@@ -128,6 +130,7 @@ function OpenBuilder({ builder }: { builder: UseCvBuilderReturn }) {
   const tool = toolModeAfter(viewMode, lastTool);
   if (tool !== lastTool) setLastTool(tool);
   const isPreview = viewMode === 'preview';
+  const guide = useGuide(builder, tool);
 
   const modes: EditorMode<ToolMode>[] = [
     { id: 'split', label: tNav('edit'), icon: <PencilLine /> },
@@ -170,6 +173,7 @@ function OpenBuilder({ builder }: { builder: UseCvBuilderReturn }) {
         </>
       }
       panel={<WorkPanel mode={tool} builder={builder} />}
+      panelCorner={guide.isVisible ? <MascotGuide guide={guide} builder={builder} mode={tool} /> : null}
       preview={<A4CanvasPreview builder={builder} />}
       // The AI chat has its composer where the button would be.
       mobileFab={

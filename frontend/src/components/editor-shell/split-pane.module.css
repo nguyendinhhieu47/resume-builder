@@ -5,6 +5,7 @@
   min-height: 0;
 }
 
+.side,
 .panel,
 .preview {
   display: flex;
@@ -13,13 +14,38 @@
   min-height: 0;
 }
 
-/* The padding keeps focus rings of full-width rows inside the scroll box. */
-.panel {
+.side {
+  position: relative;
   flex: 0 1 calc(var(--split-ratio) * 1%);
   min-width: 320px;
-  padding: 0 6px 6px;
+}
+
+/* The padding keeps focus rings of full-width rows inside the scroll box. */
+.panel {
+  flex: 1;
+  padding: 0 6px var(--editor-panel-end-space, 6px);
   overflow: auto;
   overscroll-behavior: contain;
+}
+
+/* Room to scroll the last row above what stands in the corner. */
+@media (min-width: 900px) {
+  .withCorner {
+    --editor-panel-end-space: 108px;
+  }
+}
+
+/* As large as the panel, so that what opens from the corner can be measured against it. It may
+   reach over the preview, so it is above all that the preview puts on its page (up to 25). */
+.corner {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+}
+
+.corner > * {
+  pointer-events: auto;
 }
 
 /* The preview scrolls itself, or here if it does not. */
@@ -67,7 +93,7 @@
   background-color: var(--md-sys-color-primary);
 }
 
-.previewOnly > .panel,
+.previewOnly > .side,
 .previewOnly > .splitter {
   display: none;
 }
@@ -95,9 +121,12 @@
     display: none;
   }
 
-  .panel {
+  .side {
     flex: 1 1 0;
     min-width: 0;
+  }
+
+  .panel {
     padding: 0 14px var(--editor-panel-end-space, 14px);
   }
 

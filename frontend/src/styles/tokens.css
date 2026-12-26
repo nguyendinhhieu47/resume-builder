@@ -141,6 +141,9 @@
   --ezcv-doodle-soft: #f6d9ff;
   --ezcv-doodle-dont: #ffd3cb;
   --ezcv-doodle-do: #c9ecd0;
+  --ezcv-doodle-cross: #c2374f;
+  --ezcv-doodle-tick: #2b7a40;
+  --ezcv-doodle-bullet: #8d55d6;
 
   /* ── Stacking ───────────────────────────────────────────────
      Above the header (1000) and the features' own modals (up to 2500). React Aria's

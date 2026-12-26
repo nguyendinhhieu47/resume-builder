@@ -121,7 +121,10 @@ function RenameField({ value, initial, defaultLabel, onChange, onDone }: RenameF
   const handleKeyDown = (event: KeyboardEvent) => {
     // Enter also ends a Japanese, Chinese or Korean composition.
     if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Enter' || event.key === 'Escape') onDone();
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    // Taken: nothing else closes on it.
+    if (event.key === 'Escape') event.preventDefault();
+    onDone();
   };
 
   return (

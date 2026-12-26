@@ -152,7 +152,6 @@
     "objectivePlaceholder": "e.g. Seeking a Backend Engineer role building scalable distributed systems and high-throughput APIs...",
     "wordCount": "{count} words (aim for 35–60)",
     "wordCountGood": "{count} words, a good length",
-    "atsTipTitle": "Writing tip",
     "avatarLabel": "Photo",
     "avatarUpload": "Upload photo",
     "avatarChange": "Change photo",
@@ -838,6 +837,32 @@
     }
   },
   "guide": {
+    "ask": "Ask your sidekick",
+    "greeting": {
+      "hello": "Your sidekick, reporting for duty!",
+      "howToAddress": "How shall I address you?",
+      "anyone": "Anything goes",
+      "invite": "Let me show you around the territory, {you}. Only 4 stops.",
+      "start": "Show me around",
+      "skip": "I'll look around myself"
+    },
+    "dontLabel": "Don't write",
+    "doLabel": "Write",
+    "close": "At ease, sidekick",
+    "overview": {
+      "title": "{You}, what do you need?",
+      "text": "Open a section, then tap my head for tips on it.",
+      "again": "Walk me around again",
+      "hide": "Give the sidekick a day off",
+      "hidden": "Off on my break! Need me? Call me from the ⋯ menu.",
+      "more": "What else is on the menu",
+      "ai": "AI assistant: rewrites your text or reviews it.",
+      "design": "Design: colors, fonts, margins.",
+      "letters": "Cover letters",
+      "tracker": "Track your applications",
+      "documents": "Import a CV you have (PDF, Word) and share by link: on the Documents page"
+    },
+    "recall": "Call the sidekick back",
     "tips": {
       "basics": {
         "joke": "Time to tell the world who you are!",

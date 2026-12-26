@@ -152,7 +152,6 @@
     "objectivePlaceholder": "예: 확장성 높은 마이크로서비스 및 고성능 API 구축을 리딩하는 백엔드 포지션 지원...",
     "wordCount": "{count}단어 (35~60단어 권장)",
     "wordCountGood": "{count}단어, 알맞은 길이입니다",
-    "atsTipTitle": "작성 팁",
     "avatarLabel": "사진",
     "avatarUpload": "사진 올리기",
     "avatarChange": "사진 변경",
@@ -838,6 +837,32 @@
     }
   },
   "guide": {
+    "ask": "부하에게 묻기",
+    "greeting": {
+      "hello": "부하, 인사 올립니다!",
+      "howToAddress": "어떻게 불러 드릴까요?",
+      "anyone": "아무거나",
+      "invite": "{you}, 구역을 한 바퀴 안내해 드리겠습니다. 딱 4곳입니다.",
+      "start": "한 바퀴 돌기",
+      "skip": "내가 알아서 볼게"
+    },
+    "dontLabel": "이렇게 쓰지 마세요",
+    "doLabel": "이렇게 쓰세요",
+    "close": "부하는 물러가라",
+    "overview": {
+      "title": "{You}, 무엇이 필요하십니까?",
+      "text": "항목을 열고 부하의 머리를 톡 치시면 그 항목의 요령을 알려 드립니다.",
+      "again": "다시 한 바퀴",
+      "hide": "부하에게 휴가 주기",
+      "hidden": "부하, 휴가 다녀오겠습니다. 필요하시면 ⋯ 메뉴에서 불러 주십시오.",
+      "more": "이런 것도 있습니다",
+      "ai": "AI 도우미: 고쳐 쓰기나 검토를 맡기세요.",
+      "design": "디자인: 색상, 글꼴, 여백.",
+      "letters": "자기소개서",
+      "tracker": "지원 현황",
+      "documents": "가지고 있는 이력서(PDF, Word) 가져오기와 링크 공유는 문서 페이지에서"
+    },
+    "recall": "부하 부르기",
     "tips": {
       "basics": {
         "joke": "먼저 천하에 이름을 알리시지요!",

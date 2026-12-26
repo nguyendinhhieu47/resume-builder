@@ -16,7 +16,6 @@ const BY_HAND = [
   /^workspace\.auth\.email(Limit|DailyLimit|DailyLimitHours|NotConfigured|SendFailed|NotVerified|Unchanged)$/,
   /^workspace\.auth\.(username(Invalid|Length|Format|Reserved|Taken|ChangeLimit)|accountErrorGeneral|accountNotDeleted)$/,
   /^common\.photoTemplates\./, // cv-workbench/lib/template-display.ts, by template and feature
-  /^workbench\.guide\./, // the mascot of the builder
   /^workbench\.ai\.(tools|sections|fields|values)\./, // components/ai: names the backend and the CV use
   /^workbench\.sections\.add(Role|Degree|Group|Project|Language|Certification|Award|Volunteer|Interest|Reference)$/, // section-meta.tsx
   /^workspace\.coverLetter\.(sender|recipient)[A-Z]\w+$/, // letter-form.tsx

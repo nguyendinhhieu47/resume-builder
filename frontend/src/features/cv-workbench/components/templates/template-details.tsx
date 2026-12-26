@@ -185,7 +185,9 @@ function DetailsPanel({
 
   const close = () => returnToCard(onClose, openerRef.current);
   const closeOnEscape = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') close();
+    if (event.key !== 'Escape') return;
+    event.preventDefault(); // Taken: nothing else closes on it.
+    close();
   };
 
   return (

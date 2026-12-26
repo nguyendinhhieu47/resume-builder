@@ -33,6 +33,8 @@ export interface EditorShellProps<Id extends string> {
   /** A conflict banner. */
   banner?: ReactNode;
   panel: ReactNode;
+  /** Stays in the panel's lower corner: the right one, below 900px the left one. Its parent fills the panel. */
+  panelCorner?: ReactNode;
   preview: ReactNode;
   /** `preview`: the preview fills the stage. */
   view: 'both' | 'preview';
@@ -54,6 +56,7 @@ export function EditorShell<Id extends string>({
   topBar,
   banner,
   panel,
+  panelCorner,
   preview,
   view,
   splitStorageKey,
@@ -87,6 +90,7 @@ export function EditorShell<Id extends string>({
         <div className={mobileFab ? `${styles.stage} ${styles.withFab}` : styles.stage}>
           <SplitPane
             panel={panel}
+            panelCorner={panelCorner}
             preview={preview}
             view={view}
             storageKey={splitStorageKey}

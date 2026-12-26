@@ -152,7 +152,6 @@
     "objectivePlaceholder": "例如：尋求負責高可用微服務與高效能 API 架構的資深工程師職位...",
     "wordCount": "{count} 詞（建議 35–60 詞）",
     "wordCountGood": "{count} 詞，長度剛好",
-    "atsTipTitle": "撰寫提示",
     "avatarLabel": "照片",
     "avatarUpload": "上傳照片",
     "avatarChange": "更換照片",
@@ -838,6 +837,32 @@
     }
   },
   "guide": {
+    "ask": "問問小弟",
+    "greeting": {
+      "hello": "小弟前來拜見！",
+      "howToAddress": "該怎麼稱呼才不失禮？",
+      "anyone": "隨便叫",
+      "invite": "讓小弟帶{you}巡一圈地盤，就 4 處。",
+      "start": "走一圈",
+      "skip": "我自己看"
+    },
+    "dontLabel": "別這麼寫",
+    "doLabel": "這麼寫",
+    "close": "小弟退下",
+    "overview": {
+      "title": "{You}有何吩咐？",
+      "text": "打開一個項目，再敲敲小弟的腦袋，就有這個項目的提示。",
+      "again": "再走一圈",
+      "hide": "給小弟放個假",
+      "hidden": "小弟休假去也。有事打開 ⋯ 選單喊一聲。",
+      "more": "本站還有幾樣好東西",
+      "ai": "AI 助理：幫忙改寫或點評。",
+      "design": "設計：顏色、字型、邊界。",
+      "letters": "求職信",
+      "tracker": "求職申請",
+      "documents": "匯入現有履歷（PDF、Word）和用連結分享：在文件頁面"
+    },
+    "recall": "叫小弟回來",
     "tips": {
       "basics": {
         "joke": "先報上大名，讓江湖認識認識！",

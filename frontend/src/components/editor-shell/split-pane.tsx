@@ -19,6 +19,8 @@ import styles from './split-pane.module.css';
 
 export interface SplitPaneProps {
   panel: ReactNode;
+  /** Over the panel's frame, in its place while it scrolls. */
+  panelCorner?: ReactNode;
   preview: ReactNode;
   view: 'both' | 'preview';
   storageKey: string;
@@ -53,6 +55,7 @@ const noSubscription = () => () => {};
  */
 export function SplitPane({
   panel,
+  panelCorner,
   preview,
   view,
   storageKey,
@@ -137,8 +140,15 @@ export function SplitPane({
       className={cx(styles.split, view === 'preview' && styles.previewOnly, isDragging && styles.dragging)}
       style={{ ['--split-ratio' as string]: ratio }}
     >
-      <div ref={panelRef} id={panelId} className={styles.panel}>
-        {panel}
+      <div className={cx(styles.side, panelCorner != null && styles.withCorner)}>
+        <div ref={panelRef} id={panelId} className={styles.panel}>
+          {panel}
+        </div>
+        {panelCorner != null ? (
+          <div className={styles.corner} data-panel-corner="">
+            {panelCorner}
+          </div>
+        ) : null}
       </div>
       <div
         className={styles.splitter}

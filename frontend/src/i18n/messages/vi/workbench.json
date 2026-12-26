@@ -152,7 +152,6 @@
     "objectivePlaceholder": "Ví dụ: Hướng tới vị trí Backend Engineer thiết kế hệ thống phân tán và API hiệu năng cao...",
     "wordCount": "{count} từ (nên có 35–60 từ)",
     "wordCountGood": "{count} từ, độ dài vừa đủ",
-    "atsTipTitle": "Mẹo viết nhanh",
     "avatarLabel": "Ảnh chân dung",
     "avatarUpload": "Tải ảnh lên",
     "avatarChange": "Đổi ảnh",
@@ -838,6 +837,32 @@
     }
   },
   "guide": {
+    "ask": "Hỏi tiểu đệ",
+    "greeting": {
+      "hello": "Tiểu đệ xin ra mắt!",
+      "howToAddress": "Xưng hô sao cho phải phép đây?",
+      "anyone": "Gì cũng được",
+      "invite": "Để tiểu đệ dẫn {you} đi tuần một vòng địa bàn, 4 chỗ thôi.",
+      "start": "Đi một vòng",
+      "skip": "Để ta tự xem"
+    },
+    "dontLabel": "Đừng viết",
+    "doLabel": "Nên viết",
+    "close": "Tiểu đệ lui đi",
+    "overview": {
+      "title": "{You} cần gì nào?",
+      "text": "Mở một mục rồi gõ đầu tiểu đệ là có gợi ý cho mục đó.",
+      "again": "Đi lại một vòng",
+      "hide": "Cho tiểu đệ nghỉ phép",
+      "hidden": "Tiểu đệ nghỉ phép đây. Cần thì mở menu ⋯ gọi một tiếng.",
+      "more": "Web còn mấy món nữa",
+      "ai": "Trợ lý AI: nhờ viết lại hoặc góp ý.",
+      "design": "Thiết kế: màu, phông, lề.",
+      "letters": "Thư xin việc",
+      "tracker": "Theo dõi ứng tuyển",
+      "documents": "Nhập CV có sẵn (PDF, Word) và chia sẻ bằng link: ở trang Tài liệu"
+    },
+    "recall": "Gọi tiểu đệ",
     "tips": {
       "basics": {
         "joke": "Xưng danh cho giang hồ biết mặt!",

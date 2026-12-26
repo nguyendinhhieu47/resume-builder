@@ -1,12 +1,10 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, type ComponentType } from 'react';
-import { Lightbulb, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
-import { RichTooltip } from '@/components/tooltip';
-import { getIndustryCopy } from '@/lib/resume-presets';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
 import { useFluencyLevels } from '../../hooks/use-fluency-levels';
@@ -56,7 +54,6 @@ export function EditorPanel({ builder }: EditorPanelProps) {
   const { cv, selection, setSelection } = builder;
   const locale = useLocale();
   const t = useTranslations('workbench.sections');
-  const tBasics = useTranslations('workbench.basics');
   const levels = useFluencyLevels();
   const sections = useSections(builder);
   const openEntries = useOpenEntries(builder);
@@ -160,14 +157,6 @@ export function EditorPanel({ builder }: EditorPanelProps) {
             titleRef={titleRef}
             backLabel={t('drillBack')}
             onBack={goBack}
-            trailing={
-              <RichTooltip
-                icon={<Lightbulb />}
-                triggerLabel={tBasics('atsTipTitle')}
-                title={tBasics('atsTipTitle')}
-                content={getIndustryCopy(cv.designConfig?.industry, locale).atsTipBody}
-              />
-            }
           />
           <BasicsForm builder={builder} focusProfiles={selection?.kind !== 'header'} />
         </>

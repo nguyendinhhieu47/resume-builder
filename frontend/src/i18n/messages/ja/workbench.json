@@ -152,7 +152,6 @@
     "objectivePlaceholder": "例：スケーラブルなマイクロサービスと高信頼 API の開発を担うバックエンド職を志望...",
     "wordCount": "{count} 語（目安は 35～60 語）",
     "wordCountGood": "{count} 語、ちょうどよい長さです",
-    "atsTipTitle": "記述のポイント",
     "avatarLabel": "写真",
     "avatarUpload": "写真を選ぶ",
     "avatarChange": "写真を変更",
@@ -838,6 +837,32 @@
     }
   },
   "guide": {
+    "ask": "子分に聞く",
+    "greeting": {
+      "hello": "子分、ただいま参上！",
+      "howToAddress": "何とお呼びすれば？",
+      "anyone": "何でもいい",
+      "invite": "{you}、縄張りを一回りご案内します。たったの4か所です。",
+      "start": "案内してもらう",
+      "skip": "自分で見て回る"
+    },
+    "dontLabel": "避けたい例",
+    "doLabel": "良い例",
+    "close": "子分、下がってよし",
+    "overview": {
+      "title": "{You}、ご用でしょうか？",
+      "text": "項目を開いて子分の頭をつつけば、その項目のコツをお教えします。",
+      "again": "もう一度回る",
+      "hide": "子分に休みをやる",
+      "hidden": "子分、お休みをいただきます。ご用の際は ⋯ メニューからお呼びを。",
+      "more": "ほかにもこんなものが",
+      "ai": "AI 支援：書き直しや講評を頼めます。",
+      "design": "デザイン：色、フォント、余白。",
+      "letters": "カバーレター",
+      "tracker": "応募管理",
+      "documents": "手持ちの履歴書（PDF、Word）の読み込みとリンクでの共有は、ドキュメントのページで"
+    },
+    "recall": "子分を呼び戻す",
     "tips": {
       "basics": {
         "joke": "まずは堂々と名乗りを上げましょう！",
