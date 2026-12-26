@@ -1,0 +1,64 @@
+.ring,
+.bubble {
+  position: fixed;
+  z-index: calc(var(--md-sys-z-index-modal) - 1);
+  transition-duration: var(--md-sys-motion-duration-short);
+  transition-timing-function: var(--md-sys-motion-easing-standard);
+}
+
+.ring {
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+  transition-property: left, top, width, height;
+}
+
+.bubble {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  max-height: calc(100dvh - 16px);
+}
+
+/* Measured first. It is there meanwhile, because its title gets the focus. */
+.bubble:not([data-placed]) {
+  opacity: 0;
+}
+
+.bubble[data-placed] {
+  transition-property: left, top;
+}
+
+.mascot {
+  flex: none;
+  width: auto;
+  height: 85px;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: inherit;
+}
+
+.title {
+  outline: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring,
+  .bubble {
+    transition: none;
+  }
+}

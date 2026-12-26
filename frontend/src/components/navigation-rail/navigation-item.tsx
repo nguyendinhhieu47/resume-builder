@@ -59,7 +59,12 @@ export function NavigationControl({ item, isActive }: { item: NavigationItem; is
 
   if (item.href !== undefined) {
     return (
-      <Link href={item.href} className={styles.item} aria-current={isActive ? 'page' : undefined}>
+      <Link
+        href={item.href}
+        className={styles.item}
+        data-navigation-id={item.id}
+        aria-current={isActive ? 'page' : undefined}
+      >
         {content}
       </Link>
     );
@@ -71,6 +76,7 @@ export function NavigationControl({ item, isActive }: { item: NavigationItem; is
     <button
       type="button"
       className={styles.item}
+      data-navigation-id={item.id}
       onClick={item.onPress}
       aria-expanded={item.isExpanded}
       aria-haspopup={item.hasPopup}

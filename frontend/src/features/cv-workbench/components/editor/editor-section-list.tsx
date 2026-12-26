@@ -41,7 +41,7 @@ export function EditorSectionList({ builder, sections, onOpenBasics, onOpen, onA
   });
 
   return (
-    <div className={styles.overview}>
+    <div className={styles.overview} data-tour="sections">
       <BasicsCard info={cv.content.personalInfo} onPress={onOpenBasics} />
 
       <h2 className={styles.heading}>{t('listTitle')}</h2>

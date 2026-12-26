@@ -75,7 +75,7 @@ export function ExportMenu({ exports }: { exports: CvExports }) {
 
   return (
     <>
-      <span className={styles.split}>
+      <span className={styles.split} data-tour="pdf">
         <Button
           className={styles.main}
           icon={<Download />}
@@ -118,7 +118,7 @@ export function ExportMenu({ exports }: { exports: CvExports }) {
       >
         <p>{t('placeholderConfirm.body', { count: gaps })}</p>
       </AlertDialog>
-      <span className={styles.compact}>
+      <span className={styles.compact} data-tour="pdf">
         <IconButton
           variant="filled"
           aria-label={t('downloadPdf')}

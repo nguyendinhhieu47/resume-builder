@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { Dialog } from 'react-aria-components/Dialog';
 import { Modal, ModalOverlay } from 'react-aria-components/Modal';
 
@@ -8,7 +8,7 @@ import { DoodleBox, Mascot } from '@/components/mascot';
 import { cx } from '@/lib/cx';
 import { useIsCompactLayout } from '@/lib/use-media-query';
 
-import { isEscapeForGuide } from '../../lib/guide-flow';
+import { useGuideEscape } from './use-guide-escape';
 import styles from './guide.module.css';
 
 export interface GuideSurfaceProps {
@@ -60,21 +60,7 @@ function GuideBubble({
     if (!isGreeting) ref.current?.focus({ preventScroll: true });
   }, [isGreeting]);
 
-  const closeOnEscape = useEffectEvent((event: KeyboardEvent) => {
-    if (isEscapeForGuide(event)) onClose();
-  });
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // After everybody else, such as a drag that began later and listens here as well.
-      timer = setTimeout(() => closeOnEscape(event));
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, []);
+  useGuideEscape(onClose);
 
   return (
     <DoodleBox

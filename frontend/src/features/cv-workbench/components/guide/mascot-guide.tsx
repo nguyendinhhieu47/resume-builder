@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 
 import { Mascot } from '@/components/mascot';
@@ -15,6 +15,7 @@ import type { ToolMode } from '../builder-frame';
 import { GuideGreeting } from './guide-greeting';
 import { GuideSurface } from './guide-surface';
 import { GuideTip } from './guide-tip';
+import { GuideTour } from './guide-tour';
 import styles from './guide.module.css';
 
 export interface MascotGuideProps {
@@ -26,7 +27,7 @@ export interface MascotGuideProps {
 const isTextField = (element: Element | null) =>
   element instanceof HTMLElement && (element.matches('input, textarea') || element.isContentEditable);
 
-/** The mascot in the corner of the panel, and what it says there. On the tour it is elsewhere. */
+/** The mascot in the corner of the panel, and what it says there. On the tour it goes from place to place. */
 export function MascotGuide({ guide, builder, mode }: MascotGuideProps) {
   const { state, send } = guide;
   const t = useTranslations('workbench.guide');
@@ -35,6 +36,14 @@ export function MascotGuide({ guide, builder, mode }: MascotGuideProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const tip = tipFor(mode, builder.selection);
+
+  const isOnTour = state.kind === 'tour';
+  const wasOnTour = useRef(false);
+  useEffect(() => {
+    // Back in its corner; whoever ended the tour by going elsewhere stays there.
+    if (wasOnTour.current && !isOnTour && document.activeElement === document.body) buttonRef.current?.focus();
+    wasOnTour.current = isOnTour;
+  }, [isOnTour]);
 
   const close = () => {
     const focused = document.activeElement;
@@ -62,7 +71,9 @@ export function MascotGuide({ guide, builder, mode }: MascotGuideProps) {
       <p role="status" className={styles.unseen}>
         {isGreeting ? t('greeting.hello') : null}
       </p>
-      {state.kind === 'tour' ? null : (
+      {state.kind === 'tour' ? (
+        <GuideTour stops={state.stops} stop={state.stop} send={send} />
+      ) : (
         <button
           ref={buttonRef}
           type="button"

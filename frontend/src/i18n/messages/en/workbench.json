@@ -863,6 +863,28 @@
       "documents": "Import a CV you have (PDF, Word) and share by link: on the Documents page"
     },
     "recall": "Call the sidekick back",
+    "tour": {
+      "sections": {
+        "title": "This is your turf, {you}!",
+        "text": "Press a section to write in it. Drag to change the order."
+      },
+      "templates": {
+        "title": "Tired of this outfit? Try another.",
+        "text": "Switch templates whenever you like. What you wrote stays as it is."
+      },
+      "check": {
+        "title": "The checkpoint!",
+        "text": "Done writing? Drop by, {you}: your ATS score, what to fix, and your CV compared with a job ad."
+      },
+      "pdf": {
+        "title": "All done? Take the PDF and run.",
+        "text": "The download is free. Stuck on a section? Open it and tap my head."
+      },
+      "progress": "{step}/{total}",
+      "next": "Next",
+      "stop": "Enough of this",
+      "done": "Got it!"
+    },
     "tips": {
       "basics": {
         "joke": "Time to tell the world who you are!",

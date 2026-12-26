@@ -68,11 +68,14 @@ export function ringOutline(width: number, height: number): string {
   if (width <= 0 || height <= 0) return '';
   const random = seededRandom(7);
   const wobble = (amount: number) => (random() - 0.5) * 2 * amount;
+  // An oval cuts off the corners of its box; of a large one that would be a lot of text.
+  const isLarge = Math.min(width, height) > 160;
+  const bulge = (value: number) => (isLarge ? Math.sign(value) * Math.abs(value) ** 0.45 : value);
   const points = Array.from({ length: 15 }, (_, i): Point => {
     const angle = -2 + (i / 12) * 2 * Math.PI;
     return [
-      width / 2 + (width / 2 - 6) * Math.cos(angle) + wobble(2.5),
-      height / 2 + (height / 2 - 6) * Math.sin(angle) + wobble(2),
+      width / 2 + (width / 2 - 6) * bulge(Math.cos(angle)) + wobble(2.5),
+      height / 2 + (height / 2 - 6) * bulge(Math.sin(angle)) + wobble(2),
     ];
   });
   return smoothPath(points);

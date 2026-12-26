@@ -863,6 +863,28 @@
       "documents": "Nhập CV có sẵn (PDF, Word) và chia sẻ bằng link: ở trang Tài liệu"
     },
     "recall": "Gọi tiểu đệ",
+    "tour": {
+      "sections": {
+        "title": "Địa bàn của {you} đây!",
+        "text": "Bấm vào một mục để viết. Kéo để đổi thứ tự."
+      },
+      "templates": {
+        "title": "Chán áo này thì thay áo khác.",
+        "text": "Đổi mẫu lúc nào cũng được, chữ đã viết vẫn còn nguyên."
+      },
+      "check": {
+        "title": "Trạm kiểm tra đây!",
+        "text": "Viết xong {you} ghé qua: có điểm ATS, lỗi cần sửa, và so CV với tin tuyển dụng."
+      },
+      "pdf": {
+        "title": "Xong thì ôm PDF về.",
+        "text": "Tải miễn phí. Bí mục nào cứ mở mục đó rồi gõ đầu tiểu đệ."
+      },
+      "progress": "{step}/{total}",
+      "next": "Đi tiếp",
+      "stop": "Thôi khỏi",
+      "done": "Rõ rồi!"
+    },
     "tips": {
       "basics": {
         "joke": "Xưng danh cho giang hồ biết mặt!",

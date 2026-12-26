@@ -34,3 +34,10 @@ test('a ring stays inside its own picture', () => {
   assert.ok(Math.min(...xs(d)) >= 0 && Math.max(...xs(d)) <= 200);
   assert.ok(Math.min(...ys(d)) >= 0 && Math.max(...ys(d)) <= 60);
 });
+
+test('around something large the ring goes into the corners, not across what is written there', () => {
+  const d = ringOutline(436, 732);
+  const [x, y] = [xs(d), ys(d)];
+  assert.ok(Math.min(...x.map((value, index) => value + y[index])) < 0.1 * (436 + 732));
+  assert.ok(Math.min(...x) >= 0 && Math.max(...x) <= 436 && Math.min(...y) >= 0 && Math.max(...y) <= 732);
+});
