@@ -23,9 +23,11 @@ import { useBlockActions } from './use-block-actions';
 import { useCvPdf } from './use-cv-pdf';
 import { useInlineEditing } from './use-inline-editing';
 
-// Only where the CV can be edited: the public page shows it without them.
-const PdfPageOverlay = dynamic(() => import('./pdf-page-overlay').then((m) => m.PdfPageOverlay));
-const CanvasEditLayer = dynamic(() => import('./canvas-edit-layer').then((m) => m.CanvasEditLayer));
+// Only where the CV can be edited: the public page shows it without them. `loading` keeps the wait
+// here; without it React hides the whole page until they have come.
+const loading = () => null;
+const PdfPageOverlay = dynamic(() => import('./pdf-page-overlay').then((m) => m.PdfPageOverlay), { loading });
+const CanvasEditLayer = dynamic(() => import('./canvas-edit-layer').then((m) => m.CanvasEditLayer), { loading });
 
 type CanvasBuilderProp = Pick<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom'> &
   Partial<Omit<UseCvBuilderReturn, 'cv' | 'zoom' | 'setZoom'>>;
