@@ -50,7 +50,13 @@
 
 .framed:has(> .frame[data-drawn]) {
   border-color: transparent;
-  background-color: transparent;
+}
+
+/* In forced colours there is no drawing behind the text, and a transparent box stays transparent. */
+@media (forced-colors: none) {
+  .framed:has(> .frame[data-drawn]) {
+    background-color: transparent;
+  }
 }
 
 .frame {

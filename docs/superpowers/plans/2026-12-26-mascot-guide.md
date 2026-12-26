@@ -1,6 +1,6 @@
 # Mascot Guide and Donation Board Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** A hand-drawn mascot greets people in the CV builder, walks them through four places, tells them what to write in each section, and holds a donation board where AI credits cannot be bought.
 
@@ -56,7 +56,7 @@
 **Interfaces:**
 - Produces: `Config.DonateBank, DonateAccount, DonateHolder string`; `app.Settings.Donation domain.BankAccount`; `app.Shop.Donation domain.BankAccount` (zero when not set up); `const domain.DonationText = "Ung ho EzCV"`; JSON `donation: {"bank","account","holder","qrUrl"} | null` in `GET /billing/packs`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```go
 // config_test.go
@@ -90,27 +90,27 @@ func TestLoadDonationSettings(t *testing.T) {
 - `order_handler_test.go`, in the test of `Packs`: `donation` is `nil` without an account; with one it equals `{"bank": "MBBank", "account": "0123456789", "holder": "NGUYEN VAN A", "qrUrl": <QRImageURL(0, DonationText)>}`.
 - `startup_warnings_test.go`, `TestNewRouter_WarnsAboutOneAccountForBoth`: the log holds `DONATE_ACCOUNT is also PAYMENT_ACCOUNT` once when both are `0123456789`, not when they differ, not when only `DONATE_*` is set; it never holds the number.
 
-- [ ] **Step 2: Run and see them fail**
+- [x] **Step 2: Run and see them fail**
 
 Run: `go test ./internal/platform/config ./internal/modules/billing/... ./internal/wiring/app`
 Expected: FAIL (unknown fields and constant).
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 `func (c *Config) normalizeDonation() error`, called right after `normalizePayment`; share the "all or none" loop with it instead of copying it. The error is `DONATE_BANK, DONATE_ACCOUNT and DONATE_HOLDER must be set together; missing: …`. `QRImageURL` leaves `amount` out when `amountVND` is 0. `warnAboutSettings` gets the new warning, comparing with `strings.EqualFold`. `selling` does not read the donation.
 
-- [ ] **Step 4: Run them again**
+- [x] **Step 4: Run them again**
 
 Run: `go vet ./... && go vet -tags=integration ./... && go test ./...`
 Expected: PASS.
 
-- [ ] **Step 5: Settings and docs**
+- [x] **Step 5: Settings and docs**
 
 Pass the three variables in both compose files (`DONATE_BANK: ${DONATE_BANK:-}` and so on) and add them, empty and with a one-line comment, to the three examples. `docs/01`: one line about the mascot guide and one about the board. `docs/04` line 205: add `donation`. `docs/05`: three rows after `PAYMENT_HOLDER` in the table of settings, and in 6.12: use an account other than `PAYMENT_ACCOUNT`; the board shows only while nothing is on sale; **remove `DONATE_*` when there is a domain and selling is only paused, because the reason on the board is then untrue**; scan the QR once with a real banking app before going live.
 
 Run: `docker compose -f compose.yml config -q` (skip and say so if Docker is not running).
 
-- [ ] **Step 6: Commit** — `feat(billing): the shop names an account for donations`
+- [x] **Step 6: Commit** — `feat(billing): the shop names an account for donations`
 
 ---
 
@@ -139,11 +139,11 @@ function ringOutline(width: number, height: number): string;                    
 const doodleFont: { variable: string };                                          // sets --font-doodle
 ```
 
-- [ ] **Step 1: Note the size of `/pricing` before the change**
+- [x] **Step 1: Note the size of `/pricing` before the change**
 
 Run `npm run build`, start it on a free port with `BACKEND_ORIGIN=http://127.0.0.1:9`, fetch `/pricing`, and add up the gzipped size of every `/_next/static/**/*.js` in the HTML, with a small Node script in the scratchpad. Write the number in the commit message body of this task and keep the script for Tasks 4 and 8.
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 ```ts
 const POSES = ['wave', 'point', 'sad'] as const;
@@ -181,18 +181,18 @@ test('nothing is drawn before there is a size', () => {
 });
 ```
 
-- [ ] **Step 3: Run and see them fail**
+- [x] **Step 3: Run and see them fail**
 
 Run: `node --experimental-strip-types --test "src/components/mascot/__tests__/*.test.ts"`
 Expected: FAIL (modules missing).
 
-- [ ] **Step 4: Port the drawing**
+- [x] **Step 4: Port the drawing**
 
 Take `rng`, `smooth`, `jig`, `line`, `shape`, `head`, `legs`, `body`, `leaf`, `fingers`, `wave`, `point` (without its bubble) and `peek` (here `sad`) from the mockup, `marker` style only; drop `pen`, `crayon`, `scribble`, `hatch`, `sign` and `qr`. Seeds and coordinates stay, so the result looks the same. `boxOutline` is the mockup's `box(el)`; `ringOutline` its `circle`. View boxes: `24 0 152 222` for `wave` and `point`, `36 0 190 138` for `sad`.
 
 Colours are tokens beside `--ezcv-paper` in `tokens.css`, the same in both themes, `--ezcv-doodle-<tone>`: paper `#ffffff`, ink `#1b1b20`, petal `#c79bff`, horn `#ff7b63`, disc `#ffe07a`, leaf `#6cc07d`, blush `#f0657f`, mouth `#e0506a`, tear `#7cc0ff`, board `#fff0bd`, go `#1c3fe7`, soft `#f6d9ff`, dont `#ffd3cb`, do `#c9ecd0`.
 
-- [ ] **Step 5: The components**
+- [x] **Step 5: The components**
 
 - `Mascot`: three `<g>` frames. While `isTalking` they alternate as in the mockup's `boil` (0.66s a round) for 6 rounds, about 4 s, and stop on frame 0; the caller restarts it with a new `key`. Under the colours the same lines once more in `paper`, 7px wider: the sticker edge on a dark background.
 - `DoodleBox`: measures itself with `ResizeObserver` and draws behind its children. Until measured, without `ResizeObserver` and in `forced-colors` it has a plain 2px border and a filled background. Text is `ink` on every tone, `paper` on `go`. The offset colour is the mockup's: a `paper` box with a tail has a `petal` shadow at 6px.
@@ -200,12 +200,12 @@ Colours are tokens beside `--ezcv-paper` in `tokens.css`, the same in both theme
 - `font.ts`: `Patrick_Hand` from `next/font/google`, weight 400, subsets `latin`, `latin-ext`, `vietnamese`, `display: 'swap'`, `preload: false`, `variable: '--font-doodle'`. The font family is `var(--font-doodle), var(--md-sys-typescale-font-plain)`, so Chinese, Japanese and Korean fall to the site's font. Only this folder imports it.
 - Catalog: the three poses still and talking, a box of each tone, one with each tail, both buttons, a Vietnamese and a Japanese text.
 
-- [ ] **Step 6: Check**
+- [x] **Step 6: Check**
 
 Run: `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS, with `components/mascot/index.ts` in `LIGHT`.
 Look at `/dev/ui` beside the mockup, light and dark, and with reduced motion: same character, no box with a visible gap.
 
-- [ ] **Step 7: Commit** — `feat(ui): the mascot and its hand-drawn boxes`
+- [x] **Step 7: Commit** — `feat(ui): the mascot and its hand-drawn boxes`
 
 ---
 
@@ -239,7 +239,7 @@ const MASCOT_KEY = 'ezcv_mascot_v1';
 
 - Messages `common.mascot.address.{brother,sister,anyone}`: vi đại ca / đại tỉ / đại hiệp; zh-CN 大哥 / 大姐 / 大侠; zh-TW 大哥 / 大姐 / 大俠; en boss, ja 親分, ko 대장님 three times each.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test('it remembers across pages, and tells who listens', () => {
@@ -277,18 +277,18 @@ test('who is asked, and capitals', () => {
 
 `mascot-cleanup.test.ts`, with `stubBrowser`: `clearAllWorkspaceClientData()` and `clearGuestWorkspaceClientData()` remove `MASCOT_KEY` from both storages. With `{ isElsewhere: true }` the value in `localStorage` stays (the other tab removed the old one; this is the next person's) and the one in `sessionStorage` goes. `clearWorkspaceFor('expired')` keeps it. `setSharedPcMode(true)` moves it from `localStorage` to `sessionStorage`; `false` moves it back.
 
-- [ ] **Step 2: Run and see them fail**
+- [x] **Step 2: Run and see them fail**
 
 Run: `node --experimental-strip-types --test "src/lib/mascot/__tests__/*.test.ts" "src/lib/workspace/__tests__/mascot-cleanup.test.ts"`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 The removal is in `storage.ts` itself, not in a cleanup hook: someone can sign out on a page that never loaded the mascot. `use-mascot-memory.ts` also registers a cleanup hook that calls `forget()`, which drops the copy in memory and reads the storage again. The storage is `isSharedPcMode() ? sessionStorage : localStorage`, looked up at each access.
 
-- [ ] **Step 4: Run again**, plus `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS. If `message-keys` reports the address words as unread, the consumer is `use-address.ts`: its key must be typed `address.${Address}`.
+- [x] **Step 4: Run again**, plus `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS. If `message-keys` reports the address words as unread, the consumer is `use-address.ts`: its key must be typed `address.${Address}`.
 
-- [ ] **Step 5: Commit** — `feat(mascot): it remembers whom it has met, until they sign out`
+- [x] **Step 5: Commit** — `feat(mascot): it remembers whom it has met, until they sign out`
 
 ---
 
@@ -303,7 +303,7 @@ The removal is in `storage.ts` itself, not in a cleanup hook: someone can sign o
 - Consumes: `Mascot`, `DoodleBox`, `DoodleButton`, `doodleFont` (Task 2); `useAddress` (Task 3); `useCopy`, `withoutSpaces` (existing).
 - Produces: `type Donation = { bank: string; account: string; holder: string; qrUrl: string }`; `Shop.donation: Donation | null`; `function donationToShow(shop: Shop): Donation | null` in `shop.ts`; `<DonationBoard donation={Donation} />`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 const donation = { bank: 'MBBank', account: '0123456789', holder: 'NGUYEN VAN A', qrUrl: 'https://vietqr.app/img?acc=1' };
@@ -326,27 +326,27 @@ test('a server without donations is understood', () => {
 });
 ```
 
-- [ ] **Step 2: Run and see them fail**
+- [x] **Step 2: Run and see them fail**
 
 Run: `node --experimental-strip-types --test "src/features/ai-credits/lib/__tests__/shop.test.ts" "src/contracts/__tests__/billing.contract.test.ts"`
 Expected: FAIL.
 
-- [ ] **Step 3: Contract and rule.** `donation` is `nullish` and becomes `null` when missing. `donationToShow` uses `shopMode`.
+- [x] **Step 3: Contract and rule.** `donation` is `nullish` and becomes `null` when missing. `donationToShow` uses `shopMode`.
 
-- [ ] **Step 4: Texts**, `billing.donate`: `heading` "Chủ quán nghèo quá, chưa có tiền mua domain!", `text` "Không có domain nên chưa có chức năng thanh toán, gói AI vì vậy chưa mua được. {You} thương tình thì bố thí ly trà đá, tiểu đệ đội ơn.", `cardTitle` "Ủng hộ EzCV", `account` "Số tài khoản", `scan` "Quét bằng app ngân hàng", `qrAlt` "Mã QR để chuyển tiền ủng hộ vào tài khoản {account}, {bank}", `abroad` (shown when the language is not vi) "Đây là tài khoản ngân hàng ở Việt Nam." The copy button and its messages are the existing `billing.order.{copy,copied,copiedValue,copyFailed}`. There is no sentence about credits not being given.
+- [x] **Step 4: Texts**, `billing.donate`: `heading` "Chủ quán nghèo quá, chưa có tiền mua domain!", `text` "Không có domain nên chưa có chức năng thanh toán, gói AI vì vậy chưa mua được. {You} thương tình thì bố thí ly trà đá, tiểu đệ đội ơn.", `cardTitle` "Ủng hộ EzCV", `account` "Số tài khoản", `scan` "Quét bằng app ngân hàng", `qrAlt` "Mã QR để chuyển tiền ủng hộ vào tài khoản {account}, {bank}", `abroad` (shown when the language is not vi) "Đây là tài khoản ngân hàng ở Việt Nam." The copy button and its messages are the existing `billing.order.{copy,copied,copiedValue,copyFailed}`. There is no sentence about credits not being given.
 
-- [ ] **Step 5: The board**
+- [x] **Step 5: The board**
 
 The sad mascot hangs over the top edge of a `board` box. Inside: heading (`h3`), text, a white box with "bank · holder", the account number in the site's own bold font and **Chép** (copies `withoutSpaces(account)`, says so in a `role="status"`), the line for abroad, and the QR in a white box: `<img>` 180px, never below 160px, `referrerPolicy="no-referrer"`, `onError` removes the whole frame. In the DOM and on a phone the account comes before the QR; from 560px of its own width (container query) they are side by side. The QR is drawn as it comes, without filter or rounding.
 
 `pack-list.tsx`: in `off` and `soon`, when `donationToShow(shop)` gives an account, the board takes the place of the `Notice`; the pack list below stays in `soon`. `credits-view.tsx`: with `overview.configured === false` show the card titled `billing.donate.cardTitle` with the board alone, if there is an account; else nothing, as today. Load the board with `next/dynamic` so that other visitors of `/pricing` do not load the drawing; add `features/ai-credits/components/donation-board.tsx` to `LIGHT`.
 
-- [ ] **Step 6: Check**
+- [x] **Step 6: Check**
 
 Run: `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS.
 Look at `/pricing` with a stub of `/billing/packs` for `soon`, `off`, `paused`, `open`, and `soon` without an account, at 360 and 1280px, light and dark, vi and ja; once with a `qrUrl` that fails. Measure `/pricing` again with the script of Task 2.
 
-- [ ] **Step 7: Commit** — `feat(credits): a board to support the site while nothing is for sale` (both sizes in the body)
+- [x] **Step 7: Commit** — `feat(credits): a board to support the site while nothing is for sale` (both sizes in the body)
 
 ---
 
@@ -397,7 +397,7 @@ function industryForTip(industry: IndustryPresetId | undefined): IndustryPresetI
 
 - Messages `workbench.guide.tips.<SectionTip>.{joke,rule1,rule2,dont,do}`, `rule3` for `experience` and `projects`; `workbench.guide.tips.<ModeTip>.{joke,text}`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 const idle = { kind: 'idle' } as const;
@@ -476,18 +476,18 @@ test('the tip of the industry only when one was chosen', () => {
 
 `guide-samples.test.ts`, for each of the six locales, reading the JSON: `lintText(sample, field)` is `[]` for `basics.do` → `summary`, `experience.do` and `volunteer.do` → `bullet`, `projects.do` → `projectDescription`, `education.do` → `educationBullet`; `isGoodLength(countWords(basics.do))` is true; no `do`, `dont` or rule holds `[`.
 
-- [ ] **Step 2: Run and see them fail**
+- [x] **Step 2: Run and see them fail**
 
 Run: `node --experimental-strip-types --test "src/features/cv-workbench/lib/__tests__/guide-*.test.ts"`
 Expected: FAIL.
 
-- [ ] **Step 3: Implement the two files and `editorView`.** `stopsSeen` keeps the current stop when it is still there, else goes to the next one in `TOUR` order that is, else ends the tour. `next` after the last stop ends it. `away` always gives `idle`.
+- [x] **Step 3: Implement the two files and `editorView`.** `stopsSeen` keeps the current stop when it is still there, else goes to the next one in `TOUR` order that is, else ends the tour. `next` after the last stop ends it. `away` always gives `idle`.
 
-- [ ] **Step 4: The tips in six languages.** Vietnamese from the table in the spec, one rule per "·", with `(mẹo theo ngành…)` left to Task 6. The three mode tips are the spec's two sentences: the first as `joke`, the second as `text`. In the other languages use tools, certificates and exams people know there (JLPT, TOPIK, IELTS and so on), and keep the rules saying the same as `WRITING_RULES`. Nothing reads these messages before Task 6, so add `/^workbench\.guide\./` to `BY_HAND` in `src/i18n/__tests__/message-keys.test.ts` here; Task 6 removes it.
+- [x] **Step 4: The tips in six languages.** Vietnamese from the table in the spec, one rule per "·", with `(mẹo theo ngành…)` left to Task 6. The three mode tips are the spec's two sentences: the first as `joke`, the second as `text`. In the other languages use tools, certificates and exams people know there (JLPT, TOPIK, IELTS and so on), and keep the rules saying the same as `WRITING_RULES`. Nothing reads these messages before Task 6, so add `/^workbench\.guide\./` to `BY_HAND` in `src/i18n/__tests__/message-keys.test.ts` here; Task 6 removes it.
 
-- [ ] **Step 5: Run again**, plus `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS.
+- [x] **Step 5: Run again**, plus `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS.
 
-- [ ] **Step 6: Commit** — `feat(cv-builder): what to write in each section, in six languages`
+- [x] **Step 6: Commit** — `feat(cv-builder): what to write in each section, in six languages`
 
 ---
 
@@ -501,15 +501,15 @@ Expected: FAIL.
 - Consumes: Tasks 2, 3 and 5.
 - Produces: `EditorShellProps.panelCorner?: ReactNode`; `interface Guide { state: GuideState; isVisible: boolean; send(event: GuideEvent): void }`; `function useGuide(builder: UseCvBuilderReturn, mode: ToolMode): Guide`; `<MascotGuide guide={Guide} builder={UseCvBuilderReturn} mode={ToolMode} />`; `<GuideSurface label={string} isGreeting? onClose children />`, which Task 7 does not use.
 
-- [ ] **Step 1: The corner of the panel**
+- [x] **Step 1: The corner of the panel**
 
 `SplitPane` puts the scrolling `.panel` and the `panelCorner` in a new positioned `.side`, which takes over the panel's flex basis, `min-width: 320px`, and what `.previewOnly` and the 899px query hide. `.panel` stays the direct parent of the editor's content, because `editor-panel.tsx` scrolls its parent. The corner is absolute: right and bottom from 900px, left 16px and bottom 16px below. With a corner, `--editor-panel-end-space` is 108px from 900px (88px stays below), and the panel's bottom padding uses it there too. The corner joins `.fab` in the rule of `editor-shell.module.css` that hides it while typing below 900px. Without `panelCorner` (cover letters) nothing changes.
 
-- [ ] **Step 2: `useGuide`**, called in `OpenBuilder` so that changing the mode keeps its state.
+- [x] **Step 2: `useGuide`**, called in `OpenBuilder` so that changing the mode keeps its state.
 
 When `builder.isOpen` first becomes true it asks `canGreet` once and sends `greet` with `asksAddress(locale) && memory.address === null`; if the answer is no, the greeting waits for the next opening. It sends `away` when the mode is AI, the preview is full, or a conflict or the trash banner appears; `typed` on any `input` event of the page while greeting. `send` stores `hasMet` when `endsGreeting` says so. `startTour` also calls `setViewMode('split')` and `setSelection(null)`. `isVisible` is false when hidden, in AI mode and in the full preview.
 
-- [ ] **Step 3: The texts**, `workbench.guide`:
+- [x] **Step 3: The texts**, `workbench.guide`:
 
 | Key | vi |
 |---|---|
@@ -526,14 +526,14 @@ When `builder.isOpen` first becomes true it asks `canGreet` once and sends `gree
 
 The two buttons for đại ca and đại tỉ show the address words with a capital. The last three of the list are links to the routes the workspace navigation uses for those pages.
 
-- [ ] **Step 4: Components**
+- [x] **Step 4: Components**
 
 - `mascot-guide.tsx`: the character is a native button named `ask`, `aria-expanded`; it sends `toggle`. During the tour the corner is empty. Closing gives the focus back to it; hiding gives it to `#toolbar-more-btn`.
 - `guide-surface.tsx`: from 900px a paper box right of the character with a left tail, over the preview, anchored to the bottom, at most 340px wide and no higher than the stage less 16px (it scrolls inside); the character then points. Below 900px the greeting is a box above the character with a bottom tail, and a tip is a doodle sheet from the bottom, a React Aria `ModalOverlay`/`Modal`/`Dialog`, with the waving character on top. It is a `dialog` with `label`, not modal from 900px. A tip takes the focus when it opens; **the greeting does not**, and is announced with `role="status"`. Esc: a listener on `window` (React Aria handles its own on the way there) that asks `isEscapeForGuide`. A tip stays open when the page is pressed, and its content follows `tipFor`.
 - `guide-tip.tsx`: section tip (joke as heading, rules as a list, the two example boxes in `dont` and `do`, each with its label in words and a drawn cross or tick), mode tip, or overview. For `basics`, `getIndustryCopy(industryForTip(…), locale).atsTipBody` is a third rule when there is one.
 - `editor-panel.tsx`: remove the `RichTooltip`, its imports, and `workbench.basics.atsTipTitle` in all six locales. `builder-more-menu.tsx`: "Gọi tiểu đệ" before `import`, only while hidden; it stores `isHidden: false`.
 
-- [ ] **Step 5: Check**
+- [x] **Step 5: Check**
 
 Run: `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS, with no `workbench.guide` line in `BY_HAND`.
 In the browser, as a guest without a backend (`BACKEND_ORIGIN=http://127.0.0.1:9`), at 1280 and 360px:
@@ -543,7 +543,7 @@ In the browser, as a guest without a backend (`BACKEND_ORIGIN=http://127.0.0.1:9
 4. The last row and its menu button can be scrolled clear of the character. At 360px it disappears while typing.
 5. Hide it, call it back from ⋯. Sign out or clear the guest: it greets again.
 
-- [ ] **Step 6: Commit** — `feat(cv-builder): the mascot greets and gives tips`. `frontend/AGENTS.md` gets one line each about `panelCorner`, `components/mascot` in the list of light components, and `MASCOT_KEY`.
+- [x] **Step 6: Commit** — `feat(cv-builder): the mascot greets and gives tips`. `frontend/AGENTS.md` gets one line each about `panelCorner`, `components/mascot` in the list of light components, and `MASCOT_KEY`.
 
 ---
 
@@ -568,7 +568,7 @@ function placeBubble(ring: Box, bubble: Size, screen: Size): { left: number; top
 function useTourTarget(stop: TourStop): Box | null;
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 const desktop = { width: 1280, height: 800 };
@@ -607,25 +607,25 @@ test('the bubble is on the screen and, where there is room, not on the ring', ()
 });
 ```
 
-- [ ] **Step 2: Run and see them fail**
+- [x] **Step 2: Run and see them fail**
 
 Run: `node --experimental-strip-types --test "src/features/cv-workbench/lib/__tests__/tour-geometry.test.ts"`
 Expected: FAIL.
 
-- [ ] **Step 3: The geometry.** `placeBubble` tries right, below, above, left with a 12px gap, moved along the ring to stay 8px inside the screen; when no side has room it sits at the bottom of the screen, over the ring. Selectors: `[data-tour="sections"]`, `[data-navigation-id="templates"]`, `[data-navigation-id="ats"]`, `[data-tour="pdf"]`.
+- [x] **Step 3: The geometry.** `placeBubble` tries right, below, above, left with a 12px gap, moved along the ring to stay 8px inside the screen; when no side has room it sits at the bottom of the screen, over the ring. Selectors: `[data-tour="sections"]`, `[data-navigation-id="templates"]`, `[data-navigation-id="ats"]`, `[data-tour="pdf"]`.
 
-- [ ] **Step 4: Texts**, `workbench.guide.tour`: `<stop>.{title,text}` from the spec's table, `progress` "{step}/{total}", `next` "Đi tiếp", `stop` "Thôi khỏi", `done` "Rõ rồi!" (the last stop has only this button).
+- [x] **Step 4: Texts**, `workbench.guide.tour`: `<stop>.{title,text}` from the spec's table, `progress` "{step}/{total}", `next` "Đi tiếp", `stop` "Thôi khỏi", `done` "Rõ rồi!" (the last stop has only this button).
 
-- [ ] **Step 5: The component**
+- [x] **Step 5: The component**
 
 `useTourTarget` measures in `requestAnimationFrame` while the tour runs and sets state only when the box changed, so scrolling, resizing, the splitter and a banner are all followed. `guide-tour.tsx` is rendered in a portal in `document.body`, `position: fixed`, below `--md-sys-z-index-modal`. It reports the stops that `firstOnScreen` finds with `stopsSeen`, first after the section list is on the screen and then whenever that set changes. The ring is `ringOutline` in `horn`, 4px, with a paper edge, `pointer-events: none`. The bubble is a `dialog` named by its title, with the waving character beside it from 900px and none on phones; its title gets the focus at each stop. `useDismiss` on the bubble and Esc send `close`; the focus then goes to the character. Ring and bubble glide between stops, except with reduced motion.
 
-- [ ] **Step 6: Check**
+- [x] **Step 6: Check**
 
 Run: `npm run lint`, `npm run typecheck`, `npm test`. Expected: PASS.
 In the browser: the whole tour with the keyboard only, at 1280 and 360px; at stop 2 drag the window across 900px (the ring moves to the other bar); scroll the section list at stop 1; press the page (ends); start it from the templates mode (goes to the sections first, and the CV, its save state and undo have not changed).
 
-- [ ] **Step 7: Commit** — `feat(cv-builder): a tour of four places`
+- [x] **Step 7: Commit** — `feat(cv-builder): a tour of four places`
 
 ---
 
@@ -634,14 +634,14 @@ In the browser: the whole tour with the keyboard only, at 1280 and 360px; at sto
 **Files:**
 - Modify: whatever the checks turn up; `docs/superpowers/plans/2026-12-26-mascot-guide.md` (ticks)
 
-- [ ] **Step 1: Everything automated**
+- [x] **Step 1: Everything automated**
 
 Run in `frontend/`: `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`. Run in `backend/`: `go vet ./...`, `go vet -tags=integration ./...`, `go test ./...`, `go build ./cmd/ezcv`; `go test -tags=integration ./...` if its database is available, otherwise say that it was not run. Expected: PASS.
 
-- [ ] **Step 2: Look at it**
+- [x] **Step 2: Look at it**
 
 Screenshots at 360, 768, 900 and 1280px, light and dark, of: greeting, tip of Kinh nghiệm, overview, each tour stop, board in `soon` and `off`. In all six languages at 360 and 1280px: no clipped text, no missing characters, `{you}` replaced everywhere. Once with `forced-colors`, once with reduced motion.
 
-- [ ] **Step 3: Size of `/pricing`**: the script of Task 2, without a board and with one, next to the number from before.
+- [x] **Step 3: Size of `/pricing`**: the script of Task 2, without a board and with one, next to the number from before.
 
 - [ ] **Step 4: Report** to the owner, with the numbers, and what only they can do: set the three `DONATE_*` values on the server, scan the QR with a real banking app, have native readers look at zh-CN, zh-TW, ja and ko. Commit fixes as `fix(mascot): …`.
