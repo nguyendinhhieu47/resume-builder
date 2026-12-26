@@ -40,6 +40,15 @@ export const PackSchema = z.object({
   credits: z.number().int(),
 });
 
+/** An account for people who want to support the site. */
+export const DonationSchema = z.object({
+  bank: z.string(),
+  account: z.string(),
+  holder: z.string(),
+  /** A picture that fills in the transfer, without an amount. */
+  qrUrl: z.string(),
+});
+
 /** All of `GET /billing/packs`. */
 export const ShopSchema = EzcvOfferSchema.extend({
   /** Whether an order can be made now. */
@@ -48,6 +57,8 @@ export const ShopSchema = EzcvOfferSchema.extend({
   resumesAt: z.string().nullable(),
   supportEmail: z.string().nullable(),
   packs: z.array(PackSchema),
+  /** Null when the owner has not set one. A server from before this field leaves it out. */
+  donation: DonationSchema.nullish().transform((donation) => donation ?? null),
 });
 
 /** `POST /billing/orders` and `GET /billing/orders/{id}`: one purchase, as its buyer sees it. */
@@ -99,6 +110,7 @@ export const CreditHistorySchema = z.object({
 export type CreditsOverview = z.infer<typeof CreditsOverviewSchema>;
 export type EzcvOffer = z.infer<typeof EzcvOfferSchema>;
 export type Pack = z.infer<typeof PackSchema>;
+export type Donation = z.infer<typeof DonationSchema>;
 export type Shop = z.infer<typeof ShopSchema>;
 export type Order = z.infer<typeof OrderSchema>;
 export type CreditHistoryItem = z.infer<typeof CreditHistoryItemSchema>;

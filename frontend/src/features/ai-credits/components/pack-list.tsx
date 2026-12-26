@@ -23,8 +23,9 @@ import { knownPack } from '../lib/history-text';
 import { formatVnd } from '../lib/money';
 import { bestValue, chosenPack } from '../lib/pack-choice';
 import type { PurchaseProblemKey } from '../lib/purchase';
-import { shopMode } from '../lib/shop';
+import { donationToShow, shopMode } from '../lib/shop';
 import { returnPath, type ShopPage } from '../lib/shop-paths';
+import { LazyDonationBoard } from './lazy-donation-board';
 import { Notice } from './notice';
 import styles from './pack-list.module.css';
 import srOnly from './sr-only.module.css';
@@ -98,15 +99,21 @@ function Packs({ page, purchase }: PackListProps & { purchase: PurchaseState }) 
   }
 
   const mode = shopMode(shop);
+  const donation = donationToShow(shop);
+  if (mode === 'off' && donation) return <LazyDonationBoard donation={donation} />;
   if (mode === 'off' || mode === 'unlimited') return <Notice>{t(mode)}</Notice>;
   if (mode === 'open') return <PackChoice page={page} packs={shop.packs} purchase={purchase} />;
 
   const best = bestValue(shop.packs);
   return (
     <>
-      <Notice className={styles.closed}>
-        {mode === 'soon' ? t('soonText') : t('paused', { time: formatLocalizedDateTime(shop.resumesAt ?? '', locale) })}
-      </Notice>
+      {donation ? (
+        <LazyDonationBoard donation={donation} />
+      ) : (
+        <Notice className={styles.closed}>
+          {mode === 'soon' ? t('soonText') : t('paused', { time: formatLocalizedDateTime(shop.resumesAt ?? '', locale) })}
+        </Notice>
+      )}
       <ul className={styles.packs}>
         {shop.packs.map((pack) => (
           <li key={pack.id} className={styles.pack}>

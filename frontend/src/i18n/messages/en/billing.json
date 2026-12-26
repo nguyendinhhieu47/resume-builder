@@ -167,5 +167,13 @@
     "grant": "Added by EzCV",
     "added": "Credits added",
     "removed": "Credits removed"
+  },
+  "donate": {
+    "heading": "The owner is broke: no money for a domain!",
+    "text": "No domain means no way to take payments, so AI packs can't be bought yet. {You}, if you can spare the price of an iced tea, your sidekick will be forever grateful.",
+    "cardTitle": "Support EzCV",
+    "scan": "Scan with a banking app",
+    "qrAlt": "QR code to send a donation to account {account}, {bank}",
+    "abroad": "This is a bank account in Vietnam."
   }
 }

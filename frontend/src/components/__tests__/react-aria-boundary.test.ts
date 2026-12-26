@@ -42,6 +42,8 @@ const LIGHT = [
   'features/cv-workbench/components/templates/template-gallery.tsx',
   'app/(editorial)/templates/page.tsx',
   'app/(editorial)/pricing/page.tsx',
+  // Loaded on demand by the pricing page and the page of the credits.
+  'features/ai-credits/components/donation-board.tsx',
   'app/(editorial)/blog/page.tsx',
   'app/(editorial)/blog/[slug]/page.tsx',
   'app/(editorial)/blog/[slug]/error.tsx',

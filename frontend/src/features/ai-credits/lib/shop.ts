@@ -4,7 +4,7 @@
  * its request injected; `use-shop.ts` connects it to the page.
  */
 
-import type { Shop } from '../../../contracts/billing.contract.ts';
+import type { Donation, Shop } from '../../../contracts/billing.contract.ts';
 
 /**
  * - `off`: this server has no EzCV AI.
@@ -18,6 +18,11 @@ export function shopMode({ configured, unlimited, selling, resumesAt }: Shop): S
   if (unlimited) return 'unlimited';
   if (selling) return 'open';
   return resumesAt ? 'paused' : 'soon';
+}
+
+/** The board says that nothing can be bought because of the owner, so only while that is so. */
+export function donationToShow(shop: Shop): Donation | null {
+  return ['off', 'soon'].includes(shopMode(shop)) ? shop.donation : null;
 }
 
 export interface ShopSnapshot {

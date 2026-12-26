@@ -11,6 +11,7 @@ export const shop = (patch: Partial<Shop> = {}): Shop => ({
     { id: 'medium', priceVnd: 59000, credits: 80 },
     { id: 'large', priceVnd: 99000, credits: 150 },
   ],
+  donation: null,
   ...patch,
 });
 

@@ -1,0 +1,110 @@
+.holder {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+/* It holds the board from behind: its arms end on the upper edge. */
+.mascot {
+  position: relative;
+  z-index: 1;
+  width: min(180px, 60%);
+  margin: 0 auto -14px;
+}
+
+.board {
+  padding: 24px 20px 22px;
+}
+
+.content {
+  display: grid;
+  gap: 18px 24px;
+  align-items: center;
+}
+
+.words {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.words > [role='status']:empty {
+  position: absolute;
+}
+
+.heading {
+  color: inherit;
+  font-family: inherit;
+  font-size: 1.5rem;
+  font-weight: 400;
+  letter-spacing: normal;
+  line-height: 1.2;
+}
+
+.heading:lang(zh),
+.heading:lang(ja),
+.heading:lang(ko) {
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px 12px;
+}
+
+.what {
+  min-width: 0;
+}
+
+/* Read digit by digit, so not in handwriting. */
+.number {
+  font-family: var(--md-sys-typescale-font-plain);
+  font-size: 1.125rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+.copy {
+  flex: none;
+  gap: 6px;
+}
+
+.copy svg:not([data-drawn]) {
+  width: 18px;
+  height: 18px;
+}
+
+.qr {
+  justify-self: center;
+  width: 204px;
+  max-width: 100%;
+  padding: 10px 10px 8px;
+  text-align: center;
+}
+
+.qr img {
+  display: block;
+  width: 180px;
+  min-width: 160px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  margin: 0 auto 4px;
+}
+
+@container (min-width: 560px) {
+  .content {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .board {
+    padding: 26px 26px 24px;
+  }
+}

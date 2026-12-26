@@ -17,13 +17,16 @@ import { useAccount } from '@/lib/auth/use-account';
 import { loginPath } from '@/lib/redirect';
 
 import { useCredits, type Credits } from '../hooks/use-credits';
+import { useShop } from '../hooks/use-shop';
 import { balanceNotes } from '../lib/ai-note';
 import { creditsLeft } from '../lib/ezcv-access';
 import { FREE_CREDITS } from '../lib/free-credits';
+import { donationToShow } from '../lib/shop';
 import { CREDITS_PATH } from '../lib/shop-paths';
 import { CreditLink } from './ai-notices';
 import { CreditHistory } from './credit-history';
 import styles from './credits-view.module.css';
+import { LazyDonationBoard } from './lazy-donation-board';
 import { Notice } from './notice';
 import { PackList } from './pack-list';
 
@@ -67,7 +70,9 @@ export function CreditsView() {
         <div className={styles.columns}>
           <div className={styles.column}>
             <Balance credits={credits} />
-            {overview?.configured === false ? null : (
+            {overview?.configured === false ? (
+              <DonationCard />
+            ) : (
               <Card className={styles.card}>
                 <section className={styles.section} aria-labelledby="credits-buy">
                   <h2 id="credits-buy" className={styles.heading}>
@@ -84,6 +89,25 @@ export function CreditsView() {
         </div>
       )}
     </div>
+  );
+}
+
+/** Where there is nothing to buy at all. */
+function DonationCard() {
+  const t = useTranslations('billing.donate');
+  const { shop } = useShop();
+  const donation = shop && donationToShow(shop);
+  if (!donation) return null;
+
+  return (
+    <Card className={styles.card}>
+      <section className={styles.section} aria-labelledby="credits-donate">
+        <h2 id="credits-donate" className={styles.heading}>
+          {t('cardTitle')}
+        </h2>
+        <LazyDonationBoard donation={donation} />
+      </section>
+    </Card>
   );
 }
 

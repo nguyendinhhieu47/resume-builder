@@ -167,5 +167,13 @@
     "grant": "EzCV cộng thêm",
     "added": "Được cộng lượt",
     "removed": "Bị trừ lượt"
+  },
+  "donate": {
+    "heading": "Chủ quán nghèo quá, chưa có tiền mua domain!",
+    "text": "Không có domain nên chưa có chức năng thanh toán, gói AI vì vậy chưa mua được. {You} thương tình thì bố thí ly trà đá, tiểu đệ đội ơn.",
+    "cardTitle": "Ủng hộ EzCV",
+    "scan": "Quét bằng app ngân hàng",
+    "qrAlt": "Mã QR để chuyển tiền ủng hộ vào tài khoản {account}, {bank}",
+    "abroad": "Đây là tài khoản ngân hàng ở Việt Nam."
   }
 }

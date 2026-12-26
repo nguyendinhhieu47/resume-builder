@@ -167,5 +167,13 @@
     "grant": "EzCV 增加的次数",
     "added": "增加次数",
     "removed": "扣除次数"
+  },
+  "donate": {
+    "heading": "老板太穷，连域名都买不起！",
+    "text": "没有域名就没有支付功能，所以 AI 套餐暂时买不了。{You}行行好，赏杯凉茶钱，小弟感激不尽。",
+    "cardTitle": "支持 EzCV",
+    "scan": "用银行 App 扫码",
+    "qrAlt": "二维码：向账号 {account}（{bank}）转账支持",
+    "abroad": "这是越南的银行账户。"
   }
 }

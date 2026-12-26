@@ -21,6 +21,12 @@
   line-height: 1.5;
 }
 
+/* The site gives paragraphs the colour of its theme, which is lost on a box that stays light. */
+.framed p {
+  color: inherit;
+  line-height: inherit;
+}
+
 .framed[data-tone='board'] {
   background-color: var(--ezcv-doodle-board);
 }

@@ -167,5 +167,13 @@
     "grant": "EzCV 增加的次數",
     "added": "增加次數",
     "removed": "扣除次數"
+  },
+  "donate": {
+    "heading": "老闆太窮，連網域都買不起！",
+    "text": "沒有網域就沒有付款功能，所以 AI 方案暫時買不了。{You}行行好，賞杯涼茶錢，小弟感激不盡。",
+    "cardTitle": "支持 EzCV",
+    "scan": "用銀行 App 掃碼",
+    "qrAlt": "QR 碼：向帳號 {account}（{bank}）轉帳支持",
+    "abroad": "這是越南的銀行帳戶。"
   }
 }
