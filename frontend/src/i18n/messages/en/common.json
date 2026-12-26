@@ -200,5 +200,12 @@
       "graduateOrder": "Matching sample CV puts education and activities first",
       "colorChange": "Pick any colour; text colours adjust automatically"
     }
+  },
+  "mascot": {
+    "address": {
+      "brother": "boss",
+      "sister": "boss",
+      "anyone": "boss"
+    }
   }
 }

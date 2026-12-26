@@ -200,5 +200,12 @@
       "graduateOrder": "付属のサンプルCVは学歴と活動を先に配置",
       "colorChange": "色は自由に変更でき、文字色は自動で調整"
     }
+  },
+  "mascot": {
+    "address": {
+      "brother": "親分",
+      "sister": "親分",
+      "anyone": "親分"
+    }
   }
 }

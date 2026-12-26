@@ -40,6 +40,8 @@ export const GUEST_MARKER_KEY = 'ezcv_guest_marker';
 export const GUEST_CHOICE_KEY = 'ezcv_guest_choice';
 export const LOCAL_MIGRATED_KEY = 'ezcv_local_migrated_v1';
 export const SHARED_PC_MODE_KEY = 'ezcv_shared_pc_mode';
+/** What the mascot remembers about whoever uses this browser, see `lib/mascot/memory.ts`. */
+export const MASCOT_KEY = 'ezcv_mascot_v1';
 
 export const USER_PREFIX = 'ezcv_user:';
 
@@ -111,6 +113,23 @@ export function isSharedPcMode(): boolean {
   }
 }
 
+/** The next person is greeted. After another tab did this, they may have been already: theirs stays. */
+function forgetMascot(isElsewhere: boolean): void {
+  if (!isElsewhere) removeKeys('localStorage', (key) => key === MASCOT_KEY);
+  removeKeys('sessionStorage', (key) => key === MASCOT_KEY);
+}
+
+function moveMascot(from: Storage, to: Storage): void {
+  const value = from.getItem(MASCOT_KEY);
+  if (value === null) return;
+  from.removeItem(MASCOT_KEY);
+  try {
+    to.setItem(MASCOT_KEY, value);
+  } catch {
+    // Full: then it greets again.
+  }
+}
+
 /**
  * Switches shared-computer mode and moves the guest's data to the storage that mode uses.
  * Returns false when the browser could not store it; the mode and the data are then unchanged.
@@ -123,9 +142,12 @@ export function setSharedPcMode(enabled: boolean): boolean {
     const guest = currentGuest();
     const prefix = guestPrefix(guest);
     if (!enabled) {
-      return moveGuestKeys(session, local, prefix, () => session.removeItem(SHARED_PC_MODE_KEY));
+      const moved = moveGuestKeys(session, local, prefix, () => session.removeItem(SHARED_PC_MODE_KEY));
+      if (moved) moveMascot(session, local);
+      return moved;
     }
     const moved = moveGuestKeys(local, session, prefix, () => session.setItem(SHARED_PC_MODE_KEY, '1'));
+    if (moved) moveMascot(local, session);
     if (moved && guest === FIRST_GUEST) {
       for (const legacyKey of LEGACY_WORKSPACE_KEYS) local.removeItem(legacyKey);
     }
@@ -311,6 +333,7 @@ export function clearGuestWorkspaceClientData({ isElsewhere = false }: ClearOpti
     }
     closeGuest(guest);
   }
+  if (typeof window !== 'undefined') forgetMascot(isElsewhere);
   const activeUser = readClientUserCookie();
   if (!activeUser || activeUser.isAnonymous) runHooks(cleanupHooks, 'guest', { isElsewhere });
 }
@@ -330,6 +353,7 @@ export function clearAllWorkspaceClientData({ isElsewhere = false }: ClearOption
       closeGuest(guest);
       purgeLegacySharedKeys();
     }
+    forgetMascot(isElsewhere);
   }
   runHooks(cleanupHooks, 'everyone', { isElsewhere });
 }

@@ -200,5 +200,12 @@
       "graduateOrder": "配套的示例简历将教育与活动放在前面",
       "colorChange": "可任意换色，文字颜色自动调整"
     }
+  },
+  "mascot": {
+    "address": {
+      "brother": "大哥",
+      "sister": "大姐",
+      "anyone": "大侠"
+    }
   }
 }

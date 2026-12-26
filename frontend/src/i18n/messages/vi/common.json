@@ -200,5 +200,12 @@
       "graduateOrder": "CV mẫu đi kèm đặt học vấn và hoạt động lên trước",
       "colorChange": "Đổi màu tùy ý, màu chữ tự điều chỉnh"
     }
+  },
+  "mascot": {
+    "address": {
+      "brother": "đại ca",
+      "sister": "đại tỉ",
+      "anyone": "đại hiệp"
+    }
   }
 }

@@ -200,5 +200,12 @@
       "graduateOrder": "함께 제공되는 샘플 CV는 학력과 활동을 먼저 배치",
       "colorChange": "원하는 색으로 바꾸면 글자색이 자동 조정"
     }
+  },
+  "mascot": {
+    "address": {
+      "brother": "대장님",
+      "sister": "대장님",
+      "anyone": "대장님"
+    }
   }
 }
