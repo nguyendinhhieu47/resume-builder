@@ -82,9 +82,18 @@ function parseDocuments({ raw }: { raw: string }): StoredDocumentRecord[] {
   }
 }
 
-/** Without a `scope`, those of whoever is here now. */
+/** How long the trash keeps a document: the server deletes its own after the same time. */
+const TRASH_DAYS = 30;
+
+function isInTrashTooLong({ deletedAt }: StoredDocumentRecord): boolean {
+  return Boolean(deletedAt) && Date.now() - Date.parse(deletedAt!) > TRASH_DAYS * 86_400_000;
+}
+
+/** Without a `scope`, those of whoever is here now. What the trash kept long enough is left out. */
 export function getLocalDocuments(scope: WorkspaceScope = getWorkspaceScope()): StoredDocumentRecord[] {
-  const [docs = [], ...others] = readScopeCopies(scope, WORKSPACE_KEYS.documents).map(parseDocuments);
+  const [docs = [], ...others] = readScopeCopies(scope, WORKSPACE_KEYS.documents).map((copy) =>
+    parseDocuments(copy).filter((doc) => !isInTrashTooLong(doc)),
+  );
   // The unsent edits of an account's other copy; the rest of it is on the server.
   for (const doc of others.flat().filter((item) => item.localEdit)) {
     const at = docs.findIndex((item) => item.id === doc.id);
@@ -93,7 +102,7 @@ export function getLocalDocuments(scope: WorkspaceScope = getWorkspaceScope()): 
   }
   if (scope.kind !== 'guest') return docs;
   const all = scope.prefix === guestPrefix(FIRST_GUEST) ? takeOverLegacy(docs, scope) : docs;
-  return all.filter(isGuestOwnedDocument);
+  return all.filter((doc) => isGuestOwnedDocument(doc) && !isInTrashTooLong(doc));
 }
 
 /** Whether the list has an unsent text that the stored one does not have, under any id. */

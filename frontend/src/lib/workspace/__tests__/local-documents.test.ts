@@ -33,3 +33,16 @@ test('the documents of an old version are the first guestâ€™s, not the next oneâ
   assert.deepEqual(getLocalDocuments(), []);
   assert.ok(local.getItem(LEGACY), 'whoever they were kept for still gets them');
 });
+
+test('the trash of this browser keeps a document for 30 days', (t) => {
+  const { local } = stubBrowser(t);
+  const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const docs = [
+    { id: 'in use', updatedAt: daysAgo(400) },
+    { id: 'recent', deletedAt: daysAgo(29) },
+    { id: 'old', deletedAt: daysAgo(31) },
+    { id: 'no date', deletedAt: 'x' },
+  ];
+  local.setItem('ezcv_guest:documents_v1', JSON.stringify(docs));
+  assert.deepEqual(getLocalDocuments().map(({ id }) => id), ['in use', 'recent', 'no date']);
+});

@@ -56,7 +56,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
    - **Ngôn ngữ giao diện Web (UI Locale)**: Đổi toàn bộ menu, nút bấm, nhãn form và metadata SEO trong **6 ngôn ngữ** (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`).
    - **Ngôn ngữ tài liệu CV (`documentLanguage`)**: Chọn `Auto (Match UI)` hoặc ép riêng một ngôn ngữ cho từng CV. Thông số này điều khiển tiêu đề mục mặc định trên PDF, chữ `"Hiện tại"` / `"Present"` / `"至今"` / `"現在"` / `"현재"`, trình độ ngoại ngữ và việc tải gói font CJK tương ứng.
 2. **Thùng rác mềm 30 ngày & Phiên bản (Snapshot)**:
-   - Xóa tài liệu trên Dashboard chỉ gắn `deleted_at` (soft delete), có thể bấm khôi phục từ tab Thùng rác trong vòng 30 ngày.
+   - Xóa tài liệu trên Dashboard chỉ gắn `deleted_at` (soft delete), có thể bấm khôi phục từ tab Thùng rác trong vòng 30 ngày. Sau đó job maintenance xóa hẳn tài liệu và các phiên bản của nó.
    - Người dùng có thể lưu snapshot thủ công trong CV Builder (`History`), và hệ thống tự động tạo snapshot mỗi khi AI Agent chỉnh sửa CV qua MCP để tránh mất dữ liệu.
 3. **Ảnh đại diện (Avatar) tùy chọn + cảnh báo ATS**:
    - Người dùng có thể tải ảnh lên ở mục Thông tin cá nhân (tự nén & cắt vuông tối đa `256px` ngay trên trình duyệt) và bật/tắt hoặc chọn khung (`circle`, `rounded`, `square`) trong tab Thiết kế cho mọi mẫu.
