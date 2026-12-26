@@ -6,9 +6,8 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 
-import { useTemplateDisplay } from '../../hooks/use-template-display';
+import { useTemplateName } from '../../hooks/use-template-name';
 import { firstChanges, type ChangeGroup, type ChangeRow } from '../../lib/cv-changes';
-import { getTemplateById } from '../../lib/templates';
 import styles from './proposal-changes.module.css';
 import hidden from './visually-hidden.module.css';
 
@@ -25,7 +24,7 @@ const SHORT = 28;
 function useValueText(): (field: string, value: unknown) => string {
   const t = useTranslations('workbench.ai');
   const locale = useLocale();
-  const templateText = useTemplateDisplay();
+  const templateName = useTemplateName();
 
   const nameOf = (group: 'values' | 'sections', key: string) => {
     const path = `${group}.${key}` as never;
@@ -44,7 +43,7 @@ function useValueText(): (field: string, value: unknown) => string {
     }
     const word = String(value);
     if (word.startsWith('data:')) return t('fields.avatar');
-    if (field === 'templateId') return templateText(getTemplateById(word)).name;
+    if (field === 'templateId') return templateName(word);
     if (field === 'paperSize') return word === 'a4' ? 'A4' : 'US Letter';
     if (field === 'documentLanguage') {
       return word === 'auto' ? t('values.auto') : (new Intl.DisplayNames(locale, { type: 'language' }).of(word) ?? word);

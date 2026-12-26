@@ -558,6 +558,19 @@ func TestMCPServerAuthScopingAndSafeWrite(t *testing.T) {
 		t.Errorf("design = %s with template %s", designed.DesignConfig, designed.TemplateID)
 	}
 
+	// A template that is no longer offered: only the CV that has it may keep it.
+	retired := map[string]any{"templateId": "swiss-grid", "designConfig": map[string]any{"marginMm": 14}}
+	if res := changeDesign(retired); !res.IsError {
+		t.Error("update_document_design moved a CV to a template that is no longer offered")
+	}
+	retiredID := "swiss-grid"
+	if _, err := docSvc.Update(context.Background(), guestID, doc1.ID, docapp.UpdateCommand{TemplateID: &retiredID, IsGuest: true}); err != nil {
+		t.Fatal(err)
+	}
+	if res := changeDesign(retired); res.IsError {
+		t.Errorf("a CV lost the template it has: %+v", res.Content[0])
+	}
+
 	// Verify the write tools recorded audit entries that activity polling serves.
 	sawUpdated := false
 	for _, l := range auditRepo.logs {

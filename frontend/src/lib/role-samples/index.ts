@@ -36,32 +36,26 @@ const PROFILES: Record<SampleRoleId, SampleProfile> = {
 
 /** Template preselected when a CV is started from a role sample. */
 export const ROLE_TEMPLATE: Record<SampleRoleId, PhotoTemplateId> = {
-  sales: 'photo-teal',
+  sales: 'photo-elegant',
   'marketing-content': 'photo-sage',
   accounting: 'photo-single',
-  hr: 'photo-blush',
+  hr: 'photo-timeline',
   'it-helpdesk': 'photo-navy',
-  'customer-service': 'photo-sunrise',
+  'customer-service': 'photo-burgundy',
   design: 'photo-lavender',
-  'fresh-graduate': 'photo-graduate',
+  'fresh-graduate': 'photo-minimal',
 };
 
-/** Sample role used to render each template's preview image. */
-export const TEMPLATE_PREVIEW_ROLE: Record<PhotoTemplateId, SampleRoleId> = {
+/** Sample role used to render the preview image of each photo template on offer. */
+export const TEMPLATE_PREVIEW_ROLE: Partial<Record<PhotoTemplateId, SampleRoleId>> = {
   'photo-sage': 'marketing-content',
   'photo-navy': 'it-helpdesk',
-  'photo-teal': 'sales',
   'photo-elegant': 'customer-service',
-  'photo-band': 'it-helpdesk',
   'photo-single': 'accounting',
-  'photo-blush': 'hr',
-  'photo-sunrise': 'sales',
-  'photo-burgundy': 'accounting',
+  'photo-burgundy': 'sales',
   'photo-timeline': 'hr',
-  'photo-graduate': 'fresh-graduate',
   'photo-lavender': 'design',
-  'photo-minimal': 'it-helpdesk',
-  'photo-twotone': 'marketing-content',
+  'photo-minimal': 'fresh-graduate',
 };
 
 const ROLE_INDUSTRY: Record<SampleRoleId, IndustryPresetId> = {

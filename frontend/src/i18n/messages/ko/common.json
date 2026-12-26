@@ -139,28 +139,24 @@
       "bestFor": "IT 지원, 운영, 행정"
     },
     "photo-teal": {
-      "name": "틸",
-      "bestFor": "영업, 사업 개발, 고객 관리"
+      "name": "틸"
     },
     "photo-elegant": {
       "name": "엘레강트",
       "bestFor": "영업, 고객 관계, 사무직"
     },
     "photo-band": {
-      "name": "컬러 밴드",
-      "bestFor": "IT, 기술 지원, 운영"
+      "name": "컬러 밴드"
     },
     "photo-single": {
       "name": "사진이 있는 1단",
       "bestFor": "회계, 재무, 행정"
     },
     "photo-blush": {
-      "name": "블러시",
-      "bestFor": "인사, 채용, 행정"
+      "name": "블러시"
     },
     "photo-sunrise": {
-      "name": "비비드 오렌지",
-      "bestFor": "고객 서비스, 판매, 리테일"
+      "name": "비비드 오렌지"
     },
     "photo-burgundy": {
       "name": "버건디",
@@ -171,8 +167,7 @@
       "bestFor": "마케팅, 프로젝트 조율, 이벤트"
     },
     "photo-graduate": {
-      "name": "신입 졸업생",
-      "bestFor": "학생, 신입 졸업생, 인턴"
+      "name": "신입 졸업생"
     },
     "photo-lavender": {
       "name": "라벤더",
@@ -183,8 +178,7 @@
       "bestFor": "IT, 엔지니어링, 모든 공식 지원"
     },
     "photo-twotone": {
-      "name": "투톤",
-      "bestFor": "IT, 제품, 프로젝트 관리"
+      "name": "투톤"
     },
     "features": {
       "fullSidebar": "컬러 사이드바가 모든 페이지 전체 높이로 이어짐",
@@ -192,12 +186,8 @@
       "iconContacts": "전화, 이메일, 생년월일, 주소를 아이콘과 함께 표시",
       "objective": "커리어 목표를 별도 섹션으로 표시",
       "atsFriendly": "지원자 추적 시스템에서 잘 읽힘",
-      "starRatings": "스킬 수준을 별로 표시",
-      "skillChips": "스킬을 칩으로 표시",
       "timeline": "경력을 세로 타임라인으로 표시",
-      "twoTone": "대각선으로 나뉜 투톤 헤더",
       "serif": "클래식 세리프 서체",
-      "graduateOrder": "함께 제공되는 샘플 CV는 학력과 활동을 먼저 배치",
       "colorChange": "원하는 색으로 바꾸면 글자색이 자동 조정"
     }
   },

@@ -9,7 +9,7 @@ const base = { columns: 'all', industry: 'all', style: 'all', query: '' } as con
 
 test('style filter keeps only templates of that style', () => {
   const photo = filterTemplates(RESUME_TEMPLATES, { ...base, style: 'photo' }, plain);
-  assert.equal(photo.length, 14);
+  assert.equal(photo.length, 8);
   assert.ok(photo.every((t) => t.category === 'photo'));
   const ats = filterTemplates(RESUME_TEMPLATES, { ...base, style: 'ats-standard' }, plain);
   assert.ok(ats.length > 0 && ats.every((t) => t.category === 'ats-standard'));

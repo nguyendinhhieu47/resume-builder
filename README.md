@@ -6,7 +6,7 @@
 
 ## Điểm nổi bật
 
-- **46 mẫu CV & biên dịch PDF bằng WASM tại client**: Bản xem trước trên trình duyệt (`pdfjs-dist`) và file PDF tải về dùng chung một cây render (`@formepdf/react`), giống nhau 100% và không tốn CPU backend để render PDF.
+- **28 mẫu CV & biên dịch PDF bằng WASM tại client**: Bản xem trước trên trình duyệt (`pdfjs-dist`) và file PDF tải về dùng chung một cây render (`@formepdf/react`), giống nhau 100% và không tốn CPU backend để render PDF.
 - **Sửa trực tiếp 2 chiều (Two-Way PDF Editing)**: Bấm vào bất kỳ vùng chữ/contact nào trên trang A4 để sửa inline hoặc qua popover.
 - **Đa ngôn ngữ 2 lớp (`vi`, `en`, `zh-CN`, `zh-TW`, `ja`, `ko`)**: Tách biệt ngôn ngữ giao diện Web và ngôn ngữ tài liệu CV (`documentLanguage`). Font chữ tượng hình CJK (`Noto Sans SC/TC/JP/KR`) chỉ được tải khi tài liệu cần đến và cache lại.
 - **Chấm điểm ATS đa ngôn ngữ & Trợ lý AI**: Đánh giá theo cấu trúc XYZ (động từ hành động + số liệu định lượng), so khớp từ khóa Job Description, hỗ trợ viết lại câu bằng AI của EzCV (mua theo lượt, tùy chọn), OpenAI, Gemini hoặc Ollama bằng khóa hay máy chủ của bạn, và gợi ý theo mẫu (không phải AI).

@@ -69,10 +69,11 @@ test('fresh graduate puts education before experience', () => {
   ]);
 });
 
-test('role templates and preview roles point at photo templates and cover them all', () => {
-  const ids = new Set<string>(PHOTO_TEMPLATE_IDS);
+// That these are the photo templates on offer is tested beside the catalog.
+test('role templates and preview roles point at photo templates with a preview', () => {
+  const ids = new Set(Object.keys(TEMPLATE_PREVIEW_ROLE));
   for (const role of SAMPLE_ROLES) assert.ok(ids.has(ROLE_TEMPLATE[role]), role);
-  assert.deepEqual(Object.keys(TEMPLATE_PREVIEW_ROLE).sort(), [...PHOTO_TEMPLATE_IDS].sort());
+  for (const id of ids) assert.ok((PHOTO_TEMPLATE_IDS as readonly string[]).includes(id), id);
   for (const role of Object.values(TEMPLATE_PREVIEW_ROLE)) {
     assert.ok((SAMPLE_ROLES as readonly string[]).includes(role), role);
   }

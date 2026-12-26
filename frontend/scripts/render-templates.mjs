@@ -10,51 +10,15 @@
 // <out>/<id>-p<n>.png for every page. The engine runs in this Node process (same WASM
 // as the server renderer), so no dev server or secrets are needed.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import Module, { createRequire } from 'node:module';
-import { dirname, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
 import sharp from 'sharp';
 import { createCanvas } from '@napi-rs/canvas';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+// Compiles the TSX, and finds `@/` and imports without an extension.
+import '../src/lib/pdf-engine/__tests__/load-tsx.mjs';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const root = resolve(__dirname, '..');
-const srcDir = resolve(root, 'src');
-const require = createRequire(import.meta.url);
-
-// --- TypeScript / TSX loader with the `@/` alias and extensionless relative imports ---
-function transpile(mod, filename) {
-  const source = readFileSync(filename, 'utf8');
-  const { outputText } = ts.transpileModule(source, {
-    compilerOptions: {
-      module: ts.ModuleKind.CommonJS,
-      target: ts.ScriptTarget.ES2022,
-      esModuleInterop: true,
-      jsx: ts.JsxEmit.ReactJSX,
-    },
-    fileName: filename,
-  });
-  mod._compile(outputText, filename);
-}
-require.extensions['.ts'] = transpile;
-require.extensions['.tsx'] = transpile;
-const originalResolve = Module._resolveFilename;
-Module._resolveFilename = function (request, parent, ...rest) {
-  let req = request;
-  if (req.startsWith('@/')) req = resolve(srcDir, req.slice(2));
-  if ((req.startsWith('.') || req.startsWith('/') || /^[A-Za-z]:/.test(req)) && !/\.[cm]?[jt]sx?$|\.json$/.test(req)) {
-    const base = req.startsWith('.') && parent?.filename ? resolve(dirname(parent.filename), req) : req;
-    for (const ext of ['.ts', '.tsx', '/index.ts', '/index.tsx']) {
-      try {
-        return originalResolve.call(this, base + ext, parent, ...rest);
-      } catch {
-        /* try next */
-      }
-    }
-  }
-  return originalResolve.call(this, req, parent, ...rest);
-};
+const root = fileURLToPath(new URL('..', import.meta.url));
 
 function parseArgs(argv) {
   const out = {};
@@ -71,26 +35,19 @@ if (!args.ids || !args.out) {
   process.exit(1);
 }
 
-const { buildResumeFormeDocument } = require('../src/lib/pdf-engine/resume-pdf-document.tsx');
-const { LATIN_FONT_FILES } = require('../src/lib/pdf-engine/forme-client.ts');
-const { defaultFontCategoryForTemplate } = require('../src/lib/pdf-engine/pdf-theme.ts');
-const { sanitizeImportedCvContent } = require('../src/lib/cv-import/normalize-cv.ts');
-const { DesignConfigSchema } = require('../src/contracts/cv.contract.ts');
+const { buildResumeFormeDocument } = await import('../src/lib/pdf-engine/resume-pdf-document.tsx');
+const { fitPages, pageUse } = await import('../src/lib/pdf-engine/fit-pages.ts');
+const { LATIN_FONT_FILES } = await import('../src/lib/pdf-engine/forme-client.ts');
+const { defaultFontCategoryForTemplate } = await import('../src/lib/pdf-engine/pdf-theme.ts');
+const { sanitizeImportedCvContent } = await import('../src/lib/cv-import/normalize-cv.ts');
+const { DesignConfigSchema } = await import('../src/contracts/cv.contract.ts');
 
-const covers = require('../src/lib/cover-samples/index.ts');
-
-let roleSamples = null;
-function loadRoleSamples() {
-  if (!roleSamples) roleSamples = require('../src/lib/role-samples/index.ts');
-  return roleSamples;
-}
+const covers = await import('../src/lib/cover-samples/index.ts');
+const samples = await import('../src/lib/role-samples/index.ts');
 
 function resolveIds(raw) {
   if (raw === 'cover-all') return Object.keys(covers.COVER_FIGURE);
-  if (raw === 'photo-all') {
-    const { PHOTO_TEMPLATE_IDS } = require('../src/lib/pdf-engine/template-specs-photo.ts');
-    return [...PHOTO_TEMPLATE_IDS];
-  }
+  if (raw === 'photo-all') return Object.keys(samples.TEMPLATE_PREVIEW_ROLE);
   return raw.split(',').map((s) => s.trim()).filter(Boolean);
 }
 
@@ -102,7 +59,6 @@ function avatarDataUri(role) {
 function payloadFor(id) {
   if (args.payload) return JSON.parse(readFileSync(resolve(process.cwd(), args.payload), 'utf8'));
   if (!args.role && Object.hasOwn(covers.COVER_FIGURE, id)) return covers.createCoverCv(id);
-  const samples = loadRoleSamples();
   const role = args.role || samples.TEMPLATE_PREVIEW_ROLE[id];
   if (!role) throw new Error(`No --payload/--role and no preview role for ${id}`);
   const sample = samples.createRoleSampleCv(role);
@@ -144,16 +100,23 @@ async function renderPdf(id, payload, forme) {
   const docLang = designConfig?.documentLanguage && designConfig.documentLanguage !== 'auto' ? designConfig.documentLanguage : 'vi';
   const fontCategory = designConfig?.fontFamily || defaultFontCategoryForTemplate(id);
   const { fontFamily, fonts } = await loadFonts(fontCategory);
-  const element = buildResumeFormeDocument({
-    cv,
-    docLang,
-    fontCategory,
-    fontFamily,
-    fonts,
-    labels: { docLang },
-    activeHighlight: null,
-  });
-  return forme.renderDocument(element);
+  const { pdf } = await fitPages(
+    (look) =>
+      forme.renderDocumentWithLayout(
+        buildResumeFormeDocument({
+          cv,
+          docLang,
+          fontCategory,
+          fontFamily,
+          fonts,
+          labels: { docLang },
+          activeHighlight: null,
+          look,
+        })
+      ),
+    ({ layout }) => pageUse(layout)
+  );
+  return pdf;
 }
 
 async function rasterise(pdfBytes, widthPx, pages) {

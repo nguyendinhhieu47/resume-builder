@@ -1,4 +1,6 @@
-import type { CvTemplate } from './templates.ts';
+import { isPhotoTemplate } from '../../../lib/pdf-engine/template-specs-photo.ts';
+import { RETIRED_TEMPLATE_NAMES } from './templates-retired.ts';
+import { RESUME_TEMPLATES, type CvTemplate } from './templates.ts';
 
 export interface TemplateDisplayText {
   name: string;
@@ -22,4 +24,12 @@ export function resolveTemplateDisplay(tpl: CvTemplate, translate: (key: string)
     bestFor: translate(`${base}.bestFor`),
     features: (tpl.featureKeys ?? []).map((k) => translate(`photoTemplates.features.${k}`)),
   };
+}
+
+/** What the template of a CV is called, also when it is no longer offered. */
+export function templateNameOf(id: string, translate: (key: string) => string): string {
+  const tpl = RESUME_TEMPLATES.find((candidate) => candidate.id === id);
+  if (tpl) return resolveTemplateDisplay(tpl, translate).name;
+  if (isPhotoTemplate(id)) return translate(`photoTemplates.${id}.name`);
+  return RETIRED_TEMPLATE_NAMES[id] ?? id;
 }

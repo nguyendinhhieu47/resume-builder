@@ -25,8 +25,11 @@ test('the 14 photo templates are listed in spec order', () => {
   );
 });
 
-test('every photo template has a spec and a catalog entry in the photo category', () => {
-  for (const id of PHOTO_TEMPLATE_IDS) {
+const OFFERED = RESUME_TEMPLATES.filter((t) => t.category === 'photo').map((t) => t.id);
+
+test('every photo template on offer has a spec and a catalog entry in the photo category', () => {
+  assert.equal(OFFERED.length, 8);
+  for (const id of OFFERED) {
     const spec = TEMPLATE_SPECS[id];
     const tpl = RESUME_TEMPLATES.find((t) => t.id === id);
     assert.ok(spec, `missing spec ${id}`);
@@ -37,7 +40,6 @@ test('every photo template has a spec and a catalog entry in the photo category'
     assert.ok(tpl.featureKeys && tpl.featureKeys.length > 0);
     for (const k of tpl.featureKeys) assert.ok((PHOTO_FEATURE_KEYS as readonly string[]).includes(k), `${id}: unknown feature ${k}`);
   }
-  assert.equal(RESUME_TEMPLATES.length, 46);
 });
 
 test('ATS-friendly label only on the single-column photo templates', () => {
@@ -50,7 +52,7 @@ test('every locale names every photo template and says whom it suits', () => {
     const photo = common(locale).photoTemplates as Record<string, Record<string, string>>;
     assert.ok(photo, `${locale}: missing photoTemplates`);
     for (const id of PHOTO_TEMPLATE_IDS) {
-      for (const field of ['name', 'bestFor']) {
+      for (const field of OFFERED.includes(id) ? ['name', 'bestFor'] : ['name']) {
         const value = photo[id]?.[field];
         assert.ok(typeof value === 'string' && value.trim().length > 0, `${locale}: ${id}.${field}`);
       }
@@ -95,15 +97,6 @@ test('the size reader agrees with an existing 640x906 preview', () => {
   const publicDir = resolve(import.meta.dirname, '../../../../../public');
   const size = webpSize(readFileSync(resolve(publicDir, 'templates/previews/harvard-ats-clean.webp')));
   assert.deepEqual(size, { width: 640, height: 906 });
-});
-
-test('graduateOrder promises the sample order, not an automatic reorder', () => {
-  const feature = (locale: string) =>
-    ((common(locale).photoTemplates as Record<string, Record<string, string>>).features).graduateOrder;
-  assert.match(feature('en'), /sample/i);
-  assert.match(feature('vi'), /CV mẫu/);
-  const graduate = RESUME_TEMPLATES.find((t) => t.featureKeys?.includes('graduateOrder'));
-  assert.equal(graduate?.id, 'photo-graduate');
 });
 
 test('catalog leads with ATS-friendly templates and keeps the photo group last', () => {

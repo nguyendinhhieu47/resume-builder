@@ -139,28 +139,24 @@
       "bestFor": "IT hỗ trợ, vận hành, hành chính"
     },
     "photo-teal": {
-      "name": "Xanh ngọc",
-      "bestFor": "Kinh doanh, phát triển thị trường, quản lý khách hàng"
+      "name": "Xanh ngọc"
     },
     "photo-elegant": {
       "name": "Thanh lịch",
       "bestFor": "Kinh doanh, chăm sóc khách hàng, văn phòng"
     },
     "photo-band": {
-      "name": "Dải màu",
-      "bestFor": "IT, hỗ trợ kỹ thuật, vận hành"
+      "name": "Dải màu"
     },
     "photo-single": {
       "name": "Một cột có ảnh",
       "bestFor": "Kế toán, tài chính, hành chính"
     },
     "photo-blush": {
-      "name": "Hồng phấn",
-      "bestFor": "Nhân sự, tuyển dụng, hành chính"
+      "name": "Hồng phấn"
     },
     "photo-sunrise": {
-      "name": "Cam năng động",
-      "bestFor": "Chăm sóc khách hàng, bán hàng, bán lẻ"
+      "name": "Cam năng động"
     },
     "photo-burgundy": {
       "name": "Đỏ đô",
@@ -171,8 +167,7 @@
       "bestFor": "Marketing, điều phối dự án, sự kiện"
     },
     "photo-graduate": {
-      "name": "Sinh viên mới ra trường",
-      "bestFor": "Sinh viên, mới tốt nghiệp, thực tập sinh"
+      "name": "Sinh viên mới ra trường"
     },
     "photo-lavender": {
       "name": "Tím oải hương",
@@ -183,8 +178,7 @@
       "bestFor": "IT, kỹ thuật, mọi hồ sơ trang trọng"
     },
     "photo-twotone": {
-      "name": "Hai tông",
-      "bestFor": "IT, sản phẩm, quản lý dự án"
+      "name": "Hai tông"
     },
     "features": {
       "fullSidebar": "Sidebar màu kéo hết chiều cao mọi trang",
@@ -192,12 +186,8 @@
       "iconContacts": "Điện thoại, email, ngày sinh, địa chỉ có biểu tượng",
       "objective": "Mục tiêu nghề nghiệp là một mục riêng",
       "atsFriendly": "Đọc tốt với hệ thống lọc tự động",
-      "starRatings": "Mức độ kỹ năng hiển thị bằng sao",
-      "skillChips": "Kỹ năng hiển thị dạng thẻ",
       "timeline": "Kinh nghiệm làm việc trên trục thời gian",
-      "twoTone": "Đầu trang hai màu cắt chéo",
       "serif": "Kiểu chữ có chân cổ điển",
-      "graduateOrder": "CV mẫu đi kèm đặt học vấn và hoạt động lên trước",
       "colorChange": "Đổi màu tùy ý, màu chữ tự điều chỉnh"
     }
   },

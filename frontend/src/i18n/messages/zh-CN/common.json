@@ -139,28 +139,24 @@
       "bestFor": "IT支持、运营、行政"
     },
     "photo-teal": {
-      "name": "青绿",
-      "bestFor": "销售、业务拓展、客户管理"
+      "name": "青绿"
     },
     "photo-elegant": {
       "name": "雅致",
       "bestFor": "销售、客户关系、办公室岗位"
     },
     "photo-band": {
-      "name": "色带",
-      "bestFor": "IT、技术支持、运营"
+      "name": "色带"
     },
     "photo-single": {
       "name": "单栏带照片",
       "bestFor": "会计、财务、行政"
     },
     "photo-blush": {
-      "name": "粉红",
-      "bestFor": "人力资源、招聘、行政"
+      "name": "粉红"
     },
     "photo-sunrise": {
-      "name": "活力橙",
-      "bestFor": "客户服务、销售、零售"
+      "name": "活力橙"
     },
     "photo-burgundy": {
       "name": "酒红",
@@ -171,8 +167,7 @@
       "bestFor": "市场营销、项目协调、活动"
     },
     "photo-graduate": {
-      "name": "应届毕业生",
-      "bestFor": "学生、应届毕业生、实习生"
+      "name": "应届毕业生"
     },
     "photo-lavender": {
       "name": "薰衣草紫",
@@ -183,8 +178,7 @@
       "bestFor": "IT、工程、各类正式求职"
     },
     "photo-twotone": {
-      "name": "双色",
-      "bestFor": "IT、产品、项目管理"
+      "name": "双色"
     },
     "features": {
       "fullSidebar": "彩色侧栏贯穿每页全高",
@@ -192,12 +186,8 @@
       "iconContacts": "电话、邮箱、出生日期、地址配图标",
       "objective": "求职目标单独成栏",
       "atsFriendly": "易于被招聘筛选系统读取",
-      "starRatings": "技能水平以星级显示",
-      "skillChips": "技能以标签显示",
       "timeline": "工作经历以纵向时间轴呈现",
-      "twoTone": "斜切双色页首",
       "serif": "经典衬线字体",
-      "graduateOrder": "配套的示例简历将教育与活动放在前面",
       "colorChange": "可任意换色，文字颜色自动调整"
     }
   },

@@ -230,7 +230,11 @@ func registerWriteTools(s *mcp.Server, deps Dependencies) {
 		}
 		if in.TemplateID != nil {
 			if err := templates.Check(*in.TemplateID); err != nil {
-				return nil, writeOut{}, err
+				// A CV may keep a template that is no longer offered.
+				current, getErr := deps.Docs.Get(ctx, p.UserID, docID)
+				if getErr != nil || current.TemplateID != strings.TrimSpace(*in.TemplateID) {
+					return nil, writeOut{}, err
+				}
 			}
 		}
 		var designRaw json.RawMessage

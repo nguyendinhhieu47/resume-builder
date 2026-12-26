@@ -139,28 +139,24 @@
       "bestFor": "IT support, operations, administration"
     },
     "photo-teal": {
-      "name": "Teal",
-      "bestFor": "Sales, business development, account management"
+      "name": "Teal"
     },
     "photo-elegant": {
       "name": "Elegant",
       "bestFor": "Sales, customer relations, office roles"
     },
     "photo-band": {
-      "name": "Colour band",
-      "bestFor": "IT, technical support, operations"
+      "name": "Colour band"
     },
     "photo-single": {
       "name": "Single column with photo",
       "bestFor": "Accounting, finance, administration"
     },
     "photo-blush": {
-      "name": "Blush",
-      "bestFor": "Human resources, recruitment, administration"
+      "name": "Blush"
     },
     "photo-sunrise": {
-      "name": "Vibrant orange",
-      "bestFor": "Customer service, sales, retail"
+      "name": "Vibrant orange"
     },
     "photo-burgundy": {
       "name": "Burgundy",
@@ -171,8 +167,7 @@
       "bestFor": "Marketing, project coordination, events"
     },
     "photo-graduate": {
-      "name": "Fresh graduate",
-      "bestFor": "Students, fresh graduates, interns"
+      "name": "Fresh graduate"
     },
     "photo-lavender": {
       "name": "Lavender",
@@ -183,8 +178,7 @@
       "bestFor": "IT, engineering, any formal application"
     },
     "photo-twotone": {
-      "name": "Two-tone",
-      "bestFor": "IT, product, project management"
+      "name": "Two-tone"
     },
     "features": {
       "fullSidebar": "Colour sidebar runs the full height of every page",
@@ -192,12 +186,8 @@
       "iconContacts": "Phone, email, date of birth and address with icons",
       "objective": "Career objective shown as its own section",
       "atsFriendly": "Reads well in applicant tracking systems",
-      "starRatings": "Skill levels shown as stars",
-      "skillChips": "Skills shown as chips",
       "timeline": "Work experience on a vertical timeline",
-      "twoTone": "Two-colour header split by a diagonal",
       "serif": "Classic serif typography",
-      "graduateOrder": "Matching sample CV puts education and activities first",
       "colorChange": "Pick any colour; text colours adjust automatically"
     }
   },

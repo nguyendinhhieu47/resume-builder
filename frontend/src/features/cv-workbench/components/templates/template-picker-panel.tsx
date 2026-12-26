@@ -15,10 +15,11 @@ import { SegmentedButton } from '@/components/segmented-button';
 import { Select } from '@/components/select';
 
 import type { UseCvBuilderReturn } from '../../hooks/use-cv-builder';
+import { useTemplateName } from '../../hooks/use-template-name';
 import { useTemplateText } from '../../hooks/use-template-text';
 import { countByStyle } from '../../lib/template-counts';
 import { filterTemplates, type TemplateFilterState } from '../../lib/template-filter';
-import { getTemplateById, RESUME_TEMPLATES, type TemplateIndustry } from '../../lib/templates';
+import { RESUME_TEMPLATES, type TemplateIndustry } from '../../lib/templates';
 import { TemplatePickerCard } from './template-picker-card';
 import styles from './template-picker-panel.module.css';
 import { TemplateFilter, TemplateSearch } from './template-tools';
@@ -39,6 +40,7 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
   const t = useTranslations('workbench.templatePicker');
   const tGallery = useTranslations('editorial.templates');
   const textOf = useTemplateText();
+  const templateName = useTemplateName();
   const [filters, setFilters] = useState(NO_FILTERS);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -64,13 +66,11 @@ export function TemplatePickerPanel({ builder }: TemplatePickerPanelProps) {
     searchRef.current?.focus();
   };
 
-  const active = getTemplateById(cv.templateId) ?? RESUME_TEMPLATES[0];
-
   return (
     <section className={styles.panel} aria-label={t('title')}>
       <div className={styles.header}>
         <h2 className={styles.title}>{t('title')}</h2>
-        <p className={styles.active}>{t('active', { name: textOf(active).name })}</p>
+        <p className={styles.active}>{t('active', { name: templateName(cv.templateId) })}</p>
       </div>
 
       <TemplateSearch ref={searchRef} value={filters.query} onChange={(query) => filterBy({ query })} onClear={clearSearch} />

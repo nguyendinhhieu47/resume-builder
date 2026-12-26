@@ -10,10 +10,10 @@ func TestCatalogue(t *testing.T) {
 		}
 		seen[tpl.ID] = true
 	}
-	if len(seen) < 40 || All()[0].ID != "harvard-ats-clean" {
+	if len(seen) != 28 || All()[0].ID != "harvard-ats-clean" {
 		t.Errorf("%d templates, first %q", len(seen), All()[0].ID)
 	}
-	for id, ok := range map[string]bool{"": true, " tech-minimal ": true, "photo-sage": true, "made-up": false} {
+	for id, ok := range map[string]bool{"": true, " tech-minimal ": true, "photo-sage": true, "made-up": false, "swiss-grid": false} {
 		if (Check(id) == nil) != ok {
 			t.Errorf("Check(%q) = %v", id, Check(id))
 		}

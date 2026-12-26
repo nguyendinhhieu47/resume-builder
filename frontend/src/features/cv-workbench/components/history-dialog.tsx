@@ -12,7 +12,7 @@ import type { CvVersionSnapshot } from '@/contracts/cv.contract';
 import { formatLocalizedDate, formatLocalizedDateTime } from '@/i18n/locales';
 
 import type { UseCvBuilderReturn } from '../hooks/use-cv-builder';
-import { RESUME_TEMPLATES } from '../lib/templates';
+import { useTemplateName } from '../hooks/use-template-name';
 import styles from './history-dialog.module.css';
 
 interface HistoryDialogProps {
@@ -29,6 +29,7 @@ export function HistoryDialog({ builder, isOpen, onOpenChange }: HistoryDialogPr
   const { versions, legacyVersions, createVersionSnapshot, restoreVersionSnapshot } = builder;
   const t = useTranslations('workbench.toolbar');
   const locale = useLocale();
+  const templateName = useTemplateName();
   const legacyId = useId();
   const [name, setName] = useState('');
   const [hasFailed, setFailed] = useState(false);
@@ -53,7 +54,7 @@ export function HistoryDialog({ builder, isOpen, onOpenChange }: HistoryDialogPr
         <div className={styles.name}>{version.label}</div>
         <div className={styles.meta}>
           {formatLocalizedDateTime(version.createdAt, locale)} ·{' '}
-          {RESUME_TEMPLATES.find(({ id }) => id === version.templateId)?.name ?? version.templateId}
+          {templateName(version.templateId)}
         </div>
       </div>
       <Button

@@ -263,7 +263,8 @@ func (st *agentSessionState) executeTool(call domain.ToolCall) (string, *domain.
 		if args.TemplateID == nil && len(args.DesignConfig) == 0 {
 			return `{"error":"provide templateId or designConfig"}`, nil
 		}
-		if args.TemplateID != nil {
+		// A CV may keep a template that is no longer offered.
+		if args.TemplateID != nil && strings.TrimSpace(*args.TemplateID) != st.workingTemplateID {
 			if err := templates.Check(*args.TemplateID); err != nil {
 				return fmt.Sprintf(`{"error":%q}`, err.Error()), nil
 			}

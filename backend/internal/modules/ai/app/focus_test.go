@@ -74,6 +74,14 @@ func TestToolkit_RefusesUnknownTemplates(t *testing.T) {
 	if prop != nil || !strings.Contains(out, "list_templates") {
 		t.Errorf("made-up template: %s", out)
 	}
+	// No longer offered: only the CV that has it may keep it.
+	retired := domain.ToolCall{Name: "update_cv_design", Arguments: json.RawMessage(`{"summary":"x","templateId":"swiss-grid","designConfig":{"marginMm":12}}`)}
+	if _, prop := st.executeTool(retired); prop != nil {
+		t.Error("a CV was moved to a template that is no longer offered")
+	}
+	if out, prop := newAgentSessionState(json.RawMessage(focusCV), nil, "swiss-grid", "").executeTool(retired); prop == nil {
+		t.Errorf("a CV lost the template it has: %s", out)
+	}
 	if out, prop := st.executeTool(domain.ToolCall{Name: "update_cv_design", Arguments: json.RawMessage(`{"summary":"x","templateId":"photo-sage"}`)}); prop == nil {
 		t.Errorf("a template of the gallery: %s", out)
 	}

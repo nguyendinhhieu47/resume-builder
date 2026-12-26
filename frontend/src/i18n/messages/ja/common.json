@@ -139,28 +139,24 @@
       "bestFor": "ITサポート、運用、総務"
     },
     "photo-teal": {
-      "name": "ティール",
-      "bestFor": "営業、事業開発、アカウント管理"
+      "name": "ティール"
     },
     "photo-elegant": {
       "name": "エレガント",
       "bestFor": "営業、顧客対応、事務職"
     },
     "photo-band": {
-      "name": "カラーバンド",
-      "bestFor": "IT、テクニカルサポート、運用"
+      "name": "カラーバンド"
     },
     "photo-single": {
       "name": "写真付き1カラム",
       "bestFor": "経理、財務、総務"
     },
     "photo-blush": {
-      "name": "ブラッシュ",
-      "bestFor": "人事、採用、総務"
+      "name": "ブラッシュ"
     },
     "photo-sunrise": {
-      "name": "ビビッドオレンジ",
-      "bestFor": "カスタマーサービス、販売、小売"
+      "name": "ビビッドオレンジ"
     },
     "photo-burgundy": {
       "name": "バーガンディ",
@@ -171,8 +167,7 @@
       "bestFor": "マーケティング、プロジェクト調整、イベント"
     },
     "photo-graduate": {
-      "name": "新卒向け",
-      "bestFor": "学生、新卒、インターン"
+      "name": "新卒向け"
     },
     "photo-lavender": {
       "name": "ラベンダー",
@@ -183,8 +178,7 @@
       "bestFor": "IT、エンジニアリング、あらゆる正式な応募"
     },
     "photo-twotone": {
-      "name": "ツートーン",
-      "bestFor": "IT、プロダクト、プロジェクト管理"
+      "name": "ツートーン"
     },
     "features": {
       "fullSidebar": "カラーのサイドバーが全ページの高さいっぱいに続く",
@@ -192,12 +186,8 @@
       "iconContacts": "電話・メール・生年月日・住所をアイコン付きで表示",
       "objective": "キャリア目標を独立したセクションで表示",
       "atsFriendly": "採用管理システムで読み取りやすい",
-      "starRatings": "スキルレベルを星で表示",
-      "skillChips": "スキルをチップで表示",
       "timeline": "職歴を縦のタイムラインで表示",
-      "twoTone": "斜めに分かれた2色のヘッダー",
       "serif": "クラシックなセリフ書体",
-      "graduateOrder": "付属のサンプルCVは学歴と活動を先に配置",
       "colorChange": "色は自由に変更でき、文字色は自動で調整"
     }
   },

@@ -139,7 +139,7 @@ Use a component from `src/components/` before styling a control by hand. The cat
 
 ### Templates
 
-A template is an entry in the catalog (`cv-workbench/lib/templates.ts`, photo templates in `templates-photo.ts`) and a spec under the same id in `pdf-engine/template-specs.ts` (`template-specs-photo.ts`). `npm run render:templates -- --ids <id> --out <dir>` makes its picture. Templates that applicant tracking systems read well come first everywhere and photo templates last; no template is labelled as being for one country.
+A template is an entry in the catalog (`cv-workbench/lib/templates.ts`, photo templates in `templates-photo.ts`) and a spec under the same id in `pdf-engine/template-specs.ts` (`template-specs-photo.ts`). To stop offering one, move its name to `templates-retired.ts` and keep its spec: CVs that have it are still drawn. `npm run render:templates -- --ids <id> --out <dir>` makes its picture. Templates that applicant tracking systems read well come first everywhere and photo templates last; no template is labelled as being for one country.
 
 ## 4. Data Fetching, Auth & Security
 

@@ -139,28 +139,24 @@
       "bestFor": "IT支援、營運、行政"
     },
     "photo-teal": {
-      "name": "青綠",
-      "bestFor": "銷售、業務拓展、客戶管理"
+      "name": "青綠"
     },
     "photo-elegant": {
       "name": "雅緻",
       "bestFor": "銷售、客戶關係、辦公室職位"
     },
     "photo-band": {
-      "name": "色帶",
-      "bestFor": "IT、技術支援、營運"
+      "name": "色帶"
     },
     "photo-single": {
       "name": "單欄附照片",
       "bestFor": "會計、財務、行政"
     },
     "photo-blush": {
-      "name": "粉紅",
-      "bestFor": "人力資源、招募、行政"
+      "name": "粉紅"
     },
     "photo-sunrise": {
-      "name": "活力橙",
-      "bestFor": "客戶服務、銷售、零售"
+      "name": "活力橙"
     },
     "photo-burgundy": {
       "name": "酒紅",
@@ -171,8 +167,7 @@
       "bestFor": "行銷、專案協調、活動"
     },
     "photo-graduate": {
-      "name": "應屆畢業生",
-      "bestFor": "學生、應屆畢業生、實習生"
+      "name": "應屆畢業生"
     },
     "photo-lavender": {
       "name": "薰衣草紫",
@@ -183,8 +178,7 @@
       "bestFor": "IT、工程、各類正式求職"
     },
     "photo-twotone": {
-      "name": "雙色",
-      "bestFor": "IT、產品、專案管理"
+      "name": "雙色"
     },
     "features": {
       "fullSidebar": "彩色側欄貫穿每頁全高",
@@ -192,12 +186,8 @@
       "iconContacts": "電話、電子郵件、出生日期、地址配圖示",
       "objective": "求職目標單獨成欄",
       "atsFriendly": "易於被招募篩選系統讀取",
-      "starRatings": "技能程度以星級顯示",
-      "skillChips": "技能以標籤顯示",
       "timeline": "工作經歷以縱向時間軸呈現",
-      "twoTone": "斜切雙色頁首",
       "serif": "經典襯線字體",
-      "graduateOrder": "配套的範例履歷將教育與活動放在前面",
       "colorChange": "可任意換色，文字顏色自動調整"
     }
   },
