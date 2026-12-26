@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -97,6 +98,46 @@ func TestDocumentRepo_ListActiveExcludesTrashed(t *testing.T) {
 	trashList, err := repo.ListByUser(ctx, owner, true)
 	if err != nil || len(trashList) != 1 || trashList[0].ID != trashed.ID {
 		t.Fatalf("trash list = %v, %v; want only %s", trashList, err, trashed.ID)
+	}
+}
+
+func TestDocumentRepo_DeleteTrashedBefore(t *testing.T) {
+	ctx := context.Background()
+	pool := pgtest.New(t)
+	owner := insertUser(t, pool, "owner@example.com", "owner")
+	repo := infra.NewPostgresDocumentRepo(pool)
+	kept := createDoc(t, repo, owner, "in-use")
+	recent := createDoc(t, repo, owner, "recent")
+	old := createDoc(t, repo, owner, "old")
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`UPDATE documents SET deleted_at = NOW() - INTERVAL '29 days' WHERE id = $1`, recent.ID)
+	exec(`UPDATE documents SET deleted_at = NOW() - INTERVAL '31 days' WHERE id = $1`, old.ID)
+	// A document in use is kept, however old it is; so is what was made from the old one.
+	exec(`UPDATE documents SET updated_at = NOW() - INTERVAL '400 days', linked_resume_id = $2 WHERE id = $1`, kept.ID, old.ID)
+	exec(`INSERT INTO document_versions (document_id, template_id) VALUES ($1, 't')`, old.ID)
+	exec(`INSERT INTO job_applications (user_id, company, position, resume_id) VALUES ($1, 'C', 'P', $2)`, owner, old.ID)
+
+	n, err := repo.DeleteTrashedBefore(ctx, time.Now().Add(-30*24*time.Hour))
+	if err != nil || n != 1 {
+		t.Fatalf("DeleteTrashedBefore = %d, %v; want 1", n, err)
+	}
+	for _, id := range []uuid.UUID{kept.ID, recent.ID} {
+		if _, err := repo.GetByID(ctx, owner, id); err != nil {
+			t.Errorf("document %s is gone: %v", id, err)
+		}
+	}
+	var docs, versions, applications int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT COUNT(*) FROM documents), (SELECT COUNT(*) FROM document_versions),
+		(SELECT COUNT(*) FROM job_applications WHERE resume_id IS NULL)`).Scan(&docs, &versions, &applications); err != nil {
+		t.Fatal(err)
+	}
+	if docs != 2 || versions != 0 || applications != 1 {
+		t.Errorf("documents, versions, applications = %d, %d, %d; want 2, 0, 1", docs, versions, applications)
 	}
 }
 

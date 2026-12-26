@@ -45,6 +45,10 @@ func (c *cutoffStep) DeleteEndedPairings(ctx context.Context, t time.Time) (int6
 	return c.DeleteExpired(ctx, t)
 }
 
+func (c *cutoffStep) DeleteTrashedBefore(ctx context.Context, t time.Time) (int64, error) {
+	return c.DeleteExpired(ctx, t)
+}
+
 func (c *cutoffStep) DeleteBefore(_ context.Context, t time.Time) (int64, error) {
 	c.called, c.got = true, t
 	return c.n, c.err
@@ -135,6 +139,18 @@ func TestRun_ContinuesAfterStepError(t *testing.T) {
 	}
 	if rep.RefreshTokensDeleted != 2 || rep.RateLimitWindowsDeleted != 4 {
 		t.Fatalf("report = %+v", rep)
+	}
+}
+
+func TestRun_EmptiesTheTrashAfter30Days(t *testing.T) {
+	now := time.Date(2026, 12, 18, 12, 0, 0, 0, time.UTC)
+	trash := &cutoffStep{fakeStep: fakeStep{n: 9}}
+	rep, err := Run(context.Background(), Deps{Trash: trash}, now)
+	if err != nil || rep != (Report{TrashedDocumentsDeleted: 9}) {
+		t.Fatalf("Run = %+v, %v", rep, err)
+	}
+	if want := now.Add(-30 * 24 * time.Hour); !trash.got.Equal(want) {
+		t.Errorf("cutoff = %v, want %v", trash.got, want)
 	}
 }
 

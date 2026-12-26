@@ -16,6 +16,9 @@ const (
 	// How long what agents did stays in the activity list, and their ended
 	// pairings, which that list names.
 	agentHistory = 90 * 24 * time.Hour
+	// What the trash promises people. Its list leaves older documents out by the
+	// same number (queries.sql of the document module).
+	trashRetention = 30 * 24 * time.Hour
 )
 
 // Deps are what the maintenance run works on. A nil dependency is skipped.
@@ -41,6 +44,9 @@ type Deps struct {
 	AgentPairings interface {
 		DeleteEndedPairings(context.Context, time.Time) (int64, error)
 	}
+	Trash interface {
+		DeleteTrashedBefore(context.Context, time.Time) (int64, error)
+	}
 	Credits interface {
 		ReleaseStale(context.Context, time.Time) (int64, error)
 		Reconcile(context.Context, time.Time) (int, error)
@@ -58,6 +64,7 @@ type Report struct {
 	EmailChallengesDeleted  int64 `json:"emailChallengesDeleted"`
 	AgentAuditsDeleted      int64 `json:"agentAuditsDeleted"`
 	AgentPairingsDeleted    int64 `json:"agentPairingsDeleted"`
+	TrashedDocumentsDeleted int64 `json:"trashedDocumentsDeleted"`
 	StaleHoldsReturned      int64 `json:"staleHoldsReturned"`
 	TransfersRecovered      int64 `json:"transfersRecovered"`
 	AttentionMailsSent      int64 `json:"attentionMailsSent"`
@@ -125,6 +132,11 @@ func Run(ctx context.Context, d Deps, now time.Time) (Report, error) {
 	if d.AgentPairings != nil {
 		step("agent pairings", &rep.AgentPairingsDeleted, func() (int64, error) {
 			return d.AgentPairings.DeleteEndedPairings(ctx, now.Add(-agentHistory))
+		})
+	}
+	if d.Trash != nil {
+		step("trash", &rep.TrashedDocumentsDeleted, func() (int64, error) {
+			return d.Trash.DeleteTrashedBefore(ctx, now.Add(-trashRetention))
 		})
 	}
 	if d.Guests != nil {

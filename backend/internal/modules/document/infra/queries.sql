@@ -108,6 +108,10 @@ UPDATE documents
 SET deleted_at = NOW(), updated_at = NOW()
 WHERE id = $1 AND user_id = $2;
 
+-- name: DeleteDocumentsTrashedBefore :execrows
+DELETE FROM documents
+WHERE deleted_at < $1;
+
 -- name: RestoreDocument :one
 UPDATE documents
 SET deleted_at = NULL, updated_at = NOW()

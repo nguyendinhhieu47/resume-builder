@@ -289,6 +289,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 		EmailChallenges: challengeRepo,
 		AgentAudits:     agentAuditRepo,
 		AgentPairings:   agentTokenRepo,
+		Trash:           docRepo,
 		Credits:         billingSvc,
 	}))
 

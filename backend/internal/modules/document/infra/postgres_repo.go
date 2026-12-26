@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -256,6 +257,16 @@ func (r *PostgresDocumentRepo) SoftDelete(ctx context.Context, userID, docID uui
 		return errs.NotFound("NOT_FOUND", "Document not found")
 	}
 	return nil
+}
+
+// DeleteTrashedBefore removes for good what every user moved to the trash before
+// the given time, with its versions. Applications and letters that named it stay.
+func (r *PostgresDocumentRepo) DeleteTrashedBefore(ctx context.Context, before time.Time) (int64, error) {
+	n, err := sqlcgen.New(postgres.Executor(ctx, r.pool)).DeleteDocumentsTrashedBefore(ctx, &before)
+	if err != nil {
+		return 0, errs.Internal("DB_EMPTY_TRASH", "Failed to delete old documents from the trash", err)
+	}
+	return n, nil
 }
 
 func (r *PostgresDocumentRepo) Restore(ctx context.Context, userID, docID uuid.UUID) (domain.Document, error) {

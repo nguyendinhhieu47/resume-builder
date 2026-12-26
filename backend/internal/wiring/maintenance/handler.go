@@ -44,6 +44,7 @@ func Handler(secret string, d Deps) http.Handler {
 			"emailChallenges", rep.EmailChallengesDeleted,
 			"agentAudits", rep.AgentAuditsDeleted,
 			"agentPairings", rep.AgentPairingsDeleted,
+			"trashedDocuments", rep.TrashedDocumentsDeleted,
 			"staleHolds", rep.StaleHoldsReturned,
 			"transfersRecovered", rep.TransfersRecovered,
 			"attentionMails", rep.AttentionMailsSent,

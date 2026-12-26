@@ -145,6 +145,19 @@ func (q *Queries) CreateDocumentVersion(ctx context.Context, arg CreateDocumentV
 	return i, err
 }
 
+const deleteDocumentsTrashedBefore = `-- name: DeleteDocumentsTrashedBefore :execrows
+DELETE FROM documents
+WHERE deleted_at < $1
+`
+
+func (q *Queries) DeleteDocumentsTrashedBefore(ctx context.Context, deletedAt *time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteDocumentsTrashedBefore, deletedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const documentSlugExistsForUser = `-- name: DocumentSlugExistsForUser :one
 SELECT EXISTS(
     SELECT 1
