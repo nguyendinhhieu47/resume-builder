@@ -35,6 +35,12 @@ test('a refused code and a password that is too long go to their fields', () => 
   assert.deepEqual([long.errors, long.formError, resetFocus(long)], [{ password: 'passwordTooLong' }, null, 'password']);
 });
 
+test('a link that no longer works leaves nothing to correct', () => {
+  const state = resetAnswered(refusal('RESET_LINK_INVALID'));
+  assert.deepEqual(state, { ...RESET_START, isLinkRefused: true });
+  assert.equal(resetFocus(state), null);
+});
+
 test('any other refusal is said by the form, and the person can try again', () => {
   const state = resetAnswered(refusal('SERVICE_UNAVAILABLE'));
   assert.equal(state.formError?.key, 'serviceUnavailable');

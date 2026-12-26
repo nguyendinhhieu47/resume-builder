@@ -181,7 +181,7 @@ func newRouter(cfg config.Config, logger *slog.Logger, pool *pgxpool.Pool, maile
 		Usernames: idinfra.NewPostgresUsernameRepo(pool),
 		Responses: idemStore,
 	}).
-		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail)).
+		WithEmail(challengeRepo, idinfra.NewCodeHasher(cfg.JWTSecret), idmail.NewNotifier(mailer, cfg.EmailFrom, cfg.SupportEmail, siteForEmails(cfg))).
 		WithDailyCodeLimit(idinfra.NewCodeCounter(rateStore), cfg.EmailDailyCodeLimit)
 	documentSvc := docapp.NewService(txManager, docRepo, versionRepo, hasher, identitySvc)
 	trackerSvc := trackerapp.NewService(txManager, appRepo, docOwnerCheck)

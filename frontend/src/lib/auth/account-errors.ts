@@ -29,6 +29,7 @@ const KEYS = new Map<string, string>([
   ['CODE_EXPIRED', 'codeExpired'],
   ['CODE_ATTEMPTS_EXCEEDED', 'codeAttemptsExceeded'],
   ['RESET_CODE_INVALID', 'resetCodeInvalid'],
+  ['RESET_LINK_INVALID', 'resetLinkInvalid'],
 
   ['PASSWORD_TOO_LONG', 'passwordTooLong'],
   ['CURRENT_PASSWORD_WRONG', 'currentPasswordWrong'],

@@ -94,13 +94,14 @@ export function codeProblem(code: string): 'codeRequired' | 'codeIncomplete' | u
   return normalizeCode(code) ? undefined : 'codeIncomplete';
 }
 
-export function validateReset(values: { code: string; password: string }): AuthFieldErrors {
-  const errors: AuthFieldErrors = {};
-  const code = codeProblem(values.code);
-  if (code) errors.code = code;
+export function validateNewPassword(values: { password: string }): AuthFieldErrors {
   const password = newPasswordProblem(values.password);
-  if (password) errors.password = password;
-  return errors;
+  return password ? { password } : {};
+}
+
+export function validateReset(values: { code: string; password: string }): AuthFieldErrors {
+  const code = codeProblem(values.code);
+  return { ...(code && { code }), ...validateNewPassword(values) };
 }
 
 export function firstInvalid(errors: AuthFieldErrors, order: AuthField[]): AuthField | undefined {

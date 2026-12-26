@@ -26,9 +26,11 @@ type ForgotPasswordRequest struct {
 	Locale string `json:"locale"`
 }
 
+// ResetPasswordRequest holds the email and the code, or the token of the link.
 type ResetPasswordRequest struct {
 	Email       string `json:"email"`
 	Code        string `json:"code"`
+	Token       string `json:"token"`
 	NewPassword string `json:"newPassword"`
 	// Locale is the language of the "password changed" email.
 	Locale string `json:"locale"`
@@ -103,6 +105,7 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) error {
 	return h.service.ResetPassword(r.Context(), app.ResetPasswordCommand{
 		Email:       req.Email,
 		Code:        req.Code,
+		Token:       req.Token,
 		NewPassword: req.NewPassword,
 		Locale:      req.Locale,
 	})

@@ -130,3 +130,18 @@ func TestNewRouter_WarnsAboutBudgetsBelowOneRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestSiteForEmails(t *testing.T) {
+	for _, tc := range []struct{ env, origin, want string }{
+		{"production", "https://ezcv.app", "https://ezcv.app"},
+		{"development", "http://localhost:3000", "http://localhost:3000"},
+		// The default, when nobody set it.
+		{"production", "http://localhost:3000", ""},
+		{"staging", "http://127.0.0.1:3000", ""},
+		{"production", "ezcv.app", ""},
+	} {
+		if got := siteForEmails(config.Config{AppEnv: tc.env, FrontendOrigin: tc.origin}); got != tc.want {
+			t.Errorf("%s %s: %q, want %q", tc.env, tc.origin, got, tc.want)
+		}
+	}
+}

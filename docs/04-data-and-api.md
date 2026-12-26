@@ -142,7 +142,7 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | `POST /email/verification/send` | `locale` | `204` | Đăng nhập |
 | `POST /email/verification/confirm` | `code` | `200`, user | Đăng nhập |
 | `POST /password/forgot` | `email, locale` | `202 {}` (sau ít nhất 2,5 giây) | Công khai |
-| `POST /password/reset` | `email, code, newPassword, locale` | `204` (sau ít nhất 1 giây) | Công khai |
+| `POST /password/reset` | `email, code` hoặc `token`, cùng `newPassword, locale` | `204` (sau ít nhất 1 giây) | Công khai |
 | `PATCH /profile` | `name?, username?` | `200`, như `/me` | Đăng nhập, kiểm tra phiên không cache |
 | `POST /email/change` | `newEmail, currentPassword, locale` | `200`, như `/me` | như trên |
 | `POST /email/change/resend` | `locale` | `204` | như trên |
@@ -165,6 +165,7 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | `CODE_EXPIRED` | 400 | Mã hết hạn, đã dùng, hoặc không có |
 | `CODE_ATTEMPTS_EXCEEDED` | 400 | Đã sai đủ 5 lần |
 | `RESET_CODE_INVALID` | 422 | Mọi lỗi về mã ở bước đặt lại mật khẩu |
+| `RESET_LINK_INVALID` | 422 | Nút trong email đặt lại mật khẩu không còn dùng được |
 | `CODE_COOLDOWN` | 429 | Xin email quá sớm (kèm `retryAfterSeconds`) |
 | `EMAIL_LIMIT` | 429 | Hết hạn mức gửi email của tài khoản hoặc IP |
 | `EMAIL_DAILY_LIMIT` | 503 | Cả hệ thống đã hết số email chứa mã của hôm nay (kèm `retryAfterSeconds`: đến 0 giờ UTC, tức 7 giờ sáng Việt Nam). Mã đã gửi trước đó vẫn dùng được |
@@ -195,7 +196,7 @@ Lỗi có dạng `{code, message, traceId}`; một số mã kèm `attemptsLeft` 
 | Thử mã | 30 lần / 15 phút / IP, và 5 lần sai cho mỗi mã |
 | Kiểm tra mật khẩu hiện tại | 10 lần / 15 phút / tài khoản (chung cho đổi email, đổi mật khẩu, xóa) |
 
-**Email được gửi:** mã xác nhận email, mã xác nhận địa chỉ mới, mã đặt lại mật khẩu, và 3 email báo (đã đổi mật khẩu, đã đổi email, đã xóa tài khoản), theo ngôn ngữ giao diện lúc thao tác.
+**Email được gửi:** mã xác nhận email, mã xác nhận địa chỉ mới, email đặt lại mật khẩu (nút và mã), và 3 email báo (đã đổi mật khẩu, đã đổi email, đã xóa tài khoản), theo ngôn ngữ giao diện lúc thao tác.
 
 ### C. Lượt AI, mua lượt và webhook (`/api/v1/billing/*`)
 

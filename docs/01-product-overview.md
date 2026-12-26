@@ -42,7 +42,7 @@ EzCV giúp ứng viên viết CV và Cover Letter đạt chuẩn **ATS (Applican
 | | `/settings/integrations` | Tạo/thu hồi Personal Access Token (PAT) cho AI Agent và xem nhật ký thao tác MCP + khôi phục snapshot trước khi Agent sửa |
 | **Xác thực** | `/login`, `/register` | Đăng nhập, đăng ký (có tóm tắt số CV / đơn ứng tuyển của Guest để gộp) |
 | | `/verify-email` | Nhập mã 6 số để xác nhận email (mở ngay sau khi đăng ký; có nút **Để sau**) |
-| | `/forgot-password` | Quên mật khẩu: nhập email, rồi nhập mã 6 số và mật khẩu mới |
+| | `/forgot-password` | Quên mật khẩu: nhập email, rồi bấm nút trong email (hoặc nhập mã 6 số) và đặt mật khẩu mới |
 | **Tài khoản** | `/settings/account` | Đổi họ tên, tên người dùng, email, mật khẩu; đăng xuất thiết bị khác; xóa tài khoản (mở từ menu avatar) |
 | | `/settings/credits` | **Lượt AI**: số lượt còn lại, mua thêm, lịch sử mua và dùng (mở từ menu avatar) |
 | | `/settings/credits/orders/[id]` | Một đơn mua: mã QR, thông tin chuyển khoản, tự báo khi tiền đến |

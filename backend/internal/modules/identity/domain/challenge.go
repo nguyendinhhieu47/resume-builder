@@ -80,6 +80,9 @@ type CodeCounter interface {
 type CodeHasher interface {
 	Generate() (string, error)
 	Hash(challengeID uuid.UUID, code string) string
+	// ResetProof is the secret part of a ResetLink. Nothing of it is stored: a new
+	// email has a new challenge ID, which ends the link of the one before.
+	ResetProof(challengeID uuid.UUID) []byte
 }
 
 // NormalizeCode accepts a code as people type or paste it: spaces and hyphens

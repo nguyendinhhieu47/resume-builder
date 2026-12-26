@@ -19,10 +19,12 @@ export function forgotRefused({ code, meta }: Refusal): {
   return { errors: {}, formError: accountErrorMessage(code, meta) };
 }
 
-/** The second step: the code and the new password. */
+/** The second step: the code and the new password, or after the email's link the password alone. */
 export interface ResetState {
   errors: AuthFieldErrors;
   isCodeRefused: boolean;
+  /** The email's link has been used, replaced or has run out. */
+  isLinkRefused: boolean;
   formError: AccountErrorMessage | null;
   isResent: boolean;
   /** Stays set while the browser moves on to the sign-in page. */
@@ -32,6 +34,7 @@ export interface ResetState {
 export const RESET_START: ResetState = {
   errors: {},
   isCodeRefused: false,
+  isLinkRefused: false,
   formError: null,
   isResent: false,
   isDone: false,
@@ -44,6 +47,7 @@ export function inputChecked(errors: AuthFieldErrors): ResetState {
 export function resetAnswered(result: AccountResult<unknown>): ResetState {
   if (result.ok) return { ...RESET_START, isDone: true };
   if (result.code === 'RESET_CODE_INVALID') return { ...RESET_START, isCodeRefused: true };
+  if (result.code === 'RESET_LINK_INVALID') return { ...RESET_START, isLinkRefused: true };
   if (result.code === 'PASSWORD_TOO_LONG') return inputChecked({ password: 'passwordTooLong' });
   return { ...RESET_START, formError: accountErrorMessage(result.code, result.meta) };
 }

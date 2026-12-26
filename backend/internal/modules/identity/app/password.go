@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"crypto/subtle"
 	"log/slog"
 	"time"
 
@@ -11,9 +12,12 @@ import (
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
 
+// ResetPasswordCommand comes with the emailed code and its address, or with the
+// token of the email's button.
 type ResetPasswordCommand struct {
 	Email       string
 	Code        string
+	Token       string
 	NewPassword string
 	Locale      string
 }
@@ -56,9 +60,10 @@ func (s *Service) ResetCoolingDown(ctx context.Context, email string) bool {
 	return err == nil && left > 0
 }
 
-// ResetPassword sets a new password with the emailed code, ends every session
-// and agent token of the account and confirms its address. Every code failure,
-// an unknown address included, is the same RESET_CODE_INVALID.
+// ResetPassword sets a new password with the emailed code or link, ends every
+// session and agent token of the account and confirms its address. Every code
+// failure, an unknown address included, is the same RESET_CODE_INVALID, and every
+// link failure the same RESET_LINK_INVALID.
 func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) error {
 	if !s.EmailEnabled() {
 		return errEmailNotConfigured()
@@ -67,9 +72,15 @@ func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) e
 	if err := domain.ValidateNewPassword(cmd.NewPassword); err != nil {
 		return err
 	}
-	email, err := domain.NormalizeEmail(cmd.Email)
-	if err != nil {
-		return err
+	find, errRefused := s.resetByCode, errResetCode
+	if cmd.Token != "" {
+		find, errRefused = s.resetByLink, errResetLink
+	} else {
+		email, err := domain.NormalizeEmail(cmd.Email)
+		if err != nil {
+			return err
+		}
+		cmd.Email = email
 	}
 	// Hashed before the lookup and outside the transaction: every address costs
 	// the same, so timing does not tell which have an account.
@@ -77,22 +88,12 @@ func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) e
 	if err != nil {
 		return errs.Internal("HASH_ERROR", "Could not secure password", err)
 	}
-	user, err := s.users.GetByEmail(ctx, email)
-	if errs.IsKind(err, errs.KindNotFound) {
-		return errResetCode()
-	}
-	if err != nil {
-		return err
-	}
-	challenge, err := s.checkCode(ctx, user.ID, domain.PurposeResetPassword, cmd.Code)
-	if errs.IsKind(err, errs.KindValidation) {
-		return errResetCode()
-	}
+	user, challenge, err := find(ctx, cmd)
 	if err != nil {
 		return err
 	}
 	if challenge.Email != user.Email {
-		return errResetCode()
+		return errRefused()
 	}
 
 	now := s.now().UTC()
@@ -112,7 +113,7 @@ func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) e
 			return err
 		}
 		if !ok {
-			return errResetCode()
+			return errRefused()
 		}
 		if _, err := s.users.InvalidateSessions(txCtx, user.ID); err != nil {
 			return err
@@ -124,6 +125,46 @@ func (s *Service) ResetPassword(ctx context.Context, cmd ResetPasswordCommand) e
 	}
 	s.sendNotice(ctx, user.ID, user.Email, domain.NoticePasswordChanged, cmd.Locale)
 	return nil
+}
+
+func (s *Service) resetByCode(ctx context.Context, cmd ResetPasswordCommand) (domain.User, domain.Challenge, error) {
+	user, err := s.users.GetByEmail(ctx, cmd.Email)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return domain.User{}, domain.Challenge{}, errResetCode()
+	}
+	if err != nil {
+		return domain.User{}, domain.Challenge{}, err
+	}
+	challenge, err := s.checkCode(ctx, user.ID, domain.PurposeResetPassword, cmd.Code)
+	if errs.IsKind(err, errs.KindValidation) {
+		err = errResetCode()
+	}
+	return user, challenge, err
+}
+
+// resetByLink neither spends nor looks at the attempts: they protect a code of six
+// digits, and anyone who knows the address can use them up.
+func (s *Service) resetByLink(ctx context.Context, cmd ResetPasswordCommand) (domain.User, domain.Challenge, error) {
+	link, ok := domain.ParseResetLink(cmd.Token)
+	if !ok {
+		return domain.User{}, domain.Challenge{}, errResetLink()
+	}
+	challenge, err := s.challenges.Get(ctx, link.UserID, domain.PurposeResetPassword)
+	if errs.IsKind(err, errs.KindNotFound) {
+		return domain.User{}, domain.Challenge{}, errResetLink()
+	}
+	if err != nil {
+		return domain.User{}, domain.Challenge{}, err
+	}
+	isProven := subtle.ConstantTimeCompare(s.codes.ResetProof(challenge.ID), link.Proof) == 1
+	if !isProven || !challenge.Live(s.now().UTC()) {
+		return domain.User{}, domain.Challenge{}, errResetLink()
+	}
+	user, err := s.users.GetByID(ctx, link.UserID)
+	if errs.IsKind(err, errs.KindNotFound) {
+		err = errResetLink()
+	}
+	return user, challenge, err
 }
 
 type ChangePasswordCommand struct {
@@ -270,4 +311,8 @@ func (s *Service) sendNotice(ctx context.Context, userID uuid.UUID, email string
 
 func errResetCode() error {
 	return errs.Unprocessable("RESET_CODE_INVALID", "That code is wrong or has expired; ask for a new one")
+}
+
+func errResetLink() error {
+	return errs.Unprocessable("RESET_LINK_INVALID", "This link no longer works; ask for a new email")
 }

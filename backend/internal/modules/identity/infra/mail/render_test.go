@@ -32,9 +32,14 @@ func (c *captured) Send(_ context.Context, m platformmail.Message) error {
 
 func sendCode(t *testing.T, p domain.ChallengePurpose, code, locale string) platformmail.Message {
 	t.Helper()
+	return sendCodeWithToken(t, p, code, "", locale)
+}
+
+func sendCodeWithToken(t *testing.T, p domain.ChallengePurpose, code, token, locale string) platformmail.Message {
+	t.Helper()
 	transport := &captured{}
-	n := NewNotifier(transport, "EzCV <no-reply@ezcv.test>", "help@ezcv.test")
-	if err := n.SendCode(context.Background(), "an@example.com", p, code, locale); err != nil {
+	n := NewNotifier(transport, "EzCV <no-reply@ezcv.test>", "help@ezcv.test", "https://ezcv.test/")
+	if err := n.SendCode(context.Background(), domain.CodeMail{To: "an@example.com", Purpose: p, Code: code, ResetToken: token, Locale: locale}); err != nil {
 		t.Fatalf("send %s/%s: %v", p, locale, err)
 	}
 	return transport.sent[0]
@@ -43,7 +48,7 @@ func sendCode(t *testing.T, p domain.ChallengePurpose, code, locale string) plat
 func sendNotice(t *testing.T, support string, k domain.NoticeKind, locale string) platformmail.Message {
 	t.Helper()
 	transport := &captured{}
-	n := NewNotifier(transport, "EzCV <no-reply@ezcv.test>", support)
+	n := NewNotifier(transport, "EzCV <no-reply@ezcv.test>", support, "https://ezcv.test")
 	if err := n.SendNotice(context.Background(), "an@example.com", k, locale); err != nil {
 		t.Fatalf("send %s/%s: %v", k, locale, err)
 	}
@@ -76,7 +81,7 @@ func TestCodeMessages(t *testing.T) {
 			}
 			lower := strings.ToLower(m.HTML)
 			if strings.Contains(lower, "<a ") || strings.Contains(lower, "<a>") || strings.Contains(lower, "href") || strings.Contains(m.Text, "://") {
-				t.Errorf("%s: code emails carry no link", name)
+				t.Errorf("%s: only a reset with a token has a link", name)
 			}
 			if strings.Contains(m.Text, "help@ezcv.test") {
 				t.Errorf("%s: the support address belongs in notices only", name)
@@ -86,6 +91,42 @@ func TestCodeMessages(t *testing.T) {
 			}
 			seen[m.Text] = name
 		}
+	}
+}
+
+func TestResetMessageHasAButton(t *testing.T) {
+	const url = "https://ezcv.test/forgot-password#token=abc-_9"
+	seen := map[string]string{}
+	for _, locale := range locales {
+		m := sendCodeWithToken(t, domain.PurposeResetPassword, "483920", "abc-_9", locale)
+		assertComplete(t, locale, m)
+		if strings.Count(m.HTML, `href="`+url+`"`) != 1 || strings.Count(m.HTML, "<a ") != 1 || strings.Count(m.Text, url) != 1 {
+			t.Errorf("%s: want one link to %s in %q and %q", locale, url, m.HTML, m.Text)
+		}
+		for _, body := range []string{m.Text, m.HTML} {
+			if !strings.Contains(body, "483920") || !strings.Contains(body, "30") {
+				t.Errorf("%s: the code and how long it lasts belong in %q", locale, body)
+			}
+		}
+		if other, dup := seen[m.Text]; dup {
+			t.Errorf("%s has the same text as %s", locale, other)
+		}
+		seen[m.Text] = locale
+	}
+	// A code for anything else stays without one.
+	if m := sendCodeWithToken(t, domain.PurposeVerifyEmail, "483920", "abc", "en"); strings.Contains(m.HTML, "href") {
+		t.Errorf("verification has a link: %s", m.HTML)
+	}
+}
+
+func TestResetMessageWithoutASiteHasTheCodeOnly(t *testing.T) {
+	transport := &captured{}
+	mail := domain.CodeMail{To: "an@example.com", Purpose: domain.PurposeResetPassword, Code: "483920", ResetToken: "abc", Locale: "en"}
+	if err := NewNotifier(transport, "from@ezcv.test", "", "").SendCode(context.Background(), mail); err != nil {
+		t.Fatal(err)
+	}
+	if m := transport.sent[0]; strings.Contains(m.HTML+m.Text, "abc") || !strings.Contains(m.Text, "Enter this code") {
+		t.Errorf("message = %+v", m)
 	}
 }
 
@@ -139,8 +180,8 @@ func TestHTMLEscapesValues(t *testing.T) {
 
 func TestNotifier_UnknownKindAndTransportErrors(t *testing.T) {
 	transport := &captured{}
-	n := NewNotifier(transport, "from@ezcv.test", "")
-	if err := n.SendCode(context.Background(), "an@example.com", "nope", "1", "en"); err == nil {
+	n := NewNotifier(transport, "from@ezcv.test", "", "")
+	if err := n.SendCode(context.Background(), domain.CodeMail{To: "an@example.com", Purpose: "nope", Code: "1", Locale: "en"}); err == nil {
 		t.Error("unknown purpose must be an error")
 	}
 	if err := n.SendNotice(context.Background(), "an@example.com", "nope", "en"); err == nil {

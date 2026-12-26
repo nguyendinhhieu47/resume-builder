@@ -180,6 +180,7 @@ sequenceDiagram
 
 1. Ở `/login` bấm **Quên mật khẩu?**, nhập email. `POST /api/v1/auth/password/forgot` luôn trả `202` và **không sớm hơn 2,5 giây**, dù email có tài khoản hay không.
 2. Nhập mã 6 số cùng mật khẩu mới. `POST /api/v1/auth/password/reset` trả lời không sớm hơn 1 giây; mọi lỗi về mã đều là một thông báo (`RESET_CODE_INVALID`).
+   - Hoặc bấm **Đặt mật khẩu mới** trong email: nút mở `/forgot-password#token=…`, trang chỉ hỏi mật khẩu mới rồi gửi `token` thay cho `email` và `code`. Token gồm id người dùng và một HMAC gắn với đúng email đó, không lưu trong database. Nó không đoán được nên **không tính vào 5 lần thử**: người lạ nhập sai làm hỏng mã 6 số nhưng không làm hỏng nút. Nút và mã cùng hết hạn sau 30 phút, và dùng một cái là cái kia hết hiệu lực. Mở link chưa thay đổi gì, nên bộ quét thư mở trước cũng không sao. Mọi lỗi là `RESET_LINK_INVALID`.
 3. Thành công thì trong **một transaction**: đổi mật khẩu, đánh dấu email đã xác nhận, xóa refresh token, ghi `users.sessions_valid_after` (access token cũ bị từ chối), thu hồi token AI Agent, hủy lần đổi email đang chờ mã. Sau đó gửi email báo "mật khẩu đã đổi" và đưa về trang đăng nhập.
 
 Trang định đến (`redirectTo`, ví dụ gói lượt đang mua) đi theo qua đăng ký, đăng nhập và quên mật khẩu. Mỗi trang kiểm tra lại và chỉ nhận đường dẫn trong chính site này. Người đã đăng nhập mở `/login` hay `/register` được đưa thẳng tới đó.

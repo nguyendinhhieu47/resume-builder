@@ -1,28 +1,26 @@
 /**
  * @file forgot-password-form.tsx
- * @description Sets a new password with a 6-digit code: first the address, then the code and the
- * password together. Never says whether the address has an account, because the server does not.
+ * @description Sets a new password: first the address, then the code of the email and the password
+ * together. Opened from the button in that email it asks for the password alone. Never says whether
+ * the address has an account, because the server does not.
  */
 
 'use client';
 
 import { useRef, useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/button';
 import { CodeField } from '@/components/code-field';
 import { TextField } from '@/components/text-field';
 import type { AccountErrorMessage } from '@/lib/auth/account-errors';
-import { broadcastAuthEvent } from '@/lib/auth/client-session';
-import { loginPath } from '@/lib/redirect';
-import { clearWorkspaceFor } from '@/lib/workspace-store';
 
 import { forgotPasswordAction, resetPasswordAction } from '../actions/account.action';
-import { useIsOnPage } from '../hooks/use-is-on-page';
+import { useFinishReset } from '../hooks/use-finish-reset';
 import { useOneAtATime } from '../hooks/use-one-at-a-time';
 import { useResendTimer } from '../hooks/use-resend-timer';
-import { forgetResetProgress, useResetProgress, writeResetProgress } from '../hooks/use-reset-progress';
+import { forgetResetToken, useResetToken } from '../hooks/use-reset-link';
+import { useResetProgress, writeResetProgress } from '../hooks/use-reset-progress';
 import { validateForgot, validateReset, type AuthFieldErrors } from '../lib/auth-form';
 import { codeSent, EMPTY_PROGRESS } from '../lib/reset-progress';
 import { RESEND_WAIT_SECONDS } from '../lib/resend-wait';
@@ -39,6 +37,7 @@ import {
 import { FormError, FormSuccess } from './form-error';
 import { PasswordField } from './password-field';
 import { ResendCode } from './resend-code';
+import { ResetLinkStep } from './reset-link-step';
 
 import styles from './auth-form.module.css';
 
@@ -51,10 +50,26 @@ interface ForgotPasswordFormProps {
 }
 
 export function ForgotPasswordForm({ redirectTo }: ForgotPasswordFormProps) {
+  const token = useResetToken();
   const { email, sentAt } = useResetProgress();
   // Set by moving on, not by a reload, which must not pull focus (and a phone's keyboard) up.
   const [hasMoved, setHasMoved] = useState(false);
 
+  if (token !== null) {
+    return (
+      <ResetLinkStep
+        key={token}
+        token={token}
+        redirectTo={redirectTo}
+        onAskAgain={() => {
+          setHasMoved(true);
+          // To the first step, also where an earlier request had come further.
+          writeResetProgress({ email, sentAt: null });
+          forgetResetToken();
+        }}
+      />
+    );
+  }
   if (sentAt !== null) {
     return (
       <ResetStep
@@ -159,13 +174,12 @@ interface ResetStepProps {
 
 function ResetStep({ email, sentAt, isNew, redirectTo, onLeave }: ResetStepProps) {
   const t = useTranslations('workspace.auth');
-  const router = useRouter();
   const { secondsLeft } = useResendTimer(new Date(sentAt + RESEND_WAIT_SECONDS * 1000).toISOString());
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [state, setState] = useState(RESET_START);
   const { pending, run } = useOneAtATime<'reset' | 'resend'>();
-  const { isOnPage } = useIsOnPage();
+  const finish = useFinishReset(redirectTo);
   const codeRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement | HTMLTextAreaElement>(null);
   const isBusy = pending !== null || state.isDone;
@@ -186,14 +200,7 @@ function ResetStep({ email, sentAt, isNew, redirectTo, onLeave }: ResetStepProps
     const result = await run('reset', () => resetPasswordAction({ email, code, newPassword: password }));
     if (!result) return;
     show(resetAnswered(result));
-    if (!result.ok) return;
-    forgetResetProgress();
-    if (result.data.signedOut) {
-      clearWorkspaceFor('logout');
-      broadcastAuthEvent('logout');
-    }
-    // Whoever has gone elsewhere meanwhile stays there.
-    if (isOnPage()) router.replace(loginPath(redirectTo, { isReset: true }));
+    if (result.ok) finish(result.data);
   };
 
   const resend = async () => {

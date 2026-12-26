@@ -1,6 +1,7 @@
 package infra
 
 import (
+	"bytes"
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
@@ -48,5 +49,26 @@ func TestCodeHasher_HashIsKeyedAndBoundToTheChallenge(t *testing.T) {
 		if other == want {
 			t.Errorf("a different %s must give a different hash", name)
 		}
+	}
+}
+
+func TestCodeHasher_ResetProofIsKeyedAndBoundToTheChallenge(t *testing.T) {
+	id := uuid.New()
+	h := NewCodeHasher("secret")
+	proof := h.ResetProof(id)
+	if len(proof) != sha256.Size || !bytes.Equal(proof, h.ResetProof(id)) {
+		t.Fatalf("proof = %x", proof)
+	}
+	for name, other := range map[string][]byte{
+		"challenge": h.ResetProof(uuid.New()),
+		"secret":    NewCodeHasher("other").ResetProof(id),
+	} {
+		if bytes.Equal(other, proof) {
+			t.Errorf("a different %s must give a different proof", name)
+		}
+	}
+	// What the table holds must not open the link.
+	if h.Hash(id, "") == hex.EncodeToString(proof) {
+		t.Error("codes and links share a key")
 	}
 }

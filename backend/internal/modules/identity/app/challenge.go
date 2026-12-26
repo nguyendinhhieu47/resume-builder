@@ -82,7 +82,11 @@ func (s *Service) sendCode(ctx context.Context, user domain.User, purpose domain
 		return err
 	}
 
-	if sendErr := s.notifier.SendCode(sendCtx, email, purpose, code, locale); sendErr != nil {
+	mail := domain.CodeMail{To: email, Purpose: purpose, Code: code, Locale: locale}
+	if purpose == domain.PurposeResetPassword {
+		mail.ResetToken = domain.ResetLink{UserID: user.ID, Proof: s.codes.ResetProof(challenge.ID)}.String()
+	}
+	if sendErr := s.notifier.SendCode(sendCtx, mail); sendErr != nil {
 		cutOff := purpose == domain.PurposeResetPassword && sendCtx.Err() != nil && errors.Is(sendErr, context.DeadlineExceeded)
 		slog.ErrorContext(ctx, "email code send failed", "purpose", purpose, "userId", user.ID, "codeKept", cutOff, "err", sendErr)
 		if !cutOff {

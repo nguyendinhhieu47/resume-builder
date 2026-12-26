@@ -45,11 +45,8 @@ export async function forgotPasswordAction(email: string): Promise<AccountResult
   });
 }
 
-export interface ResetPasswordParams {
-  email: string;
-  code: string;
-  newPassword: string;
-}
+/** The code with its address, or the token of the email's link. */
+export type ResetPasswordParams = { newPassword: string } & ({ email: string; code: string } | { token: string });
 
 export interface ResetPasswordOutcome {
   /** This browser was signed in, and its cookies are now gone: clear what it holds locally too. */
@@ -59,14 +56,22 @@ export interface ResetPasswordOutcome {
 export async function resetPasswordAction(
   params: ResetPasswordParams
 ): Promise<AccountResult<ResetPasswordOutcome>> {
-  const email = ForgotPasswordRequestSchema.safeParse({ email: params.email });
   const password = NewPasswordSchema.safeParse(params.newPassword);
-  const code = normalizeCode(String(params.code));
-  if (!email.success || !password.success) return { ok: false, code: 'VALIDATION_ERROR', meta: {} };
-  if (!code) return { ok: false, code: 'RESET_CODE_INVALID', meta: {} };
+  if (!password.success) return { ok: false, code: 'VALIDATION_ERROR', meta: {} };
+  let proof: { token: string } | { email: string; code: string };
+  if ('token' in params) {
+    if (!params.token) return { ok: false, code: 'RESET_LINK_INVALID', meta: {} };
+    proof = { token: String(params.token) };
+  } else {
+    const email = ForgotPasswordRequestSchema.safeParse({ email: params.email });
+    if (!email.success) return { ok: false, code: 'VALIDATION_ERROR', meta: {} };
+    const code = normalizeCode(String(params.code));
+    if (!code) return { ok: false, code: 'RESET_CODE_INVALID', meta: {} };
+    proof = { email: email.data.email, code };
+  }
 
   const result = await callAccountApi('/auth/password/reset', {
-    body: { email: email.data.email, code, newPassword: password.data, locale: await getLocale() },
+    body: { ...proof, newPassword: password.data, locale: await getLocale() },
   });
   if (!result.ok) return result;
 

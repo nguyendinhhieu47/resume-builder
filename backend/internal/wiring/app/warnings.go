@@ -2,6 +2,7 @@ package app
 
 import (
 	"log/slog"
+	"net/url"
 	"strings"
 
 	billingdomain "github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/billing/domain"
@@ -10,6 +11,9 @@ import (
 
 // warnAboutSettings logs, at the start, settings that are allowed but probably not meant.
 func warnAboutSettings(logger *slog.Logger, cfg config.Config, hasEzCVAI, hasOwnerMail bool) {
+	if cfg.EmailDriver != "" && siteForEmails(cfg) == "" {
+		logger.Warn("FRONTEND_ORIGIN is not the address of the site: password reset emails have a code but no button")
+	}
 	if hasEzCVAI && cfg.GeminiAPIKey == "" {
 		logger.Warn("EzCV AI runs on OpenAI, because only OPENAI_API_KEY is set, but the texts of the site tell people that their CV goes to Google Gemini: set GEMINI_API_KEY or change those texts")
 	}
@@ -31,4 +35,19 @@ func warnAboutSettings(logger *slog.Logger, cfg config.Config, hasEzCVAI, hasOwn
 	if cfg.PaymentConfigured() && cfg.PaymentNeedsSEVQR() {
 		logger.Warn("PAYMENT_BANK is VietinBank: it reports a transfer to SePay only when the text holds SEVQR, which EzCV does not add, so payments would not be seen")
 	}
+}
+
+// siteForEmails is where a button in an email leads, or empty for none: on a real
+// server an address that is missing or this very computer opens nothing for the
+// person who gets the email.
+func siteForEmails(cfg config.Config) string {
+	site, err := url.Parse(cfg.FrontendOrigin)
+	if err != nil || site.Host == "" {
+		return ""
+	}
+	isLocal := site.Hostname() == "localhost" || site.Hostname() == "127.0.0.1" || site.Hostname() == "::1"
+	if isLocal && cfg.AppEnv != "development" {
+		return ""
+	}
+	return cfg.FrontendOrigin
 }

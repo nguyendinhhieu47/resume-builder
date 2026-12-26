@@ -6,6 +6,13 @@ type codeText struct{ subject, body string }
 
 type noticeText struct{ subject, body, notYou string }
 
+// resetText is for a reset email with a button. The subject is the one of codes.
+type resetText struct {
+	body, button string
+	orCode       string
+	validFor     string // %d: minutes
+}
+
 // texts is everything identity's emails say in one language.
 type texts struct {
 	lang        string
@@ -14,6 +21,7 @@ type texts struct {
 	ignoreReset string
 	support     string // %s: support address
 	codes       map[domain.ChallengePurpose]codeText
+	reset       resetText
 	notices     map[domain.NoticeKind]noticeText
 }
 
@@ -35,7 +43,13 @@ var messages = map[string]texts{
 		codes: map[domain.ChallengePurpose]codeText{
 			domain.PurposeVerifyEmail:   {"Mã xác nhận email EzCV", "Bạn nhập mã này để xác nhận email trên EzCV nhé:"},
 			domain.PurposeChangeEmail:   {"Mã xác nhận email mới trên EzCV", "Bạn nhập mã dưới đây để dùng địa chỉ này làm email mới trên EzCV nhé:"},
-			domain.PurposeResetPassword: {"Mã đặt lại mật khẩu EzCV", "Bạn nhập mã này để đặt mật khẩu mới cho EzCV nhé:"},
+			domain.PurposeResetPassword: {"Đặt lại mật khẩu EzCV", "Bạn nhập mã này để đặt mật khẩu mới cho EzCV nhé:"},
+		},
+		reset: resetText{
+			body:     "Bạn bấm nút này để đặt mật khẩu mới cho EzCV nhé:",
+			button:   "Đặt mật khẩu mới",
+			orCode:   "Hoặc nhập mã này ở trang Quên mật khẩu:",
+			validFor: "Nút và mã dùng được trong %d phút, và chỉ một lần.",
 		},
 		notices: map[domain.NoticeKind]noticeText{
 			domain.NoticePasswordChanged: {"Mật khẩu EzCV của bạn đã được đổi", "Mật khẩu tài khoản EzCV của bạn vừa được đổi.", "Nếu không phải bạn đổi, hãy bấm “Quên mật khẩu” ở trang đăng nhập để đặt mật khẩu mới ngay."},
@@ -52,7 +66,13 @@ var messages = map[string]texts{
 		codes: map[domain.ChallengePurpose]codeText{
 			domain.PurposeVerifyEmail:   {"Your EzCV email confirmation code", "Enter this code to confirm your email on EzCV:"},
 			domain.PurposeChangeEmail:   {"Confirm your new EzCV email", "Enter this code to use this address as your new EzCV email:"},
-			domain.PurposeResetPassword: {"Your EzCV password reset code", "Enter this code to set a new EzCV password:"},
+			domain.PurposeResetPassword: {"Reset your EzCV password", "Enter this code to set a new EzCV password:"},
+		},
+		reset: resetText{
+			body:     "Press this button to set a new EzCV password:",
+			button:   "Set new password",
+			orCode:   "Or enter this code on the “Forgot password” page:",
+			validFor: "The button and the code work for %d minutes, and only once.",
 		},
 		notices: map[domain.NoticeKind]noticeText{
 			domain.NoticePasswordChanged: {"Your EzCV password was changed", "The password of your EzCV account was just changed.", "If this was not you, choose “Forgot password” on the sign-in page and set a new one now."},
@@ -69,7 +89,13 @@ var messages = map[string]texts{
 		codes: map[domain.ChallengePurpose]codeText{
 			domain.PurposeVerifyEmail:   {"EzCV 邮箱验证码", "请输入此验证码，确认您在 EzCV 的邮箱："},
 			domain.PurposeChangeEmail:   {"确认您的 EzCV 新邮箱", "请输入此验证码，将此地址设为您的 EzCV 新邮箱："},
-			domain.PurposeResetPassword: {"EzCV 重置密码验证码", "请输入此验证码，设置新的 EzCV 密码："},
+			domain.PurposeResetPassword: {"重置您的 EzCV 密码", "请输入此验证码，设置新的 EzCV 密码："},
+		},
+		reset: resetText{
+			body:     "请点击此按钮，设置新的 EzCV 密码：",
+			button:   "设置新密码",
+			orCode:   "或在“忘记密码”页面输入此验证码：",
+			validFor: "按钮和验证码 %d 分钟内有效，且只能使用一次。",
 		},
 		notices: map[domain.NoticeKind]noticeText{
 			domain.NoticePasswordChanged: {"您的 EzCV 密码已修改", "您的 EzCV 账号密码刚刚被修改。", "如果不是您本人操作，请立即在登录页面点击“忘记密码”设置新密码。"},
@@ -86,7 +112,13 @@ var messages = map[string]texts{
 		codes: map[domain.ChallengePurpose]codeText{
 			domain.PurposeVerifyEmail:   {"EzCV 電子郵件驗證碼", "請輸入此驗證碼，確認您在 EzCV 的電子郵件："},
 			domain.PurposeChangeEmail:   {"確認您的 EzCV 新電子郵件", "請輸入此驗證碼，將這個地址設為您的 EzCV 新電子郵件："},
-			domain.PurposeResetPassword: {"EzCV 重設密碼驗證碼", "請輸入此驗證碼，設定新的 EzCV 密碼："},
+			domain.PurposeResetPassword: {"重設您的 EzCV 密碼", "請輸入此驗證碼，設定新的 EzCV 密碼："},
+		},
+		reset: resetText{
+			body:     "請點選此按鈕，設定新的 EzCV 密碼：",
+			button:   "設定新密碼",
+			orCode:   "或在「忘記密碼」頁面輸入此驗證碼：",
+			validFor: "按鈕和驗證碼 %d 分鐘內有效，且只能使用一次。",
 		},
 		notices: map[domain.NoticeKind]noticeText{
 			domain.NoticePasswordChanged: {"您的 EzCV 密碼已變更", "您的 EzCV 帳號密碼剛剛已變更。", "如果不是您本人操作，請立即在登入頁面點選「忘記密碼」設定新密碼。"},
@@ -103,7 +135,13 @@ var messages = map[string]texts{
 		codes: map[domain.ChallengePurpose]codeText{
 			domain.PurposeVerifyEmail:   {"EzCV メール確認コード", "EzCV のメールアドレスを確認するには、次のコードを入力してください。"},
 			domain.PurposeChangeEmail:   {"EzCV の新しいメールアドレスの確認", "このアドレスを EzCV の新しいメールアドレスにするには、次のコードを入力してください。"},
-			domain.PurposeResetPassword: {"EzCV パスワード再設定コード", "EzCV の新しいパスワードを設定するには、次のコードを入力してください。"},
+			domain.PurposeResetPassword: {"EzCV パスワードの再設定", "EzCV の新しいパスワードを設定するには、次のコードを入力してください。"},
+		},
+		reset: resetText{
+			body:     "EzCV の新しいパスワードを設定するには、次のボタンを押してください。",
+			button:   "新しいパスワードを設定",
+			orCode:   "または、「パスワードをお忘れですか」のページで次のコードを入力してください。",
+			validFor: "ボタンとコードの有効期限は%d分で、使えるのは1回だけです。",
 		},
 		notices: map[domain.NoticeKind]noticeText{
 			domain.NoticePasswordChanged: {"EzCV のパスワードが変更されました", "EzCV アカウントのパスワードが変更されました。", "お心当たりがない場合は、ログイン画面の「パスワードをお忘れですか」から、すぐに新しいパスワードを設定してください。"},
@@ -120,7 +158,13 @@ var messages = map[string]texts{
 		codes: map[domain.ChallengePurpose]codeText{
 			domain.PurposeVerifyEmail:   {"EzCV 이메일 확인 코드", "EzCV 이메일을 확인하려면 아래 코드를 입력하세요."},
 			domain.PurposeChangeEmail:   {"EzCV 새 이메일 확인", "이 주소를 EzCV의 새 이메일로 사용하려면 아래 코드를 입력하세요."},
-			domain.PurposeResetPassword: {"EzCV 비밀번호 재설정 코드", "EzCV의 새 비밀번호를 설정하려면 아래 코드를 입력하세요."},
+			domain.PurposeResetPassword: {"EzCV 비밀번호 재설정", "EzCV의 새 비밀번호를 설정하려면 아래 코드를 입력하세요."},
+		},
+		reset: resetText{
+			body:     "EzCV의 새 비밀번호를 설정하려면 아래 버튼을 누르세요.",
+			button:   "새 비밀번호 설정",
+			orCode:   "또는 ‘비밀번호 찾기’ 화면에서 아래 코드를 입력하세요.",
+			validFor: "버튼과 코드는 %d분 동안 한 번만 사용할 수 있습니다.",
 		},
 		notices: map[domain.NoticeKind]noticeText{
 			domain.NoticePasswordChanged: {"EzCV 비밀번호가 변경되었습니다", "EzCV 계정의 비밀번호가 방금 변경되었습니다.", "직접 변경하지 않았다면 로그인 화면의 ‘비밀번호 찾기’에서 바로 새 비밀번호를 설정하세요."},

@@ -84,9 +84,11 @@ func (s *seqCodes) Generate() (string, error) {
 
 func (s *seqCodes) Hash(id uuid.UUID, code string) string { return id.String() + ":" + code }
 
+func (s *seqCodes) ResetProof(id uuid.UUID) []byte { return append(id[:], id[:]...) }
+
 type sentCode struct {
-	to, code, locale string
-	purpose          domain.ChallengePurpose
+	to, code, token, locale string
+	purpose                 domain.ChallengePurpose
 }
 
 type fakeNotifier struct {
@@ -103,11 +105,11 @@ type sentNotice struct {
 
 func (n *fakeNotifier) Enabled() bool { return !n.disabled }
 
-func (n *fakeNotifier) SendCode(_ context.Context, to string, p domain.ChallengePurpose, code, locale string) error {
+func (n *fakeNotifier) SendCode(_ context.Context, m domain.CodeMail) error {
 	if n.err != nil {
 		return n.err
 	}
-	n.sent = append(n.sent, sentCode{to: to, code: code, locale: locale, purpose: p})
+	n.sent = append(n.sent, sentCode{to: m.To, code: m.Code, token: m.ResetToken, locale: m.Locale, purpose: m.Purpose})
 	return nil
 }
 
@@ -346,7 +348,7 @@ type ctxNotifier struct {
 	timeLeft time.Duration
 }
 
-func (n *ctxNotifier) SendCode(ctx context.Context, to string, p domain.ChallengePurpose, code, locale string) error {
+func (n *ctxNotifier) SendCode(ctx context.Context, m domain.CodeMail) error {
 	if deadline, ok := ctx.Deadline(); ok {
 		n.timeLeft = time.Until(deadline)
 	}
@@ -356,7 +358,7 @@ func (n *ctxNotifier) SendCode(ctx context.Context, to string, p domain.Challeng
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	return n.fakeNotifier.SendCode(ctx, to, p, code, locale)
+	return n.fakeNotifier.SendCode(ctx, m)
 }
 
 func TestSendCode_CancelledRequestStillSendsAndKeepsTheCooldown(t *testing.T) {

@@ -17,7 +17,7 @@ import (
 type countingNotifier struct{ codes atomic.Int64 }
 
 func (*countingNotifier) Enabled() bool { return true }
-func (n *countingNotifier) SendCode(context.Context, string, domain.ChallengePurpose, string, string) error {
+func (n *countingNotifier) SendCode(context.Context, domain.CodeMail) error {
 	n.codes.Add(1)
 	return nil
 }

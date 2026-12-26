@@ -25,7 +25,8 @@ credits. They first considered a code, a button in the email, or both, and settl
 ## Non-goals
 
 - Pricing, payments, AI credits, trial credits: the next project, with its own design.
-- Links or buttons in emails that confirm something: codes only **[owner]**.
+- Links or buttons in emails that confirm something: codes only **[owner]**. Changed on 2026-12-26 for the
+  password reset, whose email has a button besides the code **[owner]**.
 - Google or other social sign-in, two-factor sign-in, passkeys.
 - Profile photo upload; the avatar stays initials. A list of signed-in devices.
 - Contact details (phone, address, links) on the account. Those live in each CV, as today.

@@ -89,6 +89,7 @@ type codes struct{}
 
 func (codes) Generate() (string, error)     { return "123456", nil }
 func (codes) Hash(uuid.UUID, string) string { return "h" }
+func (codes) ResetProof(uuid.UUID) []byte   { return make([]byte, 32) }
 
 type mailbox struct {
 	codes               int
@@ -96,7 +97,7 @@ type mailbox struct {
 }
 
 func (m *mailbox) Enabled() bool { return !m.off }
-func (m *mailbox) SendCode(ctx context.Context, _ string, _ domain.ChallengePurpose, _, _ string) error {
+func (m *mailbox) SendCode(ctx context.Context, _ domain.CodeMail) error {
 	m.codes++
 	if m.hangs {
 		<-ctx.Done()
@@ -174,6 +175,14 @@ func TestForgotAndReset_SameAnswerForEveryAddressAfterTheMinimum(t *testing.T) {
 	}
 	if mail.codes != 1 {
 		t.Errorf("codes sent = %d, want 1", mail.codes)
+	}
+}
+
+func TestReset_ReadsTheTokenOfALink(t *testing.T) {
+	h, _ := newEmailHandler(RateLimiters{})
+	rec := post(t.Context(), h, "/password/reset", `{"token":"nonsense","newPassword":"new-password"}`, "")
+	if rec.Code != http.StatusUnprocessableEntity || !strings.Contains(rec.Body.String(), `"code":"RESET_LINK_INVALID"`) {
+		t.Fatalf("reset = %d %s", rec.Code, rec.Body.String())
 	}
 }
 

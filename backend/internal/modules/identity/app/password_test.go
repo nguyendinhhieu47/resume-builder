@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/modules/identity/domain"
 	"github.com/nguyendinhhieu47/resume-builder/backend/internal/shared/errs"
 )
@@ -124,6 +125,74 @@ func TestResetPassword_EveryCodeFailureLooksTheSame(t *testing.T) {
 	}
 }
 
+func (f *accountFixture) resetByLink(token, password string) error {
+	return f.svc.ResetPassword(context.Background(), ResetPasswordCommand{Token: token, NewPassword: password, Locale: "vi"})
+}
+
+func (f *accountFixture) lastToken() string { return f.notifier.sent[len(f.notifier.sent)-1].token }
+
+// Somebody else can use up the attempts of the code, but not the link.
+func TestResetPassword_LinkOutlastsWrongCodes(t *testing.T) {
+	f := newAccountFixture()
+	s := f.register(t)
+	if f.lastToken() != "" {
+		t.Fatal("only a reset email has a link")
+	}
+	f.forgot(t, "an@example.com")
+	for range domain.MaxCodeAttempts {
+		_ = f.reset("an@example.com", "999999", "their-password")
+	}
+	wantCode(t, f.reset("an@example.com", f.lastCode(), "new-password"), "RESET_CODE_INVALID", nil)
+
+	if err := f.resetByLink(f.lastToken(), "new-password"); err != nil {
+		t.Fatalf("reset by link: %v", err)
+	}
+	user := f.users.byID[s.User.ID]
+	if user.PasswordHash != "hashed:new-password" || user.EmailVerifiedAt == nil || user.SessionsValidAfter == nil || len(f.tokens.tokens) != 0 {
+		t.Fatalf("user = %+v, %d refresh tokens", user, len(f.tokens.tokens))
+	}
+	wantCode(t, f.resetByLink(f.lastToken(), "third-password"), "RESET_LINK_INVALID", nil)
+}
+
+func TestResetPassword_DeadLinks(t *testing.T) {
+	f := newAccountFixture()
+	s := f.register(t)
+	f.forgot(t, "an@example.com")
+	first := f.lastToken()
+	wantCode(t, f.resetByLink("123456", "new-password"), "RESET_LINK_INVALID", nil)
+	wantCode(t, f.resetByLink(domain.ResetLink{UserID: s.User.ID, Proof: make([]byte, 32)}.String(), "new-password"), "RESET_LINK_INVALID", nil)
+	wantCode(t, f.resetByLink(domain.ResetLink{UserID: uuid.New(), Proof: make([]byte, 32)}.String(), "new-password"), "RESET_LINK_INVALID", nil)
+	wantCode(t, f.resetByLink(first, "short"), "VALIDATION_ERROR", nil)
+
+	// A newer email ends the link of the one before, and time ends its own.
+	f.now = f.now.Add(domain.CodeCooldown)
+	f.forgot(t, "an@example.com")
+	wantCode(t, f.resetByLink(first, "new-password"), "RESET_LINK_INVALID", nil)
+	f.now = f.now.Add(domain.CodeTTL)
+	wantCode(t, f.resetByLink(f.lastToken(), "new-password"), "RESET_LINK_INVALID", nil)
+
+	// The code and the link are one: using the first ends the second.
+	f.forgot(t, "an@example.com")
+	if err := f.reset("an@example.com", f.lastCode(), "new-password"); err != nil {
+		t.Fatal(err)
+	}
+	wantCode(t, f.resetByLink(f.lastToken(), "third-password"), "RESET_LINK_INVALID", nil)
+	if got := f.users.byID[s.User.ID].PasswordHash; got != "hashed:new-password" {
+		t.Fatalf("password = %s", got)
+	}
+}
+
+// The account may have moved to another address since the email was sent.
+func TestResetPassword_LinkOfAnEarlierAddress(t *testing.T) {
+	f := newAccountFixture()
+	s := f.register(t)
+	f.forgot(t, "an@example.com")
+	user := f.users.byID[s.User.ID]
+	user.Email = "new@example.com"
+	f.users.byID[s.User.ID] = user
+	wantCode(t, f.resetByLink(f.lastToken(), "new-password"), "RESET_LINK_INVALID", nil)
+}
+
 func TestResetPassword_BadPasswordIsReportedFirstForEveryAddress(t *testing.T) {
 	f := newAccountFixture()
 	f.register(t)
@@ -212,8 +281,8 @@ func TestLogin_TouchFailureIssuesNothing(t *testing.T) {
 // hangingNotifier never answers: the send ends with its context.
 type hangingNotifier struct{ *fakeNotifier }
 
-func (n hangingNotifier) SendCode(ctx context.Context, to string, p domain.ChallengePurpose, code, locale string) error {
-	n.sent = append(n.sent, sentCode{to: to, code: code, locale: locale, purpose: p})
+func (n hangingNotifier) SendCode(ctx context.Context, m domain.CodeMail) error {
+	n.sent = append(n.sent, sentCode{to: m.To, code: m.Code, token: m.ResetToken, locale: m.Locale, purpose: m.Purpose})
 	<-ctx.Done()
 	return fmt.Errorf("resend: %w", ctx.Err())
 }
