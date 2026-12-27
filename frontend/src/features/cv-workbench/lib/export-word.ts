@@ -25,7 +25,7 @@ function entryHtml(entry: ExportEntry): string {
     title: escaped(entry.title ?? ''),
     org: escaped(entry.org ?? ''),
     extras: entry.extras?.map(escaped),
-    address: entry.address && { text: addressHtml(entry.address) },
+    addresses: entry.addresses?.map((address) => ({ text: addressHtml(address) })),
     dates: escaped(entry.dates ?? ''),
   };
   const line = entryLine(safe, (text) => {

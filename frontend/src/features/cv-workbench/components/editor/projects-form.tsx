@@ -43,6 +43,13 @@ export function ProjectsForm({ builder, entryId }: EntryFormProps) {
         />
         <FormField
           className={wideField}
+          label={t('sourceUrl')}
+          placeholder={t('urlPlaceholder')}
+          value={entry.sourceUrl ?? ''}
+          onChange={(sourceUrl) => update({ sourceUrl })}
+        />
+        <FormField
+          className={wideField}
           label={t('description')}
           placeholder={t('descriptionPlaceholder')}
           supportingText={descriptionHints}

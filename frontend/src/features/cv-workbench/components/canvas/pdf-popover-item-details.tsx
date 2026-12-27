@@ -78,6 +78,13 @@ function ProjectDetails({ builder, itemId }: DetailsProps) {
         />
       </div>
       <TextField
+        label={t('sourceUrlLink')}
+        type="url"
+        placeholder="https://github.com/..."
+        value={project.sourceUrl ?? ''}
+        onChange={(sourceUrl) => builder.updateProject(itemId, { sourceUrl })}
+      />
+      <TextField
         label={t('technologiesCsv')}
         placeholder="Golang, Next.js, Kafka"
         value={technologies ?? (project.technologies ?? []).join(', ')}

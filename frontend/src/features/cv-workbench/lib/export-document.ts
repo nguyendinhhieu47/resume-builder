@@ -6,7 +6,7 @@
 
 import type { CvDetail, ResumeSectionOrderKey } from '@/contracts/cv.contract';
 import { periodText, printedDate } from '../../../lib/cv-entries.ts';
-import { mailHref, telHref, webHref } from '../../../lib/link-targets.ts';
+import { mailHref, shownAddress, telHref, webHref } from '../../../lib/link-targets.ts';
 import { buildContactItems, type ContactItem } from '../../../lib/pdf-engine/contact-items.ts';
 import { getDocumentPdfLabels } from '../../../lib/pdf-engine/pdf-labels.ts';
 import type { ResumePdfLabels } from '../../../lib/pdf-engine/pdf-theme.ts';
@@ -28,8 +28,8 @@ export interface ExportEntry {
   org?: string;
   /** Small facts next to it: a place, a grade. */
   extras?: string[];
-  /** Its own address as it was typed, so that the import finds it again; printed after them. */
-  address?: ExportLink;
+  /** Its own addresses as they were typed, so that the import finds them again; printed after them. */
+  addresses?: ExportLink[];
   dates?: string;
   paragraphs?: string[];
   /** The last paragraph: how to reach a person. */
@@ -48,8 +48,11 @@ export type ExportSection = { heading: string } & (
 const filled = (texts: (string | null | undefined)[]): string[] =>
   texts.flatMap((text) => (text?.trim() ? [text.trim()] : []));
 
-const addressOf = (url: string | undefined): ExportLink | undefined =>
-  url?.trim() ? { text: url.trim(), href: webHref(url) } : undefined;
+/** The same address twice is printed once, as on the pages. */
+const addressesOf = (...urls: (string | undefined)[]): ExportLink[] =>
+  filled(urls)
+    .filter((text, index, all) => all.findIndex((other) => shownAddress(other) === shownAddress(text)) === index)
+    .map((text) => ({ text, href: webHref(text) }));
 
 /** `labels` from `cvPdfLabels`, as for the PDF. */
 export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSection[] {
@@ -78,7 +81,7 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
     }))),
     projects: () => entries('projects', content.projects.map((project) => ({
       title: project.name,
-      address: addressOf(project.url),
+      addresses: addressesOf(project.url, project.sourceUrl),
       paragraphs: filled([
         project.technologies?.length ? `${words.technologies} ${project.technologies.join(', ')}` : '',
         project.description,
@@ -100,7 +103,7 @@ export function exportSections(cv: CvDetail, labels: ResumePdfLabels): ExportSec
     awards: () => entries('awards', content.awards.map((entry) => ({
       title: entry.title,
       org: entry.awarder,
-      address: addressOf(entry.url),
+      addresses: addressesOf(entry.url),
       dates: printedDate(entry.date, words.docLang),
       paragraphs: filled([entry.description]),
     })), true),
@@ -138,9 +141,9 @@ export const exportContacts = (cv: CvDetail, labels: ResumePdfLabels): ContactIt
   buildContactItems(cv.content, { ...getDocumentPdfLabels(labels.docLang ?? 'en'), ...labels });
 
 /** "Accountant — Lotus | Hanoi (2020 – 2024)" */
-export function entryLine({ title, org, extras = [], address, dates }: ExportEntry, asTitle = (text: string) => text): string {
+export function entryLine({ title, org, extras = [], addresses = [], dates }: ExportEntry, asTitle = (text: string) => text): string {
   const [first, ...rest] = filled([title, org]);
   const name = [first ? asTitle(first) : '', ...rest].filter(Boolean).join(' — ');
-  const line = [name, ...extras, address?.text].filter(Boolean).join(' | ');
+  const line = [name, ...extras, ...addresses.map(({ text }) => text)].filter(Boolean).join(' | ');
   return dates?.trim() ? `${line} (${dates.trim()})`.trim() : line;
 }

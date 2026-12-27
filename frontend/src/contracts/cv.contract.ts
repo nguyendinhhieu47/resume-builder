@@ -69,7 +69,10 @@ export const ProjectEntrySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   description: z.string(),
+  /** The main link: the running product, the article, or the code when there is nothing else. */
   url: z.string().optional(),
+  /** A second link, usually the source code. */
+  sourceUrl: z.string().optional(),
   technologies: z.array(z.string()),
   highlights: z.array(z.string()),
   /** Visibility flag to show/hide this item for specific job applications */

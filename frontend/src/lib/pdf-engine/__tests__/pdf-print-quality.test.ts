@@ -194,6 +194,56 @@ it('the level of a skill is said in the language of the CV', async () => {
   assert.doesNotMatch(said, /Expert/);
 });
 
+describe('a project with two links', () => {
+  const app = 'https://harbour.example.com/';
+  const code = 'https://github.com/alexr/harbour';
+  const printed = async (templateId: string, links: { url?: string; sourceUrl?: string }) => {
+    const content = { ...CONTENT, projects: [{ ...CONTENT.projects[0], url: undefined, ...links }] };
+    const { pages, pageMap } = await print(cvOn(templateId, content));
+    const field = (key: string) => pageMap.fields.find((found) => found.key === `field/item/projects/${id(7)}/${key}`);
+    return { pages, field, links: pages.flatMap((page) => page.links) };
+  };
+
+  for (const templateId of ALL_TEMPLATE_SPEC_IDS) {
+    it(`${templateId}: both can be pressed, under the name and inside the margin`, async () => {
+      const { pages, field, links } = await printed(templateId, { url: app, sourceUrl: code });
+      assert.deepEqual([app, code].filter((link) => !links.includes(link)), []);
+      const [name, first, second] = ['name', 'url', 'sourceUrl'].map((key) => field(key)!);
+      assert.ok(name.y + name.height <= first.y + 0.5, 'under the name');
+      const [a, b] = [find(pages, 'harbour.example.com'), find(pages, 'github.com/alexr/harbour')];
+      const isOneLine = Math.abs(a.y - b.y) < 0.1;
+      assert.ok(isOneLine ? a.x + a.width < b.x : first.y + first.height <= second.y + 0.5, 'beside or below, not over it');
+      if (getTemplateSpec(templateId).columns === 1) assert.ok(isOneLine, 'one line where there is room');
+      const right = pages[0].width - Math.round(getTemplateSpec(templateId).defaultMarginMm * 2.83465);
+      assert.deepEqual(pages.flatMap(({ texts }) => texts).filter(({ x, width }) => x + width > right + 0.6).map(({ text }) => text), []);
+    });
+  }
+
+  it('two that are too long for one line stand below each other', async () => {
+    const long = `https://github.com/alexr/${'a-long-name-'.repeat(7)}end`;
+    const { field, links } = await printed('harvard-ats-clean', { url: app, sourceUrl: long });
+    assert.ok(field('url')!.y + field('url')!.height <= field('sourceUrl')!.y + 0.5);
+    assert.ok(links.includes(app) && links.includes(long));
+  });
+
+  it('only the second one stands where a single link stands', async () => {
+    const only = await printed('harvard-ats-clean', { url: ' ', sourceUrl: code });
+    const usual = await printed('harvard-ats-clean', { url: code });
+    const place = ({ x, y }: { x: number; y: number }) => [x.toFixed(1), y.toFixed(1)];
+    assert.deepEqual(place(only.field('sourceUrl')!), place(usual.field('url')!));
+    assert.equal(only.field('url'), undefined);
+    assert.ok(only.links.includes(code));
+  });
+
+  it('the same address twice is printed once, and a text that is no address is no link', async () => {
+    const twice = await printed('harvard-ats-clean', { url: code, sourceUrl: 'github.com/alexr/harbour/' });
+    assert.equal(twice.field('sourceUrl'), undefined);
+    const text = await printed('harvard-ats-clean', { url: app, sourceUrl: 'on request' });
+    assert.ok(find(text.pages, 'on request'));
+    assert.equal(text.links.filter((link) => /request/.test(link)).length, 0);
+  });
+});
+
 it('a long address stands under the name of its project, and can still be pressed', async () => {
   const url = 'https://github.com/alexr/an-address-that-is-much-too-long-to-stand-beside-the-name-of-the-project-it-belongs-to';
   const name = 'Harbour, an open-source dashboard for message queues';

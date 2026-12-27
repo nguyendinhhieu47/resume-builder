@@ -4,7 +4,7 @@ import { deflateRawSync, deflateSync } from 'node:zlib';
 import { CvContentSchema } from '../../../contracts/cv.contract.ts';
 import { extractDocxText } from '../extract-docx.ts';
 import { extractEmbeddedEzcvData } from '../extract-embedded.ts';
-import { CvImportError } from '../normalize-cv.ts';
+import { CvImportError, sanitizeImportedCvContent } from '../normalize-cv.ts';
 import { parseJsonResume } from '../parse-json.ts';
 import { parseResumeText } from '../parse-text.ts';
 import { reconstructPdfPageLines, type PositionedPdfSpan } from '../pdf-layout.ts';
@@ -167,6 +167,13 @@ test('parseJsonResume converts standard JSON Resume across all sections cleanly'
 
   const validated = CvContentSchema.safeParse(draft.content);
   assert.equal(validated.success, true);
+});
+
+test('both links of a project come back from the data of an EzCV file', () => {
+  const projects = [{ name: 'Harbour', url: 'https://harbour.example.com', sourceUrl: 'github.com/an/harbour' }];
+  const content = sanitizeImportedCvContent({ personalInfo: { fullName: 'An' }, projects });
+  assert.deepEqual(content.projects.map(({ url, sourceUrl }) => [url, sourceUrl]), [['https://harbour.example.com', 'github.com/an/harbour']]);
+  assert.equal(CvContentSchema.safeParse(content).success, true);
 });
 
 test('parseResumeText parses English Markdown resume with wrapped bullets and GPA', () => {

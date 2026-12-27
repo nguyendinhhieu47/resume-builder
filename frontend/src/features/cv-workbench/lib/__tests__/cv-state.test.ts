@@ -707,6 +707,11 @@ test('inline-field-binding reads, writes, and maps selection across all CV secti
   assert.equal(next.content.personalInfo.fullName, 'Hieu Nguyen');
   assert.equal(readInlineFieldValue(next, { kind: 'headerField', field: 'fullName' }), 'Hieu Nguyen');
 
+  const second = { kind: 'itemField', sectionId: 'projects', itemId: 'prj-1', field: 'sourceUrl' } as const;
+  assert.equal(readInlineFieldValue(next, second), '');
+  next = applyInlineFieldValue(next, second, 'github.com/an/ezcv');
+  assert.deepEqual([readInlineFieldValue(next, second), next.content.projects[0].url], ['github.com/an/ezcv', 'https://ezcv.dev']);
+
   next = applyInlineFieldValue(next, { kind: 'sectionTitle', sectionKey: 'projects' }, 'Selected Projects');
   assert.equal(next.designConfig?.sectionTitles?.projects, 'Selected Projects');
   assert.equal(

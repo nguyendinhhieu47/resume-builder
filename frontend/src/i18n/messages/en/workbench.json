@@ -591,6 +591,7 @@
     "company": "Company",
     "projectName": "Project Name",
     "urlLink": "URL / Link",
+    "sourceUrlLink": "Source code or other link",
     "technologiesCsv": "Technologies (comma separated)",
     "description": "Description",
     "degree": "Degree",
@@ -722,6 +723,7 @@
   "projects": {
     "url": "Link",
     "urlPlaceholder": "e.g. github.com/user/project",
+    "sourceUrl": "Source code or other link",
     "description": "Short description",
     "descriptionPlaceholder": "e.g. High-throughput Raft-consensus key-value store in Go with gRPC streaming.",
     "contributions": "What you did and the results",

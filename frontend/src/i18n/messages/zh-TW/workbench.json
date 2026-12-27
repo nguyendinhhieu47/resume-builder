@@ -591,6 +591,7 @@
     "company": "公司",
     "projectName": "專案名稱",
     "urlLink": "專案網址",
+    "sourceUrlLink": "原始碼或其他連結",
     "technologiesCsv": "技術工具（以逗號分隔）",
     "description": "專案簡介",
     "degree": "學位",
@@ -722,6 +723,7 @@
   "projects": {
     "url": "連結",
     "urlPlaceholder": "例如：github.com/user/project",
+    "sourceUrl": "原始碼或其他連結",
     "description": "簡介",
     "descriptionPlaceholder": "例如：基於 Go 與 gRPC 實作的高吞吐分散式鍵值儲存系統。",
     "contributions": "工作與成果",

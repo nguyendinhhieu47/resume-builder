@@ -88,6 +88,7 @@ export function shownContent(cv: CvDetail, spec: TemplateStyleSpec) {
       name: project.name,
       description: project.description,
       url: project.url,
+      sourceUrl: project.sourceUrl,
       technologies: project.technologies,
       highlights: saidOf(project.highlights),
     })),

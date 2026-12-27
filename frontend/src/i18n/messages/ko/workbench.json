@@ -591,6 +591,7 @@
     "company": "회사명",
     "projectName": "프로젝트명",
     "urlLink": "URL / 링크",
+    "sourceUrlLink": "소스 코드 또는 다른 링크",
     "technologiesCsv": "사용 기술 (쉼표로 구분)",
     "description": "설명",
     "degree": "학위",
@@ -722,6 +723,7 @@
   "projects": {
     "url": "링크",
     "urlPlaceholder": "예: github.com/user/project",
+    "sourceUrl": "소스 코드 또는 다른 링크",
     "description": "간단한 설명",
     "descriptionPlaceholder": "예: Go와 gRPC 기반의 고성능 분산 키-값 저장소.",
     "contributions": "한 일과 결과",
