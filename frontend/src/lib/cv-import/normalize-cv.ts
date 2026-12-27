@@ -352,6 +352,7 @@ export function sanitizeImportedCvContent(raw: unknown): CvContent {
         name,
         description,
         ...(asOptionalString(rec.url) ? { url: asOptionalString(rec.url) } : {}),
+        ...(asOptionalString(rec.sourceUrl) ? { sourceUrl: asOptionalString(rec.sourceUrl) } : {}),
         technologies,
         highlights,
         hidden: Boolean(rec.hidden),

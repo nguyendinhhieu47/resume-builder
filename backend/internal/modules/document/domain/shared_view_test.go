@@ -46,8 +46,8 @@ func TestSharedView_Cases(t *testing.T) {
 			`{"experience":[{"endDate":null,"isCurrentRole":true},{"endDate":"2020-01","isCurrentRole":false}],"volunteer":[{"endDate":null,"isCurrentRole":true}]}`, ``,
 		},
 		"addresses that are not printed": {
-			`{"certifications":[{"title":"CKS","url":"my notes"}],"volunteer":[{"position":"M","url":"U"}],"projects":[{"name":"P","url":"U"}]}`, `{}`,
-			`{"certifications":[{"title":"CKS"}],"projects":[{"name":"P","url":"U"}],"volunteer":[{"position":"M"}]}`, `{}`,
+			`{"certifications":[{"title":"CKS","url":"my notes"}],"volunteer":[{"position":"M","url":"U"}],"projects":[{"name":"P","url":"U","sourceUrl":"S"}]}`, `{}`,
+			`{"certifications":[{"title":"CKS"}],"projects":[{"name":"P","sourceUrl":"S","url":"U"}],"volunteer":[{"position":"M"}]}`, `{}`,
 		},
 		"the address behind a certificate": {
 			`{"certifications":[{"url":"https://a.example/7?x=1"},{"url":"a.example/7"},{"url":"https://a@b.example"},{"url":"javascript:alert(1)"},{"url":7},{"url":"https://a.example?u=b@c"},{"url":"https://a.example#b@c"}]}`, ``,

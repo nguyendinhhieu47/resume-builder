@@ -591,6 +591,7 @@
     "company": "Công ty",
     "projectName": "Tên dự án",
     "urlLink": "Đường dẫn / Link",
+    "sourceUrlLink": "Mã nguồn / link khác",
     "technologiesCsv": "Công nghệ (cách nhau bởi dấu phẩy)",
     "description": "Mô tả",
     "degree": "Bằng cấp",
@@ -722,6 +723,7 @@
   "projects": {
     "url": "Đường dẫn",
     "urlPlaceholder": "Ví dụ: github.com/user/project",
+    "sourceUrl": "Mã nguồn / link khác",
     "description": "Mô tả ngắn",
     "descriptionPlaceholder": "Ví dụ: Hệ thống lưu trữ key-value phân tán đạt đồng thuận Raft viết bằng Go với gRPC streaming.",
     "contributions": "Việc đã làm và kết quả",

@@ -46,7 +46,7 @@ test('an entry gets what the editor needs, and an id nobody else has', () => {
   const taken = completeCvContent({ experience: [{}, {}] }).experience.map(({ id }) => id);
   const content = {
     experience: [{ company: 'x' }, { id: taken[0], company: 'y' }, { id: taken[0], company: 'z' }, null],
-    projects: [{ name: 'P', technologies: 'Go, SQL', highlights: [null, 'a', 5] }],
+    projects: [{ name: 'P', sourceUrl: 'github.com/an/p', technologies: 'Go, SQL', highlights: [null, 'a', 5] }, { name: 'Q', sourceUrl: null }],
     skills: ['Excel', { name: 'Word', keywords: null }],
     profiles: [{ url: 'x.co' }],
     education: { institution: 'NEU' },
@@ -55,6 +55,7 @@ test('an entry gets what the editor needs, and an id nobody else has', () => {
   assert.deepEqual(out.experience.map(({ company }) => company), ['x', 'y', 'z']);
   assert.equal(out.experience[1].id, taken[0], 'a stored id stays with the first that has it');
   assert.equal(new Set(out.experience.map(({ id }) => id)).size, 3);
+  assert.deepEqual(out.projects.map(({ sourceUrl }: { sourceUrl?: string }) => sourceUrl), ['github.com/an/p', undefined]);
   assert.deepEqual([out.projects[0].technologies, out.projects[0].highlights], [['Go, SQL'], ['a', '5']]);
   assert.deepEqual(out.skills.map(({ name, keywords }) => [name, keywords]), [['Excel', []], ['Word', []]]);
   assert.equal(out.profiles[0].network, '');

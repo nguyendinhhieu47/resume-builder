@@ -36,7 +36,7 @@ const CV: CvDetail = {
     ],
     education: [{ ...entry, institution: 'Đại học Kinh tế', degree: 'Cử nhân', field: 'Kế toán', startDate: '2015', endDate: '2019', gpa: '3.6', highlights: ['Học bổng'] }],
     skills: [{ ...entry, name: 'Phần mềm', category: 'x', keywords: ['MISA', 'Excel'] }, { ...hidden, name: 'SECRET', category: '', keywords: [] }],
-    projects: [{ ...entry, name: 'Số hóa', description: 'Lưu chứng từ', url: 'sohoa.vn', technologies: ['OCR'], highlights: ['Xong sớm'] }],
+    projects: [{ ...entry, name: 'Số hóa', description: 'Lưu chứng từ', url: 'sohoa.vn', sourceUrl: 'https://github.com/ha/sohoa', technologies: ['OCR'], highlights: ['Xong sớm'] }],
     languages: [{ ...entry, language: 'Tiếng Anh', fluency: 'fluent', certification: 'IELTS 7.0' }],
     certifications: [{ ...entry, title: 'CPA', issuer: 'Bộ Tài chính', date: '2021', url: 'https://chungchi.example.com/7', description: 'Loại giỏi' }],
     awards: [{ ...entry, title: 'Nhân viên của năm', awarder: 'Hoa Sen', date: '2022', url: 'giai.vn', description: 'Toàn quốc' }],
@@ -88,6 +88,7 @@ it('what can be pressed in the PDF can be pressed in the Word document', () => {
   assert.deepEqual(links, [
     'ha@example.com > mailto:ha@example.com',
     'sohoa.vn > https://sohoa.vn/',
+    'github.com/ha/sohoa > https://github.com/ha/sohoa',
     'CPA > https://chungchi.example.com/7',
     'giai.vn > https://giai.vn/',
     '0900000002 > tel:0900000002',
@@ -98,6 +99,12 @@ it('what can be pressed in the PDF can be pressed in the Word document', () => {
   assert.doesNotMatch(html, /href="javascript|"><b>/);
 });
 
+it('the same address in both links of a project is there once', () => {
+  const projects = [{ ...CV.content.projects[0], url: 'https://github.com/an/p', sourceUrl: 'github.com/an/p/' }];
+  const html = cvWordHtml({ ...CV, content: { ...CV.content, projects } }, labels);
+  assert.equal(html.split('github.com/an/p</a>').length - 1, 1);
+});
+
 it('a CV with nothing in it has no headings', () => {
   const empty = { ...CV, content: { personalInfo: { fullName: '', title: '', email: '' }, experience: [], education: [], skills: [], projects: [] } } as unknown as CvDetail;
   assert.deepEqual(exportSections(empty, labels), []);
@@ -106,7 +113,7 @@ it('a CV with nothing in it has no headings', () => {
 
 for (const locale of LOCALES) {
   it(`${locale}: EzCV reads its own Markdown back`, () => {
-    const projects = [{ ...CV.content.projects[0], name: 'Harbour', url: 'https://github.com/an/harbour' }];
+    const projects = [{ ...CV.content.projects[0], name: 'Harbour', url: 'https://harbour.example.com', sourceUrl: 'https://github.com/an/harbour' }];
     const awards = [{ ...CV.content.awards![0], awarder: 'City', url: 'https://awards.example.com/7', description: '' }];
     const designConfig = { ...CV.designConfig!, documentLanguage: locale, sectionTitles: {} };
     const cv: CvDetail = { ...MOCK, designConfig, content: { ...MOCK.content, projects, awards } };
@@ -119,7 +126,7 @@ for (const locale of LOCALES) {
     );
     assert.deepEqual(content.experience.map(({ highlights }) => highlights.length), shown(MOCK.content.experience).map(({ highlights }) => highlights.length));
     assert.deepEqual(content.education.map(({ institution }) => institution), shown(MOCK.content.education).map(({ institution }) => institution));
-    assert.deepEqual(content.projects.map(({ name, url }) => [name, url]), [['Harbour', 'https://github.com/an/harbour']]);
+    assert.deepEqual(content.projects.map(({ name, url, sourceUrl }) => [name, url, sourceUrl]), [['Harbour', 'https://harbour.example.com', 'https://github.com/an/harbour']]);
     assert.deepEqual(content.awards?.map(({ awarder, url }) => [awarder, url]), [['City', 'https://awards.example.com/7']]);
     assert.equal(content.skills.length, shown(MOCK.content.skills).length);
     assert.deepEqual(content.certifications?.map(({ title, date }) => [title, date]), shown(MOCK.content.certifications).map(({ title, date }) => [title, date]));

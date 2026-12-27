@@ -591,6 +591,7 @@
     "company": "企業名",
     "projectName": "プロジェクト名",
     "urlLink": "URL / リンク",
+    "sourceUrlLink": "ソースコード・その他の URL",
     "technologiesCsv": "使用技術（カンマ区切り）",
     "description": "概要",
     "degree": "学位",
@@ -722,6 +723,7 @@
   "projects": {
     "url": "URL",
     "urlPlaceholder": "例：github.com/user/project",
+    "sourceUrl": "ソースコード・その他の URL",
     "description": "概要",
     "descriptionPlaceholder": "例：Go と gRPC を用いた高スループット分散キーバリューストア。",
     "contributions": "担当と成果",

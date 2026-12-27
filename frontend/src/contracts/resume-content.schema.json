@@ -274,6 +274,9 @@
           "url": {
             "type": "string"
           },
+          "sourceUrl": {
+            "type": "string"
+          },
           "technologies": {
             "type": "array",
             "items": {

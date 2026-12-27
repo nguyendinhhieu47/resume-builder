@@ -12,8 +12,8 @@ import { BULLET_PREFIX_RE, plainText, splitColumns, URL_SEARCH_RE } from './text
 const splitList = (text: string) => text.split(/[,;|•]/).map((item) => item.trim()).filter(Boolean);
 
 function toProject(heading: string, body: readonly BodyLine[]): ProjectEntry {
-  const url = heading.match(URL_SEARCH_RE)?.[0].replace(/[.,;)]+$/, '');
-  let name = url ? heading.replace(url, '').replace(/[()|\-–—\s]+$/, '').trim() : heading;
+  const [url, sourceUrl] = (heading.match(URL_SEARCH_RE) ?? []).map((address) => address.replace(/[.,;)]+$/, ''));
+  let name = url ? heading.replace(url, '').replace(sourceUrl ?? '', '').replace(/[()|\-–—\s]+$/, '').trim() : heading;
 
   const technologies: string[] = [];
   const inBrackets = /\(([^)]{2,80})\)$/.exec(name);
@@ -33,6 +33,7 @@ function toProject(heading: string, body: readonly BodyLine[]): ProjectEntry {
     name,
     description: description.join(' '),
     ...(url ? { url } : {}),
+    ...(sourceUrl ? { sourceUrl } : {}),
     technologies: [...new Set(technologies)],
     highlights: body.filter(({ isBullet }) => isBullet).map(({ text }) => text),
     hidden: false,

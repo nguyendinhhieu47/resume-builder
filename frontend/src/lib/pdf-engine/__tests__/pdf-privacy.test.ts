@@ -117,7 +117,7 @@ function markedCv(): { cv: CvDetail; secrets: string[] } {
       ),
       education: both({ institution: 'SeenSchool', degree: 'SeenDegree', field: 'SeenField', startDate: '2015', endDate: '2019', gpa: '3.8', highlights: ['SeenStudy'] }, 'School'),
       skills: both({ name: 'SeenSkill', category: secret('Category'), keywords: ['SeenKeyword'] }, 'Skill'),
-      projects: both({ name: 'SeenProject', description: 'SeenAbout', url: 'seenproject.example.com', technologies: ['SeenTool'], highlights: ['SeenResult'] }, 'Project'),
+      projects: both({ name: 'SeenProject', description: 'SeenAbout', url: 'seenproject.example.com', sourceUrl: 'seensource.example.com', technologies: ['SeenTool'], highlights: ['SeenResult'] }, 'Project'),
       languages: both({ language: 'SeenLanguage', fluency: 'fluent', certification: 'SeenIelts' }, 'Language'),
       certifications: both({ title: 'SeenCertificate', issuer: 'SeenIssuer', date: '2021', url: secret('CertificateNote'), description: 'SeenProof' }, 'Certificate'),
       awards: [hidden({ title: '', awarder: '', date: '', url: '', description: '' }, 'Award')],

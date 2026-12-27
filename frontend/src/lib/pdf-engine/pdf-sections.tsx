@@ -5,9 +5,10 @@ import { periodText, printedDate, saidOf, shownEntries } from '../cv-entries';
 import { mailHref, shownAddress, telHref, webHref } from '../link-targets';
 import type { PdfFontCategory } from './forme-client';
 import { pdfFieldKeys, pdfNodeKeys, tagPdfField, tagPdfNode } from './page-map';
-import { hasLongRun, hasWideText, keepContactItemTogether, lineRoom } from './contact-layout';
-import { TITLE_ROW, breakableText, entryWidthPt, fitsBeside, linkTo } from './pdf-address';
+import { hasLongRun, hasWideText, keepContactItemTogether } from './contact-layout';
+import { TITLE_ROW, entryWidthPt, linkTo } from './pdf-address';
 import { buildDetailLine } from './pdf-detail-line';
+import { projectLinks } from './pdf-project-links';
 import {
   BulletRows,
   SectionHeading,
@@ -1243,27 +1244,10 @@ export function buildResumePdfSections({
   });
   const projectFragments = visibleProjects.flatMap((prj, idx) => {
     const prjId = prj.id || String(idx);
-    const address = shownAddress(prj.url?.trim() ?? '');
-    const isBeside = fitsBeside({
-      name: prj.name, nameFs: baseFs, address, addressFs: subFs, fontCategory, widthPt: projWidthPt,
+    const links = projectLinks({
+      project: prj, itemId: prjId, nameFs: baseFs, fontSize: subFs,
+      ink: projTheme.subInk, bgColor: projTheme.bgColor, fontCategory, widthPt: projWidthPt,
     });
-    const addressStyle = { fontSize: subFs, color: projTheme.subInk };
-    const addressEl = address
-      ? tagPdfField(
-          pdfFieldKeys.itemField('projects', prjId, 'url'),
-          {
-            fontCategory,
-            fontSizePt: subFs,
-            color: projTheme.subInk,
-            bgColor: projTheme.bgColor,
-            textAlign: isBeside ? 'right' : 'left',
-            editorKind: 'inline',
-          },
-          isBeside
-            ? <Text style={addressStyle} {...linkTo(webHref(prj.url))}>{address}</Text>
-            : breakableText(address, lineRoom(projWidthPt, subFs, fontCategory), addressStyle, webHref(prj.url))
-        )
-      : null;
     return buildEntryFragments({
       sectionKey: 'projects',
       itemId: prjId,
@@ -1292,9 +1276,9 @@ export function buildResumePdfSections({
                 {prj.name}
               </Text>
             )}
-            {isBeside ? addressEl : null}
+            {links.beside}
           </View>
-          {isBeside ? null : addressEl}
+          {links.under}
           {prj.technologies && prj.technologies.length > 0 ? (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', marginTop: 1 }}>
               <Text style={{ fontSize: subFs, fontStyle: 'italic', color: projTheme.subInk }}>

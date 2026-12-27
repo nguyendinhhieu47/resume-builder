@@ -161,6 +161,7 @@ export function readInlineFieldValue(
       if (!prj) return '';
       if (target.field === 'name') return prj.name;
       if (target.field === 'url') return prj.url ?? '';
+      if (target.field === 'sourceUrl') return prj.sourceUrl ?? '';
       if (target.field === 'description') return prj.description;
       if (target.field === 'technologies') return (prj.technologies ?? []).join(', ');
       return '';
@@ -363,6 +364,7 @@ export function applyInlineFieldValue(
       if (
         target.field !== 'name' &&
         target.field !== 'url' &&
+        target.field !== 'sourceUrl' &&
         target.field !== 'description' &&
         target.field !== 'technologies'
       ) {

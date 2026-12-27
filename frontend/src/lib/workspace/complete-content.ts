@@ -26,7 +26,7 @@ const ENTRIES = {
   experience: { texts: ['position', 'company', 'startDate'], optional: ['location'], lists: ['highlights'], hasEndDate: true },
   education: { texts: ['institution', 'degree', 'field', 'startDate'], optional: ['gpa'], lists: ['highlights'], hasEndDate: true },
   skills: { texts: ['name'], optional: ['category'], lists: ['keywords'], isIdOptional: true },
-  projects: { texts: ['name', 'description'], optional: ['url'], lists: ['technologies', 'highlights'] },
+  projects: { texts: ['name', 'description'], optional: ['url', 'sourceUrl'], lists: ['technologies', 'highlights'] },
   profiles: { texts: ['network', 'url'], optional: ['username', 'icon'] },
   certifications: { texts: ['title', 'issuer', 'date'], optional: ['url', 'description'] },
   awards: { texts: ['title', 'awarder', 'date'], optional: ['url', 'description'] },
