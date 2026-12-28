@@ -4,9 +4,10 @@ import { useEffect, useRef, type Ref } from 'react';
 import { useTranslations } from 'next-intl';
 import { Search, X } from 'lucide-react';
 
-// The stylesheet only: the field components bring React Aria, which the public page does not load.
+// The stylesheets only: the components bring React Aria, which the public page does not load.
 import fieldStyles from '@/components/field/field.module.css';
 import { NativeIconButton } from '@/components/native-icon-button';
+import segmentStyles from '@/components/segmented-button/segmented-button.module.css';
 import { cx } from '@/lib/cx';
 
 import { TEMPLATE_STYLE_FILTERS, type TemplateStyleFilter } from '../../lib/template-filter';
@@ -71,6 +72,7 @@ interface TemplateFilterProps {
   counts: Record<TemplateStyleFilter, number>;
 }
 
+/** Looks like a SegmentedButton, but wraps where there is room for more rows. */
 export function TemplateFilter({ value, onChange, counts }: TemplateFilterProps) {
   const t = useTranslations('editorial.templates');
   const rowRef = useRef<HTMLDivElement>(null);
@@ -83,16 +85,20 @@ export function TemplateFilter({ value, onChange, counts }: TemplateFilterProps)
   }, [value]);
 
   return (
-    <div ref={rowRef} role="group" aria-label={t('filterLabel')} className={styles.filters}>
+    <div ref={rowRef} role="group" aria-label={t('filterLabel')} className={cx(segmentStyles.group, styles.filters)}>
       {TEMPLATE_STYLE_FILTERS.map((style) => (
         <button
           key={style}
           type="button"
+          data-native=""
+          data-selected={style === value || undefined}
           aria-pressed={style === value}
-          className={styles.filter}
+          className={segmentStyles.segment}
           onClick={() => onChange(style)}
         >
-          {t(FILTER_LABELS[style])} <span className={styles.count}>{counts[style]}</span>
+          <span>
+            {t(FILTER_LABELS[style])} <span className={segmentStyles.count}>{counts[style]}</span>
+          </span>
         </button>
       ))}
     </div>

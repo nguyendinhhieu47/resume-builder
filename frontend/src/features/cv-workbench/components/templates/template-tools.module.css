@@ -1,5 +1,5 @@
 /* ── Search ───────────────────────────────────────────────── */
-/* A pill as tall as the filters. Twice the class wins over the field's own. */
+/* A pill. Twice the class wins over the field's own. */
 .search.search {
   --field-container-color: var(--md-sys-color-surface-container-high);
   --field-line-color: transparent;
@@ -25,105 +25,29 @@
 }
 
 /* ── Style filter ─────────────────────────────────────────── */
-.filters {
-  --filter-ring-room: calc(var(--md-sys-focus-ring-width) + var(--md-sys-focus-ring-offset));
-
+/* The look is the segmented button's; only the wrapping and the way it scrolls are its own.
+   The rows are far enough apart that the 48px touch targets do not overlap. */
+.filters.filters {
   position: relative;
-  display: flex;
   flex-wrap: wrap;
-  gap: 3px;
+  row-gap: 8px;
+  width: auto;
+  max-width: none;
 }
 
-.filter {
-  --filter-height: 44px;
-  --filter-container-color: var(--md-sys-color-surface-container-high);
-  --filter-content-color: var(--md-sys-color-on-surface-variant);
-
-  flex: none;
-  min-height: var(--filter-height);
-  padding: 8px 16px;
-  border: 1px solid transparent;
-  border-radius: var(--md-sys-shape-corner-small);
-  background-color: var(--filter-container-color);
-  color: var(--filter-content-color);
-  font-size: var(--md-sys-typescale-label-large-size);
-  font-weight: var(--md-sys-typescale-label-large-weight);
-  line-height: var(--md-sys-typescale-label-large-line-height);
-  cursor: pointer;
-  transition:
-    border-radius var(--md-sys-motion-spring-fast-spatial-duration) var(--md-sys-motion-spring-fast-spatial),
-    background-color var(--md-sys-motion-duration-short) var(--md-sys-motion-easing-standard);
-}
-
-/* Half the height, not corner-full: a huge radius would shrink the inner corners to nothing. */
-.filter:first-child {
-  border-start-start-radius: calc(var(--filter-height) / 2);
-  border-end-start-radius: calc(var(--filter-height) / 2);
-}
-
-.filter:last-child {
-  border-start-end-radius: calc(var(--filter-height) / 2);
-  border-end-end-radius: calc(var(--filter-height) / 2);
-}
-
-/* Chosen: a full pill and another container. */
-.filter[aria-pressed='true'] {
-  --filter-container-color: var(--md-sys-color-primary);
-  --filter-content-color: var(--md-sys-color-on-primary);
-
-  border-radius: calc(var(--filter-height) / 2);
-}
-
-.filter:hover {
-  background-color: color-mix(in srgb, var(--filter-container-color), var(--filter-content-color) var(--md-sys-state-hover-opacity));
-}
-
-.filter:focus-visible {
-  background-color: color-mix(in srgb, var(--filter-container-color), var(--filter-content-color) var(--md-sys-state-focus-opacity));
-}
-
-.filter:active {
-  background-color: color-mix(in srgb, var(--filter-container-color), var(--filter-content-color) var(--md-sys-state-pressed-opacity));
-}
-
-.count {
-  margin-inline-start: 2px;
-  font-variant-numeric: tabular-nums;
-}
-
-/* One row that scrolls, from edge to edge of the screen. The padding also leaves room for the
-   focus ring, which the scroll box would cut. */
+/* One row that scrolls, from edge to edge of the screen. */
 @media (max-width: 899px) {
-  .filters {
+  .filters.filters {
     flex-wrap: nowrap;
-    margin: calc(-1 * var(--filter-ring-room)) calc(-1 * var(--gallery-padding-inline));
-    padding: var(--filter-ring-room) var(--gallery-padding-inline);
+    margin-inline: calc(-1 * var(--gallery-padding-inline));
+    padding-inline: var(--gallery-padding-inline);
     scroll-padding-inline: var(--gallery-padding-inline);
     scrollbar-width: none;
-    overflow-x: auto;
-  }
-
-  .filter {
-    white-space: nowrap;
   }
 }
 
 @media (pointer: coarse) {
   .search.search {
     --field-height: 48px;
-  }
-
-  .filter {
-    --filter-height: 48px;
-  }
-}
-
-@media (forced-colors: active) {
-  .filter {
-    border-color: ButtonText;
-  }
-
-  .filter[aria-pressed='true'] {
-    border: 3px solid Highlight;
   }
 }
