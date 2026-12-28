@@ -1,3 +1,5 @@
+/* A native segment (the template filter, on pages without React Aria) has no data-hovered or
+   data-pressed, so those selectors name both. :where keeps them equally specific. */
 .group {
   --segment-container-color: var(--md-sys-color-surface-container-high);
   --segment-content-color: var(--md-sys-color-on-surface-variant);
@@ -67,15 +69,15 @@
   border-radius: var(--segment-end-radius);
 }
 
-.segment[data-hovered] {
+.segment:is([data-hovered], :where([data-native]):hover) {
   background-color: color-mix(in srgb, var(--segment-container-color), var(--segment-content-color) var(--md-sys-state-hover-opacity));
 }
 
-.segment[data-focus-visible] {
+.segment:is([data-focus-visible], :where([data-native]):focus-visible) {
   background-color: color-mix(in srgb, var(--segment-container-color), var(--segment-content-color) var(--md-sys-state-focus-opacity));
 }
 
-.segment[data-pressed] {
+.segment:is([data-pressed], :where([data-native]):active) {
   background-color: color-mix(in srgb, var(--segment-container-color), var(--segment-content-color) var(--md-sys-state-pressed-opacity));
   border-radius: var(--segment-pressed-radius);
 }
