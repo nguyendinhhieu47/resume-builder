@@ -17,6 +17,8 @@ const repo = await import('../../../../lib/workspace-store.ts');
 const T0 = '2026-12-01T00:00:00.000Z';
 const T1 = '2026-12-02T00:00:00.000Z';
 const T2 = '2026-12-03T00:00:00.000Z';
+/** Not a fixed date: what has been in the trash for 30 days is cleared from the browser. */
+const TRASHED_AT = new Date().toISOString();
 const session = userCookie({ id: 'u1', name: 'A', email: '', rememberMe: true });
 
 function record(id: string, name: string, over: Partial<StoredDocumentRecord> = {}): StoredDocumentRecord {
@@ -254,7 +256,7 @@ test('a server that answers 429 or 500 does not keep the copy of this browser fr
 });
 
 test('a CV in the trash is not opened for editing, wherever it was found', async () => {
-  const trashed = record('bin', 'An', { deletedAt: T1 });
+  const trashed = record('bin', 'An', { deletedAt: TRASHED_AT });
   const isTrashed = async (initialDocument?: StoredDocumentRecord) => {
     const out = await loadBuilderDocument({ docId: 'bin', initialDocument });
     assert.deepEqual([out.isTrashed, out.cv, out.missing], [true, undefined, false]);
@@ -272,7 +274,7 @@ test('a CV in the trash is not opened for editing, wherever it was found', async
 });
 
 test('after it was restored, the edits this browser holds of it are still there', async () => {
-  const unsent = record('back', 'Edited here', { updatedAt: T1, deletedAt: T1, localEdit: { serverUpdatedAt: T0 } });
+  const unsent = record('back', 'Edited here', { updatedAt: T1, deletedAt: TRASHED_AT, localEdit: { serverUpdatedAt: T0 } });
   await scenario(record('back', 'Server', { deletedAt: null }), async () => {
     repo.saveLocalDocuments([unsent]);
     const out = await loadBuilderDocument({ docId: 'back' });

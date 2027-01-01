@@ -12,6 +12,8 @@ const moves = await import('../document-moves.ts');
 
 const T0 = '2026-12-01T00:00:00.000Z';
 const T1 = '2026-12-02T00:00:00.000Z';
+/** Not a fixed date: what has been in the trash for 30 days is cleared from the browser. */
+const TRASHED_AT = new Date().toISOString();
 
 function record(over: Partial<StoredDocumentRecord> = {}): StoredDocumentRecord {
   return {
@@ -440,12 +442,12 @@ test('a document that is only here and in the trash keeps an edit, and is not se
   const server = () => json(201, record({ id: 'srv' }));
   await scenario(registered, server, async (_env, calls) => {
     repo.saveLocalDocuments([
-      record({ deletedAt: T1, localEdit: { serverUpdatedAt: null, create: { key: 'k' } } }),
+      record({ deletedAt: TRASHED_AT, localEdit: { serverUpdatedAt: null, create: { key: 'k' } } }),
     ]);
     const content = { personalInfo: { fullName: 'B' } } as never;
     const result = await repo.saveWorkspaceDocument('doc-1', { content });
     assert.deepEqual([result.source, result.stored, result.documentId], ['local', true, 'doc-1']);
-    assert.equal(result.document?.deletedAt, T1);
+    assert.equal(result.document?.deletedAt, TRASHED_AT);
     assert.deepEqual(calls, []);
     assert.deepEqual(repo.getLocalDocuments()[0].content, content);
   });
