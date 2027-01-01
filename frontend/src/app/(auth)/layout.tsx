@@ -8,6 +8,7 @@ import React from 'react';
 import { Check } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 
+import { LogoMark } from '@/components/logo-mark';
 import { Shape } from '@/components/shape';
 import { ScopedIntlProvider } from '@/i18n/scoped-intl-provider';
 
@@ -27,7 +28,7 @@ export default async function AuthLayout({
       <div className={styles.auth}>
         <aside className={styles.aside}>
           <span className={styles.logo} aria-hidden="true">
-            Ez
+            <LogoMark />
           </span>
           <Shape name="flower" size={300} className={styles.shape} />
           <p className={styles.asideTitle}>{t('asideTitle')}</p>

@@ -3,12 +3,14 @@
 import { UserRound } from 'lucide-react';
 
 import { Avatar, type AvatarTone } from '@/components/avatar';
+import { LogoMark } from '@/components/logo-mark';
 import { SHAPE_NAMES, Shape } from '@/components/shape';
 
 import { CatalogSection } from './catalog-section';
 import styles from './catalog.module.css';
 
 const SHAPE_SIZES = [40, 72, 120];
+const LOGO_SIZES = [16, 24, 32, 72];
 const AVATAR_SIZES = [32, 40, 56, 72];
 const TONES: AvatarTone[] = ['primary', 'secondary', 'tertiary'];
 const NAMES = ['Nguyễn Đình Hiếu', 'đoàn', '山田 太郎', '김민수', 'Ánh'];
@@ -27,6 +29,14 @@ export function ShapesSection() {
           </div>
         ))}
         <p>{SHAPE_NAMES.join(', ')}</p>
+      </CatalogSection>
+
+      <CatalogSection id="logo-mark" title="Logo mark">
+        <div className={styles.row}>
+          {LOGO_SIZES.map((size) => (
+            <LogoMark key={size} size={size} />
+          ))}
+        </div>
       </CatalogSection>
 
       <CatalogSection id="avatars" title="Avatars">

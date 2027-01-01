@@ -14,6 +14,7 @@ import {
 
 import { LanguageSwitcher } from '../language-switcher';
 import { LinkButton } from '../link-button';
+import { LogoMark } from '../logo-mark';
 import { AccountLinkButton } from './account-link-button';
 import styles from './header.module.css';
 import { HeaderMenu } from './header-menu';
@@ -44,7 +45,7 @@ function SiteHeader({ pathname }: { pathname: string }) {
       <div className={styles.bar}>
         <Link href="/" className={styles.brand}>
           <span className={styles.logo} aria-hidden="true">
-            Ez
+            <LogoMark />
           </span>
           EzCV
         </Link>
