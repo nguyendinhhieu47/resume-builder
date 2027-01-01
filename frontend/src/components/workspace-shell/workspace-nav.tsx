@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { BriefcaseBusiness, Ellipsis, Files, LayoutTemplate, Plug, Sparkles, Trash2, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
+import { LogoMark } from '@/components/logo-mark';
 import { NavigationBar } from '@/components/navigation-bar';
 import { NavigationRail, type NavigationLinkItem } from '@/components/navigation-rail';
 
@@ -51,7 +52,7 @@ export function WorkspaceRail({ account }: { account: ReactNode }) {
         activeId={activeId}
         header={
           <Link href="/dashboard" className={styles.logo} aria-label="EzCV">
-            Ez
+            <LogoMark size={34} />
           </Link>
         }
         items={[documents, templates, applications, agents]}

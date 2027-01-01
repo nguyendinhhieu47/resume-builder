@@ -96,8 +96,6 @@
     border-radius: 14px 22px;
     background-color: var(--md-sys-color-primary);
     color: var(--md-sys-color-on-primary);
-    font-size: 18px;
-    font-weight: 800;
   }
 
   .shape {

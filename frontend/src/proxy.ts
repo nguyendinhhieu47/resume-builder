@@ -98,6 +98,6 @@ export async function proxy(request: NextRequest) {
 export const config = {
   // By folder and file, not by ending: a page's address may end in .png too.
   matcher: [
-    '/((?!_next/static/|_next/image|fonts/|templates/previews/|samples/avatars/|(?:favicon\\.ico|globe\\.svg|forme_bg\\.wasm|pdf\\.worker\\.min\\.mjs)$).*)',
+    '/((?!_next/static/|_next/image|fonts/|templates/previews/|samples/avatars/|(?:favicon\\.ico|icon\\.svg|apple-icon\\.png|globe\\.svg|forme_bg\\.wasm|pdf\\.worker\\.min\\.mjs)$).*)',
   ],
 };

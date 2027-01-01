@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { Download } from 'lucide-react';
 
 import { LinkButton } from '@/components/link-button';
+import { LogoMark } from '@/components/logo-mark';
 import { NativeButton } from '@/components/native-button';
 import { useMediaQuery } from '@/lib/use-media-query';
 
@@ -78,7 +79,7 @@ export function ViewerFrame({
     <div ref={fillBelow} className={styles.viewer}>
       <header className={styles.topBar}>
         <Link href="/" className={styles.logo} aria-label={t('backToHome')}>
-          Ez
+          <LogoMark size={34} />
         </Link>
         <div className={styles.heading}>
           <h1 ref={titleRef} tabIndex={-1} className={styles.title}>

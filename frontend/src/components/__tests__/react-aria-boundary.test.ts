@@ -18,6 +18,7 @@ const LIGHT = [
     'badge',
     'avatar',
     'shape',
+    'logo-mark',
     'top-app-bar',
     'navigation-rail',
     'navigation-bar',
